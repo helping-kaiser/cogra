@@ -100,6 +100,30 @@ impl StrandedCadence {
     }
 }
 
+/// The server loop's memory between passes for the floor repair: the
+/// epoch the last repair left unfilled, as records the published sequence
+/// does not carry. A pass that finds the same epoch first unfilled again
+/// does not re-read the sequence. Held in memory only: a process starts
+/// with none, so losing it on restart costs one more read and one more
+/// logged error, and what is filled is read from the mirror every pass.
+#[derive(Debug, Default)]
+pub struct FloorRepair {
+    unfilled: Option<i64>,
+}
+
+impl FloorRepair {
+    /// Whether a pass whose probe found `from` first unfilled reads the
+    /// sequence: always, unless the last repair already left `from`.
+    fn reads(&self, from: i64) -> bool {
+        self.unfilled != Some(from)
+    }
+
+    /// Records what a repair left unfilled.
+    fn left(&mut self, epoch: Option<i64>) {
+        self.unfilled = epoch;
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum IngestError {
     #[error(transparent)]
@@ -237,21 +261,30 @@ pub async fn ingest_pending<B: L1Boundary>(
     pool: &PgPool,
     gc_after_epochs: i64,
 ) -> Result<IngestOutcome, IngestError> {
-    ingest_pass(boundary, pool, gc_after_epochs, StrandedChecks::Always).await
+    ingest_pass(
+        boundary,
+        pool,
+        gc_after_epochs,
+        StrandedChecks::Always,
+        &mut FloorRepair::default(),
+    )
+    .await
 }
 
 /// [`ingest_pending`] with the stranded checks run as `checks` says —
-/// always, or only when the pass ingests an epoch. Everything else runs
-/// on every pass.
+/// always, or only when the pass ingests an epoch — and the floor repair
+/// skipping a read `floor` says the last pass already made. Everything
+/// else runs on every pass.
 pub async fn ingest_pass<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     gc_after_epochs: i64,
     checks: StrandedChecks,
+    floor: &mut FloorRepair,
 ) -> Result<IngestOutcome, IngestError> {
     let cursor = mirror::last_ingested_epoch(pool).await?;
     repair_instants(boundary, pool, cursor).await?;
-    repair_floor(boundary, pool, cursor).await?;
+    repair_floor(boundary, pool, cursor, floor).await?;
     let packages = boundary.epochs_since(cursor).await?;
     let mut outcome = IngestOutcome::default();
     for package in &packages {
@@ -354,16 +387,22 @@ async fn repair_instants<B: L1Boundary>(
 /// — the records a mirror took in before the published record carried its
 /// authentication — from their published packages, read back through the
 /// seam. A complete mirror costs one index probe; the repair reads the
-/// sequence from the oldest such epoch once. No record is verified here:
-/// the mirror stores what the record holds.
+/// sequence from the oldest such epoch once, and not again while that
+/// epoch stays the oldest unfilled one ([`FloorRepair`]). No record is
+/// verified here: the mirror stores what the record holds.
 async fn repair_floor<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     cursor: i64,
+    floor: &mut FloorRepair,
 ) -> Result<(), IngestError> {
     let Some(from) = mirror::first_epoch_without_floor(pool).await? else {
+        floor.left(None);
         return Ok(());
     };
+    if !floor.reads(from) {
+        return Ok(());
+    }
     let records: Vec<_> = boundary
         .epochs_since(from - 1)
         .await?
@@ -373,6 +412,7 @@ async fn repair_floor<B: L1Boundary>(
         .collect();
     let repaired = mirror::record_floor(pool, &records).await?;
     let left = mirror::first_epoch_without_floor(pool).await?;
+    floor.left(left);
     if let Some(epoch) = left {
         tracing::error!(
             from,
@@ -404,10 +444,19 @@ pub async fn ingest_loop<B: L1Boundary>(
     let mut ticker = tokio::time::interval(std::time::Duration::from_secs(interval_secs));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut cadence = StrandedCadence::new(std::time::Duration::from_secs(stranded_check_secs));
+    let mut floor = FloorRepair::default();
     loop {
         ticker.tick().await;
         let now = std::time::Instant::now();
-        match ingest_pass(&boundary, &pool, gc_after_epochs, cadence.checks_at(now)).await {
+        match ingest_pass(
+            &boundary,
+            &pool,
+            gc_after_epochs,
+            cadence.checks_at(now),
+            &mut floor,
+        )
+        .await
+        {
             Ok(outcome) => cadence.record(now, Some(&outcome)),
             Err(e) => {
                 tracing::error!(error = %e, "ingestion pass failed; will retry");
@@ -510,5 +559,19 @@ mod tests {
         cadence.record(start, Some(&IngestOutcome::default()));
         cadence.record(start, None);
         assert_eq!(cadence.checks_run(), 1);
+    }
+
+    /// A floor repair that left an epoch unfilled does not re-read the sequence while that epoch stays the oldest unfilled one.
+    /// ´claim:ingest:an-unfilled-floor-is-not-re-read´
+    #[test]
+    fn a_repair_that_left_an_epoch_unfilled_does_not_read_for_it_again() {
+        let mut floor = FloorRepair::default();
+        assert!(floor.reads(7), "a process starts with no memory");
+        floor.left(Some(7));
+        assert!(!floor.reads(7), "the same epoch left unfilled");
+        assert!(floor.reads(3), "an older epoch emptied since");
+        assert!(floor.reads(9), "the epoch was filled and a later one is not");
+        floor.left(None);
+        assert!(floor.reads(7), "a filled mirror forgets the epoch");
     }
 }
