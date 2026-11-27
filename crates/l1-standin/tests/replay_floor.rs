@@ -678,6 +678,71 @@ fn verifies_in_its_form_only(package: &EpochPackage, host_key: &[u8]) {
     }
 }
 
+/// More acts approved in the earlier form than one epoch takes, with an act
+/// of the current form waiting: the earlier-form acts fill the act budget
+/// in epochs of their own form until none is left, then the current-form
+/// act lands; every act lands once, and no epoch holds two forms.
+///
+/// Earlier-form acts beyond the act budget land in epochs of their own form before the current form's next epoch.
+/// ´claim:standin:the-form-split-holds-under-the-act-budget´
+#[sqlx::test(migrations = false)]
+async fn the_form_split_holds_under_the_act_budget(pool: PgPool) {
+    apply_migrations(&pool, |name| name < UNDER_TEST).await;
+    let host = standin(pool.clone());
+    let mut earlier = Vec::new();
+    for seed in [41, 43, 45] {
+        let actor = funded_actor(&host).await;
+        let (act, sealed) = sealed_only(&host, &actor, registration(&actor), seed).await;
+        approve_before(&pool, &actor, &act, &sealed).await;
+        earlier.push(act);
+    }
+    apply_migrations(&pool, |name| name >= UNDER_TEST).await;
+
+    let host = StandIn::new(
+        pool.clone(),
+        StandInConfig {
+            epoch_target_acts: 2,
+            max_payload_bytes: 1024,
+            ..StandInConfig::default()
+        },
+    );
+    let host_key = host.host_public_key().await.expect("host key");
+    let current = funded_actor(&host).await;
+    let (current_act, current_sealed) =
+        sealed_only(&host, &current, registration(&current), 47).await;
+    let witness = current_act
+        .approve(&current, &current_sealed, &host_key)
+        .expect("approves");
+    host.approve(witness).await.expect("taken in form 2");
+
+    let mut epochs = Vec::new();
+    for _ in 0..4 {
+        epochs.push(host.close_epoch().await.expect("closes"));
+    }
+    let shape: Vec<(ApprovalForm, usize)> = epochs
+        .iter()
+        .map(|p| (p.closure.approval_form, p.records.len()))
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            (ApprovalForm::ActAndSeal, 2),
+            (ApprovalForm::ActAndSeal, 1),
+            (ApprovalForm::Act, 1),
+            (ApprovalForm::Act, 0),
+        ]
+    );
+    let mut landed: Vec<String> = epochs.iter().flat_map(published).collect();
+    landed.sort();
+    let mut all: Vec<&PreSigned> = earlier.iter().collect();
+    all.push(&current_act);
+    assert_eq!(landed, ids(&all), "every act lands, once");
+    assert_eq!(published(&epochs[2]), ids(&[&current_act]));
+    for package in &epochs {
+        verifies_in_its_form_only(package, &host_key);
+    }
+}
+
 /// A populated stand-in migrates, no approved act loses its approval, and
 /// every epoch has exactly one approval form. Before the migration the
 /// world holds a closed epoch that accepted an act approved over the
