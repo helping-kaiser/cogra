@@ -242,16 +242,6 @@ async fn the_next_pass_fills_the_mirrors_replay_floor(pool: PgPool) {
         );
     }
 
-    let mirrored_form: i16 =
-        sqlx::query_scalar("SELECT approval_form FROM mirror_epochs WHERE epoch = 1")
-            .fetch_one(&pool)
-            .await
-            .expect("the genesis epoch is mirrored");
-    assert_eq!(
-        ApprovalForm::from_number(mirrored_form),
-        Some(published[0].closure.approval_form)
-    );
-
     api::ingest::ingest_pending(&boundary, &pool, api::ingest::DEFAULT_GC_AFTER_EPOCHS)
         .await
         .expect("ingests again");

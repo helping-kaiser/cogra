@@ -474,3 +474,70 @@ async fn the_floor_repair_fills_only_records_without_one(pool: PgPool) {
         "{partial}"
     );
 }
+
+const FLOOR: &str = "20261127120001_mirror_replay_floor.sql";
+
+/// Applies every workspace migration whose file name `wanted` selects, in
+/// order, one file to a transaction as sqlx applies them.
+async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .expect("the migrations directory")
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "sql"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(&wanted)
+        })
+        .collect();
+    files.sort();
+    for path in files {
+        let text = std::fs::read_to_string(&path).expect("a readable migration");
+        let mut tx = pool.begin().await.expect("begin");
+        sqlx::raw_sql(&text)
+            .execute(&mut *tx)
+            .await
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        tx.commit().await.expect("commit");
+    }
+}
+
+/// A mirror holding epochs before the floor migration gives every one of
+/// them approval form 1, the form each was published in, and keeps no
+/// default after it: an epoch mirrored later states its form.
+///
+/// Epochs mirrored before the floor migration take approval form 1, and no later epoch takes a form by default.
+/// ´claim:mirror:epochs-mirrored-before-the-floor-take-form-one´
+#[sqlx::test(migrations = false)]
+async fn epochs_mirrored_before_the_floor_take_form_one(pool: PgPool) {
+    apply_migrations(&pool, |name| name < FLOOR).await;
+    for epoch in [1_i64, 2] {
+        sqlx::query("INSERT INTO mirror_epochs (epoch, asserted_at) VALUES ($1, $2)")
+            .bind(epoch)
+            .bind(closed_at(epoch))
+            .execute(&pool)
+            .await
+            .expect("an epoch as an older mirror holds it");
+    }
+    apply_migrations(&pool, |name| name >= FLOOR).await;
+
+    let forms: Vec<(i64, i16)> =
+        sqlx::query_as("SELECT epoch, approval_form FROM mirror_epochs ORDER BY epoch")
+            .fetch_all(&pool)
+            .await
+            .expect("forms");
+    assert_eq!(
+        forms,
+        [
+            (1, ApprovalForm::ActAndSeal.number()),
+            (2, ApprovalForm::ActAndSeal.number())
+        ]
+    );
+    let unstated = sqlx::query("INSERT INTO mirror_epochs (epoch, asserted_at) VALUES (3, $1)")
+        .bind(closed_at(3))
+        .execute(&pool)
+        .await
+        .expect_err("a later epoch states its form");
+    assert!(unstated.to_string().contains("approval_form"), "{unstated}");
+}
