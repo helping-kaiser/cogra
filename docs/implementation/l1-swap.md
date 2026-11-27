@@ -43,7 +43,7 @@ choices and are shared by the server and both clients:
   the stand-in" (`crypto.rs:3-5`;
   [open-questions.md Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation)).
 - The address an actor has: hex of the first 20 bytes of SHA-256 of
-  the public key, "a stand-in convention" (`crypto.rs:129-135`).
+  the public key, "a stand-in convention" (`crypto.rs:134-140`).
 - The identifier text form (`act:<author>:<seq>:<family>` and the
   node terms), which every CoGra table keys on verbatim
   (`identifier.rs:12-14`; [data-model.md "The record mirror"](data-model.md#the-record-mirror)).
@@ -70,11 +70,11 @@ seam ([architecture.md §5](architecture.md#5-the-seam-is-one-boundary)).
 | Operation | What it does | Behind it on the stand-in | At the swap |
 |---|---|---|---|
 | `seal(Submission)` | Relay leg 1: body, dependency list and dependency nonce, content pre-digest, pre-commitment and pre-signature, plus the author's public key; never the content pair. Returns the sealed verified act with both host salts. | Formation against the census, dependency bounds, the address check (§3.1), pre-commitment recomputation, salts, seal; stores the row (`seal.rs:94-221`). | The network's admission endpoint in its declared transcript (§3.2). |
-| `approve(ApprovalWitness)` | Relay leg 2: the act becomes orderable. | Verifies the witness under the key stored at sealing (`seal.rs:297-349`). | Same, to the network. |
-| `epochs_since(after)` | Every published epoch after the cursor, in order — ingestion's only input. | Reads its own `l1_epochs`/`l1_acts` (`close.rs:917`). | The network's published packages, mapped into CoGra's types (§3.3). |
+| `approve(ApprovalWitness)` | Relay leg 2: the act becomes orderable. | Verifies the witness under the key stored at sealing (`seal.rs:301-356`). | Same, to the network. |
+| `epochs_since(after)` | Every published epoch after the cursor, in order — ingestion's only input. | Reads its own `l1_epochs`/`l1_acts` (`close.rs:968`). | The network's published packages, mapped into CoGra's types (§3.3). |
 | `balance(address)` | B_i, the residual balance b_i and the action count N_i, in micro-units. | `l1_accounts`, numbers only. | B_i from the realization's settled snapshot, b_i and N_i from the final ledger (§3.6). |
 | `host_public_key()` | The key clients verify seals under (served as `Query.hostPublicKey`). | A seed minted on first use in `l1_host`. | The network host's key; how it is published and rotated is the network's (§3.10). |
-| `current_theta()` | The θ the next close charges — the prepare pre-check's price. | The wall controller's burn image (`close.rs:639`). | The network's published schedule (§3.6). |
+| `current_theta()` | The θ the next close charges — the prepare pre-check's price. | The wall controller's burn image (`close.rs:686`). | The network's published schedule (§3.6). |
 | `max_payload_bytes()` | M_payload, read by prepare and the carriage checks. | `StandInConfig::max_payload_bytes`, 64 KiB by default. | The network's published constant. |
 | `request_admission_burn(address, amount, key)` | The admission fund's burn to an address, idempotent by key. | Records the burn, settles after `settlement_delay_epochs`. | A burn on the realization, which is not a Layer 1 write (§3.6). |
 | `burn_settlement(ticket)` | Pending, Settled or Failed. | Pending or Settled. | The realization's settlement read. |
@@ -157,15 +157,15 @@ permanent for the life of the graph, and not a signing key
 [§1.1](../primitive/layer1-interface.md#11-the-burn-interface-and-requirements-r1r11)).
 
 **CoGra today.** Address, author atom and signing key coincide: the
-address is computed from the Ed25519 key (`crypto.rs:129-135`). The
+address is computed from the Ed25519 key (`crypto.rs:134-140`). The
 tie is checked in five places:
 
 - the stand-in refuses to seal a proposal whose key does not give the
   stated author (`seal.rs:147-153`);
-- the shared submission check does the same (`proposal/mod.rs:332-337`);
+- the shared submission check does the same (`proposal/mod.rs:333-338`);
 - the stand-in verifies the approval under the key stored at sealing
-  (`seal.rs:327-337`), and the relay does so before holding a witness
-  (`relay.rs:329-352`);
+  (`seal.rs:330-342`), and the relay does so before holding a witness
+  (`relay.rs`, `check_witness`);
 - the key ceremony refuses an address the key does not give
   (`crates/api/src/onboarding.rs:377-387`);
 - `actors.actor_pubkey` and `actors.realization_address` are each
@@ -222,7 +222,7 @@ standard's structure and CoGra's own bytes:
   with no extension slot (`crates/common/src/l1/handshake.rs:60-85`);
 - the pre-commitment hashes the encoded body and both pre-digests
   under `cogra-l1:pre-commitment:v2`; the content and dependency
-  editions are 2 (`proposal/mod.rs:43-60`);
+  editions are 2 (`proposal/mod.rs:51-61`);
 - the host seal covers the eight-element encoded verified act
   (`handshake.rs`, `seal_message`); the approval covers the act alone —
   a four-element array of the encoded body, both commitments and a
@@ -253,10 +253,10 @@ standard's structure and CoGra's own bytes:
   no new one arises, and its staged write expires with the GC after
   `gc_after_epochs` epochs (1,200 by default) like any write that does
   not land;
-- the tags live in `crypto.rs:14-32`, `proposal/mod.rs:32-48`,
+- the tags live in `crypto.rs:14-38`, `proposal/mod.rs:32-49`,
   `web/src/lib/crypto/hashing.ts:15-21` and
   `android/core/crypto/.../Hashing.kt:20-26`; "the `PN-*` strings
-  arrive with the real substrate" (`crypto.rs:22-23`).
+  arrive with the real substrate" (`crypto.rs:23-24`).
 
 CoGra claims no courtesy handshake edition and encodes no publication
 intent.
@@ -336,12 +336,13 @@ The host publishes the seven parts of ``post:network:host-contract``
   package binds the empty set. The closure binds none of
   host-contract parts (iii)–(v) and (vii), which the stand-in does not
   compute (§3.7).
-- Ingestion checks the order of record (`EpochPackage::check_order_of_record`,
-  `handshake.rs:647`) and that the epoch follows the cursor
-  (`postgres-store/src/mirror.rs:220-233`), then stores records, legs,
-  each record's replay floor and the epoch instant. A record mirrored
-  before the record carried the floor is filled by the next pass from
-  the published packages, through the seam (`ingest.rs:165-203`). It
+- Ingestion checks the order of record (`handshake.rs`,
+  `EpochPackage::check_order_of_record`) and that the epoch follows the
+  cursor (`postgres-store/src/mirror.rs`, `ingest_epoch`), then stores
+  records, legs, each record's replay floor and the epoch instant. A
+  record mirrored before the record carried the floor is filled by the
+  next pass from the published packages, through the seam (`ingest.rs`,
+  `repair_floor`). It
   verifies no signature, seal or commitment.
 - The mirror computes domain, mask and tier per leg from CoGra's copy
   of the census (`common::l1::census`); prepare runs formation against
@@ -477,7 +478,7 @@ configurable number of epochs (`lib.rs:6-10`). θ sits at the reference
 50_186 µ — q(1) on the stand-in's micro-unit grid — because the
 controller's width input is 1
 ([roadmap.md](roadmap.md#the-stand-in-and-the-swap)). Prepare decides
-W1 on exact integers (`Micro`, `handshake.rs:679-700`). An admission
+W1 on exact integers (`handshake.rs`, `Micro`). An admission
 Registration's approval is held until its funding settles
 (`relay.rs:264-312`), and an unchained Registration's pre-check reads
 its funding row, not B_i (`prepare.rs:338-354`). The CGT rail is
