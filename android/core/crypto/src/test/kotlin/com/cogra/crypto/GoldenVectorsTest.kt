@@ -50,12 +50,10 @@ class GoldenVectorsTest {
     // shape of vectors it holds, and this client reads that shape. It
     // says nothing about whether the file was regenerated recently —
     // that is the Gradle input's job (build.gradle.kts).
-    // 3: the handshake took the original's structure (act identifier and
-    // pre-commitment in every pre-digest and commitment, editions, the
-    // approval over the act alone).
+    // 4: the handshake with the approval over the act alone.
     @Test
     fun theVectorsFileIsTheContractVersionThisClientReads() {
-        assertThat(vectors.str("version")).isEqualTo("3")
+        assertThat(vectors.str("version")).isEqualTo("4")
     }
 
     @Test

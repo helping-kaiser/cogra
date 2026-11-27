@@ -189,10 +189,8 @@ function bodyOf(v: BodyVector): StructuralBody {
 // of vectors it holds, and this client reads that shape. Whether it was
 // regenerated recently is the exporter's own drift test to answer.
 it("is the contract version this client reads", () => {
-  // 3: the handshake took the original's structure (act identifier and
-  // pre-commitment in every pre-digest and commitment, editions, the
-  // approval over the verified act and its seal).
-  expect(vectors.version).toBe(3);
+  // 4: the handshake with the approval over the act alone.
+  expect(vectors.version).toBe(4);
 });
 
 it("encoding vectors match", () => {

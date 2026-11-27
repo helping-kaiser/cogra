@@ -868,9 +868,10 @@ fn device_refusals(
 /// with one nonce per removable projection (layer1-interface.md §8.2);
 /// `proposalEnvelope` pins the prepared proposal's wire form over the same
 /// proposal; `proposalHandshakeDeviceRefusals` the rest of the device's
-/// refusals, each with the refusal it states. `version` names the shape of the document, and the number
-/// moves only once every client reads a new shape, which is what each
-/// client's own version assertion states.
+/// refusals, each with the refusal it states. `version` names the shape
+/// of the document, and the number moves only once every client reads a
+/// new shape, which is what each client's own version assertion states.
+/// Version 4 is the handshake with the approval over the act alone.
 fn build_vectors() -> Value {
     let actor_seed: [u8; 32] = seq_bytes(0x01, 32).try_into().expect("32 bytes");
     let actor = ActorKey::from_seed(actor_seed);
@@ -967,7 +968,7 @@ fn build_vectors() -> Value {
     ));
 
     json!({
-        "version": 3,
+        "version": 4,
         "encoding": encoding_vectors(),
         "families": family_vectors(),
         "rejections": rejection_vectors(),
