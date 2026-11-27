@@ -75,7 +75,9 @@ Conventions:
   relates that key to the stated Actor. A record holds all of them
   or none: a record mirrored before the package carried them holds
   none until the next ingestion pass fills it from the published
-  sequence, through the seam. Ingestion verifies none of them.
+  sequence, through the seam; a record the sequence does not carry
+  stays empty, and the server re-reads the sequence for it only once
+  per process. Ingestion verifies none of them.
 - **Indexes serve the standing query shapes:** by **author**
   (forward expansion — the feed's hop-by-hop frontier queries —
   and per-author bundle folds), by **target** (fold inputs,
