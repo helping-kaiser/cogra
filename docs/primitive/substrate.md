@@ -205,7 +205,7 @@ person ↔ actor association — identity association is terminal by
 contract — and the carriage stores, nothing more). L1's admission
 handshake requires two author signatures per act — the proposal
 pre-commitment before host salting, and the approval witness over
-the exact act the host sealed, and nothing beside it
+the exact host-sealed verified act
 ([layer1-interface.md §8.2](layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake))
 — so one write runs in five steps:
 
@@ -233,8 +233,10 @@ the exact act the host sealed, and nothing beside it
    from its own payload and content nonce, and the dependency
    commitment against the dependency list, and signs the **approval
    witness** over the act alone — its body and both commitments; the
-   host seal travels beside the act and is not signed — only then is
-   the act orderable. The
+   host seal travels beside the act and is not signed, where the
+   stand-in differs from §8.2
+   ([l1-swap.md §3.2](../implementation/l1-swap.md#32-the-handshake-the-clients-speak))
+   — only then is the act orderable. The
    backend relays the approval and drives retries across epoch
    boundaries; relaying confers nothing: both signatures cover
    the act, so the backend can neither alter it nor author one

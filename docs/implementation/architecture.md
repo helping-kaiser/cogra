@@ -338,8 +338,10 @@ steps:
    recomputes from its own payload and content nonce, and the
    dependency commitment over the dependency list, then signs the
    **approval witness** over the act alone — its body and both
-   commitments, not the seal — only then is
-   the act orderable. The backend relays the approval and drives
+   commitments, not the seal, where the stand-in differs from the
+   interface document
+   ([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak))
+   — only then is the act orderable. The backend relays the approval and drives
    retries across epoch boundaries. It records on the staged write
    that an approval is being sent before it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an

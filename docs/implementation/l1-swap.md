@@ -206,7 +206,7 @@ rotation: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-acto
 **Layer 1 requires.** The closure states the handshake's properties:
 a signed pre-commitment, a host-sealed verified act naming each
 commitment's formation edition, and an approval witness over that
-exact act; only an approved verified act is orderable
+exact verified act and its seal; only an approved verified act is orderable
 ([§8.2](../primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
 The concrete transcript is a courtesy standard
 (``def:graph:courtesy-handshake``): its body carries an opaque signed
@@ -230,7 +230,10 @@ standard's structure and CoGra's own bytes:
   (`act_approval_message`, `approval_digest`); the pre-commitment, the
   pre-signature, the editions, the frame version and the host seal
   travel beside the act as its seal attestation, which the approval
-  does not cover;
+  does not cover. Here the stand-in differs from §8.2, whose witness
+  covers the verified act and its seal: the stand-in's approval signs
+  the act alone, and the host seal is a separate object beside it, the
+  form the L1 team's later text defines;
 - the approval form is fixed per epoch, never per act: every package
   states it, and the epochs closed before the approval covered the act
   alone keep the form over the verified act and its host seal

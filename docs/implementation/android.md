@@ -81,7 +81,9 @@ pre-commitment and the content pre-digest the device forms from
 its own payload and content nonce; and the dependency commitment
 recomputes over the act identifier, that pre-commitment and the
 dependency list the device holds. The approval then signs the act
-alone — its body and both commitments, not the host seal. The payload is opaque
+alone — its body and both commitments, not the host seal, where the
+stand-in differs from the interface document
+([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak)). The payload is opaque
 bytes to these checks, so what they establish is that
 the host returned the act this device signed — not that the
 envelope encodes what the user typed

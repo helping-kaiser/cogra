@@ -69,7 +69,9 @@ Conventions:
   "Act envelope"). Each mirrored epoch keeps the approval form its
   package states, which names the message every witness of the
   epoch verifies over: the act alone, or, for the epochs closed
-  before that, the verified act and its host seal. No record check
+  before that, the verified act and its host seal (where the
+  stand-in differs from the interface document:
+  [l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak)). No record check
   relates that key to the stated Actor. A record holds all of them
   or none: a record mirrored before the package carried them holds
   none until the next ingestion pass fills it from the published

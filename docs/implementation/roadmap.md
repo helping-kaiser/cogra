@@ -225,7 +225,9 @@ deployment declares the structural floor 3/37, and its marker policy
 is the epoch close itself; it declares no verification case. Each
 accepted act is published at the replay floor: its record carries the
 act — the approved body, both commitments, the public key it maps
-both signatures to and the approval witness over the act alone — and
+both signatures to and the approval witness over the act alone, where
+the stand-in differs from the interface document
+([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak)) — and
 beside it the seal attestation — the signed pre-commitment, the
 formation edition each commitment names, the frame version and the
 host seal — so that each signature verifies under that key, the seal
