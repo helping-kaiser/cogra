@@ -1485,13 +1485,14 @@ async fn the_switch_migration_marks_the_writes_whose_seal_is_recorded(pool: PgPo
         let p = proposal("alice", seq);
         let id = stage(&pool, actor_id, &p, prepared_epoch).await;
         if let Some(seal) = sealed {
-            staged::record_pre_signed(&pool, id, &pre_parts())
+            let parts = pre_parts_with(vec![10 + seq as u8; 32]);
+            staged::record_pre_signed(&pool, id, &parts)
                 .await
                 .expect("pre-sign");
             if seal {
-                staged::record_sealed(&pool, id, &sealed_act(&p))
-                    .await
-                    .expect("seal");
+                let mut act = sealed_act(&p);
+                act.act.pre_commitment = parts.pre_signed(&p).pre_commitment().to_vec();
+                staged::record_sealed(&pool, id, &act).await.expect("seal");
             }
         }
         if relaying {
