@@ -1256,6 +1256,7 @@ label.
 | `test:unit:a-ranked-read-pins-an-ingested-epoch`                                                               | a_ranked_read_pins_an_ingested_epoch                                                        |
 | `test:unit:a-renamed-file-is-still-refused`                                                                    | a_renamed_file_is_still_refused                                                             |
 | `test:unit:a-rendition-over-the-cap-is-refused-before-it-is-read`                                              | a_rendition_over_the_cap_is_refused_before_it_is_read                                       |
+| `test:unit:a-repair-that-left-an-epoch-unfilled-does-not-read-for-it-again`                                    | a_repair_that_left_an_epoch_unfilled_does_not_read_for_it_again                             |
 | `test:unit:a-restore-time-allows-the-skew-and-no-more`                                                         | a_restore_time_allows_the_skew_and_no_more                                                  |
 | `test:unit:a-saved-cursor-round-trips-and-a-foreign-one-does-not-decode`                                       | a_saved_cursor_round_trips_and_a_foreign_one_does_not_decode                                |
 | `test:unit:a-sender-quoted-whole-reads-as-the-mailbox-inside`                                                  | a_sender_quoted_whole_reads_as_the_mailbox_inside                                           |

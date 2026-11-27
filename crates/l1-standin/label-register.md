@@ -57,6 +57,7 @@ label.
 | `test:integration:seal-rejects-identifier-reuse-and-key-change`                           | seal_rejects_identifier_reuse_and_key_change                           |
 | `test:integration:the-dependency-nonce-is-held-exactly-with-its-opening`                  | the_dependency_nonce_is_held_exactly_with_its_opening                  |
 | `test:integration:the-dependency-salt-survives-acceptance-so-the-fraud-proof-still-opens` | the_dependency_salt_survives_acceptance_so_the_fraud_proof_still_opens |
+| `test:integration:the-form-split-holds-under-the-act-budget`                              | the_form_split_holds_under_the_act_budget                              |
 | `test:integration:the-host-row-never-holds-the-content-pair-at-any-stage`                 | the_host_row_never_holds_the_content_pair_at_any_stage                 |
 | `test:integration:the-migration-refuses-a-world-and-changes-nothing`                      | the_migration_refuses_a_world_and_changes_nothing                      |
 | `test:integration:the-price-leads-by-one-boundary`                                        | the_price_leads_by_one_boundary                                        |
