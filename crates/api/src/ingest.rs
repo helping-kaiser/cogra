@@ -570,7 +570,10 @@ mod tests {
         floor.left(Some(7));
         assert!(!floor.reads(7), "the same epoch left unfilled");
         assert!(floor.reads(3), "an older epoch emptied since");
-        assert!(floor.reads(9), "the epoch was filled and a later one is not");
+        assert!(
+            floor.reads(9),
+            "the epoch was filled and a later one is not"
+        );
         floor.left(None);
         assert!(floor.reads(7), "a filled mirror forgets the epoch");
     }

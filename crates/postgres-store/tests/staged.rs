@@ -1499,15 +1499,11 @@ async fn the_switch_migration_marks_the_writes_whose_seal_is_recorded(pool: PgPo
         }
         marked.push((id, sealed == Some(true)));
     }
-    assert_eq!(
-        staged::expire_due(&pool, 10, 10).await.expect("expires"),
-        2
-    );
-    let states: Vec<String> =
-        sqlx::query_scalar("SELECT state FROM staged_writes ORDER BY seq")
-            .fetch_all(&pool)
-            .await
-            .expect("states");
+    assert_eq!(staged::expire_due(&pool, 10, 10).await.expect("expires"), 2);
+    let states: Vec<String> = sqlx::query_scalar("SELECT state FROM staged_writes ORDER BY seq")
+        .fetch_all(&pool)
+        .await
+        .expect("states");
     assert_eq!(
         states,
         [
