@@ -383,7 +383,7 @@ fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Resu
         Ok(())
     } else {
         Err(RelayError::SignatureInvalid(
-            "approval witness does not verify over the sealed act".into(),
+            "approval witness does not verify over the act".into(),
         ))
     }
 }

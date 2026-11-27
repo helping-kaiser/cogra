@@ -4,8 +4,8 @@
 //! (layer1-interface.md §8.2). `seal` runs the act checks on a submission,
 //! adds salts, forms the binding commitments, and seals the verified act;
 //! `approve` verifies the approval witness over that exact act — its body
-//! and both commitments, not the seal. Ordering admits only a verified act carrying a valid
-//! approval witness.
+//! and both commitments, not the seal. Ordering admits only a verified act
+//! carrying a valid approval witness.
 //!
 //! The submission carries no content pair, and this host never asks for
 //! one: every act check, both commitments and the seal are computed from
@@ -296,9 +296,8 @@ pub(crate) async fn sealed_act(
 /// form, or, for an act sealed before the approval covered the act alone,
 /// the sealed-act form as well. The form that verified is kept with the
 /// act, and the close orders acts of one form per epoch (`crate::close`).
-/// Then it marks the act
-/// approved. Idempotent once already approved: a repeat call re-checks
-/// nothing and changes nothing.
+/// Then it marks the act approved. Idempotent once already approved: a
+/// repeat call re-checks nothing and changes nothing.
 pub(crate) async fn approve(
     standin: &StandIn,
     witness: ApprovalWitness,

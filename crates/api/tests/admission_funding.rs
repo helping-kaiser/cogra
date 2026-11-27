@@ -1215,7 +1215,7 @@ async fn a_vouch_decision_lands_nothing_on_l1_until_signed(pool: PgPool) {
 
 /// A held witness is relayed later by a pass the device never hears from,
 /// so the relay checks it before holding it: a witness that does not
-/// verify over the sealed act is refused at once, while the device can
+/// verify over the act is refused at once, while the device can
 /// still fix it, and nothing is held.
 ///
 /// A held approval's witness is verified before it is held, so a bad one is refused while the device can still fix it.
