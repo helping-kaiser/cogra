@@ -682,7 +682,10 @@ private fun NotFoundPage(comment: Boolean) {
     EmptyState(
         testTag = testTag,
         title = stringResource(title),
-        modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
+        // The screen's column stretches the state across its gutters.
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.x6, vertical = Space.x2),
     )
 }
 
