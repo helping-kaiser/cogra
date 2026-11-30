@@ -2823,9 +2823,11 @@ item 33, jakob's rulings the same day).
   2026-11-13, N7). **The stream and the viewer never show a cover**: a
   clip there plays at its own shape, or stands paused on its own frame,
   and only a clip that cannot load may show its cover, whole at its 4:5,
-  centred, nothing cropped (N7, V1). **Letterboxing exists nowhere else
-  in the product**: a clip fills the frame it is given, and the full 9:16
-  frame lives on the stream and in the viewer. The
+  centred, nothing cropped (N7, V1). **A clip there is shown whole,
+  never cropped** — as large as its stage allows, centred on black
+  (jakob 2026-11-30, 29.1). **Letterboxing exists nowhere else in the
+  product**: a clip fills the frame it is given, and the whole clip
+  lives on the stream and in the viewer. The
   post-fits-the-screen cap still bounds the tile as it bounds every
   tile, and under it the tile is **filled, never fitted**. **Square is
   the comment scale's shape**, and a comment's pictures and clips alike
@@ -2856,8 +2858,9 @@ item 33, jakob's rulings the same day).
   as tall as they are wide (squares since round 35). A landscape clip
   keeps the ordinary grammar, a tap to its post. **It is the list it was opened from narrowed to
   them**, in that list's order — the feed, Saved's cards, History's rows,
-  a profile's posts (jakob 2026-10-12; Saved, History's sibling, round
-  26): the same graph, the same order, a mechanical
+  a profile's posts, a tag's page and the clips tagged with that tag
+  (jakob 2026-10-12; Saved, History's sibling, round 26; the tag's page,
+  jakob 2026-11-11): the same graph, the same order, a mechanical
   filter, and **no second algorithm**. Nothing labels it, because a header saying "your feed"
   is the reassurance only a product that ranks two ways needs. What
   says it instead is the **score on the rail** — the reader's own
@@ -2874,17 +2877,19 @@ item 33, jakob's rulings the same day).
   score drill-down (item 13) — one element, two surfaces, two
   destinations.
 - **The rail, top to bottom: author · stance · comments · share ·
-  the score.** People lead, the way they lead on a card; then the acts
-  in the card's own order, with share arriving after them; the door
-  out last, so a thumb reaching for the stance never passes over the
-  exit. The stance opens **the same pad** over the paused clip, seal
-  and all, and the count opens **the same comments sheet**. Topics,
-  the reference count and the reader's ⋮ are not on the rail — they
+  the score · ⋮.** People lead, the way they lead on a card; then the
+  acts in the card's own order, with share arriving after them; then
+  the door out, so a thumb reaching for the stance never passes over
+  the exit; and the post's ⋮ lowest, as the dots end every such list,
+  raising the post's own menu over the stream (jakob 2026-11-13, M2;
+  lowest, 2026-11-17). The stance opens **the same pad** over the
+  paused clip, seal and all, and the count opens **the same comments
+  sheet**. Topics and the reference count are not on the rail — they
   belong to the detail view the score opens. Sound obeys the global
   sticky decision; the caption sits along the bottom. The rail is
   **white and shadowed at 28px**, and the unset stance is a **line
   face** in that same weight — `sentiment_neutral`, no disc and no
-  ring, because a plate around one control in a column of five reads
+  ring, because a plate around one control in a column of six reads
   as chrome. Over photography a token colour is not a quiet control
   but an invisible one, so the state that the card says with
   translucency the stream says with the empty face instead. A stance
@@ -2892,7 +2897,10 @@ item 33, jakob's rulings the same day).
 - **The bottom bar stays on the stream.** It is a way of reading the
   feed, not a place outside the app, so the way to every other tab
   stays where it always is — as Instagram, TikTok and YouTube all keep
-  theirs. The seek line sits directly above it.
+  theirs. **It wears the app's theme** (jakob 2026-11-30, 29.3), exactly
+  the bar every root wears, its own hairline its top edge against the
+  black, and the stage ends at that edge. The seek line sits directly
+  above it.
 - **Guest and key-absent gate on the stream exactly as they do in the
   feed** — the join prompt over the paused clip, the key notice per
   the pattern boards. The same edges into the same masters; the stream
@@ -2931,7 +2939,8 @@ item 33, jakob's rulings the same day).
   on black with nothing behind it**: a viewer you can still read a card
   through is not full screen. The black ends below the system status bar,
   which is never the app's to paint — the stream's black and washes stop
-  there too. Nothing is cut there —
+  there too, the strip showing the stream's dark ground with light icons
+  and no paint of the stream's own (seam 169). Nothing is cut there —
   it is the surface every crop in the product is measured against — a
   picture pinch-zooms and **the gallery's swipe and its dots** carry
   over, dots only, no arrows (the pager ruling holds here too: arrows
@@ -7274,10 +7283,11 @@ slots.
 - **The foot takes a reply's quote (round A's docblock, drawn).** `QuotedRow`
   above the field with a × that lets the reply go; landed, the quote rides
   the bubble's head and scrolls to the message it answers.
-- **The share act always opens `Send to a chat` (backlog item 23, ruled in;
-  unified by jakob in the fix pass).** This revises the reel round's "one tap
-  to the platform's own sheet": every share glyph, on every card, detail and
-  reel, opens the send sheet, and the platform's share lives inside it as
+- **Once chats exist, the share act opens `Send to a chat` (backlog item 23,
+  ruled in; unified by jakob in the fix pass).** This revises the reel round's
+  "one tap to the platform's own sheet" for when chats ship (v1.0.0 carries
+  none, so until then the share opens the platform's own sheet): every share
+  glyph, on every card, detail and reel, opens the send sheet, and the platform's share lives inside it as
   `Share outside CoGra`. One symbol — the share glyph everywhere; the send
   arrow stays the seal's alone. The system's node glyphs give the message
   kind `send` (`NODE_GLYPHS`, on reference and search rows and on Saved); it
@@ -8748,7 +8758,8 @@ as the board's own; the back edge in `graph.json` carries the table.
   it narrowed (drawn), `Back to Saved` from Saved (round 26),
   `Back to the profile` from another's posts, `Back to your profile`
   from the reader's own, `Back to History` from History (jakob
-  2026-10-05). A post's clip detail opens no stream — its clip tap
+  2026-10-05), `Back to #<thattag>` from a tag's page (jakob
+  2026-11-11). A post's clip detail opens no stream — its clip tap
   returns into the one the reader came from, which keeps its list's
   noun (round 26).
 - **The opinions page** (`ProfileStances`): `Back to the profile`
