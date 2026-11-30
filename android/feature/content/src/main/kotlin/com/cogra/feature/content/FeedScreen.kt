@@ -225,7 +225,6 @@ fun FeedRoute(
     reselectSignal: Int = 0,
     /** The doors the other kinds' cards and the filter sheet open (FeedKinds.md, FeedSheet.md). */
     kindDoors: FeedKindDoors = FeedKindDoors(),
-    onOpenStream: ((postId: String) -> Unit)? = null,
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -288,7 +287,6 @@ fun FeedRoute(
             hidden = rememberHiddenSet(),
             filter = filterCallbacks(viewModel, kindDoors),
             kinds = kindHooks(viewModel, kindDoors, onOpenPost) { url -> context.sharePost(url) },
-            onOpenStream = onOpenStream,
         )
     }
 }
@@ -316,6 +314,8 @@ data class FeedKindDoors(
     val onComposeWithTag: (String) -> Unit = {},
     /** The filter sheet's `All your topics`: the reader's own Your topics. */
     val onOpenTopics: (() -> Unit)? = null,
+    /** A stream clip's media tap (`Reel.md:3`): the stream opened on that post; null opens the post. */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
 )
 
 private fun filterCallbacks(viewModel: FeedViewModel, doors: FeedKindDoors) = FeedFilterCallbacks(
@@ -337,6 +337,7 @@ private fun kindHooks(
     onComposeWithTag = doors.onComposeWithTag,
     onShareTopic = { name -> share(viewModel.shares.topic(name)) },
     topicStance = feedTopicStanceControl,
+    onOpenStream = doors.onOpenStream,
 )
 
 /**
@@ -361,6 +362,8 @@ data class FeedKindHooks(
     val onComposeWithTag: (String) -> Unit = {},
     val onShareTopic: (String) -> Unit = {},
     val topicStance: @Composable (name: String, node: DataNode) -> Unit = { _, _ -> },
+    /** A post card's stream clip tap: the stream opened on it ([FeedKindDoors.onOpenStream]). */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
 )
 
 /** The tag card's Affinity control on the feed (FeedTagShapes.md: the face is the reader's own Affinity). */
@@ -512,10 +515,8 @@ fun FeedScreen(
     reselectSignal: Int = 0,
     /** The band's filter trigger and its sheet (FeedSheet.md), hoisted. */
     filter: FeedFilterCallbacks = FeedFilterCallbacks(),
-    /** The comment, profile and tag cards' own hooks (FeedKinds.md). */
+    /** The comment, profile and tag cards' own hooks (FeedKinds.md), and the stream's door. */
     kinds: FeedKindHooks = FeedKindHooks(),
-    /** A stream clip's media tap: the stream opened on that post (`Reel.md:3`); null opens the post. */
-    onOpenStream: ((postId: String) -> Unit)? = null,
 ) {
     // THE FILTER SHEET (FeedSheet.md), its trigger's focus and its one polite
     // status — remembered, not saved: a reader who comes back finds the feed,
@@ -817,7 +818,7 @@ fun FeedScreen(
                                                 revealed = state.reveals.isRevealed(post.id, post.sensitiveMark()),
                                                 onReveal = { onReveal(post.id, post.sensitiveMark()) },
                                                 stanceControl = stanceControl,
-                                                onOpenStream = onOpenStream,
+                                                onOpenStream = kinds.onOpenStream,
                                             )
                                         }
                                     }
@@ -1460,7 +1461,6 @@ internal fun PostCard(
     // read — on this card or anywhere — stands as its mark in place (RM-G9),
     // remembered pages included.
     val shown = post.marked(rememberRemovedMarks())
-    val media = mediaDoor(shown, onOpenStream, onClick)
     val card = placement.card
     val tag = "${placement.tag}_post_${post.id}"
     Card(
@@ -1509,8 +1509,8 @@ internal fun PostCard(
                     // the DETAIL's question — "the card's tap opens the post,
                     // the post's tap opens the frame"
                     // (`ViewerPicture.jsx:2-3`) — so it is dropped here.
-                    onOpenMedia = media.open,
-                    openMediaLabel = media.label,
+                    onOpenMedia = mediaDoor(shown, onOpenStream, onClick).open,
+                    openMediaLabel = mediaDoor(shown, onOpenStream, onClick).label,
                     revealed = revealed,
                     onReveal = onReveal,
                 )

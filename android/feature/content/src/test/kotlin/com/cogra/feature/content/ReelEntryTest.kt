@@ -98,7 +98,7 @@ class ReelEntryTest {
                 onOpenPost = { opened.post += it },
                 onOpenActor = {},
                 onOpenTopic = {},
-                onOpenStream = if (streams) ({ id -> opened.stream += id }) else null,
+                kinds = FeedKindHooks(onOpenStream = if (streams) ({ id -> opened.stream += id }) else null),
             )
         }
         compose.waitForIdle()

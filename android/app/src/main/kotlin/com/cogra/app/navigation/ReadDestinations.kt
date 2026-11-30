@@ -203,7 +203,6 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
             openComposer(ComposePost())
         },
         onOpenPost = { id -> navController.navigate(PostDetail(id)) },
-        onOpenStream = { id -> navController.navigate(Reel(id)) },
         // The profile names its way back by the door it came through.
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = FEED_ORIGIN)) },
         onOpenCommentActor = { handle -> navController.navigate(Profile(handle, from = COMMENTS_ORIGIN)) },
@@ -268,6 +267,8 @@ private fun ShellScope.feedKindDoors() = FeedKindDoors(
     },
     onComposeWithTag = { name -> openComposer(ComposePost(tag = name)) },
     onOpenTopics = { navController.navigate(YourTopics) },
+    // A stream clip's tap opens the stream on it (Reel.md:3).
+    onOpenStream = { id -> navController.navigate(Reel(id)) },
 )
 
 /**
