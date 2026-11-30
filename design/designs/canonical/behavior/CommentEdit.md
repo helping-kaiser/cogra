@@ -128,7 +128,7 @@ WHEN the signing is taken GIVEN the edit was opened off the thread, from History
 
 WHEN the signing gets no answer GIVEN the edit stands open -> commentEdit.fault reads That didn't send. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
 
-WHEN the signing is answered with a refusal GIVEN the edit stands open -> commentEdit.fault reads That didn't go through. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
+WHEN the signing is answered with a refusal GIVEN the edit stands open and the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> commentEdit.fault reads That didn't go through. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
 
 WHEN press commentEdit.fault.retry -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit… AND the header's X is named Close
 
