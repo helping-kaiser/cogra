@@ -9,8 +9,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -95,6 +97,15 @@ class IntroScreenTest {
         compose.onRoot().performTouchInput { swipeRight() }
         assertThat(nexts).isEqualTo(0)
         assertThat(skips).isEqualTo(0)
+    }
+
+    @Test
+    fun theDrawnPadIsNotOfferedToAScreenReader() {
+        // OnboardingShape.md:5 — the drawn pad takes no input: the drawing is
+        // cleared, so the tree a screen reader walks carries no pad to act on.
+        show(IntroCard.Shape)
+        compose.onAllNodesWithTag("onboarding_pad").assertCountEquals(0)
+        compose.onNodeWithTag("onboarding.stage").assertExists()
     }
 
     @Test
