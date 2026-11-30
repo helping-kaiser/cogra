@@ -1,0 +1,187 @@
+// The reply seal's bug notice (ReplySeal.md:25, :27; ReplySealComment.md:11,
+// :13; SealFaultBug.md): a staged act refused whose target landed stands
+// `This shouldn't have happened` in Sign comment's place, with Try again,
+// Report a problem and Discard the reply; no answer at all, or a refusal the
+// server placed on a chip, is not the bug. Driven through the real route and
+// ViewModel, so the notice is the refusal's own reading, never a stand-in.
+
+package com.cogra.feature.content.reply
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTextExactly
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.cogra.crypto.ActorKey
+import com.cogra.domain.AttachmentClaim
+import com.cogra.domain.ErrorCode
+import com.cogra.domain.LicenseChoice
+import com.cogra.domain.Outcome
+import com.cogra.domain.PreparedContentView
+import com.cogra.domain.UserError
+import com.cogra.domain.references.ReferenceClaim
+import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.ScriptedSearchRepository
+import com.cogra.domain.testing.SealingWriteRepository
+import com.cogra.domain.testing.ThrowingContentRepository
+import com.cogra.domain.testing.ThrowingMediaProcessor
+import com.cogra.domain.testing.ThrowingMediaRepository
+import com.cogra.domain.testing.ThrowingReferenceRepository
+import com.cogra.domain.testing.ThrowingVideoProcessor
+import com.cogra.domain.testing.signedInSession
+import com.cogra.domain.topics.TagClaim
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp")
+class ReplySealBugNoticeTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val actor = ActorKey.generate()
+    private val identity = FakeIdentityStore().apply { seed = actor.seed() }
+    private val sealer = SealingWriteRepository(actor)
+
+    /** Every prepare answers [outcome]: the seal's press never reaches a signature. */
+    private val content = object : ThrowingContentRepository() {
+        var outcome: Outcome<PreparedContentView> = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+
+        override suspend fun prepareComment(
+            target: String,
+            content: String,
+            license: LicenseChoice,
+            tags: List<TagClaim>,
+            references: List<ReferenceClaim>,
+            attachments: List<AttachmentClaim>,
+            pDirected: Double,
+            pInterest: Double,
+            sensitive: Boolean,
+            sensitiveReason: String?,
+        ): Outcome<PreparedContentView> = outcome
+    }
+
+    private val viewModel = ReplyWizardViewModel(
+        content = content,
+        references = ThrowingReferenceRepository(),
+        media = ThrowingMediaRepository(),
+        processor = ThrowingMediaProcessor(),
+        video = ThrowingVideoProcessor(),
+        signer = WriteSigner(sealer, identity),
+        search = ScriptedSearchRepository(),
+        stagedWrites = sealer,
+        identity = identity,
+        tokens = signedInSession(),
+    )
+
+    private fun target(kind: ReplyTargetKind) = ReplyTarget(
+        id = if (kind == ReplyTargetKind.Post) "p1" else "c1",
+        kind = kind,
+        title = "A post",
+        snippet = "Its words",
+        authorHandle = "tobias",
+    )
+
+    /** A words reply walked to its seal and signed once. */
+    private fun signedAtTheSeal(kind: ReplyTargetKind = ReplyTargetKind.Post) {
+        compose.setContent {
+            ReplyWizardRoute(
+                target = target(kind),
+                onSigned = {},
+                onLeave = {},
+                onRestoreKey = {},
+                viewModel = viewModel,
+            )
+        }
+        compose.runOnIdle {
+            viewModel.onBodyChange("Well answered")
+            viewModel.onNext()
+        }
+        compose.onNodeWithTag("reply_sign").performClick()
+        compose.waitForIdle()
+    }
+
+    // ReplySeal.md:25 — the notice takes Sign comment's place, its three ways with it.
+    @Test
+    fun aRefusedStagedActStandsTheNoticeInSignCommentsPlace() {
+        signedAtTheSeal()
+
+        compose.onNodeWithText("This shouldn't have happened").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(
+            "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.",
+        ).assertIsDisplayed()
+        compose.onNodeWithTag("reply_seal_try_again").assertIsDisplayed()
+        compose.onNodeWithTag("reply_seal_report").assert(hasTextExactly("Report a problem"))
+        compose.onNodeWithTag("reply_seal_discard").assert(hasTextExactly("Discard the reply"))
+        compose.onNodeWithTag("reply_sign").assertDoesNotExist()
+        // NEVER a line in the failure voice: the server's words stand nowhere.
+        compose.onNodeWithText("nope").assertDoesNotExist()
+        compose.onNodeWithTag("reply_problem").assertDoesNotExist()
+    }
+
+    // ReplySealComment.md:11 — aimed at a comment, the same notice.
+    @Test
+    fun aimedAtACommentTheSameNoticeStands() {
+        signedAtTheSeal(ReplyTargetKind.Comment)
+
+        compose.onNodeWithText("This shouldn't have happened").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("reply_seal_discard").assert(hasTextExactly("Discard the reply"))
+    }
+
+    // ReplySeal.md:19 — no answer reached the seal: the fault, never the bug.
+    @Test
+    fun noAnswerIsTheFaultNotTheBug() {
+        content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("reply_seal_report").assertDoesNotExist()
+    }
+
+    // ReplySeal.md:23 — a tag the server named by its place is said on its row, never the bug.
+    @Test
+    fun aRefusalPlacedOnAChipIsNotTheBug() {
+        content.outcome = Outcome.Refused(
+            listOf(UserError(ErrorCode.BAD_INPUT, "no such topic", field = listOf("tags", "0"))),
+        )
+        compose.runOnIdle { viewModel.tagPicker.onStageTag("rust") }
+        signedAtTheSeal()
+
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("reply_sign").assertExists()
+    }
+
+    // ReplySeal.md:27 — Discard the reply asks first, and discards nothing unasked.
+    @Test
+    fun discardTheReplyAsksFirst() {
+        signedAtTheSeal()
+
+        compose.onNodeWithTag("reply_seal_discard").performScrollTo().performClick()
+
+        compose.onNodeWithText("Discard this reply?").assertIsDisplayed()
+        compose.onNodeWithText("Nothing is kept.").assertIsDisplayed()
+        assertThat(viewModel.state.value.outcome).isNull()
+    }
+
+    // SealFaultBug.md:21 — Try again asks again; the same refusal leaves the notice as it was.
+    @Test
+    fun tryAgainAsksAgainAndTheSameRefusalKeepsTheNotice() {
+        signedAtTheSeal()
+
+        compose.onNodeWithTag("reply_seal_try_again").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("This shouldn't have happened").assertExists()
+        assertThat(viewModel.state.value.body).isEqualTo("Well answered")
+    }
+}
