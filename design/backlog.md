@@ -7250,3 +7250,10 @@ ground with a light pill. That question assumed the bar was dark and the stage r
 bar wears the app's theme and the stage ends at its top edge (jakob 2026-11-30, 29.3), so by the
 same rule (the strip shows the surface under it) the strip shows the bar's ground in the app's
 theme. For the orchestrator to answer impl.
+
+### 328 · The applicant's locked stance face on the stream's rail · *design* · **filed 2026-11-30**
+
+Round 73, item 7. An applicant's stance face on the rail takes the applicant's lock with its existing
+line, `You can give your opinion once you're in.` (`Reel.md`, `staged-surfaces.md`). The lock's look
+over media — the rail's white face at the locked opacity — is undrawn; no Reel board draws an
+applicant. A drawing item.
