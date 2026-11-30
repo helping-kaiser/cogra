@@ -6982,8 +6982,20 @@ function NewInviteSheet() {
    The frame's names are the `onboarding` prefix's (round 7): `skip`, `title`,
    `body`, `dots`, `next`, and `stage` for the illustration, whose labelled
    pieces its board names; every board this frame stands on that is not
-   registered renders them stripped. */
+   registered renders them stripped.
+
+   THE INTRO SHIPS AS DRAWN, SO IT DRAWS ONLY jakob's OWN PICTURES AND NO
+   PICTURE OF A PERSON (jakob 2026-11-30, question 27). The friend you follow
+   is `CoGra Dev` · `@cogra_dev`, the official account, whose face is the
+   purple flower (`intro-flower.jpg`); the post on card 1 is the lake, the
+   layered post on card 4 the workbench, the earrings and the cup (the
+   `intro-*.jpg` fixtures, re-encoded without metadata; `assets/photos/`
+   records where they come from). Everyone else on the cards wears their
+   monogram, and the reader's own face (`you`) is the reader's own picture,
+   their monogram where they have none — the board draws the sample
+   reader's. No other board takes these people or pictures. */
 const INTRO_STEPS = 5;
+const COGRA_DEV = { handle: "cogra_dev", displayName: "CoGra Dev", src: "intro-flower.jpg" };
 
 function IntroDots({ step }) {
   return (

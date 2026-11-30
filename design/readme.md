@@ -800,7 +800,13 @@ there so media layouts can be judged at real ratios, and it sets the
 register: the everyday-post register, warm and human, not brand
 stock. No grain filter, no duotone, no
 illustration style. **Still never invent imagery** — a tile with no
-source reserves its space and says what belongs there.
+source reserves its space and says what belongs there. **The intro
+ships as drawn, so it draws only jakob's own photographs and no
+picture of a person** (jakob 2026-11-30): the friend the reader follows
+is `CoGra Dev` · `@cogra_dev`, the official account, its face a purple
+flower; everyone else wears their monogram; the reader's own face is
+their own picture, their monogram where they have none
+(`assets/photos/README.md`; the `intro-*.jpg` fixtures).
 
 `MediaAttachment` carries the two rules the product settled on
 2026-08-26: **portrait caps at 4:5**, and **video autoplays muted with
