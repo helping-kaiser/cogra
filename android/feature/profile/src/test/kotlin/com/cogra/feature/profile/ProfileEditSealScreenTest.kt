@@ -32,13 +32,14 @@ class ProfileEditSealScreenTest {
     private var backs = 0
     private var leaves = 0
     private var notNows = 0
+    private var reports = 0
 
     private val atRest = ProfileEditUiState(
         loading = false,
         displayName = "Sol Ferreira",
         bio = "New bio",
         websiteUrl = "https://sol.example",
-        readDisplayName = "Sol Ferreira",
+        staged = setOf(ProfileField.Bio, ProfileField.Website),
         stage = ProfileEditStage.Seal,
     )
 
@@ -51,6 +52,7 @@ class ProfileEditSealScreenTest {
                     onBack = { backs += 1 },
                     onLeave = { leaves += 1 },
                     onNotNow = { notNows += 1 },
+                    onReport = { reports += 1 },
                 ),
             )
         }
@@ -161,14 +163,28 @@ class ProfileEditSealScreenTest {
         compose.onNodeWithText("This shouldn't have happened").assertExists()
         compose.onNodeWithTag("profile_edit_seal_try_again").assert(hasText("Try again")).performClick()
         compose.onNodeWithTag("profile_edit_seal_report").assert(hasText("Report a problem"))
+            .performScrollTo().performClick()
         compose.onNodeWithTag("profile_edit_seal_not_now").performScrollTo().performClick()
         assertThat(signs).isEqualTo(1)
         assertThat(notNows).isEqualTo(1)
+        // The notice's Report a problem opens the report page (ReportProblem.md:3).
+        assertThat(reports).isEqualTo(1)
+    }
+
+    /** The device's own refusal reads as an answered refusal (copy-voice:1611-1613), never the bug notice. */
+    @Test
+    fun theDevicesRefusalIsTheNotThroughLineWithRetry() {
+        render(atRest.copy(fault = ProfileSealFault.NotThrough))
+        compose.onNodeWithTag("profile_edit_seal_not_through").assert(hasText("That didn't go through. Try again."))
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("profileEditSeal.foot.sign").assertDoesNotExist()
+        compose.onNodeWithTag("profile_edit_seal_retry").performScrollTo().performClick()
+        assertThat(signs).isEqualTo(1)
     }
 
     @Test
     fun aRemovedPictureReadsTheRemovalAndTheMonogram() {
-        render(atRest.copy(bio = "", websiteUrl = "", avatar = ProfileImageState.Cleared))
+        render(atRest.copy(bio = "", websiteUrl = "", staged = emptySet(), avatar = ProfileImageState.Cleared))
         compose.onNodeWithText("The picture removed").assertExists()
         compose.onNodeWithTag("profile_edit_seal_picture").assertExists()
     }

@@ -188,6 +188,24 @@ describe("a stance pick's Retry asks the same signing again", () => {
     expect(retried).toEqual({ kind: "success", value: { records: 1 } });
   });
 
+  // K-REJECTED-SAME-INTENT-SKIPS-STATE-READ: the same pick, refused by the
+  // device's intent check on its re-ask (the target's facts moved between the
+  // presses), over a first attempt whose approval went out with its answer
+  // lost. Retiring it unread would sum the pick twice.
+  it("a re-ask the device refuses reads the states first: a first attempt already relaying is landing", async () => {
+    const prepares = host({ "w-1": "RELAYING" });
+    const { signer: writes, signedAgain } = signer([lost], [deviceRefused]);
+    const { data, retired } = seam(writes);
+
+    await data.commit(POST, PICK);
+    const retried = await data.commit(POST, PICK);
+
+    expect(signedAgain.map((call) => call.ids)).toEqual([["w-1"]]);
+    expect(prepares).toEqual([PICK]);
+    expect(retired).toEqual([]);
+    expect(retried).toEqual({ kind: "success", value: { records: 1 } });
+  });
+
   it("a changed pick over a first attempt the server already took signs nothing new: it is landing", async () => {
     const prepares = host({ "w-1": "RELAYING" });
     const { signer: writes, signedAgain } = signer([lost]);
@@ -320,9 +338,96 @@ describe("a stance pick's Retry asks the same signing again", () => {
       expect(prepares).toEqual([PICK, PICK]);
       expect(signedAgain).toEqual([["w-1"]]);
     });
+
+    // EACH COMMIT'S RETRY ASKS ITS OWN ATTEMPT (SigningAfterClose.md:27: "the
+    // same signing is asked again … AND NEVER anything else is signed"): the
+    // overlapping commit's Retry, from its own surface, is that commit's
+    // signing — never the first commit's, which has a Retry of its own.
+    describe("an overlapping commit that fails is asked again by its own Retry", () => {
+      /** The first signing held open; the overlapping one answers lost; every re-sign done. */
+      function overlapFails() {
+        let release: (answer: Answer) => void = () => {};
+        const first = new Promise<Answer>((resolve) => (release = resolve));
+        const signedAgain: string[][] = [];
+        let calls = 0;
+        const writes: WriteSigner = {
+          signStaged: vi.fn(),
+          sign: vi.fn(async (staged: readonly StagedWriteView[]) => {
+            calls += 1;
+            const answer = calls === 1 ? await first : lost;
+            return staged.map((write) => answer(write.id));
+          }),
+          signAgain: vi.fn(async (ids: readonly string[]) => {
+            signedAgain.push([...ids]);
+            return ids.map((id) => done(id));
+          }),
+          signCarriedAtLanding: vi.fn(async () => []),
+          resume: vi.fn(async () => []),
+        };
+        return { writes, signedAgain, release: (answer: Answer) => release(answer) };
+      }
+
+      /** Two surfaces showing the same target — a feed card and the open post. */
+      const card = { source: {} };
+      const open = { source: {} };
+
+      it("the same pick: each surface's Retry asks the signing it made", async () => {
+        const prepares = host();
+        const { writes, signedAgain, release } = overlapFails();
+        const { data, retired } = seam(writes);
+
+        const first = data.commit(POST, PICK, card);
+        await reachSigning(writes);
+        expect((await data.commit(POST, PICK, open)).kind).toBe("failed");
+        release(lost);
+        expect((await first).kind).toBe("failed");
+
+        expect((await data.commit(POST, PICK, open)).kind).toBe("success");
+        expect(signedAgain).toEqual([["w-2"]]);
+        expect((await data.commit(POST, PICK, card)).kind).toBe("success");
+        expect(signedAgain).toEqual([["w-2"], ["w-1"]]);
+        expect(prepares).toEqual([PICK, PICK]);
+        expect(retired).toEqual([]);
+      });
+
+      it("a changed pick: the overlap's Retry never retires the first commit's material", async () => {
+        const prepares = host({ "w-1": "AWAITING_APPROVAL", "w-2": "AWAITING_APPROVAL" });
+        const { writes, signedAgain, release } = overlapFails();
+        const { data, retired } = seam(writes);
+
+        const first = data.commit(POST, PICK, card);
+        await reachSigning(writes);
+        await data.commit(POST, OTHER_PICK, open);
+        release(lost);
+        await first;
+
+        await data.commit(POST, OTHER_PICK, open);
+        expect(retired).toEqual([]);
+        expect(signedAgain).toEqual([["w-2"]]);
+        await data.commit(POST, PICK, card);
+        expect(signedAgain).toEqual([["w-2"], ["w-1"]]);
+        expect(prepares).toEqual([PICK, OTHER_PICK]);
+      });
+
+      it("a fresh identical Set from a third surface is still the target's Retry", async () => {
+        const prepares = host();
+        const { writes, signedAgain, release } = overlapFails();
+        const { data } = seam(writes);
+
+        const first = data.commit(POST, PICK, card);
+        await reachSigning(writes);
+        await data.commit(POST, PICK, open);
+        release(lost);
+        await first;
+
+        await data.commit(POST, PICK, { source: {} });
+        expect(signedAgain).toEqual([["w-1"]]);
+        expect(prepares).toEqual([PICK, PICK]);
+      });
+    });
   });
 
-  it("an account boundary lets the attempt go: the next account's pick is prepared for it", async () => {
+  it("an account boundary never hands the attempt over: the next account's pick is prepared for it", async () => {
     const prepares = host();
     const { signer: writes, signedAgain } = signer([lost]);
     const { data, tab } = seam(writes);
@@ -333,5 +438,82 @@ describe("a stance pick's Retry asks the same signing again", () => {
 
     expect(signedAgain).toEqual([]);
     expect(prepares).toEqual([PICK, PICK]);
+  });
+
+  // THE ATTEMPT IS THE PRESSING ACCOUNT'S (auth.md "Multi-account device
+  // custody": bound "to the account it belongs to, never to a device-global
+  // slot"): never asked under another account, there again under its own,
+  // so its Retry asks the same signing (SigningAfterClose.md:27) rather than
+  // preparing afresh beside stagings the server may still hold.
+  describe("an attempt is kept beside the account that pressed it", () => {
+    it("comes back with its account: the Retry asks the same signing, prepared once", async () => {
+      const prepares = host();
+      const { signer: writes, signedAgain } = signer([lost]);
+      const { data, tab } = seam(writes);
+
+      expect((await data.commit(POST, PICK)).kind).toBe("failed");
+      tab.switchTo("acct-b");
+      tab.switchTo("acct-a");
+      const retried = await data.commit(POST, PICK);
+
+      expect(prepares).toEqual([PICK]);
+      expect(signedAgain.map((call) => call.ids)).toEqual([["w-1"]]);
+      expect(retried).toEqual({ kind: "success", value: { records: 1 } });
+    });
+
+    it("is never asked under another account's commit, and is still there for its own", async () => {
+      const prepares = host();
+      const { signer: writes, signedAgain } = signer([lost]);
+      const { data, tab } = seam(writes);
+
+      await data.commit(POST, PICK);
+      tab.switchTo("acct-b");
+      expect((await data.commit(POST, PICK)).kind).toBe("success");
+      expect(signedAgain).toEqual([]);
+      tab.switchTo("acct-a");
+      await data.commit(POST, PICK);
+
+      expect(prepares).toEqual([PICK, PICK]);
+      expect(signedAgain.map((call) => call.ids)).toEqual([["w-1"]]);
+    });
+
+    it("answers into its own account's memory when the switch comes while it signs", async () => {
+      const prepares = host();
+      let release: (answer: Answer) => void = () => {};
+      const first = new Promise<Answer>((resolve) => (release = resolve));
+      const signedAgain: string[][] = [];
+      let calls = 0;
+      const writes: WriteSigner = {
+        signStaged: vi.fn(),
+        sign: vi.fn(async (staged: readonly StagedWriteView[]) => {
+          calls += 1;
+          const answer = calls === 1 ? await first : lost;
+          return staged.map((write) => answer(write.id));
+        }),
+        signAgain: vi.fn(async (ids: readonly string[]) => {
+          signedAgain.push([...ids]);
+          return ids.map((id) => done(id));
+        }),
+        signCarriedAtLanding: vi.fn(async () => []),
+        resume: vi.fn(async () => []),
+      };
+      const { data, tab } = seam(writes);
+
+      const pressedByA = data.commit(POST, PICK);
+      await vi.waitFor(() => expect(writes.sign).toHaveBeenCalledTimes(1));
+      tab.switchTo("acct-b");
+      // B's own pick toward the same target fails too: its attempt is B's.
+      expect((await data.commit(POST, OTHER_PICK)).kind).toBe("failed");
+      release(lost);
+      expect((await pressedByA).kind).toBe("failed");
+
+      tab.switchTo("acct-a");
+      await data.commit(POST, PICK);
+      expect(signedAgain).toEqual([["w-1"]]);
+      tab.switchTo("acct-b");
+      await data.commit(POST, OTHER_PICK);
+      expect(signedAgain).toEqual([["w-1"], ["w-2"]]);
+      expect(prepares).toEqual([PICK, OTHER_PICK]);
+    });
   });
 });
