@@ -55,6 +55,7 @@ import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
+import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.media.CoverKind
@@ -150,7 +151,7 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.
@@ -391,6 +392,10 @@ fun PostDetailScreen(
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
     val post = rememberMarked(state.post)
+    // THE ANSWER NO IS THE WHOLE SCREEN (PostNotFound.md:3, CommentNotFound.md:3):
+    // nothing on it retries and nothing on it acts on a post (:7) — no ⋮, no
+    // pull, no thread — even over a post this device still holds from before.
+    val unresolved = state.unresolved
     val snackbar = remember { SnackbarHostState() }
     // THE PAGE'S SNACKBAR (`postDetail.snackbar`): the scope is the screen's,
     // so a confirmation outlives the sheet that raised it.
@@ -460,7 +465,7 @@ fun PostDetailScreen(
                         node = header,
                         action = {
                             DetailMenu(
-                                post = post,
+                                post = post.takeUnless { unresolved },
                                 viewerId = viewerId,
                                 onEdit = onEdit,
                                 onCite = onReference,
@@ -516,17 +521,13 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed,
+                        enabled = pullArmed && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        state.notFound -> ErrorLine(
-                            R.string.content_error_not_found,
-                            "detail_not_found",
-                            modifier = Modifier.padding(24.dp),
-                        )
+                        unresolved -> NotFoundPage(comment = state.commentNotFound)
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -602,8 +603,8 @@ fun PostDetailScreen(
             }
         }
 
-        if (commentsOpen) {
-            commentsSheet { commentsOpen = false }
+        ThreadOverPost(open = commentsOpen, mayOpen = state.threadMayOpen, sheet = commentsSheet) {
+            commentsOpen = false
         }
         // ONLY THE POST'S OWN TERMS REACH THIS MOUNT, so it is never stacked
         // (design/readme.md:2364). A comment's terms are raised from inside the
@@ -620,7 +621,7 @@ fun PostDetailScreen(
         // post stands as Removed here: the header keeps its ⋮, less Edit, Mark
         // as sensitive and Remove, the mark in the words' and pictures' place
         // (Removed.md:3, :11).
-        if (removeOpen) DetailRemoveConfirm(post, onClose = { removeOpen = false })
+        DetailRemoveConfirm(open = removeOpen, post = post, onClose = { removeOpen = false })
         // A READING, over the detail, the post still open beneath it (CitedBy.md:3).
         val readings = postReadings(onOpenPost, onOpenActor, "detail", registered = true)
         ReadingSheet(reading, post?.id, readings) { reading = null }
@@ -632,10 +633,25 @@ fun PostDetailScreen(
     }
 }
 
-/** The post's think-twice dialog over the detail, once the post is read. */
+/**
+ * The thread over the post, while it is [open]. A landing's thread waits for
+ * its comment to answer and never opens over one that is not there, nor over
+ * the answer no ([mayOpen]; CommentNotFound.md:3).
+ */
 @Composable
-private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
-    if (post == null) return
+private fun ThreadOverPost(
+    open: Boolean,
+    mayOpen: Boolean,
+    sheet: @Composable (onDismiss: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (open && mayOpen) sheet(onDismiss)
+}
+
+/** The post's think-twice dialog over the detail, while [open] and once the post is read. */
+@Composable
+private fun DetailRemoveConfirm(open: Boolean, post: PostView?, onClose: () -> Unit) {
+    if (!open || post == null) return
     RemoveConfirm(
         kind = RemovalKind.Post,
         nodeId = post.id,
@@ -644,6 +660,32 @@ private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
         testTag = "post_remove_confirm",
         node = POST_DETAIL / "dialog",
         answerKeyed = true,
+    )
+}
+
+/**
+ * THE ANSWER NO, `PostNotFound` and `CommentNotFound` (their screens'
+ * `EmptyState` in a `8px 24px` column): the answer arrived and it was no,
+ * so it is the not-found family's calm statement, never `TransportError`'s
+ * voice or its colour, and nothing on it retries (PostNotFound.md:5, :7).
+ * The header above it keeps only its back arrow.
+ */
+@Composable
+private fun NotFoundPage(comment: Boolean) {
+    // The comment that was asked for, before the post that carries it: the
+    // link named a comment (CommentNotFound.md:3).
+    val (title, testTag) = if (comment) {
+        R.string.content_comment_not_found to "detail_comment_not_found"
+    } else {
+        R.string.content_post_not_found to "detail_not_found"
+    }
+    EmptyState(
+        testTag = testTag,
+        title = stringResource(title),
+        // The screen's column stretches the state across its gutters.
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.x6, vertical = Space.x2),
     )
 }
 
