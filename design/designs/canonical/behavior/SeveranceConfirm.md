@@ -34,6 +34,16 @@ WHEN the signing does not go through GIVEN no answer reaches the device -> the d
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the dialog stays up with its pair AND the line That didn't go through. Try again. stands above the pair AND Walk it back reads Retry AND nothing is walked back
 
+WHEN the walk-back's approval gets no word back -> the dialog stays up with its pair AND the line Can't reach the server — this may or may not have gone through. stands above the pair AND Walk it back reads Retry AND Keep it reads Close AND NEVER the dialog unlocks before the attempt's fate is read
+
+WHEN press Retry GIVEN the walk-back's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second walk-back is signed
+
+WHEN the server answers that the attempt was taken GIVEN Retry asked it after no word back -> the dialog closes AND the pad beneath it closes AND the bundle goes to nothing, as a walk-back that is taken closes
+
+WHEN the server answers that the attempt was not taken GIVEN Retry asked it after no word back -> the same walk-back is signed again as Walk it back signs it
+
+WHEN press Close, tap the scrim, press the system's Back or press Escape GIVEN the walk-back's approval got no word back -> the dialog and the pad beneath it close AND the walk-back stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the walk-back is cancelled
+
 WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line You can't sign right now. Nothing was signed or spent. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
 
 ALWAYS the write rule's line wears the secondary ink of the pending marker's register and is announced politely, never the error colour and never as an alert
