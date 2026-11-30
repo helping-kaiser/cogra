@@ -732,18 +732,25 @@ viewer.
 ### Search
 
 **One match rule for every search field** (jakob 2026-10-05, the final
-brief): Explore's and History's. A query matches names and titles — a
-person's handle and display name, a tag's name, a post's title — and
-never a body, a description or a bio. Matching is titles only (jakob
-2026-10-06): an untitled post's stand-in (copy-voice, *The feed
-cards*) is never matched. `@handle <text>`
-scopes the query to one person's work, their comments found through the
+brief): Explore's, History's and Saved's. A query matches names and
+titles — a person's handle and display name, a tag's name, a post's
+title and its author's display name — and never a body, a description
+or a bio; an untitled post's stand-in (copy-voice, *The feed cards*) is
+never matched. Plain text matches by word prefix, with no `@` (jakob
+2026-10-16): a person when any word of their display name or handle
+starts with what is typed, a post when any word of its title or of its
+author's display name does. A handle match brings the person alone,
+what they made following only the `@`, and a comment is never found by
+plain text. A bare `@x` is a person cue: the people whose handle starts
+with it stand first, then what they authored, no second word needed;
+a bare `#x` likewise brings the tags whose name starts with it first,
+where the list holds tags, then the things that carry them.
+`@handle <text>` scopes the query to the work of every person whose
+handle starts with what is typed, their comments found through the
 titles of what they answer, a reply through its thread's root post, and
 the tags they tagged with; `#tag <text>` scopes it to the things that
-carry the tag. A bare `@x` or `#x` is a lookup in progress: it proposes
-people or tags by prefix and never lists anyone's contents — the text
-after it is what makes it a content search (jakob 2026-10-07). A result
-becomes seen only by being opened, never by standing in the viewport.
+carry the tag. A result becomes seen only by being opened, never by
+standing in the viewport.
 Explore searches the graph, in its ranked tiers (§13, *The search
 rulings*) — under Newest, the reader's choice or what the search serves
 before the ranker exists, the tiers stay and each runs newest first, with
@@ -776,7 +783,13 @@ be filled, and where a picture fails to load it is what shows. **A
 system account wears the CoGra mark** (jakob 2026-11-23, "logo split
 ofcourse"): The Publisher `@publisher`, The Moderator `@moderator` and
 The Treasury `@treasury` wear the mark in the disc, by rule; an account
-a person holds wears its own picture, whoever holds it.
+a person holds wears its own picture, whoever holds it. **The mark as an
+account's picture is the brand's orange tile clipped round** (jakob
+2026-11-24, "(a) orange tile"): `assets/icon.svg` — the tile, not
+`cogra-mark.svg` alone — fills the disc and is clipped to its circle, at
+every avatar size, the same in light and dark (`MonogramAvatar`'s `mark`).
+The boards draw the sample genesis moderator `@genesis_mod` so, on
+`FeedBare`'s band.
 
 **Photography exists as mock material** (`assets/photos/`, ten real
 photographs at true ratios — food, people, animals, scenery). It is
@@ -13065,6 +13078,90 @@ drawing.
   draws the sample `@genesis_mod`, keeps the monogram until he picks;
   no guest board draws the view's disc elsewhere and `ExploreSearch`
   draws no genesis result.
+
+### Round 67, the mark as a picture, the settling line and the bare feed registered, the harness repaired — 2026-11-24
+
+- **Ruled** (jakob 2026-11-24, "(a) orange tile"): wherever the CoGra
+  mark is an account's picture it is the brand's orange tile,
+  `icon.svg`, clipped round.
+- **Drawn**: `FeedBare`'s band wears it for `@genesis_mod` at 24 px in
+  place of the monogram `G` (`MonogramAvatar`'s `mark`, the tile copied
+  verbatim as `Icon`'s mark copies `cogra-mark.svg`; `BorrowedViewBand`'s
+  `avatarMark`), the same in light and dark. Law: §4 *Imagery*,
+  `FeedBare.md`. Backlog 308 closes.
+- **Registered** (seams 450.2, 451): the cards' `Still settling` line is
+  `pending`, the name the list rows already give it (`ContentRow`,
+  `TaggedRow`) — `profile.posts.card.pending` on `ProfilePosts` and
+  `ProfilePostsOwn`, `profile.comments.commentCard.pending` on
+  `ProfileComments` and `ProfileCommentsOwn`; the feed registers no
+  settling card, so no feed path is added. `FeedBare` is registered
+  under `feed`: `Feed`'s `band`, `filterTrigger`, `card` and `bottomBar`,
+  and `ApplicantFeed`'s `borrowedViewBand` (with `.action`, which only
+  this board draws). The APK line carries no name; no board registers
+  it. Nothing gone; no string added.
+- **Named** (seam 454): a reserved display name's refusal is the code
+  `DISPLAY_NAME_RESERVED` (copy-voice, *Expected refusals*).
+- **Held**: the references sheet's failed read (seam 451.1) — the thread
+  sheet's own failed read, its twin, is drawn nowhere (backlog 309).
+- **Found**: the proof harness is repaired in a copy, dev-state
+  `design-orchestrator-tools/pixel/`: a differing combination renders
+  once more on both sides, Figtree is served from `assets/fonts`, the
+  page's base is `img/`, and a bad chip stops the run. With eight proofs
+  at once, 3 of 60 `SeveranceConfirm` comparisons wobbled once and
+  matched on the second render. Backlog 307 closes.
+
+### Round 68, the first-page fault's two forms, the card tabs' next page — 2026-11-25
+
+- **Written** (impl seam 462.2; jakob 2026-11-12, question 19):
+  copy-voice, *A read with nothing loaded*, names `posts` and
+  `comments` and tells the two forms apart — a whole surface's read sets
+  the line over an outlined `Retry`; a list's first page under a
+  standing header sets it as the quiet row in the list's place, `Retry`
+  inline ending the line (`ProfileTabFirstPage`).
+- **Drawn** (impl seam 463.3): the next page that does not arrive on
+  the four card tabs is the `load` chip's `more`, `Notifications`'
+  twin — the cards stay and `Couldn't load
+  more — Retry` stands below the last card at the first page's quiet
+  row's rung and inset (`ProfileTabNextPage`). At `more` the board
+  draws the list's foot, the head and the tab row standing (addendum 1,
+  option (b)): `ProfilePosts` keeps its second post, `ProfilePostsOwn`
+  its shortest sample, `SOL_SECOND_POST`, landed. Law: `Profile.md`'s
+  two next-page lines, now in the four sidecars by node name.
+- **Registered**: `profile.posts.moreFault`, `profile.comments.moreFault`
+  and their `.retry` keyed `more` on the four boards, `Notifications`'
+  grammar; the first page's copy of the path stays unkeyed beside it, as `CommentEditVideo`'s `sign` stands
+  unkeyed beside its keyed copies. Nothing gone; no string added. The
+  Retry is via 23 on the comments tabs, 24 on `ProfilePosts` and 25 on
+  `ProfilePostsOwn`. Backlog 310 closes.
+- **Corrected** (seams 220 and 226; impl seam 469): the plain-text
+  sentence in `ExploreSearch.md`, `Saved.md` and `History.md` follows
+  jakob's search law — a handle match brings the person alone, and plain
+  text finds no comment.
+- **Held**: the Everything tab's next page, drawn only on the unregistered
+  `ProfileMoreFailed` (backlog 311).
+
+### Round 69, two task cards registered, the author's name in the search sample, the Search paragraph — 2026-11-25
+
+- **Registered** (impl seam 473.0): `FeedSecurityNotice` under `feed`,
+  `Feed`'s `band`, `filterTrigger`, `card` and `bottomBar`, the notice
+  card `securityNotice` with `.title` and `.body`, `Change password`
+  `changePassword` and `Got it` `dismiss`, the applicant cards' name for
+  it. `ApplicantKeyElsewhere` under `feed` with `ApplicantFeed`'s shell
+  names: its card is the key card in another state (its sidecar's own
+  words), so `keyCard`, `Restore the key` `restore` as on `KeyElsewhere`,
+  and `Make a new key` `remake`, one word so the body's `make a new key`
+  never reads as the node. Both sidecars name these paths. Nothing gone;
+  no string added.
+- **Drawn**: `ExplorePerson`'s post past the content seam (key 7) is Sal
+  Torres's `Two hives moved inland`, which `sal` reaches
+  by its author's display name alone; the rubbing it replaces was
+  reached by no rule (round 68's finding).
+- **Written**: §4 *Search* states the stamped search law of 2026-10-16
+  (seam 220) as the three sidecars do — the author's display name, the
+  word-prefix rule, and a bare `@x` or `#x` as a cue that lists its
+  matches first and then what they reach.
+- **Filed**: `TagPage`'s middle sample name draws the fit rule's 390
+  result as fixed numbers (backlog 312; impl seam 471.4).
 ---
 
 ## 14. The canvases
