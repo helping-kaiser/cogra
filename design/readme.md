@@ -13224,6 +13224,70 @@ and the confirmed read-back).
 - **Filed**: the reel's `That didn't sign.` over a bright frame (backlog
   313); person-voice sample titles elsewhere that still carry a long dash
   (backlog 314).
+
+### Round 71, one page for everything that did not sign, and no word back — 2026-11-30
+
+jakob's answers of 2026-11-30 (the returning list's 16b + 22, 18a + 20, 23
+and 26, and the confirmed read-back): one page holds everything that did
+not sign, a card at the feed's head is its door, no notification in the
+MVP; three states on every signing surface.
+
+- **`DidntSign`, the page** (patterns page, under `SigningAfterClose`: the
+  page is where every act family's after-Close failure goes, so it stands
+  with the pattern it completes). `KeptPicksReview`'s twin — its header,
+  its row (the staged row's shape) and its spacing. One row per act whose
+  surface was closed while it signed and that did not go through, newest
+  first: the mark of what it was about, what it was about, its kind and age
+  (`Post`, `Comment`, `Edit`, `Opinion`, `Profile change`, `Removal`,
+  `Closed application`), and its own `Retry` in the review's × slot, which
+  asks the same signing again. A post's row opens its draft; a reply and an
+  edit keep none. The kept picks' failed batch is one row, `4 kept picks`.
+  A picture the server refused after `Close` reads `One picture didn't
+  upload.` on the profile change's row, with no `Retry`, and opens Edit
+  profile. A pick whose dialog was never asked (26) is an opinion's row; its
+  `Retry` opens the pad with the dialog over it. A row's `Retry` waits as
+  `Signing…` on the row and fails again as `That didn't sign.` with
+  `Retry`; a taken row leaves, the act's own snackbar confirming; the page
+  empty reads `Nothing here yet.`. No control gives a row up (backlog 316).
+  The `rows` chip draws `several`, `one`, `kept`, `picture`, `retrying`,
+  `failed-again`, `no-word-back` and `empty`; registered under `didntSign`,
+  its rows keyed by place (`unsigned`).
+- **The door card** (`Feed`'s and `ApplicantFeed`'s `didntSign`): `1 thing
+  didn't sign.` / `2 things didn't sign.` with `Review`, last of the head
+  cards, no dismiss. It keeps the feed card's ground, as its sibling the
+  did-not-land card (`ComposeExpired`) does: it says how the reader's own
+  acts stand and nothing is owed, so the olive keeps its force for a step
+  the reader still owes (`TaskCard`'s register law).
+- **The failure lines after a closed surface are retired.** The feed head's
+  post line, the parent's comment line, the edited card's and the profile
+  head's line, the line under a face after a closed pad or dialog (and the
+  kept batch), the removal's, the closed application's and the Settings
+  kept row's: the wait ends, the place stands as it was, and the act is a
+  row on the page. `SigningAfterClose`'s `failed` draws the feed with the
+  door card for every act; `FeedRemoveConfirm`'s `closedFailed` draws the
+  card as it was under the door card; `RejectConfirm`'s and
+  `RejectAllConfirm`'s `closedFailed`, `Profile`'s `change` `failed` and
+  `Settings`' `kept` chip are gone, their states no longer the law. Every
+  wait stays; the kept batch's wait is the closed ring on each target (22.2,
+  B4's one vehicle), and the Settings row is gone while it signs and after
+  it fails. A press-and-hold keeps its row line, the row being where the
+  finger is (backlog 315); a failure on a surface still open, the handle
+  change's row line and the did-not-land cards are unchanged.
+- **No word back** (18a + 20). It did not work — an answered refusal or no
+  answer before the approval left — keeps its lines and `Retry`, the
+  content free to change; still working keeps its wait and slow line;
+  no word back on the approval reads `Can't reach the server — this may or
+  may not have gone through.` in the fault's place with `Retry`, which asks
+  the server what became of the attempt first. Until that is read the
+  surface stays locked as while it signs (`Close` for the way out, the fact
+  rows and fields shut, the knob still); `Close` leaves the act as a row on
+  the page. Drawn as `no-word-back` on `NetworkError` (`answer`),
+  `PadFailed` (`moment`, `StanceControl`'s `signing` `noWordBack`),
+  `RemoveConfirm` (`answer`) and `EditCompose` (`fault`).
+- **Found and fixed**: `KeptPicksSeal`'s docblock still sent its failure to
+  backlog 166 as waiting for jakob, closed since round 41.
+- **Filed**: the hold's line, row only or also the page (backlog 315);
+  giving a row up (backlog 316).
 ---
 
 ## 14. The canvases
