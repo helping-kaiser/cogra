@@ -90,13 +90,14 @@ class ReelNavigationTest {
     fun tearDown() = VideoStage.release()
 
     /** A member on the feed: a portrait clip, a wide clip, another portrait clip. */
-    private fun onTheFeed() {
+    private fun onTheFeed(
+        posts: List<PostView> = listOf(clip("p1", PORTRAIT), clip("p2", WIDE), clip("p3", PORTRAIT)),
+    ) {
         runBlocking { tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1")) }
         identity.seed = ActorKey.generate().seed()
         profiles.profile = testProfile(id = "u1", handle = "jakob")
         profiles.others["mira"] = testProfile(id = "mira-1", handle = "mira")
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
-        val posts = listOf(clip("p1", PORTRAIT), clip("p2", WIDE), clip("p3", PORTRAIT))
         content.listing = posts
         posts.forEach { content.details[it.id] = PostDetailView(post = it, comments = Page(emptyList(), null, false)) }
         compose.setContent {
@@ -105,7 +106,7 @@ class ReelNavigationTest {
             }
             CograNavGraph(navController = navController)
         }
-        waitForTag("feed.card:p1")
+        waitForTag("feed.card:${posts.first().id}")
     }
 
     private fun tapMediaOf(postId: String) {
@@ -151,7 +152,8 @@ class ReelNavigationTest {
     /** Reel.md:3 — a wide clip stays out of the stream and opens its post. */
     @Test
     fun aWideClipsTapOpensItsPost() {
-        onTheFeed()
+        // The wide clip leads, so its card is the one on screen.
+        onTheFeed(listOf(clip("p2", WIDE), clip("p1", PORTRAIT)))
 
         tapMediaOf("p2")
         waitForRoute<PostDetail>()
