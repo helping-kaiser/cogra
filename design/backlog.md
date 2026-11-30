@@ -7198,3 +7198,55 @@ Round 73, item 1 (jakob 2026-11-30, 29.1). A clip on the stream stands whole at 
 stage around it is the stream's black. jakob's idea for later: in place of the black, a blur that
 answers the clip, as the large video apps draw beside short content. Not drawn; the MVP keeps the
 black.
+
+### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30**
+
+Round 73, item 1. `Reel`'s `shape` chip draws `portrait` (the lakeside, 720 × 1280) and `square` (the
+grapes clip's frame, 640 × 640). The tree's sample clips are those two and the canoe (landscape, not
+on the stream), so a 4:5 clip has no picture of its own and `four-five` is not drawn. The one 4:5
+picture in `designs/canonical/img/` is `comment-camera.jpg` (512 × 640), the comment clip's poster,
+which its fixture declares square. Options: (a) draw `four-five` on `comment-camera.jpg` as a post's
+clip; (b) a new 4:5 picture from `assets/photos/` (`05-portrait-4x5.jpg`), the Compose and media canvas
+holding 86 of its 200 files; (c) leave it undrawn, the square showing the same fit. Recommendation (a), no new
+file. His call.
+
+### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30**
+
+Round 73, item 7. The reader's own avatar on the rail opens their own profile in the stream's stack,
+on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
+only as the tab's root; the drilled-in own profile with a back arrow is undrawn. A drawing item; the
+`graph.json` edge names `Profile` and says so.
+
+### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30**
+
+Round 73, item 4. `Undo` puts the hidden person's clips back in their places and leaves the screen on
+the clip it shows (jakob 2026-11-30, 29.4). On `ReelMenu`'s `emptied` the screen shows no clip, so
+the ruling does not say which clip takes the screen. Options: (a) the clip the hide was made from,
+its place in the list held [lean]; (b) the list's first clip. Law and edge say only that the clips
+come back.
+
+### 325 · The unfolded caption's scroll cannot be drawn at 1× · *design* · **filed 2026-11-30**
+
+Round 73, item 6. A caption scrolls inside itself past half the stage (jakob 2026-11-30, 29.6). A
+description is at most 500 characters (`ComposeDetailsCaps`), about eleven lines in the caption's
+298px at 1×, so the unfolded caption reaches about 230px of the stage's 389 and never scrolls on a
+board. It scrolls only at a larger text scale, which is after the MVP. `Reel`'s `caption` chip draws
+`unfolded` only; the scroll is law. Options: (a) leave it law [lean]; (b) a board at a larger text
+scale once large text is drawn.
+
+### 326 · The viewer's status-strip sentences against PR-56 · *design* · **filed 2026-11-30**
+
+Round 73, item 3's sweep. `ViewerVideo.md:5`, `ViewerPicture.md:5` and `ViewerLandscape.md:11` still
+read the 2026-10-09 wording ("the system status bar stays the system's, its strip never painted black
+or any colour by the viewer") that PR-56 replaced for the stream (seam 169, seam 512). Whether the
+viewer's strip shows its black ground with light icons the way the stream's shows its dark ground is
+for impl to confirm; the stream's sentences are rewritten, the viewer's are not.
+
+### 327 · The system's navigation strip below the stream's bar · *design* · **filed 2026-11-30**
+
+Round 73, item 3. Seam 512 asked what the system's own navigation strip (the gesture pill's band,
+below the shell's bar) wears on the stream under a light app theme, building the stream's dark
+ground with a light pill. That question assumed the bar was dark and the stage ran behind it; now the
+bar wears the app's theme and the stage ends at its top edge (jakob 2026-11-30, 29.3), so by the
+same rule (the strip shows the surface under it) the strip shows the bar's ground in the app's
+theme. For the orchestrator to answer impl.
