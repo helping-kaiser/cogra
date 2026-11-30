@@ -1574,7 +1574,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
             <ChronicleList node="chronicle">
               <ChronicleRows load={load}>
                 <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road, rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
-                <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real — I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
+                <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real. I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
                 {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
                 <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
                 <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated your profile" trailing="14d" inert node="act" nodeKey="5" />
@@ -1636,7 +1636,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           chronicle={
             <ChronicleList node="chronicle"><ChronicleRows load={load}>
               <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home, the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
-              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep — this is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
+              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep. This is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
                 <>
                   <div style={{ display: "{{asideHandle}}" }} data-node-chip="aside" data-node-key="handle">
@@ -1814,7 +1814,7 @@ function ReplyDraft({ target = "post" } = {}) {
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16, padding: "8px 24px 24px", overflow: "hidden" }}>
         <QuotedRow {...REPLY_TARGETS[target].quoted} />
 
-        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The third headland light is real — I have a print from 2019 that almost catches it. Almost."]} />
+        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The third headland light is real. I have a print from 2019 that almost catches it. Almost."]} />
 
         <InlineAction size="sm" selfStart>+ Add pictures or a video</InlineAction>
 
@@ -3360,7 +3360,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <QuietNote node="target">Your comment on "The long way home".</QuietNote>
           )}
 
-          <TextField label="Words" rows={3} cap={2000} value="The glovebox camera earns its keep — this is the print from 2019 that almost catches it." node="words" />
+          <TextField label="Words" rows={3} cap={2000} value="The glovebox camera earns its keep. This is the print from 2019 that almost catches it." node="words" />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="pictures">
             <div style={{ display: shown("picturesShown"), flexDirection: "column" }}>
@@ -3680,7 +3680,7 @@ const SOL_THREAD_COMMENT = {
     {
       id: "r1",
       author: ADA,
-      content: "The one past the pines — the road dips right before it.",
+      content: "The one past the pines. The road dips right before it.",
       timestamp: "40m",
       onReply: () => {},
       license: { attribution: 0, provenance: 0 },
@@ -3766,7 +3766,7 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
         depth={1}
         pending
         author={SOL}
-        content="The third headland light is real — I have a print from 2019 that almost catches it. Almost."
+        content="The third headland light is real. I have a print from 2019 that almost catches it. Almost."
         timestamp="now"
         onReply={() => {}}
         replyOpacity={replyOpacity}

@@ -77,7 +77,7 @@ export function Screen() {
             unread
             name={LONG_NAMES.spaced}
             title={`${H} commented on your post`}
-            second="The third headland light is real — I have a print from 2019 that almost catches it."
+            second="The third headland light is real. I have a print from 2019 that almost catches it."
             trailing="35m"
             onOpen={() => {}}
           />
