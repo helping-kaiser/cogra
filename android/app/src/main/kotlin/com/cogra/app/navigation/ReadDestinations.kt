@@ -41,6 +41,8 @@ import com.cogra.feature.home.NewerVersionAnnouncement
 import com.cogra.feature.home.VouchedInScreen
 import com.cogra.feature.notifications.NotificationsRoute
 import com.cogra.feature.notifications.RootBellViewModel
+import com.cogra.feature.onboarding.intro.IntroGate
+import com.cogra.feature.onboarding.intro.IntroGateViewModel
 import com.cogra.feature.profile.COMMENTS_ORIGIN
 import com.cogra.feature.profile.FEED_ORIGIN
 import com.cogra.feature.profile.HISTORY_ORIGIN
@@ -68,7 +70,10 @@ import com.cogra.feature.topics.topicFromTopic
 /** The Feed tab's root. */
 internal fun NavGraphBuilder.feedRoot(shell: ShellScope) {
     // EVERY RANKED CARD'S SCORE IS A DOOR TO ITS TRACE over the root it stands on.
-    composable<Feed> { entry -> shell.ScoresOpenOver(TraceOrigin.Feed) { shell.FeedDestination(entry) } }
+    composable<Feed> { entry ->
+        shell.ScoresOpenOver(TraceOrigin.Feed) { shell.FeedDestination(entry) }
+        shell.IntroOverFeed(entry)
+    }
 }
 
 /** The vouch-back's ceremony (`VouchedIn`), which opens over the feed root alone. */
@@ -141,6 +146,15 @@ internal fun NavGraphBuilder.readDrillIns(shell: ShellScope) {
             from = entry.toRoute<ChatsComingSoon>().from,
             onBack = { shell.navController.navigateUp() },
         )
+    }
+}
+
+@Composable
+private fun ShellScope.IntroOverFeed(entry: NavBackStackEntry) {
+    // THE INTRO OPENS OVER THIS FEED on the account's first entry, from
+    // applicant on, while its seen flag is unset (OnboardingSteps.md:3).
+    if (signedIn == true) {
+        IntroGate(viewModel = hiltViewModel<IntroGateViewModel>(entry), onOpen = { navController.navigate(Intro()) })
     }
 }
 
