@@ -344,6 +344,12 @@ export function StanceControl({
      stance still shows its own emoji face. Everywhere else the muted
      resting face stands unchanged. */
   lineFaceInk,
+  /* THE ROW LINE TAKES THE HOST GROUND'S INKS (jakob 2026-11-30, the olive
+     card's fault ink). On the vouch card's olive the failure red reads
+     3.4:1 light and 1.2:1 dark, so the host hands its register's inks and
+     the row's lines alone wear them; the pad is drawn inside the same box
+     on its own dialog ground and keeps the page's. Absent, nothing wraps. */
+  rowInks,
   helpLabel = "How opinions work",
   /* A NAMED PAD'S HELP, IN PLACE (jakob 2026-10-05, the collected brief's
      D4). The "?" replaces the pad's body with its help wherever the pad is
@@ -439,6 +445,7 @@ export function StanceControl({
   defaultExplaining = false,
   node,
 }) {
+  const inRowInks = (line) => (line && rowInks ? <span style={{ display: "contents", ...rowInks }}>{line}</span> : line);
   const [bundle, setBundle] = React.useState(supplied ?? EMPTY_BUNDLE);
   const [holding, setHolding] = React.useState(false);
   React.useEffect(() => {
@@ -805,23 +812,25 @@ export function StanceControl({
       )}
       {/* Retry asks the act that was sent: the hold's default after a hold,
           the pick after a Set its pad was closed under. */}
-      {rowSigning === "failed" && (
-        <SigningPending
-          row
-          onRetry={() => {
-            setSigned(null);
-            commitChecked(sent.current ?? TAP_DEFAULT);
-          }}
-        />
+      {inRowInks(
+        rowSigning === "failed" && (
+          <SigningPending
+            row
+            onRetry={() => {
+              setSigned(null);
+              commitChecked(sent.current ?? TAP_DEFAULT);
+            }}
+          />
+        ),
       )}
       {/* The write rule refused the hold: a notice, so the quiet register and
           no Retry — the face never moved, and asking again at once meets the
           same answer. */}
-      {rowSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />}
+      {inRowInks(rowSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />)}
       {/* A read-side comfort that failed (save, unsave, hide, undo, unhide):
           it reverted, and the target's row says so in the hold's vehicle,
           with the way to ask again — the comfort, never a signature. */}
-      {rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />}
+      {inRowInks(rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />)}
 
       {open && (
         <>

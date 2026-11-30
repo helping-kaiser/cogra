@@ -622,7 +622,7 @@ function HistoryDayDivider({ children, node, nodeKey }) {
    carried to the rest. A fault line on the olive says its failure in words
    and `Retry`, never in the error colour, which measures 3.4:1 light and
    1.2:1 dark on this ground. `NOTICE_INKS` is the set, shared with the vouch
-   card. */
+   card's lines. */
 const NOTICE_INKS = {
   color: "var(--on-tertiary-container)",
   "--primary": "var(--on-tertiary-container)",
@@ -6395,13 +6395,18 @@ const ApplicationGroup = ({ label, count, node, nodeKey }) => (
    `VouchAsk`'s title does. `handle` draws it
    (`NamesLong` passes the longest legal one).
 
-   EVERY INK IS THE REGISTER'S, as on `TaskCard`: the card wears
-   `NOTICE_INKS`, so a fault line in its row (a failed `Got it`) and that
-   line's `Retry` read in the card's own ink, never the error colour or
-   `primary`. */
+   EVERY INK ON THE OLIVE IS THE REGISTER'S, as on `TaskCard`, but scoped
+   per line rather than over the whole card: the vouch-back pad blooms
+   inside the card's box (`VouchBackPad`) on its own dialog ground and keeps
+   the page's inks, so a card-wide scope would turn the pad's words olive.
+   So each line the card draws on its ground carries `NOTICE_INKS` itself —
+   the title, body and hint the card's ink, the fault line in the row (a
+   failed `Got it`, `VouchBack`) and its `Retry` through the scope, and the
+   stance control's own row line through its `rowInks` — never the error
+   colour or `primary`. */
 function VouchBackCard({ body, actions, handle = "mira", node }) {
   return (
-    <Card style={{ flex: "none", background: "var(--tertiary-container)", ...NOTICE_INKS }} node={node}>
+    <Card style={{ flex: "none", background: "var(--tertiary-container)", color: "var(--on-tertiary-container)" }} node={node}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <MonogramAvatar name="Mira Voss" src="inviter.jpg" size="lg" node={node && "avatar"} />
         <h2

@@ -56,6 +56,7 @@ export function Screen() {
                 helpLabel="Your vouch back"
                 help={YOUR_VOUCH_BACK_HELP}
                 lineFaceInk="var(--on-tertiary-container)"
+                rowInks={NOTICE_INKS}
                 defaultOpen
                 defaultPick={{ pDirected: 0.1, pInterest: 0.1 }}
                 padInset={80}
@@ -87,6 +88,7 @@ export function Screen() {
                 helpLabel="Your vouch back"
                 help={YOUR_VOUCH_BACK_HELP}
                 lineFaceInk="var(--on-tertiary-container)"
+                rowInks={NOTICE_INKS}
                 defaultOpen
                 defaultExplaining="help"
                 defaultPick={{ pDirected: 0.1, pInterest: 0.1 }}
