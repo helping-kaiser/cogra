@@ -161,7 +161,7 @@ fun ReelRoute(
  * [revealed] whether the reader has looked under a clip's veil.
  */
 @Composable
-internal fun ReelScreen(
+fun ReelScreen(
     session: StreamSession,
     originBusy: Boolean,
     standing: (PostView) -> Standing,

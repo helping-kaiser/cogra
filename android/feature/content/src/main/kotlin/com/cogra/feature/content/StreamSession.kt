@@ -17,7 +17,7 @@ import com.cogra.domain.PostView
  * wraps either way (`:47`, `:59`), and the last clip's line stands once the
  * origin holds nothing more (`:57`).
  */
-internal data class StreamSession(
+data class StreamSession(
     val clips: List<PostView>,
     /** Where the tapped clip stands in [clips]. */
     val start: Int,
