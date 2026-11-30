@@ -72,7 +72,7 @@ import {
   type StagedWriteView,
   type StanceSelector,
 } from "@/lib/api/writes-api";
-import { askAgain } from "@/lib/compose/same-signing";
+import { askAgain, firstIncomplete } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
@@ -99,17 +99,25 @@ import {
   severanceIntent,
   stanceIntent,
   type Slot,
+  type StanceAttempts,
 } from "./stance-attempts";
+
+/** A gesture's pressing account: its own remembered attempts, and whether it is still the active one. */
+type Pressed = { readonly attempts: StanceAttempts; readonly still: () => boolean };
 
 /** A gesture's batch as staged: its node, its writes, and what the signer checks them against. */
 type Staged = {
   readonly node: string;
   readonly writes: readonly StagedWriteView[];
   readonly expected: Expectation;
+  /** The kept picks a batch staged, remembered with its attempt. */
+  readonly entries?: readonly KeptEntry[];
 };
 import {
   INCLUDE_PENDING_DEFAULT,
   type BorrowedStance,
+  type CommitSource,
+  type KeptEntry,
   type StanceBundle,
   type StanceCommit,
   type StanceData,
@@ -344,13 +352,13 @@ export function createApolloStanceData(deps: {
   signer: WriteSigner;
   /** Where a retired attempt's device material is forgotten; tests inject a double. */
   store?: Pick<IdentityStore, "clearHandshake">;
-  /** The tab's account boundary the remembered attempts end at; tests inject a double. */
+  /** The tab's active account, which every gesture is pressed as; tests inject a double. */
   accounts?: Pick<TokenStore, "activeAccountId" | "subscribe">;
 }): StanceData {
   const { client, guard, signer } = deps;
   const store = deps.store ?? identityStore;
-  /** Each target's pick whose signing has not answered done (stance-attempts.ts). */
-  const attempts = createStanceAttempts(deps.accounts);
+  /** Each account's picks whose signing has not answered done (stance-attempts.ts). */
+  const attempts = createStanceAttempts();
   const accounts = deps.accounts ?? tokenStore;
 
   /** The node each target's last read named — what its acts must point at. */
@@ -456,11 +464,13 @@ export function createApolloStanceData(deps: {
    * between it and the signing: a prepare under the next account's session
    * is that account's own stance, and its key would sign it. Each gesture
    * takes the account as it starts and asks `still` before each prepare and
-   * before the signing pass; a change stops it there.
+   * before the signing pass; a change stops it there. It remembers, reads
+   * and settles only that account's attempts, whichever account is active
+   * when it answers.
    */
-  const pressedAs = (): (() => boolean) => {
+  const pressedAs = (): Pressed => {
     const owner = accounts.activeAccountId();
-    return () => accounts.activeAccountId() === owner;
+    return { attempts: attempts.of(owner), still: () => accounts.activeAccountId() === owner };
   };
   /** The tab's account changed under a gesture: stopped, answered as a failure. */
   const accountChanged = (): Outcome<never> =>
@@ -473,7 +483,9 @@ export function createApolloStanceData(deps: {
 
   /** What a batch's results say the gesture did. */
   const outcomeOf = (results: readonly WriteResult[]): Outcome<StanceCommit> => {
-    const incomplete = results.find((result) => result.kind !== "done");
+    // An expiry beside a write still undecided is not the batch's answer
+    // (same-signing.ts `faultReading`): the undecided write's is.
+    const incomplete = firstIncomplete(results);
     // A REFUSAL KEEPS ITS CODES. The write rule's is a notice and not a
     // fault (PadWriteRule.md, RowWriteRule.md): the control says `You can't
     // sign right now` with no Retry, which it can only do if the refusal
@@ -506,18 +518,18 @@ export function createApolloStanceData(deps: {
     target: Slot,
     stage: () => Promise<Outcome<Staged>>,
     intent: string | null,
-    still: () => boolean,
+    { attempts: mine, still }: Pressed,
   ): Promise<Outcome<StanceCommit>> => {
     const staged = await stage();
     if (staged.kind !== "success") return staged;
-    const { node, writes, expected } = staged.value;
+    const { node, writes, expected, entries } = staged.value;
     if (intent !== null) {
-      attempts.remember(target, { node, writes: writes.map((write) => write.id), intent, expected });
+      mine.remember(target, { node, writes: writes.map((write) => write.id), intent, expected, entries });
     }
     // Staged under the account that pressed, signed only under it.
     if (!still()) return accountChanged();
     const outcome = await signAll(writes, expected);
-    if (intent !== null && outcome.kind === "success") attempts.forget(target);
+    if (intent !== null && outcome.kind === "success") mine.forget(target);
     return outcome;
   };
 
@@ -533,19 +545,25 @@ export function createApolloStanceData(deps: {
    *   retires it before the new one is staged.
    * - A GESTURE WHILE ANOTHER TOWARD THE TARGET IS STILL ASKING IS NOT A
    *   RETRY: it is an act of its own, staged and signed as any is, and the
-   *   first attempt's memory and material are left alone.
+   *   first attempt's memory and material are left alone. Named by its
+   *   `source`, it keeps a slot of its own, so ITS Retry asks ITS attempt.
    */
   const slotted = async (
-    target: Slot,
+    primary: Slot,
     intent: string,
     stage: () => Promise<Outcome<Staged>>,
-    still: () => boolean,
+    pressed: Pressed,
+    source?: CommitSource,
   ): Promise<Outcome<StanceCommit>> => {
-    if (attempts.asking(target)) return stageAndSign(target, stage, null, still);
-    const remembered = attempts.answered(target);
+    const { attempts: mine, still } = pressed;
+    // The commit's own slot: its source's answered attempt, the target's, or
+    // one beside a target still asking (stance-attempts.ts `claim`).
+    const target = mine.claim(primary, source);
+    if (target === null) return stageAndSign(primary, stage, null, pressed);
+    const remembered = mine.answered(target);
     // Held from here, before anything is awaited, so a gesture that arrives
     // meanwhile finds this one asking.
-    attempts.begin(target);
+    mine.begin(target);
     try {
       if (remembered !== null) {
         if (!still()) return accountChanged();
@@ -568,24 +586,29 @@ export function createApolloStanceData(deps: {
               : failed(asked.outcome.kind === "failed" ? asked.outcome.cause : undefined);
           case "landing":
             // The first gesture is relaying: it is what lands, and nothing
-            // else is signed (SigningAfterClose.md:27).
-            attempts.forget(target);
-            return success({ records: remembered.writes.length });
+            // else is signed (SigningAfterClose.md:27). A kept batch names
+            // the picks it held, so only those land.
+            mine.forget(target);
+            return success(
+              remembered.entries === undefined
+                ? { records: remembered.writes.length }
+                : { records: remembered.writes.length, landed: remembered.entries },
+            );
           case "signed": {
             const outcome = outcomeOf(asked.results);
-            if (outcome.kind === "success") attempts.forget(target);
+            if (outcome.kind === "success") mine.forget(target);
             return outcome;
           }
           case "fresh":
             // Retired: the slot stays held for the fresh prepare.
-            attempts.forget(target);
-            attempts.begin(target);
+            mine.forget(target);
+            mine.begin(target);
         }
       }
-      return await stageAndSign(target, stage, intent, still);
+      return await stageAndSign(target, stage, intent, pressed);
     } finally {
       // Not done: the attempt, if one was staged, waits for a Retry.
-      attempts.settle(target);
+      mine.settle(target);
     }
   };
 
@@ -636,9 +659,15 @@ export function createApolloStanceData(deps: {
       });
     },
 
-    commit(target, pick): Promise<Outcome<StanceCommit>> {
-      const still = pressedAs();
-      return slotted(target, stanceIntent(target, pick), stagePick(target, pick, still), still);
+    commit(target, pick, options): Promise<Outcome<StanceCommit>> {
+      const pressed = pressedAs();
+      return slotted(
+        target,
+        stanceIntent(target, pick),
+        stagePick(target, pick, pressed.still),
+        pressed,
+        options?.source,
+      );
     },
 
     keyOnDevice(): Promise<boolean> {
@@ -695,7 +724,8 @@ export function createApolloStanceData(deps: {
       // THE BATCH IS THE PRESSING ACCOUNT'S (`pressedAs`): its seal closes
       // from the press and the batch goes on (KeptPicksSeal.md:59), so the
       // account is checked before every leg too, not only before the signing.
-      const still = pressedAs();
+      const pressed = pressedAs();
+      const { still } = pressed;
       return slotted(
         KEPT_BATCH,
         keptBatchIntent(entries),
@@ -722,9 +752,9 @@ export function createApolloStanceData(deps: {
           }
           // One pass over the whole set, checked whole against the picks the
           // seal read back (write-signer.ts `sign`).
-          return success({ node: nodes.join(" "), writes: staged, expected: joinExpectations(expected) });
+          return success({ node: nodes.join(" "), writes: staged, expected: joinExpectations(expected), entries });
         },
-        still,
+        pressed,
       );
     },
 
@@ -767,14 +797,15 @@ export function createApolloStanceData(deps: {
       }
     },
 
-    sever(target, shown): Promise<Outcome<StanceCommit>> {
+    sever(target, shown, options): Promise<Outcome<StanceCommit>> {
       // THE WALK-BACK'S RETRY IS THE SAME BATCH (SeveranceConfirm.md:33-35).
       // The server stages a walk-back against the pending-inclusive standing
       // (crates/api stance.rs `prepare_severance`): one it holds nets the
       // bundle to (0, 0), so a fresh prepare beside it is refused as already
       // netted, and one it never saw is staged a second time — two walk-backs
       // that Home's Resume would both land.
-      const still = pressedAs();
+      const pressed = pressedAs();
+      const { still } = pressed;
       return slotted({ walkBack: target }, severanceIntent(target), async () => {
         const node = await graphIdOf(target);
         if (node.kind !== "success") return node;
@@ -795,7 +826,7 @@ export function createApolloStanceData(deps: {
             ],
           ),
         });
-      }, still);
+      }, pressed, options?.source);
     },
   };
 }
