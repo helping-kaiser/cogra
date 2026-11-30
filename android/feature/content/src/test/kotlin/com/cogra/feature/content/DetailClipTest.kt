@@ -162,6 +162,28 @@ class DetailClipTest {
         compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
     }
 
+    /** :35 — from anywhere but the stream, the clip's own tap opens the fullscreen viewer. */
+    @Test
+    fun theClipsTapOpensTheViewerFromAnywhereButTheStream() {
+        renderDetail(clipPost())
+
+        compose.onNodeWithTag("${DETAIL_CLIP_TAG}_video", useUnmergedTree = true).press()
+
+        compose.onNodeWithTag(VIEWER_TAG).assertExists()
+    }
+
+    /** :33 — come from the stream, the clip's tap goes back into it, never into the viewer. */
+    @Test
+    fun theClipsTapGoesBackIntoTheStreamItCameFrom() {
+        var returned = 0
+        renderDetail(clipPost(), onClipTap = { returned++ })
+
+        compose.onNodeWithTag("${DETAIL_CLIP_TAG}_video", useUnmergedTree = true).press()
+
+        assertThat(returned).isEqualTo(1)
+        compose.onNodeWithTag(VIEWER_TAG).assertDoesNotExist()
+    }
+
     /** Nothing of a veiled clip plays (PostDetailVideoSensitive.md:3), the viewer included. */
     @Test
     fun thePhoneTurningOverAVeiledClipOpensNothing() {
@@ -284,6 +306,7 @@ class DetailClipTest {
         stanceControl: @Composable (node: DataNode?) -> Unit = {},
         onShare: (String) -> Unit = {},
         lifecycle: LifecycleOwner? = null,
+        onClipTap: (() -> Unit)? = null,
     ) {
         compose.setContent {
             // The device's own configuration, with the orientation this test
@@ -308,6 +331,7 @@ class DetailClipTest {
                     onBack = {},
                     stanceControl = { _, _, node -> stanceControl(node) },
                     commentsSheet = commentsSheet,
+                    onClipTap = onClipTap,
                 )
             }
         }

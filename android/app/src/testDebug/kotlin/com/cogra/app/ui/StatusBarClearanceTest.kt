@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -25,7 +26,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.ui.theme.CograTheme
+import com.cogra.core.designsystem.BarGround
+import com.cogra.core.designsystem.DeclareBarGround
+import com.cogra.core.designsystem.SystemBarOwner
+import com.cogra.core.designsystem.declaredBarGround
+import com.cogra.core.designsystem.v2.token.MediaOverlay
 import com.cogra.domain.store.ThemeChoice
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Rule
@@ -90,6 +97,32 @@ class StatusBarClearanceTest {
         }
         compose.onNodeWithTag("ground").assertTopPositionInRootIsEqualTo(0.dp)
         compose.onNodeWithTag("content").assertTopPositionInRootIsEqualTo(24.dp)
+    }
+
+    /** Seam 169 / 513 — under the stream the strip shows the stream's dark ground; elsewhere the app's. */
+    @Test
+    fun `a declared forced dark paints the strip black and leaving restores the app ground`() {
+        val streamUp = mutableStateOf(true)
+        var declared: BarGround? = null
+        compose.setContent {
+            CograTheme(choice = ThemeChoice.LIGHT) {
+                SystemBarOwner(appGround = BarGround.AppLight) {
+                    StatusBarClearance(insets = bar) {
+                        if (streamUp.value) DeclareBarGround(BarGround.ForcedDark)
+                        declared = declaredBarGround()
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertThat(declared).isEqualTo(BarGround.ForcedDark)
+        assertThat(stripGround(declared, Color.White)).isEqualTo(MediaOverlay.StreamGround)
+
+        streamUp.value = false
+        compose.waitForIdle()
+
+        assertThat(declared).isNull()
+        assertThat(stripGround(declared, Color.White)).isEqualTo(Color.White)
     }
 
     @Test

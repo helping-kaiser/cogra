@@ -1,0 +1,390 @@
+package com.cogra.feature.content
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import com.cogra.core.designsystem.v2.media.AutoplaySuppression
+import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
+import com.cogra.core.designsystem.v2.media.VideoSound
+import com.cogra.core.designsystem.v2.media.VideoStage
+import com.cogra.domain.ActorRef
+import com.cogra.domain.FieldStatus
+import com.cogra.domain.MediaAssetView
+import com.cogra.domain.PostView
+import com.cogra.domain.score.Standing
+import com.cogra.domain.testing.testModeratedField
+import com.cogra.domain.testing.testPost
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * THE STREAM (`behavior/Reel.md`), line by line for what slice 1 carries,
+ * bound to the registered `reel.*` ids (`nodes.json`).
+ */
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h820dp")
+class ReelScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val calls = Calls()
+
+    @After
+    fun tearDown() {
+        VideoStage.release()
+        VideoSound.reset()
+    }
+
+    /** :41 — the stream opens on the tapped clip. */
+    @Test
+    fun theStreamOpensOnTheTappedClip() {
+        render(start = "b")
+
+        assertTitle("Clip b")
+    }
+
+    /** :43 — a swipe up brings the next clip in the list's order. */
+    @Test
+    fun aSwipeUpBringsTheNextClip() {
+        render(start = "a")
+
+        swipe(up = true)
+
+        assertTitle("Clip b")
+    }
+
+    /** :45 — a swipe down brings the clip before, and the stream stays open. */
+    @Test
+    fun aSwipeDownBringsTheClipBefore() {
+        render(start = "b")
+
+        swipe(up = false)
+
+        assertTitle("Clip a")
+        assertThat(calls.back).isEqualTo(0)
+    }
+
+    /** :47 — on the first clip a swipe down keeps it, never closes, never wraps. */
+    @Test
+    fun theFirstClipHoldsUnderASwipeDown() {
+        render(start = "a")
+
+        swipe(up = false)
+
+        assertTitle("Clip a")
+        assertThat(calls.back).isEqualTo(0)
+    }
+
+    /** :59, :57 — on the last a swipe up keeps it, never wraps, and the last clip's line stands. */
+    @Test
+    fun theLastClipHoldsAndSaysItIsTheLast() {
+        render(start = "c")
+        firstFrame("c")
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("That's the last clip here.")
+
+        swipe(up = true)
+
+        assertTitle("Clip c")
+    }
+
+    /** :57 — the line stands only where nothing follows. */
+    @Test
+    fun noLastClipLineStandsBeforeTheEnd() {
+        render(start = "a")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
+
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** :57 GIVEN — while the feed has more, the last held clip is no end, and it asks for more (:61). */
+    @Test
+    fun theLastHeldClipAsksTheFeedForMore() {
+        render(start = "c", hasMore = true)
+
+        assertThat(calls.wantMore).isAtLeast(1)
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aBusyFeedIsNotAskedAgain() {
+        render(start = "c", hasMore = true, busy = true)
+
+        assertThat(calls.wantMore).isEqualTo(0)
+    }
+
+    /** :49, :53 — the clip loops and the stream never moves on by itself. */
+    @Test
+    fun theClipLoopsAndTheStreamNeverMovesOnByItself() {
+        render(start = "a")
+
+        compose.mainClock.advanceTimeBy(LONGER_THAN_A_CLIP_MS)
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("a"))
+        assertThat(VideoStage.holding?.player?.repeatMode).isEqualTo(Player.REPEAT_MODE_ONE)
+        assertTitle("Clip a")
+    }
+
+    /** :11 — the stream wears the sound disc and the seek line, never a pause or the transport. */
+    @Test
+    fun theStreamWearsTheSoundDiscAndTheSeekLineOnly() {
+        render(start = "a")
+
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("video_transport", useUnmergedTree = true).assertDoesNotExist()
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+    }
+
+    /** :65, :69 — suppressed, the clip stands paused on its own frame with the play disc, never its cover. */
+    @Test
+    fun underSuppressionTheClipStandsPausedWithThePlayDisc() {
+        render(start = "a", suppressed = true)
+
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("video_poster", useUnmergedTree = true).assertDoesNotExist()
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("a"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+    }
+
+    /** :77 — the play disc plays the clip, and the sound disc takes its corner. */
+    @Test
+    fun thePlayDiscPlaysTheClip() {
+        render(start = "a", suppressed = true)
+
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.player?.playWhenReady).isTrue()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** :67 — under suppression a swipe brings the next clip paused with the play disc too. */
+    @Test
+    fun underSuppressionASwipedClipArrivesPaused() {
+        render(start = "a", suppressed = true)
+
+        swipe(up = true)
+
+        assertThat(VideoStage.holding?.url).isEqualTo(clipUrl("b"))
+        assertThat(VideoStage.holding?.player?.playWhenReady).isFalse()
+        compose.onNodeWithTag("reel.playDisc", useUnmergedTree = true).assertExists()
+    }
+
+    /** Seam 511 G9 — a clip standing on the stage is seen, once; the one swiped to joins it. */
+    @Test
+    fun aClipOnTheStageIsSeenOnce() {
+        render(start = "a")
+        assertThat(calls.seen).containsExactly("a")
+
+        swipe(up = true)
+
+        assertThat(calls.seen).containsExactly("a", "b").inOrder()
+    }
+
+    /** :17 — the caption: the handle, the one-line title and the words. */
+    @Test
+    fun theCaptionCarriesTheHandleTheTitleAndTheWords() {
+        render(start = "a")
+
+        compose.onNodeWithTag("reel.caption.handle", useUnmergedTree = true).assertTextEquals("@mira")
+        compose.onNodeWithTag("reel.caption.title", useUnmergedTree = true).assertTextEquals("Clip a")
+        compose.onNodeWithTag("reel.caption.description", useUnmergedTree = true).assertExists()
+    }
+
+    /** :105 — the author's avatar opens the author's profile. */
+    @Test
+    fun theAuthorOpensTheirProfile() {
+        render(start = "a")
+
+        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(calls.profiles).containsExactly("mira")
+    }
+
+    /** :33 — the score is the door to the post, whichever face it wears. */
+    @Test
+    fun theScoreIsTheDoorToThePost() {
+        render(start = "b", standing = Standing.Settling)
+        compose.onNodeWithTag("reel.rail.score.settling", useUnmergedTree = true).assertExists()
+
+        compose.onNodeWithTag("reel.rail.score", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(calls.posts).containsExactly("b")
+    }
+
+    /** :31 — the rail's figure is the card's. */
+    @Test
+    fun theScoreWearsTheCardsFigure() {
+        render(start = "a", standing = Standing.Figure(15.2))
+
+        compose.onNodeWithTag("reel.rail.score.value", useUnmergedTree = true).assertTextEquals("15.20")
+    }
+
+    /** The rail's acts are staged for a later slice: none stands inert on the clip. */
+    @Test
+    fun theRailDrawsOnlyTheAuthorAndTheScore() {
+        render(start = "a")
+
+        listOf("stance", "comments", "share", "menu").forEach { part ->
+            compose.onNodeWithTag("reel.rail.$part", useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    /** :107, :111 — the way back reads Back to feed and closes the stream. */
+    @Test
+    fun theBackDiscClosesOntoTheFeed() {
+        render(start = "a")
+        val back = compose.onNodeWithTag("reel.backDisc", useUnmergedTree = true)
+        back.assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Back to feed")))
+
+        back.performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(calls.back).isEqualTo(1)
+    }
+
+    /** Seam 513 G5 — once the first frame lands, `Loading…` goes. */
+    @Test
+    fun loadingGoesWithTheFirstFrame() {
+        render(start = "a")
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("Loading…")
+
+        firstFrame("a")
+
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Seam 513 G5 — no frame yet: black, then `Loading…` on the plate once 200 ms pass. */
+    @Test
+    fun aClipWithoutItsPictureSaysLoadingAfterTwoHundredMilliseconds() {
+        compose.mainClock.autoAdvance = false
+        render(start = "a")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS)
+
+        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("Loading…")
+    }
+
+    /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
+    @Test
+    fun everyShapeStandsWhole() {
+        listOf(9f / 16f, 1f, 0.4f).forEach { ratio -> assertThat(streamScale(ratio)).isEqualTo(ContentScale.Fit) }
+    }
+
+    /** ReelSensitive.md:5 (the smallest form in this slice) — a veiled clip has no player and no discs. */
+    @Test
+    fun aVeiledClipNeverPlays() {
+        render(start = "a", sensitive = true)
+
+        assertThat(VideoStage.holding).isNull()
+        compose.onNodeWithTag("reel.soundDisc", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private class Calls {
+        var back = 0
+        var wantMore = 0
+        val seen = mutableListOf<String>()
+        val profiles = mutableListOf<String>()
+        val posts = mutableListOf<String>()
+    }
+
+    private fun render(
+        start: String,
+        hasMore: Boolean = false,
+        busy: Boolean = false,
+        suppressed: Boolean = false,
+        sensitive: Boolean = false,
+        standing: Standing = Standing.Dash,
+    ) {
+        val clips = listOf("a", "b", "c").map { clip(it, sensitive) }
+        val session = StreamSession.open(clips, start, hasMore)
+        compose.setContent {
+            CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
+                ReelScreen(
+                    session = session,
+                    originBusy = busy,
+                    standing = { standing },
+                    revealed = { false },
+                    onReveal = {},
+                    onWantMore = { calls.wantMore++ },
+                    onSeen = { calls.seen += it },
+                    onSeenCheckpoint = {},
+                    doors = ReelDoors(
+                        onBack = { calls.back++ },
+                        onOpenProfile = { calls.profiles += it },
+                        onOpenPost = { calls.posts += it },
+                    ),
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    /** The player reports the clip's first frame, as a decoder would ([VideoStage.rendered]). */
+    private fun firstFrame(id: String) {
+        compose.runOnIdle { VideoStage.rendered(clipUrl(id)) }
+        compose.waitForIdle()
+    }
+
+    private fun swipe(up: Boolean) {
+        compose.onNodeWithTag("reel").performTouchInput { if (up) swipeUp() else swipeDown() }
+        compose.waitForIdle()
+    }
+
+    private fun assertTitle(title: String) {
+        val titles = compose.onAllNodesWithTag("reel.caption.title", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { node -> node.config[SemanticsProperties.Text].joinToString { it.text } }
+        assertThat(titles).containsExactly(title)
+    }
+
+    private fun clip(id: String, sensitive: Boolean): PostView = testPost(id).copy(
+        title = testModeratedField("Clip $id"),
+        description = testModeratedField("Light dropping over the lake, $id."),
+        content = testModeratedField(null),
+        author = ActorRef(id = "actor-mira", handle = "mira", displayName = "Mira"),
+        attachmentsStatus = if (sensitive) FieldStatus.SENSITIVE else FieldStatus.NORMAL,
+        attachments = listOf(
+            MediaAssetView(
+                id = "m-$id",
+                url = clipUrl(id),
+                altText = null,
+                status = FieldStatus.NORMAL,
+                aspectRatio = 9f / 16f,
+                mimeType = "video/mp4",
+                durationMs = 8_000,
+            ),
+        ),
+    )
+
+    private fun clipUrl(id: String) = "https://example.invalid/$id.mp4"
+
+    private companion object {
+        const val NOTICE = "reel.caption.notice"
+        const val LOADING_WAIT_MS = 200L
+        const val LONGER_THAN_A_CLIP_MS = 20_000L
+    }
+}
