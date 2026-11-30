@@ -288,6 +288,9 @@ const val INVITES_ORIGIN = "invites"
 /** The `from` a search result opens a profile with (`Back to the search`, ProfileOther.md:73). */
 const val SEARCH_ORIGIN = "search"
 
+/** The `from` the stream's rail opens its author's profile with (`Back to the stream`, Reel.md:105). */
+const val STREAM_ORIGIN = "stream"
+
 /** The `from` a tag's page opens a profile with (`Back to #coastroad`). */
 fun topicOrigin(name: String): String = "#$name"
 
@@ -306,6 +309,7 @@ internal fun backLabel(from: String?): String = when {
     from == SEARCH_ORIGIN -> stringResource(R.string.profile_back_search)
     from == OPINIONS_ORIGIN -> stringResource(R.string.profile_back_opinions)
     from == INVITES_ORIGIN -> stringResource(R.string.profile_back_invites)
+    from == STREAM_ORIGIN -> stringResource(R.string.profile_back_stream)
     from != null && from.startsWith("#") -> stringResource(R.string.profile_back_topic, from.removePrefix("#"))
     else -> stringResource(R.string.profile_back_feed)
 }
