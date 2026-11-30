@@ -58,7 +58,8 @@ class PostEditBugNoticeTest {
 
     /** The post loads; every edit record's prepare answers [outcome]. */
     private val content = object : ThrowingContentRepository() {
-        var outcome: Outcome<PreparedContentView> = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        var outcome: Outcome<PreparedContentView> =
+            Outcome.Refused(listOf(UserError(ErrorCode.NOT_FOUND, "nope", field = listOf("id"))))
 
         override suspend fun post(
             id: String,
@@ -134,6 +135,16 @@ class PostEditBugNoticeTest {
     @Test
     fun noAnswerIsTheFaultNotTheBug() {
         content.outcome = Outcome.Failed(IOException("down"))
+        signedOnce()
+
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("post_edit_report").assertDoesNotExist()
+    }
+
+    // EditCompose.md:77 — a refusal of the whole act is not the bug.
+    @Test
+    fun aRefusalOfTheWholeActIsNotTheBug() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
         signedOnce()
 
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()

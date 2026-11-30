@@ -48,6 +48,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
 
+/** A staged act refused whose target landed: named by no piece of the reply the seal could mark. */
+private val BUG = listOf(UserError(ErrorCode.NOT_FOUND, "nope", field = listOf("target")))
+
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 class ReplySealBugNoticeTest {
@@ -61,7 +64,7 @@ class ReplySealBugNoticeTest {
 
     /** Every prepare answers [outcome]: the seal's press never reaches a signature. */
     private val content = object : ThrowingContentRepository() {
-        var outcome: Outcome<PreparedContentView> = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        var outcome: Outcome<PreparedContentView> = Outcome.Refused(BUG)
 
         override suspend fun prepareComment(
             target: String,
@@ -150,6 +153,16 @@ class ReplySealBugNoticeTest {
     @Test
     fun noAnswerIsTheFaultNotTheBug() {
         content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("reply_seal_report").assertDoesNotExist()
+    }
+
+    // NetworkError.md — a refusal of the whole act is `didn't go through`, never the bug.
+    @Test
+    fun aRefusalOfTheWholeActIsNotTheBug() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
         signedAtTheSeal()
 
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()

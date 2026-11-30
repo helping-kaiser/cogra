@@ -55,6 +55,7 @@ import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.ratio
+import com.cogra.feature.content.wizard.refusesTheWholeAct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -899,15 +900,16 @@ class PostEditViewModel @Inject constructor(
     }
 
     /**
-     * A refusal from the edit record: the write rule's notice, or — any other
-     * refusal of an act whose target landed — the bug's notice in the
-     * commit's place, never the server's words (EditCompose.md:119, :129).
+     * A refusal from the edit record: the write rule's notice; a refusal of
+     * the whole act says its piece once (F2); any other — an act refused
+     * whose target landed — is the bug's notice in the commit's place, never
+     * the server's words (EditCompose.md:119, :129).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) {
-            st.copy(writeRuleRefused = true)
-        } else {
-            st.copy(bugNotice = true)
+        when {
+            errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> st.copy(writeRuleRefused = true)
+            refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
+            else -> st.copy(bugNotice = true)
         }
     }
 

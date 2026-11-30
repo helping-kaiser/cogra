@@ -73,7 +73,8 @@ class CommentEditBugNoticeTest {
             attachments: List<AttachmentClaim>,
             sensitive: Boolean,
             sensitiveReason: String?,
-        ): Outcome<PreparedContentView> = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        ): Outcome<PreparedContentView> =
+            Outcome.Refused(listOf(UserError(ErrorCode.NOT_FOUND, "nope", field = listOf("id"))))
     }
 
     private fun newViewModel() = CommentEditViewModel(

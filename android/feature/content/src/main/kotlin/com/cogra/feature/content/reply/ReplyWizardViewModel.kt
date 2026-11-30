@@ -59,6 +59,7 @@ import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.attachmentFieldIndex
+import com.cogra.feature.content.wizard.refusesTheWholeAct
 import com.cogra.feature.content.wizard.refusesVideo
 import com.cogra.feature.content.wizard.screenPicture
 import com.cogra.feature.content.wizard.sealFaultOf
@@ -822,9 +823,11 @@ class ReplyWizardViewModel @Inject constructor(
             // The attempt is kept, so the Retry — or the bug notice's Try
             // again — asks THIS signing again. A refused act reads by its codes
             // as the post seal's does (`sealFaultOf`): any refusal but the write
-            // rule's or an unlanded citation's is the bug (ReplySeal.md:25).
+            // rule's, an unlanded citation's or the whole act's is the bug
+            // (ReplySeal.md:25).
             val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
             val bug = refused != null &&
+                !refusesTheWholeAct(refused.errors) &&
                 sealFaultOf(refused.errors, _state.value.referenceSection.references) == SealFault.Bug
             _state.update { it.copy(submitting = false, signingFailed = !bug, bugNotice = bug) }
         }
@@ -916,10 +919,13 @@ class ReplyWizardViewModel @Inject constructor(
                 else -> unplaced += error.message
             }
         }
-        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is not the write rule:
-        // a staged act refused whose target landed — the bug's notice, never
-        // the server's words (ReplySeal.md:25, SealFaultBug.md:13).
-        val bug = unplaced.size == errors.size && errors.none { it.code == ErrorCode.WRITE_RULE_FAILED }
+        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is neither the write
+        // rule nor a refusal of the whole act: a staged act refused whose
+        // target landed — the bug's notice, never the server's words
+        // (ReplySeal.md:25, SealFaultBug.md:13).
+        val bug = unplaced.size == errors.size &&
+            errors.none { it.code == ErrorCode.WRITE_RULE_FAILED } &&
+            !refusesTheWholeAct(errors)
         st.copy(
             submitting = false,
             tagSection = tags,
