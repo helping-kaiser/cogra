@@ -1890,6 +1890,11 @@ Object.assign(FLOW_MARKERS, {
   ProfileMoreFailed: [{ n: 1, find: ">Retry</button>", tag: "button" }],
   ProfileNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   PostNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
+  PostUnreachable: [
+    { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
+    { n: 2, find: ">Retry</button>", tag: "button" },
+    ...nav(3),
+  ],
   CommentNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   ProfileUnreachable: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },

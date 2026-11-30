@@ -1409,6 +1409,12 @@
       "start": { "board": "PostNotFound" }
     },
     {
+      "name": "meet-a-post-the-server-didnt-answer",
+      "description": "A post whose first read never reached the server says so in place; Retry that reaches this time loads the post.",
+      "start": { "board": "PostUnreachable" },
+      "end": { "board": "PostUnreachable", "via": 2, "to": "PostDetail" }
+    },
+    {
       "name": "meet-a-comment-link-that-names-nothing",
       "description": "A shared comment link or a notification whose comment resolves to nothing says so — a reading journey that concludes on arrival.",
       "start": { "board": "CommentNotFound" }

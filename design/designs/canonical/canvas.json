@@ -3116,6 +3116,15 @@
       "page": "feed"
     },
     {
+      "file": "PostUnreachable.dc.html",
+      "title": "Post · can't reach the server",
+      "x": 4800,
+      "y": 4676,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
       "file": "CommentNotFound.dc.html",
       "title": "Comment · no such comment",
       "x": 3360,
