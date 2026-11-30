@@ -63,7 +63,7 @@ export function Screen() {
       </CograBand>
       <FeedList>
         <VouchBackCard
-          body="Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
+          body="You're in. Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
           actions={
             <>
               <div style={{ display: "{{dismissShown}}" }}>

@@ -141,8 +141,9 @@ happen; the confirmation says what happened.**
 
 Sentence case everywhere. No title case, no all-caps, no exclamation
 marks outside a genuine welcome — and the one welcome drawn,
-`ApplicantLanding`'s `Approved — your registration is landing`, carries
-its warmth in an em dash instead. Em dashes carry asides; `…` marks work
+`ApplicantLanding`'s `Approved — your registration is landing` and the
+vouch card's `You're in.` it flips to, carries its warmth in an em dash
+and a full stop instead. Em dashes carry asides; `…` marks work
 in progress (*In-flight labels*).
 
 ## Emoji
@@ -2819,8 +2820,12 @@ profile, forever.
 **The vouch card and its pad claim no order** — a member may opine on
 others first while the card stands, so one wording is true in every
 state (jakob 2026-10-02, **blessed**). The card's body, on `VouchBack`
-and `VouchBackPad`: `Vouch back to open the way from your side — your
-opinion toward @mira, and your feed grows from it.` (`VouchBack`). The
+and `VouchBackPad`: `You're in. Vouch back to open the way from your
+side — your opinion toward @mira, and your feed grows from it.`
+(`VouchBack`). `You're in.` opens it (jakob 2026-11-30, 16c): the locked
+doors' own phrase (`You can post once you're in.`), true the moment the
+card stands, since the account has landed; the title says who brought the
+reader in, the first sentence what that means. The
 card's act is the stance face, and one line beside it teaches the tap:
 `Tap the face to vouch back.` — on the deleted voucher's card too, and
 with no first-opinion words, because the card stands while the member
