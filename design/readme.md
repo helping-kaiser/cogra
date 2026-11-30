@@ -13456,6 +13456,60 @@ with the read-back the same evening, on `Reel`, `ReelSensitive` and
   an emptied stream (324); the viewer's strip sentences against PR-56
   (326); the system's navigation strip below the stream's bar (327); the
   applicant's locked rail face (328).
+
+### Round 74, corrections: a removal is not a signing, the seals' refusals, the viewer's strip — 2026-11-30
+
+Corrections from the implementation loop's traces (facts-518; seams 500,
+508, 510, 512, 520, 522), checked against `docs/` and the tree.
+
+- **A removal is not a signing** (proposed, jakob's question 20).
+  `removeContent` takes a session and authorship and signs nothing
+  (`api-spec.md`, the verb and the two mutation classes), and removing a
+  removed record answers the same. The tree had treated it as signed since
+  round 41. `SIGNATURE_INVALID` leaves the three remove dialogs' answers. A
+  removal that fails after `Close` leaves the card or comment as it was,
+  the line under its words reading `That didn't go through.` with `Retry`,
+  the house line for an act on a card and the handle change's twin
+  (`FeedRemoveConfirm`'s `closedFailed`, redrawn in round 41's place);
+  `Removal` leaves `DidntSign`'s kinds and its sample row. The no-word-back
+  state moves from the remove dialog to `SeveranceConfirm`'s `answer`
+  (`no-word-back`), the pad's signing dialog whose chip already draws the
+  locked wait and a line in the fault's place; the remove dialog keeps no
+  answer and the answered refusal. Eleven registry paths go by hand (the
+  dialog's `no-word-back` copy and the page's seventh row).
+- **The profile seals' refusals** (seams 500, 496). `ProfileEditSeal` and
+  `AvatarSeal` read an answered refusal of the four codes, and a refusal the
+  device's own signer makes, as every seal does: `That didn't go through.
+  Try again.` in the commit's place over an outlined `Retry`. The bug notice
+  keeps a refusal that names a part of the change the edit or the crop
+  should have stopped. Neither board draws a refusal, so nothing is drawn.
+  The closed seal's twins keep round 71's law without the word "bug", and
+  the retired `Retry` under the profile's head leaves both sidecars.
+- **The edits' refusal sentences and the bug notice's names** (seams 508,
+  510). `EditCompose` and `CommentEdit` take the pads' four codes in their
+  answered-refusal sentence, so it no longer overlaps the bug notice's.
+  Their `fault` chip gains `bug`, `SealFaultBug`'s notice in the commit's
+  place with `Try again`, `Report a problem` and `Discard the edit`, the
+  count above; `ReplySeal`'s `bug` foot is named `footer` as its other
+  values are. Both register `notice` (`title`, `body`, `retry`), `report`
+  and `discard`.
+- **The viewer's status strip** (backlog 326; seam 512). The viewer's
+  sidecars, `MediaViewer` and the readme read the strip as the stream's
+  does: it shows the ground under it, the viewer's black with light icons,
+  and the viewer adds no paint of its own.
+- **Leftovers checked against the tree as it is now.** `PadFailed`'s six
+  fault sentences are scoped to a signing that did not work (no answer or
+  an answered refusal), since beside no word back the pick may have been
+  taken and the pad is locked. `SigningAfterClose`'s same-signing sentence
+  is scoped to the page's rows and holds. `ApprovePad` cannot be made
+  consistent without a choice (backlog 331).
+- **The Reel's first build** (seam 522). The end line beside `Loading…` and
+  the rail's shadow over the avatar are decided by the tree; a clip with no
+  stated shape (329) and a reader-started clip back from its detail under
+  suppressed autoplay (330) go to jakob.
+- **Filed**: 329, 330; the approval pad (331) and closing an application,
+  which signs nothing either (332), as STOPs; the removal's line drawn
+  under the bottom bar (333).
 ---
 
 ## 14. The canvases

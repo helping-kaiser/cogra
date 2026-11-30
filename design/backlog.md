@@ -7310,3 +7310,11 @@ removal is. `DidntSign` carries `Closed application` as a kind, and `RejectConfi
 proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and no row on the page;
 (b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
 jakob, with question 20.
+
+### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30**
+
+Round 74, item 1. `FeedRemoveConfirm`'s `closedFailed` draws the line in round 41's place, under @sol's
+card (card foot at y 758, the line from about 766), and the bottom bar starts at y 779 on the 390 × 844
+board, so most of the line stands behind the bar. Round 41's drawing had the same geometry. Options:
+(a) the board scrolls the feed so the card's foot and its line stand above the bar, as the feed's
+scrolled boards do [lean]; (b) leave it, the sidecar carrying the line. A drawing item.
