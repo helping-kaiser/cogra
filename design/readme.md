@@ -13300,6 +13300,73 @@ MVP; three states on every signing surface.
 
 jakob's answers of 2026-11-30, third batch (the returning list's 4, 6, 9,
 10, 16a, 16d, 16e, 18c, 19, 21, 25 and 28b, and the confirmed read-back).
+
+- **`FeedLockLost`, a lock that can no longer be opened** (16a; entry
+  page, beside `Signed in · the security notice`). A new board, not a chip
+  of the security notice: the same vehicle — the olive task card at the
+  feed's head, standing until `Got it`, delivered once — told about another
+  event, an exemplar of `Feed`'s shell as `KeyElsewhereNoBackup` is of
+  `KeyElsewhere`'s. The `code` chip: `none`, `Your key is gone for good`
+  with the key, the draft and the kept opinions named as gone; `made`,
+  `What you kept here is gone`, `KeyElsewhere`'s card under it still
+  saying how to restore. The `wording` chip reads `This app held …`. When
+  both are due, the security notice stands first (proposed).
+- **The standing card for an account that can never sign again**, on the
+  same board in the key card's place: `This account can't sign anymore`,
+  its one door `Delete account`, outlined and left-aligned as
+  `ApplicantLanding`'s restore door, on the feed card's ground (proposed;
+  the olive the alternative). `KeyElsewhereNoBackup` keeps the account
+  whose key another device holds; for this account every signing door
+  answers as a key-absent door and offers no restore — the words each door
+  would carry are filed (backlog 317), since every no-backup sentence
+  becomes untrue.
+- **The feed's own first page** (16e), `Feed`'s and `ApplicantFeed`'s
+  `load` chip (`FeedFirstPage`), below every head card in the posts'
+  place: `Loading…` past 200ms; the failed first read `Can't reach the
+  server — the feed can't load right now.` over an outlined `Retry`; the
+  failed refresh the same line with `Retry` directly above the first post
+  (`TransportError`'s refresh form), the line that replaces `… new posts
+  can't load right now.` everywhere; the empty feed `Nothing here yet —
+  write the first post.`, an applicant's `Nothing here yet.`.
+- **The applicant's status lines** (16d), no new words: checking and
+  offline say nothing of their own; a device refusal of the handshake is
+  `ApplicantLanding`'s `signing` chip, `That didn't go through.` with
+  `Retry` last on the card, in the ink its register scopes (the feed
+  card's ground, so the house's failure ink); a fault on the application's
+  read is `ApplicantFeed`'s `application` chip, the quiet row in the
+  cards' place.
+- **Failed first reads.** `PostUnreachable` (18c; feed page, the no-such-
+  post row): `ProfileUnreachable`'s twin, `Can't reach the server — this
+  post can't load right now.` over an outlined `Retry`, `PostNotFound`'s
+  header. The references sheet opens at its final height from the card's
+  counts and never grows (6): `RefsSheet`'s and `CommentRefsSheet`'s
+  `load` chip draws the rows standing unseen with `Loading…` or the fault
+  at their top — `Can't reach the server — references can't load right
+  now.` over an outlined `Retry`, the pickers' shape (9; backlog 309's
+  (a)). The Everything tab's first page (10) reads as its siblings':
+  `Profile`'s and `ProfileOther`'s `load` chip, `Loading…` and the quiet
+  row `Can't reach the server — this activity can't load right now.` ·
+  `Retry`, the tab still `Everything`.
+- **A profile change while one settles** (21): `ProfileEdit`'s `settling`,
+  Save inert under `Your last change is still settling.` in the place of
+  `Nothing to sign yet`; Edit profile and the badge do not open while the
+  head reads `Signing…`; a taken change that never lands reads `Your
+  profile change didn't land`; a signed change shows at once everywhere,
+  no list moving for it; never the bug notice.
+- **A batch that landed in part** (25), a proposal drawn on `NetworkError`
+  as `answer` `part-landed`: the landed rows read `Landed` in their count's
+  slot, the total counts the rest in its existing words, and `Sign 2
+  things` signs only the rest, `Close` leaving it as one `Didn't sign` row.
+  The "?"'s promise stays as written.
+- **Law only**: an act belongs to the account that pressed it (19;
+  `SignOutConfirm` and the passage on several accounts); the intro opens
+  before the vouched-in ceremony (28b); a guest sees the borrowed view's
+  landed opinions only (4; stance-control).
+- **Found and fixed**: `TransportError`'s prompt passed `undefined` with no
+  posts on screen, drawing the long line beside `Retry`.
+- **Filed**: the never-sign account's door words (317); the picture's seal
+  while the last change settles (318); whether removing a post needs a
+  signature (319); the sign-out's custody clause against a lost lock (320).
 ---
 
 ## 14. The canvases
