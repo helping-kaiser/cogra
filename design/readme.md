@@ -13511,6 +13511,35 @@ Corrections from the implementation loop's traces (facts-518; seams 500,
   which signs nothing either (332), as STOPs; the removal's line, first
   drawn under the bottom bar (333), closed in the round by drawing
   `closedFailed`'s feed scrolled 96px.
+
+### Round 75, no long dash in a person's voice — 2026-11-30
+
+jakob 2026-11-30: "NO HUMAN USES LONG DASHES! ESPECIALLY NOT IN A POST
+TITLE." Round 70 applied it to the intro; this round sweeps every sample
+text on the canonical boards, the masters and their examples (backlog 314).
+
+- **The rule.** Text that stands for what a person wrote (titles, bodies,
+  descriptions, comments and replies, bios, words typed into a field)
+  carries no `—` and no `–`. The product's own copy keeps its dashes (`Can't
+  reach the server — …`, `Leave — your draft is kept`, the `title — @handle`
+  reference names, the seal's read-back `Salt maps of the coast road — 2
+  pictures.`), as do the score's `—` and the handle hint's ranges.
+- **Drawn.** 28 sample strings, each rewritten with a comma or a full stop
+  and every other word kept, every quote of them alike: @tobias's title
+  `Low tide at six tomorrow, anyone walking the flats?` (his own), the
+  descriptions of `SOL_POST`, `ADA_POST` and `MIRA_GALLERY_POST`,
+  `MIRA_WORDS_POST`, @mira's and @sol's bios, the comments of
+  `FeedCommentShapes`, @ada's glovebox comment, @sol's headland comment,
+  the replies, the chronicle titles, the composer's body and the caps
+  board's title and description. Each is a proposal for him to bless.
+  The chronicle's `Published a post` second lines are titles by copy-voice's
+  chronicle law, so they count as a person's words.
+- **Found.** `ComposeDetailsCaps` computes its counts from the text: one
+  character shorter each, the title reads `7 left` and the description `6
+  over` (copy-voice's caps section keeps its format examples). The post-MVP
+  tree shares no fixture with these boards and was not changed; its
+  person-voice strings, and one post in `designs/core-loop/`, are backlog 334.
+- **Registry** unchanged: no path added or gone.
 ---
 
 ## 14. The canvases
