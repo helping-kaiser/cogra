@@ -13178,6 +13178,52 @@ drawing.
   matches first and then what they reach.
 - **Filed**: `TagPage`'s middle sample name draws the fit rule's 390
   result as fixed numbers (backlog 312; impl seam 471.4).
+
+### Round 70, the olive card's fault ink, the intro's own pictures, `You're in.`, the trace's step rows, the report's copy control — 2026-11-30
+
+jakob's answers of 2026-11-30 (the returning list's A, 12, 16c, 27, 28d,
+and the confirmed read-back).
+
+- **The olive fault line takes the card's own ink** (A). The error red
+  read 3.40:1 light and 1.18:1 dark on `tertiary-container`; the card's
+  ink reads 4.57:1 in both. `TaskCard` scopes `--text-failure` with the
+  register's other inks (`NOTICE_INKS`), so `ApplicantFeed`'s
+  `attachFault` reads in it. The vouch card scopes per line, because the
+  vouch-back pad blooms inside its box and keeps the page's inks: its
+  fault line and `Retry` carry the scope, and `StanceControl`'s new
+  `rowInks` hands it to the face's own row line. `VouchBack` draws a
+  failed `Got it` as the `vouchCard` chip's `dismiss-failed`
+  (`feed.vouchCard.dismissFault`, in `Got it`'s seat). An error outline
+  around the card stays a later option, undrawn.
+- **The intro draws only jakob's own pictures and no picture of a
+  person** (27). Five fixtures re-encoded from pixels alone
+  (`intro-flower`, `-lake`, `-workbench`, `-earrings`, `-cup`;
+  `assets/photos/README.md`). `CoGra Dev` · `@cogra_dev`, the flower,
+  stands where `@ada` stood and authors card 4's `From the workbench`
+  (the workbench first, then the earrings and the cup, the order they
+  joined); card 1's post is `@tobias`'s `Up at the lake on Sunday, anyone
+  coming?` over the lake; card 5 draws `@mira` as her monogram. The
+  reader's own face is their own picture, their monogram where they have
+  none. `OnboardingSteps`, `OnboardingShape`, `OnboardingPublic` and
+  `OnboardingLayers` are registered on the frame's `onboarding` ids.
+- **`You're in.` opens the vouch card's body** (16c), on `VouchBack`,
+  `VouchBackPad` and `NamesLong`'s copy of the card.
+- **The trace's step rows name no giver** (12). A step another person
+  gave reads `Opinion of @tobias`, `Published it`, `Wrote it`, `Replied to
+  it`, `Cited it in "…"`, `Tagged it #…`, `How they feel about #…`; the
+  reader's own keep `Your` and `you`; under a borrowed view every step
+  takes the giver-less form. The row is one line, cut at its end. The
+  one step's note and the records' line keep the handle and stop at two
+  lines (`TraceStepLine`).
+- **The report's `To` row carries a copy control** (28d), always: the
+  invite link's glyph, `Copy the address`, answered by `Copied` in the
+  browser and Android's own clip confirmation in the app; a copy that
+  does not go through reads the house line under the row (`copy` chip,
+  `failed`). `ReportProblem` and `ReportProblemEmpty` are registered
+  under `reportProblem` (seam 505).
+- **Filed**: the reel's `That didn't sign.` over a bright frame (backlog
+  313); person-voice sample titles elsewhere that still carry a long dash
+  (backlog 314).
 ---
 
 ## 14. The canvases
