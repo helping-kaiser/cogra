@@ -14,6 +14,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.ErrorCode
@@ -33,7 +36,10 @@ import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.testPost
+import com.cogra.feature.content.REPORT_PAGE
+import com.cogra.feature.content.ReportDoorHost
 import com.cogra.feature.content.isNode
+import com.cogra.feature.content.pressSystemBack
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -81,7 +87,9 @@ class PostEditBugNoticeTest {
         ): Outcome<PreparedContentView> = outcome
     }
 
-    private val viewModel = PostEditViewModel(
+    private val viewModel = newViewModel()
+
+    private fun newViewModel() = PostEditViewModel(
         content,
         ThrowingTopicRepository(),
         ThrowingReferenceRepository(),
@@ -151,6 +159,47 @@ class PostEditBugNoticeTest {
 
         compose.onNodeWithText("Discard the changes?").assertIsDisplayed()
         compose.onNodeWithText("Nothing is kept.").assertIsDisplayed()
+        assertThat(leaves).isEqualTo(0)
+    }
+
+    // SealFaultBug.md:29, ReportProblem.md:3, :31 — Report a problem opens the
+    // report over the edit, and Back returns the edit as it was: the same
+    // entry's ViewModel, the retitled post, its notice.
+    @Test
+    fun reportAProblemOpensTheReportAndBackReturnsTheEditAsItWas() {
+        lateinit var nav: NavHostController
+        var held: PostEditViewModel? = null
+        compose.setContent {
+            nav = rememberNavController()
+            ReportDoorHost(nav) { onReport ->
+                val vm = viewModel { newViewModel() }
+                held = vm
+                PostEditRoute(
+                    postId = TEST_POST_ID,
+                    onSaved = {},
+                    onBack = { leaves += 1 },
+                    onReportProblem = onReport,
+                    viewModel = vm,
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { checkNotNull(held).onTitleChange("Retitled") }
+        compose.onNode(isNode("postEdit.sign")).performClick()
+        compose.waitForIdle()
+        val opened = checkNotNull(held)
+
+        compose.onNodeWithTag("post_edit_report").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(REPORT_PAGE).assertIsDisplayed()
+
+        compose.pressSystemBack()
+
+        compose.onNodeWithTag(REPORT_PAGE).assertDoesNotExist()
+        compose.onNodeWithText("This shouldn't have happened").assertIsDisplayed()
+        compose.onNodeWithText("Discard the changes?").assertDoesNotExist()
+        assertThat(held).isSameInstanceAs(opened)
+        assertThat(opened.state.value.title).isEqualTo("Retitled")
         assertThat(leaves).isEqualTo(0)
     }
 

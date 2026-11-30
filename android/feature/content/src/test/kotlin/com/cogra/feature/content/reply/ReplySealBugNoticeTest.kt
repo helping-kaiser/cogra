@@ -15,7 +15,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.ErrorCode
@@ -35,6 +37,9 @@ import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingVideoProcessor
 import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.topics.TagClaim
+import com.cogra.feature.content.REPORT_PAGE
+import com.cogra.feature.content.ReportDoorHost
+import com.cogra.feature.content.pressSystemBack
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -72,7 +77,9 @@ class ReplySealBugNoticeTest {
         ): Outcome<PreparedContentView> = outcome
     }
 
-    private val viewModel = ReplyWizardViewModel(
+    private val viewModel = newViewModel()
+
+    private fun newViewModel() = ReplyWizardViewModel(
         content = content,
         references = ThrowingReferenceRepository(),
         media = ThrowingMediaRepository(),
@@ -117,7 +124,7 @@ class ReplySealBugNoticeTest {
     fun aRefusedStagedActStandsTheNoticeInSignCommentsPlace() {
         signedAtTheSeal()
 
-        compose.onNodeWithText("This shouldn't have happened").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("This shouldn't have happened").assertIsDisplayed()
         compose.onNodeWithText(
             "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.",
         ).assertIsDisplayed()
@@ -135,7 +142,7 @@ class ReplySealBugNoticeTest {
     fun aimedAtACommentTheSameNoticeStands() {
         signedAtTheSeal(ReplyTargetKind.Comment)
 
-        compose.onNodeWithText("This shouldn't have happened").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("This shouldn't have happened").assertIsDisplayed()
         compose.onNodeWithTag("reply_seal_discard").assert(hasTextExactly("Discard the reply"))
     }
 
@@ -167,11 +174,69 @@ class ReplySealBugNoticeTest {
     fun discardTheReplyAsksFirst() {
         signedAtTheSeal()
 
-        compose.onNodeWithTag("reply_seal_discard").performScrollTo().performClick()
+        compose.onNodeWithTag("reply_seal_discard").performClick()
 
         compose.onNodeWithText("Discard this reply?").assertIsDisplayed()
         compose.onNodeWithText("Nothing is kept.").assertIsDisplayed()
         assertThat(viewModel.state.value.outcome).isNull()
+    }
+
+    // SealFaultBug.md:29, ReportProblem.md:3, :31 — Report a problem opens the
+    // report over the seal, and Back returns the seal as it was: the same
+    // entry's ViewModel, the reply's words, the seal and its notice.
+    @Test
+    fun reportAProblemOpensTheReportAndBackReturnsTheSealAsItWas() {
+        lateinit var nav: NavHostController
+        var held: ReplyWizardViewModel? = null
+        compose.setContent {
+            nav = rememberNavController()
+            ReportDoorHost(nav) { onReport ->
+                val vm = viewModel { newViewModel() }
+                held = vm
+                ReplyWizardRoute(
+                    target = target(ReplyTargetKind.Post),
+                    onSigned = {},
+                    onLeave = {},
+                    onRestoreKey = {},
+                    onReportProblem = onReport,
+                    viewModel = vm,
+                )
+            }
+        }
+        compose.runOnIdle {
+            checkNotNull(held).onBodyChange("Well answered")
+            checkNotNull(held).onNext()
+        }
+        compose.onNodeWithTag("reply_sign").performClick()
+        compose.waitForIdle()
+        val opened = checkNotNull(held)
+
+        compose.onNodeWithTag("reply_seal_report").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(REPORT_PAGE).assertIsDisplayed()
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+
+        compose.pressSystemBack()
+
+        compose.onNodeWithTag(REPORT_PAGE).assertDoesNotExist()
+        compose.onNodeWithText("This shouldn't have happened").assertIsDisplayed()
+        assertThat(held).isSameInstanceAs(opened)
+        assertThat(opened.state.value.body).isEqualTo("Well answered")
+        assertThat(opened.state.value.step).isEqualTo(ReplyStep.Seal)
+    }
+
+    // SealFaultBug.md:17 — a stage back returns the plain commit; the notice never stands again unpressed.
+    @Test
+    fun aStageBackReturnsThePlainCommit() {
+        signedAtTheSeal()
+
+        compose.runOnIdle {
+            viewModel.onSealBack()
+            viewModel.onNext()
+        }
+
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("reply_sign").assertExists()
     }
 
     // SealFaultBug.md:21 — Try again asks again; the same refusal leaves the notice as it was.
@@ -179,7 +244,7 @@ class ReplySealBugNoticeTest {
     fun tryAgainAsksAgainAndTheSameRefusalKeepsTheNotice() {
         signedAtTheSeal()
 
-        compose.onNodeWithTag("reply_seal_try_again").performScrollTo().performClick()
+        compose.onNodeWithTag("reply_seal_try_again").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("This shouldn't have happened").assertExists()
