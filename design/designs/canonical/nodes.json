@@ -17547,6 +17547,7 @@
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.stanceLine": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.retry": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -17602,8 +17603,12 @@
         "reel.snackbar.message": [],
         "reel.soundDisc": [],
         "reel.stage": [],
+        "reel.stage.loading": [
+          "loading"
+        ],
         "reel.stage.retry": [
-          "unloaded"
+          "unloaded",
+          "unloaded-bare"
         ],
         "reel.washBottom": [],
         "reel.washTop": []
@@ -17624,6 +17629,8 @@
         "reel.menuSheet.report": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.save": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.snackbar": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.stage.empty": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.removalMark": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -17744,8 +17751,23 @@
           "own-removed"
         ],
         "reel.seekLine": [],
+        "reel.snackbar": [
+          "emptied"
+        ],
+        "reel.snackbar.action": [
+          "emptied"
+        ],
+        "reel.snackbar.message": [
+          "emptied"
+        ],
         "reel.soundDisc": [],
         "reel.stage": [],
+        "reel.stage.empty": [
+          "emptied"
+        ],
+        "reel.stage.empty.title": [
+          "emptied"
+        ],
         "reel.stage.removalMark": [
           "own-removed"
         ],
