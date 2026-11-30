@@ -856,10 +856,13 @@ describe("signing out", () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings();
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
+    window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).not.toBeNull();
+    // A plain sign-out keeps the report's words, hidden until this account returns (seam 504 D2).
+    expect(window.localStorage.getItem("cogra.reportWords.acct-1")).toBe("a half-written report");
     // A remembered sign-out clears nothing — the draft and its sealed copies included.
     expect(drafts.clear).not.toHaveBeenCalled();
     expect(seals.forget).not.toHaveBeenCalled();
@@ -944,11 +947,16 @@ describe("signing out", () => {
       okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
     );
     const { identity, drafts, seals, forgetSeenRecord, tokens, deviceLock } = renderSettings({ ephemeral: true });
+    window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
+    window.localStorage.setItem("cogra.reportWords.acct-2", "another account's report");
     await screen.findByTestId("settings.backup.recovery.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     fireEvent.click(await screen.findByTestId("settings.dialog.erase"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).toBeNull();
+    // The report's kept words go with the draft — this account's, and no other's (seam 504 D2).
+    expect(window.localStorage.getItem("cogra.reportWords.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.reportWords.acct-2")).toBe("another account's report");
     expect(drafts.clear).toHaveBeenCalled();
     expect(seals.forget).toHaveBeenCalled();
     expect(forgetSeenRecord).toHaveBeenCalledWith("acct-1");

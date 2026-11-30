@@ -3,8 +3,9 @@
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { tokenStore } from "@/lib/session/token-store";
 import { raisedLayersForTests } from "@/lib/ui2/covering-layer";
 
 import { useReportProblem } from "./report-problem-layer";
@@ -30,6 +31,29 @@ const field = () => screen.getByTestId("reportProblem.words") as HTMLTextAreaEle
 const send = () => screen.getByTestId("reportProblem.send");
 const body = (url: string) => new URLSearchParams(url.split("?")[1]).get("body");
 
+/** Signs `account` in, as this tab's sign-in does. */
+const signIn = (account: string) =>
+  act(() => tokenStore.save({ accessToken: `access-${account}`, refreshToken: `refresh-${account}`, accountId: account }));
+
+/**
+ * Another tab signs `account` in over this one, or signs out (null): the
+ * shared storage moves and this tab hears only the `storage` event.
+ */
+function otherTab(account: string | null) {
+  const oldValue = window.localStorage.getItem("cogra.activeAccount");
+  if (account === null) {
+    window.localStorage.removeItem("cogra.refreshToken");
+    window.localStorage.removeItem("cogra.activeAccount");
+  } else {
+    window.localStorage.setItem("cogra.activeAccount", account);
+    window.localStorage.setItem("cogra.refreshToken", `refresh-${account}`);
+  }
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue: account }));
+  });
+}
+
+beforeEach(() => signIn("acct-A"));
 afterEach(() => window.localStorage.clear());
 
 describe("ReportProblem", () => {
@@ -147,6 +171,96 @@ describe("ReportProblemEmpty", () => {
     first.view.unmount();
     open();
     expect(field().value).toBe("");
+  });
+});
+
+describe("the kept words belong to the account that typed them (seam 504 D2)", () => {
+  const reopen = (view: ReturnType<typeof open>["view"]) => {
+    view.unmount();
+    return open();
+  };
+
+  it("hides A's words from B, keeps B's own apart, and gives A's back when A returns", () => {
+    const first = open();
+    fireEvent.change(field(), { target: { value: "A's half report" } });
+    signIn("acct-B");
+    const second = reopen(first.view);
+    expect(field().value).toBe("");
+    fireEvent.change(field(), { target: { value: "B's own words" } });
+    signIn("acct-A");
+    const third = reopen(second.view);
+    expect(field().value).toBe("A's half report");
+    signIn("acct-B");
+    reopen(third.view);
+    expect(field().value).toBe("B's own words");
+  });
+
+  it("keeps the words hidden through a plain sign-out until their account returns", () => {
+    const first = open();
+    fireEvent.change(field(), { target: { value: "before signing out" } });
+    act(() => tokenStore.clear());
+    const second = reopen(first.view);
+    expect(field().value).toBe("");
+    signIn("acct-A");
+    reopen(second.view);
+    expect(field().value).toBe("before signing out");
+  });
+
+  it("hides the words without a reload when another tab changes the account, and keeps the next's apart", () => {
+    open();
+    fireEvent.change(field(), { target: { value: "typed as A" } });
+    otherTab("acct-B");
+    expect(field().value).toBe("");
+    fireEvent.change(field(), { target: { value: "typed as B" } });
+    otherTab("acct-A");
+    expect(field().value).toBe("typed as A");
+    otherTab("acct-B");
+    expect(field().value).toBe("typed as B");
+  });
+
+  it("hides the words when another tab signs out, and keeps nothing typed with no account", () => {
+    open();
+    fireEvent.change(field(), { target: { value: "typed as A" } });
+    otherTab(null);
+    expect(field().value).toBe("");
+    fireEvent.change(field(), { target: { value: "typed with nobody signed in" } });
+    otherTab("acct-B");
+    expect(field().value).toBe("");
+    otherTab("acct-A");
+    expect(field().value).toBe("typed as A");
+  });
+
+  it("removes the words kept before they had an account, and shows them to no one", () => {
+    window.localStorage.setItem("cogra.reportWords", "words of an unknown account");
+    open();
+    expect(field().value).toBe("");
+    expect(window.localStorage.getItem("cogra.reportWords")).toBeNull();
+  });
+
+  it("the layer over a seal reads the same account's words", () => {
+    function Opener() {
+      const { openReport, reportLayer } = useReportProblem();
+      return (
+        <>
+          <button type="button" onClick={openReport}>
+            Report a problem
+          </button>
+          {reportLayer}
+        </>
+      );
+    }
+    const first = open();
+    fireEvent.change(field(), { target: { value: "from settings, as A" } });
+    first.view.unmount();
+    signIn("acct-B");
+    const layer = render(<Opener />);
+    act(() => fireEvent.click(screen.getByText("Report a problem")));
+    expect(field().value).toBe("");
+    layer.unmount();
+    signIn("acct-A");
+    render(<Opener />);
+    act(() => fireEvent.click(screen.getByText("Report a problem")));
+    expect(field().value).toBe("from settings, as A");
   });
 });
 
