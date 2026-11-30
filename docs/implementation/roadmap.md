@@ -130,9 +130,9 @@ edit surface), the default-license setting, and share.
 
 **Slice 2.6 is built on both clients.** Saved, hidden actors,
 `markSeen` with the seen tail, the History screens (reached from the
-own profile's menu), the server-stored preferences, and the intro: five cards over the first feed an account enters,
-`hasSeenOnboarding` set the moment it shows, and Settings' Watch the
-intro again.
+own profile's menu), the server-stored preferences, and the intro:
+five cards over the first feed an account enters, `hasSeenOnboarding`
+set the moment it shows, and Settings' Watch the intro again.
 
 **Slice 2.7 is built on both clients.** One server matcher answers
 `search` and `referenceCandidates`. Explore — at rest and searching,
