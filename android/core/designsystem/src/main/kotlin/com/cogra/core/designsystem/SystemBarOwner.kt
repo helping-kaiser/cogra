@@ -102,6 +102,16 @@ fun DeclareBarGround(ground: BarGround) {
     }
 }
 
+/**
+ * The top-most ground a surface declared, or null where none is — what the
+ * app's root reads to paint the strip under the status bar: a surface that
+ * declares its own dark ground shows that ground there (seam 169: "the
+ * forced-dark stream shows its dark ground there"). Null outside a
+ * [SystemBarOwner].
+ */
+@Composable
+fun declaredBarGround(): BarGround? = LocalDeclarations.current?.stack?.lastOrNull()?.ground
+
 private fun Context.componentActivity(): ComponentActivity? {
     var context = this
     while (context is ContextWrapper) {
