@@ -698,6 +698,62 @@ function DidntSignCard({ shown } = {}) {
   );
 }
 
+/* THE FEED'S OWN FIRST PAGE (jakob 2026-11-30, 16e; the feed-moments
+   proposal's section 5, with his change: the noun is "the feed", never
+   "posts", which would lie the moment the filter shows more than posts).
+   Drawn on `Feed` and `ApplicantFeed` by the `load` chip, `ProfilePosts`'
+   twin, every line BELOW the head cards (the security notice, the
+   applicant's cards, the vouch card, a notice card and the didn't-sign
+   card) in the posts' place: the head cards come from other reads, and a
+   fault is said where the thing it is about stands.
+   · `loading`: nothing for the first 200ms, then `LoadingState`'s
+     `Loading…` in the posts' place — no spinner, no skeleton, no empty line
+     meanwhile (the profile tab's wait, `ProfileTabFirstPage`).
+   · `failed`: the first read with nothing on screen — the whole list's
+     fault, `Notifications`' shape: `Can't reach the server — the feed can't
+     load right now.` over an outlined `Retry`.
+   · `refresh-failed`: a refresh that did not come with posts on screen — the
+     same line with `Retry` directly above the first post, `TransportError`'s
+     own refresh form (its prompt), the posts readable under it.
+   · `empty`: the existing line in the posts' place — `Nothing here yet —
+     write the first post.` for a member, `Nothing here yet.` for an
+     applicant, who cannot post — only when the seen tail admits no row
+     (`FeedSeenTail`).
+   Named under the feed's prefix: `loading`, `fault` and its `retry`,
+   `refreshFault` and its `retry`, `empty`, each keyed by the chip's value. */
+const FEED_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed", "refresh-failed", "empty"], default: "loaded" } };
+const FEED_LOAD_VALS = `feedPostsShown: this.props.load === "loaded" || this.props.load === "refresh-failed" ? "contents" : "none", feedLoadingShown: this.props.load === "loading" ? "block" : "none", feedFailedShown: this.props.load === "failed" ? "block" : "none", feedRefreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", feedEmptyShown: this.props.load === "empty" ? "block" : "none"`;
+function FeedFirstPage({ empty }) {
+  return (
+    <>
+      <div style={{ display: "{{feedLoadingShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="loading">
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ display: "{{feedFailedShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="failed">
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)", padding: "var(--space-2) 0" }} data-node="fault">
+          <TransportError message="Can't reach the server — the feed can't load right now." />
+          <Button variant="outline" size="sm" selfStart node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+      <div style={{ display: "{{feedRefreshFailedShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="refresh-failed">
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-node="refreshFault">
+          <TransportError message="Can't reach the server — the feed can't load right now." />
+          <Button variant="outline" size="sm" node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+      <div style={{ display: "{{feedEmptyShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="empty">
+        <EmptyState title={empty} node="empty" />
+      </div>
+    </>
+  );
+}
+
 /* The key ceremony, as the two dialogs find it (readme §13, entry). KeyConfirm
    and KeyDecline are the SAME screen under a different ask, so the screen is
    written once and the boards differ only in the dialog stacked on it — the

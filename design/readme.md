@@ -186,7 +186,7 @@ no "Don't miss out". Failures are matter-of-fact and short:
 
 - `That didn't send. Try again.`
 - `Can't reach the server. Check your connection and try again.`
-- `Can't reach the server — new posts can't load right now.`
+- `Can't reach the server — the feed can't load right now.`
 - `That email and password don't match.`
 
 **Honest about consequence and about cost.** Anything priced says so
