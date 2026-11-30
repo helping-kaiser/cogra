@@ -7267,3 +7267,46 @@ Round 73, item 7. An applicant's stance face on the rail takes the applicant's l
 line, `You can give your opinion once you're in.` (`Reel.md`, `staged-surfaces.md`). The lock's look
 over media — the rail's white face at the locked opacity — is undrawn; no Reel board draws an
 applicant. A drawing item.
+
+### 329 · A clip whose shape is not stated, and the stream · *design* · **filed 2026-11-30**
+
+Round 74, item 6 (impl seam 522.1). `Reel.md:3` carries every clip at least as tall as it is wide and
+keeps a clip wider than tall out of the stream; it says nothing of a clip whose shape the post does
+not state (`MediaOptions.aspectRatio` is nullable, `docs/implementation/api-spec.md:1214-1215`).
+Android streams it as a square; the web refuses it. Options: (a) it streams, shown whole at whatever
+shape the player reports, as every clip on the stage is [lean: the stage never crops, so nothing is
+lost]; (b) it stays out of the stream and its card opens the post; (c) it streams once the player has
+reported its shape, and stays out before. For jakob.
+
+### 330 · A clip the reader started, back on the stream from its detail, under suppressed autoplay · *design* · **filed 2026-11-30**
+
+Round 74, item 6 (impl seam 522.6). `FeedCover.md:25` says no clip starts on its own under suppressed
+autoplay, and `Reel.md:115` carries the clip's position both ways; nothing says whether a clip the
+reader started by its play disc, carried still playing into the detail by the squish, arrives back on
+the stream playing. Android reads the suppression again and the clip arrives paused. Options: (a)
+paused on the frame it reached, wearing its play disc, as `Feed.md:63` brings a reader-started clip
+back from a sheet [lean]; (b) it plays on, the reader having started it. For jakob.
+
+### 331 · The approval pad's law against the lock and a staged approval · *design* · **filed 2026-11-30**
+
+Round 74, item 5, a STOP. `ApprovePad.md:27` lets a drag move the pick with no GIVEN, and `:35` closes
+the pad on a press outside with nothing signed, though `:33` (Set waiting) and the lock of no word back
+(`NetworkError.md:9`, `PadFailed.md:55`) hold the field still and let the act go on. Behind it: an
+approval fixes its Opinion's values as part of the act (`docs/implementation/auth.md:515-517`), and
+an already-approved application refuses a second approval with BAD_INPUT, the values committing at
+approval (`api-spec.md:5628-5630`, `:5635-5636`), while
+`PadFailed.md:15`, reached through `ApprovePad.md:5`, has Retry sign the pick the pad shows. Options:
+(a) after a fault that follows a staged approval the field holds the approved pick and Retry signs the
+staged vouch (the app's build); (b) the pad stays free and Retry asks the approval again with the new
+pick (needs the server to take a second approval); (c) as today. For jakob.
+
+### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30**
+
+Round 74, item 1's check, a STOP. `rejectApplication` and `rejectLinkApplications` return their own
+payloads, not `PreparePayload` (`docs/implementation/api-spec.md:6193-6194`, `:5642-5661`): by the
+two mutation classes (`:3462-3467`) closing is an ordinary L2 operation that signs nothing, as a
+removal is. `DidntSign` carries `Closed application` as a kind, and `RejectConfirm.md` and
+`RejectAllConfirm.md` send a closing that fails after `Close` there. Options: (a) as the removal's
+proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and no row on the page;
+(b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
+jakob, with question 20.
