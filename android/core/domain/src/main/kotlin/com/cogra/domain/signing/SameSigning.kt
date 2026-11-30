@@ -139,14 +139,16 @@ class SameSigning(
     /**
      * What the server holds decides it: an attempt already approved is
      * landing, and only one no write of which is relaying or landed is retired.
+     * An approval sent with no answer recorded (APPROVAL_UNCONFIRMED) may be
+     * ordered still, so it counts as approved: retiring it would let a second
+     * act land beside it.
      */
     private suspend fun readThenRetire(attempt: SigningAttempt, stillPressing: suspend () -> Boolean): AskedAgain {
         for (id in attempt.writes) {
             if (!stillPressing()) return AskedAgain.Foreign
             val outcome = read(id)
             if (outcome !is Outcome.Success) return AskedAgain.Unread(outcome)
-            val state = outcome.value?.state
-            if (state == WriteState.RELAYING || state == WriteState.LANDED) return AskedAgain.Landing
+            if (outcome.value?.state in APPROVED_STATES) return AskedAgain.Landing
         }
         return retireAll(attempt, stillPressing)
     }
@@ -159,6 +161,9 @@ class SameSigning(
         return AskedAgain.Fresh
     }
 }
+
+/** The states a write the host may order reads in: never retired. */
+private val APPROVED_STATES = setOf(WriteState.RELAYING, WriteState.LANDED, WriteState.APPROVAL_UNCONFIRMED)
 
 /**
  * What one write's result decides about whether it can still be approved.

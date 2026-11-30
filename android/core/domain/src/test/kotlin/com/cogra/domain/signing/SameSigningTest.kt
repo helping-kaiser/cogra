@@ -200,6 +200,38 @@ class SameSigningTest {
     }
 
     @Test
+    fun aChangedGestureOverAnUnconfirmedApprovalIsLanding() = runTest {
+        // The approval left with no answer recorded: the host may order it, so a
+        // fresh prepare beside it would be a second act.
+        states["w1"] = state(WriteState.APPROVAL_UNCONFIRMED)
+        states["w2"] = state(WriteState.AWAITING_APPROVAL)
+
+        assertThat(ask(intent = "changed")).isEqualTo(AskedAgain.Landing)
+        assertThat(asked).isEmpty()
+        assertThat(retired).isEmpty()
+    }
+
+    @Test
+    fun aDeviceRefusalOverAnUnconfirmedApprovalIsLanding() = runTest {
+        signed = listOf(WriteResult.RejectedByDevice("w1", "moved"), WriteResult.RejectedByDevice("w2", "moved"))
+        states["w1"] = state(WriteState.AWAITING_APPROVAL)
+        states["w2"] = state(WriteState.APPROVAL_UNCONFIRMED)
+
+        assertThat(ask()).isEqualTo(AskedAgain.Landing)
+        assertThat(retired).isEmpty()
+    }
+
+    @Test
+    fun anUnknownApprovalOutcomeIsNotTerminalAndKeepsTheAttempt() = runTest {
+        assertThat(ErrorCode.APPROVAL_OUTCOME_UNKNOWN in TERMINAL_REFUSALS).isFalse()
+        signed = listOf(refused(ErrorCode.APPROVAL_OUTCOME_UNKNOWN), refused(ErrorCode.STAGED_WRITE_EXPIRED))
+
+        assertThat(ask()).isEqualTo(AskedAgain.Signed(signed))
+        assertThat(reads).isEmpty()
+        assertThat(retired).isEmpty()
+    }
+
+    @Test
     fun aChangedGestureWhoseReadDoesNotAnswerDecidesNothing() = runTest {
         val down: Outcome<StagedWriteView?> = Outcome.Failed(IOException("down"))
         states["w1"] = down
