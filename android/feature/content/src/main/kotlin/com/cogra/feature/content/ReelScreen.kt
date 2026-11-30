@@ -73,6 +73,7 @@ import com.cogra.core.designsystem.v2.media.clipHasFrame
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 import com.cogra.domain.PostView
 import com.cogra.domain.content.isRevealed
+import com.cogra.domain.feed.FeedCard
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
