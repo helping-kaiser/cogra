@@ -1547,7 +1547,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
             node="identity"
             handle="sol"
             displayName="Sol Ferreira"
-            bio="Field notes from the flats — salt, paper, and whatever the wind allows."
+            bio="Field notes from the flats. Salt, paper, and whatever the wind allows."
             website="solferreira.art"
             posts={5}
             stancesOn={5}
@@ -6232,7 +6232,7 @@ function ProfileTabTop({ own = false, tab, posts, children }) {
               node="identity"
               handle="sol"
               displayName="Sol Ferreira"
-              bio="Field notes from the flats — salt, paper, and whatever the wind allows."
+              bio="Field notes from the flats. Salt, paper, and whatever the wind allows."
               website="solferreira.art"
               posts={posts ?? 5}
               stancesOn={5}

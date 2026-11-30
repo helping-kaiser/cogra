@@ -104,7 +104,7 @@ export function Screen() {
         <div style={{ display: "{{nameReservedShown}}" }}>
           <TextField id="name-reserved" label="Display name" corner="Optional" kind="name" cap={50} value="CoGra" error={"That name isn't available."} />
         </div>
-        <TextField node="bio" label="Bio" corner="Optional" rows={3} cap={500} value="Field notes from the flats — salt, paper, and whatever the wind allows." />
+        <TextField node="bio" label="Bio" corner="Optional" rows={3} cap={500} value="Field notes from the flats. Salt, paper, and whatever the wind allows." />
         <TextField node="website" label="Website" corner="Optional" kind="url" autoComplete="url" enterKeyHint="go" cap={2048} value="solferreira.art" />
         <div style={{ flex: 1 }} />
         <div style={{ display: "{{nothingShown}}", flexDirection: "column" }}>
