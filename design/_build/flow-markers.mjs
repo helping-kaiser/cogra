@@ -917,9 +917,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // The `closedFailed` line under the card (round 41, S5): its Retry, the
-    // first in the markup (the failed dialog's Retry stands after the feed).
-    { n: 4, find: ">Retry</button>", tag: "button" },
+    // The `closedFailed` door card at the feed's head (round 71): its Review.
+    { n: 4, find: ">Review</button>", tag: "button" },
   ],
   FeedRemoved: [
     { n: 1, find: '<a href="/u/sol', tag: "a" },
@@ -1875,9 +1874,6 @@ Object.assign(FLOW_MARKERS, {
     // `all`: the `act` chip's tag and citation acts open their post (round 62).
     { n: 9, find: ">Removed by its author</span></span>", tag: "button", all: true },
     ...nav(10),
-    // The `change` chip's failed line under the head (round 41, S3): the next
-    // free number after the bell's 15.
-    { n: 16, find: ">Retry</button>", tag: "button" },
     // The landing's own post card (round 49): `ProfilePostsOwn`'s card controls.
     { n: 18, find: '<a href="/u/', tag: "a", all: true },
     { n: 19, find: 'aria-label="More on this post"', tag: "button", all: true },
@@ -2118,8 +2114,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 12, find: ">Password</span>", tag: "button", skip: 2 },
     { n: 13, find: ">Handle</span>", tag: "button" },
     { n: 13, find: ">That handle is taken.</span>", tag: "button" },
-    // Retry on a failed row — the handle change's, and the kept picks' batch
-    // (round 41, the `kept` chip): one control, the same signing asked again.
+    // Retry on a failed row — the handle change's: the same change asked again.
     { n: 29, find: ">Retry</button>", tag: "button", all: true },
     { n: 14, find: ">Email</span>", tag: "button" },
     { n: 14, find: ">Email</span>", tag: "button", skip: 3 },
@@ -3114,6 +3109,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: ">Walk it back</button>", tag: "button" },
     { n: 4, find: ">Cancel</button>", tag: "button" },
     { n: 5, find: ">Retry</button>", tag: "button" },
+    // The `moment` chip's `no-word-back` (round 71): its Retry asks first.
+    { n: 6, find: ">Retry</button>", tag: "button", skip: 1 },
   ],
   // The write rule's pad (2026-10-01): `PadFailed`'s first two numbers, then
   // the notice's own "?" and its way out where the commit row stood.
@@ -3728,7 +3725,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close them</button>", tag: "button" },
     { n: 2, find: ">Keep them</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   InvitesEmpty: [
     { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
@@ -3770,9 +3766,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close it</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // Round 43: the closing failed after Close (`answer`'s `closedFailed`),
-    // its row's Retry — `FeedRemoveConfirm`'s fourth.
-    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
 });
 

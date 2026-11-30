@@ -54,7 +54,9 @@
 
    REGISTERED under its own `didntSign` prefix: `header`, one `unsigned` row
    per act keyed by its place on the page, newest first, its `mark`, `name`,
-   `kind`, `state`, `open` and `retry`, and `empty`. */
+   `kind`, `state` and `retry`, and `empty`. A row's body that opens
+   something is a button that adds no name, `StagedReference`'s pressable
+   form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
   rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "empty"], default: "several" },
@@ -133,7 +135,6 @@ function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, re
           onClick={() => {}}
           className="cg-state cg-focus cg-hit"
           style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, border: 0, background: "none", padding: 0, borderRadius: "var(--radius-small)", color: "inherit", font: "inherit", letterSpacing: "inherit", textAlign: "left", cursor: "pointer" }}
-          data-node="open"
         >
           {body}
         </button>

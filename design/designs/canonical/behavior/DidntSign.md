@@ -22,13 +22,13 @@ WHEN the row's signing is taken -> the row leaves this page AND the act wears it
 
 WHEN the row's signing does not go through again -> the row stays AND didntSign.unsigned.state reads That didn't sign. in the failure voice AND didntSign.unsigned.retry stands at the row's end again AND NEVER the snackbar carries the failure
 
-WHEN tap didntSign.unsigned.open GIVEN the row is a post -> the post's draft opens at its seal AND the row stays until its signing is taken
+WHEN tap a post's didntSign.unsigned row outside its Retry -> the post's draft opens at its seal AND the row stays until its signing is taken
 
 ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
 
 ALWAYS the profile change's row reads One picture didn't upload. in didntSign.unsigned.state and carries no didntSign.unsigned.retry GIVEN the server refused a picture after its seal was closed
 
-WHEN tap didntSign.unsigned.open GIVEN the profile change's picture was refused -> Edit profile opens AND the row leaves at the next profile change
+WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
 
 WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target with the dialog it owes over it AND NEVER the pick is signed without the dialog
 
