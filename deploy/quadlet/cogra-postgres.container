@@ -9,7 +9,7 @@ After=network-online.target
 
 [Container]
 ContainerName=cogra-postgres
-Image=docker.io/library/postgres:18-alpine
+Image=docker.io/library/postgres:19-alpine
 # Images arrive by hand at bring-up and deploy, never on a boot.
 Pull=never
 EnvironmentFile=/etc/cogra/postgres.env
