@@ -96,6 +96,15 @@ class PostDetailViewModelTest {
         /** Holds the first read's answer until completed (an overtaken read). */
         var firstReadGate: CompletableDeferred<Unit>? = null
 
+        /** What a landing's comment answers; null keeps the fakes' own parent. */
+        var landingAnswer: Outcome<String?>? = null
+        val landingsAsked = mutableListOf<String>()
+
+        override suspend fun commentAnswers(commentId: String): Outcome<String?> {
+            landingsAsked += commentId
+            return landingAnswer ?: super.commentAnswers(commentId)
+        }
+
         var prepareFails = false
         var editPrepared = 0
         var replyTargets = mutableListOf<String>()
@@ -348,6 +357,55 @@ class PostDetailViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(vm.state.value.notFound).isTrue()
+    }
+
+    // CommentNotFound.md:3 — a comment's id that resolves to nothing is the answer no.
+    @Test
+    fun aLandingOnACommentThatResolvesToNothingIsCommentNotFound() = runTest(dispatcher) {
+        content.landingAnswer = Outcome.Success(null)
+        val vm = viewModel()
+        vm.start("post-1", landOn = "never")
+        assertThat(vm.state.value.landingPending).isTrue()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(content.landingsAsked).containsExactly("never")
+        assertThat(vm.state.value.commentNotFound).isTrue()
+        assertThat(vm.state.value.landingPending).isFalse()
+    }
+
+    // CommentNotFound.md:9 — a removed comment still answers: it keeps its
+    // place in its thread, never this screen.
+    @Test
+    fun aLandingOnACommentThatAnswersIsNotCommentNotFound() = runTest(dispatcher) {
+        content.landingAnswer = Outcome.Success("post-1")
+        val vm = viewModel()
+        vm.start("post-1", landOn = "removed")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.commentNotFound).isFalse()
+        assertThat(vm.state.value.landingPending).isFalse()
+    }
+
+    // CommentNotFound.md:5 — a fault is never the answer no: the thread opens as before.
+    @Test
+    fun aLandingLookupThatFailsIsNeverCommentNotFound() = runTest(dispatcher) {
+        content.landingAnswer = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        vm.start("post-1", landOn = "c1")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.commentNotFound).isFalse()
+        assertThat(vm.state.value.landingPending).isFalse()
+    }
+
+    @Test
+    fun aPostOpenedWithNoLandingAsksAfterNoComment() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.start("post-1")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(content.landingsAsked).isEmpty()
+        assertThat(vm.state.value.landingPending).isFalse()
     }
 
     @Test
