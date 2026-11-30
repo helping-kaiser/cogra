@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -195,6 +196,12 @@ fun VideoPlayer(
     /** The registered name of the [VideoControls.Stream] rung's seek line (`reel.seekLine`). */
     seekNode: DataNode? = null,
     testTag: String? = null,
+    /**
+     * What stands between the frame and this surface's own chrome — the
+     * stream's washes, which darken the clip but never its seek line
+     * (`Reel.jsx:116-127`, the line at `zIndex: 3`).
+     */
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val muted by VideoSound.muted.collectAsState()
     var playing by remember { mutableStateOf(false) }
@@ -402,6 +409,8 @@ fun VideoPlayer(
                 modifier = Modifier.fillMaxSize().testTag(POSTER_TAG),
             )
         }
+
+        overlay()
 
         // THE LADDER'S SECOND RUNG. The full transport REPLACES the disc
         // rather than joining it: the sound decision rides the bar, because a
@@ -732,6 +741,15 @@ private fun MuteButton(muted: Boolean) {
         )
     }
 }
+
+/**
+ * Whether [url]'s clip has put a frame on screen — the stage's own memory
+ * ([VideoStage.hasRendered]), read as Compose state so a caller recomposes
+ * when the first frame lands. What a stream asks before it says anything over
+ * a clip still waiting for its picture.
+ */
+@OptIn(UnstableApi::class)
+fun clipHasFrame(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.hasRendered
 
 /** Minutes and seconds, growing an hours field past the hour. */
 fun formatRunningTime(ms: Int): String {
