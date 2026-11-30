@@ -50,10 +50,17 @@
    by the tag's name, each reference row a `reference` keyed by its place in
    the References section — the `target` chip's copies one row in two states.
    The comment's own sheet over the thread (`CommentRefsSheet`) takes the same
-   paths, told apart by board. */
+   paths, told apart by board.
+
+   THE SHEET OPENS AT ITS FINAL HEIGHT (jakob 2026-11-30, 6: never a growing
+   sheet) — the `load` chip, `RefsSheetRows`: the rows' place is as tall as
+   the card's counts from the first frame; `loading` draws `Loading…` there
+   once the read is 200ms late, `failed` the quiet row `Can't reach the
+   server — references can't load right now.` with `Retry` (jakob
+   2026-11-30, 9). Past the sheet's ceiling the rows scroll inside it. */
 export const NODE = "postDetail";
-export const PROPS = { target: { editor: "enum", options: ["live", "removed", "deleted"], default: "live" } };
-export const VALS = `personLive: this.props.target === "deleted" ? "none" : "contents", personDeleted: this.props.target === "deleted" ? "contents" : "none", postLive: this.props.target === "removed" ? "none" : "contents", postRemoved: this.props.target === "removed" ? "contents" : "none"`;
+export const PROPS = { target: { editor: "enum", options: ["live", "removed", "deleted"], default: "live" }, ...REFS_LOAD_CHIP };
+export const VALS = `${REFS_LOAD_VALS}, personLive: this.props.target === "deleted" ? "none" : "contents", personDeleted: this.props.target === "deleted" ? "contents" : "none", postLive: this.props.target === "removed" ? "none" : "contents", postRemoved: this.props.target === "removed" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
@@ -65,7 +72,7 @@ export function Screen() {
 
       <BottomSheet open ariaLabel="Tags and references" maxHeight="88%" node="refsSheet">
         <SheetTitle node="title">Tags &amp; references</SheetTitle>
-        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <RefsSheetRows>
           <SectionLabel>Tags</SectionLabel>
           <ReferenceRow kind="topic" name="photography" pair={{ pDirected: 0.4, pInterest: 0.9 }} onOpen={() => {}} node="tag" nodeKey="photography" />
           <ReferenceRow kind="topic" name="coastroad" pair={{ pDirected: 0.1, pInterest: 1 }} pending onOpen={() => {}} node="tag" nodeKey="coastroad" />
@@ -84,7 +91,7 @@ export function Screen() {
           </div>
           <ReferenceRow kind="post" name="Low tide at six tomorrow — anyone walking the flats?" pair={{ pDirected: 0.1, pInterest: 0.1 }} onOpen={() => {}} node="reference" nodeKey="3" />
           <ReferenceRow kind="comment" name="That stretch after the second bend…" pair={{ pDirected: 0.1, pInterest: 0.1 }} pending onOpen={() => {}} node="reference" nodeKey="4" />
-        </div>
+        </RefsSheetRows>
       </BottomSheet>
     </>
   );

@@ -27,3 +27,13 @@ WHEN tap a post's reference row -> the cited post opens
 WHEN tap a comment's reference row -> the comment opens in its thread
 
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND nothing changes
+
+WHEN the sheet opens -> postDetail.refsSheet stands at its final height at once, its rows' place as tall as the card's tag and reference counts AND NEVER the sheet grows when the rows arrive
+
+WHEN the rows have not arrived 200ms after the sheet opened -> postDetail.refsSheet.loading stands in the rows' place, reading Loading… AND NEVER a skeleton row or a spinner appears
+
+WHEN the rows do not arrive -> postDetail.refsSheet.fault stands in the rows' place under the title, reading Can't reach the server — references can't load right now., then postDetail.refsSheet.fault.retry as an inline action AND NEVER the line takes the error colour AND NEVER the sheet changes height
+
+WHEN tap postDetail.refsSheet.fault.retry -> the rows are read again AND Loading… stands in the row's place once the read is 200ms late
+
+ALWAYS the rows scroll inside the sheet GIVEN they outgrow its ceiling
