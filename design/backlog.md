@@ -7123,6 +7123,9 @@ titles carry none now, but `Low tide at six tomorrow — anyone walking the flat
 sample post on other boards: `TOBIAS_POST` (`_shared.jsx`, the post every board drawing it shows), the
 list at `_shared.jsx`'s `{ kind: "post", … by: TOBIAS }` row and `RefsSheet`'s third reference. Each
 needs a new title without a dash, his to give or to bless; the product's own copy keeps its dashes.
+Round 71 found one more in a person's voice, a description: `SOL_POST`'s `Rubbings from three weekends
+at low tide — paper against the salt crust, …` (`_shared.jsx`, on every board drawing @sol's post), and
+the edit's field copy of it (`EditComposeBody`'s Description).
 
 ### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
 
