@@ -505,6 +505,14 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
             format!("staged write is {actual}"),
             path,
         ),
+        RelayError::OutcomeUnknown { reason, .. } => {
+            tracing::warn!(reason = %reason, "an approval's outcome is unknown");
+            UserError::at(
+                ErrorCode::ApprovalOutcomeUnknown,
+                "the approval may have reached the host; its outcome is not recorded",
+                path,
+            )
+        }
         RelayError::CarriedMediaUnpublished { reason, .. } => {
             tracing::warn!(reason = %reason, "a released carried write waits on its media");
             UserError::at(
@@ -4390,7 +4398,10 @@ impl Mutation {
 
     /// Relays the approval witnesses — only an approved act is orderable
     /// — and drives retries across epoch boundaries. Landing stays
-    /// asynchronous; observe via `stagedWrite`.
+    /// asynchronous; observe via `stagedWrite`. An entry whose approval
+    /// may have reached the host without a recorded answer refuses as
+    /// APPROVAL_OUTCOME_UNKNOWN, never as a code that says it did not
+    /// work; re-sending the same approval is idempotent and settles it.
     async fn approve_acts(
         &self,
         ctx: &Context<'_>,
@@ -4435,7 +4446,14 @@ impl Mutation {
             match relay::submit_approval(boundary, pool, owned.id, signature).await {
                 Ok(()) => match staged::load(pool, owned.id).await {
                     Ok(w) => writes.push(StagedWriteType(w)),
-                    Err(e) => user_errors.push(internal(e)),
+                    Err(e) => user_errors.push(relay_error(
+                        RelayError::OutcomeUnknown {
+                            id: owned.id,
+                            reason: format!("relayed, then the write could not be read: {e}"),
+                        },
+                        "approvals",
+                        i,
+                    )),
                 },
                 Err(e) => user_errors.push(relay_error(e, "approvals", i)),
             }

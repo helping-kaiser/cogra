@@ -93,3 +93,36 @@ describe("a re-asked batch the device refuses", () => {
     expect(retired).toEqual(["w1", "w2"]);
   });
 });
+
+// B-RELAY-APPROVAL-SENT-FACT: a write whose approval left for the host with no
+// answer recorded reads APPROVAL_UNCONFIRMED (api-spec.md "The write flow").
+// The host may still order it, so retiring it and preparing the changed
+// gesture would land two acts.
+describe("an attempt whose approval left with no answer recorded", () => {
+  const unknownOutcome = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "outcome unknown", field: null }],
+  });
+
+  it("a changed gesture reads it as landing and retires nothing", async () => {
+    const { deps: d, retired } = deps(unknownOutcome, { w1: "APPROVAL_UNCONFIRMED" });
+    expect(await askAgain(d, ATTEMPT, "changed", EXPECTED)).toEqual({ kind: "landing" });
+    expect(d.signer.signAgain).not.toHaveBeenCalled();
+    expect(retired).toEqual([]);
+  });
+
+  it("a batch the device refuses reads it as landing too", async () => {
+    const { deps: d, retired } = deps(deviceRefused, { w2: "APPROVAL_UNCONFIRMED" });
+    expect(await askAgain(d, ATTEMPT, "same", EXPECTED)).toEqual({ kind: "landing" });
+    expect(retired).toEqual([]);
+  });
+
+  it("an unknown outcome keeps the same signing: it is asked again, never retired", async () => {
+    const { deps: d, retired, reads } = deps(unknownOutcome, {});
+    const asked = await askAgain(d, ATTEMPT, "same", EXPECTED);
+    expect(asked.kind).toBe("signed");
+    expect(reads).toEqual([]);
+    expect(retired).toEqual([]);
+  });
+});
