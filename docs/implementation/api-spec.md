@@ -610,6 +610,7 @@ enum ErrorCode {
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
   CARRIED_MEDIA_UNPUBLISHED    # a released carried write names media not yet published to the live store; retryable
+  APPROVAL_OUTCOME_UNKNOWN     # the approval may have reached the host and no answer is recorded; the act may land — never "did not work"
 }
 ```
 
@@ -3708,7 +3709,14 @@ type PreparePayload {
  pre-commitment not yet submitted. SEALING: pre-signed and
  submitted; the backend awaits the host-sealed verified act.
  AWAITING_APPROVAL: the sealed act is back and awaits the device's
- approval witness. RELAYING: approved and submitted for ordering;
+ approval witness; no approval of it has left for the host.
+ APPROVAL_UNCONFIRMED: the approval was sent to the host and no
+ answer is recorded — the host may hold it and order the act. It
+ reads so from the send on: during the device's own open approveActs
+ call, and after a lost answer, when the act's fate is unknown. A
+ device never retires or re-prepares a write in this state; re-sending
+ the same approval settles it (RELAYING, or a refusal), and so does
+ its landing. RELAYING: approved and submitted for ordering;
  the backend drives retries across epoch boundaries — including an
  admission Registration whose funding has not settled, whose
  approval it relays once the burn settles. LANDED: the
@@ -3720,6 +3728,7 @@ enum StagedWriteState {
   AWAITING_PRE_SIGN
   SEALING
   AWAITING_APPROVAL
+  APPROVAL_UNCONFIRMED
   RELAYING
   LANDED
   EXPIRED
@@ -3839,7 +3848,15 @@ extend type Mutation {
    retryable: nothing is recorded, the next submit resumes the move."
   submitProposals(input: SubmitProposalsInput!): SubmitProposalsPayload!
   "Relay approval witnesses — only an approved act is orderable.
-   Landing stays asynchronous; observe via stagedWrite."
+   Landing stays asynchronous; observe via stagedWrite. The answer
+   tells the two failures apart: a refusal, or a fault before the
+   approval left, is answered by its own code and the act was not
+   taken (the write reads AWAITING_APPROVAL); a failure after the
+   approval may have reached the host — its transport failing, or
+   its acceptance not recorded — is APPROVAL_OUTCOME_UNKNOWN and the
+   write reads APPROVAL_UNCONFIRMED. No answer at all is the same
+   unknown: read stagedWrite before anything else. Re-sending the
+   same approval is idempotent."
   approveActs(input: ApproveActsInput!): ApproveActsPayload!
 }
 ```

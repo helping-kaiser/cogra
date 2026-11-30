@@ -632,8 +632,11 @@ host; the host's answer settles it — acceptance stamps
 the act is unknown, or its formation or identifier is refused) takes
 the send back. A transport failure, a timeout or a crash leaves the
 send standing, so the reap keeps a write the host may have taken
-without the server hearing of it. A held admission approval is sent,
-and marked, only when its release calls the host.
+without the server hearing of it, and the write is served as
+`APPROVAL_UNCONFIRMED` while its state column still reads
+`awaiting_approval` (api-spec.md "The write flow"). The acceptance
+and the move to `relaying` are one transaction. A held admission
+approval is sent, and marked, only when its release calls the host.
 
 A kept row (`kept_at`) is the act's structure. A non-empty payload
 it still holds **stays in custody**: in the reap's own transaction
