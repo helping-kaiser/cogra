@@ -34,7 +34,7 @@ ALWAYS Back reads Close and the X is named Close GIVEN Sign the change was press
 
 WHEN the signing has not answered 5s after the press -> the subline under the total reads Still signing — the network is slow right now. AND NEVER a progress indicator appears
 
-WHEN the signing is taken -> the profile shows the change AND the new picture shows everywhere the reader appears AND the snackbar reads Signed — your profile shows it now, still settling.
+WHEN the signing is taken -> the profile shows the change AND the new picture shows at once everywhere the reader appears AND the snackbar reads Signed — your profile shows it now, still settling. AND NEVER a list moves or reloads for it
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the place of Sign the change AND everything above the foot stays as it was
 
@@ -73,3 +73,5 @@ WHEN the signing is refused by the write rule or for any other reason, a bug, GI
 WHEN the server refuses the picture GIVEN the seal was closed while it uploaded -> the line under the head goes AND the profile's head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry AND NEVER anything is signed
 
 WHEN tap Retry under the profile's head -> the same change is asked to sign again AND the line reads Signing… once 200ms pass without an answer
+
+ALWAYS a change refused because the last one is still in flight never reads as the bug notice: one profile or picture change is in flight at a time
