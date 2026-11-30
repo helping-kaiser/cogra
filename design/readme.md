@@ -273,7 +273,10 @@ designed, not derived by inversion.
   `tone="notice"`; jakob 2026-10-02, the olive split). A card that only
   says how things stand keeps the feed card's ground, so the olive always
   means "yours to do". Its filled button is `inverse`; it is never a
-  page's wash and never `error`.
+  page's wash and never `error`. A fault line inside an olive card (a
+  failed attach, a failed `Got it`) stands in the card's own ink, saying
+  its failure in words and `Retry`, never the error colour (jakob
+  2026-11-30).
 - Every `on`-pair meets WCAG AA (4.5:1), verified at generation.
 - **Material You dynamic colour is off.** The brand hue carries identity
   a wallpaper-derived palette would erase.

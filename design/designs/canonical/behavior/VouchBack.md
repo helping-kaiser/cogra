@@ -45,7 +45,7 @@ ALWAYS feed.vouchCard reads as it does with nothing kept GIVEN a vouch-back is k
 
 WHEN tap Got it GIVEN the put-away goes through -> feed.vouchCard is put away for good AND NEVER a snackbar appears AND NEVER a reminder appears AND NEVER anything stands in its place
 
-WHEN tap Got it GIVEN the put-away does not go through -> feed.vouchCard comes back into its place AND the line That didn't go through. with Retry stands in its row of controls
+WHEN tap Got it GIVEN the put-away does not go through -> feed.vouchCard comes back into its place AND feed.vouchCard.dismissFault reads That didn't go through. with Retry at its end in the place of Got it, in the card's own ink AND NEVER the line takes the error colour
 
 WHEN tap Retry on feed.vouchCard -> feed.vouchCard steps aside AND the put-away is asked again
 
