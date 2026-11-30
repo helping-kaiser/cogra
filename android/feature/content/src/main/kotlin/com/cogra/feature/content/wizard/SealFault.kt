@@ -51,6 +51,9 @@ fun sealFaultOf(errors: List<UserError>, references: List<ReferenceRow>): SealFa
     return SealFault.Bug
 }
 
+/** The test tags one seal's [SealFault.Bug] notice wears (`SealBugNotice`): the panel and its three ways out. */
+internal class SealBugTags(val panel: String, val tryAgain: String, val report: String, val discard: String)
+
 /** `["references", "<i>", "target"]`. */
 private const val REFERENCE_TARGET_PATH = 3
 

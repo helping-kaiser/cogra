@@ -9,9 +9,6 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 
-/** The test tags one seal's bug notice wears: the panel and its three ways out. */
-internal class SealBugTags(val panel: String, val tryAgain: String, val report: String, val discard: String)
-
 /**
  * `SealFaultBug` — `This shouldn't have happened`, in the commit's place:
  * the system telling on itself (`_shared.jsx` `ComposeSealBody`'s `bug`,
