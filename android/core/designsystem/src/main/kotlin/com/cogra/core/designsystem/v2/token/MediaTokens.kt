@@ -157,3 +157,20 @@ object Veil {
      */
     const val OpaqueFallbackAlpha = 0.97f
 }
+
+/**
+ * The stream's own values (`design/designs/canonical/screens/Reel.jsx`,
+ * `ReelRail.jsx`, `ReelCaption.jsx`): its ground `#000`; the top wash from
+ * `rgba(0,0,0,0.45)` and the bottom from `rgba(0,0,0,0.62)`, each to clear
+ * (`Reel.jsx:120,125`); the plate a pill at `rgba(0,0,0,0.6)`
+ * (`ReelRail.jsx:75`); the caption's text shadow `rgba(0,0,0,0.6)` at 4px
+ * (`ReelCaption.jsx:65`); and its words white.
+ */
+object StreamOverlay {
+    val Ground = Color(0xFF000000)
+    val WashTop = Color(0x73000000)
+    val WashBottom = Color(0x9E000000)
+    val Plate = Color(0x99000000)
+    val CaptionShadow = Color(0x99000000)
+    val Ink = Color(0xFFFFFFFF)
+}

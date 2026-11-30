@@ -148,8 +148,10 @@ people cut on the device; the feed filter sheet (kinds, forms of
 post, the one order with the seen toggle, what else is admitted,
 whose people, one topic), which also sets the reader's default from
 Settings; and the comment, profile, and tag cards in the feed.
-Web alone has the score readout (`/trace/<id>` over `feedTrace`),
-the Reel stream, the detail's opinions and cited-by rows, the
+The Reel stream opens from the feed on both clients. Web alone has
+the score readout (`/trace/<id>` over `feedTrace`), the Reel stream
+from Saved, History and the profile with its rail's stance, comments
+and share, the detail's opinions and cited-by rows, the
 opinions pages (ProfileStances), the profile's Posts and Comments
 tabs as card lists, the tag and reference pickers, and the kept
 picks with their review and seal.
@@ -187,7 +189,8 @@ deploy scripts, and `deployment.md`. The server, the domain, and the
 mail vendor are not stood up. **Slice 10** has no code yet: the
 release build is unsigned and unshrunk.
 
-**Queued.** Android: the score readout, the Reel, the detail's
+**Queued.** Android: the score readout, the Reel's other origins,
+its rail's acts and its veiled and unloaded faces, the detail's
 opinions and cited-by rows, ProfileStances, the tag and reference
 pickers, the kept picks, and the profile's card lists. Both
 clients: the invite-link vantage, the settings, entry, applicant,

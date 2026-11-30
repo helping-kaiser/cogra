@@ -431,4 +431,11 @@
     <string name="content_trace_behind">Behind it</string>
     <string name="content_trace_show_them">Show them</string>
     <string name="content_trace_newest_of_them">Newest of them</string>
+    <!-- THE STREAM (Reel.md; FeedShapes.md:15; PostDetailVideo.md:33). -->
+    <string name="content_reel_open_stream">Open the stream</string>
+    <string name="content_reel_back_feed">Back to feed</string>
+    <string name="content_reel_last_clip">That\'s the last clip here.</string>
+    <string name="content_reel_loading">Loading…</string>
+    <string name="content_reel_play">Play this video</string>
+    <string name="content_back_stream">Back to the stream</string>
 </resources>

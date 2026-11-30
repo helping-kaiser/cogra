@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,12 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.Player
@@ -48,11 +51,13 @@ import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import coil3.compose.AsyncImage
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.v2.token.Space
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 /**
  * Whether video plays with sound, for the whole app.
@@ -188,7 +193,15 @@ fun VideoPlayer(
      * a sheet's own clip held the player ([DetailPlayback]). Null mints one.
      */
     stageToken: Any? = null,
+    /** The registered name of the [VideoControls.Stream] rung's seek line (`reel.seekLine`). */
+    seekNode: DataNode? = null,
     testTag: String? = null,
+    /**
+     * What stands between the frame and this surface's own chrome — the
+     * stream's washes, which darken the clip but never its seek line
+     * (`Reel.jsx:116-127`, the line at `zIndex: 3`).
+     */
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val muted by VideoSound.muted.collectAsState()
     var playing by remember { mutableStateOf(false) }
@@ -361,13 +374,7 @@ fun VideoPlayer(
             PlayerSurface(
                 player = player,
                 surfaceType = LocalVideoSurfaceType.current.media3,
-                modifier = (
-                    if (videoAspectRatio != null) {
-                        Modifier.fillMaxWidth().aspectRatio(videoAspectRatio)
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
-                    ).testTag(SURFACE_TAG),
+                modifier = Modifier.surfaceSize(videoAspectRatio, controls, contentScale).testTag(SURFACE_TAG),
             )
         }
 
@@ -384,7 +391,7 @@ fun VideoPlayer(
         LaunchedEffect(reason, traced) {
             VideoTrace.poster(traced, shown = reason != null, reason = reason ?: "surface ready")
         }
-        if (reason != null) {
+        if (controls.coversWithPoster(reason)) {
             AsyncImage(
                 model = posterUrl,
                 contentDescription = contentDescription,
@@ -392,6 +399,8 @@ fun VideoPlayer(
                 modifier = Modifier.fillMaxSize().testTag(POSTER_TAG),
             )
         }
+
+        overlay()
 
         // THE LADDER'S SECOND RUNG. The full transport REPLACES the disc
         // rather than joining it: the sound decision rides the bar, because a
@@ -416,6 +425,76 @@ fun VideoPlayer(
                 MuteButton(muted = muted)
             }
         }
+
+        // THE STREAM'S RUNG: the seek line alone, its discs the stream's own
+        // (`Reel.md:11`). It rides [chromeInsets]' bottom — directly above the
+        // bottom bar, never on the screen's edge (`:13`).
+        if (controls == VideoControls.Stream) {
+            StreamSeekLine(
+                player = player,
+                node = seekNode,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = chromeInsets.calculateBottomPadding()),
+            )
+        }
+    }
+}
+
+/**
+ * Whether the poster stands in front of this surface, for [reason]
+ * ([posterReason]). THE STREAM NEVER SHOWS A COVER (`Reel.md:69`; jakob
+ * 2026-11-13, N7): its clip plays or stands paused on its own frame, and
+ * before that frame exists the stage's own ground shows.
+ */
+private fun VideoControls.coversWithPoster(reason: String?): Boolean = reason != null && this != VideoControls.Stream
+
+/**
+ * The surface's size: the frame's whole where the clip's shape is unknown; on
+ * the stream, its stage by the scale it is handed ([streamSurface]); elsewhere
+ * the frame's width at the clip's own shape.
+ */
+private fun Modifier.surfaceSize(ratio: Float?, controls: VideoControls, scale: ContentScale): Modifier = when {
+    ratio == null -> fillMaxSize()
+    controls == VideoControls.Stream -> streamSurface(ratio, scale)
+    else -> fillMaxWidth().aspectRatio(ratio)
+}
+
+/** The stream's seek line, bound to the clip on stage by Media3's own progress holder; none without a player. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun StreamSeekLine(player: Player?, node: DataNode?, modifier: Modifier) {
+    if (player == null) return
+    val progress = rememberProgressStateWithTickInterval(player, TICK_MS)
+    val length = progress.durationMs.takeIf { it > 0 } ?: 0L
+    val position = progress.currentPositionMs.coerceAtLeast(0L)
+    SeekLine(
+        progress = if (length > 0) position.toFloat() / length else 0f,
+        onSeek = { at -> if (length > 0) player.seekTo((at * length).toLong()) },
+        node = node,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The surface's size on a stream's stage, from the clip's own shape [ratio]
+ * (width over height) and the [scale] the stage hands it: [ContentScale.Crop]
+ * covers the stage edge to edge, overflowing it on one axis (centred, the
+ * stage clips it); anything else fits it whole inside, centred. Measured once
+ * from numbers known before composition, as every surface here is.
+ */
+private fun Modifier.streamSurface(ratio: Float, scale: ContentScale): Modifier = layout { measurable, constraints ->
+    val frameW = constraints.maxWidth
+    // An unbounded height has nothing to cover or fit: the clip takes the width.
+    val frameH = if (constraints.hasBoundedHeight) constraints.maxHeight else (frameW / ratio).roundToInt()
+    val frameWider = frameW.toFloat() / frameH > ratio
+    // A cover-crop takes the width where the frame is the wider; a fit where it is the narrower.
+    val byWidth = frameWider == (scale == ContentScale.Crop)
+    val width = if (byWidth) frameW else (frameH * ratio).roundToInt()
+    val height = if (byWidth) (frameW / ratio).roundToInt() else frameH
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(frameW, frameH) {
+        placeable.place((frameW - width) / 2, (frameH - height) / 2)
     }
 }
 
@@ -500,7 +579,8 @@ private fun AssertsAutoplay(autoplay: Boolean?, player: ExoPlayer?) {
  */
 private fun VideoControls.repeatMode(): Int = when (this) {
     VideoControls.Full -> Player.REPEAT_MODE_OFF
-    VideoControls.SoundOnly -> Player.REPEAT_MODE_ONE
+    // `Reel.md:53`: at its end the stream's clip plays again from its start.
+    VideoControls.SoundOnly, VideoControls.Stream -> Player.REPEAT_MODE_ONE
 }
 
 /**
@@ -582,8 +662,14 @@ private fun FullTransport(
  * on screen decides whether a clip plays, so a play button would be a
  * second, contradictory answer to a question already settled. Sound is
  * the one decision left, and it is shared.
+ *
+ * [Stream] is the stream's rung (`Reel.md:11`, `design/readme.md` §13): the
+ * thin seek line above the bottom bar and no pause or transport — the stream
+ * draws its own sound and play discs, because which of the two stands in
+ * their corner is the stream's suppression rule (`Reel.md:65`). The clip
+ * loops, and it never wears its cover.
  */
-enum class VideoControls { SoundOnly, Full }
+enum class VideoControls { SoundOnly, Full, Stream }
 
 /**
  * Whether the poster stands in front of the surface.
@@ -666,6 +752,15 @@ private fun MuteButton(muted: Boolean) {
         )
     }
 }
+
+/**
+ * Whether [url]'s clip has put a frame on screen — the stage's own memory
+ * ([VideoStage.hasRendered]), read as Compose state so a caller recomposes
+ * when the first frame lands. What a stream asks before it says anything over
+ * a clip still waiting for its picture.
+ */
+@OptIn(UnstableApi::class)
+fun clipHasFrame(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.hasRendered
 
 /** Minutes and seconds, growing an hours field past the hour. */
 fun formatRunningTime(ms: Int): String {

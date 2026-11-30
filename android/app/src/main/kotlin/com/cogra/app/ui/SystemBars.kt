@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.cogra.core.designsystem.BarGround
+import com.cogra.core.designsystem.declaredBarGround
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 
 /*
  * THE SYSTEM-BAR LAW (PR-56, seam 169; it replaces the 2026-10-09 ruling that
@@ -28,11 +32,14 @@ import androidx.compose.ui.Modifier
  *   ground wears dark icons, a dark ground light ones, re-asserted on every
  *   app-theme change (core:designsystem `SystemBarOwner`, the one owner,
  *   mounted at the theme root in `MainActivity`).
- * - TOP-MOST SURFACE: a surface that paints a dark ground of its own under the
- *   bar (the reel stream) declares `BarGround.ForcedDark`
- *   while it is up; the app theme's reading returns when it leaves. It neither
- *   paints nor hides the bar, and immersive mode stays unused.
- * - The navigation bar rides the same call and stays app-themed.
+ * - TOP-MOST SURFACE: a surface that paints a dark ground of its own (the reel
+ *   stream) declares `BarGround.ForcedDark` while it is up: the strip then
+ *   shows that dark ground ([StatusBarClearance] reads the declaration) with
+ *   light icons, and the app theme's reading returns when it leaves. The
+ *   surface's own content still stops below the bar; it neither paints over
+ *   nor hides the bar, and immersive mode stays unused.
+ * - The navigation bar rides the same call and stays app-themed: on the stream
+ *   too, where the shell's bar wears the app's theme (seam 513, G14).
  *
  * Every separate window (dialogs, sheets, the media viewer) is outside this
  * box. The media viewer, which draws edge to edge, stops its black below the
@@ -54,9 +61,13 @@ fun StatusBarClearance(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(stripGround(declaredBarGround(), MaterialTheme.colorScheme.background))
             .windowInsetsPadding(insets),
     ) {
         content()
     }
 }
+
+/** The ground under the status bar: a declared forced dark's black, else the app theme's [background]. */
+internal fun stripGround(declared: BarGround?, background: Color): Color =
+    if (declared == BarGround.ForcedDark) StreamOverlay.Ground else background

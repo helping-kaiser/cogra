@@ -114,6 +114,18 @@ data class PostDetail(
 )
 
 /**
+ * The stream (`Reel.md`), opened on [postId] — the clip tapped — and paging
+ * through the list it was opened from. [from] names that list; the feed it
+ * narrowed is the one origin built so far (slice 1), the stream standing in
+ * the Feed tab's stack above its root.
+ */
+@Serializable
+data class Reel(val postId: String, val from: String = REEL_FROM_FEED)
+
+/** The `from` of a stream the feed opened (`Back to feed`, Reel.md:111). */
+internal const val REEL_FROM_FEED = "feed"
+
+/**
  * The reply wizard, pinned to what it answers (graph.json `ReplyEntry`
  * 5 and 7): [isComment] false is the post, true the comment.
  *
