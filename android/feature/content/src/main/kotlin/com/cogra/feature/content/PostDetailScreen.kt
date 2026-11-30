@@ -217,9 +217,16 @@ fun PostDetailRoute(
             onRequireAccount = onRequireAccount,
             backDescription = originBack(from),
             landOn = landOn,
+            // FROM THE STREAM, THE CLIP'S TAP GOES BACK INTO IT at the clip the
+            // reader left (PostDetailVideo.md:33): the stream is the entry under
+            // this one, its place held.
+            onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
         )
     }
 }
+
+/** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
+const val POST_FROM_STREAM = "stream"
 
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
@@ -239,6 +246,7 @@ private fun originBack(from: String?): String? = when {
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
+    from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }
@@ -388,6 +396,12 @@ fun PostDetailScreen(
      * Still settling and says so once on its snackbar.
      */
     published: Boolean = false,
+    /**
+     * Where the clip's own tap goes in place of the fullscreen viewer: back
+     * into the stream the reader came from (PostDetailVideo.md:33). Null
+     * opens the viewer, as from anywhere else (:35).
+     */
+    onClipTap: (() -> Unit)? = null,
 ) {
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
@@ -591,6 +605,7 @@ fun PostDetailScreen(
                                 onShare = share,
                                 stanceControl = stanceControl,
                                 saved = savedHost,
+                                onClipTap = onClipTap,
                             )
                         }
                     }
@@ -776,6 +791,8 @@ private fun PostDetailBody(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     saved: SavedHost?,
+    /** The clip's tap back into the stream, where the reader came from it; null opens the viewer. */
+    onClipTap: (() -> Unit)?,
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
@@ -847,7 +864,12 @@ private fun PostDetailBody(
                     // fullscreen toggle and the clip's own tap (graph.json,
                     // `PostDetailVideo` via 19 and via 3; PostDetailVideo.md:35/37).
                     // A post carries one clip, so the viewer opens on it.
-                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = { viewerAt = 0 })
+                    VeiledDetailClip(
+                        clip,
+                        veiled = clipVeiled,
+                        onReveal = reveal,
+                        onOpenViewer = onClipTap ?: { viewerAt = 0 },
+                    )
                 }
                 DetailCard(
                     post = post,
