@@ -53,6 +53,7 @@ import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
+import { forgetKeptWords } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
@@ -447,6 +448,9 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
+    // The report's kept words are this account's, as its draft is, and go
+    // with it (`report/report-problem.ts`; seam 504 D2).
+    if (accountId !== null) forgetKeptWords(accountId);
   };
 
   const endSession = async (purge: boolean) => {
