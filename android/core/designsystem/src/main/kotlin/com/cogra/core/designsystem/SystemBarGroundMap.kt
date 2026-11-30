@@ -27,21 +27,11 @@ data class BarAppearance(val lightStatusIcons: Boolean, val lightNavigationIcons
 
 /**
  * [top] is the ground of the surface under the status bar; [app] is the app
- * theme's. The navigation bar reads [navigationGround].
+ * theme's. The navigation bar stays app-themed under every top surface.
  */
 fun barAppearanceFor(top: BarGround, app: BarGround): BarAppearance = BarAppearance(
     lightStatusIcons = top.hasDarkGround(),
-    lightNavigationIcons = navigationGround(top, app).hasDarkGround(),
+    lightNavigationIcons = app.hasDarkGround(),
 )
-
-/**
- * THE NAVIGATION STRIP'S GROUND — ONE SWITCH (seam 512, design may flip it):
- * under the stream the strip below the shell's bar shows the surface under it,
- * the stream's dark bar, so it reads that ground with a light pill as the
- * status strip does; under every other surface it stays app-themed. Answering
- * `app` here alone puts the strip back to the app theme on the stream too.
- */
-internal fun navigationGround(top: BarGround, app: BarGround): BarGround =
-    if (top == BarGround.ForcedDark) top else app
 
 private fun BarGround.hasDarkGround(): Boolean = this != BarGround.AppLight

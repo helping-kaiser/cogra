@@ -38,9 +38,8 @@ import com.cogra.core.designsystem.v2.token.MediaOverlay
  *   light icons, and the app theme's reading returns when it leaves. The
  *   surface's own content still stops below the bar; it neither paints over
  *   nor hides the bar, and immersive mode stays unused.
- * - The navigation bar rides the same call: app-themed, except under the
- *   stream, where it reads the stream's dark ground (seam 512 —
- *   `navigationGround` in core:designsystem, the one switch).
+ * - The navigation bar rides the same call and stays app-themed: on the stream
+ *   too, where the shell's bar wears the app's theme (seam 513, G14).
  *
  * Every separate window (dialogs, sheets, the media viewer) is outside this
  * box. The media viewer, which draws edge to edge, stops its black below the
