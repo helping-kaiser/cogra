@@ -7123,3 +7123,18 @@ titles carry none now, but `Low tide at six tomorrow — anyone walking the flat
 sample post on other boards: `TOBIAS_POST` (`_shared.jsx`, the post every board drawing it shows), the
 list at `_shared.jsx`'s `{ kind: "post", … by: TOBIAS }` row and `RefsSheet`'s third reference. Each
 needs a new title without a dash, his to give or to bless; the product's own copy keeps its dashes.
+
+### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 3 (jakob 2026-11-30, 16b + 22). A failure after a closed surface is a row on the
+`Didn't sign` page; a press-and-hold is not a closed surface, so its row line (`RowSigning`:
+`That didn't sign.` · `Retry` under the face) stays as ruled on 2026-09-30, the row being where the
+reader's finger is. Options: (a) the row line only, as drawn [the round's reading]; (b) the row line
+and also a row on the page, for a reader who scrolled away before the answer. His call.
+
+### 316 · Giving up a row on the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 1. The page draws no control that gives a row up: a row leaves when its act is taken,
+and the server expires an unfinished act by itself. Options:
+(a) no control, as drawn; (b) a row's own trailing `×` that drops it from this device at once, the
+kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
