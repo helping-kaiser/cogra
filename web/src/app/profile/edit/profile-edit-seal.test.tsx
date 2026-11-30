@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { outcomeOf, useProfileChange, type ProfileChangeOutcome } from "@/lib/profile/profile-change";
@@ -78,6 +78,19 @@ describe("what the seal reads back", () => {
     draw();
     fireEvent.click(screen.getByTestId("profile-edit-seal-help"));
     expect(screen.getByTestId("profile-edit-seal-help-dialog")).toHaveAttribute("aria-label", "Changing your profile");
+  });
+
+  it("says copy-voice's blessed Changing your profile, both paragraphs (jakob 2026-11-17)", () => {
+    draw();
+    fireEvent.click(screen.getByTestId("profile-edit-seal-help"));
+    const dialog = screen.getByTestId("profile-edit-seal-help-dialog");
+    expect(dialog).toHaveTextContent(
+      "Your profile is a public record, and changes to it are signed actions in your name.",
+    );
+    expect(dialog).toHaveTextContent(
+      "Everything you change here signs together, as one change, paid for like your posts. The record that you changed it stays, like every signed action.",
+    );
+    expect(dialog).not.toHaveTextContent("The signing is paid for");
   });
 });
 
@@ -169,6 +182,12 @@ describe("what a press can come to", () => {
     expect(notice).toHaveTextContent(BUG_FACT);
     expect(screen.getByTestId("profile-edit-seal-try-again")).toBeInTheDocument();
     expect(screen.getByTestId("profile-edit-seal-report")).toHaveTextContent("Report a problem");
+    // ReportProblem.md:3,31 — the one report page, over the notice; back returns it.
+    fireEvent.click(screen.getByTestId("profile-edit-seal-report"));
+    expect(screen.getByTestId("reportProblem")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("reportProblem")).getByRole("button", { name: "Back" }));
+    expect(screen.queryByTestId("reportProblem")).toBeNull();
+    expect(screen.getByTestId("profile-edit-seal-bug")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("profile-edit-seal-not-now"));
     expect(handlers.onBack).toHaveBeenCalledTimes(1);
   });

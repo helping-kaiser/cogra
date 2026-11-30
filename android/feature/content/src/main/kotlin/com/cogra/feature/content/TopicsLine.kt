@@ -41,7 +41,6 @@ import com.cogra.core.designsystem.TopicChipHeight
 import com.cogra.core.designsystem.TopicChipHorizontalOverhead
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.token.Space
-import com.cogra.domain.ReferenceClaimView
 import com.cogra.domain.TopicClaimView
 import com.cogra.feature.content.R
 
@@ -72,7 +71,8 @@ private const val VISIBLE_CHIPS = 2
 @Composable
 internal fun TopicsLine(
     topics: List<TopicClaimView>,
-    references: List<ReferenceClaimView>,
+    /** The citations the counts state — a card's `referenceCount`, the detail's list length. */
+    referenceCount: Int,
     onOpenTopic: (String) -> Unit,
     testTagPrefix: String,
     modifier: Modifier = Modifier,
@@ -87,16 +87,17 @@ internal fun TopicsLine(
      */
     node: DataNode? = null,
 ) {
-    if (topics.isEmpty() && references.isEmpty()) return
+    if (topics.isEmpty() && referenceCount == 0) return
     val names = topics.map { it.hashtag.name.value.orEmpty() }
     val cap = minOf(VISIBLE_CHIPS, names.size)
     // Every candidate's counts, read once (the plurals are composable).
-    val countsFor = (0..cap).associateWith { shown -> countsText(names.size - shown, references.size) }
+    val countsFor = (0..cap).associateWith { shown -> countsText(names.size - shown, referenceCount) }
     val measurer = rememberTextMeasurer()
     val chipStyle = MaterialTheme.typography.labelLarge
     val countsStyle = MaterialTheme.typography.bodySmall
     val density = LocalDensity.current
     val lineLabel = stringResource(R.string.content_topics_line_label)
+    val tagHere = LocalTagHere.current
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val budget = with(density) { maxWidth.toPx() }
@@ -126,12 +127,11 @@ internal fun TopicsLine(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             names.take(shown).forEach { name ->
-                TopicChip(
+                LineChip(
                     name = name,
-                    onClick = { onOpenTopic(name) },
-                    // Inert inside the line that is itself the opener: a chip
-                    // sitting in a control must not be a second one.
-                    inert = onOpen != null,
+                    insideOpener = onOpen != null,
+                    here = name == tagHere,
+                    onOpenTopic = onOpenTopic,
                     testTag = node?.div("tag")?.keyed(name)?.tag ?: "${testTagPrefix}_topic_$name",
                 )
             }
@@ -140,6 +140,30 @@ internal fun TopicsLine(
             }
         }
     }
+}
+
+/**
+ * One chip of the line. Inert inside the line that is itself the opener — a
+ * chip sitting in a control must not be a second one — and inert on its own
+ * tag's page ([here], [LocalTagHere]), where it is already open: there it
+ * still takes its tap, so the press never falls through to the card's door.
+ */
+@Composable
+private fun LineChip(
+    name: String,
+    insideOpener: Boolean,
+    here: Boolean,
+    onOpenTopic: (String) -> Unit,
+    testTag: String,
+) {
+    val ownPage = here && !insideOpener
+    TopicChip(
+        name = name,
+        onClick = { onOpenTopic(name) },
+        modifier = if (ownPage) Modifier.swallowTaps() else Modifier,
+        inert = insideOpener || ownPage,
+        testTag = testTag,
+    )
 }
 
 /**

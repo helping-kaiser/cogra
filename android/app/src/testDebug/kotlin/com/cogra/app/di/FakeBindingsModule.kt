@@ -50,6 +50,8 @@ import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.SeenHistorySource
 import com.cogra.domain.history.SeenRecordStore
 import com.cogra.domain.history.ViewHistoryRepository
+import com.cogra.domain.intro.IntroAccount
+import com.cogra.domain.intro.IntroRepository
 import com.cogra.domain.invites.InvitesRepository
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
@@ -61,6 +63,7 @@ import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.release.AnnouncedReleaseStore
 import com.cogra.domain.release.ReleaseRegistry
 import com.cogra.domain.repo.AccountRepository
+import com.cogra.domain.repo.BorrowedStanceRepository
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.repo.OnboardingRepository
@@ -101,6 +104,7 @@ import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
 import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.testing.FakeBorrowedStanceRepository
 import com.cogra.domain.testing.FakeDeviceData
 import com.cogra.domain.testing.FakeDeviceLockRepository
 import com.cogra.domain.testing.FakeDevicePreferences
@@ -250,6 +254,12 @@ class ScriptedContentRepository : ThrowingContentRepository() {
         includePending: Boolean,
     ): Outcome<PostDetail?> = Outcome.Success(details[id])
 
+    /** Comment ids that resolve to nothing (`CommentNotFound`); every other comment answers its parent. */
+    val missingComments: MutableSet<String> = mutableSetOf()
+
+    override suspend fun commentAnswers(commentId: String): Outcome<String?> =
+        if (commentId in missingComments) Outcome.Success(null) else super.commentAnswers(commentId)
+
     /**
      * The thread, read on its own — what the comments sheet asks for on
      * either surface it stands over. Scripted from the same [details]
@@ -292,7 +302,7 @@ class ScriptedProfileRepository : ThrowingProfileRepository() {
     override suspend fun profileByHandle(handle: String): Outcome<ProfileView?> =
         Outcome.Success(others[handle] ?: profile?.takeIf { it.handle == handle })
 
-    override suspend fun authorRecords(
+    override suspend fun chronicle(
         authorId: String,
         first: Int,
         after: String?,
@@ -382,6 +392,23 @@ class ScriptedSettingsRepository(private val accounts: ScriptedAccountRepository
     }
 
     override suspend fun emailChangeLinkCheck(token: String): Outcome<EmailChangeLinkCheck?> = linkCheck
+}
+
+/**
+ * Scriptable intro state. Seen by default, so a test that does not
+ * script it never meets the intro over its feed.
+ */
+class ScriptedIntroRepository : IntroRepository {
+    var account: IntroAccount? = IntroAccount(hasSeen = true, inviter = null)
+    var marks: Int = 0
+
+    override suspend fun introAccount(): Outcome<IntroAccount?> = Outcome.Success(account)
+
+    override suspend fun markIntroSeen(): Outcome<Unit> {
+        marks += 1
+        account = account?.copy(hasSeen = true)
+        return Outcome.Success(Unit)
+    }
 }
 
 /** Scriptable applicant state: tests set the me-driven status. */
@@ -644,6 +671,13 @@ object FakeBindingsModule {
 
     @Provides
     @Singleton
+    fun scriptedIntroRepository(): ScriptedIntroRepository = ScriptedIntroRepository()
+
+    @Provides
+    fun introRepository(fake: ScriptedIntroRepository): IntroRepository = fake
+
+    @Provides
+    @Singleton
     fun sessionRepository(): SessionRepository = ScriptedSessionRepository()
 
     /**
@@ -680,6 +714,13 @@ object FakeBindingsModule {
 
     @Provides
     fun stanceRepository(fake: ScriptedStanceRepository): StanceRepository = fake
+
+    @Provides
+    @Singleton
+    fun fakeBorrowedStanceRepository(): FakeBorrowedStanceRepository = FakeBorrowedStanceRepository()
+
+    @Provides
+    fun borrowedStanceRepository(fake: FakeBorrowedStanceRepository): BorrowedStanceRepository = fake
 
     @Provides
     @Singleton

@@ -42,6 +42,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                     navController.navigateUp()
                 },
                 onLeave = { navController.navigateUp() },
+                onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
     }
@@ -58,6 +59,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                     line?.let(::announce)
                 },
                 onOpenInvites = { navController.navigate(Invites(from = INVITES_FROM_KEPT_PICKS)) },
+                onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
     }
@@ -158,6 +160,9 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
             onOpenPost = { postId -> navController.navigate(PostDetail(postId)) },
             keyBanner = keyBanner(node = null),
             deletionBand = deletionBand(node = null),
+            // The seal's bug notice opens the report over the wizard; back
+            // returns to the seal with the draft as it was.
+            onReportProblem = { navController.navigate(ReportProblem) },
         )
         return
     }
@@ -173,6 +178,9 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         onBack = { navController.navigateUp() },
         keyCard = keyBanner(node = null),
         deletionBand = deletionBand(node = null),
+        // The bug notice opens the report over the edit; back returns to the
+        // edit with its changes as they were (ReportProblem.md:31).
+        onReportProblem = { navController.navigate(ReportProblem) },
     )
 }
 
@@ -221,6 +229,9 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onLeave = { navController.navigateUp() },
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
+        // The bug notice opens the report over the seal; back returns to the
+        // seal with the reply as it was (ReportProblem.md:31).
+        onReportProblem = { navController.navigate(ReportProblem) },
     )
 }
 
@@ -235,11 +246,13 @@ private fun ShellScope.ProfileEditDestination(entry: NavBackStackEntry) {
         },
         onPicturePicked = { uri -> navController.navigate(AvatarFlow(uri, fromEdit = true)) },
         onBack = { navController.navigateUp() },
+        onRestoreKey = { navController.navigate(Restore) },
         framedPicture = framedUri?.let { FramedPicture(it, framedWindow?.toCropWindow()) },
         onFramedPictureConsumed = {
             consumeFramedUri()
             consumeFramedWindow()
         },
+        onReportProblem = { navController.navigate(ReportProblem) },
     )
 }
 
@@ -253,6 +266,8 @@ private fun ShellScope.AvatarFlowDestination(entry: NavBackStackEntry) {
             navController.popBackStack()
         },
         onLeave = { navController.popBackStack() },
+        onRestoreKey = { navController.navigate(Restore) },
+        onReportProblem = { navController.navigate(ReportProblem) },
         onFramed = if (route.fromEdit) {
             { window ->
                 navController.report(framedPictureWindowKey, window?.toFractions())

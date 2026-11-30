@@ -11,6 +11,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.app.BuildConfig
+import com.cogra.feature.onboarding.intro.IntroRoute
 import com.cogra.feature.settings.AboutScreen
 import com.cogra.feature.settings.BackupRoute
 import com.cogra.feature.settings.ChangeEmailConfirmRoute
@@ -23,6 +24,7 @@ import com.cogra.feature.settings.DeleteAccountRoute
 import com.cogra.feature.settings.DeletionDoor
 import com.cogra.feature.settings.EmailDoor
 import com.cogra.feature.settings.KeyExportRoute
+import com.cogra.feature.settings.ReportProblemRoute
 import com.cogra.feature.settings.SettingsDoors
 import com.cogra.feature.settings.SettingsRoute
 import com.cogra.feature.settings.WhatsNewRoute
@@ -30,6 +32,10 @@ import com.cogra.feature.settings.WhatsNewRoute
 /** Settings and its pages: the gear's whole subtree. */
 internal fun NavGraphBuilder.settingsFlows(shell: ShellScope) {
     composable<Settings> { entry -> shell.SettingsDestination(entry) }
+    // The intro stands in every tab's stack: it opens over the feed root and
+    // over Settings alike, and leaves by popping back to what it opened over
+    // (OnboardingSteps.md:23-27).
+    composable<Intro> { IntroRoute(onLeave = { shell.navController.popBackStack() }) }
     settingsPages(shell)
     credentialChanges(shell)
     accountDeletion(shell)
@@ -55,6 +61,14 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
         WhatsNewRoute(
             onBack = { navController.navigateUp() },
             onUpdateNow = { openStoreListing(context) },
+        )
+    }
+    composable<ReportProblem> {
+        // Back returns to whichever surface opened it, Settings or a seal
+        // (ReportProblem.md:31).
+        ReportProblemRoute(
+            onBack = { navController.navigateUp() },
+            deletionBand = deletionBand(node = null),
         )
     }
     composable<SettingsBackup> {
@@ -174,7 +188,9 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
                 )
             },
             onOpenAbout = { navController.navigate(About()) },
+            onWatchIntro = { navController.navigate(Intro(fromSettings = true)) },
             onOpenWhatsNew = { navController.navigate(WhatsNew) },
+            onOpenReport = { navController.navigate(ReportProblem) },
             onOpenKeptPicks = { navController.navigate(KeptPicks) },
             onOpenDeletion = { door ->
                 navController.navigate(

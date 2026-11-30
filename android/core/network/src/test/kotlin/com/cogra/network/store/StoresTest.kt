@@ -21,6 +21,7 @@ import com.cogra.domain.history.StoredSeenRecord
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.search.SearchFilter
 import com.cogra.domain.search.SearchOrder
 import com.cogra.domain.store.SessionRead
@@ -261,6 +262,7 @@ class StoresTest {
         FakeDeviceData(),
         DeviceLock(LockCustodyStoreImpl(encrypted), tokens, FakeDeviceLockRepository()),
         ExploreDeviceStoreImpl(encrypted),
+        ReportWords(),
     )
 
     /**
