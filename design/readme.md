@@ -2937,10 +2937,11 @@ item 33, jakob's rulings the same day).
   the post, media in the post opens the frame — or the transport's own
   fullscreen toggle, which is the same door. It is **the whole surface
   on black with nothing behind it**: a viewer you can still read a card
-  through is not full screen. The black ends below the system status bar,
-  which is never the app's to paint — the stream's black and washes stop
-  there too, the strip showing the stream's dark ground with light icons
-  and no paint of the stream's own (seam 169). Nothing is cut there —
+  through is not full screen. The frame ends below the system status bar,
+  whose strip shows the ground of the surface under it with icons keyed
+  to that ground — the viewer's black and the stream's dark ground, each
+  with light icons — and no paint of the viewer's or the stream's own, the
+  stream's washes included (seam 169). Nothing is cut there —
   it is the surface every crop in the product is measured against — a
   picture pinch-zooms and **the gallery's swipe and its dots** carry
   over, dots only, no arrows (the pager ruling holds here too: arrows
@@ -10001,9 +10002,10 @@ each).
   in the same words: on the graph those are acts of their own, but the
   reader is owed the newer state either way, and one rule needs no
   taxonomy. A redaction never waits behind it.
-- **The status bar is the system's.** The viewer's black and the stream's
-  black and washes end below it and never paint its strip — the one
-  amendment to the viewer's black-to-the-edges. Boards stay the
+- **The status strip shows the ground under it.** The viewer's frame and
+  the stream's stage end below it; the strip shows the viewer's black or
+  the stream's dark ground with light icons, and neither adds paint of its
+  own to it (seam 169, PR-56). Boards stay the
   inset-zero case (*The viewer-grammar close*).
 - **The stream is the list it was opened from**, narrowed to its portrait
   and square clips (squares since round 35) in that list's order — the

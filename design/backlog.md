@@ -7234,13 +7234,17 @@ board. It scrolls only at a larger text scale, which is after the MVP. `Reel`'s 
 `unfolded` only; the scroll is law. Options: (a) leave it law [lean]; (b) a board at a larger text
 scale once large text is drawn.
 
-### 326 · The viewer's status-strip sentences against PR-56 · *design* · **filed 2026-11-30**
+### 326 · The viewer's status-strip sentences against PR-56 · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 73, item 3's sweep. `ViewerVideo.md:5`, `ViewerPicture.md:5` and `ViewerLandscape.md:11` still
 read the 2026-10-09 wording ("the system status bar stays the system's, its strip never painted black
 or any colour by the viewer") that PR-56 replaced for the stream (seam 169, seam 512). Whether the
 viewer's strip shows its black ground with light icons the way the stream's shows its dark ground is
 for impl to confirm; the stream's sentences are rewritten, the viewer's are not.
+Closed by round 74 (seam 512: PR-56 and seam 169 hold, the strip showing the ground of the surface
+under it): the three sidecars, `MediaViewer`'s docblock and prompt, the three viewer boards' docblocks
+and the readme's two sentences read the strip as the viewer's black ground with light icons, no paint
+of the viewer's own.
 
 ### 327 · The system's navigation strip below the stream's bar · *design* · **filed 2026-11-30**
 
