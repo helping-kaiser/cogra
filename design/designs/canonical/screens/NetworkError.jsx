@@ -39,7 +39,33 @@
    `That didn't send. Try again.` — the submit itself being the retry (jakob
    2026-10-05), a pad keeps its pick with the fault above
    its commit row (`PadFailed`), and a hold, which has no surface to re-raise,
-   says it on the target's row (`RowSigning`). */
+   says it on the target's row (`RowSigning`).
+
+   THREE STATES ON EVERY SIGNING SURFACE (jakob 2026-11-30, 18a + 20: "on
+   'did not work' -> retry; on 'still working on it' -> state so and don't
+   allow change; on 'no word back' … -> state so and dont allow change").
+   It did not work — an answered refusal, or no answer before the approval
+   left, so nothing can have been taken: the lines above with `Retry`, and the
+   content may be changed. Still working: the wait and the slow line
+   (`SealSigningSlow`); nothing changes. No word back on the approval, so the
+   act may or may not be taken: the `answer` chip's `no-word-back`, the line
+   `Can't reach the server — this may or may not have gone through.` in the
+   commit's place over an outlined `Retry`, the seal locked exactly as while
+   it signs — the way out reads `Close`, the X is named so, and the fact rows
+   do not open. `Retry` first asks the server what became of the attempt,
+   then finishes as taken or signs the same act again; `Close` leaves, and the
+   act stands as a row on `DidntSign` in the same words. */
+export const PROPS = { answer: { editor: "enum", options: ["unsent", "no-word-back"], default: "unsent" } };
+export const VALS = `unsentShown: this.props.answer === "no-word-back" ? "none" : "contents", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none"`;
 export function Screen() {
-  return <ComposeSealBody state="offline" />;
+  return (
+    <>
+      <div style={{ display: "{{unsentShown}}" }}>
+        <ComposeSealBody state="offline" />
+      </div>
+      <div style={{ display: "{{noWordBackShown}}" }}>
+        <ComposeSealBody state="noWordBack" />
+      </div>
+    </>
+  );
 }

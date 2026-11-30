@@ -80,6 +80,18 @@ WHEN press postEdit.fault.retry -> the same signing is asked again AND past 200m
 
 ALWAYS the header's arrow and X are the edit's way back GIVEN postEdit.fault stands, and no Back stands under the fault's Retry
 
+WHEN the edit's approval gets no word back GIVEN the edit stands open -> postEdit.fault reads Can't reach the server — this may or may not have gone through. in postEdit.sign's place AND postEdit.fault.retry stands under it, outlined, AND postEdit.acts stays above the line AND the header's X is named Close
+
+ALWAYS the edit stays locked exactly as it is while it signs, no field, picture, tag, citation or fact row opening, GIVEN its approval got no word back
+
+WHEN press postEdit.fault.retry GIVEN the edit's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second edit is signed
+
+WHEN the server answers that the attempt was taken GIVEN postEdit.fault.retry asked it after no word back -> the edit closes as a signed edit closes
+
+WHEN the server answers that the attempt was not taken GIVEN postEdit.fault.retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit…
+
+WHEN press the header's arrow or X GIVEN the edit's approval got no word back -> the edit closes AND the edited card stands as it was AND the edit stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the edit is cancelled
+
 WHEN press Sign the edit GIVEN the count the signing prepared differs from the count the footer read -> the held press drops AND the footer reads the prepared count AND Sign the edit reads Sign the edit again AND the line The count changed while you were editing — check it, then sign again. stands under the acts footer AND NEVER anything is signed
 
 WHEN press Sign the edit again GIVEN the count line stands under the acts footer -> the count line goes

@@ -389,7 +389,9 @@ export function StanceControl({
      pack). `"pressed"` is the first 200ms after the commit (the way out
      already reads `Close`, the commit still its own label, refusing a second
      press), `"busy"` the wait past 200ms (`Close` beside the commit's
-     waiting label), `"failed"` the signing that did not complete. `"held"`
+     waiting label), `"failed"` the signing that did not complete,
+     `"noWordBack"` the approval that left with no word back (the pad
+     locked, `Retry` asking first). `"held"`
      is a hold's own wait (round 51; jakob 2026-11-17, impl 354): the ring
      stays closed around the face, no line stands under it, and `Signing…`
      is spoken from a visually hidden status; `"busy"` with the pad closed is
@@ -620,7 +622,13 @@ export function StanceControl({
      the 200ms (`"pressed"` is that first moment, `"busy"` the wait past it). */
   const padPressed = padSigning === "pressed";
   const padWaiting = padSigning === "busy";
-  const padClosing = padWaiting || padPressed;
+  /* NO WORD BACK ON THE APPROVAL (jakob 2026-11-30, 18a + 20): the act may
+     or may not be taken, so the pad stays locked as it is while it signs —
+     the way out reads `Close`, the field does not move — and `Retry` first
+     asks the server what became of the attempt. */
+  const padNoWord = padSigning === "noWordBack";
+  const padClosing = padWaiting || padPressed || padNoWord;
+  const padFault = padSigning === "failed" || padNoWord;
   /* The face, ringed while a hold is under way — the ring centred on it, the
      face's own box unchanged, so nothing beside it moves — and after it,
      closed, while the hold's signing runs (`holdWaiting`). */
@@ -1011,6 +1019,7 @@ export function StanceControl({
               </>
             )}
             {padSigning === "failed" && <TransportError message="That didn't send. Try again." />}
+            {padNoWord && <TransportError message="Can't reach the server — this may or may not have gone through." />}
             {padSigning !== "writeRule" && padSigning !== "keyAbsent" && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
               {!firstConnection && (bundle.records > 0 || bundle.severed === true) && (
@@ -1030,19 +1039,19 @@ export function StanceControl({
               <button
                 type="button"
                 disabled={Boolean(explaining)}
-                onClick={padClosing ? undefined : () => commitChecked(pick)}
+                onClick={padClosing && !padNoWord ? undefined : () => commitChecked(pick)}
                 aria-busy={padWaiting || undefined}
-                aria-disabled={padClosing || undefined}
+                aria-disabled={(padClosing && !padNoWord) || undefined}
                 className={BUTTON_CLASS}
                 style={buttonStyle({
-                  variant: padSigning === "failed" ? "outline" : "primary",
+                  variant: padFault ? "outline" : "primary",
                   size: "sm",
                   disabled: Boolean(explaining),
                   busy: padWaiting,
                 })}
                 data-node={node && "set"}
               >
-                {padWaiting ? "Setting…" : padSigning === "failed" ? "Retry" : "Set"}
+                {padWaiting ? "Setting…" : padFault ? "Retry" : "Set"}
               </button>
             </div>
             )}

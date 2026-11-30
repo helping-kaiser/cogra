@@ -884,18 +884,23 @@ const REMOVE_CONFIRM_COPY = {
    `Close` from the press itself — closes the dialog while the removal goes
    on, its wait and its answer on the removed thing's own row. A board draws
    it unnamed beside the named copies, so no path moves. */
-function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, removing = false, node }) {
+/* `noWordBack` IS THE REMOVAL'S APPROVAL WITH NO WORD BACK (jakob 2026-11-30,
+   18a + 20): it may or may not be taken, so the dialog stays locked as it is
+   while it removes — `Keep it` reads `Close` — the line `Can't reach the
+   server — this may or may not have gone through.` stands in its `line`
+   slot, and `Remove` reads `Retry`, which asks the server first. */
+function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, noWordBack = false, removing = false, node }) {
   const { title, body } = REMOVE_CONFIRM_COPY[kind];
   const dialog = (
     <DialogSurface
       onScrimPress={() => {}}
       title={title}
       body={[body, "This is immediate and permanent."]}
-      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : undefined}
+      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : noWordBack ? "Can't reach the server — this may or may not have gone through." : undefined}
       actions={
         <>
-          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused ? "Retry" : "Remove"}</Button>
-          <Button node={node && "keep"}>{removing ? "Close" : "Keep it"}</Button>
+          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused || noWordBack ? "Retry" : "Remove"}</Button>
+          <Button node={node && "keep"}>{removing || noWordBack ? "Close" : "Keep it"}</Button>
         </>
       }
       node={node}
@@ -2143,7 +2148,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2190,6 +2195,16 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             <TransportError message="That didn't send. Try again." />
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Back</Button>
+          </div>
+        ) : state === "noWordBack" ? (
+          /* NO WORD BACK ON THE APPROVAL (jakob 2026-11-30, 18a + 20): the
+             post may or may not be out, so the seal stays locked as it is
+             while it signs — the way out reads `Close`, the fact rows do not
+             open — and `Retry` first asks the server what became of it. */
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <TransportError message="Can't reach the server — this may or may not have gone through." />
+            <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
+            <Button variant="text" style={{ width: "100%" }}>Close</Button>
           </div>
         ) : state === "writeRule" ? (
           <>
@@ -2978,11 +2993,21 @@ function editFootSign({ unchanged, faultHoles }) {
    and the commit alone, its way back the header's arrow and X, which the
    fault leaves where they are. The `fault` chip draws it on `EditCompose`
    and `CommentEdit`, keyed by the answer. */
-const EDIT_FAULT_LINES = { unsent: "That didn't send. Try again.", refused: "That didn't go through. Try again." };
+/* `no-word-back` (jakob 2026-11-30, 18a + 20; `EditCompose` alone draws it):
+   the edit's approval got no word back, so it may or may not be taken — the
+   line `Can't reach the server — this may or may not have gone through.`
+   over the same outlined `Retry`, which asks the server first, the fields
+   locked as while it signs and the X named `Close`. */
+const EDIT_FAULT_LINES = {
+  unsent: "That didn't send. Try again.",
+  refused: "That didn't go through. Try again.",
+  "no-word-back": "Can't reach the server — this may or may not have gone through.",
+};
+const EDIT_FAULT_HOLES = { unsent: "Unsent", refused: "Refused", "no-word-back": "NoWordBack" };
 
-function editFault() {
-  return Object.entries(EDIT_FAULT_LINES).map(([answer, line]) => (
-    <div key={answer} style={{ display: `{{fault${answer === "unsent" ? "Unsent" : "Refused"}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+function editFault(answers = ["unsent", "refused"]) {
+  return answers.map((answer) => [answer, EDIT_FAULT_LINES[answer]]).map(([answer, line]) => (
+    <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
         <TransportError message={line} />
         <Button variant="outline" style={{ width: "100%" }} node="retry">
@@ -3105,7 +3130,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
         {editFootCount({ unchanged, faultHoles: holes })}
         {editFootSign({ unchanged, faultHoles: holes })}
-        {holes && editFault()}
+        {holes && editFault(["unsent", "refused", "no-word-back"])}
       </div>
     </>
   );

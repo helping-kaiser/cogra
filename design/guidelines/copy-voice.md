@@ -1628,6 +1628,21 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
 - What is not a fault keeps its own vehicle: the write rule's and the
   budget's notices, a refused staged act's row, a field's own line, a
   refused file's line with `Remove it` alone.
+- Three states, on every signing surface — seal, edit screen, pad, dialog
+  (jakob 2026-11-30, 18a + 20). **It did not work**: an answered refusal, or
+  no answer before the approval left, so nothing can have been taken — the
+  lines above with `Retry`, and the content may be changed. **Still
+  working**: the commit's in-flight label and, past 5s, the slow line;
+  nothing may be changed. **No word back on the approval**, so the act may
+  or may not be taken: `Can't reach the server — this may or may not have
+  gone through.` in the fault's place, by the host's own shape, with `Retry`;
+  `Retry` first asks the server what became of the attempt, then finishes
+  as taken or signs the same act again. Until that is read the surface stays
+  locked exactly as while it signs: the way out reads `Close`, the fact rows
+  and fields do not open, a pad's field does not move. `Close` leaves, and
+  the act stands as a row on `DidntSign` in the same words, its `Retry`
+  asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
+  `RemoveConfirm`'s and `EditCompose`'s `no-word-back`.
 
 Every line here is blessed (the failure pack's, the failure fixes' and
 the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 2026-10-02).
@@ -1665,6 +1680,15 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   again.`, is `TransportError`'s fallback for a surface that names no
   noun and carries no Retry; no board draws it. A read with content on
   screen is written per surface (*Missing and unreachable*).
+
+**No word back on the approval** (not a code; the act may or may not be
+taken):
+
+- Seal, edit, pad or dialog: `Can't reach the server — this may or may not
+  have gone through.` with `Retry`, which asks the server first, the
+  surface locked until the answer is read (*One rule for a refused or failed
+  act*). **Drawn** on `NetworkError`, `PadFailed`, `RemoveConfirm` and
+  `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the
