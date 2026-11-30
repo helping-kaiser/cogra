@@ -857,9 +857,12 @@ recorded so the registry is whole.
   road" couldn't finish settling. Nothing was spent.`; `Your tag didn't
   land` over `#saltmaps on "The long way home" couldn't finish settling.
   Nothing was spent.`; `Your citation didn't land` over `Your citation of
-  "The long way home" couldn't finish settling. Nothing was spent.` —
-  each with `Dismiss` alone, no draft being promised (*new 2026-10-12,
-  drafted — their wording jakob's at review*).
+  "The long way home" couldn't finish settling. Nothing was spent.`;
+  `Your profile change didn't land` over `Your profile change couldn't
+  finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
+  the body the family's own words) — each with `Dismiss` alone, no draft
+  being promised (*new 2026-10-12, drafted — their wording jakob's at
+  review*).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
@@ -1670,11 +1673,19 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   the server — {what} can't load right now.` A whole surface's read sets
   it over an outlined `Retry`
   — `this profile`, `notifications`, `tags`, `results`, and the tag page's `this tag` (*blessed (jakob 2026-11-13, N10)*) (one rule, round
-  25: `ProfileUnreachable`, `Notifications`, the two pickers, search);
+  25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
+  the post's own page's `this post` (`PostUnreachable`) and the feed's
+  `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
+  *blessed (jakob 2026-11-30, 18c, 16e)*) — the feed's noun is never
+  `posts`, which the filter can make untrue; a failed refresh with posts
+  on screen says the same line with `Retry` directly above the first post;
   a list's first page under a standing header sets it as the quiet row
   in the list's place, `Retry` inline ending the line — `posts`,
   `comments` (jakob 2026-11-12, question 19: `ProfileTabFirstPage` on
-  `ProfilePosts`, `ProfileComments` and their own twins);
+  `ProfilePosts`, `ProfileComments` and their own twins), the Everything
+  tab's `this activity` (`Profile`'s and `ProfileOther`'s `load`) and the
+  references sheet's `references`, in its rows' place (`RefsSheet`'s and
+  `CommentRefsSheet`'s `load`; *blessed (jakob 2026-11-30, 10, 9)*);
   the deletion mail's landing, whose act is a confirm, says `Can't reach
   the server — the deletion can't be confirmed right now.` over its `Try
   again` (`DeleteAccountConfirmed`); the reset link's landing, whose
@@ -1937,7 +1948,9 @@ already replaced was used again, which can mean someone else had a copy.
 If your password might be known to anyone, change it.` · `Change
 password` (blessed, the credential screen's commitment) · `Got it`
 (blessed, the waiting card's). *We*, because the service did it; *a
-sign-in*, never the token underneath it.
+sign-in*, never the token underneath it. When a lock the server can no
+longer open is told on the same sign-in, its notice stands under this one
+(*A lock that can no longer be opened*).
 
 **An ask that can't be taken up** (`VouchAskUnusable`), in `JoinInvalid`'s
 idiom, one pair per case:
@@ -2655,6 +2668,32 @@ your key, your draft and any opinions you kept pending here, locked
 until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
 2026-10-07; the custody clause jakob 2026-10-09)*).
+
+**A lock that can no longer be opened** (`FeedLockLost`, jakob
+2026-11-30, 16a: "yes the words are fine"). The custody clause's lock
+was made when the account was signed out from another device and its
+release answers that it is gone: the sign-in completes and the account is
+told once, in the security notice's vehicle, `Got it` its one control.
+With no recovery code: `Your key is gone for good` / `This browser held
+the only copy of your key, and it has no recovery code. It was locked
+when this account was signed out from another device, and that lock
+can't be opened anymore. Your key, your draft and any opinions you kept
+pending here are gone — no one, including CoGra, can bring them back.`
+(the app's: `This app held the only copy …`). With a recovery code, the
+key was never in the lock: `What you kept here is gone` / `Your draft and
+any opinions you kept pending here were locked when this account was
+signed out from another device, and that lock can't be opened anymore, so
+they're gone.`, the key card under it saying how to restore. Every heavy
+phrase is the tree's own — the erase dialog's, the sign-out's three
+things, the pledge's. No line offers help from CoGra: helping would mean
+binding a new key, which the pledge rules out.
+
+**An account that can never sign again** (`FeedLockLost`'s standing
+card, in the key card's place): `This account can't sign anymore` / `Its
+only key is gone, and CoGra can never reissue it. You can still sign in
+and read, change your password and remove what you posted — or delete the
+account.` — `Delete account` (the Settings row's two words). *blessed
+(jakob 2026-11-30, 16a)*.
 
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your
@@ -4153,6 +4192,11 @@ master itself recorded as unruled:
   blessed total (`1 thing, signed`) rather than decided fresh. The short
   form and the long form are one sentence at two lengths and may not
   disagree about the plural.
+- `Your last change is still settling.` — Edit profile's Save, inert,
+  while the last profile or picture change has not landed: one change in
+  flight at a time, said in the zero's place and its quiet voice, never
+  the bug notice (`ProfileEdit`'s `settling`; *blessed (jakob 2026-11-30,
+  21)*).
 
 ## Invites
 
