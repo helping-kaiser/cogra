@@ -157,10 +157,10 @@ private fun DrawScope.line(ink: Color, from: Offset, to: Offset) =
 
 /** A cubic edge, `M a C b, c, d` in the board's path. */
 private fun DrawScope.curve(ink: Color, vararg points: Pair<Number, Number>) {
-    val (a, b, c, d) = points.map { at(it.first, it.second) }
+    val p = points.map { at(it.first, it.second) }
     val path = Path().apply {
-        moveTo(a.x, a.y)
-        cubicTo(b.x, b.y, c.x, c.y, d.x, d.y)
+        moveTo(p[0].x, p[0].y)
+        cubicTo(p[1].x, p[1].y, p[2].x, p[2].y, p[3].x, p[3].y)
     }
     drawPath(path, ink, style = Stroke(width = 2.dp.toPx()))
 }
@@ -414,24 +414,33 @@ private fun BoxScope.PublicStage() {
                 head(ink, 115 to 12, 125 to 12, 120 to 2)
             }
         }
-        Column(Modifier.fillMaxWidth().cardLikeness().padding(horizontal = 12.dp, vertical = 10.dp)) {
-            AuthorLine(SOL, "sol", stringResource(R.string.intro_public_comment_age))
-            Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min)) {
-                Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
-                Text(
-                    quoted,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
+        CitingComment(quoted)
+    }
+}
+
+/**
+ * The comment beneath the chat, as a likeness: `CommentCard`'s face, handle
+ * and age, the quoted line above the words.
+ */
+@Composable
+private fun CitingComment(quoted: String) {
+    Column(Modifier.fillMaxWidth().cardLikeness().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        AuthorLine(SOL, "sol", stringResource(R.string.intro_public_comment_age))
+        Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min)) {
+            Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
             Text(
-                stringResource(R.string.intro_public_comment),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 8.dp),
+                quoted,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
             )
         }
+        Text(
+            stringResource(R.string.intro_public_comment),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 
@@ -598,6 +607,16 @@ private fun BoxScope.VouchStage(inviter: ActorRef?) {
         )
         Caption("@${inviter.handle}", 252, 316, node = stage / "inviterCaption")
     }
+    YouDot()
+}
+
+/**
+ * The reader as a dot, not a face — no profile is made yet — with the dashed
+ * ring that says it is new, and its caption.
+ */
+@Composable
+private fun YouDot() {
+    val stage = StageNode
     Box(
         Modifier
             .offset(143.dp, 406.dp)
