@@ -1511,7 +1511,38 @@ function ChronicleTargetActs() {
     </>
   );
 }
-function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false }) {
+/* THE EVERYTHING TAB'S FIRST PAGE (jakob 2026-11-30, 10: `this activity`,
+   the tab staying `Everything`; it reads like its sibling tabs). The `load`
+   chip on `Profile` and `ProfileOther`, `ProfileTabFirstPage`'s twin in the
+   chronicle's own column: `loading` nothing for the first 200ms, then
+   `Loading…` in the list's place; `failed` the first-page family's quiet
+   row, `Can't reach the server — this activity can't load right now.` with
+   `Retry` ending the line, never `--error`. A `load` other than `loaded`
+   shows the Everything tab (`TAB_LOAD_VALS`). Named as the posts tab names
+   its own, under the chronicle: `loading`, `moreFault` and its `retry`.
+   `load` false draws the acts bare, as every other board has them. */
+const CHRONICLE_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
+const CHRONICLE_LOAD_VALS = `chronicleRowsShown: this.props.load === "loaded" ? "contents" : "none", chronicleLoadingShown: this.props.load === "loading" ? "block" : "none", chronicleFailedShown: this.props.load === "failed" ? "block" : "none"`;
+const TAB_LOAD_VALS = `tabPostsShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "none" : "flex", tabEverythingShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "flex" : "none"`;
+function ChronicleRows({ load = false, children }) {
+  if (!load) return children;
+  return (
+    <>
+      <div style={{ display: "{{chronicleRowsShown}}" }}>{children}</div>
+      <div style={{ display: "{{chronicleLoadingShown}}" }}>
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ display: "{{chronicleFailedShown}}" }}>
+        <p style={{ ...PROFILE_TAB_FAULT, padding: "0 0 16px" }} data-node="moreFault">
+          Can&apos;t reach the server — this activity can&apos;t load right now. <InlineAction size="sm" node="retry">Retry</InlineAction>
+        </p>
+      </div>
+    </>
+  );
+}
+function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false, load = false }) {
   return (
     <>
       <ProfileBand node="band" />
@@ -1546,12 +1577,14 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           posts={<PostCard {...SOL_POST} menuItems={OWN_POST_MENU.filter((row) => row !== LICENSE_ROW)} bundle={mkBundle(0.1, 1)} node="card" />}
           chronicle={
             <ChronicleList node="chronicle">
-              <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road — rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
-              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real — I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
-              {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
-              <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
-              <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated your profile" trailing="14d" inert node="act" nodeKey="5" />
-              {tail}
+              <ChronicleRows load={load}>
+                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road — rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
+                <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real — I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
+                {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
+                <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
+                <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated your profile" trailing="14d" inert node="act" nodeKey="5" />
+                {tail}
+              </ChronicleRows>
             </ChronicleList>
           }
         />
@@ -1575,7 +1608,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
 
    Named as `ProfileOwnBody` names its page, under the same `profile` prefix:
    `ProfileOther` and `ProfileMenu` register it. */
-function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles } = {}) {
+function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false } = {}) {
   return (
     <>
       <PageHeader title="@ada" backHref="#" backLabel={backLabel} node="header" />
@@ -1606,7 +1639,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           tab={tab}
           posts={<PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />}
           chronicle={
-            <ChronicleList node="chronicle">
+            <ChronicleList node="chronicle"><ChronicleRows load={load}>
               <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home — the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
               <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep — this is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
@@ -1637,7 +1670,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
               )}
               <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="5d" second="Took the coast road instead of the tunnel. Four hours longer, worth every minute." onOpen={() => {}} node="act" nodeKey="4" />
               <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated their profile" trailing="7d" inert node="act" nodeKey="5" />
-            </ChronicleList>
+            </ChronicleRows></ChronicleList>
           }
         />
       </div>
