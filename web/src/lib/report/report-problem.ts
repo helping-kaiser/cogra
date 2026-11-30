@@ -8,6 +8,7 @@
 // browser, which opens the reader's own mail with the draft filled in; there
 // is no server call and no API behind this page.
 
+import { safeStorage } from "@/lib/safe-storage";
 import { dateline } from "@/lib/ui/timestamp";
 
 /**
@@ -55,26 +56,40 @@ export function reportMailto(words: string, facts: ReportFacts): string {
 
 /**
  * THE KEPT WORDS (ReportProblem.md:29,31: kept by Back and by the handoff;
- * ReportProblem.jsx: "as a post's draft is kept, until the reader clears it"). Device-local, read and
- * written behind try/catch: a browser that refuses storage keeps nothing and
- * the page still works.
+ * ReportProblem.jsx: "as a post's draft is kept, until the reader clears it").
+ *
+ * THEY ARE THE TYPING ACCOUNT'S, as a draft is (seam 504 D2; SignOutConfirm.md:21;
+ * auth.md "Multi-account device custody": bound "to the account it belongs to,
+ * never to a device-global slot"): kept under `cogra.reportWords.<account>` —
+ * the security notice's construction — so another account never finds them, a
+ * plain sign-out keeps them for their account's return, the don't-remember
+ * sign-out drops them with the draft (`forgetKeptWords`), and Settings' erase
+ * takes them with every other `cogra.` value. With nobody signed in nothing is
+ * read or kept. A browser that refuses storage keeps them for the page
+ * (`safe-storage.ts`).
  */
-const WORDS_KEY = "cogra.reportWords";
+const WORDS_PREFIX = "cogra.reportWords.";
+/** The one device-wide slot the first build kept: no account can be named for it, so it is shown to no one. */
+const LEGACY_WORDS_KEY = "cogra.reportWords";
 
-export function readKeptWords(): string {
-  try {
-    return window.localStorage.getItem(WORDS_KEY) ?? "";
-  } catch {
-    return "";
-  }
+const storage = safeStorage();
+
+const wordsKey = (account: string) => `${WORDS_PREFIX}${account}`;
+
+/** `account`'s kept words; none with nobody signed in. */
+export function readKeptWords(account: string | null): string {
+  storage.removeItem(LEGACY_WORDS_KEY);
+  return account === null ? "" : (storage.getItem(wordsKey(account)) ?? "");
 }
 
-/** Keeps the words; an empty field keeps nothing (ReportProblemEmpty.md: "NEVER words are kept"). */
-export function keepWords(words: string): void {
-  try {
-    if (words === "") window.localStorage.removeItem(WORDS_KEY);
-    else window.localStorage.setItem(WORDS_KEY, words);
-  } catch {
-    // Storage refused: nothing is kept, which the page survives.
-  }
+/** Keeps `account`'s words; an empty field keeps nothing (ReportProblemEmpty.md: "NEVER words are kept"). */
+export function keepWords(account: string | null, words: string): void {
+  if (account === null) return;
+  if (words === "") storage.removeItem(wordsKey(account));
+  else storage.setItem(wordsKey(account), words);
+}
+
+/** Drops `account`'s kept words with its other device material (the don't-remember sign-out). */
+export function forgetKeptWords(account: string): void {
+  storage.removeItem(wordsKey(account));
 }
