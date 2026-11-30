@@ -1,18 +1,23 @@
 package com.cogra.feature.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.cogra.domain.release.RunningVersion
+import com.cogra.domain.report.ReportWords
+import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Where a report goes — a placeholder until CoGra is on a server
@@ -20,17 +25,6 @@ import javax.inject.Singleton
  * `REPORT_ADDRESS`), swapped there in one motion with the web's.
  */
 const val REPORT_ADDRESS = "reports@cogra.local"
-
-/**
- * THE KEPT WORDS (ReportProblem.md:29, :31). The page's ViewModel is scoped
- * to its back-stack entry and cleared on pop, so the words live here, once
- * for the app's life: Back keeps them, and so does the handoff to mail, until
- * the reader clears them in the field.
- */
-@Singleton
-class ReportWords @Inject constructor() {
-    internal val words = MutableStateFlow("")
-}
 
 /** The report's read-back: the words, and the facts that travel with them. */
 data class ReportProblemUiState(
@@ -46,9 +40,16 @@ data class ReportMail(val to: String, val body: String)
 /** The facts' names, in the page's own words, for the mail body. */
 data class ReportFactNames(val version: String, val runningOn: String, val time: String)
 
+/**
+ * The report's holder. The field reads and keeps the words of the account
+ * signed in now ([ReportWords]); the account is followed live, so a session
+ * that ends or changes underneath the page empties the field and never hands
+ * one account's words to another.
+ */
 @HiltViewModel
 class ReportProblemViewModel @Inject constructor(
     private val kept: ReportWords,
+    tokens: TokenStore,
     running: RunningVersion,
 ) : ViewModel() {
 
@@ -58,13 +59,25 @@ class ReportProblemViewModel @Inject constructor(
     /** The reader's own zone; a test pins it. */
     internal var zone: ZoneId = ZoneId.systemDefault()
 
+    /** The account whose words the field holds; null while none is signed in or known yet. */
+    private var owner: String? = null
+
     private val _state = MutableStateFlow(
-        ReportProblemUiState(words = kept.words.value, version = running.name, time = timeLine(clock(), zone)),
+        ReportProblemUiState(version = running.name, time = timeLine(clock(), zone)),
     )
     val state: StateFlow<ReportProblemUiState> = _state.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            tokens.tokens.map { it?.accountId }.distinctUntilChanged().collect { account ->
+                owner = account
+                _state.update { it.copy(words = account?.let(kept::of).orEmpty()) }
+            }
+        }
+    }
+
     fun onWords(words: String) {
-        kept.words.value = words
+        owner?.let { kept.keep(it, words) }
         _state.update { it.copy(words = words) }
     }
 
