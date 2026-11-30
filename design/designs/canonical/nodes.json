@@ -1641,7 +1641,26 @@
         "commentEdit.facts.sensitive.value": [],
         "commentEdit.fault": [
           "unsent",
-          "refused"
+          "refused",
+          "bug"
+        ],
+        "commentEdit.fault.discard": [
+          "bug"
+        ],
+        "commentEdit.fault.notice": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.body": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.retry": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.title": [
+          "bug"
+        ],
+        "commentEdit.fault.report": [
+          "bug"
         ],
         "commentEdit.fault.retry": [
           "unsent",
@@ -4633,7 +4652,26 @@
         "postEdit.fault": [
           "unsent",
           "refused",
-          "no-word-back"
+          "no-word-back",
+          "bug"
+        ],
+        "postEdit.fault.discard": [
+          "bug"
+        ],
+        "postEdit.fault.notice": [
+          "bug"
+        ],
+        "postEdit.fault.notice.body": [
+          "bug"
+        ],
+        "postEdit.fault.notice.retry": [
+          "bug"
+        ],
+        "postEdit.fault.notice.title": [
+          "bug"
+        ],
+        "postEdit.fault.report": [
+          "bug"
         ],
         "postEdit.fault.retry": [
           "unsent",
@@ -19339,6 +19377,7 @@
         "replySeal.footer": [
           "rest",
           "refused",
+          "bug",
           "tag-refused",
           "signing"
         ],
@@ -19347,6 +19386,24 @@
           "refused",
           "tag-refused",
           "signing"
+        ],
+        "replySeal.footer.discard": [
+          "bug"
+        ],
+        "replySeal.footer.notice": [
+          "bug"
+        ],
+        "replySeal.footer.notice.body": [
+          "bug"
+        ],
+        "replySeal.footer.notice.retry": [
+          "bug"
+        ],
+        "replySeal.footer.notice.title": [
+          "bug"
+        ],
+        "replySeal.footer.report": [
+          "bug"
         ],
         "replySeal.footer.sign": [
           "rest",
