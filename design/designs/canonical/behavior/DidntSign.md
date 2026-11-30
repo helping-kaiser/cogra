@@ -8,6 +8,8 @@ ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kin
 
 ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
 
+ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about, its didntSign.unsigned.retry signing only the rest, and never a part that landed
+
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
 ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here

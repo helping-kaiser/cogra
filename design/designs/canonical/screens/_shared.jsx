@@ -2237,7 +2237,29 @@ const SEAL_SLOW_LINE = "Still signing — the network is slow right now.";
    the acts card at rest and the card whose one staged tag never landed —
    `state` `tag-refused` stages that tag alone, as the reply seal's `refused`
    stages its one citation — each behind its hole (`ComposeSeal`'s VALS). */
+/* A BATCH THAT LANDED IN PART (jakob 2026-11-30, 25: the seal says what
+   landed and offers the rest as its own signing; a PROPOSAL drawn). The
+   post and its tags are out, the two citations are not: each landed row
+   reads `Landed` in its count's slot — the count's own quiet register, the
+   pending marker's — because this signing no longer signs it; the total
+   counts what remains in its existing words, `2 things, signed together`;
+   and the commit signs only the rest, `Sign 2 things`, the way out reading
+   `Close`. `NetworkError`'s `answer` chip, `part-landed`. */
+const LANDED = { count: "Landed", countNoun: undefined };
 function composeSealCard({ cited, tags, state, node }) {
+  if (state === "partLanded") {
+    return (
+      <ActsCard
+        node={node}
+        rows={[
+          { label: "Post", value: "Salt maps of the coast road", ...LANDED },
+          { ...sealTagsRow(tags), ...LANDED },
+          citedRow(cited),
+        ]}
+        total={`${cited} things, signed together`}
+      />
+    );
+  }
   return (
     <ActsCard
       node={node}
@@ -2261,7 +2283,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow" || state === "noWordBack";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2319,6 +2341,8 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Close</Button>
           </div>
+        ) : state === "partLanded" ? (
+          <SealFooter signLabel={`Sign ${cited} things`} busyLabel="Signing and publishing…" closing />
         ) : state === "writeRule" ? (
           <>
             <NoticePanel title={WRITE_RULE_TITLE} helpLabel={WRITE_RULE_HELP} onHelp={() => {}}>

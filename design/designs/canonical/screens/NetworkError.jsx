@@ -54,9 +54,18 @@
    it signs — the way out reads `Close`, the X is named so, and the fact rows
    do not open. `Retry` first asks the server what became of the attempt,
    then finishes as taken or signs the same act again; `Close` leaves, and the
-   act stands as a row on `DidntSign` in the same words. */
-export const PROPS = { answer: { editor: "enum", options: ["unsent", "no-word-back"], default: "unsent" } };
-export const VALS = `unsentShown: this.props.answer === "no-word-back" ? "none" : "contents", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none"`;
+   act stands as a row on `DidntSign` in the same words.
+
+   A BATCH THAT LANDED IN PART (jakob 2026-11-30, 25; a PROPOSAL drawn) is
+   the `answer` chip's `part-landed`: the attempt read back after a fault
+   finds the post and its tags out and the two citations not. The acts card
+   marks each landed row `Landed` in its count's slot, the total counts the
+   rest (`2 things, signed together`), and the commit signs only the rest,
+   `Sign 2 things`; the way out reads `Close`, and after it the rest is one
+   row on `DidntSign`. The seal's promise in its "?", that the parts land
+   together or none does, stays as written: the L1 author has been asked. */
+export const PROPS = { answer: { editor: "enum", options: ["unsent", "no-word-back", "part-landed"], default: "unsent" } };
+export const VALS = `unsentShown: this.props.answer === "unsent" ? "contents" : "none", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none", partLandedShown: this.props.answer === "part-landed" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
@@ -65,6 +74,9 @@ export function Screen() {
       </div>
       <div style={{ display: "{{noWordBackShown}}" }}>
         <ComposeSealBody state="noWordBack" />
+      </div>
+      <div style={{ display: "{{partLandedShown}}" }}>
+        <ComposeSealBody state="partLanded" cited={2} />
       </div>
     </>
   );
