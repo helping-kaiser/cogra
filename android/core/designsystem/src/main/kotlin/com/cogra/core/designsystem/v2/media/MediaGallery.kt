@@ -127,6 +127,8 @@ fun MediaGallery(
             .then(
                 if (onOpen != null && openLabel != null) {
                     Modifier.clearAndSetSemantics {
+                        // The registered id survives the cleared subtree.
+                        if (tag != null) this.testTag = tag
                         contentDescription = openLabel
                         role = Role.Button
                         onClick(label = openLabel) {

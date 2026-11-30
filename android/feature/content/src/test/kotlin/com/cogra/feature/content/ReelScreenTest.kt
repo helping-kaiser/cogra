@@ -4,7 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -257,7 +257,7 @@ class ReelScreenTest {
     fun theBackDiscClosesOntoTheFeed() {
         render(start = "a")
         val back = compose.onNodeWithTag("reel.backDisc", useUnmergedTree = true)
-        back.assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Back to feed")))
+        back.assertContentDescriptionEquals("Back to feed")
 
         back.performSemanticsAction(SemanticsActions.OnClick)
 
@@ -268,6 +268,7 @@ class ReelScreenTest {
     @Test
     fun loadingGoesWithTheFirstFrame() {
         render(start = "a")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
         compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("Loading…")
 
         firstFrame("a")
