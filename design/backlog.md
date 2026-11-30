@@ -7124,7 +7124,7 @@ not. Not the olive register, so not changed in round 70. Two ways that pass, bot
 darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
 words and `Retry` saying the failure as on the olive cards.
 
-### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30**
+### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 70 (jakob 2026-11-30: "NO HUMAN USES LONG DASHES! ESPECIALLY NOT IN A POST TITLE"). The intro's
 titles carry none now, but `Low tide at six tomorrow — anyone walking the flats?` stands as `@tobias`'s
@@ -7134,6 +7134,10 @@ needs a new title without a dash, his to give or to bless; the product's own cop
 Round 71 found one more in a person's voice, a description: `SOL_POST`'s `Rubbings from three weekends
 at low tide — paper against the salt crust, …` (`_shared.jsx`, on every board drawing @sol's post), and
 the edit's field copy of it (`EditComposeBody`'s Description).
+Closed by round 75: every sample text in a person's voice on the canonical boards, the masters and
+their examples is written without one (`Low tide at six tomorrow, anyone walking the flats?`, his
+own; @sol's description `…at low tide. Paper against the salt crust, …`), each a proposal for him to
+bless; the post-MVP tree's go to 334.
 
 ### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
 
@@ -7321,3 +7325,15 @@ scrolled boards do [lean]; (b) leave it, the sidecar carrying the line. A drawin
 Closed by round 74's addendum: (a), `closedFailed` alone draws the feed scrolled 96px (`FeedScrolled`'s
 way), so the line stands whole above the bar; no other value moves. `RemoveConfirm` and
 `CommentRemoveConfirm` draw no after-Close state.
+
+### 334 · Long dashes in a person's voice on the post-MVP boards and the core-loop prototype · *design* · **filed 2026-11-30**
+
+Round 75 swept the canonical boards only; the post-MVP tree shares no fixture with them and was
+reported, not changed. Its person-voice strings still carry `—`: the chat lines (`Low tide's at six
+tomorrow — anyone walking the flats?`, `I'll bring the spare boots — tell me your size.`,
+`Forty-two — thank you!` and about a dozen more), join requests and invitations, the salt-maps
+versions (`SALT_MAPS_CURRENT`, `SALT_MAPS_EARLIER`, `SALT_MAPS_PICTURE`), the comment versions and
+chat previews of `The third headland light is real — …`, @mira's bio versions and `SALT_PRINTS`'s
+description; and one post in `designs/core-loop/data.jsx` (`… Leaving both up — the second one says
+it better …`). The same sweep, the same rule (a comma or a full stop, the product's copy untouched);
+the product's own lines there (`A group chat — invite only.`, the encrypted notices) stay. A lane item, no ruling needed beyond 314's.
