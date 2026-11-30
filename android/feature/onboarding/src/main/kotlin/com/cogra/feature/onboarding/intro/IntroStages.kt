@@ -14,10 +14,11 @@
 // bubble are LIKENESSES built from the masters' roles, radii and anatomy,
 // with nothing pressable on them. Nothing on a stage takes input.
 //
-// MagicNumber is suppressed for this file by name: the numbers ARE the
-// boards' coordinates, copied verbatim so a diff against `screens/*.jsx`
-// reads line for line; a constant per point would hide the drawing.
-@file:Suppress("MagicNumber")
+// MagicNumber is suppressed by name on each declaration that draws: the
+// numbers ARE the boards' coordinates, copied verbatim so a diff against
+// `screens/*.jsx` reads line for line; a constant per point would hide the
+// drawing. (Per declaration, not per file: the corpus linter's Kotlin
+// grammar does not parse a file annotation here.)
 
 package com.cogra.feature.onboarding.intro
 
@@ -94,6 +95,7 @@ private const val SOL = "Sol Ferreira"
 private const val MIRA = "Mira Voss"
 
 /** The drawn stage for [card], at its board's size, scaled to the column. */
+@Suppress("MagicNumber")
 @Composable
 internal fun IntroStage(card: IntroCard, inviter: ActorRef?) {
     val height = when (card) {
@@ -156,6 +158,7 @@ private fun DrawScope.line(ink: Color, from: Offset, to: Offset) =
     drawLine(ink, from, to, strokeWidth = 2.dp.toPx())
 
 /** A cubic edge, `M a C b, c, d` in the board's path. */
+@Suppress("MagicNumber")
 private fun DrawScope.curve(ink: Color, vararg points: Pair<Number, Number>) {
     val p = points.map { at(it.first, it.second) }
     val path = Path().apply {
@@ -177,6 +180,7 @@ private fun DrawScope.head(ink: Color, vararg points: Pair<Number, Number>) {
 }
 
 /** A face on the stage, centred on (x, y) — the real avatar, placed (`IntroFace`). */
+@Suppress("MagicNumber")
 @Composable
 private fun Face(
     x: Int,
@@ -209,6 +213,7 @@ private fun FixturePhoto(@DrawableRes photo: Int, modifier: Modifier) {
  * A node's caption — the word under a face, `label-small` and quiet; a handle
  * longer than the caption's width is cut at its end with "…" (`IntroCaption`).
  */
+@Suppress("MagicNumber")
 @Composable
 private fun Caption(text: String, x: Int, y: Int, width: Int = 88, node: DataNode? = null) {
     Text(
@@ -223,6 +228,7 @@ private fun Caption(text: String, x: Int, y: Int, width: Int = 88, node: DataNod
 }
 
 /** An author line — face, handle, age — as `PostCard` and `CommentCard` carry it. */
+@Suppress("MagicNumber")
 @Composable
 private fun AuthorLine(name: String, handle: String, age: String, @DrawableRes photo: Int? = null) {
     Row(
@@ -260,6 +266,7 @@ private fun Modifier.cardLikeness(): Modifier {
 
 // ── 1 of 5: the feed is your own steps ───────────────────────────────────
 
+@Suppress("MagicNumber")
 @Composable
 private fun BoxScope.StepsStage() {
     Lines { ink ->
@@ -294,8 +301,10 @@ private fun BoxScope.StepsStage() {
 // ── 2 of 5: your opinions have a shape ───────────────────────────────────
 
 /** The edges' anchors, in the fan's order — `STANCE_ANCHORS`' own faces, never spelled here. */
+@Suppress("MagicNumber")
 private val INTRO_EDGES = listOf("😍" to 40, "👀" to 127, "😌" to 215, "😕" to 302)
 
+@Suppress("MagicNumber")
 @Composable
 private fun BoxScope.ShapeStage() {
     // The pad is the pad, at the knob the first edge carries; it takes no
@@ -347,6 +356,7 @@ private fun BoxScope.ShapeStage() {
  * The glyph on its OWN edge's midpoint, masking the line it belongs to — the
  * sentiment is the edge — and spoken by its anchor's own words.
  */
+@Suppress("MagicNumber")
 @Composable
 private fun EdgeFace(emoji: String, x: Int) {
     val anchor = STANCE_ANCHORS.first { it.emoji == emoji }
@@ -365,6 +375,7 @@ private fun EdgeFace(emoji: String, x: Int) {
 
 // ── 3 of 5: everything here is public ────────────────────────────────────
 
+@Suppress("MagicNumber")
 @Composable
 private fun BoxScope.PublicStage() {
     val quoted = stringResource(R.string.intro_public_bubble_3)
@@ -425,6 +436,7 @@ private fun BoxScope.PublicStage() {
  * The comment beneath the chat, as a likeness: `CommentCard`'s face, handle
  * and age, the quoted line above the words.
  */
+@Suppress("MagicNumber")
 @Composable
 private fun CitingComment(quoted: String) {
     Column(Modifier.fillMaxWidth().cardLikeness().padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -448,6 +460,7 @@ private fun CitingComment(quoted: String) {
 }
 
 /** A chat bubble — an illustration, since chats are not built; [theirs] leans left. */
+@Suppress("MagicNumber")
 @Composable
 private fun Bubble(text: String, maxWidth: Int, theirs: Boolean, fill: Color, ink: Color? = null) {
     val shape = if (theirs) {
@@ -472,6 +485,7 @@ private fun Bubble(text: String, maxWidth: Int, theirs: Boolean, fill: Color, in
 
 // ── 4 of 5: nothing is lost ──────────────────────────────────────────────
 
+@Suppress("MagicNumber")
 @Composable
 private fun BoxScope.LayersStage() {
     val small = MaterialTheme.shapes.small
@@ -503,6 +517,7 @@ private fun BoxScope.LayersStage() {
     }
 }
 
+@Suppress("MagicNumber")
 @Composable
 private fun Plate(x: Int, y: Int, width: Int, fill: Color) {
     val shape = MaterialTheme.shapes.medium
@@ -521,6 +536,7 @@ private fun Plate(x: Int, y: Int, width: Int, fill: Color) {
 // ── 5 of 5: someone brings you in ────────────────────────────────────────
 
 /** The graph above the inviter, hand-placed as the board places it. */
+@Suppress("MagicNumber")
 private val MEMBERS: Map<String, Pair<Int, Int>> = mapOf(
     "l1" to (132 to 246),
     "l2" to (206 to 232),
@@ -546,6 +562,7 @@ private val MESH = listOf(
 /** An edge that leaves the card: where it starts, where it dies, and whether a far dot stands there. */
 private data class Loose(val from: String, val toX: Int, val toY: Int, val far: Boolean = false)
 
+@Suppress("MagicNumber")
 private val LOOSE = listOf(
     Loose("u1", -28, 78, far = true),
     Loose("u1", -20, 160),
@@ -565,6 +582,7 @@ private val GATE = listOf("l1", "l2")
 private const val INVITER_X = 171
 private const val INVITER_Y = 324
 
+@Suppress("MagicNumber")
 @Composable
 private fun BoxScope.VouchStage(inviter: ActorRef?) {
     val dot = MaterialTheme.colorScheme.secondaryContainer
@@ -619,6 +637,7 @@ private fun BoxScope.VouchStage(inviter: ActorRef?) {
  * The reader as a dot, not a face — no profile is made yet — with the dashed
  * ring that says it is new, and its caption.
  */
+@Suppress("MagicNumber")
 @Composable
 private fun YouDot() {
     val stage = StageNode
