@@ -45,9 +45,23 @@
    THE FIXTURE is a report written from the bug register, so the two boards
    read as one moment; the platform value is the settings page's own session
    fixture. A TASK PAGE: the back arrow and no bottom bar. The page is
-   `ReportProblemBody`, shared with its empty state. */
+   `ReportProblemBody`, shared with its empty state.
+
+   THE `To` ROW'S COPY CONTROL (jakob 2026-11-30, 28d) stands on both boards;
+   the `copy` chip's `failed` draws a copy that did not go through, the house
+   line for an act on a row (`NetworkError.md`) under the `To` row, the
+   invite link's copy fault's shape. REGISTERED under `reportProblem`
+   (`ReportProblemBody`'s note names the parts). */
+export const NODE = "reportProblem";
+export const PROPS = {
+  copy: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+};
+export const VALS = `copyFailedShown: this.props.copy === "failed" ? "block" : "none"`;
 export function Screen() {
   return (
-    <ReportProblemBody words="I tried to post with a citation and the seal said this shouldn't have happened. Try again said the same thing." />
+    <ReportProblemBody
+      words="I tried to post with a citation and the seal said this shouldn't have happened. Try again said the same thing."
+      copyFailed="{{copyFailedShown}}"
+    />
   );
 }

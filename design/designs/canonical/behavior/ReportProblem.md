@@ -8,6 +8,16 @@ ALWAYS the report carries no category and no severity
 
 ALWAYS the four facts that travel with the words stand read back between the field and Send by email: To, Version, Running on and Time
 
+ALWAYS reportProblem.facts.to ends in reportProblem.facts.to.copy, the copy glyph named Copy the address, whatever the device has for mail
+
+WHEN tap reportProblem.facts.to.copy on the web -> the report address lands on the clipboard AND the snackbar reads Copied
+
+WHEN tap reportProblem.facts.to.copy in the app -> the report address lands on the clipboard AND Android's own clip confirmation answers AND NEVER the snackbar reads Copied
+
+WHEN tap reportProblem.facts.to.copy GIVEN the copy does not go through -> reportProblem.facts.copyFault reads That didn't go through. with Retry at its end, under the To row AND NEVER the snackbar reads Copied AND NEVER the error dialog or a notice is raised
+
+WHEN tap the Retry of reportProblem.facts.copyFault -> the copy is asked again AND the line leaves once the address lands on the clipboard
+
 ALWAYS the report says nothing travels with the words but the four facts and the reader's own address, and never the account, the key or anything posted
 
 ALWAYS the report carries no bottom bar and keeps its back arrow

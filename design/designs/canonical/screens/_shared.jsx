@@ -4120,11 +4120,53 @@ function ChangeHandleBody({ value = "" } = {}) {
    `Send by email` is live whatever the field holds — the carve-out from the
    disabled-until-filled law (readme §4, *Interaction states*; jakob
    2026-10-05): the law gates commits, and a handoff that only prefills
-   another app's draft is not one. */
-function ReportProblemBody({ words }) {
+   another app's draft is not one.
+
+   THE `To` ROW CARRIES A COPY CONTROL, ALWAYS (jakob 2026-11-30, 28d: "give
+   the email adress as copy to clipboard option"): the invite link's copy
+   glyph (`PayoutAddress`'s control, drawn here as `ReportCopyGlyph`), named
+   `Copy the address`, the master's own name. It stands whatever the device
+   has for mail, because a browser cannot know. A copy that does not go
+   through says so in the house line under the row it was pressed on
+   (`copyFault`, the `copy` chip's `failed`), as the invite link's copy fault
+   stands on its card.
+
+   REGISTERED under `reportProblem` (seam 505): the band `header`, the field
+   `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
+   `.time` with the copy control `facts.to.copy` and its fault
+   `facts.copyFault`, the line under them `note`, and `Send by email`
+   `commit`. The headline and the lead are the page's words, unnamed. */
+function ReportCopyGlyph({ node }) {
+  return (
+    <button
+      type="button"
+      aria-label="Copy the address"
+      onClick={() => {}}
+      data-node={node}
+      className="cg-state cg-focus cg-hit"
+      style={{
+        width: "32px",
+        height: "32px",
+        display: "grid",
+        placeItems: "center",
+        border: 0,
+        background: "none",
+        borderRadius: "var(--radius-full)",
+        color: "var(--text-secondary)",
+        padding: 0,
+        cursor: "pointer",
+        flex: "none",
+      }}
+    >
+      <Icon name="content_copy" size={18} />
+    </button>
+  );
+}
+
+function ReportProblemBody({ words, copyFailed }) {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" />
+      <PageHeader backHref="#" backLabel="Back" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
         <h1
           style={{
@@ -4151,24 +4193,31 @@ function ReportProblemBody({ words }) {
         </p>
 
         <div style={{ marginTop: 24 }}>
-          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} />
+          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} node="whatHappened" />
         </div>
 
-        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }}>
-          <FactRow label="To" value={REPORT_ADDRESS} />
-          <FactRow label="Version" value={RUNNING_VERSION} />
-          <FactRow label="Running on" value="Firefox on Ubuntu" />
-          <FactRow label="Time" value="01.10.2026, 14:32" last />
+        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
+          <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
+          {copyFailed && (
+            <div style={{ display: copyFailed }} data-node-chip="copy" data-node-key="failed">
+              <div data-node="copyFault">
+                <SigningPending row message="That didn't go through." onRetry={() => {}} />
+              </div>
+            </div>
+          )}
+          <FactRow label="Version" value={RUNNING_VERSION} node="version" />
+          <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
+          <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
         </div>
 
         <div style={{ marginTop: 12 }}>
-          <QuietNote>
+          <QuietNote node="note">
             That's all that goes with your words — no account, no key, nothing you've posted.
           </QuietNote>
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-          <Button style={{ width: "100%" }}>Send by email</Button>
+          <Button style={{ width: "100%" }} node="commit">Send by email</Button>
         </div>
       </div>
     </>

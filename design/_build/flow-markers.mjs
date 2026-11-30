@@ -2182,14 +2182,19 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
+    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control and, on
+    // the `copy` chip's `failed`, its Retry — the next free numbers.
+    { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
+    { n: 5, find: ">Retry</button>", tag: "button" },
   ],
   // The same page before a word (jakob 2026-10-01): the same three controls,
   // the commit live from an empty field (jakob 2026-10-05, D6) — so the same
-  // numbers.
+  // numbers, and the `To` row's copy control the same fourth.
   ReportProblemEmpty: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
+    { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
   ],
   // The hidden-accounts sheet over the settings page (the private-viewer-state
   // round). scanExempt like its two siblings, so only the sheet is numbered —

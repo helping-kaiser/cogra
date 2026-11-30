@@ -2254,7 +2254,12 @@ and before `Privacy` and `Terms`, each one string for app and web:
   2026-10-05): the press only prefills a draft in the reader's own mail,
   which is no commit for the disabled-until-filled law to gate. `Time`
   reads the moment of the press. Leaving with Back keeps the words, and so
-  does the handoff, until the reader clears them.
+  does the handoff, until the reader clears them. The `To` row always ends
+  in the copy glyph, named `Copy the address` (the copy control's own
+  name; jakob 2026-11-30, 28d), so the address reaches whatever mail the
+  reader uses: a copy answers `Copied` in the browser and with Android's
+  own clip confirmation in the app, and one that does not go through reads
+  `That didn't go through.` with `Retry` under the row.
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
