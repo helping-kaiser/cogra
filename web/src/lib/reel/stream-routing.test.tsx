@@ -82,7 +82,10 @@ describe("a media tap's route", () => {
     expect(link.querySelector("video, img")).not.toBeNull();
   });
 
-  it("a surface that draws no stream case opens the post for a portrait clip too (TagPage)", () => {
+  // Every list the stream narrows hands the card its door — the feed, Saved,
+  // History, a profile's posts and a tag page (Reel.md:3; TagPage.md:71); a
+  // card handed none keeps its one door to the post.
+  it("a card handed no stream door opens the post for a portrait clip too", () => {
     renderWithProviders(
       <PostCard
         post={reelPost("p1", "9:16")}

@@ -21,6 +21,7 @@ import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.ViewHistoryRepository
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.repo.AccountRepository
+import com.cogra.domain.repo.BorrowedStanceRepository
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.repo.ProfileRepository
@@ -46,6 +47,7 @@ import com.cogra.domain.score.TraceRepository
 import com.cogra.domain.search.ExploreDeviceStore
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.settings.SettingsRepository
+import com.cogra.domain.intro.IntroRepository
 import com.cogra.domain.signing.CarriedLandingGate
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.DevicePreferences
@@ -59,6 +61,7 @@ import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
 import com.cogra.network.repo.AccountRepositoryImpl
+import com.cogra.network.repo.BorrowedStanceRepositoryImpl
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.cogra.network.repo.DeviceLockRepositoryImpl
 import com.cogra.network.repo.MediaRepositoryImpl
@@ -67,6 +70,7 @@ import com.cogra.network.repo.ProfileRepositoryImpl
 import com.cogra.network.repo.OnboardingRepositoryImpl
 import com.cogra.network.repo.SessionRepositoryImpl
 import com.cogra.network.repo.SettingsRepositoryImpl
+import com.cogra.network.repo.IntroRepositoryImpl
 import com.cogra.network.repo.StanceRepositoryImpl
 import com.cogra.network.repo.ReferenceRepositoryImpl
 import com.cogra.network.repo.CitedByRepositoryImpl
@@ -215,6 +219,9 @@ abstract class NetworkBindsModule {
     abstract fun stanceRepository(impl: StanceRepositoryImpl): StanceRepository
 
     @Binds
+    abstract fun borrowedStanceRepository(impl: BorrowedStanceRepositoryImpl): BorrowedStanceRepository
+
+    @Binds
     abstract fun topicRepository(impl: TopicRepositoryImpl): TopicRepository
 
     @Binds
@@ -237,6 +244,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun settingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    abstract fun introRepository(impl: IntroRepositoryImpl): IntroRepository
 
     @Binds
     abstract fun devicePreferences(impl: DevicePreferencesImpl): DevicePreferences

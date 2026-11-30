@@ -148,7 +148,28 @@ function postTarget(id: string, title: string) {
 
 type ReferenceFixture = ReturnType<typeof referenceClaim>;
 
+/**
+ * A COMMENT CARRIES ITS CITATIONS AS A COUNT; the rows are the edit's own read
+ * (`CommentReferences`), answered from the fixture the count was taken from.
+ */
+const commentCitations = new Map<string, ReferenceFixture[]>();
+
+function commentReferencesRead() {
+  return gqlLink.query("CommentReferences", ({ variables }) =>
+    HttpResponse.json({
+      data: {
+        comment: {
+          __typename: "Comment",
+          id: variables.id,
+          references: commentCitations.get(String(variables.id)) ?? [],
+        },
+      },
+    }),
+  );
+}
+
 function commentNode(comment: FixtureComment): Record<string, unknown> {
+  commentCitations.set(comment.id, comment.references ?? []);
   return {
     __typename: "Comment",
     id: comment.id,
@@ -172,7 +193,7 @@ function commentNode(comment: FixtureComment): Record<string, unknown> {
     genesisRecordId: `rec-${comment.id}`,
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: comment.topics ?? [],
-    references: comment.references ?? [],
+    referenceCount: (comment.references ?? []).length,
     // Q49: a comment carries its branch as a COUNT, never as a page — on the
     // thread read and on the expand read alike. `withReplies` is gone with the
     // prefetch; every node answers the same way.
@@ -227,6 +248,7 @@ function detail(
       license: { __typename: "License", attribution: 0, provenance: 0 },
       topics: postTopics,
       references: postReferences,
+      referenceCount: postReferences.length,
       // Not kept: the menu's first row reads Save.
       viewerBookmarkedAt: null,
       // The detail read selects the author's own mark beside the card's
@@ -266,6 +288,7 @@ function threadFrom(build: () => PostPayload) {
   return [
     gqlLink.query("PostDetail", () => HttpResponse.json({ data: build() })),
     gqlLink.query("PostComments", () => HttpResponse.json({ data: commentsOf(build()) })),
+    commentReferencesRead(),
   ];
 }
 
@@ -282,6 +305,7 @@ function thread(...args: Parameters<typeof detail>) {
   return [
     gqlLink.query("PostDetail", () => HttpResponse.json({ data })),
     gqlLink.query("PostComments", () => HttpResponse.json({ data: commentsOf(data) })),
+    commentReferencesRead(),
   ];
 }
 
@@ -2055,7 +2079,7 @@ describe("PostView", () => {
   it("serves not-found for an unknown id", async () => {
     server.use(...threadFrom(() => ({ post: null })));
     renderWithProviders(<PostView postId="gone" />, { writeSigner: fakeWriteSigner() });
-    expect(await screen.findByTestId("post-not-found")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.notFound"))).toBeInTheDocument();
   });
 
   // ReplyEntry.md:23, :31; GuestGate.md:3 — the foot stands for a guest too, and
@@ -2156,7 +2180,7 @@ describe("PostView", () => {
   it("backs to the feed from every branch", async () => {
     server.use(...threadFrom(() => ({ post: null })));
     renderWithProviders(<PostView postId="gone" />, { writeSigner: fakeWriteSigner() });
-    expect(await screen.findByTestId("post-not-found")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.notFound"))).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute("href", "/feed");
   });
 
@@ -3765,7 +3789,8 @@ describe("PostView — references", () => {
     await openComments();
 
     await editFromMenu("c1");
-    fireEvent.click(screen.getByTestId("commentEdit.references.stagedReference.remove"));
+    // The edit opens once its citations are read by id (`CommentReferences`).
+    fireEvent.click(await screen.findByTestId("commentEdit.references.stagedReference.remove"));
     // The foot counts the withdrawal's counter-records, served by the claim,
     // and nothing is staged while the reader reads it.
     expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent(
@@ -3795,7 +3820,7 @@ describe("PostView — references", () => {
     renderWithProviders(<PostView postId="p1" />, { store: storeFor("u1") });
     await openComments();
     await editFromMenu("c1");
-    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent(
+    expect(await screen.findByTestId("commentEdit.acts.line")).toHaveTextContent(
       "Nothing to sign yet",
     );
     expect(screen.getByTestId("commentEdit.references.stagedReference")).toHaveTextContent("@ada");
@@ -4469,8 +4494,36 @@ describe("PostView — opened from the feed", () => {
 
     expect(screen.getByTestId(byNode("postDetail.card.title"))).toBeInTheDocument();
     read.release();
-    expect(await screen.findByTestId("post-not-found")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.notFound"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("postDetail.card"))).not.toBeInTheDocument();
+  });
+
+  // CommentNotFound.md:3 — AND NEVER a thread opens: over a cached card, the
+  // thread waits for the comment's answer, and the answer no is the screen.
+  it("a_cached_card_never_raises_the_thread_of_a_comment_that_resolves_to_nothing", async () => {
+    const data = detail("u1", []);
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      ...thread("u1", []),
+      gqlLink.query("CommentParent", async () => {
+        await answered;
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+    );
+    renderWithProviders(<PostView postId="p1" landOn="gone" />, {
+      writeSigner: fakeWriteSigner(),
+      cache: feedCache(feedNode(data, 0)),
+    });
+    expect(screen.getByTestId(byNode("postDetail.card.title"))).toBeInTheDocument();
+    expect((screen.getByTestId("postDetail.threadSheet") as HTMLDialogElement).open).toBe(false);
+    answer();
+    expect(await screen.findByTestId(byNode("postDetail.commentNotFound.title"))).toHaveTextContent(
+      "This comment doesn't exist.",
+    );
+    expect(screen.queryByTestId("postDetail.threadSheet")).not.toBeInTheDocument();
   });
 
   // THE DETAIL CLIP MOUNTS WITH THE PAINT — which is what lets the handover
@@ -4838,5 +4891,139 @@ describe("PostView — opened from the feed", () => {
     expect(screen.queryByTestId("post-detail-clip")).toBeNull();
     expect(element?.isConnected ?? false).toBe(false);
     expect(line()).not.toBeInTheDocument();
+  });
+});
+
+// A LINK THAT NAMES NOTHING — PostNotFound.md and CommentNotFound.md, line by
+// line: the calm answer no under a bare header, distinct from a removed post or
+// comment (which resolve and stand as their mark) and from a fault (which keeps
+// its retry).
+describe("PostView — a link that names nothing", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    forgetReveals();
+  });
+
+  const commentAnswers = (comment: Record<string, unknown> | null) =>
+    gqlLink.query("CommentParent", () => HttpResponse.json({ data: { comment } }));
+  const aComment = (id: string) => ({
+    __typename: "Comment",
+    id,
+    target: { __typename: "Post", id: "p1" },
+  });
+
+  /** PostNotFound.md:3, :5, :7 — the words, a bare header, nothing that retries or acts. */
+  function expectBareHeader() {
+    expect(screen.getByTestId(byNode("postDetail.header.back"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("postDetail.header.title"))).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("postDetail.header.menu"))).not.toBeInTheDocument();
+    expect(screen.queryByTestId("post-retry")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("postDetail.card"))).not.toBeInTheDocument();
+  }
+
+  it("a_post_link_that_resolves_to_nothing_reads_this_post_doesnt_exist_under_a_bare_header", async () => {
+    server.use(...threadFrom(() => ({ post: null })));
+    renderWithProviders(<PostView postId="gone" />, { writeSigner: fakeWriteSigner() });
+    const title = await screen.findByTestId(byNode("postDetail.notFound.title"));
+    expect(title).toHaveTextContent(/^This post doesn't exist\.$/);
+    // ALWAYS the screen is the answer no, never the failure voice.
+    expect(title.className).not.toMatch(/text-error/);
+    expectBareHeader();
+  });
+
+  it("opened_cold_its_back_arrow_reads_back_to_feed_and_leads_to_the_feed", async () => {
+    server.use(...threadFrom(() => ({ post: null })));
+    renderWithProviders(<PostView postId="gone" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.notFound"));
+    const back = screen.getByTestId(byNode("postDetail.header.back"));
+    expect(back).toHaveAttribute("aria-label", "Back to feed");
+    expect(back).toHaveAttribute("href", "/feed");
+  });
+
+  it("opened_over_notifications_its_back_arrow_names_notifications", async () => {
+    server.use(...threadFrom(() => ({ post: null })));
+    renderWithProviders(<PostView postId="gone" from="notifications" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.notFound"));
+    const back = screen.getByTestId(byNode("postDetail.header.back"));
+    expect(back).toHaveAttribute("aria-label", "Back to Notifications");
+    expect(back).toHaveAttribute("href", "/notifications");
+  });
+
+  // PostNotFound.md:9 — a removed post never reaches this screen.
+  it("a_removed_post_stands_as_its_mark_never_as_not_found", async () => {
+    server.use(
+      ...thread("u1", [], undefined, false, [], [], {
+        removal: { at: new Date(Date.now() - 20_000).toISOString(), by: "AUTHOR" },
+      }),
+    );
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId(byNode("postDetail.card.removalMark"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("postDetail.notFound"))).not.toBeInTheDocument();
+  });
+
+  // PostNotFound.md:5 — the answer no is never the fault, and the fault keeps its retry.
+  it("a_failed_read_keeps_its_fault_and_retry_never_not_found", async () => {
+    server.use(gqlLink.query("PostDetail", () => HttpResponse.error()));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("post-transport-error")).toBeInTheDocument();
+    expect(screen.getByTestId("post-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("postDetail.notFound"))).not.toBeInTheDocument();
+  });
+
+  it("a_comment_link_that_resolves_to_nothing_is_the_whole_screen_and_never_a_thread", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]), commentAnswers(null));
+    renderWithProviders(<PostView postId="p1" landOn="gone" from="notifications" />, {
+      writeSigner: fakeWriteSigner(),
+    });
+    const title = await screen.findByTestId(byNode("postDetail.commentNotFound.title"));
+    expect(title).toHaveTextContent(/^This comment doesn't exist\.$/);
+    expect(title.className).not.toMatch(/text-error/);
+    expectBareHeader();
+    expect(screen.queryByTestId("postDetail.threadSheet")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("post-comment-c1")).not.toBeInTheDocument();
+    // CommentNotFound.md:15 — opened over the app's state, the arrow names it.
+    expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveAttribute("aria-label", "Back to Notifications");
+  });
+
+  // A comment link whose post resolves to nothing as well still answers for the comment it named.
+  it("a_comment_link_whose_post_is_gone_too_reads_this_comment_doesnt_exist", async () => {
+    server.use(...threadFrom(() => ({ post: null })), commentAnswers(null));
+    renderWithProviders(<PostView postId="gone" landOn="gone-too" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId(byNode("postDetail.commentNotFound.title"))).toHaveTextContent(
+      "This comment doesn't exist.",
+    );
+    expect(screen.queryByTestId(byNode("postDetail.notFound"))).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveAttribute("href", "/feed");
+  });
+
+  // CommentNotFound.md:9 — a removed comment keeps its place in its thread under its mark.
+  it("a_removed_comment_opens_its_thread_under_its_mark_never_as_not_found", async () => {
+    server.use(
+      ...thread("u1", [
+        { id: "c1", body: "gone", removal: { at: new Date(Date.now() - 20_000).toISOString(), by: "AUTHOR" } },
+      ]),
+      commentAnswers(aComment("c1")),
+    );
+    renderWithProviders(<PostView postId="p1" landOn="c1" />, { writeSigner: fakeWriteSigner() });
+    expect(
+      await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1")),
+    ).toBeInTheDocument();
+    expect((screen.getByTestId("postDetail.threadSheet") as HTMLDialogElement).open).toBe(true);
+    expect(screen.queryByTestId(byNode("postDetail.commentNotFound"))).not.toBeInTheDocument();
+  });
+
+  // CommentNotFound.md:5 — a failed read of the comment is not the answer no:
+  // the thread opens as a comment link's always did.
+  it("a_failed_comment_read_opens_the_thread_never_not_found", async () => {
+    server.use(
+      ...thread("u1", [{ id: "c1", body: "First!" }]),
+      gqlLink.query("CommentParent", () => HttpResponse.error()),
+    );
+    renderWithProviders(<PostView postId="p1" landOn="c1" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("post-comment-c1")).toBeInTheDocument();
+    expect((screen.getByTestId("postDetail.threadSheet") as HTMLDialogElement).open).toBe(true);
+    expect(screen.queryByTestId(byNode("postDetail.commentNotFound"))).not.toBeInTheDocument();
   });
 });

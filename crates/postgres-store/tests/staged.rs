@@ -499,16 +499,13 @@ async fn the_reap_keeps_custody_of_an_approved_write_and_deletes_the_rest(pool: 
         .expect("counts");
     assert_eq!(rows, 1, "only the custodied row stays");
     type Bytes = Option<Vec<u8>>;
-    let (pubkey, dependency_nonce, host_seal, commitment): (Bytes, Bytes, Bytes, Bytes) =
-        sqlx::query_as(
-            "SELECT author_pubkey, dependency_nonce, host_seal, content_commitment
-         FROM staged_writes WHERE id = $1",
-        )
-        .bind(kept)
-        .fetch_one(&pool)
-        .await
-        .expect("reads");
-    assert_eq!((pubkey, dependency_nonce, host_seal), (None, None, None));
+    let (host_seal, commitment): (Bytes, Bytes) =
+        sqlx::query_as("SELECT host_seal, content_commitment FROM staged_writes WHERE id = $1")
+            .bind(kept)
+            .fetch_one(&pool)
+            .await
+            .expect("reads");
+    assert_eq!(host_seal, None);
     assert_eq!(commitment, Some(vec![6; 32]), "the witness stays");
     assert!(matches!(
         staged::load(&pool, kept).await,
@@ -574,6 +571,391 @@ async fn a_record_landing_after_the_reap_promotes_from_custody(pool: PgPool) {
         }
         other => panic!("expected the custodied write, got {other:?}"),
     }
+}
+
+/// What a kept row holds of its handshake, read straight off the table:
+/// the dependency opening (dependency nonce, dependency salt, dependency
+/// commitment), the rest of the pre-commitment leg (author key,
+/// pre-signature), the host seal, and whether the GC kept it.
+type KeptParts = (
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    bool,
+);
+
+async fn kept_parts(pool: &PgPool, id: Uuid) -> KeptParts {
+    sqlx::query_as(
+        "SELECT dependency_nonce, deps_salt, deps_commitment, author_pubkey, pre_signature,
+                host_seal, kept_at IS NOT NULL
+         FROM staged_writes WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .expect("the row stays")
+}
+
+/// The opening the [`seal`] helper stores: dependency nonce, dependency
+/// salt, dependency commitment, author key and pre-signature, as kept.
+fn kept_opening() -> KeptParts {
+    (
+        Some(vec![9; 32]),
+        Some(vec![5; 32]),
+        Some(vec![7; 32]),
+        Some(vec![1; 32]),
+        Some(vec![3; 64]),
+        None,
+        true,
+    )
+}
+
+/// The ingested epoch-1 record of `act:alice:<seq>:opinion`, promoted.
+async fn land_late(pool: &PgPool, seq: u64) -> Vec<staged::PromotedWrite> {
+    mirror::ingest_epoch(
+        pool,
+        &EpochPackage {
+            epoch: 1,
+            asserted_at: chrono::Utc::now(),
+            records: vec![published("alice", seq, Family::Opinion, 1, 1)],
+            closure: Default::default(),
+        },
+    )
+    .await
+    .expect("ingest");
+    staged::promote_landed(pool, 1).await.expect("promotes")
+}
+
+/// A custodied row keeps the dependency opening an ordering fraud proof
+/// reads — the dependency nonce with the dependency salt and commitment —
+/// and the pre-commitment leg it belongs to, as a landed row and a
+/// redaction-reaped row keep them. Only the host seal leaves with the
+/// content pair.
+///
+/// The row the GC keeps holds the act's dependency opening whole.
+/// ´claim:staged:a-kept-row-keeps-the-dependency-opening´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_custodied_row_keeps_the_dependency_opening(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, true).await;
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    staged::reap_expired(&pool, 16, 8).await.expect("gc");
+
+    assert_eq!(kept_parts(&pool, id).await, kept_opening());
+    let deps: Vec<String> = sqlx::query_scalar("SELECT deps FROM staged_writes WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .expect("reads");
+    assert_eq!(deps, vec!["act:bob:0:registration".to_string()]);
+    assert!(
+        sqlx::query("UPDATE staged_writes SET deps_salt = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a kept row holds its dependency opening whole"
+    );
+}
+
+/// The crash window of the approval relay: the send was recorded, and no
+/// answer was — no `approved_at`, the write still awaiting approval. The
+/// reap keeps custody as for an accepted approval, and a record landing
+/// afterwards promotes whole.
+///
+/// An approval sent with no answer recorded keeps custody at the reap, and its late landing promotes whole.
+/// ´claim:staged:a-sent-approval-keeps-custody´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_sent_with_no_answer_keeps_custody(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    let (state, approved): (String, bool) =
+        sqlx::query_as("SELECT state, approved_at IS NOT NULL FROM staged_writes WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .expect("reads");
+    assert_eq!((state.as_str(), approved), ("awaiting_approval", false));
+
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 1);
+    assert_eq!(kept_parts(&pool, id).await, kept_opening());
+    let carriage = postgres_store::content::act_payload(&pool, "act:alice:0:opinion")
+        .await
+        .expect("reads")
+        .expect("the pair is in carriage");
+    assert_eq!(carriage.payload.as_deref(), Some(&b"staged payload"[..]));
+
+    let promoted = land_late(&pool, 0).await;
+    assert_eq!(promoted.len(), 1);
+    assert!(matches!(
+        staged::load_promotable(&pool, id).await.expect("loads"),
+        staged::Promotable::Custodied(_)
+    ));
+}
+
+/// A definite refusal takes the send's mark back: nothing is left the
+/// host could order, so the reap deletes the write. A second send still
+/// open keeps its own mark through the first one's refusal.
+///
+/// A refused approval send leaves no mark, and the reap deletes the write.
+/// ´claim:staged:a-refused-approval-is-deleted-at-the-reap´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_approval_send_is_deleted_at_the_reap(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let refused_p = proposal("alice", 0);
+    let refused = stage(&pool, actor_id, &refused_p, 0).await;
+    seal(&pool, refused, &refused_p, 21, false).await;
+    staged::mark_approval_sent(&pool, refused)
+        .await
+        .expect("marks");
+    staged::approval_refused(&pool, refused)
+        .await
+        .expect("settles");
+    let twice_p = proposal("alice", 1);
+    let twice = stage(&pool, actor_id, &twice_p, 0).await;
+    seal(&pool, twice, &twice_p, 22, false).await;
+    staged::mark_approval_sent(&pool, twice)
+        .await
+        .expect("marks");
+    staged::mark_approval_sent(&pool, twice)
+        .await
+        .expect("marks");
+    staged::approval_refused(&pool, twice)
+        .await
+        .expect("settles");
+
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 2);
+    let left: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM staged_writes")
+        .fetch_all(&pool)
+        .await
+        .expect("reads");
+    assert_eq!(left, vec![twice], "only the send still open is kept");
+    assert!(
+        postgres_store::content::act_payload(&pool, "act:alice:0:opinion")
+            .await
+            .expect("reads")
+            .is_none()
+    );
+}
+
+/// Whether an approval has left for the host is read from the send marks,
+/// not from the state column: a write in `awaiting_approval` with a send
+/// open has left, one whose only send the host refused has not, and one
+/// whose acceptance is recorded has. A write that does not exist has sent
+/// nothing.
+///
+/// A write whose approval was sent reads as left until a definite refusal takes the send back.
+/// ´claim:staged:an-open-send-reads-as-an-approval-that-left´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    assert!(!staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    assert_eq!(
+        staged::load(&pool, id).await.expect("loads").state,
+        StagedState::AwaitingApproval,
+        "the column alone still reads awaiting_approval"
+    );
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::approval_refused(&pool, id).await.expect("settles");
+    assert!(!staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    staged::record_relaying(&pool, id).await.expect("relays");
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+    assert!(
+        !staged::approval_left(&pool, Uuid::new_v4())
+            .await
+            .expect("reads")
+    );
+}
+
+/// The host's acceptance and the `relaying` state are one transaction: a
+/// transition that fails takes the acceptance with it, so the write keeps
+/// its open send and still reads as an approval that left — never as an
+/// accepted approval with no send open on a write awaiting approval. A
+/// transition that misses because the GC expired the write still records
+/// the acceptance, which is the host's fact.
+///
+/// An accepted approval is recorded together with the relaying state, or not at all, unless the write has expired.
+/// ´claim:staged:an-accepted-approval-commits-with-its-state´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse_relaying() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'injected: the transition fails'; END $$;
+         CREATE TRIGGER refuse_relaying BEFORE UPDATE ON staged_writes
+             FOR EACH ROW WHEN (NEW.state = 'relaying' AND OLD.state = 'awaiting_approval')
+             EXECUTE FUNCTION refuse_relaying();",
+    )
+    .execute(&pool)
+    .await
+    .expect("injects");
+
+    assert!(matches!(
+        staged::record_relaying(&pool, id).await,
+        Err(StagedError::Storage(_))
+    ));
+    assert_eq!(
+        approval_marks(&pool, id).await,
+        ("awaiting_approval".to_string(), false, 1),
+        "the acceptance rolled back with the transition"
+    );
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+
+    sqlx::raw_sql("DROP TRIGGER refuse_relaying ON staged_writes")
+        .execute(&pool)
+        .await
+        .expect("lifts");
+    staged::record_relaying(&pool, id).await.expect("relays");
+    assert_eq!(
+        approval_marks(&pool, id).await,
+        ("relaying".to_string(), true, 0)
+    );
+
+    let late_p = proposal("alice", 1);
+    let late = stage(&pool, actor_id, &late_p, 0).await;
+    seal(&pool, late, &late_p, 22, false).await;
+    staged::mark_approval_sent(&pool, late)
+        .await
+        .expect("marks");
+    staged::expire_one(&pool, late, 8).await.expect("expires");
+    assert!(matches!(
+        staged::record_relaying(&pool, late).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert_eq!(
+        approval_marks(&pool, late).await,
+        ("expired".to_string(), true, 0),
+        "the acceptance stands on the expired write"
+    );
+}
+
+/// The state, whether the acceptance is recorded, and the open sends.
+async fn approval_marks(pool: &PgPool, id: Uuid) -> (String, bool, i32) {
+    sqlx::query_as(
+        "SELECT state, approved_at IS NOT NULL, approval_sends_open
+         FROM staged_writes WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .expect("reads")
+}
+
+/// No approval was sent for a write sealed but never approved, nor for an
+/// admission approval held and never relayed: the host cannot order
+/// either, so the reap deletes both with no carriage row. The hold alone
+/// marks nothing.
+///
+/// A write whose approval was never sent is deleted at the reap.
+/// ´claim:staged:a-write-never-sent-is-deleted-at-the-reap´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_write_whose_approval_was_never_sent_is_deleted_at_the_reap(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let sealed_p = proposal("alice", 0);
+    let sealed = stage(&pool, actor_id, &sealed_p, 0).await;
+    seal(&pool, sealed, &sealed_p, 21, false).await;
+    let held_p = proposal("alice", 1);
+    let held = stage(&pool, actor_id, &held_p, 0).await;
+    seal(&pool, held, &held_p, 22, false).await;
+    staged::hold_approval(&pool, held, &[0x5A; 64])
+        .await
+        .expect("holds");
+    let sends: Vec<i32> = sqlx::query_scalar("SELECT approval_sends_open FROM staged_writes")
+        .fetch_all(&pool)
+        .await
+        .expect("reads");
+    assert_eq!(sends, vec![0, 0], "a hold sends nothing");
+
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 2);
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM staged_writes")
+        .fetch_one(&pool)
+        .await
+        .expect("counts");
+    assert_eq!(rows, 0);
+    for act in ["act:alice:0:opinion", "act:alice:1:opinion"] {
+        assert!(
+            postgres_store::content::act_payload(&pool, act)
+                .await
+                .expect("reads")
+                .is_none(),
+            "{act} keeps no carriage"
+        );
+    }
+}
+
+/// An approved write a redaction reaped before the GC keeps its row at the
+/// reap, as a custodied one does: the act's structure with the dependency
+/// opening, no host seal, out of every handshake reader's reach. A record
+/// landing later promotes it reduced. An unapproved redacted write is
+/// deleted.
+///
+/// An approved write a redaction reaped keeps its row at the GC, and its late landing promotes reduced.
+/// ´claim:staged:an-approved-redacted-write-keeps-its-row´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approved_write_a_redaction_reaped_keeps_its_row_at_the_reap(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let approved_p = proposal("alice", 0);
+    let approved = stage(&pool, actor_id, &approved_p, 0).await;
+    seal(&pool, approved, &approved_p, 21, true).await;
+    let unapproved_p = proposal("alice", 1);
+    let unapproved = stage(&pool, actor_id, &unapproved_p, 0).await;
+    seal(&pool, unapproved, &unapproved_p, 22, false).await;
+    let mut conn = pool.acquire().await.expect("conn");
+    for act in ["act:alice:0:opinion", "act:alice:1:opinion"] {
+        staged::reap_payload(&mut conn, act).await.expect("reaps");
+    }
+    drop(conn);
+
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 2);
+    let left: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM staged_writes")
+        .fetch_all(&pool)
+        .await
+        .expect("reads");
+    assert_eq!(left, vec![approved], "the unapproved write is deleted");
+    assert_eq!(kept_parts(&pool, approved).await, kept_opening());
+    assert!(matches!(
+        staged::load(&pool, approved).await,
+        Err(StagedError::NotFound(_))
+    ));
+    assert_eq!(
+        staged::reap_expired(&pool, 32, 8).await.expect("gc"),
+        0,
+        "a kept row is reaped once"
+    );
+
+    let promoted = land_late(&pool, 0).await;
+    assert_eq!(promoted.len(), 1);
+    assert_eq!(promoted[0].id, approved);
+    assert!(matches!(
+        staged::load_promotable(&pool, approved)
+            .await
+            .expect("loads"),
+        staged::Promotable::Reaped(_)
+    ));
 }
 
 /// Expiring one write reaches only that write, and expiring an
@@ -642,37 +1024,50 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
     );
 }
 
-/// A staged write answers as live for its own actor and only at its own
-/// target; once expired it is a tombstone and answers no longer.
+/// A staged write answers only once its author signed it — pre-signed, or
+/// carried to sign with the vouch-in batch — for its own actor at its own
+/// target; a prepare nobody signed is no act in flight, and once expired a
+/// signed one is a tombstone and answers no longer.
 ///
-/// A staged write answers as live only for its own actor at its own target, and never once expired.
-/// ´claim:staged:a-live-write-answers-only-for-its-author-at-its-target´
+/// A staged write answers only once signed or carried, only for its own actor at its own target, and never once expired.
+/// ´claim:staged:a-signed-write-answers-only-for-its-author-at-its-target´
 #[sqlx::test(migrations = "../../migrations")]
-async fn has_live_targeting_sees_only_live_writes_at_the_target(pool: PgPool) {
+async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool) {
     let actor_id = actor(&pool, "alice", "alice").await;
     let other_id = actor(&pool, "carol", "carol").await;
+    let signed = |who: Uuid, target: &'static str| {
+        let pool = pool.clone();
+        async move {
+            staged::has_signed_targeting(&pool, who, Family::Opinion, target)
+                .await
+                .expect("query")
+        }
+    };
     let id = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
+    assert!(
+        !signed(actor_id, "prof:bob").await,
+        "a prepare nobody signed is not in flight"
+    );
 
-    let hit = staged::has_live_targeting(&pool, actor_id, Family::Opinion, "prof:bob")
+    staged::record_pre_signed(&pool, id, &pre_parts())
         .await
-        .expect("query");
-    assert!(hit);
-    assert!(
-        !staged::has_live_targeting(&pool, actor_id, Family::Opinion, "prof:carol")
-            .await
-            .expect("query")
-    );
-    assert!(
-        !staged::has_live_targeting(&pool, other_id, Family::Opinion, "prof:bob")
-            .await
-            .expect("query")
-    );
+        .expect("pre-sign");
+    assert!(signed(actor_id, "prof:bob").await);
+    assert!(!signed(actor_id, "prof:carol").await);
+    assert!(!signed(other_id, "prof:bob").await);
 
     staged::expire_one(&pool, id, 0).await.expect("expires");
+    assert!(!signed(actor_id, "prof:bob").await);
+
+    let carried = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
+    sqlx::query("UPDATE staged_writes SET carried = true WHERE id = $1")
+        .bind(carried)
+        .execute(&pool)
+        .await
+        .expect("carry");
     assert!(
-        !staged::has_live_targeting(&pool, actor_id, Family::Opinion, "prof:bob")
-            .await
-            .expect("query")
+        signed(actor_id, "prof:bob").await,
+        "a carried act signs with the vouch-in batch, so it is in flight"
     );
 }
 
@@ -751,6 +1146,125 @@ async fn superseding_expires_only_unsigned_chained_writes(pool: PgPool) {
     );
     assert_eq!(state(signed).await, StagedState::Sealing);
     assert!(pending(pool.clone(), actor_id).await);
+}
+
+/// Waits until `n` backends of this test's database wait on a lock, read
+/// from PostgreSQL's own view, and fails when they never do.
+async fn wait_for_lock_waiters(pool: &PgPool, n: i64) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("reads pg_stat_activity");
+        if waiting >= n {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no backend ever waited; the race ran serially"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+/// The guard on the staging transaction answers as the two pool-side
+/// steps do in sequence: an unsigned predecessor is superseded and the
+/// way is free, a signed one is in flight.
+///
+/// The staging-transaction guard supersedes an unsigned predecessor and reports a signed one in flight, exactly as the pool-side steps answer in sequence.
+/// ´claim:staged:the-staging-guard-answers-as-the-pool-steps´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_staging_guard_answers_as_the_pool_steps_do(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let guard = |pool: PgPool| async move {
+        let mut tx = pool.begin().await.expect("tx");
+        staged::allocate_seq(&mut tx, "alice").await.expect("seq");
+        let in_flight =
+            staged::chained_edit_in_flight(&mut tx, actor_id, Family::Opinion, "prof:bob", 7)
+                .await
+                .expect("guard");
+        tx.commit().await.expect("commit");
+        in_flight
+    };
+
+    let abandoned = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
+    assert!(
+        !guard(pool.clone()).await,
+        "an unsigned staging holds nothing"
+    );
+    assert_eq!(
+        staged::load(&pool, abandoned).await.expect("loads").state,
+        StagedState::Expired
+    );
+
+    let signed = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
+    staged::record_pre_signed(&pool, signed, &pre_parts())
+        .await
+        .expect("pre-sign");
+    assert!(guard(pool.clone()).await, "a signed staging is in flight");
+    assert_eq!(
+        staged::load(&pool, signed).await.expect("loads").state,
+        StagedState::Sealing
+    );
+}
+
+/// Two staging transactions of one author run their guards one after the
+/// other: the second waits at the counter row until the first commits its
+/// staged write, then sees it and supersedes it. Without that wait both
+/// guards pass before either write lands and two writes stand on one
+/// chain head.
+///
+/// A second staging transaction's guard waits for the first to commit and then sees its write, so two writes never both stand on one chain head.
+/// ´claim:staged:concurrent-staging-guards-serialize´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_second_staging_guard_waits_for_the_first_write(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let mut first = pool.begin().await.expect("tx");
+    let seq = staged::allocate_seq(&mut first, "alice")
+        .await
+        .expect("seq");
+    assert!(
+        !staged::chained_edit_in_flight(&mut first, actor_id, Family::Opinion, "prof:bob", 7)
+            .await
+            .expect("guard")
+    );
+    let first_id = Uuid::new_v4();
+    staged::insert(
+        &mut first,
+        first_id,
+        actor_id,
+        &proposal("alice", seq as u64),
+        0,
+        None,
+    )
+    .await
+    .expect("insert");
+
+    let second = async {
+        let mut tx = pool.begin().await.expect("tx");
+        staged::allocate_seq(&mut tx, "alice").await.expect("seq");
+        let in_flight =
+            staged::chained_edit_in_flight(&mut tx, actor_id, Family::Opinion, "prof:bob", 7)
+                .await
+                .expect("guard");
+        tx.commit().await.expect("commit");
+        in_flight
+    };
+    let commit_first = async {
+        wait_for_lock_waiters(&pool, 1).await;
+        first.commit().await.expect("commit");
+    };
+    let (in_flight, ()) = tokio::join!(second, commit_first);
+    assert!(!in_flight, "the unsigned first write is superseded");
+    assert_eq!(
+        staged::load(&pool, first_id).await.expect("loads").state,
+        StagedState::Expired,
+        "the second guard saw the first write once it committed"
+    );
 }
 
 /// A content nonce is its author's once (layer1-interface.md §8.2,

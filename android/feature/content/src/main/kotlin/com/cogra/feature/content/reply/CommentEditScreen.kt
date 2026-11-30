@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
-import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograSheetHost
 import com.cogra.core.designsystem.v2.atom.CograTextField
@@ -41,11 +40,10 @@ import com.cogra.core.designsystem.v2.atom.Hairline
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
-import com.cogra.core.designsystem.v2.atom.NoticeLine
-import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
+import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSheet
 import com.cogra.core.designsystem.v2.compose.HelpTopic
@@ -67,7 +65,6 @@ import com.cogra.feature.content.ReferenceEntry
 import com.cogra.feature.content.ReferencePickerHandlers
 import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TopicEntry
-import com.cogra.feature.content.edit.ActsFooter
 import com.cogra.feature.content.edit.ActsSheet
 import com.cogra.feature.content.edit.ClipField
 import com.cogra.feature.content.edit.CoverField
@@ -90,8 +87,8 @@ import com.cogra.feature.content.edit.label
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.edit.signLabel
 import com.cogra.feature.content.edit.withdrawn
-import com.cogra.feature.content.wizard.SEAL_BUG_FACT
-import com.cogra.feature.content.wizard.SEAL_BUG_TITLE
+import com.cogra.feature.content.wizard.SealBugNotice
+import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.SensitiveSheet
 import com.cogra.feature.content.wizard.WizardBody
@@ -120,6 +117,8 @@ fun CommentEditRoute(
     onSaved: () -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
+    onReportProblem: () -> Unit = {},
     viewModel: CommentEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -153,6 +152,7 @@ fun CommentEditRoute(
                 coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
         )
+        .copy(onReport = onReportProblem)
     CommentEditScreen(state = state, actions = actions, modifier = modifier)
 }
 
@@ -252,11 +252,7 @@ data class CommentEditActions(
     val onDiscardAsked: () -> Unit = {},
     /** `Not now` under the write rule's notice. */
     val onNotNow: () -> Unit = {},
-    /**
-     * `Report a problem` under the bug notice. The report page Settings opens
-     * is not built on android — the word stands where the board draws it, as
-     * it does on the post seal (`SealStep`).
-     */
+    /** `Report a problem` under the bug notice: the report page Settings opens too. */
     val onReport: () -> Unit = {},
     val onTagInputChange: (String) -> Unit = {},
     val onAddTag: () -> Unit = {},
@@ -691,32 +687,13 @@ private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswe
  */
 @Composable
 private fun BugNotice(actions: CommentEditActions) {
-    NoticePanel(title = SEAL_BUG_TITLE, testTag = "comment_edit_bug") {
-        NoticeLine(SEAL_BUG_FACT)
-        CograButton(
-            text = "Try again",
-            onClick = actions.onSign,
-            kind = ButtonKind.Inverse,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "comment_edit_try_again",
-        )
-    }
-    Column(Modifier.fillMaxWidth()) {
-        CograButton(
-            text = "Report a problem",
-            onClick = actions.onReport,
-            kind = ButtonKind.Text,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "comment_edit_report",
-        )
-        CograButton(
-            text = "Discard the edit",
-            onClick = actions.onDiscardAsked,
-            kind = ButtonKind.Text,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "comment_edit_discard",
-        )
-    }
+    SealBugNotice(
+        onTryAgain = actions.onSign,
+        onReport = actions.onReport,
+        discardLabel = "Discard the edit",
+        onDiscard = actions.onDiscardAsked,
+        tags = SealBugTags("comment_edit_bug", "comment_edit_try_again", "comment_edit_report", "comment_edit_discard"),
+    )
 }
 
 /**

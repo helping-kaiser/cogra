@@ -22,8 +22,8 @@
 // THE FIGURES, EACH LABELLED, NEVER MERGED (ProfileHeader.jsx; readme §7):
 // `Posts`, then `Opinions on them` and `Opinions by them` (`… you` on one's
 // own). They count BUNDLES, never records — open-questions.md Q35, ruled by
-// jakob 2026-11-10: the posts published (genesis Publish records, never
-// an edit), the people holding an opinion on the person, and the people
+// jakob 2026-11-10: the posts published (a removed and a still-settling
+// one included, never an edit), the people holding an opinion on the person, and the people
 // they hold one on (`ProfileFigures`). While they fit the column
 // beside the avatar they stand under the name; where they do not, they move
 // under the avatar-and-name block — a container query on the header's own
@@ -51,12 +51,12 @@
 // badge answers to 48px through `cg-hit` without moving a pixel.
 
 import Link from "next/link";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import type { ReactNode } from "react";
 
 import type { OpinionDirection } from "@/lib/profile/opinions-route";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
-import { useMeasureEffect } from "@/lib/ui/measure-effect";
+import { useNameFit } from "@/lib/ui/name-fit";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import { WRITTEN } from "./written";
@@ -68,17 +68,17 @@ export const ACCOUNT_REMOVAL_DETAIL =
 
 /*
  * THE FIGURES MOVE UNDER WHEN THEY DO NOT FIT (ProfileHeader.jsx
- * `PROFILE_TOP_CSS`): below 96px of avatar and gap plus 15.5rem of another's
- * labels (14.5rem of one's own), the figures take the second row's full
+ * `PROFILE_TOP_CSS`): below 96px of avatar and gap plus 16.375rem of another's
+ * labels (15.5rem of one's own), the figures take the second row's full
  * width, the name centres on the avatar and the figures keep the header's
  * own 12px gap. Spelled whole for each case so the class scanner sees them.
  */
-const UNDER_OTHER = "@max-[calc(96px+15.5rem)]:[grid-template-areas:'avatar_name''figures_figures']";
-const UNDER_OWN = "@max-[calc(96px+14.5rem)]:[grid-template-areas:'avatar_name''figures_figures']";
-const UNDER_OTHER_NAME = "@max-[calc(96px+15.5rem)]:self-center";
-const UNDER_OWN_NAME = "@max-[calc(96px+14.5rem)]:self-center";
-const UNDER_OTHER_FIGURES = "@max-[calc(96px+15.5rem)]:mt-3";
-const UNDER_OWN_FIGURES = "@max-[calc(96px+14.5rem)]:mt-3";
+const UNDER_OTHER = "@max-[calc(96px+16.375rem)]:[grid-template-areas:'avatar_name''figures_figures']";
+const UNDER_OWN = "@max-[calc(96px+15.5rem)]:[grid-template-areas:'avatar_name''figures_figures']";
+const UNDER_OTHER_NAME = "@max-[calc(96px+16.375rem)]:self-center";
+const UNDER_OWN_NAME = "@max-[calc(96px+15.5rem)]:self-center";
+const UNDER_OTHER_FIGURES = "@max-[calc(96px+16.375rem)]:mt-3";
+const UNDER_OWN_FIGURES = "@max-[calc(96px+15.5rem)]:mt-3";
 
 /** Figures are grouped the way every figure in the product groups them (copy-voice: `5,000`). */
 const FIGURE_FORMAT = new Intl.NumberFormat("en-US");
@@ -141,90 +141,6 @@ type Figures = {
   readonly opinionsBy: number | null;
 };
 
-/** The name's size and leading, in whole pixels. */
-export type NameFit = { readonly size: number; readonly lineHeight: number };
-
-/** The title-large role's own size and leading, where every name starts. */
-const ROLE_SIZE = 22;
-const ROLE_LEADING = 28;
-
-/**
- * THE NAME'S TWO-LINE RULE (ProfileHeader.jsx `nameFitSize`; Profile.md:87):
- * the largest whole-pixel size from 22 down, in steps of 1, at which the name
- * takes at most two lines, its leading round(size × 28 / 22) px, half up.
- * `lines` counts the name's lines at a size and leading. No smallest size is
- * ruled: two lines are the hard cap.
- */
-export function nameFitSize(lines: (size: number, lineHeight: number) => number): NameFit {
-  for (let size = ROLE_SIZE; size > 1; size -= 1) {
-    const lineHeight = Math.round((size * ROLE_LEADING) / ROLE_SIZE);
-    if (lines(size, lineHeight) <= 2) return { size, lineHeight };
-  }
-  return { size: 1, lineHeight: 1 };
-}
-
-/**
- * The fitted size of the name heading, as `[nameRef, fit]`: hand `nameRef`
- * to the heading, which always renders; `fit` is null while the name holds
- * two lines at the role's own size, else the size the rule gives it.
- *
- * THE BROWSER COUNTS THE LINES. The heading is a block whose height is its
- * lines times its leading, so each candidate size is set on it and its height
- * read (MDN, `Element.getBoundingClientRect`), all before the paint
- * (`useMeasureEffect`; react.dev, *useLayoutEffect*: "measure layout before
- * the browser repaints the screen"), and the inline size it had is put back
- * for React to render the result. The fit follows the line's width (MDN,
- * `ResizeObserver`) and the web font's arrival (MDN, `FontFaceSet.ready`).
- */
-function useNameFit(name: string): [nameRef: RefObject<HTMLHeadingElement | null>, fit: NameFit | null] {
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  const [fit, setFit] = useState<NameFit | null>(null);
-
-  useMeasureEffect(() => {
-    const element = nameRef.current;
-    if (element === null) return;
-    const measure = () => {
-      const { fontSize, lineHeight } = element.style;
-      const next = nameFitSize((size, leading) => {
-        element.style.fontSize = `${size}px`;
-        element.style.lineHeight = `${leading}px`;
-        return Math.round(element.getBoundingClientRect().height / leading);
-      });
-      element.style.fontSize = fontSize;
-      element.style.lineHeight = lineHeight;
-      setFit((previous) => {
-        if (next.size === ROLE_SIZE) return null;
-        return previous?.size === next.size && previous.lineHeight === next.lineHeight ? previous : next;
-      });
-    };
-    measure();
-
-    // Only a change of the line's WIDTH refits: the fit's own height change
-    // is the observer's echo, never a reason to measure again.
-    let width = element.getBoundingClientRect().width;
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => {
-            const now = element.getBoundingClientRect().width;
-            if (now === width) return;
-            width = now;
-            measure();
-          });
-    observer?.observe(element);
-    let live = true;
-    void document.fonts?.ready.then(() => {
-      if (live) measure();
-    });
-    return () => {
-      live = false;
-      observer?.disconnect();
-    };
-  }, [name]);
-
-  return [nameRef, fit];
-}
-
 /**
  * Where the website link goes. The stored value is what its owner typed —
  * `solferreira.art` reads as a page RELATIVE to this one in an href — so a
@@ -284,7 +200,7 @@ export function ProfileHeader({
     : displayName?.trim()
       ? displayName
       : handle;
-  const [nameRef, nameFit] = useNameFit(name);
+  const [nameRef, nameFit] = useNameFit<HTMLHeadingElement>(name);
   return (
     <header
       {...testAttributes(node, "profile-identity")}

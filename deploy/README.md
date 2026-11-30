@@ -35,7 +35,7 @@ git clone https://github.com/helping-kaiser/cogra && cd cogra && git checkout <c
 deploy/scripts/install.sh                # units, scripts, templates into place
 $EDITOR /etc/cogra/*.env                 # fill in the domain and origins
 /usr/local/lib/cogra/secret.sh cogra-postgres-password --random 24   # …and every secret in deployment.md "Configuration"
-podman pull docker.io/library/postgres:18-alpine docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z docker.io/library/caddy:2.11.7-alpine
+podman pull docker.io/library/postgres:19-alpine docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z docker.io/library/caddy:2.11.7-alpine
 for i in api web ranker; do podman tag localhost/cogra-$i:<c> localhost/cogra-$i:deployed; done
 /usr/lib/systemd/system-generators/podman-system-generator --dryrun >/dev/null && echo units ok
 restic init                              # with backup.env's repository and password file

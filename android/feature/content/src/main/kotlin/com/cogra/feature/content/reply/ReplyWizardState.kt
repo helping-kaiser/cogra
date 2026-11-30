@@ -197,6 +197,12 @@ data class ReplyWizardState(
     val keyAbsent: Boolean = false,
     /** A refusal that named no field of its own, in the server's words. */
     val refusal: String? = null,
+    /**
+     * `This shouldn't have happened` stands in Sign comment's place: a staged
+     * act refused whose target landed, which the picking should have blocked
+     * (ReplySeal.md:25, SealFaultBug.md) — no row marked, no server words.
+     */
+    val bugNotice: Boolean = false,
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,
     val outcome: ReplyOutcome? = null,

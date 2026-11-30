@@ -223,6 +223,26 @@ class WriteSignerTest {
         assertThat(identity.handshakes).isEmpty()
     }
 
+    // An approval answered APPROVAL_OUTCOME_UNKNOWN may be held by the host: the
+    // material is kept, and the write it then reads as (APPROVAL_UNCONFIRMED)
+    // is settled by sending the same approval again, never by a fresh one.
+    @Test
+    fun anUnknownApprovalOutcomeKeepsMaterialAndResumeSendsTheSameApprovalAgain() = runTest {
+        val repo = FakeWriteRepository(actor).apply {
+            refuseApprove = listOf(UserError(ErrorCode.APPROVAL_OUTCOME_UNKNOWN, "no answer recorded"))
+        }
+        val signer = WriteSigner(repo, identity)
+        val first = signer.sign(listOf(prepared("w1")), ordered).single() as WriteResult.Refused
+        assertThat(first.errors.single().code).isEqualTo(ErrorCode.APPROVAL_OUTCOME_UNKNOWN)
+        assertThat(identity.handshakes.keys).containsExactly("w1")
+
+        repo.refuseApprove = null
+        repo.staged["w1"] = repo.staged.getValue("w1").copy(state = WriteState.APPROVAL_UNCONFIRMED)
+        assertThat(signer.resume()).containsExactly(WriteResult.Done("w1", WriteState.RELAYING))
+        assertThat(repo.submitted).hasSize(1)
+        assertThat(identity.handshakes).isEmpty()
+    }
+
     // Every caller asks this of a pass; an empty one signed nothing.
     @Test
     fun aSigningPassThatSignedNothingIsNotAllDone() {
