@@ -82,6 +82,4 @@ WHEN the signing does not go through GIVEN the seal was closed while it signed -
 
 WHEN the signing is refused by the write rule or for any other reason GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
 
-WHEN tap Retry under the profile's head -> the same change is asked to sign again AND the line reads Signing… once 200ms pass without an answer
-
 ALWAYS a change refused because the last one is still in flight never reads as the bug notice: one profile or picture change is in flight at a time
