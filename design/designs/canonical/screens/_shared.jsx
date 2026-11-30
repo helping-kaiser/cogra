@@ -615,10 +615,23 @@ function HistoryDayDivider({ children, node, nodeKey }) {
    AA floor for a label and under 3:1 for the mark — and the page's own inks
    fare no better (`on-surface-variant` 4.0:1 light, `on-surface` 1.8:1
    dark). So the card scopes `--primary`, `--outline`, `--on-surface`,
-   `--on-surface-variant` and `--text-secondary` to `on-tertiary-container`
-   (4.6:1): the mark, an outlined or text button, an inline action and a
-   master drawn inside the card (the ask link's block) all read in the
-   panel's own pair — the reason `inverse` exists, carried to the rest. */
+   `--on-surface-variant`, `--text-secondary` and `--text-failure` to
+   `on-tertiary-container` (4.6:1): the mark, an outlined or text button, an
+   inline action, a master drawn inside the card (the ask link's block) and a
+   fault line all read in the panel's own pair — the reason `inverse` exists,
+   carried to the rest. A fault line on the olive says its failure in words
+   and `Retry`, never in the error colour, which measures 3.4:1 light and
+   1.2:1 dark on this ground. `NOTICE_INKS` is the set, shared with the vouch
+   card. */
+const NOTICE_INKS = {
+  color: "var(--on-tertiary-container)",
+  "--primary": "var(--on-tertiary-container)",
+  "--outline": "var(--on-tertiary-container)",
+  "--on-surface": "var(--on-tertiary-container)",
+  "--on-surface-variant": "var(--on-tertiary-container)",
+  "--text-secondary": "var(--on-tertiary-container)",
+  "--text-failure": "var(--on-tertiary-container)",
+};
 function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
   const notice = tone === "notice";
   const ground = notice ? "var(--tertiary-container)" : "var(--surface-card)";
@@ -630,16 +643,7 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
         boxSizing: "border-box",
         border: "var(--ring-task-width) solid transparent",
         background: `linear-gradient(${ground}, ${ground}) padding-box, var(--ring-task) border-box`,
-        ...(notice
-          ? {
-              color: "var(--on-tertiary-container)",
-              "--primary": "var(--on-tertiary-container)",
-              "--outline": "var(--on-tertiary-container)",
-              "--on-surface": "var(--on-tertiary-container)",
-              "--on-surface-variant": "var(--on-tertiary-container)",
-              "--text-secondary": "var(--on-tertiary-container)",
-            }
-          : {}),
+        ...(notice ? NOTICE_INKS : {}),
       }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
@@ -6326,10 +6330,15 @@ const ApplicationGroup = ({ label, count, node, nodeKey }) => (
    320-12): the inviter's handle, in the title and the body alike, passes
    through `nameInText`, one unit that never stands on two lines, as
    `VouchAsk`'s title does. `handle` draws it
-   (`NamesLong` passes the longest legal one). */
+   (`NamesLong` passes the longest legal one).
+
+   EVERY INK IS THE REGISTER'S, as on `TaskCard`: the card wears
+   `NOTICE_INKS`, so a fault line in its row (a failed `Got it`) and that
+   line's `Retry` read in the card's own ink, never the error colour or
+   `primary`. */
 function VouchBackCard({ body, actions, handle = "mira", node }) {
   return (
-    <Card style={{ flex: "none", background: "var(--tertiary-container)", color: "var(--on-tertiary-container)" }} node={node}>
+    <Card style={{ flex: "none", background: "var(--tertiary-container)", ...NOTICE_INKS }} node={node}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <MonogramAvatar name="Mira Voss" src="inviter.jpg" size="lg" node={node && "avatar"} />
         <h2

@@ -35,8 +35,20 @@
    is the feed, named as `Feed` names it, the band under the CoGra band
    `borrowedViewBand` as on `ApplicantRejected`; the card is `vouchCard`, its
    `Got it` `dismiss`, its line `hint` and its face `stance`, as
-   `VouchBackPad` names the same control. */
+   `VouchBackPad` names the same control.
+
+   A `Got it` THAT DOES NOT GO THROUGH (the `vouchCard` chip's
+   `dismissFailed`) brings the card back into its place, and the house line
+   `That didn't go through.` with `Retry` at its end stands in its row of
+   controls, in `Got it`'s leading seat, the way `ApplicantFeed`'s
+   `attachFault` takes the place of the control that failed; it is named
+   `dismissFault`. The card wears the register's inks (`NOTICE_INKS`), so the
+   line and its `Retry` read in the card's own ink, never the error colour. */
 export const NODE = "feed";
+export const PROPS = {
+  vouchCard: { editor: "enum", options: ["standing", "dismissFailed"], default: "standing" },
+};
+export const VALS = `dismissShown: this.props.vouchCard === "dismissFailed" ? "none" : "contents", dismissFaultShown: this.props.vouchCard === "dismissFailed" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -54,9 +66,16 @@ export function Screen() {
           body="Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
           actions={
             <>
-              <Button variant="text" style={{ color: "var(--on-tertiary-container)" }} node="dismiss">
-                Got it
-              </Button>
+              <div style={{ display: "{{dismissShown}}" }}>
+                <Button variant="text" style={{ color: "var(--on-tertiary-container)" }} node="dismiss">
+                  Got it
+                </Button>
+              </div>
+              <div style={{ display: "{{dismissFaultShown}}" }} data-node-chip="vouchCard" data-node-key="dismissFailed">
+                <div data-node="dismissFault">
+                  <SigningPending row message="That didn't go through." onRetry={() => {}} />
+                </div>
+              </div>
               <span style={{ flex: 1 }} />
               <VouchBackHint node="hint" />
               <StanceControl node="stance" targetLabel="@mira" helpLabel="Your vouch back" help={YOUR_VOUCH_BACK_HELP} lineFaceInk="var(--on-tertiary-container)" />
