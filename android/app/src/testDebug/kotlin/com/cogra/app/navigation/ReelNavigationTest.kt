@@ -9,6 +9,8 @@ package com.cogra.app.navigation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -203,12 +205,18 @@ class ReelNavigationTest {
     fun theScoreOpensThePostAndItsClipTapReturnsToTheHeldClip() {
         onTheFeed()
         tapMediaOf("p1")
-        waitForTag("reel.rail.score")
+        waitForTag("reel.rail.author")
         // The stream moves to the next stream clip — the wide one is not among them.
         compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
         compose.waitUntil(timeoutMillis = 30_000) { shownTitle() == listOf("Title p3") }
 
-        tap("reel.rail.score")
+        // The door is keyed by the face it wears (`reel.rail.score:<state>`).
+        compose.onNode(
+            SemanticsMatcher("the score door") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("reel.rail.score:") == true
+            },
+            useUnmergedTree = true,
+        ).performSemanticsAction(SemanticsActions.OnClick)
         waitForRoute<PostDetail>()
         val detail = navController.currentBackStackEntry?.toRoute<PostDetail>()
         assertThat(detail?.postId).isEqualTo("p3")

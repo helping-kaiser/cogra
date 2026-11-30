@@ -35,12 +35,12 @@ import com.cogra.core.designsystem.dataNode
  * `inverseSurface`/`inverseOnSurface`; jakob's F8 ruling, 2026-09-17).
  *
  * **36dp of ink, 48dp of target** (readme §4, the K13 round): Material's
- * `minimumInteractiveComponentSize` grows what the finger can hit around the
- * disc and leaves the disc as drawn (developer.android.com/develop/ui/compose/accessibility,
- * "touch targets should be at least 48 x 48 dp") — the master's `cg-hit`.
+ * `minimumInteractiveComponentSize` grows the box the finger hits to 48 and
+ * centres the disc in it (developer.android.com/develop/ui/compose/accessibility,
+ * "touch targets should be at least 48 x 48 dp").
  *
- * Placing it is the caller's: the master's `corner` is an 8dp inset from the
- * frame's corner, which the caller states with its own alignment and padding.
+ * Placing it is the caller's: the master's `corner` puts the INK 8dp in from
+ * the frame's corner, so a caller pads the 48dp box by [MEDIA_DISC_CORNER].
  */
 @Composable
 fun MediaDisc(
@@ -90,5 +90,8 @@ fun SoundDisc(modifier: Modifier = Modifier, node: DataNode? = null) {
 val MEDIA_DISC = 36.dp
 private val MEDIA_DISC_GLYPH = 20.dp
 
-/** The disc's inset from the frame's corner (`MediaAttachment.jsx:163-164`). */
-val MEDIA_DISC_INSET = 8.dp
+/**
+ * Where the disc's 48dp box stands from the frame's corner: the ink's 8dp
+ * (`MediaAttachment.jsx:163-164`) less the 6dp the target reaches past it.
+ */
+val MEDIA_DISC_CORNER = 2.dp

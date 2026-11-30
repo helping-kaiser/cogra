@@ -4,6 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -99,7 +101,7 @@ class ReelScreenTest {
     fun theLastClipHoldsAndSaysItIsTheLast() {
         render(start = "c")
         firstFrame("c")
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("That's the last clip here.")
+        notice().assertTextEquals("That's the last clip here.")
 
         swipe(up = true)
 
@@ -112,7 +114,7 @@ class ReelScreenTest {
         render(start = "a")
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
 
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+        notice().assertDoesNotExist()
     }
 
     /** :57 GIVEN — while the feed has more, the last held clip is no end, and it asks for more (:61). */
@@ -121,7 +123,7 @@ class ReelScreenTest {
         render(start = "c", hasMore = true)
 
         assertThat(calls.wantMore).isAtLeast(1)
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+        notice().assertDoesNotExist()
     }
 
     @Test
@@ -229,7 +231,7 @@ class ReelScreenTest {
         render(start = "b", standing = Standing.Settling)
         compose.onNodeWithTag("reel.rail.score.settling", useUnmergedTree = true).assertExists()
 
-        tap("reel.rail.score")
+        tap("reel.rail.score:settling")
 
         assertThat(calls.posts).containsExactly("b")
     }
@@ -269,11 +271,11 @@ class ReelScreenTest {
     fun loadingGoesWithTheFirstFrame() {
         render(start = "a")
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("Loading…")
+        notice().assertTextEquals("Loading…")
 
         firstFrame("a")
 
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+        notice().assertDoesNotExist()
     }
 
     /** Seam 513 G5 — no frame yet: black, then `Loading…` on the plate once 200 ms pass. */
@@ -282,11 +284,11 @@ class ReelScreenTest {
         compose.mainClock.autoAdvance = false
         render(start = "a")
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertDoesNotExist()
+        notice().assertDoesNotExist()
 
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS)
 
-        compose.onNodeWithTag(NOTICE, useUnmergedTree = true).assertTextEquals("Loading…")
+        notice().assertTextEquals("Loading…")
     }
 
     /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
@@ -344,6 +346,14 @@ class ReelScreenTest {
         }
         compose.waitForIdle()
     }
+
+    /** The caption's head line, whichever value keys it (`reel.caption.notice:<value>`). */
+    private fun notice() = compose.onNode(
+        SemanticsMatcher("the stream's notice") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("$NOTICE:") == true
+        },
+        useUnmergedTree = true,
+    )
 
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)

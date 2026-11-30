@@ -489,7 +489,6 @@ fun SeekLine(
         modifier = modifier
             .fillMaxWidth()
             .height(BAR_TARGET)
-            .dataNode(node)
             .semantics {
                 contentDescription = seekLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..1f)
@@ -511,11 +510,13 @@ fun SeekLine(
             },
         contentAlignment = Alignment.BottomStart,
     ) {
+        // The registered `seekLine` names the line as drawn, its 3dp of ink
+        // (`VideoControls.jsx:139`); the target above it is its reach.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(TRACK)
-                .testTag(SEEK_LINE_INK_TAG),
+                .then(if (node != null) Modifier.dataNode(node) else Modifier.testTag(SEEK_LINE_INK_TAG)),
         ) {
             Box(
                 modifier = Modifier

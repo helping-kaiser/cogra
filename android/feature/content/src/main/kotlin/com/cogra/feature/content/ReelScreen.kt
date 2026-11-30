@@ -57,7 +57,7 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
-import com.cogra.core.designsystem.v2.media.MEDIA_DISC_INSET
+import com.cogra.core.designsystem.v2.media.MEDIA_DISC_CORNER
 import com.cogra.core.designsystem.v2.media.MediaDisc
 import com.cogra.core.designsystem.v2.media.ReelCaption
 import com.cogra.core.designsystem.v2.media.ReelPlate
@@ -214,7 +214,7 @@ fun ReelScreen(
             glyph = Icons.AutoMirrored.Filled.ArrowBack,
             onClick = doors.onBack,
             node = REEL / "backDisc",
-            modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_INSET),
+            modifier = Modifier.align(Alignment.TopStart).padding(MEDIA_DISC_CORNER),
         )
     }
 }
@@ -296,7 +296,7 @@ private fun StreamPage(
             }
         }
         if (onStage && !veiled) {
-            val corner = Modifier.align(Alignment.TopEnd).padding(MEDIA_DISC_INSET)
+            val corner = Modifier.align(Alignment.TopEnd).padding(MEDIA_DISC_CORNER)
             if (showsPlay) {
                 MediaDisc(
                     label = stringResource(R.string.content_reel_play),
@@ -410,7 +410,8 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
             pending = if (settling) stringResource(DesignR.string.pending_settling) else null,
             onOpen = { doors.onOpenPost(post.id) },
             overMedia = true,
-            node = rail / "score",
+            // ONE DOOR, KEYED BY THE FACE IT WEARS (`Reel.jsx:70-71`).
+            node = (rail / "score").keyed(standing.face()),
         )
     }
 }
@@ -433,7 +434,13 @@ private fun BoxScope.StreamCaption(post: PostView, veiled: Boolean, onReveal: ()
                             StreamLine.Loading -> R.string.content_reel_loading
                         },
                     ),
-                    node = caption / "notice",
+                    // Keyed by its value (`Reel.jsx:72-73`): `end` as drawn; `loading` is G5's.
+                    node = (caption / "notice").keyed(
+                        when (line) {
+                            StreamLine.End -> "end"
+                            StreamLine.Loading -> "loading"
+                        },
+                    ),
                 )
             }
         },
@@ -446,6 +453,13 @@ private fun BoxScope.StreamCaption(post: PostView, veiled: Boolean, onReveal: ()
             SensitiveVeil(veiled = veiled, onReveal = onReveal, testTag = (caption / "show").tag, content = content)
         },
     )
+}
+
+/** The board's `state` value whose face the score door wears (`Reel.jsx:144-152`). */
+private fun Standing.face(): String = when (this) {
+    is Standing.Figure -> "playing"
+    Standing.Dash -> "moved"
+    Standing.Settling -> "settling"
 }
 
 /** The post's whole body is marked sensitive (one state, D12). */

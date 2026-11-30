@@ -4,11 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 
 /**
@@ -89,7 +91,8 @@ fun ReelCaption(
                 color = MediaOverlay.StreamInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.dataNode(node?.div("handle")),
+                // A line of the caption's column, its width the column's (`:72`).
+                modifier = Modifier.fillMaxWidth().dataNode(node?.div("handle")),
             )
         }
         if (!title.isNullOrBlank()) {
@@ -99,7 +102,7 @@ fun ReelCaption(
                 color = MediaOverlay.StreamInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.dataNode(node?.div("title")),
+                modifier = Modifier.fillMaxWidth().dataNode(node?.div("title")),
             )
         }
         if (!description.isNullOrBlank()) {
@@ -111,7 +114,7 @@ fun ReelCaption(
                     maxLines = if (unfolded) Int.MAX_VALUE else DESCRIPTION_CLAMP_LINES,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layout -> if (!unfolded) clamped = layout.hasVisualOverflow },
-                    modifier = Modifier.dataNode(node?.div("description")),
+                    modifier = Modifier.fillMaxWidth().dataNode(node?.div("description")),
                 )
             }
             if (clamped && !unfolded) {
@@ -120,10 +123,15 @@ fun ReelCaption(
                     style = MaterialTheme.typography.labelMedium.onStream(),
                     color = MediaOverlay.StreamInk,
                     modifier = Modifier
-                        // `More` answers to 48dp around its ink (`:26-28`).
-                        .minimumInteractiveComponentSize()
-                        .clickable(role = Role.Button) { unfolded = true }
-                        .dataNode(node?.div("more")),
+                        // Named on the drawn box, ahead of its reach.
+                        .dataNode(node?.div("more"))
+                        // `More` answers to 48dp around its ink without growing
+                        // the caption (`:26-28`, the house `cg-hit`).
+                        .hitTarget(
+                            interactive = Modifier.clickable(role = Role.Button) { unfolded = true },
+                            drawnHeight = MORE_HEIGHT,
+                        )
+                        .padding(vertical = MORE_PAD),
                 )
             }
         }
@@ -140,7 +148,7 @@ fun ReelCaption(
 @Composable
 fun ReelRail(modifier: Modifier = Modifier, node: DataNode? = null, items: @Composable () -> Unit) {
     Column(
-        modifier = modifier.dataNode(node),
+        modifier = modifier.width(RAIL_WIDTH).dataNode(node),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(RAIL_GAP),
     ) {
@@ -181,6 +189,13 @@ private const val DESCRIPTION_CLAMP_LINES = 2
 
 /** `gap: 4` (`ReelCaption.jsx:63`). */
 private val CAPTION_GAP = 4.dp
+
+/** `More`'s `padding: "2px 0"` around its 16dp line: 20dp of ink (`ReelCaption.jsx:121`). */
+private val MORE_PAD = 2.dp
+private val MORE_HEIGHT = 20.dp
+
+/** The rail's column: each item is 56 wide (`ReelRail.jsx:129`). */
+private val RAIL_WIDTH = 56.dp
 
 /** `gap: 16` (`ReelRail.jsx:179`). */
 private val RAIL_GAP = 16.dp
