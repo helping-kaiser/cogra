@@ -3,6 +3,7 @@ package com.cogra.core.designsystem.v2.media
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,10 +49,11 @@ fun ReelPlate(text: String, modifier: Modifier = Modifier, node: DataNode? = nul
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         modifier = modifier
+            // Named on the whole pill, its padding included.
+            .dataNode(node)
             .clip(CircleShape)
             .background(MediaOverlay.StreamPlate)
-            .padding(horizontal = PLATE_X, vertical = PLATE_Y)
-            .dataNode(node),
+            .padding(horizontal = PLATE_X, vertical = PLATE_Y),
     )
 }
 
@@ -118,21 +120,22 @@ fun ReelCaption(
                 )
             }
             if (clamped && !unfolded) {
-                Text(
-                    text = moreLabel,
-                    style = MaterialTheme.typography.labelMedium.onStream(),
-                    color = MediaOverlay.StreamInk,
-                    modifier = Modifier
-                        // Named on the drawn box, ahead of its reach.
-                        .dataNode(node?.div("more"))
-                        // `More` answers to 48dp around its ink without growing
-                        // the caption (`:26-28`, the house `cg-hit`).
-                        .hitTarget(
-                            interactive = Modifier.clickable(role = Role.Button) { unfolded = true },
-                            drawnHeight = MORE_HEIGHT,
-                        )
-                        .padding(vertical = MORE_PAD),
-                )
+                // Named on the drawn box, which its reach does not grow.
+                Box(Modifier.dataNode(node?.div("more"))) {
+                    Text(
+                        text = moreLabel,
+                        style = MaterialTheme.typography.labelMedium.onStream(),
+                        color = MediaOverlay.StreamInk,
+                        modifier = Modifier
+                            // `More` answers to 48dp around its ink without growing
+                            // the caption (`:26-28`, the house `cg-hit`).
+                            .hitTarget(
+                                interactive = Modifier.clickable(role = Role.Button) { unfolded = true },
+                                drawnHeight = MORE_HEIGHT,
+                            )
+                            .padding(vertical = MORE_PAD),
+                    )
+                }
             }
         }
     }
