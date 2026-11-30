@@ -6,13 +6,13 @@ WHEN the pad's signing does not go through GIVEN the server answers INTERNAL, FO
 
 ALWAYS the fault line is in the failure voice and announced as an alert
 
-ALWAYS Cancel and Walk it back keep their places GIVEN the fault stands
+ALWAYS Cancel and Walk it back keep their places GIVEN the signing did not work
 
-ALWAYS nothing is signed GIVEN the fault stands
+ALWAYS nothing is signed GIVEN the signing did not work
 
 ALWAYS the failure is never carried on the snackbar
 
-WHEN drag on the pad field GIVEN the fault stands -> the pick moves AND the landing line follows it AND Retry will sign the pick the pad shows
+WHEN drag on the pad field GIVEN the signing did not work -> the pick moves AND the landing line follows it AND Retry will sign the pick the pad shows
 
 WHEN press Retry -> Retry refuses a second press until the signing answers AND the pad stays open AND NEVER Retry dims
 
@@ -24,11 +24,11 @@ WHEN press Retry GIVEN the write rule refuses -> the notice You can't sign right
 
 WHEN press Retry GIVEN the pick now nets the standing bundle to (0, 0) -> the dialog Walk it all back? opens over the pad, which stays parked beneath it, with the pick line and its cost of 1 thing AND NEVER the pick is refused
 
-WHEN tap Walk it back GIVEN the fault stands -> the dialog Walk it all back? opens as its own act, untouched by the failed one
+WHEN tap Walk it back GIVEN the signing did not work -> the dialog Walk it all back? opens as its own act, untouched by the failed one
 
-WHEN tap Cancel GIVEN the fault stands -> the pad closes AND nothing is signed AND the standing opinion is what it was
+WHEN tap Cancel GIVEN the signing did not work -> the pad closes AND nothing is signed AND the standing opinion is what it was
 
-WHEN press outside the pad, press the system's Back or press Escape GIVEN the fault stands -> the pad closes AND nothing is signed AND the standing opinion is what it was
+WHEN press outside the pad, press the system's Back or press Escape GIVEN the signing did not work -> the pad closes AND nothing is signed AND the standing opinion is what it was
 
 WHEN tap the pad's ? -> the pad's four help lines replace its body in place AND Retry is disabled while they show AND NEVER a dialog opens AND NEVER anything is staged
 
