@@ -253,6 +253,9 @@ private fun Modifier.cardLikeness(): Modifier {
         .clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+        // A CSS border takes its 1px inside the box, which a Compose border
+        // only draws: the padding puts the card's insides where the board's are.
+        .padding(1.dp)
 }
 
 // ── 1 of 5: the feed is your own steps ───────────────────────────────────
@@ -506,7 +509,9 @@ private fun Plate(x: Int, y: Int, width: Int, fill: Color) {
     Box(
         Modifier
             .offset(x.dp, y.dp)
-            .size(width.dp, 40.dp)
+            // The board's plate is content-box: its 1px border stands outside
+            // the drawn width and height, so the plate is 2 wider and taller.
+            .size((width + 2).dp, 42.dp)
             .clip(shape)
             .background(fill)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),

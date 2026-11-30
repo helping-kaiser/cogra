@@ -33,9 +33,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +84,19 @@ fun IntroRoute(onLeave: () -> Unit, viewModel: IntroViewModel = hiltViewModel())
 
 @Composable
 fun IntroScreen(state: IntroUiState, onSkip: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier) {
+    // THE DRAWN 40dp STAYS THE LAYOUT'S (`cg-hit`, readme §10; the pattern
+    // `WaitingCommit` set): Material's buttons reserve their 48dp minimum IN
+    // LAYOUT, which stood Skip 4dp low and the button 4dp high of the board
+    // and pulled the words 8dp up. Unspecified is Material's documented switch
+    // for that reservation; the 48dp target is still kept by Compose's own
+    // pointer input (`ViewConfiguration.minimumTouchTargetSize`).
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        IntroFrame(state, onSkip, onNext, modifier)
+    }
+}
+
+@Composable
+private fun IntroFrame(state: IntroUiState, onSkip: () -> Unit, onNext: () -> Unit, modifier: Modifier) {
     Column(
         modifier
             .fillMaxSize()
@@ -143,7 +159,8 @@ private fun IntroWords(card: IntroCard, inviter: ActorRef?) {
             text = stringResource(title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() }.dataNode(IntroNode / "title"),
+            // The headline is the column's block, as the board's h1 is.
+            modifier = Modifier.fillMaxWidth().semantics { heading() }.dataNode(IntroNode / "title"),
         )
         if (body != null) {
             Text(
@@ -163,10 +180,13 @@ private fun IntroDots(step: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp, bottom = 16.dp)
-            // The tag rides before the clear: a clear wipes what follows it.
+            .padding(horizontal = 24.dp)
+            // The named box is the board's: the column's width and the row's
+            // 20/16 padding with it. The tag rides before the clear, which
+            // wipes what follows it.
             .dataNode(IntroNode / "dots")
-            .clearAndSetSemantics { contentDescription = spoken },
+            .clearAndSetSemantics { contentDescription = spoken }
+            .padding(top = 20.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
