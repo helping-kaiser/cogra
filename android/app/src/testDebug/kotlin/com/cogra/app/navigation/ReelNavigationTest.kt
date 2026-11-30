@@ -113,6 +113,10 @@ class ReelNavigationTest {
             .performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun waitForTag(tag: String) {
         compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -177,7 +181,7 @@ class ReelNavigationTest {
         tapMediaOf("p1")
         waitForTag("reel.rail.author")
 
-        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        tap("reel.rail.author")
         waitForRoute<Profile>()
 
         val route = navController.currentBackStackEntry?.toRoute<Profile>()
@@ -202,7 +206,7 @@ class ReelNavigationTest {
         compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
         compose.waitUntil(timeoutMillis = 30_000) { shownTitle() == listOf("Title p3") }
 
-        compose.onNodeWithTag("reel.rail.score", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        tap("reel.rail.score")
         waitForRoute<PostDetail>()
         val detail = navController.currentBackStackEntry?.toRoute<PostDetail>()
         assertThat(detail?.postId).isEqualTo("p3")

@@ -6,8 +6,7 @@
 // HOW IT READS THE FEED: the Feed root's own ViewModel, reached through the
 // Feed back-stack entry by the shell — Navigation's documented way to share a
 // ViewModel with a destination below on the stack
-// (developer.android.com/guide/navigation/use-graph/programmatic#share_ui-related_data_between_destinations_with_viewmodel;
-// developer.android.com/training/dependency-injection/hilt-jetpack#viewmodel-navigation,
+// (developer.android.com/training/dependency-injection/hilt-jetpack#viewmodel-navigation,
 // `hiltViewModel(backStackEntry)`). So the stream narrows the very list the
 // reader was reading, with its loaded pages, its frozen order and its pager,
 // and no second copy of the feed exists to drift from it.

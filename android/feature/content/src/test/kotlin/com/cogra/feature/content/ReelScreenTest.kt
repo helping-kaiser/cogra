@@ -218,7 +218,7 @@ class ReelScreenTest {
     fun theAuthorOpensTheirProfile() {
         render(start = "a")
 
-        compose.onNodeWithTag("reel.rail.author", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        tap("reel.rail.author")
 
         assertThat(calls.profiles).containsExactly("mira")
     }
@@ -229,7 +229,7 @@ class ReelScreenTest {
         render(start = "b", standing = Standing.Settling)
         compose.onNodeWithTag("reel.rail.score.settling", useUnmergedTree = true).assertExists()
 
-        compose.onNodeWithTag("reel.rail.score", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        tap("reel.rail.score")
 
         assertThat(calls.posts).containsExactly("b")
     }
@@ -342,6 +342,11 @@ class ReelScreenTest {
                 )
             }
         }
+        compose.waitForIdle()
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 
