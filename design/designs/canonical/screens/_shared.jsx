@@ -5205,6 +5205,20 @@ function ScoreColumn({ children }) {
   );
 }
 
+/* THE STEP'S OWN SENTENCE (jakob 2026-11-30, question 12: "two lines in
+   boxes is fine just not more"). Where a step stands alone — the one step's
+   note on `RankHop`, the records' line on `RankRecords` — it keeps the
+   giver's handle, wraps at its spaces with the handle one unit
+   (`nameInText`), and stops at two lines, cut at its end with "…". The step
+   rows on `RankPath` are one line and name no giver. */
+function TraceStepLine({ text }) {
+  return (
+    <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+      <NameInText text={text} />
+    </span>
+  );
+}
+
 /* ── WHO HOLDS AN OPINION ON THIS (backlog item 55) ────────────────────────
    The profile's "opinions on you", mirrored onto content and UNGATED (jakob):
    everyone can check every post and every comment, the way everyone can read a

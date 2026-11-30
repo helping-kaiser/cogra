@@ -3721,8 +3721,8 @@ piece of borrowed vocabulary and it is load-bearing: a step does not
 *have* a value, it conveys the post along itself, and no plainer verb
 says that.
 
-**What a step is, in words**: `Your opinion of @ada` · `@ada published
-it`, with `@ada's own opinion rides the post` under the second. A publish is
+**What a step is, in words**: `Your opinion of @ada` · `Published it`,
+with `@ada's own opinion rides the post` under the second. A publish is
 a step like any other, and what makes it one is the opinion the author
 signed with it — which the composer's seal already told them.
 
@@ -3759,7 +3759,8 @@ waits for (*new 2026-10-12, drafted — its wording jakob's at review*).
 view the paths start at the account the view is borrowed from, so the
 first person would be false. The trace speaks that account by handle, the
 band's grammar: `Every path here starts with an opinion @mira gave.`; a
-step `@mira's opinion of @ada`; the fold `@mira has given @ada two
+step row in the handle-less form, as `Opinion of @ada`, nothing reading
+`Your`; the one step's note `@mira's opinion of @ada`; the fold `@mira has given @ada two
 opinions. They add up to one, and that one is what carries.` — the pad's
 clause left out, the pad being the reader's; the floor `The two records
 behind @mira's opinion of @ada.`; spoken, `@mira, then @ada, then what
@@ -3767,15 +3768,20 @@ reached you` (*new 2026-10-12, drafted — their wording jakob's at
 review*).
 
 **A step in words, every family** (SR-G4/G5): one record is one step,
-however many legs it has, and it names what it passed through. An
-opinion `Your opinion of @ada` / `@ada's opinion of @tobias`; a publish
-`@ada published it`, a comment reached through its writing `@ada wrote
-it`; a comment passed through to what it answers `@ada replied to it`; a
-citation `@ada cited it in "The long way home"`; a tag `@ada tagged it
-#saltmaps`; a feeling about a topic `How you feel about #saltmaps` /
-`How @ada feels about #saltmaps` — the pad's own register, never the
-word *Affinity*. *It* is always the thing the path reached (*new
-2026-10-12, drafted — their wording jakob's at review*).
+however many legs it has, and it names what it passed through. On the
+path's step rows a step another person gave reads without that person's
+handle, since the faces above the steps say who gave it (jakob
+2026-11-30): an opinion `Your opinion of @ada` / `Opinion of @tobias`; a
+publish `Published it`, a comment reached through its writing `Wrote
+it`; a comment passed through to what it answers `Replied to it`; a
+citation `Cited it in "The long way home"`; a tag `Tagged it #saltmaps`;
+a feeling about a topic `How you feel about #saltmaps` / `How they feel
+about #saltmaps` — the pad's own register, never the word *Affinity*.
+The row is one line, cut at its end with "…". *It* is always the thing
+the path reached. Where a step stands alone, the one step's note and the
+records' line, the giver keeps their handle (`@ada's opinion of
+@tobias`, `The two records behind @mira's opinion of @ada.`), two lines
+at most, cut with "…" past that.
 
 **A step that hits the limit** (SR-G6): the fold sums, then stops at the
 limit an opinion can reach, so its records can add up past what the step

@@ -8134,7 +8134,11 @@ jakob's rulings closing the day's rounds, executed in one lane.
      `ActorChip`). `PageHeader`, `SheetItem`, `OverflowMenu`'s popover
      (Material's 280dp maximum), `ContentRow` and `ProfileHeader`'s handle
      line carry it, and `SettingsRow`'s value, cut while its label keeps
-     its whole width (jakob 2026-11-23, E10). A TAG IS ONE LINE AT MOST
+     its whole width (jakob 2026-11-23, E10). The score trace's step row
+     (`RankPath`) is a case-2 line holding at most one name: a step
+     another person gave names no giver (`Published it`, `Tagged it
+     #saltmaps`), so the row is cut at its end with "…" and nothing else
+     gives way (jakob 2026-11-30). A TAG IS ONE LINE AT MOST
      everywhere but its own page (jakob 2026-11-23: "everywhere the tag is
      one-line at most"): a 128-character name is a case-2 line — the
      chronicle's aside, Explore's recent row, the filter sheet's `One tag`
@@ -8170,7 +8174,10 @@ jakob's rulings closing the day's rounds, executed in one lane.
      tokens — an email in a settings status, a pasted URL. `DialogSurface`,
      `Snackbar`, `TaskCard`, `BorrowedViewBand`, `QuotedRow`'s title,
      `SettingsRow`'s status, the pads' and the intro's lines carry it, and
-     `VouchBack`'s card (round 48), the withdrawn line (round 63). A screen reader hears the unit as ONE
+     `VouchBack`'s card (round 48), the withdrawn line (round 63). The
+     trace's one-step note and records line (`RankHop`, `RankRecords`) keep
+     the giver's handle and take two lines at most, cut at their end with
+     "…" past that (`TraceStepLine`; jakob 2026-11-30). A screen reader hears the unit as ONE
      string, the name and its punctuation with no space between: where a
      client draws the unit in parts, the parts are hidden from assistive
      tech and the whole string is spoken once in their place (round 48).

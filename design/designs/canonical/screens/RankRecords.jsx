@@ -51,7 +51,9 @@ export function Screen() {
       <PageHeader title="What landed" backHref="#" backLabel="Back to the step" node="header" />
       <ScoreColumn>
         <ScoreOrigin />
-        <QuietNote node="note">The two records behind your opinion of @ada.</QuietNote>
+        <QuietNote node="note">
+          <TraceStepLine text="The two records behind your opinion of @ada." />
+        </QuietNote>
 
         <ActionLog records={STEP_RECORDS} />
 
