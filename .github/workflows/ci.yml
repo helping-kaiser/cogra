@@ -109,12 +109,16 @@ jobs:
       # so regenerating one must run them and not only the Rust jobs.
       # `.github/workflows/**` is listed because these jobs' own setup steps
       # live there — an action bump must run them, or its green is vacuous.
+      # `design/**` fires the android and web gates too: their suites hold
+      # tests that read the design tree itself (board sidecars, the node
+      # registry, copy-voice), so a design-only change can turn them red.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: frontends
         with:
           filters: |
             android:
               - 'android/**'
+              - 'design/**'
               - 'schema.graphql'
               - 'client-crypto-vectors.json'
               - 'client-constants.json'
@@ -124,6 +128,7 @@ jobs:
               - '.github/workflows/**'
             web:
               - 'web/**'
+              - 'design/**'
               - 'schema.graphql'
               - 'client-crypto-vectors.json'
               - 'client-constants.json'
