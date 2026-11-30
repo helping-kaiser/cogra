@@ -2546,19 +2546,25 @@ function replySealCard({ named, cited, tags, refused, tagRefused = false, node }
   );
 }
 
-function ReplySealBugFoot() {
-  return (
+/* `named` is `ReplySeal`'s registered copy (round 74, seam 508 and 510): the
+   foot keyed `bug` as every other `state` value's foot is, a box-less
+   wrapper so not a pixel moves, the panel its `notice` (`title`, `body`,
+   `retry`), then `report` and `discard` — the edits' `fault` `bug` names. */
+function ReplySealBugFoot({ named = false } = {}) {
+  const n = (segment) => (named ? segment : undefined);
+  const foot = (
     <>
-      <NoticePanel title={SEAL_BUG_TITLE}>
-        <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
-        <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
+      <NoticePanel title={SEAL_BUG_TITLE} node={n("notice")}>
+        <NoticeLine node={n("body")}>{SEAL_BUG_FACT}</NoticeLine>
+        <Button variant="inverse" style={{ width: "100%" }} node={n("retry")}>Try again</Button>
       </NoticePanel>
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        <Button variant="text" style={{ width: "100%" }}>Report a problem</Button>
-        <Button variant="text" style={{ width: "100%" }}>Discard the reply</Button>
+        <Button variant="text" style={{ width: "100%" }} node={n("report")}>Report a problem</Button>
+        <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
       </div>
     </>
   );
+  return named ? <div style={{ display: "contents" }} data-node="footer">{foot}</div> : foot;
 }
 
 function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent = false, uploading = null, chipped = false, signChip = false }) {
@@ -2645,7 +2651,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
             {REPLY_STATES.map(([value, hole]) =>
               value === "bug" ? (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column", gap: 12 }} {...copy("state", value)}>
-                  <ReplySealBugFoot />
+                  <ReplySealBugFoot named />
                 </div>
               ) : (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column" }} {...copy("state", value)}>
@@ -3135,19 +3141,42 @@ const EDIT_FAULT_LINES = {
   refused: "That didn't go through. Try again.",
   "no-word-back": "Can't reach the server — this may or may not have gone through.",
 };
-const EDIT_FAULT_HOLES = { unsent: "Unsent", refused: "Refused", "no-word-back": "NoWordBack" };
+/* `bug` (round 74, seam 508 and 510; `EditCompose` and `CommentEdit` draw
+   it): a refusal naming one staged act whose target landed — a bug the
+   picking stage should have stopped. `SealFaultBug`'s notice takes the
+   commit's place, as the sidecars rule, with `Try again` in it and `Report a
+   problem` and `Discard the edit` under it, the count kept above. Named as
+   the fault's other values are, `fault` keyed by the answer, the panel its
+   `notice` (`title`, `body`, `retry`), then `report` and `discard`: the
+   names builds already show it under. */
+const EDIT_FAULT_HOLES = { unsent: "Unsent", refused: "Refused", "no-word-back": "NoWordBack", bug: "Bug" };
 
 function editFault(answers = ["unsent", "refused"]) {
-  return answers.map((answer) => [answer, EDIT_FAULT_LINES[answer]]).map(([answer, line]) => (
-    <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
-        <TransportError message={line} />
-        <Button variant="outline" style={{ width: "100%" }} node="retry">
-          Retry
-        </Button>
+  return answers.map((answer) => [answer, EDIT_FAULT_LINES[answer]]).map(([answer, line]) =>
+    answer === "bug" ? (
+      <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-node="fault">
+          <NoticePanel title={SEAL_BUG_TITLE} node="notice">
+            <NoticeLine node="body">{SEAL_BUG_FACT}</NoticeLine>
+            <Button variant="inverse" style={{ width: "100%" }} node="retry">Try again</Button>
+          </NoticePanel>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <Button variant="text" style={{ width: "100%" }} node="report">Report a problem</Button>
+            <Button variant="text" style={{ width: "100%" }} node="discard">Discard the edit</Button>
+          </div>
+        </div>
       </div>
-    </div>
-  ));
+    ) : (
+      <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
+          <TransportError message={line} />
+          <Button variant="outline" style={{ width: "100%" }} node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+    ),
+  );
 }
 
 /* THE POST EDIT'S BACKING ROW (jakob 2026-10-16, PR-101). An edit is an
@@ -3262,7 +3291,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
         {editFootCount({ unchanged, faultHoles: holes })}
         {editFootSign({ unchanged, faultHoles: holes })}
-        {holes && editFault(["unsent", "refused", "no-word-back"])}
+        {holes && editFault(["unsent", "refused", "no-word-back", "bug"])}
       </div>
     </>
   );
@@ -3440,7 +3469,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{signRecropShown}}" }}>
               <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
             </div>
-            {editFault()}
+            {editFault(["unsent", "refused", "bug"])}
           </>
         ) : (
           <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
