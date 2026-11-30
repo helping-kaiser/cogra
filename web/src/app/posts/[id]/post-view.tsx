@@ -15,12 +15,18 @@ import { useCallback, useEffect, useReducer, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
-import { fetchPostDetail, readCachedPost, type PostView as CardPost } from "@/lib/api/content-api";
+import {
+  fetchCommentResolves,
+  fetchPostDetail,
+  readCachedPost,
+  type PostView as CardPost,
+} from "@/lib/api/content-api";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { Button } from "@/lib/ui/button";
+import { EmptyState } from "@/lib/ui/empty-state";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
@@ -122,7 +128,28 @@ export function PostView({
   // row's comment count and dropped like any other drawer. The post keeps its
   // place underneath: nothing about the page scrolls when the sheet opens.
   // A Saved comment row opens the post with its thread already up.
-  const [commentsOpen, setCommentsOpen] = useState(landOn !== null);
+  //
+  // A COMMENT LINK WHOSE COMMENT RESOLVES TO NOTHING IS THE WHOLE SCREEN, AND
+  // NEVER A THREAD OPENS (CommentNotFound.md:3): so the thread waits for the
+  // comment's own answer. A failed read is not the answer no — the thread
+  // opens as it always did, its landing settling for what it can find.
+  const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
+    landOn === null ? "none" : "asking",
+  );
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  useEffect(() => {
+    if (landOn === null) return;
+    let cancelled = false;
+    void fetchCommentResolves(client, landOn).then((outcome) => {
+      if (cancelled) return;
+      const answer = outcome.kind !== "success" ? "unread" : outcome.value ? "resolves" : "missing";
+      setLanding(answer);
+      if (answer !== "missing") setCommentsOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, landOn]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -268,7 +295,26 @@ export function PostView({
 
   // The page's own lines — a loading line, a dead end, a fault — keep the 24px
   // screen gutter under the edge-to-edge header.
-  if (loading) {
+  // A LINK THAT NAMES NOTHING (PostNotFound.jsx, CommentNotFound.jsx): the
+  // header's back arrow with no title and no menu, and the one calm line —
+  // `EmptyState`, never `TransportError`: the answer arrived and was no, so
+  // nothing retries and nothing takes the error colour. The bar is the
+  // shell's. A removed post or comment never reaches here: it resolves, and
+  // stands as its mark.
+  const nothingHere = (title: string, node: string) => (
+    <main className="mx-auto flex w-full max-w-2xl flex-col">
+      {header(false)}
+      <div className="flex flex-col px-6 py-2">
+        <EmptyState title={title} testId={node} node={{ path: node }} />
+      </div>
+    </main>
+  );
+  if (landing === "missing") {
+    return nothingHere("This comment doesn't exist.", "postDetail.commentNotFound");
+  }
+  // While the comment's answer is out, a post answered no waits with it: the
+  // link named a comment, and its answer is the one the screen gives.
+  if (loading || (notFound && landing === "asking")) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
         {header(false)}
@@ -279,14 +325,7 @@ export function PostView({
     );
   }
   if (notFound) {
-    return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
-        {header(false)}
-        <p role="alert" className="px-6" data-testid="post-not-found">
-          This post no longer resolves.
-        </p>
-      </main>
-    );
+    return nothingHere("This post doesn't exist.", "postDetail.notFound");
   }
   if (post === null) {
     return (
