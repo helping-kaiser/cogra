@@ -14,6 +14,10 @@ ALWAYS the band reads Browsing from @mira's view. naming the issuer of the reade
 
 WHEN the app opens GIVEN the application is approved and the key is on this device -> the device signs the registration's handshake AND NEVER the reader is asked to act
 
+WHEN this device refuses to sign what the server sent for the handshake -> feed.application keeps its title AND feed.application.fault stands last on the card, reading That didn't go through. with Retry at its end, in the ink the card's register scopes AND NEVER the line names the server or the registration as machinery
+
+WHEN tap the Retry of feed.application.fault -> the registration's handshake is tried again
+
 WHEN the account lands, its registration and the approving vouch both confirmed -> the landing card flips live to the vouch card where the reader stands AND NEVER the feed reloads AND NEVER a tap is needed
 
 WHEN tap Restore the key GIVEN the key is on another device -> the restore opens
