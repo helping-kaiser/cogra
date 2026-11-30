@@ -700,6 +700,39 @@ describe("the lit root is the origin's (BottomNav.prompt.md)", () => {
     expect(disc).toHaveAttribute("href", "/u/me?from=search");
     expect(litSlots()).toEqual(["search"]);
   });
+
+  // W-REEL-TAG-ORIGIN: "a stream opened from a tag page lights that same root"
+  // (readme.md:4147-4148; TagPage.md:71, "the bar keeps the root the tag page
+  // was opened from") — the root the tag page itself stands in, by the chain.
+  it.each([
+    ["search", "search"],
+    ["u:ada/saved", "profile"],
+    ["feed", "feed"],
+    [null, "feed"],
+  ])("a_stream_from_a_tag_page_opened_from_%s_lights_%s", (from, root) => {
+    mountStream({ origin: { kind: "tag", name: "coast", from }, signedIn: true });
+    expect(litSlots()).toEqual([root]);
+  });
+});
+
+// W-REEL-TAG-ORIGIN: "Back to with the tag's name from a tag page" (Reel.md:111;
+// ReelSensitive.md:49), the blessed `Back to #<thattag>` (seam 511, G2), and
+// "the stream closes onto where it was opened" (Reel.md:109): the tag's page,
+// opened with the origin it was itself opened with.
+describe("the way back to a tag page", () => {
+  it("back_from_a_tag_pages_stream_reads_back_to_the_tag_and_returns_to_its_page", () => {
+    mountStream({ origin: { kind: "tag", name: "coast", from: "search" } });
+    const disc = screen.getByTestId(byNode("reel.backDisc"));
+    expect(disc).toHaveAccessibleName("Back to #coast");
+    expect(disc).toHaveAttribute("href", "/topics/coast?from=search");
+  });
+
+  it("back_from_a_cold_tag_pages_stream_returns_to_the_page_opened_cold", () => {
+    mountStream({ origin: { kind: "tag", name: "coast", from: null } });
+    const disc = screen.getByTestId(byNode("reel.backDisc"));
+    expect(disc).toHaveAccessibleName("Back to #coast");
+    expect(disc).toHaveAttribute("href", "/topics/coast");
+  });
 });
 
 // W-STREAM-DOOR-ROOT: the stream's own doors — its author's profile and its
@@ -716,6 +749,7 @@ describe("the doors out of the stream keep its origin's root", () => {
     [{ kind: "history" } as StreamOrigin, "stream%3Ap1%2Fhistory"],
     [{ kind: "profile", handle: "me", own: true } as StreamOrigin, "stream%3Ap1%2Fprofile"],
     [{ kind: "profile", handle: "ada", own: false, from: "search" } as StreamOrigin, "stream%3Ap1%2Fu%3Aada%2Fsearch"],
+    [{ kind: "tag", name: "coast", from: "search" } as StreamOrigin, "stream%3Ap1%2Ftag%3Acoast%2Fsearch"],
   ])("the_doors_from_a_stream_over_%o_carry_its_origin", (origin, token) => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream({ origin, signedIn: true });

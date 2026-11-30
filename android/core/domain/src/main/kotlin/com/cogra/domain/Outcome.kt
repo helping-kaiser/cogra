@@ -39,6 +39,9 @@ enum class ErrorCode {
     /** Retryable: a released carried write's media is not yet live; the handshake material is kept. */
     CARRIED_MEDIA_UNPUBLISHED,
 
+    /** The approval may have reached the host with no answer recorded: not terminal, the material is kept. */
+    APPROVAL_OUTCOME_UNKNOWN,
+
     /** A code this client version does not know — treat as INTERNAL. */
     UNKNOWN,
 }

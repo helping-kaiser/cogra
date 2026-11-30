@@ -345,7 +345,13 @@ steps:
    retries across epoch boundaries. It records on the staged write
    that an approval is being sent before it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an
-   unknown outcome leaves the write marked as possibly orderable.
+   unknown outcome leaves the write marked as possibly orderable,
+   and the write reads `APPROVAL_UNCONFIRMED`, never
+   `AWAITING_APPROVAL`, until the host's answer is recorded — the
+   acceptance and the `relaying` state in one transaction. A failure
+   after the mark that is not a definite refusal is answered as
+   `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
+   ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
    Both signatures cover the
    act, so the relay can neither alter it nor author one unasked.
 5. **Confirm** (ingestion). When the accepted act arrives in the

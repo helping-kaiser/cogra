@@ -75,4 +75,7 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
+    // A seal's bug notice opens the report over it and Back returns to it as
+    // it was: proved on a real NavHost, each seal's ViewModel scoped to its entry.
+    testImplementation(libs.androidx.navigation.compose)
 }

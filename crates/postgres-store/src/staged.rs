@@ -1027,21 +1027,32 @@ pub async fn revert_to_pre_sign(pool: &PgPool, id: Uuid) -> Result<(), StagedErr
 /// retry writes nothing twice.
 ///
 /// The caller runs this once the host has accepted the approval it marked
-/// sent ([`mark_approval_sent`]), so the approval moment
-/// ([`mark_approved`]) is written first and on its own: it is the host's
-/// fact, and it stands even when the GC expired the write between the
-/// relay and this transition.
+/// sent ([`mark_approval_sent`]). The approval moment ([`mark_approved`])
+/// and the transition are one transaction, so no crash leaves an accepted
+/// approval on a write that still reads `awaiting_approval` with no send
+/// open. The moment is the host's fact and stands even when the
+/// transition misses because the GC expired the write, or it landed,
+/// between the relay and this call: the transaction then commits the
+/// moment alone and the miss is returned.
 pub async fn record_relaying(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
-    mark_approved(pool, id).await?;
     let mut tx = pool.begin().await?;
-    transition(
+    mark_approved_on(&mut tx, id).await?;
+    let moved = transition(
         &mut tx,
         pool,
         id,
         &[StagedState::AwaitingApproval, StagedState::Relaying],
         StagedState::Relaying,
     )
-    .await?;
+    .await;
+    match moved {
+        Ok(()) => {}
+        Err(missed @ (StagedError::WrongState { .. } | StagedError::NotFound(_))) => {
+            tx.commit().await?;
+            return Err(missed);
+        }
+        Err(e) => return Err(e),
+    }
     crate::notifications::write_approved(&mut tx, id).await?;
     tx.commit().await?;
     Ok(())
@@ -1143,6 +1154,29 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
     Ok(())
 }
 
+/// Whether the write's approval has left for the host, as the row records
+/// it now: a send is open ([`mark_approval_sent`]), the host's acceptance
+/// is recorded ([`mark_approved`]), or the write has moved past the
+/// approval. This is the fact a write in `awaiting_approval` cannot show
+/// on its state alone: between the mark and the recorded answer, and after
+/// an answer that never came, the column still reads `awaiting_approval`
+/// while the host may hold the approval and order the act.
+///
+/// A row that is gone answers false: the GC deletes only writes with no
+/// send open and no acceptance ([`reap_expired`]).
+pub async fn approval_left(pool: &PgPool, id: Uuid) -> Result<bool, StagedError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT (approval_sends_open > 0
+                   OR approved_at IS NOT NULL
+                   OR state IN ('relaying', 'landed')) AS "left!"
+           FROM staged_writes WHERE id = $1"#,
+        id,
+    )
+    .fetch_optional(pool)
+    .await?
+    .unwrap_or(false))
+}
+
 /// Records that the host accepted the write's approval: the first moment
 /// is kept, whatever state the write is in by now, and the send that
 /// carried it is settled in the same statement, so no moment holds
@@ -1150,6 +1184,13 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
 /// ([`reap_expired`]): an approved act can still be ordered, so its row
 /// is kept.
 async fn mark_approved(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
+    let mut conn = pool.acquire().await?;
+    mark_approved_on(&mut conn, id).await
+}
+
+/// [`mark_approved`] on the caller's connection, so [`record_relaying`]
+/// writes the moment in the transaction that moves the state.
+async fn mark_approved_on(conn: &mut PgConnection, id: Uuid) -> Result<(), StagedError> {
     sqlx::query!(
         "UPDATE staged_writes
          SET approved_at = COALESCE(approved_at, NOW()),
@@ -1157,7 +1198,7 @@ async fn mark_approved(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
          WHERE id = $1",
         id,
     )
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(())
 }
