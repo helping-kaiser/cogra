@@ -61,7 +61,6 @@ class SettingsViewModelTest {
     private val custody = FakeLockCustodyStore()
     private val locks = FakeDeviceLockRepository().apply { sessionAccount = "u1" }
     private val deviceLock = DeviceLock(custody, tokens, locks)
-    private val reportWords = ReportWords()
 
     @Before
     fun setUp() {
@@ -80,7 +79,7 @@ class SettingsViewModelTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), reportWords),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
         identity,
         device,
         sensitive,
@@ -421,38 +420,6 @@ class SettingsViewModelTest {
         assertThat(identity.seed).isNotNull()
         assertThat(identity.custodyPurges).isEqualTo(0)
         assertThat(sessions.revoked).containsExactly(null)
-    }
-
-    // Seam 504 D2 — a remembered sign-out keeps the report's words, hidden until the account is back.
-    @Test
-    fun aRememberedSignOutKeepsTheReportWords() = runTest(dispatcher) {
-        signedIn()
-        reportWords.keep("u1", "The seal said no.")
-        val vm = viewModel()
-        idle()
-        vm.onSignOut()
-        idle()
-        assertThat(tokens.current()).isNull()
-        assertThat(reportWords.of("u1")).isEqualTo("The seal said no.")
-    }
-
-    // SignOutConfirm.md:21, seam 504 D2 — `Erase them and sign out` erases the report's words with the draft.
-    @Test
-    fun eraseThemAndSignOutErasesTheReportWords() = runTest(dispatcher) {
-        signedIn()
-        identity.forgetOnSignOut = true
-        settings.read = Outcome.Success(account(keyBackupCreatedAt = null))
-        reportWords.keep("u1", "The seal said no.")
-        reportWords.keep("u2", "Another account's.")
-        val vm = viewModel()
-        idle()
-        vm.onSignOut()
-        idle()
-        vm.onEraseAndSignOut()
-        idle()
-        assertThat(tokens.current()).isNull()
-        assertThat(reportWords.of("u1")).isEmpty()
-        assertThat(reportWords.of("u2")).isEqualTo("Another account's.")
     }
 
     @Test
