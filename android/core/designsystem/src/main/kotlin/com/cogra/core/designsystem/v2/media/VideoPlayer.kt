@@ -374,14 +374,7 @@ fun VideoPlayer(
             PlayerSurface(
                 player = player,
                 surfaceType = LocalVideoSurfaceType.current.media3,
-                modifier = when {
-                    videoAspectRatio == null -> Modifier.fillMaxSize()
-                    // The stream sizes its surface to its stage by the scale it
-                    // is handed: a cover-crop fills the stage, a fit stands the
-                    // clip whole inside it ([streamSurface]).
-                    controls == VideoControls.Stream -> Modifier.streamSurface(videoAspectRatio, contentScale)
-                    else -> Modifier.fillMaxWidth().aspectRatio(videoAspectRatio)
-                }.testTag(SURFACE_TAG),
+                modifier = Modifier.surfaceSize(videoAspectRatio, controls, contentScale).testTag(SURFACE_TAG),
             )
         }
 
@@ -398,10 +391,7 @@ fun VideoPlayer(
         LaunchedEffect(reason, traced) {
             VideoTrace.poster(traced, shown = reason != null, reason = reason ?: "surface ready")
         }
-        // THE STREAM NEVER SHOWS A COVER (`Reel.md:69`; jakob 2026-11-13, N7):
-        // its clip plays or stands paused on its own frame, and before that
-        // frame exists the stage's own ground shows.
-        if (reason != null && controls != VideoControls.Stream) {
+        if (controls.coversWithPoster(reason)) {
             AsyncImage(
                 model = posterUrl,
                 contentDescription = contentDescription,
@@ -439,7 +429,7 @@ fun VideoPlayer(
         // THE STREAM'S RUNG: the seek line alone, its discs the stream's own
         // (`Reel.md:11`). It rides [chromeInsets]' bottom — directly above the
         // bottom bar, never on the screen's edge (`:13`).
-        if (controls == VideoControls.Stream && player != null) {
+        if (controls == VideoControls.Stream) {
             StreamSeekLine(
                 player = player,
                 node = seekNode,
@@ -451,10 +441,30 @@ fun VideoPlayer(
     }
 }
 
-/** The stream's seek line, bound to the clip on stage by Media3's own progress holder. */
+/**
+ * Whether the poster stands in front of this surface, for [reason]
+ * ([posterReason]). THE STREAM NEVER SHOWS A COVER (`Reel.md:69`; jakob
+ * 2026-11-13, N7): its clip plays or stands paused on its own frame, and
+ * before that frame exists the stage's own ground shows.
+ */
+private fun VideoControls.coversWithPoster(reason: String?): Boolean = reason != null && this != VideoControls.Stream
+
+/**
+ * The surface's size: the frame's whole where the clip's shape is unknown; on
+ * the stream, its stage by the scale it is handed ([streamSurface]); elsewhere
+ * the frame's width at the clip's own shape.
+ */
+private fun Modifier.surfaceSize(ratio: Float?, controls: VideoControls, scale: ContentScale): Modifier = when {
+    ratio == null -> fillMaxSize()
+    controls == VideoControls.Stream -> streamSurface(ratio, scale)
+    else -> fillMaxWidth().aspectRatio(ratio)
+}
+
+/** The stream's seek line, bound to the clip on stage by Media3's own progress holder; none without a player. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun StreamSeekLine(player: Player, node: DataNode?, modifier: Modifier) {
+private fun StreamSeekLine(player: Player?, node: DataNode?, modifier: Modifier) {
+    if (player == null) return
     val progress = rememberProgressStateWithTickInterval(player, TICK_MS)
     val length = progress.durationMs.takeIf { it > 0 } ?: 0L
     val position = progress.currentPositionMs.coerceAtLeast(0L)

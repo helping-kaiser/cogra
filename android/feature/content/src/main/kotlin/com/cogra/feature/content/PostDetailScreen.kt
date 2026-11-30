@@ -812,6 +812,7 @@ private fun PostDetailBody(
     // route" (`MediaViewer.jsx:26`) — a layer over this screen, so this screen
     // owns whether it is up.
     var viewerAt by rememberSaveable { mutableStateOf<Int?>(null) }
+    val openClip = onClipTap ?: { viewerAt = 0 }
     val attachments = remember(post.attachments) { post.attachments.map { it.toItem() } }
     // ONE SCOPE FOR THE WHOLE POST (jakob 2026-09-24, the detail-clip veil
     // ruling; `SensitiveScope` in design/components/honesty/SensitiveVeil.jsx):
@@ -864,12 +865,7 @@ private fun PostDetailBody(
                     // fullscreen toggle and the clip's own tap (graph.json,
                     // `PostDetailVideo` via 19 and via 3; PostDetailVideo.md:35/37).
                     // A post carries one clip, so the viewer opens on it.
-                    VeiledDetailClip(
-                        clip,
-                        veiled = clipVeiled,
-                        onReveal = reveal,
-                        onOpenViewer = onClipTap ?: { viewerAt = 0 },
-                    )
+                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = openClip)
                 }
                 DetailCard(
                     post = post,

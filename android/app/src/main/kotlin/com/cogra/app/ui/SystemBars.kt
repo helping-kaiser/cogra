@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.declaredBarGround
-import com.cogra.core.designsystem.v2.token.MediaOverlay
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 
 /*
  * THE SYSTEM-BAR LAW (PR-56, seam 169; it replaces the 2026-10-09 ruling that
@@ -70,4 +70,4 @@ fun StatusBarClearance(
 
 /** The ground under the status bar: a declared forced dark's black, else the app theme's [background]. */
 internal fun stripGround(declared: BarGround?, background: Color): Color =
-    if (declared == BarGround.ForcedDark) MediaOverlay.StreamGround else background
+    if (declared == BarGround.ForcedDark) StreamOverlay.Ground else background

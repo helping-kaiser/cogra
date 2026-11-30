@@ -120,22 +120,6 @@ object MediaOverlay {
     val TransportPlate = Color(0x59000000)
     val TimelineTrack = Color(0x52FFFFFF)
     val TransportWash = Color(0x99000000)
-
-    /**
-     * The stream's own values (`design/designs/canonical/screens/Reel.jsx`,
-     * `ReelRail.jsx`, `ReelCaption.jsx`): its ground `#000`; the top wash from
-     * `rgba(0,0,0,0.45)` and the bottom from `rgba(0,0,0,0.62)`, each to
-     * clear (`Reel.jsx:120,125`); the plate a pill at `rgba(0,0,0,0.6)`
-     * (`ReelRail.jsx:75`); the caption's text shadow `rgba(0,0,0,0.6)` at 4px
-     * (`ReelCaption.jsx:65`) and the rail's `rgba(0,0,0,0.75)` at 6px (`:53`).
-     */
-    val StreamGround = Color(0xFF000000)
-    val StreamWashTop = Color(0x73000000)
-    val StreamWashBottom = Color(0x9E000000)
-    val StreamPlate = Color(0x99000000)
-    val StreamCaptionShadow = Color(0x99000000)
-    val StreamRailShadow = Color(0xBF000000)
-    val StreamInk = Color(0xFFFFFFFF)
 }
 
 /**
@@ -172,4 +156,21 @@ object Veil {
      * leaky. See [com.cogra.core.designsystem.v2.media.SensitiveVeil].
      */
     const val OpaqueFallbackAlpha = 0.97f
+}
+
+/**
+ * The stream's own values (`design/designs/canonical/screens/Reel.jsx`,
+ * `ReelRail.jsx`, `ReelCaption.jsx`): its ground `#000`; the top wash from
+ * `rgba(0,0,0,0.45)` and the bottom from `rgba(0,0,0,0.62)`, each to clear
+ * (`Reel.jsx:120,125`); the plate a pill at `rgba(0,0,0,0.6)`
+ * (`ReelRail.jsx:75`); the caption's text shadow `rgba(0,0,0,0.6)` at 4px
+ * (`ReelCaption.jsx:65`); and its words white.
+ */
+object StreamOverlay {
+    val Ground = Color(0xFF000000)
+    val WashTop = Color(0x73000000)
+    val WashBottom = Color(0x9E000000)
+    val Plate = Color(0x99000000)
+    val CaptionShadow = Color(0x99000000)
+    val Ink = Color(0xFFFFFFFF)
 }

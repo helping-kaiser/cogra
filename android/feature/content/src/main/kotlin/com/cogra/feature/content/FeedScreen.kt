@@ -225,7 +225,6 @@ fun FeedRoute(
     reselectSignal: Int = 0,
     /** The doors the other kinds' cards and the filter sheet open (FeedKinds.md, FeedSheet.md). */
     kindDoors: FeedKindDoors = FeedKindDoors(),
-    /** A stream clip's media tap: the stream opened on that post (`Reel.md:3`); null opens the post. */
     onOpenStream: ((postId: String) -> Unit)? = null,
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
@@ -1451,11 +1450,7 @@ internal fun PostCard(
     onReveal: () -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     placement: CardPlacement = FEED_PLACEMENT,
-    /**
-     * Where a stream clip's media tap goes (`Reel.md:3`): the stream opened on
-     * this post. Null — every list but the feed, until its origin is built —
-     * leaves the media opening the post as the card's tap does.
-     */
+    /** A stream clip's media tap ([mediaDoor]); null opens the post. */
     onOpenStream: ((postId: String) -> Unit)? = null,
 ) {
     // The instance the board keys by author handle is keyed here by the
@@ -1465,7 +1460,7 @@ internal fun PostCard(
     // read — on this card or anywhere — stands as its mark in place (RM-G9),
     // remembered pages included.
     val shown = post.marked(rememberRemovedMarks())
-    val openStream = onOpenStream?.takeIf { shown.isStreamClip() }
+    val media = mediaDoor(shown, onOpenStream, onClick)
     val card = placement.card
     val tag = "${placement.tag}_post_${post.id}"
     Card(
@@ -1514,15 +1509,8 @@ internal fun PostCard(
                     // the DETAIL's question — "the card's tap opens the post,
                     // the post's tap opens the frame"
                     // (`ViewerPicture.jsx:2-3`) — so it is dropped here.
-                    // …except a stream clip's, whose tap opens the stream on it
-                    // (`Reel.md:3`), its door named `Open the stream`
-                    // (FeedShapes.md:15). A wide clip still opens its post.
-                    onOpenMedia = if (openStream != null) {
-                        { openStream(shown.id) }
-                    } else {
-                        { onClick() }
-                    },
-                    openMediaLabel = openStream?.let { stringResource(R.string.content_reel_open_stream) },
+                    onOpenMedia = media.open,
+                    openMediaLabel = media.label,
                     revealed = revealed,
                     onReveal = onReveal,
                 )
@@ -1539,6 +1527,23 @@ internal fun PostCard(
             CardRow(shown, card, tag, onOpenComments, onShare, stanceControl)
         }
     }
+}
+
+/** Where a card's media tap goes, and the door's own name where it is not the card's. */
+private class MediaDoor(val open: (page: Int) -> Unit, val label: String?)
+
+/**
+ * THE CARD'S MEDIA DOOR: the card's own tap opens the post — except a stream
+ * clip's (`Reel.md:3`, [isStreamClip]) where the list has a stream to open,
+ * whose tap opens the stream on it, its door named `Open the stream`
+ * (FeedShapes.md:15). A wide clip still opens its post; so does every list
+ * that hands no [onOpenStream] (the other origins, until they are built).
+ */
+@Composable
+private fun mediaDoor(post: PostView, onOpenStream: ((String) -> Unit)?, onClick: () -> Unit): MediaDoor {
+    val stream = onOpenStream?.takeIf { post.isStreamClip() }
+        ?: return MediaDoor(open = { onClick() }, label = null)
+    return MediaDoor(open = { stream(post.id) }, label = stringResource(R.string.content_reel_open_stream))
 }
 
 /**

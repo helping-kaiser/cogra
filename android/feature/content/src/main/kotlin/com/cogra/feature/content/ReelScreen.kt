@@ -52,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.DeclareBarGround
-import com.cogra.core.designsystem.R as DesignR
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
@@ -69,7 +68,7 @@ import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipHasFrame
-import com.cogra.core.designsystem.v2.token.MediaOverlay
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.PostView
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.feed.FeedCard
@@ -86,12 +85,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 /** The stream as held across the reader's visits to the detail and the profile it opens. */
 @HiltViewModel
 class ReelViewModel @Inject constructor() : ViewModel() {
     private val _session = MutableStateFlow<StreamSession?>(null)
-    internal val session: StateFlow<StreamSession?> = _session.asStateFlow()
+    val session: StateFlow<StreamSession?> = _session.asStateFlow()
 
     /** The origin's list as it stands now; the first offer opens the stream on [postId]. */
     internal fun offer(origin: List<PostView>, hasMore: Boolean, postId: String) {
@@ -180,7 +180,7 @@ fun ReelScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MediaOverlay.StreamGround)
+            .background(StreamOverlay.Ground)
             .dataNode(REEL),
     ) {
         // A clip draws inside the view hierarchy here, so the page that leaves
@@ -361,7 +361,7 @@ private fun BoxScope.Washes() {
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .height(WASH_TOP)
-            .background(Brush.verticalGradient(listOf(MediaOverlay.StreamWashTop, Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(StreamOverlay.WashTop, Color.Transparent)))
             .dataNode(REEL / "washTop"),
     )
     Box(
@@ -369,7 +369,7 @@ private fun BoxScope.Washes() {
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(WASH_BOTTOM)
-            .background(Brush.verticalGradient(listOf(Color.Transparent, MediaOverlay.StreamWashBottom)))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, StreamOverlay.WashBottom)))
             .dataNode(REEL / "washBottom"),
     )
 }

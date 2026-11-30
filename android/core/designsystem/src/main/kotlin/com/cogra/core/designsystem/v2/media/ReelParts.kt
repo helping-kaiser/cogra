@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.hitTarget
-import com.cogra.core.designsystem.v2.token.MediaOverlay
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 
 /**
  * THE STREAM'S PLATE (`design/components/media/ReelRail.jsx:55-88`, jakob
@@ -52,7 +52,7 @@ fun ReelPlate(text: String, modifier: Modifier = Modifier, node: DataNode? = nul
             // Named on the whole pill, its padding included.
             .dataNode(node)
             .clip(CircleShape)
-            .background(MediaOverlay.StreamPlate)
+            .background(StreamOverlay.Plate)
             .padding(horizontal = PLATE_X, vertical = PLATE_Y),
     )
 }
@@ -90,7 +90,7 @@ fun ReelCaption(
             Text(
                 text = "@$handle",
                 style = MaterialTheme.typography.labelLarge.onStream(),
-                color = MediaOverlay.StreamInk,
+                color = StreamOverlay.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 // A line of the caption's column, its width the column's (`:72`).
@@ -101,7 +101,7 @@ fun ReelCaption(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.onStream(),
-                color = MediaOverlay.StreamInk,
+                color = StreamOverlay.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().dataNode(node?.div("title")),
@@ -112,7 +112,7 @@ fun ReelCaption(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall.onStream(),
-                    color = MediaOverlay.StreamInk,
+                    color = StreamOverlay.Ink,
                     maxLines = if (unfolded) Int.MAX_VALUE else DESCRIPTION_CLAMP_LINES,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layout -> if (!unfolded) clamped = layout.hasVisualOverflow },
@@ -125,7 +125,7 @@ fun ReelCaption(
                     Text(
                         text = moreLabel,
                         style = MaterialTheme.typography.labelMedium.onStream(),
-                        color = MediaOverlay.StreamInk,
+                        color = StreamOverlay.Ink,
                         modifier = Modifier
                             // `More` answers to 48dp around its ink without growing
                             // the caption (`:26-28`, the house `cg-hit`).
@@ -185,7 +185,7 @@ fun ReelRailAuthor(
 
 /** The caption's shadow (`ReelCaption.jsx:65`, `0 1px 4px rgba(0,0,0,0.6)`). */
 private fun TextStyle.onStream(): TextStyle =
-    copy(shadow = Shadow(color = MediaOverlay.StreamCaptionShadow, offset = Offset(0f, 1f), blurRadius = 4f))
+    copy(shadow = Shadow(color = StreamOverlay.CaptionShadow, offset = Offset(0f, 1f), blurRadius = 4f))
 
 /** `ReelCaption.jsx:36`. */
 private const val DESCRIPTION_CLAMP_LINES = 2

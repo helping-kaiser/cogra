@@ -30,7 +30,7 @@ import com.cogra.core.designsystem.BarGround
 import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.SystemBarOwner
 import com.cogra.core.designsystem.declaredBarGround
-import com.cogra.core.designsystem.v2.token.MediaOverlay
+import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.store.ThemeChoice
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -116,7 +116,7 @@ class StatusBarClearanceTest {
         }
         compose.waitForIdle()
         assertThat(declared).isEqualTo(BarGround.ForcedDark)
-        assertThat(stripGround(declared, Color.White)).isEqualTo(MediaOverlay.StreamGround)
+        assertThat(stripGround(declared, Color.White)).isEqualTo(StreamOverlay.Ground)
 
         streamUp.value = false
         compose.waitForIdle()
