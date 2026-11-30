@@ -17,13 +17,17 @@
 // own mail a prefilled draft through a `mailto:` link (ReportProblem.md:23).
 //
 // THE WORDS ARE KEPT by Back and by the handoff (ReportProblem.md:29,31); an
-// empty field keeps nothing (ReportProblemEmpty.md:13).
+// empty field keeps nothing (ReportProblemEmpty.md:13). They are kept for the
+// account that typed them and shown only while it is the active one
+// (`report-problem.ts`).
 
 import { useEffect, useState } from "react";
 
 import { DeletionBandSlot } from "@/lib/deletion/deletion-status";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
+import { onAccountChange } from "@/lib/session/account-change";
 import { deviceLabel } from "@/lib/session/device-label";
+import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { FactRow } from "@/lib/ui2/fact-row";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
@@ -51,6 +55,7 @@ export function ReportProblemView({
   openMail = (url) => {
     window.location.href = url;
   },
+  accounts = tokenStore,
 }: {
   /** The header's back arrow: the surface that opened the report returns (ReportProblem.md:31). */
   onBack: () => void;
@@ -61,8 +66,13 @@ export function ReportProblemView({
   version?: string;
   /** Test injection: hands the draft to the reader's own mail. */
   openMail?: (url: string) => void;
+  /** Whose words the field shows and keeps: the active account, and word when it changes. */
+  accounts?: Pick<TokenStore, "activeAccountId" | "subscribe">;
 }) {
-  const [words, setWords] = useState("");
+  // The field's words and the account they are kept for: what is typed is
+  // kept as the account the field was showing, never as one that arrived
+  // since.
+  const [field, setField] = useState<{ owner: string | null; words: string }>({ owner: null, words: "" });
   const [runningOn, setRunningOn] = useState("");
   const [time, setTime] = useState("");
 
@@ -72,24 +82,33 @@ export function ReportProblemView({
     // are read after hydration — React's documented pattern for content that
     // differs between server and client (react.dev, hydrateRoot, "Handling
     // different client and server content"), as the sign-in form reads its mark.
+    const show = () => {
+      const owner = accounts.activeAccountId();
+      setField({ owner, words: readKeptWords(owner) });
+    };
+    show();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setWords(readKeptWords());
     setRunningOn(deviceLabel(userAgent) ?? "");
     setTime(reportTime(now()));
+    // A sign-out, a switch or a sign-in here or in another tab hands the field
+    // to the account now active: its own kept words, or none (seam 504 D2).
+    return onAccountChange(show, accounts);
     // Read once, on opening; the clock is read again at the press.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const words = field.words;
+
   const write = (next: string) => {
-    setWords(next);
-    keepWords(next);
+    setField({ owner: field.owner, words: next });
+    keepWords(field.owner, next);
   };
 
   const send = () => {
     // `Time` reads the moment of the press (ReportProblem.md:21).
     const pressed = reportTime(now());
     setTime(pressed);
-    keepWords(words);
+    keepWords(field.owner, words);
     openMail(reportMailto(words, { to: REPORT_ADDRESS, version, runningOn, time: pressed }));
   };
 

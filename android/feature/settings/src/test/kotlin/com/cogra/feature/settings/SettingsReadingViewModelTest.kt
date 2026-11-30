@@ -16,6 +16,7 @@ import com.cogra.domain.feed.PeopleSign
 import com.cogra.domain.feed.ReaderDefaults
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.settings.SensitiveContentChoice
 import com.cogra.domain.testing.FakeDeviceData
 import com.cogra.domain.testing.FakeDeviceLockRepository
@@ -66,7 +67,7 @@ class SettingsReadingViewModelTest {
     private fun viewModel() = SettingsViewModel(
         ScriptedSettings(),
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore()),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
         identity,
         device,
         SensitiveContentChoice(),
