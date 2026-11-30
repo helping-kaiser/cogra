@@ -54,7 +54,7 @@ class IntroScreenTest {
         compose.waitForIdle()
     }
 
-    private fun string(id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
+    private val words get() = compose.activity
 
     @Test
     fun everyCardCarriesSkipTheWordsTheDotsAndItsButton() {
@@ -74,7 +74,7 @@ class IntroScreenTest {
                 .assert(
                     SemanticsMatcher.expectValue(
                         SemanticsProperties.ContentDescription,
-                        listOf(string(R.string.intro_step, card.ordinal + 1, INTRO_STEPS)),
+                        listOf(words.getString(R.string.intro_step, card.ordinal + 1, INTRO_STEPS)),
                     ),
                 )
                 .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
@@ -111,9 +111,9 @@ class IntroScreenTest {
     @Test
     fun theLastCardsButtonReadsStartReading() {
         show(IntroCard.Vouch)
-        compose.onNodeWithTag("onboarding.next").assertTextEquals(string(R.string.intro_start_reading))
+        compose.onNodeWithTag("onboarding.next").assertTextEquals(words.getString(R.string.intro_start_reading))
         show(IntroCard.Layers)
-        compose.onNodeWithTag("onboarding.next").assertTextEquals(string(R.string.intro_next))
+        compose.onNodeWithTag("onboarding.next").assertTextEquals(words.getString(R.string.intro_next))
     }
 
     @Test
@@ -121,7 +121,7 @@ class IntroScreenTest {
         show(IntroCard.Vouch)
         compose.onNodeWithTag("onboarding.stage.inviter").assertExists()
         compose.onNodeWithTag("onboarding.stage.inviterCaption").assertTextEquals("@mira")
-        compose.onNodeWithTag("onboarding.body").assertTextEquals(string(R.string.intro_vouch_body, "mira"))
+        compose.onNodeWithTag("onboarding.body").assertTextEquals(words.getString(R.string.intro_vouch_body, "mira"))
         listOf("you", "youRing", "youCaption").forEach {
             compose.onNodeWithTag("onboarding.stage.$it").assertExists()
         }
