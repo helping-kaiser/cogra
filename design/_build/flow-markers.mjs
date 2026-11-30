@@ -1881,7 +1881,7 @@ Object.assign(FLOW_MARKERS, {
     ...ownProfile(),
     { n: 17, find: ' Opinions by you"', tag: "button" },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
-    { n: 9, find: "Salt maps of the coast road — rubbings", tag: "button", all: true },
+    { n: 9, find: "Salt maps of the coast road, rubbings", tag: "button", all: true },
     { n: 9, find: "The third headland light is real", tag: "button" },
     { n: 9, find: "Three weekends of walking the same stretch", tag: "button" },
     // The `chronicle` chip's removed act (round 58) opens as the live one does;
@@ -1938,7 +1938,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Comments"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
-    { n: 7, find: "The long way home — the light does something", tag: "button", all: true },
+    { n: 7, find: "The long way home, the light does something", tag: "button", all: true },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
     // The whole line, end and all: the landing's card description opens the same way (round 49).
     { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
@@ -1961,7 +1961,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Posts"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Comments"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
-    { n: 7, find: "The long way home — the light does something", tag: "button" },
+    { n: 7, find: "The long way home, the light does something", tag: "button" },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
     // The whole line, end and all: the landing's card description opens the same way (round 49).
     { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },

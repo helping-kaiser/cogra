@@ -308,7 +308,7 @@ const ADA_POST = {
   id: "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c",
   author: ADA,
   title: "The long way home",
-  description: "Took the coast road instead of the tunnel. Four hours longer, worth every minute — the light over the third headland alone paid for the detour.",
+  description: "Took the coast road instead of the tunnel. Four hours longer, worth every minute. The light over the third headland alone paid for the detour.",
   timestamp: "2h",
   media: [{ src: "post-photo.jpg", ratio: "wide", fit: "cover" }],
   topics: ["photography", "coastroad"],
@@ -337,7 +337,7 @@ const SOL_POST = {
   author: SOL,
   title: "Salt maps of the coast road",
   description:
-    "Rubbings from three weekends at low tide — paper against the salt crust, the side of a wax stick, and whatever the wind allowed.",
+    "Rubbings from three weekends at low tide. Paper against the salt crust, the side of a wax stick, and whatever the wind allowed.",
   timestamp: "3d",
   media: [
     { src: "post-photo.jpg", ratio: "square", fit: "cover" },
@@ -355,7 +355,7 @@ const SOL_POST = {
 const MIRA_WORDS_POST = {
   id: "d6d4651b-1dfe-467b-8142-85ea954558c3",
   author: MIRA,
-  content: "Honey's back at the stand by the sea wall — the first jars since June.",
+  content: "Honey's back at the stand by the sea wall, the first jars since June.",
   timestamp: "5h",
   score: "4.30",
   comments: 1,
@@ -371,7 +371,7 @@ const MIRA_GALLERY_POST = {
   author: MIRA,
   title: "Sunday at the tide market",
   description:
-    "Everything the flats give up in one morning — the stand by the sea wall had honey from the headland hives again.",
+    "Everything the flats give up in one morning. The stand by the sea wall had honey from the headland hives again.",
   timestamp: "4h",
   media: [
     { src: "gallery-market.jpg", ratio: "tall", fit: "cover", alt: "Crates of strawberries on a market stand." },
@@ -1573,7 +1573,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           chronicle={
             <ChronicleList node="chronicle">
               <ChronicleRows load={load}>
-                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road — rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
+                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road, rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
                 <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real — I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
                 {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
                 <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
@@ -1635,7 +1635,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           posts={<PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />}
           chronicle={
             <ChronicleList node="chronicle"><ChronicleRows load={load}>
-              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home — the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
+              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home, the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
               <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep — this is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
                 <>
@@ -2784,7 +2784,7 @@ function WordsBody({ paragraphs, cap, used, error, rows, node }) {
    board draws the tail and states the length. */
 const WORDS_STAGE_BODY = [
   "Three weekends of walking the same stretch at low tide, tracing where the salt crust draws its lines.",
-  "The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows — none of them took longer than the walk out to make.",
+  "The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows. None of them took longer than the walk out to make.",
   "If you ever drive it, stop at the third headland and look down for once.",
 ];
 
@@ -2821,7 +2821,7 @@ function ComposeWordsBody({ paragraphs = WORDS_STAGE_BODY, used, error, nextDisa
 function ComposeDetailsBody({
   title = "Salt maps of the coast road",
   titleError,
-  description = "Rubbings from three weekends at low tide — paper against the salt crust.",
+  description = "Rubbings from three weekends at low tide. Paper against the salt crust.",
   descriptionError,
   nextDisabled = false,
   words = false,
@@ -3237,7 +3237,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             corner="Optional"
             rows={2}
             cap={500}
-            value="Rubbings from three weekends at low tide — paper against the salt crust."
+            value="Rubbings from three weekends at low tide. Paper against the salt crust."
             node="description"
           />
 
