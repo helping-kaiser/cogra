@@ -639,6 +639,11 @@ Object.assign(FLOW_MARKERS, {
     // The `fault` chip's two answers (round 51): one Retry, one act, the next free number.
     { n: 20, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 20, find: ">Retry</button>", tag: "button", skip: 3 },
+    // The `fault` chip's `bug` (round 74): `SealFaultBug`'s three ways out,
+    // the next free numbers, as `ReplySeal` numbers its own.
+    { n: 24, find: ">Try again</button>", tag: "button" },
+    { n: 25, find: ">Report a problem</button>", tag: "button" },
+    { n: 26, find: ">Discard the edit</button>", tag: "button" },
   ],
   CommentEditActs: [
     { n: 1, find: ">Done</button>", tag: "button" },
@@ -3003,6 +3008,11 @@ Object.assign(FLOW_MARKERS, {
     // The `fault` chip's `no-word-back` (round 71): Retry asks the server
     // first, its own act, the next free number.
     { n: 25, find: ">Retry</button>", tag: "button", skip: 5 },
+    // The `fault` chip's `bug` (round 74): `SealFaultBug`'s three ways out,
+    // the next free numbers, as `ReplySeal` numbers its own.
+    { n: 26, find: ">Try again</button>", tag: "button" },
+    { n: 27, find: ">Report a problem</button>", tag: "button" },
+    { n: 28, find: ">Discard the edit</button>", tag: "button" },
     { n: 24, find: ">Undo</button>", tag: "button" },
     { n: 20, find: ">Remove it</button>", tag: "button" },
     // Round 51 act 2: the `upload` chip's `refused` row line, the same act.
