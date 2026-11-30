@@ -108,9 +108,9 @@ ALWAYS profile.identity.name is shown whole on at most two lines, the named exce
 
 ALWAYS profile.identity.name takes the largest whole-pixel size, from 22 down in steps of 1, at which it holds two lines, its line-height round(size × 28 / 22) px, and the handle line and the rest of the head keep their sizes GIVEN at 22px it would take more than two lines, several words or one long word alike, with no smallest size: two lines are the hard cap
 
-WHEN the Everything tab's first page has not arrived 200ms after it was asked for -> profile.chronicle.loading stands in the list's place, reading Loading… AND NEVER Nothing here yet. stands meanwhile AND NEVER a skeleton card or a spinner appears
+WHEN the chronicle's first page has not arrived 200ms after it was asked for -> profile.chronicle.loading stands in the list's place, reading Loading… AND NEVER Nothing here yet. stands meanwhile AND NEVER a skeleton card or a spinner appears
 
-WHEN the Everything tab's first page does not arrive -> profile.chronicle.moreFault stands where the list would stand, reading Can't reach the server — this activity can't load right now., then profile.chronicle.moreFault.retry as an inline action AND NEVER the line takes the error colour AND NEVER a full-tab fault stands
+WHEN the chronicle's first page does not arrive -> profile.chronicle.moreFault stands where the list would stand, reading Can't reach the server — this activity can't load right now., then profile.chronicle.moreFault.retry as an inline action AND NEVER the line takes the error colour AND NEVER a full-tab fault stands
 
 WHEN tap profile.chronicle.moreFault.retry -> the first page is read again AND Loading… stands in the row's place once the read is 200ms late
 

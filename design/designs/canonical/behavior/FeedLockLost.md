@@ -6,7 +6,7 @@ ALWAYS feed.lockLostNotice is the security notice's vehicle: the olive account-n
 
 ALWAYS the notice is delivered exactly once, and only on the device whose lock was lost
 
-ALWAYS feed.lockLostNotice stands after feed.securityNotice and before the key card GIVEN both notices are due on the same sign-in
+ALWAYS feed.lockLostNotice stands after feed.securityNotice and before KeyElsewhere's card GIVEN both notices are due on the same sign-in
 
 ALWAYS feed.lockLostNotice.title reads Your key is gone for good GIVEN the account has no recovery code
 
@@ -20,9 +20,9 @@ ALWAYS feed.lockLostNotice carries feed.lockLostNotice.dismiss alone, outlined, 
 
 WHEN press feed.lockLostNotice.dismiss -> feed.lockLostNotice goes AND NEVER feed.lockLostNotice returns
 
-ALWAYS the key card under the notice is KeyElsewhere's, its restore working, GIVEN the account has a recovery code
+ALWAYS KeyElsewhere's card stands under the notice, its restore working, GIVEN the account has a recovery code
 
-ALWAYS feed.keyCard stands in the key card's place, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key is gone
+ALWAYS feed.keyCard stands where KeyElsewhereNoBackup's card stands, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key is gone
 
 ALWAYS feed.keyCard keeps the feed card's ground with the brand ring and the mark, never the olive, GIVEN the account can never sign again
 
@@ -30,7 +30,7 @@ ALWAYS feed.keyCard carries feed.keyCard.deleteAccount alone, outlined and left-
 
 ALWAYS feed.keyCard stands on this device after the notice is put away, and has no way to put it away
 
-WHEN press feed.keyCard.deleteAccount -> Delete account opens on what goes and what stays
+WHEN press feed.keyCard.deleteAccount -> the DeleteAccount page opens on what goes and what stays
 
 ALWAYS every signing door on the account answers as a key-absent door does, its notice opening and nothing staged or signed, and never offers Restore the key, GIVEN the account can never sign again
 
