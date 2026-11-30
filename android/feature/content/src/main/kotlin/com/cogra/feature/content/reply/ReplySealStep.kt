@@ -59,6 +59,8 @@ import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.referenceLabel
 import com.cogra.feature.content.tagsCountWords
+import com.cogra.feature.content.wizard.SealBugNotice
+import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.actsCountReading
 import com.cogra.feature.content.wizard.sealLabel
 
@@ -150,9 +152,23 @@ internal fun ColumnScope.ReplySealActions(
     onBack: () -> Unit,
     onRestoreKey: () -> Unit,
     onLeave: () -> Unit,
+    /** The bug notice's `Report a problem`: the report opens over the seal, which waits as it was. */
+    onReport: () -> Unit = {},
+    /** The bug notice's `Discard the reply`: asks first. */
+    onDiscardAsked: () -> Unit = {},
 ) {
     if (state.keyAbsent) {
         ReplyKeyAbsentCard(onRestoreKey = onRestoreKey, onLeave = onLeave)
+    } else if (state.bugNotice) {
+        // `ReplySealBugFoot`: the post seal's notice at reply scale, in Sign
+        // comment's place and Back's (ReplySeal.md:25).
+        SealBugNotice(
+            onTryAgain = onSign,
+            onReport = onReport,
+            discardLabel = "Discard the reply",
+            onDiscard = onDiscardAsked,
+            tags = SealBugTags("reply_seal_bug", "reply_seal_try_again", "reply_seal_report", "reply_seal_discard"),
+        )
     } else {
         // `ComposeSealUploading`: while this shows, the sign button is
         // held — nothing signs until the pictures it signs exist.
