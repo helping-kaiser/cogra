@@ -323,7 +323,7 @@ const ADA_POST = {
 const TOBIAS_POST = {
   id: "dd44f5de-d68c-4931-aabc-915cefadab7f",
   author: TOBIAS,
-  content: "Low tide at six tomorrow — anyone walking the flats?",
+  content: "Low tide at six tomorrow, anyone walking the flats?",
   timestamp: "1h",
   score: "3.10",
   comments: 1,
@@ -6332,7 +6332,7 @@ const reachesThrough = (handles) => {
   return full.length > WHY_LINE_CHARS ? `Through ${named[0]}` : full;
 };
 const SALTMAPS_TAGGED = [
-  { kind: "post", title: "Low tide at six tomorrow — anyone walking the flats?", by: TOBIAS, age: "1h" },
+  { kind: "post", title: "Low tide at six tomorrow, anyone walking the flats?", by: TOBIAS, age: "1h" },
   { kind: "post", title: SOL_POST.title, by: SOL, age: "3d", cover: SOL_POST.media[0].src },
   { kind: "comment", title: "Low tide is kinder to the rubbings than noon ever was.", by: ADA, age: "4d" },
 ];

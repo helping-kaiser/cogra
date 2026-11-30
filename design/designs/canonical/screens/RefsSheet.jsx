@@ -90,7 +90,7 @@ export function Screen() {
           <div style={{ display: "{{postRemoved}}" }} data-node-chip="target" data-node-key="removed">
             <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" removed="Removed by its author" redacted pair={{ pDirected: 0.55, pInterest: 0.2 }} node="reference" nodeKey="2" />
           </div>
-          <ReferenceRow kind="post" name="Low tide at six tomorrow — anyone walking the flats?" pair={{ pDirected: 0.1, pInterest: 0.1 }} onOpen={() => {}} node="reference" nodeKey="3" />
+          <ReferenceRow kind="post" name="Low tide at six tomorrow, anyone walking the flats?" pair={{ pDirected: 0.1, pInterest: 0.1 }} onOpen={() => {}} node="reference" nodeKey="3" />
           <ReferenceRow kind="comment" name="That stretch after the second bend…" pair={{ pDirected: 0.1, pInterest: 0.1 }} pending onOpen={() => {}} node="reference" nodeKey="4" />
         </RefsSheetRows>
       </BottomSheet>

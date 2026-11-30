@@ -750,7 +750,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">coastroad<", tag: "button" },
     { n: 2, find: ">Mira Voss<", tag: "button" },
     { n: 3, find: ">Salt maps of the coast road<", tag: "button" },
-    { n: 3, find: ">Low tide at six tomorrow — anyone walking the flats?<", tag: "button" },
+    { n: 3, find: ">Low tide at six tomorrow, anyone walking the flats?<", tag: "button" },
     { n: 4, find: ">That stretch after the second bend…<", tag: "button" },
     { n: 5, find: 'class="cg-scrim-in"', tag: "div" },
   ],
