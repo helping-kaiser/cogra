@@ -1796,7 +1796,7 @@ impl Rig {
             api::relay::submit_approval(&standin, &self.pool, id, signature).await
         };
         match (valid, relayed) {
-            (true, Err(api::relay::RelayError::Boundary(BoundaryError::Substrate(_)))) => {}
+            (true, Err(api::relay::RelayError::OutcomeUnknown { .. })) => {}
             (false, Err(api::relay::RelayError::SignatureInvalid(_))) => {}
             (_, other) => panic!("unexpected relay outcome: {other:?}"),
         }
