@@ -183,6 +183,9 @@
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
+        "feed.didntSign": [],
+        "feed.didntSign.review": [],
+        "feed.didntSign.title": [],
         "feed.keyCard": [],
         "feed.keyCard.attachFault": [
           "attach"
@@ -4320,6 +4323,72 @@
         "deleteAccount.title": []
       }
     },
+    "DidntSign": {
+      "prefix": "didntSign",
+      "keys": {
+        "didntSign.empty": "the rows chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "didntSign.unsigned": "the act's position on the Didn't sign page, newest first, counted from 1 (DidntSign)"
+      },
+      "nodes": {
+        "didntSign.empty": [
+          "empty"
+        ],
+        "didntSign.empty.title": [
+          "empty"
+        ],
+        "didntSign.header": [],
+        "didntSign.header.back": [],
+        "didntSign.header.title": [],
+        "didntSign.unsigned": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "didntSign.unsigned.kind": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "didntSign.unsigned.mark": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "didntSign.unsigned.name": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "didntSign.unsigned.retry": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "didntSign.unsigned.state": [
+          "1"
+        ]
+      }
+    },
     "EditActs": {
       "prefix": "postEdit",
       "keys": {
@@ -4521,11 +4590,13 @@
         "postEdit.facts.sensitive.value": [],
         "postEdit.fault": [
           "unsent",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postEdit.fault.retry": [
           "unsent",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postEdit.gate": [
           "uploading",
@@ -5483,7 +5554,10 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ]
+        ],
+        "feed.didntSign": [],
+        "feed.didntSign.review": [],
+        "feed.didntSign.title": []
       }
     },
     "FeedBare": {
@@ -18139,31 +18213,37 @@
         "postDetail.dialog": [
           "asking",
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.dialog.body": [
           "asking",
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.dialog.keep": [
           "asking",
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.dialog.line": [
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.dialog.remove": [
           "asking",
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.dialog.title": [
           "asking",
           "failed",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postDetail.header": [],
         "postDetail.header.back": [],

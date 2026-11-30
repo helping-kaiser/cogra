@@ -614,6 +614,15 @@
       "page": "patterns"
     },
     {
+      "file": "DidntSign.dc.html",
+      "title": "Didn't sign · everything that waits for you",
+      "x": 2880,
+      "y": 1928,
+      "w": 390,
+      "h": 844,
+      "page": "patterns"
+    },
+    {
       "file": "RowSigning.dc.html",
       "title": "Signing · on the target's row, and a comfort's revert",
       "x": 3360,
