@@ -674,6 +674,27 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
   );
 }
 
+/* THE DOOR TO `DidntSign` (jakob 2026-11-30, 16b + 22), one card on every
+   feed head that draws it (`Feed`, `ApplicantFeed`): the count line as the
+   card's title — `1 thing didn't sign.`, `{n} things didn't sign.` — and
+   `Review` at its end, `ComposeExpired`'s small filled action in
+   `Open the draft`'s place. The feed card's ground (see `Feed`). The
+   `didntSign` chip shows it; `none` draws nothing, so the head is as it was. */
+const DIDNT_SIGN_CARD_VALS = `didntSignShown: this.props.didntSign === "none" ? "none" : "block", didntSignTitle: this.props.didntSign === "one" ? "1 thing didn't sign." : "2 things didn't sign."`;
+function DidntSignCard() {
+  return (
+    <div style={{ display: "{{didntSignShown}}" }}>
+      <TaskCard title="{{didntSignTitle}}" node="didntSign">
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <Button size="sm" node="review">
+            Review
+          </Button>
+        </div>
+      </TaskCard>
+    </div>
+  );
+}
+
 /* The key ceremony, as the two dialogs find it (readme §13, entry). KeyConfirm
    and KeyDecline are the SAME screen under a different ask, so the screen is
    written once and the boards differ only in the dialog stacked on it — the

@@ -176,6 +176,8 @@ export const FLOW_MARKERS = {
     { n: 3, find: ">Create my key</button>", tag: "button" },
     ...post({ author: 4, menu: 5, media: 6, more: 7, topic: 8, refs: 9, stance: 10, score: 11, comments: 12 }),
     ...nav(13),
+    // The door to DidntSign (round 71, the `didntSign` chip).
+    { n: 23, find: ">Review</button>", tag: "button" },
   ],
   ApplicantWaiting: [
     ...post({ author: 1, menu: 2, media: 3, more: 4, topic: 5, refs: 6, stance: 7, score: 8, comments: 9 }),
@@ -368,6 +370,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="3 comments"', tag: "button" },
     { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(11),
+    // The door to DidntSign (round 71, the `didntSign` chip).
+    { n: 19, find: ">Review</button>", tag: "button" },
   ],
   /* The sheet's chips all share via 2, the topic chips included (the topic
      round): every chip in here stages in place, which is one act whatever it
@@ -2966,6 +2970,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 19, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 23, find: ">Retry</button>", tag: "button", skip: 3 },
     { n: 23, find: ">Retry</button>", tag: "button", skip: 4 },
+    // The `fault` chip's `no-word-back` (round 71): Retry asks the server
+    // first, its own act, the next free number.
+    { n: 25, find: ">Retry</button>", tag: "button", skip: 5 },
     { n: 24, find: ">Undo</button>", tag: "button" },
     { n: 20, find: ">Remove it</button>", tag: "button" },
     // Round 51 act 2: the `upload` chip's `refused` row line, the same act.
@@ -3826,6 +3833,13 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: ">Sign them</button>", tag: "button" },
     // The kept approval's door (the `approval` chip, jakob 2026-10-05, B7).
     { n: 4, find: ">Open Invites</button>", tag: "button" },
+  ],
+  // Everything that did not sign (round 71): every row's Retry is one
+  // control drawn per row, and so is a row's body where it opens something.
+  DidntSign: [
+    { n: 1, find: 'aria-label="Back"', tag: "a" },
+    { n: 2, find: ">Retry</button>", tag: "button", all: true },
+    { n: 3, find: "border:0;background:none;padding:0", tag: "button", all: true },
   ],
   // Its seal: `ProfileEditSeal`'s five controls, in the same order.
   KeptPicksSeal: [
