@@ -7191,3 +7191,10 @@ Round 72, item 1. `SignOutConfirm`'s blessed body promises the key, the draft an
 stay `locked until you sign in again`. `FeedLockLost` is the case where that lock can no longer be
 opened, so the promise holds only while the server can open it. Options: (a) keep the clause, the lost
 lock being rare and told when it happens; (b) a softer clause. His call; nothing changed.
+
+### 321 · A blurred backdrop beside a clip that does not fill the stage · *design* · **post-MVP**
+
+Round 73, item 1 (jakob 2026-11-30, 29.1). A clip on the stream stands whole at its own shape, and the
+stage around it is the stream's black. jakob's idea for later: in place of the black, a blur that
+answers the clip, as the large video apps draw beside short content. Not drawn; the MVP keeps the
+black.
