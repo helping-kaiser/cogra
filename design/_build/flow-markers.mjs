@@ -1639,8 +1639,12 @@ Object.assign(FLOW_MARKERS, {
     // The score door is drawn once per face the `state` chip shows (the
     // figure, settling's bare glyph, the dash): one door, one number.
     { n: 7, find: ">Feed score</span>", tag: "button", all: true },
-    { n: 8, find: ">More</button>", tag: "button" },
+    // The caption's opener reads More or, unfolded, Less (the `caption`
+    // chip, round 73): one control, one number.
+    { n: 8, find: ">{{moreLabel}}</button>", tag: "button" },
+    // The clip, at either shape the `shape` chip draws (round 73).
     { n: 9, find: 'alt="A man standing at the edge', tag: "img" },
+    { n: 9, find: 'alt="Two hands turning a bunch of grapes', tag: "img" },
     { n: 10, find: 'aria-label="Seek"', tag: "div" },
     ...nav(11),
     // The slice-3 round's faces (jakob 2026-10-12): the card's play disc under
@@ -1648,14 +1652,16 @@ Object.assign(FLOW_MARKERS, {
     // comes before the caption, so the first bare Retry is the face's), and
     // the load-more fault's Retry at the caption's head.
     { n: 16, find: 'aria-label="Play this video"', tag: "button" },
-    // The stage's own Retry (`unloaded`, round 50 act 3) comes first in the
-    // markup, so the face's is the second bare Retry.
-    { n: 17, find: ">Retry</button>", tag: "button", skip: 1 },
+    // The stage's own two Retries (`unloaded`, round 50 act 3; `unloaded-bare`,
+    // round 73) come first in the markup, so the face's is the third bare Retry.
+    { n: 17, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 18, find: 'aria-label="Retry loading more"', tag: "button" },
     // The rail's ⋮ (round 49, M2): the post's menu over the stream.
     { n: 19, find: 'aria-label="More on this post"', tag: "button" },
-    // A clip that cannot load (round 50 act 3, C6): its cover's Retry.
+    // A clip that cannot load (round 50 act 3, C6): its cover's Retry, and the
+    // same Retry alone on the black where the cover did not load (round 73).
     { n: 20, find: ">Retry</button>", tag: "button" },
+    { n: 20, find: ">Retry</button>", tag: "button", skip: 1 },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1685,6 +1691,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: ">Edit</button>", tag: "button" },
     { n: 10, find: ">Mark as sensitive</button>", tag: "button" },
     { n: 11, find: ">Remove</button>", tag: "button" },
+    // `emptied` (round 73): the hide's snackbar, its Undo.
+    { n: 12, find: ">Undo</button>", tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.

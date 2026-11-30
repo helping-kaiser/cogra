@@ -3929,6 +3929,37 @@ const ADA_GRAPES_POST = {
 /* The bottom bar's height — what the stream's own chrome has to clear. */
 const BAND_HEIGHT = 64;
 
+/* ── The stream's frame (jakob 2026-11-30, 29.3) ──────────────────────────
+   The bottom bar wears the app's theme on the stream, exactly the bar every
+   root wears, and the stream's dark scope — the stage, its black and the
+   chrome over it — ends at the bar's top edge: the bar's 64px and its own 1px
+   hairline above the screen's foot. `ReelFrame` stacks the two; the chrome
+   is placed from that edge, where it always stood. */
+const REEL_RAIL_FOOT = 95;
+const REEL_CAPTION_FOOT = 65;
+const REEL_SEEK_FOOT = 3;
+
+function ReelFrame({ children, bar }) {
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
+      <div data-theme="dark" style={{ position: "relative", flex: 1, minHeight: 0, background: "#000", overflow: "hidden" }}>
+        {children}
+      </div>
+      {bar}
+    </div>
+  );
+}
+
+/* A clip on the stage stands whole at its own shape, as large as the stage
+   allows, centred on the stream's black (jakob 2026-11-30, 29.1: "we never
+   show less of the video"). */
+const REEL_CLIP_FIT = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" };
+
+/* The stream's bottom wash, from the bar's top edge: the same gradient that
+   ran 260px from the screen's foot at 0.62, cut at the edge, so it reads
+   195px at 0.465 (0.62 × 195 / 260) and lies on the frame exactly as before. */
+const REEL_WASH_BOTTOM = { position: "absolute", left: 0, right: 0, bottom: 0, height: 195, background: "linear-gradient(to top, rgba(0,0,0,0.465), rgba(0,0,0,0))" };
+
 /* ── The license sheet's axis rows (the seal's, and the account default's) ──
    The chooser master draws the two axes as a wrapped row of native radios — a
    form control for a settings page — where a sheet is a decision surface: one
