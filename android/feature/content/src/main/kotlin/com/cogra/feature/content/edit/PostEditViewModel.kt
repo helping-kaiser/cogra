@@ -150,6 +150,11 @@ data class PostEditUiState(
     val countChanged: Boolean = false,
     /** The write rule refused: `You can't sign right now` takes the commit's place. */
     val writeRuleRefused: Boolean = false,
+    /**
+     * `This shouldn't have happened` takes the commit's place: the edit's act
+     * refused whose target landed (EditCompose.md:129) — no server words.
+     */
+    val bugNotice: Boolean = false,
     /** The key is not on this device: the key-absent seal stands, nothing staged. */
     val keyAbsent: Boolean = false,
     val refusal: String? = null,
@@ -395,6 +400,9 @@ class PostEditViewModel @Inject constructor(
         _state.update { it.copy(confirmingDiscard = true) }
         return false
     }
+
+    /** `Discard the edit` under the bug's notice: it asks first, always (EditCompose.md:131). */
+    fun onDiscardAsked() = _state.update { if (it.pressed) it else it.copy(confirmingDiscard = true) }
 
     /** `Keep writing` — the dialog closes onto the edit as it was. */
     fun onKeepWriting() = _state.update { it.copy(confirmingDiscard = false) }
@@ -772,6 +780,7 @@ class PostEditViewModel @Inject constructor(
                 slow = false,
                 countChanged = false,
                 refusal = null,
+                bugNotice = false,
                 signingFailed = false,
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
@@ -890,14 +899,15 @@ class PostEditViewModel @Inject constructor(
     }
 
     /**
-     * A refusal from the edit record: the write rule's takes the commit's
-     * place; anything else says its piece once (F2).
+     * A refusal from the edit record: the write rule's notice, or — any other
+     * refusal of an act whose target landed — the bug's notice in the
+     * commit's place, never the server's words (EditCompose.md:119, :129).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
         if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) {
             st.copy(writeRuleRefused = true)
         } else {
-            st.copy(refusal = errors.firstOrNull()?.message)
+            st.copy(bugNotice = true)
         }
     }
 
