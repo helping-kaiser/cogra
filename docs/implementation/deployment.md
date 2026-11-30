@@ -43,7 +43,7 @@ Postgres as everything else, which shapes the backup rules below.
 | `cogra-web` | `cogra-web:<commit>` | edge | none |
 | `cogra-api` | `cogra-api:<commit>` | edge, internal | none |
 | `cogra-ranker` | `cogra-ranker:<commit>` | internal | none |
-| `cogra-postgres` | `postgres:18-alpine` | internal | none |
+| `cogra-postgres` | `postgres:19-alpine` | internal | none |
 | `cogra-media` | MinIO, dev's pin | internal | none |
 | `cogra-media-held` | MinIO, dev's pin | internal | none |
 | `cogra-media-init`, `cogra-media-held-init` | MinIO, one-shot | internal | none |
@@ -419,7 +419,7 @@ podman exec -i cogra-api release publish --component web --version <v> \
 
 ## Postgres upgrades
 
-The pin is `postgres:18-alpine`. A major upgrade is a dump and
+The pin is `postgres:19-alpine`. A major upgrade is a dump and
 restore, never a tag bump in place: the data directory's format
 changes between majors.
 

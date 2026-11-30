@@ -562,6 +562,13 @@ describe("the settings page", () => {
     expect(push).toHaveBeenCalledWith("/settings/whats-new");
   });
 
+  it("report_a_problem_opens_the_report_page", async () => {
+    renderSettings();
+    await screen.findByTestId("settings.about.contact.value");
+    fireEvent.click(screen.getByTestId("settings.about.report"));
+    expect(push).toHaveBeenCalledWith("/settings/report");
+  });
+
   it("says a subpage's return in its snackbar, once", async () => {
     search = new URLSearchParams("done=handle");
     renderSettings();
@@ -849,10 +856,13 @@ describe("signing out", () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings();
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
+    window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).not.toBeNull();
+    // A plain sign-out keeps the report's words, hidden until this account returns (seam 504 D2).
+    expect(window.localStorage.getItem("cogra.reportWords.acct-1")).toBe("a half-written report");
     // A remembered sign-out clears nothing — the draft and its sealed copies included.
     expect(drafts.clear).not.toHaveBeenCalled();
     expect(seals.forget).not.toHaveBeenCalled();
@@ -937,11 +947,16 @@ describe("signing out", () => {
       okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
     );
     const { identity, drafts, seals, forgetSeenRecord, tokens, deviceLock } = renderSettings({ ephemeral: true });
+    window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
+    window.localStorage.setItem("cogra.reportWords.acct-2", "another account's report");
     await screen.findByTestId("settings.backup.recovery.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     fireEvent.click(await screen.findByTestId("settings.dialog.erase"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).toBeNull();
+    // The report's kept words go with the draft — this account's, and no other's (seam 504 D2).
+    expect(window.localStorage.getItem("cogra.reportWords.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.reportWords.acct-2")).toBe("another account's report");
     expect(drafts.clear).toHaveBeenCalled();
     expect(seals.forget).toHaveBeenCalled();
     expect(forgetSeenRecord).toHaveBeenCalledWith("acct-1");
@@ -1454,5 +1469,36 @@ describe("What your feed shows (SettingsReading.md)", () => {
     expect(window.localStorage.getItem("cogra.feed.default.acct-1")).toBeNull();
     expect(screen.getByTestId("settings.reading.feed")).toHaveTextContent("Posts");
     expect(screen.getByTestId("settings.reading.feed")).toHaveFocus();
+  });
+});
+
+describe("Watch the intro again (Settings.md:135, OnboardingSteps.md:7)", () => {
+  it("opens the intro at its first card, and Skip brings Settings back", async () => {
+    renderSettings();
+    fireEvent.click(await screen.findByTestId("settings.about.intro"));
+    expect(screen.getByTestId("intro")).toHaveAttribute("data-card", "steps");
+    fireEvent.click(screen.getByTestId("onboarding.next"));
+    fireEvent.click(screen.getByTestId("onboarding.skip"));
+    expect(screen.queryByTestId("intro")).toBeNull();
+    expect(screen.getByTestId("settings.about.intro")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("Start reading brings Settings back (OnboardingVouch.md:29)", async () => {
+    renderSettings();
+    fireEvent.click(await screen.findByTestId("settings.about.intro"));
+    for (let step = 1; step <= 5; step++) fireEvent.click(screen.getByTestId("onboarding.next"));
+    expect(screen.queryByTestId("intro")).toBeNull();
+    expect(screen.getByTestId("settings.about.intro")).toBeInTheDocument();
+  });
+
+  it("gives focus back to Watch the intro again on leave", async () => {
+    renderSettings();
+    const row = await screen.findByTestId("settings.about.intro");
+    row.focus();
+    fireEvent.click(row);
+    expect(screen.getByTestId("onboarding.title")).toHaveFocus();
+    fireEvent.click(screen.getByTestId("onboarding.skip"));
+    expect(row).toHaveFocus();
   });
 });

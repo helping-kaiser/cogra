@@ -41,6 +41,7 @@ import { sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-dr
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { KEY_CEREMONY_FROM_SETTINGS, keyMade, YOUR_KEY_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { ReplayIntro } from "@/lib/intro/intro-gate";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { seenRecord } from "@/lib/history/seen-record";
 import { forgetSeen } from "@/lib/history/seen-sync";
@@ -52,6 +53,7 @@ import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
+import { forgetKeptWords } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
@@ -241,6 +243,7 @@ export function SettingsView({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its Retry. */
   const [licenseFailed, setLicenseFailed] = useState<License | null>(null);
 
@@ -445,6 +448,9 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
+    // The report's kept words are this account's, as its draft is, and go
+    // with it (`report/report-problem.ts`; seam 504 D2).
+    if (accountId !== null) forgetKeptWords(accountId);
   };
 
   const endSession = async (purge: boolean) => {
@@ -838,10 +844,14 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup label="About" node={node("about")}>
-          {/* DRIFT (the intro, Report a problem packets; Privacy and Terms
-              await their documents): rows whose destination is not built yet
-              open nothing. */}
-          <SettingsRow label="Watch the intro again" onOpen={() => {}} node={node("about.intro")} />
+          {/* DRIFT (Privacy and Terms await their documents): rows whose
+              destination is not built yet open nothing. The intro re-opens
+              at its first card (Settings.md:135). */}
+          <SettingsRow
+            label="Watch the intro again"
+            onOpen={() => setIntroOpen(true)}
+            node={node("about.intro")}
+          />
           <SettingsRow
             label="About CoGra"
             onOpen={() => router.push("/about?from=settings")}
@@ -853,7 +863,7 @@ export function SettingsView({
             onOpen={() => router.push("/settings/whats-new")}
             node={node("about.whatsNew")}
           />
-          <SettingsRow label="Report a problem" onOpen={() => {}} node={node("about.report")} />
+          <SettingsRow label="Report a problem" onOpen={() => router.push("/settings/report")} node={node("about.report")} />
           <SettingsRow
             label="Contact"
             value={CONTACT_ADDRESS}
@@ -927,6 +937,9 @@ export function SettingsView({
           }}
         />
       )}
+
+      {/* The intro over Settings; Skip and Start reading bring Settings back. */}
+      {introOpen && <ReplayIntro onLeave={() => setIntroOpen(false)} />}
 
       {licenseOpen && (
         <SettingsLicenseSheet

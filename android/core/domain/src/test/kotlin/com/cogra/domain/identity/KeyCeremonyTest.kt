@@ -10,6 +10,7 @@ import com.cogra.crypto.verify
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.repo.SessionRepository
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.testing.FakeDeviceData
@@ -257,7 +258,8 @@ class KeyCeremonyTest {
         tokens: FakeTokenStore,
         device: DeviceData,
         explore: FakeExploreDeviceStore = FakeExploreDeviceStore(),
-    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore)
+        reportWords: ReportWords = ReportWords(),
+    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore, reportWords)
 
     private fun offlineSessions() = object : ThrowingSessionRepository() {
         override suspend fun revokeSession(id: String?): Outcome<Unit> =
@@ -319,6 +321,46 @@ class KeyCeremonyTest {
         assertThat(explore.recentsNow("u1")).isEmpty()
         assertThat(explore.recentsNow("u2")).containsExactly("coast")
         assertThat(explore.recentsNow(null)).containsExactly("tide")
+    }
+
+    /** Seam 504 D2 — a remembered sign-out keeps the report's words, the account's own. */
+    @Test
+    fun aRememberedSignOutKeepsTheReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).signOut()
+        assertThat(words.of("u1")).isEqualTo("The seal said no.")
+        assertThat(words.of("u2")).isEqualTo("Mine.")
+    }
+
+    /** SignOutConfirm.md:21, seam 504 D2 — `Erase them and sign out` erases the leaver's words only. */
+    @Test
+    fun aDontRememberSignOutErasesTheLeavingAccountsReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        identity.forgetOnSignOut = true
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).signOut()
+        assertThat(words.of("u1")).isEmpty()
+        assertThat(words.of("u2")).isEqualTo("Mine.")
+    }
+
+    /** EraseConfirm.md:21 — erasing everything takes every account's report words. */
+    @Test
+    fun eraseEverythingErasesEveryAccountsReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).eraseEverything()
+        assertThat(words.of("u1")).isEmpty()
+        assertThat(words.of("u2")).isEmpty()
     }
 
     @Test
