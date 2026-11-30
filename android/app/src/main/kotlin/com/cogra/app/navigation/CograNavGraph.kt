@@ -457,6 +457,9 @@ private val READ_SURFACES = listOf(
     History::class,
     Notifications::class,
     ScoreTrace::class,
+    // `Reel.md:19`: the bottom bar stays on the stream, lighting the root its
+    // list stands in, in the app's theme (seam 513, G14).
+    Reel::class,
 )
 
 /**
@@ -513,4 +516,5 @@ private val BAR_NODES = listOf(
     History::class to DataNode("history") / "bottomBar",
     // The trace's four levels share the `feedEntry` prefix (round 7).
     ScoreTrace::class to DataNode("feedEntry") / "bottomBar",
+    Reel::class to DataNode("reel") / "bottomBar",
 )
