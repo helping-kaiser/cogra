@@ -1673,7 +1673,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «author chip» on 42 boards → ProfileOther",
+        "start · «author chip» — to ProfileOther on 42 boards → ProfileOther",
         "end · arrival at ProfileOther"
       ],
       "boards": [

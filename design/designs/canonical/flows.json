@@ -430,7 +430,7 @@
     {
       "name": "visit-an-author",
       "description": "The author chip, wherever a post is drawn, opens that person's profile; their chronicle is what the reader came for.",
-      "start": { "control": "author chip" }
+      "start": { "control": "author chip", "to": "ProfileOther" }
     },
     {
       "name": "open-a-posts-pictures",
