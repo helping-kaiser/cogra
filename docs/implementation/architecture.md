@@ -76,7 +76,7 @@ ever what a record *is* — that is always the L1 record itself.
 |---|---|
 | Backend language | Rust — latest stable toolchain (`rust-toolchain.toml` tracks `stable`), 2024 edition |
 | API | Axum + async-graphql |
-| Store | PostgreSQL 16 (SQLx) — record mirror, overlay, L2 truth |
+| Store | PostgreSQL 19 (SQLx) — record mirror, overlay, L2 truth |
 | Media | A standalone S3-compatible object store, digest-verified against payload envelopes |
 | Graph substrate | PeerNetworks Layer 1, behind one interface boundary |
 | Admission balance | Burn value `B_i` from a realization, consume-only |
