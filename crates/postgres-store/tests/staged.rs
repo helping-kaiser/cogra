@@ -748,6 +748,119 @@ async fn a_refused_approval_send_is_deleted_at_the_reap(pool: PgPool) {
     );
 }
 
+/// Whether an approval has left for the host is read from the send marks,
+/// not from the state column: a write in `awaiting_approval` with a send
+/// open has left, one whose only send the host refused has not, and one
+/// whose acceptance is recorded has. A write that does not exist has sent
+/// nothing.
+///
+/// A write whose approval was sent reads as left until a definite refusal takes the send back.
+/// ´claim:staged:an-open-send-reads-as-an-approval-that-left´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    assert!(!staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    assert_eq!(
+        staged::load(&pool, id).await.expect("loads").state,
+        StagedState::AwaitingApproval,
+        "the column alone still reads awaiting_approval"
+    );
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::approval_refused(&pool, id).await.expect("settles");
+    assert!(!staged::approval_left(&pool, id).await.expect("reads"));
+
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    staged::record_relaying(&pool, id).await.expect("relays");
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+    assert!(
+        !staged::approval_left(&pool, Uuid::new_v4())
+            .await
+            .expect("reads")
+    );
+}
+
+/// The host's acceptance and the `relaying` state are one transaction: a
+/// transition that fails takes the acceptance with it, so the write keeps
+/// its open send and still reads as an approval that left — never as an
+/// accepted approval with no send open on a write awaiting approval. A
+/// transition that misses because the GC expired the write still records
+/// the acceptance, which is the host's fact.
+///
+/// An accepted approval is recorded together with the relaying state, or not at all, unless the write has expired.
+/// ´claim:staged:an-accepted-approval-commits-with-its-state´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse_relaying() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'injected: the transition fails'; END $$;
+         CREATE TRIGGER refuse_relaying BEFORE UPDATE ON staged_writes
+             FOR EACH ROW WHEN (NEW.state = 'relaying' AND OLD.state = 'awaiting_approval')
+             EXECUTE FUNCTION refuse_relaying();",
+    )
+    .execute(&pool)
+    .await
+    .expect("injects");
+
+    assert!(matches!(
+        staged::record_relaying(&pool, id).await,
+        Err(StagedError::Storage(_))
+    ));
+    assert_eq!(
+        approval_marks(&pool, id).await,
+        ("awaiting_approval".to_string(), false, 1),
+        "the acceptance rolled back with the transition"
+    );
+    assert!(staged::approval_left(&pool, id).await.expect("reads"));
+
+    sqlx::raw_sql("DROP TRIGGER refuse_relaying ON staged_writes")
+        .execute(&pool)
+        .await
+        .expect("lifts");
+    staged::record_relaying(&pool, id).await.expect("relays");
+    assert_eq!(
+        approval_marks(&pool, id).await,
+        ("relaying".to_string(), true, 0)
+    );
+
+    let late_p = proposal("alice", 1);
+    let late = stage(&pool, actor_id, &late_p, 0).await;
+    seal(&pool, late, &late_p, 22, false).await;
+    staged::mark_approval_sent(&pool, late).await.expect("marks");
+    staged::expire_one(&pool, late, 8).await.expect("expires");
+    assert!(matches!(
+        staged::record_relaying(&pool, late).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert_eq!(
+        approval_marks(&pool, late).await,
+        ("expired".to_string(), true, 0),
+        "the acceptance stands on the expired write"
+    );
+}
+
+/// The state, whether the acceptance is recorded, and the open sends.
+async fn approval_marks(pool: &PgPool, id: Uuid) -> (String, bool, i32) {
+    sqlx::query_as(
+        "SELECT state, approved_at IS NOT NULL, approval_sends_open
+         FROM staged_writes WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .expect("reads")
+}
+
 /// No approval was sent for a write sealed but never approved, nor for an
 /// admission approval held and never relayed: the host cannot order
 /// either, so the reap deletes both with no carriage row. The hold alone
