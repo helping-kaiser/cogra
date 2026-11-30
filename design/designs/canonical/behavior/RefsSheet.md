@@ -32,8 +32,8 @@ WHEN the sheet opens -> postDetail.refsSheet stands at its final height at once,
 
 WHEN the rows have not arrived 200ms after the sheet opened -> postDetail.refsSheet.loading stands in the rows' place, reading Loading… AND NEVER a skeleton row or a spinner appears
 
-WHEN the rows do not arrive -> postDetail.refsSheet.fault stands in the rows' place under the title, reading Can't reach the server — references can't load right now., then postDetail.refsSheet.fault.retry as an inline action AND NEVER the line takes the error colour AND NEVER the sheet changes height
+WHEN the rows do not arrive -> postDetail.refsSheet.fault stands in the rows' place under the title, reading Can't reach the server — references can't load right now. over postDetail.refsSheet.fault.retry, outlined AND NEVER the sheet changes height
 
-WHEN tap postDetail.refsSheet.fault.retry -> the rows are read again AND Loading… stands in the row's place once the read is 200ms late
+WHEN tap postDetail.refsSheet.fault.retry -> the rows are read again AND Loading… stands in the fault's place once the read is 200ms late
 
 ALWAYS the rows scroll inside the sheet GIVEN they outgrow its ceiling

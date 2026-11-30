@@ -1674,18 +1674,19 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   it over an outlined `Retry`
   — `this profile`, `notifications`, `tags`, `results`, and the tag page's `this tag` (*blessed (jakob 2026-11-13, N10)*) (one rule, round
   25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
-  the post's own page's `this post` (`PostUnreachable`) and the feed's
+  the post's own page's `this post` (`PostUnreachable`), the references
+  sheet's `references` in its rows' place as the pickers set theirs
+  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), and the feed's
   `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
-  *blessed (jakob 2026-11-30, 18c, 16e)*) — the feed's noun is never
+  *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
   `posts`, which the filter can make untrue; a failed refresh with posts
   on screen says the same line with `Retry` directly above the first post;
   a list's first page under a standing header sets it as the quiet row
   in the list's place, `Retry` inline ending the line — `posts`,
   `comments` (jakob 2026-11-12, question 19: `ProfileTabFirstPage` on
   `ProfilePosts`, `ProfileComments` and their own twins), the Everything
-  tab's `this activity` (`Profile`'s and `ProfileOther`'s `load`) and the
-  references sheet's `references`, in its rows' place (`RefsSheet`'s and
-  `CommentRefsSheet`'s `load`; *blessed (jakob 2026-11-30, 10, 9)*);
+  tab's `this activity` (`Profile`'s and `ProfileOther`'s `load`;
+  *blessed (jakob 2026-11-30, 10)*);
   the deletion mail's landing, whose act is a confirm, says `Can't reach
   the server — the deletion can't be confirmed right now.` over its `Try
   again` (`DeleteAccountConfirmed`); the reset link's landing, whose

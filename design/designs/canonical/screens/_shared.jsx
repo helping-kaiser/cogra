@@ -6132,10 +6132,10 @@ function ProfileTabNextPage() {
    at their top:
    · `loading`: nothing for the first 200ms, then `LoadingState`'s `Loading…`
      in the rows' place (the house ladder, no skeleton rows);
-   · `failed`: the first-page family's quiet row, `Can't reach the server —
-     references can't load right now.` with `Retry` ending the line
-     (`ProfileTabFirstPage`'s shape, never `--error`), the sheet's title
-     standing over it.
+   · `failed`: the pickers' shape for a sheet's rows that got no answer
+     (`TagPicker`'s `fault`; backlog 309's (a)) — `Can't reach the server —
+     references can't load right now.` over an outlined `Retry`, in the
+     rows' place, the sheet's title standing over it.
    Drawn on `RefsSheet` and `CommentRefsSheet` by the `load` chip; named
    under the sheet, `loading`, `fault` and its `retry`. */
 const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
@@ -6149,10 +6149,13 @@ function RefsSheetRows({ children }) {
           <LoadingState />
         </div>
       </div>
-      <div style={{ display: "{{refsFailedShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "4px 20px 0" }} data-node-chip="load" data-node-key="failed">
-        <p style={PROFILE_TAB_FAULT} data-node="fault">
-          Can&apos;t reach the server — references can&apos;t load right now. <InlineAction size="sm" node="retry">Retry</InlineAction>
-        </p>
+      <div style={{ display: "{{refsFailedShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "12px 24px 0" }} data-node-chip="load" data-node-key="failed">
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
+          <TransportError message="Can't reach the server — references can't load right now." />
+          <Button variant="outline" size="sm" selfStart node="retry">
+            Retry
+          </Button>
+        </div>
       </div>
     </div>
   );

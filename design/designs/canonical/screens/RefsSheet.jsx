@@ -55,8 +55,9 @@
    THE SHEET OPENS AT ITS FINAL HEIGHT (jakob 2026-11-30, 6: never a growing
    sheet) — the `load` chip, `RefsSheetRows`: the rows' place is as tall as
    the card's counts from the first frame; `loading` draws `Loading…` there
-   once the read is 200ms late, `failed` the quiet row `Can't reach the
-   server — references can't load right now.` with `Retry` (jakob
+   once the read is 200ms late, `failed` the pickers' fault shape, `Can't
+   reach the server — references can't load right now.` over an outlined
+   `Retry` (jakob
    2026-11-30, 9). Past the sheet's ceiling the rows scroll inside it. */
 export const NODE = "postDetail";
 export const PROPS = { target: { editor: "enum", options: ["live", "removed", "deleted"], default: "live" }, ...REFS_LOAD_CHIP };
