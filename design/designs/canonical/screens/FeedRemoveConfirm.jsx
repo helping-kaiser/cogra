@@ -35,6 +35,12 @@ export function Screen() {
     <>
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
+        {/* `closedFailed` draws the feed scrolled 96px (`FeedScrolled`'s
+            way, the list carried up past its start), so the line under the
+            card stands whole above the bottom bar; at rest @sol's card alone
+            reaches the bar. A 0-high spacer shown for that value alone, its
+            margin taking back the list's 8px gap, so no other value moves. */}
+        <div style={{ display: "{{closedFailedShown}}", height: 0, marginTop: -104 }} />
         <PostCard {...SOL_POST} menuItems={OWN_CARD_ROWS} bundle={mkBundle(0.1, 1)} node="card" />
         <div style={{ display: "{{closedFailedShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
           <SigningPending row message="That didn't go through." onRetry={() => {}} />

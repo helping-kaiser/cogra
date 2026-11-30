@@ -13508,8 +13508,9 @@ Corrections from the implementation loop's traces (facts-518; seams 500,
   stated shape (329) and a reader-started clip back from its detail under
   suppressed autoplay (330) go to jakob.
 - **Filed**: 329, 330; the approval pad (331) and closing an application,
-  which signs nothing either (332), as STOPs; the removal's line drawn
-  under the bottom bar (333).
+  which signs nothing either (332), as STOPs; the removal's line, first
+  drawn under the bottom bar (333), closed in the round by drawing
+  `closedFailed`'s feed scrolled 96px.
 ---
 
 ## 14. The canvases

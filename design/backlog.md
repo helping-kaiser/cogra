@@ -7311,10 +7311,13 @@ proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and
 (b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
 jakob, with question 20.
 
-### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30**
+### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 74, item 1. `FeedRemoveConfirm`'s `closedFailed` draws the line in round 41's place, under @sol's
 card (card foot at y 758, the line from about 766), and the bottom bar starts at y 779 on the 390 × 844
 board, so most of the line stands behind the bar. Round 41's drawing had the same geometry. Options:
 (a) the board scrolls the feed so the card's foot and its line stand above the bar, as the feed's
 scrolled boards do [lean]; (b) leave it, the sidecar carrying the line. A drawing item.
+Closed by round 74's addendum: (a), `closedFailed` alone draws the feed scrolled 96px (`FeedScrolled`'s
+way), so the line stands whole above the bar; no other value moves. `RemoveConfirm` and
+`CommentRemoveConfirm` draw no after-Close state.
