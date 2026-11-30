@@ -478,7 +478,8 @@ private fun Modifier.streamSurface(ratio: Float, scale: ContentScale): Modifier 
     // An unbounded height has nothing to cover or fit: the clip takes the width.
     val frameH = if (constraints.hasBoundedHeight) constraints.maxHeight else (frameW / ratio).roundToInt()
     val frameWider = frameW.toFloat() / frameH > ratio
-    val byWidth = if (scale == ContentScale.Crop) frameWider else !frameWider
+    // A cover-crop takes the width where the frame is the wider; a fit where it is the narrower.
+    val byWidth = frameWider == (scale == ContentScale.Crop)
     val width = if (byWidth) frameW else (frameH * ratio).roundToInt()
     val height = if (byWidth) (frameW / ratio).roundToInt() else frameH
     val placeable = measurable.measure(Constraints.fixed(width, height))
