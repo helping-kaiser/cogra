@@ -38,7 +38,7 @@
    `VouchBackPad` names the same control.
 
    A `Got it` THAT DOES NOT GO THROUGH (the `vouchCard` chip's
-   `dismissFailed`) brings the card back into its place, and the house line
+   `dismiss-failed`) brings the card back into its place, and the house line
    `That didn't go through.` with `Retry` at its end stands in its row of
    controls, in `Got it`'s leading seat, the way `ApplicantFeed`'s
    `attachFault` takes the place of the control that failed; it is named
@@ -46,9 +46,9 @@
    line and its `Retry` read in the card's own ink, never the error colour. */
 export const NODE = "feed";
 export const PROPS = {
-  vouchCard: { editor: "enum", options: ["standing", "dismissFailed"], default: "standing" },
+  vouchCard: { editor: "enum", options: ["standing", "dismiss-failed"], default: "standing" },
 };
-export const VALS = `dismissShown: this.props.vouchCard === "dismissFailed" ? "none" : "contents", dismissFaultShown: this.props.vouchCard === "dismissFailed" ? "block" : "none"`;
+export const VALS = `dismissShown: this.props.vouchCard === "dismiss-failed" ? "none" : "contents", dismissFaultShown: this.props.vouchCard === "dismiss-failed" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -71,7 +71,7 @@ export function Screen() {
                   Got it
                 </Button>
               </div>
-              <div style={{ display: "{{dismissFaultShown}}" }} data-node-chip="vouchCard" data-node-key="dismissFailed">
+              <div style={{ display: "{{dismissFaultShown}}" }} data-node-chip="vouchCard" data-node-key="dismiss-failed">
                 <div data-node="dismissFault">
                   <SigningPending row message="That didn't go through." onRetry={() => {}} />
                 </div>
