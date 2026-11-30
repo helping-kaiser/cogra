@@ -74,8 +74,8 @@ WHEN press Close, the header back arrow, the header X or the system's Back GIVEN
 
 WHEN the change has not answered GIVEN the seal was closed while it signed -> the reader's own profile stands as it was AND the line under its head reads Signing… in the pending marker's quiet register
 
-WHEN the signing does not go through GIVEN the seal was closed while it signed -> the profile's head stands as it was AND the line under it reads That didn't sign. in the failure voice followed by Retry AND NEVER the snackbar carries the failure
+WHEN the signing does not go through GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign AND the feed's head carries its door card AND NEVER the snackbar carries the failure
 
-WHEN the signing is refused by the write rule or for any other reason, a bug, GIVEN the seal was closed while it signed -> the profile's head stands as it was AND the line under it reads That didn't sign. in the failure voice followed by Retry, as any failure reads AND NEVER the line reads You can't sign right now.
+WHEN the signing is refused by the write rule or for any other reason, a bug, GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
 
 WHEN tap Retry under the profile's head -> the same change is asked to sign again AND the line reads Signing… once 200ms pass without an answer

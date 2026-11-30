@@ -679,14 +679,17 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
    card's title — `1 thing didn't sign.`, `{n} things didn't sign.` — and
    `Review` at its end, `ComposeExpired`'s small filled action in
    `Open the draft`'s place. The feed card's ground (see `Feed`). The
-   `didntSign` chip shows it; `none` draws nothing, so the head is as it was. */
+   `didntSign` chip shows it; `none` draws nothing, so the head is as it was.
+   A board that draws where a failure goes after Close (`SigningAfterClose`,
+   `FeedRemoveConfirm`) shows it unnamed through its own hole (`shown`). */
 const DIDNT_SIGN_CARD_VALS = `didntSignShown: this.props.didntSign === "none" ? "none" : "block", didntSignTitle: this.props.didntSign === "one" ? "1 thing didn't sign." : "2 things didn't sign."`;
-function DidntSignCard() {
+function DidntSignCard({ shown } = {}) {
+  const named = shown === undefined;
   return (
-    <div style={{ display: "{{didntSignShown}}" }}>
-      <TaskCard title="{{didntSignTitle}}" node="didntSign">
+    <div style={{ display: named ? "{{didntSignShown}}" : shown }}>
+      <TaskCard title={named ? "{{didntSignTitle}}" : "1 thing didn't sign."} node={named ? "didntSign" : undefined}>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-          <Button size="sm" node="review">
+          <Button size="sm" node={named ? "review" : undefined}>
             Review
           </Button>
         </div>
@@ -3610,14 +3613,13 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
-     parent the reply's wait or its failure stands instead — the
-     commit's own in-flight label in the pending marker's quiet register, or
-     the failure line with Retry. Nothing is drawn as a card before its
-     signature is taken. */
+     parent the reply's wait stands instead — the commit's own in-flight
+     label in the pending marker's quiet register. Nothing is drawn as a
+     card before its signature is taken; a failure is a row on `DidntSign`. */
   const expanded = landed || afterClose !== undefined || removedOther;
   const closeLine = afterClose === undefined ? null : (
     <div style={{ padding: "var(--space-2) 0 0 var(--space-6)" }}>
-      {afterClose === "failed" ? <SigningPending row message="Your comment didn't sign." onRetry={() => {}} /> : <PendingMarker label="Signing comment…" />}
+      <PendingMarker label="Signing comment…" />
     </div>
   );
   const readerCopy = (value) => (node ? { "data-node-chip": "reader", "data-node-key": value } : null);
@@ -4301,7 +4303,7 @@ function ReportProblemBody({ words, copyFailed }) {
 const GIVING_AN_OPINION_HELP = "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.";
 const READING_HELP = "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.";
 
-function SettingsBody({ handleChip = false, keptChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
+function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
       <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -4441,32 +4443,12 @@ function SettingsBody({ handleChip = false, keptChip = false, formsChip = false,
             node="recovery"
           />
           <SettingsRow label="Your key" onOpen={() => {}} node="key" />
-          {keptPicks > 0 &&
-            (keptChip ? (
-              /* THE KEPT PICKS' BATCH AFTER CLOSE (round 41; jakob 2026-11-11,
-                 S4 (a)): Close on `KeptPicksSeal` leaves for this page while
-                 the batch goes on, its wait on each target's row; a batch
-                 that fails fails whole, and says so here — `That didn't
-                 sign.` in this row's second line with `Retry` in the trailing
-                 slot, which signs the whole batch again: the Handle row's
-                 failed form below. The failed state is a drawn copy; the rest
-                 row alone carries the name. */
-              <div>
-                <div style={{ display: "{{keptRestShown}}" }}>
-                  <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-                </div>
-                <div style={{ display: "{{keptFailedShown}}" }}>
-                  <SettingsRow
-                    label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`}
-                    status={<span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t sign.</span>}
-                    trailing={<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction>}
-                    inert
-                  />
-                </div>
-              </div>
-            ) : (
-              <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-            ))}
+          {/* THE KEPT PICKS' BATCH AFTER CLOSE: `KeptPicksSeal`'s Close
+              leaves for this page while the batch goes on, its wait the
+              closed ring on each target; while it signs this row is gone, and
+              a batch that fails is one row on `DidntSign` (jakob 2026-11-30,
+              16b + 22). */}
+          {keptPicks > 0 && <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />}
         </SettingsGroup>
 
         {/* WHAT CLEARING THIS DATA ERASES (jakob 2026-10-13, seams 164 and
@@ -6689,14 +6671,7 @@ function KeptApprovalRow({ shown }) {
      go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
      where `Link copied` would have answered. The link stays whole on the
      card, readable by hand. */
-/* `closedFailed` draws a closing that failed after Close (round 43; jakob
-   2026-11-11, S5; backlog 190): `row` the single close's — @imke's row stands
-   as it was and the line under it reads `That didn't sign.` with `Retry`,
-   `FeedRemoveConfirm`'s `closedFailed` on this host; `group` the link's whole
-   closing — the same line under the group's label, where its `Close all`
-   stands, the batch failing whole as the kept picks' does on its one row
-   (`Settings`' `kept`). Both lines are drawn copies and carry no name. */
-function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFailed }) {
+function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
   return (
     <>
       <PageHeader title="Invites" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -6735,11 +6710,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
-          {closedFailed && (
-            <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6752,11 +6722,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
-          {closedFailed && (
-            <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}

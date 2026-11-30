@@ -35,23 +35,23 @@
    jakob 2026-11-11, S3 (a)). `ProfileEditSeal` and `AvatarSeal` read `Close`
    from the press and the change goes on; the head stands as it was until the
    change is taken, and the line under it carries the wait — the row's bare
-   `Signing…`, the edit form of `SigningAfterClose` — and then, if it did not
-   sign, `That didn't sign.` with `Retry`, which asks the same signing again.
-   Taken, the line goes, the head shows the change and the snackbar confirms,
-   as each seal's landing does. The states are drawn copies; they carry no
-   names (the Handle row's precedent, `Settings`).
+   `Signing…`, the edit form of `SigningAfterClose`. Taken, the line goes, the
+   head shows the change and the snackbar confirms, as each seal's landing
+   does; not signed, the line goes, the head stands as it was, and the change
+   is a row on `DidntSign` (jakob 2026-11-30, 16b + 22). The state is a drawn
+   copy; it carries no name (the Handle row's precedent, `Settings`).
 
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), the
    surface every profile board shares: the body names its parts, and `NODE`
    carries them onto the built board and into `nodes.json`. */
 export const NODE = "profile";
 export const PROPS = {
-  change: { editor: "enum", options: ["none", "signing", "failed"], default: "none" },
+  change: { editor: "enum", options: ["none", "signing"], default: "none" },
   ...TAB_CHIP,
   ...CHRONICLE_CHIP,
   ...ACT_CHIP,
 };
-export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", changeFailedShown: this.props.change === "failed" ? "block" : "none", ${TAB_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}`;
+export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", ${TAB_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}`;
 const HEAD_LINE = { padding: "var(--space-2) var(--space-4) var(--space-3)" };
 export function Screen() {
   return (
@@ -63,9 +63,6 @@ export function Screen() {
         <>
           <div style={{ display: "{{changeSigningShown}}", ...HEAD_LINE }}>
             <PendingMarker label="Signing…" />
-          </div>
-          <div style={{ display: "{{changeFailedShown}}", ...HEAD_LINE }}>
-            <SigningPending row onRetry={() => {}} />
           </div>
         </>
       }

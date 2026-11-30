@@ -86,8 +86,9 @@ import {
    close the pad. Closed, the act goes
    on and its wait moves to the target's row as a hold's does — the closed
    ring around the face, `Signing…` spoken only (round 51, act 2),
-   then the face and the snackbar, or `That didn't sign.` with
-   a Retry that asks the same pick again. A Set the reader regrets is walked
+   then the face and the snackbar, or, not signed, the face as it was and the
+   pick a row on the `Didn't sign` page, whose Retry asks the same pick again
+   (jakob 2026-11-30, 16b + 22). A Set the reader regrets is walked
    back afterwards. THE ALTERNATES
    WAIT THE SAME WAY (ask 14): their commit reads `Signing…`, a fault keeps
    them up with `Retry` in its slot, and the write rule's notice takes the
@@ -603,11 +604,11 @@ export function StanceControl({
      beneath none; the alternates' while they stand in its place (seam 245,
      ask 14); the row's while nothing is open. CLOSE MID-SIGNING CLOSES THE
      SURFACE, NEVER THE SIGNING: the act was committed and nothing calls it
-     back, so its wait passes to the target's row — `Signing…` under the
-     face, the anchor refusing a second hold — and it ends there as a hold's
-     would: the face moves and the snackbar confirms, or the row says it did
-     not sign, with Retry. An anchor whose hold is still signing refuses a
-     second hold. */
+     back, so its wait passes to the target's row — the closed ring, the
+     anchor refusing a second hold — and it ends there: the face moves and
+     the snackbar confirms, or the face stands as it was and the act is a
+     row on the `Didn't sign` page. A hold's own failure keeps the row line.
+     An anchor whose hold is still signing refuses a second hold. */
   const dialogUp = confirming !== null || emptyAsk !== null;
   const rowSigning = open || alternates ? undefined : signing;
   const padSigning = open && !dialogUp ? signing : undefined;

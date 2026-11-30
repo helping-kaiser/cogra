@@ -1189,7 +1189,9 @@ a quick answer never flashes a word.
   late. **Drawn** on `RowSigning` (the closed ring). A pad's or a
   dialog's act after `Close` shut it (jakob 2026-11-11) waits the same
   way, the closed ring and the spoken status, no line (jakob 2026-11-17,
-  round 51 act 2). **Drawn** on `PadFailed`'s `closed`.
+  round 51 act 2). **Drawn** on `PadFailed`'s `closed`. The kept picks'
+  batch after its seal's `Close` waits the same way on each target (jakob
+  2026-11-30, 22.2: one vehicle).
 - `Close` — the way out of a signing surface once its commit is
   pressed (jakob 2026-11-11): the pad, the alternates, the walk-back,
   the empty sign, the handle change, every seal and edit, and the
@@ -1201,7 +1203,8 @@ a quick answer never flashes a word.
   what the press does: it shuts a layer (*The stream and the viewer*)
   so the reader need not wait. The commit's own in-flight label still
   waits the 200ms. A seal's or an edit's X is named `Close` too. The
-  wait and the answer pass to where the act lands (`SigningAfterClose`).
+  wait passes to where the act lands (`SigningAfterClose`), and a
+  failure to the `Didn't sign` page.
   **Drawn** on `PadFailed`'s `pressed` and `setting`,
   `SeveranceConfirm`'s `signing`, `EmptySignConfirm`'s `setting`,
   `SealSigning`, and the `signing`, `removing` and `closing` settings of
@@ -1211,25 +1214,28 @@ a quick answer never flashes a word.
   stand: the feed's head, the parent it answers, under the
   edited card, in the pending marker's quiet register. **Drawn** on
   `SigningAfterClose`.
-- `Your post didn't sign.` and `Your comment didn't sign.` — a post's or
-  a reply's failure after `Close`, in the failure voice with `Retry`,
-  where the card would have stood; built from the row's `That didn't
-  sign.` and the did-not-land notice's family titles (`Your post didn't
-  land`). An edit's failure is the row's own `That didn't sign.` under
-  the card. **Drawn** on `SigningAfterClose`. (*New 2026-11-11, round 37;
-  kept as drawn by jakob 2026-11-11 for now, S1.*) A reply and an edit keep
-  no draft: after their failure `Retry` is the way back (jakob 2026-11-11,
-  S2).
-- `That didn't sign.` with `Retry` — every other signed act's failure
-  after `Close`, on its own row: a profile or picture change under the
-  profile's head (`Profile`'s `change`), the kept picks' batch on the Key
-  backup row `4 kept picks waiting`, its `Retry` signing the whole batch
-  again (`Settings`' `kept`), a removal under the removed thing's card
-  (`FeedRemoveConfirm`'s `closedFailed`) and a closed application on its
-  row (jakob 2026-11-11, S3–S5, round 41). The dialogs' own failure while
-  they stand open keeps the in-place words: `That didn't send. Try again.`
-  with no answer, `That didn't go through. Try again.` for an answered
-  refusal (*One rule for a refused or failed act*).
+- `Didn't sign` — the page that holds every signed act whose surface was
+  closed while it signed and that did not go through (jakob 2026-11-30,
+  16b + 22): a post, a reply, an edit, a profile or picture change, an
+  opinion from a closed pad or dialog, a removal, a closed application and
+  the kept picks' batch. The wait ends, the place stands as it was, and the
+  act is one row there, its kind and age under what it was about —
+  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change`, `Removal`,
+  `Closed application` (*proposed, round 71*) — with its own `Retry`, which
+  asks the same signing again; its wait reads `Signing…` on the row, and a
+  second failure `That didn't sign.` with `Retry`. The kept picks' batch is
+  one row, `4 kept picks`. A post's row opens its draft; a reply and an
+  edit keep no draft, so `Retry` is their way back. A picture the server
+  refused after `Close` reads `One picture didn't upload.` on the profile
+  change's row, with no `Retry`. The page empty reads `Nothing here yet.`
+  **Drawn** on `DidntSign`. A failure while its surface still stands open
+  keeps that surface's own words (*One rule for a refused or failed act*),
+  and a press-and-hold keeps its row line, the row being where the finger
+  is.
+- `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
+  door to the page, a card at the feed's head, last of the head cards, as
+  long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
+  `ApplicantFeed`'s `didntSign`. *Jakob's words, 2026-11-30.*
 - `Changing handle…`, `That didn't go through.` with `Retry`, and `That
   handle is taken.` — the handle change's wait, failure and refusal on
   the Handle row after `Close`, the dialog's and the hidden-accounts
