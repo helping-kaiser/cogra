@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { writeCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { writeReaderDefault } from "@/lib/feed/reader-default";
+import { atTheEnd, forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
 import { createTokenStore } from "@/lib/session/token-store";
+import { streamRoot } from "@/app/reel/[id]/reel-view";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
@@ -939,6 +941,103 @@ describe("TopicView — what it opens keeps its origin's root", () => {
       "href",
       `/posts/p1?from=${token}`,
     );
+  });
+});
+
+// W-REEL-TAG-ORIGIN: the tag page is a stream origin (TagPage.md:71; Reel.md:3,
+// "a tag page's list, whose clips are the ones tagged with that tag"; jakob
+// 2026-11-11, seam 511 G2). The web's stream carries portrait clips only
+// (`stream-clip.ts`); a square's entry waits for its own ruling.
+describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () => {
+  afterEach(() => forgetStream());
+
+  const clipPost = (id: string, ratio: string) => ({
+    ...postNode(id, `Clip ${id}`),
+    attachments: [
+      {
+        __typename: "MediaAttachment",
+        id: `m-${id}`,
+        url: `https://media.test/${id}.mp4`,
+        altText: null,
+        status: "NORMAL",
+        mimeType: "video/mp4",
+        options: { __typename: "MediaOptions", aspectRatio: ratio, durationMs: 12_000 },
+        coverMedia: null,
+        coverTaken: false,
+      },
+    ],
+  });
+
+  /** The tag's list: two portrait clips around a wide one, a text post and a comment. */
+  function serveMixed() {
+    serve("rust", [
+      row(clipPost("p1", "9:16")),
+      row(clipPost("p2", "16:9")),
+      row(postNode("p3", "About Rust")),
+      row(taggedComment("c1")),
+      row(clipPost("p4", "3:4")),
+    ]);
+  }
+
+  it("a_portrait_clip_tap_on_the_tag_page_opens_the_stream_on_it", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    const door = screen.getByTestId("topic-post-p4-stream-link");
+    expect(door).toHaveAttribute("href", "/reel/p4");
+    expect(door.querySelector("video")).not.toBeNull();
+    fireEvent.click(door);
+    const held = heldStream()?.snapshot;
+    expect(held?.clips[held.index]?.id).toBe("p4");
+  });
+
+  it("the_stream_from_a_tag_page_carries_only_the_tags_clips_in_the_pages_order", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const held = heldStream()?.snapshot;
+    expect(held?.clips.map((clip) => clip.id)).toEqual(["p1", "p4"]);
+    expect(held?.index).toBe(0);
+  });
+
+  it("the_stream_from_a_tag_page_names_the_tag_and_returns_to_its_page_opened_as_it_was", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="u:ada/saved" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const origin = heldStream()!.snapshot.origin;
+    expect(origin).toEqual({ kind: "tag", name: "rust", from: "u:ada/saved" });
+    expect(streamBack(origin)).toEqual({ href: "/topics/rust?from=u%3Aada%2Fsaved", label: "Back to #rust" });
+    // The bar lights the root the tag page itself stands in (readme.md:4147-4148).
+    expect(streamRoot(origin)).toBe("profile");
+  });
+
+  // The tag page reads its whole list in one read (`topics.graphql`
+  // `HashtagDetail`: `taggedContent` takes no cursor), so the stream holds that
+  // list and has no further page to ask for — it pages as the page does.
+  it("the_stream_from_a_tag_page_continues_the_tags_list_as_the_page_reads_it", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const session = heldStream()!;
+    expect(session.snapshot.hasMore).toBe(false);
+    expect(session.next()).toBe(true);
+    expect(session.snapshot.clips[session.snapshot.index]?.id).toBe("p4");
+    // The last clip of the tag's list: it stays, and the list says so.
+    expect(session.next()).toBe(false);
+    expect(atTheEnd(session.snapshot)).toBe(true);
+  });
+
+  it("a_wide_clip_tap_on_the_tag_page_still_opens_the_post", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(screen.queryByTestId("topic-post-p2-stream-link")).toBeNull();
+    const link = screen.getByTestId("topic-post-p2-link");
+    expect(link).toHaveAttribute("href", "/posts/p2?from=tag%3Arust%2Fsearch");
+    expect(link.querySelector("video")).not.toBeNull();
   });
 });
 
