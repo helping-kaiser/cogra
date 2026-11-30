@@ -508,6 +508,12 @@ pub enum ErrorCode {
     /// published to the live store. Retryable: nothing was recorded, and
     /// the next submit resumes the move.
     CarriedMediaUnpublished,
+    /// The approval may have reached the host, but no answer from it is
+    /// recorded: the act may still be ordered and land. Not a refusal —
+    /// the write reads APPROVAL_UNCONFIRMED or RELAYING; keep the
+    /// material, and re-send the same approval or read the write before
+    /// anything else.
+    ApprovalOutcomeUnknown,
 }
 
 /// The refusals that end a two-signature handshake for good, so the
@@ -790,7 +796,16 @@ pub enum StagedWriteState {
     /// verified act.
     Sealing,
     /// The sealed act is back and awaits the device's approval witness.
+    /// No approval of it has left for the host: nothing can be ordered.
     AwaitingApproval,
+    /// The approval witness was sent to the host and no answer is
+    /// recorded: the host may hold it, and the act may still be ordered
+    /// and land. While the device's own approveActs call is still open
+    /// this is that call in progress; after a lost answer the act's fate
+    /// is unknown. Never retire or re-prepare the write in this state:
+    /// sending the same approval again settles it (RELAYING, or a
+    /// refusal), and so does its landing.
+    ApprovalUnconfirmed,
     /// Approved and submitted for ordering; the backend drives retries
     /// across epoch boundaries — including relaying the approval of an
     /// admission Registration whose funding has not settled yet, once it
@@ -1188,8 +1203,19 @@ impl StagedWriteType {
         self.0.id
     }
 
-    async fn state(&self) -> StagedWriteState {
-        StagedWriteState::from_store(self.0.state)
+    /// Where the handshake stands. A write whose approval has left for the
+    /// host reads APPROVAL_UNCONFIRMED until the host's answer is recorded,
+    /// never AWAITING_APPROVAL.
+    async fn state(&self, ctx: &Context<'_>) -> async_graphql::Result<StagedWriteState> {
+        if self.0.state != staged::StagedState::AwaitingApproval {
+            return Ok(StagedWriteState::from_store(self.0.state));
+        }
+        let pool = ctx.data::<PgPool>()?;
+        Ok(if staged::approval_left(pool, self.0.id).await? {
+            StagedWriteState::ApprovalUnconfirmed
+        } else {
+            StagedWriteState::AwaitingApproval
+        })
     }
 
     /// Whether the write was carried with the author's application —

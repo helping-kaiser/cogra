@@ -178,6 +178,9 @@ enum class WriteState {
     AWAITING_PRE_SIGN,
     SEALING,
     AWAITING_APPROVAL,
+
+    /** The approval was sent and no answer is recorded: the host may order it. Never retired. */
+    APPROVAL_UNCONFIRMED,
     RELAYING,
     LANDED,
     EXPIRED,

@@ -75,9 +75,9 @@ class SecurityNoticeCardTest {
         compose.onNodeWithTag("security_notice.body", useUnmergedTree = true)
             .assertTextEquals(drawn("""body="([^"]+)""""))
         compose.onNodeWithTag("security_notice_change_password")
-            .assertTextEquals(drawn("""<Button variant="inverse">([^<]+)</Button>"""))
+            .assertTextEquals(drawn("""<Button variant="inverse"[^>]*>([^<]+)</Button>"""))
         compose.onNodeWithTag("security_notice_dismiss")
-            .assertTextEquals(drawn("""<Button variant="outline">([^<]+)</Button>"""))
+            .assertTextEquals(drawn("""<Button variant="outline"[^>]*>([^<]+)</Button>"""))
     }
 
     @Test
