@@ -13378,6 +13378,81 @@ jakob's answers of 2026-11-30, third batch (the returning list's 4, 6, 9,
 - **Filed**: the never-sign account's door words (317); the picture's seal
   while the last change settles (318); whether removing a post needs a
   signature (319); the sign-out's custody clause against a lost lock (320).
+
+### Round 73, the Reel — 2026-11-30
+
+jakob's answers to question 29 (parts 1–6) and the readings confirmed
+with the read-back the same evening, on `Reel`, `ReelSensitive` and
+`ReelMenu`.
+
+- **A clip is shown whole, never cropped** (29.1: "we never show less of
+  the video"). Every clip stands at its own shape, as large as the stage
+  allows, centred on the stream's black, the caption, the rail and the
+  washes in their places over it; a clip taller than the stage stands
+  whole too, the black beside it (proposed; filling the width and cutting
+  top and bottom the alternative). On the 390 × 779 stage the lakeside
+  portrait stands 390 × 693 with 43px of black above and below; the stage
+  is taller than 9:16, so a portrait clip gets its bands too. `Reel`'s
+  `shape` chip: `portrait`, and `square` on the grapes clip's frame under
+  @mira's rail and caption, as the `title` chip borrows @tobias's title.
+  A blurred backdrop in place of the black is post-MVP (backlog 321).
+- **The waits and the clip with nothing to show** (29.2). Black before
+  the first picture; past 200ms `Loading…` on the stream's plate, centred
+  on the stage, and the same over the frozen frame of a stall; no spinner,
+  no progress. A clip that cannot load stands as its cover with `Retry`
+  (`unloaded`), or, its cover not loaded either, as the outlined `Retry`
+  alone on the black (`unloaded-bare`, proposed name); "cannot load" is
+  the player's own failure signal. `loading` (proposed name) draws the
+  wait before the first picture. Neither carries the seek line, as
+  `unloaded` does not.
+- **The bar wears the app's theme and the clip ends at its top** (29.3:
+  "the bottom bar should have the apps theme color and not always
+  black"). The bar on the three boards is the bar every root wears, light
+  or dark, its own hairline meeting the black (`BottomNav`'s top border,
+  no choice made); the stream's dark scope ends at its top edge
+  (`ReelFrame`). Every chrome piece keeps its pixels above the bar — the
+  bottom wash cut at the edge reads 195px at 0.465, the same gradient;
+  only what centres on the stage moves up 32.5px (the cover and its
+  `Retry`, the veil's face, the removal mark). The status strip is
+  unchanged in drawing: the stream's dark ground with light icons, no
+  paint of the stream's own (seam 169, PR-56; seam 512).
+- **After `Hide` on the stream** (29.4). Her clips leave from every
+  origin; `Undo` puts them back in their places and the screen stays on
+  its clip; a hidden last clip hands the screen to the one before, with
+  `That's the last clip here.`; a stream where every clip was hers stays
+  and reads `Nothing here yet.` on the black, the snackbar's `Undo` still
+  there, the back disc the way out — `ReelMenu`'s `whose` chip
+  `emptied` (proposed name and board, beside `own-removed`), the back disc
+  reading `Back to the profile`.
+- **Changed by someone else** (29.5), law only: a removal or redaction
+  shows its mark at once in the own removal's anatomy; a platform veil
+  drops at once and the clip stops, a reveal already made this session
+  holding (`ReelSensitive` is that face); an edit says nothing on the
+  stream, the post's page carrying `Edited since you opened it`.
+- **`More` on the caption** (29.6). The caption unfolds upward in its own
+  column, at most half the stage tall, the words scrolling inside past
+  that; the clip plays on; `Less`, the card's own fold word, folds it, as
+  a swipe does (`ReelCaption`'s `unfolded`; `Reel`'s `caption` chip).
+- **Readings written as law**: no Share row in the reel's menu; a clip
+  standing on the stage is seen once, veiled or not, a clip mid-swipe not;
+  the reader's own avatar opens their own profile in the stream's stack
+  on Posts with `Back to the stream`; a clip's position travels between
+  card and stream both ways; an applicant's stance face takes the lock,
+  the score stays a door, Save and Hide work; from a veiled detail the way
+  back is Back, or reveal and tap the clip; text scale is never capped.
+- **Stale passages corrected**: `graph.json`'s suppressed-autoplay edge
+  (its own frame), the back edge's tag-page row (`Back to #<thattag>`)
+  and the author edge's own case; the reel round's rail order with the ⋮
+  lowest, its origin list with the tag's page, the nav-noun sweep's tag
+  row, and `Send to a chat` once chats exist; copy-voice's stream origins;
+  `staged-surfaces.md`'s share row; the board's own prose (the
+  `unloaded` face is drawn).
+- **Not drawn**: `four-five` (no 4:5 sample clip, backlog 322); the
+  unfolded caption that scrolls (a 500-character description never
+  reaches half the stage at 1×, backlog 325).
+- **Filed**: the own profile from the rail (323); the clip after `Undo` on
+  an emptied stream (324); the viewer's strip sentences against PR-56
+  (326); the system's navigation strip below the stream's bar (327).
 ---
 
 ## 14. The canvases
