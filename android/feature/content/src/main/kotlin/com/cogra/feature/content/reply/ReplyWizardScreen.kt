@@ -70,6 +70,8 @@ fun ReplyWizardRoute(
     onRestoreKey: () -> Unit,
     modifier: Modifier = Modifier,
     keyBanner: @Composable () -> Unit = {},
+    /** The bug notice's `Report a problem`: the report opens over the seal, which waits as it was. */
+    onReportProblem: () -> Unit = {},
     viewModel: ReplyWizardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -161,6 +163,8 @@ fun ReplyWizardRoute(
         tagPicker = viewModel.tagPicker,
         referencePicker = viewModel.referencePicker,
         keyBanner = keyBanner,
+        onReportProblem = onReportProblem,
+        onDiscardAsked = viewModel::onDiscardAsked,
         modifier = modifier,
     )
 }
@@ -215,6 +219,8 @@ internal fun ReplyWizardScreen(
     tagPicker: TagPickerHandlers,
     referencePicker: ReferencePickerHandlers,
     keyBanner: @Composable () -> Unit = {},
+    onReportProblem: () -> Unit = {},
+    onDiscardAsked: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Back is the header's arrow and the system gesture alike, and both
@@ -317,6 +323,8 @@ internal fun ReplyWizardScreen(
                                 onBack = onSealBack,
                                 onRestoreKey = onRestoreKey,
                                 onLeave = onLeave,
+                                onReport = onReportProblem,
+                                onDiscardAsked = onDiscardAsked,
                             )
                         }
                     }

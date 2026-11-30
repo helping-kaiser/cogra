@@ -210,6 +210,15 @@ describe("TagPadCompose — a staged tag's pair", () => {
     }
   });
 
+  // ONE MARKUP, TWO PAINTINGS (readme §13; TagPadCompose.jsx, RefPair.jsx draw
+  // the pair in `cg-exact`): the number is drawn for geek mode alone, and the
+  // spoken twin carries it whatever the mode.
+  it("draws the exact pair as geek mode's number, its spoken twin carrying it always", () => {
+    renderTag();
+    expect(screen.getByTestId("sheet-exact").className.split(/\s+/)).toContain("cg-exact");
+    expect(screen.getByTestId("sheet-spoken")).toHaveTextContent("+0.10");
+  });
+
   it("thinks at zero certainty, naming it, never one of the thirteen (faces follow the value)", () => {
     // The expectation is the rule's (tagReadout's), not the bare table's:
     // a checker computed from the table would wrongly pass a 🎣 here.
@@ -304,13 +313,35 @@ describe("TagPadCompose — a staged tag's pair", () => {
     expect(screen.getByTestId("sheet-exact")).toHaveTextContent("+0.10 / 1.00");
   });
 
+  // The route is one line (`cg-sr-focusable` keeps `white-space: nowrap` when
+  // it shows; TagPadCompose.jsx:52-54) and a tag is one line at most (jakob
+  // 2026-11-23): the tag ends the line, so it is the part cut with "…" and the
+  // route never runs past the sheet. Its accessible name keeps the whole tag.
+  it("cuts a long tag at the end of its one-line non-drag route", () => {
+    const LONG = `#${"sweepfixture-".repeat(9)}end`;
+    render(<Host family={TAG_FAMILY} initial={TAG_DEFAULT} title={LONG} />);
+    const route = screen.getByTestId("sheet-exact-route");
+    expect(route.className.split(/\s+/)).toEqual(expect.arrayContaining(["max-w-full"]));
+    const words = route.querySelector("span") as HTMLElement;
+    expect(words.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["min-w-0", "overflow-hidden", "text-ellipsis", "whitespace-nowrap"]),
+    );
+    expect(route).toHaveAccessibleName(`Set exact values for ${LONG}`);
+  });
+
   it("lands focus on its non-drag route, which swaps the field for bounded tracks in place", () => {
     renderTag();
     const route = screen.getByTestId("sheet-exact-route");
     expect(document.activeElement).toBe(route);
     expect(route).toHaveTextContent("Set exact values for #coastroad");
-    expect(route.className).toContain("sr-only");
-    expect(route.className).toContain("focus:not-sr-only");
+    // HIDDEN UNTIL FOCUS IS SHOWN (the boards' `cg-sr-focusable`, drawn on
+    // `:focus-visible`): focus lands here on every open, so a `:focus` reveal
+    // drew the route on a tap's open and pushed Done off a short phone
+    // (jakob's hand test, 2026-11-23). jsdom has no focus-visible heuristic;
+    // the drawn rect is the harness probe's to measure.
+    expect(route.className.split(/\s+/)).toContain("sr-only");
+    expect(route.className.split(/\s+/)).toContain("focus-visible:not-sr-only");
+    expect(route.className.split(/\s+/)).not.toContain("focus:not-sr-only");
 
     fireEvent.click(route);
     expect(screen.queryByTestId("sheet-field")).toBeNull();

@@ -16,6 +16,7 @@ import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.settings.SensitiveContentChoice
 import com.cogra.domain.stance.StanceInputMode
 import com.cogra.domain.store.ThemeChoice
@@ -78,7 +79,7 @@ class SettingsViewModelTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore()),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
         identity,
         device,
         sensitive,

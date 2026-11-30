@@ -122,9 +122,29 @@ export type StanceLanding = {
   readonly empty?: boolean;
 };
 
+/**
+ * The borrowed view's own landed bundle toward one target — what a guest's
+ * face wears (FeedBare.md:7, GuestGate.md:11; `BorrowedStance`). DISPLAY
+ * ONLY: it carries no node an act could name, no raw sums a landing could
+ * fold against and no cost, so nothing read from it can reach a projection,
+ * a severance or a kept pick.
+ */
+export type BorrowedStance = {
+  readonly current: StancePair;
+  readonly records: number;
+  readonly inert: boolean;
+  readonly severed: boolean;
+};
+
 /** What a completed gesture staged — one record for a pick, N for a severance. */
 export type StanceCommit = {
   readonly records: number;
+  /**
+   * The kept batch that landed, when it is not the one asked: a changed
+   * batch's Retry found the first batch landing, and only that batch was
+   * signed (KeptPicksSeal.md:31, "the count of the batch" is the one taken).
+   */
+  readonly landed?: readonly KeptEntry[];
 };
 
 /**
@@ -147,6 +167,18 @@ export type StanceReadOptions = {
 
 export const INCLUDE_PENDING_DEFAULT = true;
 
+/**
+ * Where a commit was pressed — one per surface showing the target (a stance
+ * control). Its identity is all it carries: a later commit from the same
+ * source toward the same target is that commit's Retry (stance-attempts.ts).
+ */
+export type CommitSource = object;
+
+export type StanceCommitOptions = {
+  /** The surface the commit was pressed on; absent, the target's attempt is the one asked. */
+  readonly source?: CommitSource;
+};
+
 export interface StanceData {
   /**
    * The viewer's standing toward `target`. A bundle folding no records is
@@ -167,7 +199,7 @@ export interface StanceData {
   ): Promise<Outcome<StanceProjection>>;
 
   /** Author one edge carrying exactly `pick`, and sign it. */
-  commit(target: StanceTarget, pick: StancePair): Promise<Outcome<StanceCommit>>;
+  commit(target: StanceTarget, pick: StancePair, options?: StanceCommitOptions): Promise<Outcome<StanceCommit>>;
 
   /**
    * Author the counter-record batch that nets the bundle to `(0, 0)`.
@@ -175,7 +207,11 @@ export interface StanceData {
    * signed only if it nets exactly those raw sums, in exactly the records
    * its cost stated (intent.ts).
    */
-  sever(target: StanceTarget, shown: StanceBundle): Promise<Outcome<StanceCommit>>;
+  sever(
+    target: StanceTarget,
+    shown: StanceBundle,
+    options?: StanceCommitOptions,
+  ): Promise<Outcome<StanceCommit>>;
 
   /**
    * Whether this device can sign at all — the signing key is here. Asked
@@ -199,6 +235,14 @@ export interface StanceData {
    * law) — a name from the contract's ladder, never a guess.
    */
   borrowedViewHandle(): Promise<string | null>;
+
+  /**
+   * The borrowed view's own stance toward `target`, for a reader with no
+   * session — null where that view holds none (the hollow face). Asked only
+   * while signed out, never answered from or written to a cache: a member's
+   * tab must never hold one, nor a later sign-in see it.
+   */
+  borrowedStance(target: StanceTarget): Promise<Outcome<BorrowedStance | null>>;
 
   /**
    * The kept picks, signed together (KeptPicksSeal.md): each pick prepared

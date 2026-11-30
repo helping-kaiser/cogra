@@ -409,6 +409,19 @@ export async function fetchComment(
   return success(fetched.value.comment ?? null);
 }
 
+/**
+ * Whether a comment's id names a comment (CommentNotFound.md:3). A removed
+ * comment does: it is never deleted, it keeps its place under its mark
+ * (CommentNotFound.md:9). False is the answer no; a failed read is the fault.
+ */
+export async function fetchCommentResolves(client: ApolloClient, id: string): Promise<Outcome<boolean>> {
+  const fetched = await fetchOutcome(() =>
+    client.query({ query: CommentParentDocument, variables: { id }, fetchPolicy: "network-only" }),
+  );
+  if (fetched.kind !== "success") return fetched;
+  return success(fetched.value.comment != null);
+}
+
 /** How far up a chain the landing walks before it settles for the deepest ancestor it found. */
 const LANDING_DEPTH = 16;
 
