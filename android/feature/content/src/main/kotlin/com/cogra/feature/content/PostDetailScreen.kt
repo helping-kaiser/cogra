@@ -1,7 +1,6 @@
 package com.cogra.feature.content
 
 import android.content.res.Configuration
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -396,7 +395,7 @@ fun PostDetailScreen(
     // THE ANSWER NO IS THE WHOLE SCREEN (PostNotFound.md:3, CommentNotFound.md:3):
     // nothing on it retries and nothing on it acts on a post (:7) — no ⋮, no
     // pull, no thread — even over a post this device still holds from before.
-    val unresolved = state.notFound || state.commentNotFound
+    val unresolved = state.unresolved
     val snackbar = remember { SnackbarHostState() }
     // THE PAGE'S SNACKBAR (`postDetail.snackbar`): the scope is the screen's,
     // so a confirmation outlives the sheet that raised it.
@@ -528,13 +527,7 @@ fun PostDetailScreen(
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        // The comment that was asked for, before the post that
-                        // carries it: the link named a comment (CommentNotFound.md:3).
-                        state.commentNotFound -> NotFoundPage(
-                            R.string.content_comment_not_found,
-                            "detail_comment_not_found",
-                        )
-                        state.notFound -> NotFoundPage(R.string.content_post_not_found, "detail_not_found")
+                        unresolved -> NotFoundPage(comment = state.commentNotFound)
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -610,10 +603,8 @@ fun PostDetailScreen(
             }
         }
 
-        // A landing's thread waits for its comment to answer, and never
-        // opens over one that is not there (CommentNotFound.md:3).
-        if (commentsOpen && !unresolved && !state.landingPending) {
-            commentsSheet { commentsOpen = false }
+        ThreadOverPost(open = commentsOpen, mayOpen = state.threadMayOpen, sheet = commentsSheet) {
+            commentsOpen = false
         }
         // ONLY THE POST'S OWN TERMS REACH THIS MOUNT, so it is never stacked
         // (design/readme.md:2364). A comment's terms are raised from inside the
@@ -630,7 +621,7 @@ fun PostDetailScreen(
         // post stands as Removed here: the header keeps its ⋮, less Edit, Mark
         // as sensitive and Remove, the mark in the words' and pictures' place
         // (Removed.md:3, :11).
-        if (removeOpen) DetailRemoveConfirm(post, onClose = { removeOpen = false })
+        DetailRemoveConfirm(open = removeOpen, post = post, onClose = { removeOpen = false })
         // A READING, over the detail, the post still open beneath it (CitedBy.md:3).
         val readings = postReadings(onOpenPost, onOpenActor, "detail", registered = true)
         ReadingSheet(reading, post?.id, readings) { reading = null }
@@ -642,10 +633,25 @@ fun PostDetailScreen(
     }
 }
 
-/** The post's think-twice dialog over the detail, once the post is read. */
+/**
+ * The thread over the post, while it is [open]. A landing's thread waits for
+ * its comment to answer and never opens over one that is not there, nor over
+ * the answer no ([mayOpen]; CommentNotFound.md:3).
+ */
 @Composable
-private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
-    if (post == null) return
+private fun ThreadOverPost(
+    open: Boolean,
+    mayOpen: Boolean,
+    sheet: @Composable (onDismiss: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (open && mayOpen) sheet(onDismiss)
+}
+
+/** The post's think-twice dialog over the detail, while [open] and once the post is read. */
+@Composable
+private fun DetailRemoveConfirm(open: Boolean, post: PostView?, onClose: () -> Unit) {
+    if (!open || post == null) return
     RemoveConfirm(
         kind = RemovalKind.Post,
         nodeId = post.id,
@@ -665,7 +671,14 @@ private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
  * The header above it keeps only its back arrow.
  */
 @Composable
-private fun NotFoundPage(@StringRes title: Int, testTag: String) {
+private fun NotFoundPage(comment: Boolean) {
+    // The comment that was asked for, before the post that carries it: the
+    // link named a comment (CommentNotFound.md:3).
+    val (title, testTag) = if (comment) {
+        R.string.content_comment_not_found to "detail_comment_not_found"
+    } else {
+        R.string.content_post_not_found to "detail_not_found"
+    }
     EmptyState(
         testTag = testTag,
         title = stringResource(title),

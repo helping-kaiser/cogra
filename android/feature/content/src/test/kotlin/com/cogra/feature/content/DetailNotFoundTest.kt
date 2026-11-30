@@ -30,7 +30,12 @@ class DetailNotFoundTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun render(state: PostDetailUiState, landOn: String? = null, onBack: () -> Unit = {}, onRefresh: () -> Unit = {}) {
+    private fun render(
+        state: PostDetailUiState,
+        landOn: String? = null,
+        onBack: () -> Unit = {},
+        onRefresh: () -> Unit = {},
+    ) {
         compose.setContent {
             PostDetailScreen(
                 state = state,
@@ -124,12 +129,15 @@ class DetailNotFoundTest {
     // PostNotFound.md:9 — a removed post never reaches this screen: it stands as its mark.
     @Test
     fun aRemovedPostStandsAsItsMarkNeverTheAnswerNo() {
-        val removed = testPost("p1").copy(content = ModeratedField(null, FieldStatus.REDACTED), attachments = emptyList())
+        val removed = testPost("p1").copy(
+            content = ModeratedField(null, FieldStatus.REDACTED),
+            attachments = emptyList(),
+        )
         render(PostDetailUiState(loading = false, post = removed))
         assertThat(shown("detail_not_found")).isFalse()
         assertThat(shown("detail_body")).isTrue()
-        assertThat(compose.onAllNodesWithTag("postDetail.card.authorChip", useUnmergedTree = true).fetchSemanticsNodes())
-            .isNotEmpty()
+        val chip = compose.onAllNodesWithTag("postDetail.card.authorChip", useUnmergedTree = true)
+        assertThat(chip.fetchSemanticsNodes()).isNotEmpty()
     }
 
     // PostNotFound.md:5 — the answer no is never the failure voice: a load

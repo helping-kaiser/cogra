@@ -69,7 +69,16 @@ data class PostDetailUiState(
      * App-wide, so a reveal made in the feed is already made here.
      */
     val reveals: Map<String, SensitiveMark> = emptyMap(),
-)
+) {
+    /**
+     * The answer no (PostNotFound.md:3, CommentNotFound.md:3): the whole
+     * screen, where nothing retries and nothing acts on a post (:7).
+     */
+    val unresolved: Boolean get() = notFound || commentNotFound
+
+    /** The thread may stand over the post: it is there, and so is any comment to land on. */
+    val threadMayOpen: Boolean get() = !unresolved && !landingPending
+}
 
 /**
  * One post, as its own surface reads it.
