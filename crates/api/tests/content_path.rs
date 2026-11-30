@@ -140,6 +140,21 @@ impl Rig {
         );
     }
 
+    /// One pass of the server loop's driver at `at`: the stranded checks as
+    /// `cadence` decides, the pass recorded back into it.
+    async fn drive(
+        &self,
+        cadence: &mut api::ingest::StrandedCadence,
+        at: std::time::Instant,
+    ) -> api::ingest::IngestOutcome {
+        let outcome =
+            api::ingest::ingest_pass(&self.boundary, &self.pool, GC, cadence.checks_at(at))
+                .await
+                .expect("ingests");
+        cadence.record(at, Some(&outcome));
+        outcome
+    }
+
     /// Drives one prepared content write through signatures and confirm.
     async fn land(&self, prepared: &content::PreparedContent, key: &ActorKey) {
         self.sign_and_relay(prepared.writes[0].id, key).await;
@@ -3061,6 +3076,115 @@ async fn a_post_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPo
     assert!(!post.version_pending);
 }
 
+/// A stranded draft for the cadence tests: a new post whose write a pass
+/// marked landed and never promoted, outside the driver under test.
+async fn strand_a_post(rig: &Rig, alice: Uuid, alice_key: &ActorKey) -> Uuid {
+    let prepared = content::prepare_post(
+        &rig.pool,
+        &rig.boundary,
+        STAGING,
+        alice,
+        PostDraft {
+            title: Some("Stranded".into()),
+            description: None,
+            content: Some("Body".into()),
+            license: license(),
+            p_directed: 0.1,
+            tags: vec![],
+            references: vec![],
+            attachments: vec![],
+            sensitive: Default::default(),
+        },
+    )
+    .await
+    .expect("prepares post");
+    rig.land_interrupted(&prepared, alice_key).await;
+    prepared.node
+}
+
+async fn post_is_landed(rig: &Rig, node: Uuid) -> bool {
+    content_store::post(&rig.pool, node)
+        .await
+        .expect("reads")
+        .expect("post")
+        .order
+        .is_some()
+}
+
+/// The server loop's driver runs the stranded checks on its first pass,
+/// skips them on an idle pass inside its interval — the stranded post
+/// stays pending there — and runs them again on the next pass that
+/// ingests an epoch, which promotes it.
+///
+/// The server loop runs the stranded checks on its first pass and on a pass that ingests an epoch, and skips them on an idle pass inside its interval.
+/// ´claim:content:the-loop-checks-stranded-writes-on-epoch-passes´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_loop_skips_stranded_checks_on_idle_passes_and_heals_on_the_next_epoch(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let start = std::time::Instant::now();
+    let mut cadence = api::ingest::StrandedCadence::new(std::time::Duration::from_secs(60));
+
+    rig.drive(&mut cadence, start).await;
+    assert_eq!(cadence.checks_run(), 1, "the first pass checks");
+
+    let node = strand_a_post(&rig, alice, &alice_key).await;
+    let idle = rig
+        .drive(&mut cadence, start + std::time::Duration::from_secs(2))
+        .await;
+    assert_eq!(idle.epochs, 0);
+    assert_eq!(
+        cadence.checks_run(),
+        1,
+        "an idle pass inside the interval does not check"
+    );
+    assert!(
+        !post_is_landed(&rig, node).await,
+        "nothing healed the post yet"
+    );
+
+    rig.standin.close_epoch().await.expect("closes");
+    let epoch = rig
+        .drive(&mut cadence, start + std::time::Duration::from_secs(4))
+        .await;
+    assert_eq!(epoch.epochs, 1);
+    assert_eq!(cadence.checks_run(), 2, "an epoch pass checks");
+    assert!(
+        post_is_landed(&rig, node).await,
+        "the epoch pass promoted the post"
+    );
+    assert!(
+        epoch.promotion_failures.is_empty(),
+        "{:?}",
+        epoch.promotion_failures
+    );
+}
+
+/// With no epoch at all, the stranded post waits at most the interval:
+/// the first idle pass past it runs the checks and promotes the post.
+///
+/// An idle server loop runs the stranded checks once its interval has passed, so a stranded write waits at most that long.
+/// ´claim:content:an-idle-loop-checks-stranded-writes-within-its-interval´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_idle_loop_heals_a_stranded_post_once_its_interval_passes(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let start = std::time::Instant::now();
+    let interval = std::time::Duration::from_secs(60);
+    let mut cadence = api::ingest::StrandedCadence::new(interval);
+
+    rig.drive(&mut cadence, start).await;
+    let node = strand_a_post(&rig, alice, &alice_key).await;
+    let idle = rig.drive(&mut cadence, start + interval).await;
+    assert_eq!(idle.epochs, 0);
+    assert_eq!(
+        cadence.checks_run(),
+        2,
+        "the idle pass past the interval checks"
+    );
+    assert!(post_is_landed(&rig, node).await, "and promoted the post");
+}
+
 /// A post edit whose write a pass marked landed and never promoted keeps
 /// its version pending, and the post read puts a pending version first —
 /// so it would outrank every later landed edit for ever. The next pass
@@ -3184,4 +3308,228 @@ async fn a_comment_edit_left_pending_by_an_interrupted_pass_lands_on_the_next(po
         .expect("comment");
     assert!(!row.version_pending, "a version stays pending: {row:?}");
     assert_eq!(row.content, "Later");
+}
+
+/// Expires a signed content write, taking its pending display rows with
+/// it, then runs a pass that marks its late-landing record landed and
+/// stops before the promotion's insert branch writes the rows again.
+/// Returns that pass's landed writes, for an overlapping confirm.
+async fn land_after_expiry_interrupted(
+    rig: &Rig,
+    prepared: &content::PreparedContent,
+    key: &ActorKey,
+) -> Vec<staged::PromotedWrite> {
+    let id = prepared.writes[0].id;
+    rig.sign_and_relay(id, key).await;
+    staged::expire_one(&rig.pool, id, 0).await.expect("expires");
+    let landed = rig.close_and_mirror_unpromoted().await;
+    assert!(
+        landed.iter().any(|w| w.id == id),
+        "the interrupted pass marked the write landed"
+    );
+    landed
+}
+
+/// Two full passes, then a confirm of `landed` overlapping them — the
+/// dev CLI's pass beside the live loop. The passes must write the node's
+/// missing version, leaving it `rows` rows, and the overlap none more.
+async fn heal_twice_and_overlap(
+    rig: &Rig,
+    landed: &[staged::PromotedWrite],
+    (table, column, node): (&str, &str, Uuid),
+    rows: i64,
+) {
+    let [write] = landed else {
+        panic!("the interrupted pass landed one write: {landed:?}");
+    };
+    rig.close_and_ingest().await;
+    rig.close_and_ingest().await;
+    assert_eq!(
+        version_rows(&rig.pool, table, column, node).await,
+        rows,
+        "the next passes leave the landed write unwritten"
+    );
+    let failures = content::land_promoted(&rig.pool, landed).await;
+    assert!(failures.is_empty(), "the overlap failed: {failures:?}");
+    assert_eq!(
+        version_rows(&rig.pool, table, column, node).await,
+        rows,
+        "a confirm overlapping the passes appends a row"
+    );
+    assert!(
+        staged::landed_without_content_row(&rig.pool)
+            .await
+            .expect("reads")
+            .is_empty(),
+        "a written write is chosen again"
+    );
+    assert_landed_as_its_record(&rig.pool, (table, column, node), write).await;
+}
+
+/// Asserts the version row `write` owns stands under its own record's
+/// landing coordinates, keyed by its authoring instant, not pending —
+/// the key every read orders versions by.
+async fn assert_landed_as_its_record(
+    pool: &PgPool,
+    (table, column, node): (&str, &str, Uuid),
+    write: &staged::PromotedWrite,
+) {
+    let authored = staged::load(pool, write.id)
+        .await
+        .expect("loads")
+        .pre_signed_at
+        .expect("signed");
+    let record = mirror::record_meta(pool, &write.act_id)
+        .await
+        .expect("reads")
+        .expect("mirrored")
+        .landing();
+    let row: (Option<i64>, Option<i64>, bool) = sqlx::query_as(&format!(
+        "SELECT landed_epoch, position, pending FROM {table} WHERE {column} = $1 AND created_at = $2"
+    ))
+    .bind(node)
+    .bind(authored)
+    .fetch_one(pool)
+    .await
+    .expect("the write's own version row");
+    assert_eq!(
+        row,
+        (Some(record.landed_epoch), Some(record.position), false),
+        "the written row stands under its record's coordinates"
+    );
+}
+
+/// The version rows one node holds, pending and landed alike.
+async fn version_rows(pool: &PgPool, table: &str, column: &str, node: Uuid) -> i64 {
+    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table} WHERE {column} = $1"))
+        .bind(node)
+        .fetch_one(pool)
+        .await
+        .expect("counts")
+}
+
+/// A post landing after its pending rows expired is promoted by the
+/// insert branch alone. A pass that marks the write landed and stops
+/// before that insert leaves no display row at all — nothing pending to
+/// retry, and no later pass marks the write landed again — so the record
+/// stands on L1 and in the mirror while the post never shows. The next
+/// pass writes the rows, once.
+///
+/// A post landing after its expiry whose promotion never ran is written by the next pass, once.
+/// ´claim:content:an-unwritten-late-post-is-written-by-the-next-pass´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_post_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let prepared = content::prepare_post(
+        &rig.pool,
+        &rig.boundary,
+        STAGING,
+        alice,
+        PostDraft {
+            title: Some("Late".into()),
+            description: None,
+            content: Some("Body".into()),
+            license: license(),
+            p_directed: 0.1,
+            tags: vec![],
+            references: vec![],
+            attachments: vec![],
+            sensitive: Default::default(),
+        },
+    )
+    .await
+    .expect("prepares post");
+    let landed = land_after_expiry_interrupted(&rig, &prepared, &alice_key).await;
+    assert!(
+        content_store::post(&rig.pool, prepared.node)
+            .await
+            .expect("reads")
+            .is_none(),
+        "expiry took the pending rows"
+    );
+
+    heal_twice_and_overlap(
+        &rig,
+        &landed,
+        ("post_versions", "post_id", prepared.node),
+        1,
+    )
+    .await;
+
+    let post = content_store::post(&rig.pool, prepared.node)
+        .await
+        .expect("reads")
+        .expect("the landed post has no display row");
+    assert!(post.order.is_some());
+    assert!(!post.version_pending);
+    assert_eq!(post.title.as_deref(), Some("Late"));
+}
+
+/// The edit twin: an edit landing after its pending version expired,
+/// whose insert never ran, leaves the post showing the text before it.
+/// The next pass appends the edit's version, once.
+///
+/// A post edit landing after its expiry whose promotion never ran is written by the next pass, once.
+/// ´claim:content:an-unwritten-late-post-edit-is-written-by-the-next-pass´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_post_edit_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
+    let edit = content::prepare_post_edit(
+        &rig.pool,
+        &rig.boundary,
+        STAGING,
+        alice,
+        titled_edit(post_id, "Late"),
+    )
+    .await
+    .expect("prepares the edit");
+    let landed = land_after_expiry_interrupted(&rig, &edit, &alice_key).await;
+
+    heal_twice_and_overlap(&rig, &landed, ("post_versions", "post_id", post_id), 2).await;
+
+    let post = content_store::post(&rig.pool, post_id)
+        .await
+        .expect("reads")
+        .expect("post");
+    assert_eq!(post.title.as_deref(), Some("Late"), "the edit never shows");
+    assert!(!post.version_pending);
+}
+
+/// The comment twin of the post case.
+///
+/// A comment landing after its expiry whose promotion never ran is written by the next pass, once.
+/// ´claim:content:an-unwritten-late-comment-is-written-by-the-next-pass´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_comment_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
+    let comment = content::prepare_comment(
+        &rig.pool,
+        &rig.boundary,
+        STAGING,
+        alice,
+        reply(post_id, "Late"),
+    )
+    .await
+    .expect("prepares comment");
+    let landed = land_after_expiry_interrupted(&rig, &comment, &alice_key).await;
+
+    heal_twice_and_overlap(
+        &rig,
+        &landed,
+        ("comment_versions", "comment_id", comment.node),
+        1,
+    )
+    .await;
+
+    let row = content_store::comment(&rig.pool, comment.node)
+        .await
+        .expect("reads")
+        .expect("the landed comment has no display row");
+    assert!(row.order.is_some());
+    assert_eq!(row.content, "Late");
 }
