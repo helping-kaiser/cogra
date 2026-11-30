@@ -1,0 +1,37 @@
+# FeedLockLost · `spec:design:behavior-feed-lock-lost`
+
+WHEN a sign-in's lock release answers that the lock is gone -> the sign-in completes AND what the lock held is deleted from this device AND feed.lockLostNotice stands at the feed's head AND NEVER the sign-in is refused for it
+
+ALWAYS feed.lockLostNotice is the security notice's vehicle: the olive account-notice register, the brand ring and the mark, standing until feed.lockLostNotice.dismiss is pressed, after leaving the feed and coming back and across an app restart
+
+ALWAYS the notice is delivered exactly once, and only on the device whose lock was lost
+
+ALWAYS feed.lockLostNotice stands after feed.securityNotice and before the key card GIVEN both notices are due on the same sign-in
+
+ALWAYS feed.lockLostNotice.title reads Your key is gone for good GIVEN the account has no recovery code
+
+ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your key, and it has no recovery code. It was locked when this account was signed out from another device, and that lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back. on the web, and This app held the only copy of your key … in the app, GIVEN the account has no recovery code
+
+ALWAYS feed.lockLostNotice.title reads What you kept here is gone GIVEN the account has a recovery code
+
+ALWAYS feed.lockLostNotice.body reads Your draft and any opinions you kept pending here were locked when this account was signed out from another device, and that lock can't be opened anymore, so they're gone. GIVEN the account has a recovery code
+
+ALWAYS feed.lockLostNotice carries feed.lockLostNotice.dismiss alone, outlined, and no other control
+
+WHEN press feed.lockLostNotice.dismiss -> feed.lockLostNotice goes AND NEVER feed.lockLostNotice returns
+
+ALWAYS the key card under the notice is KeyElsewhere's, its restore working, GIVEN the account has a recovery code
+
+ALWAYS feed.keyCard stands in the key card's place, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key is gone
+
+ALWAYS feed.keyCard keeps the feed card's ground with the brand ring and the mark, never the olive, GIVEN the account can never sign again
+
+ALWAYS feed.keyCard carries feed.keyCard.deleteAccount alone, outlined and left-aligned, and never Restore the key
+
+ALWAYS feed.keyCard stands on this device after the notice is put away, and has no way to put it away
+
+WHEN press feed.keyCard.deleteAccount -> Delete account opens on what goes and what stays
+
+ALWAYS every signing door on the account answers as a key-absent door does, its notice opening and nothing staged or signed, and never offers Restore the key, GIVEN the account can never sign again
+
+ALWAYS feed.band, the posts and feed.bottomBar beneath the cards answer as they do on the feed

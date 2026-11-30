@@ -2805,6 +2805,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Change password</button>", tag: "button" },
     { n: 2, find: ">Got it</button>", tag: "button" },
   ],
+  FeedLockLost: [
+    { n: 1, find: ">Got it</button>", tag: "button" },
+    { n: 2, find: ">Delete account</button>", tag: "button" },
+  ],
   VouchAskUnusable: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: ">See @noor&#x27;s profile</button>", tag: "button" },
