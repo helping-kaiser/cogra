@@ -1,6 +1,7 @@
 package com.cogra.feature.content
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
+import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.media.CoverKind
@@ -150,7 +152,7 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.
@@ -391,6 +393,10 @@ fun PostDetailScreen(
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
     val post = rememberMarked(state.post)
+    // THE ANSWER NO IS THE WHOLE SCREEN (PostNotFound.md:3, CommentNotFound.md:3):
+    // nothing on it retries and nothing on it acts on a post (:7) — no ⋮, no
+    // pull, no thread — even over a post this device still holds from before.
+    val unresolved = state.notFound || state.commentNotFound
     val snackbar = remember { SnackbarHostState() }
     // THE PAGE'S SNACKBAR (`postDetail.snackbar`): the scope is the screen's,
     // so a confirmation outlives the sheet that raised it.
@@ -460,7 +466,7 @@ fun PostDetailScreen(
                         node = header,
                         action = {
                             DetailMenu(
-                                post = post,
+                                post = post.takeUnless { unresolved },
                                 viewerId = viewerId,
                                 onEdit = onEdit,
                                 onCite = onReference,
@@ -516,17 +522,19 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed,
+                        enabled = pullArmed && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        state.notFound -> ErrorLine(
-                            R.string.content_error_not_found,
-                            "detail_not_found",
-                            modifier = Modifier.padding(24.dp),
+                        // The comment that was asked for, before the post that
+                        // carries it: the link named a comment (CommentNotFound.md:3).
+                        state.commentNotFound -> NotFoundPage(
+                            R.string.content_comment_not_found,
+                            "detail_comment_not_found",
                         )
+                        state.notFound -> NotFoundPage(R.string.content_post_not_found, "detail_not_found")
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -602,7 +610,9 @@ fun PostDetailScreen(
             }
         }
 
-        if (commentsOpen) {
+        // A landing's thread waits for its comment to answer, and never
+        // opens over one that is not there (CommentNotFound.md:3).
+        if (commentsOpen && !unresolved && !state.landingPending) {
             commentsSheet { commentsOpen = false }
         }
         // ONLY THE POST'S OWN TERMS REACH THIS MOUNT, so it is never stacked
@@ -644,6 +654,22 @@ private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
         testTag = "post_remove_confirm",
         node = POST_DETAIL / "dialog",
         answerKeyed = true,
+    )
+}
+
+/**
+ * THE ANSWER NO, `PostNotFound` and `CommentNotFound` (their screens'
+ * `EmptyState` in a `8px 24px` column): the answer arrived and it was no,
+ * so it is the not-found family's calm statement, never `TransportError`'s
+ * voice or its colour, and nothing on it retries (PostNotFound.md:5, :7).
+ * The header above it keeps only its back arrow.
+ */
+@Composable
+private fun NotFoundPage(@StringRes title: Int, testTag: String) {
+    EmptyState(
+        testTag = testTag,
+        title = stringResource(title),
+        modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
     )
 }
 

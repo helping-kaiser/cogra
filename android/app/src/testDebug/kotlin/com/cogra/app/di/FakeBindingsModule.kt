@@ -254,6 +254,12 @@ class ScriptedContentRepository : ThrowingContentRepository() {
         includePending: Boolean,
     ): Outcome<PostDetail?> = Outcome.Success(details[id])
 
+    /** Comment ids that resolve to nothing (`CommentNotFound`); every other comment answers its parent. */
+    val missingComments: MutableSet<String> = mutableSetOf()
+
+    override suspend fun commentAnswers(commentId: String): Outcome<String?> =
+        if (commentId in missingComments) Outcome.Success(null) else super.commentAnswers(commentId)
+
     /**
      * The thread, read on its own — what the comments sheet asks for on
      * either surface it stands over. Scripted from the same [details]
