@@ -50,9 +50,9 @@ ALWAYS the write rule's line wears the secondary ink of the pending marker's reg
 
 WHEN press Keep it GIVEN the write rule refused the walk-back -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
 
-WHEN press Keep it GIVEN Walk it back is not waiting on its signing -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
+WHEN press Keep it GIVEN Walk it back is not waiting on its signing and its approval did not go without word back -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
 
-WHEN tap the scrim, press the system's Back or press Escape GIVEN Walk it back is not waiting on its signing -> the dialog closes as Keep it closes it AND nothing is signed AND the pick is still parked on the pad beneath
+WHEN tap the scrim, press the system's Back or press Escape GIVEN Walk it back is not waiting on its signing and its approval did not go without word back -> the dialog closes as Keep it closes it AND nothing is signed AND the pick is still parked on the pad beneath
 
 ALWAYS nothing cancels the walk-back GIVEN Walk it back was pressed
 
