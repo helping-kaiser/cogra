@@ -220,22 +220,13 @@ private fun WriteRuleFoot(actions: SealActions) {
 /** `SealFaultBug`: the system telling on itself — the tertiary panel, no row marked. */
 @Composable
 private fun BugFoot(actions: SealActions) {
-    NoticePanel(title = SEAL_BUG_TITLE, testTag = "wizard_seal_bug") {
-        NoticeLine(SEAL_BUG_FACT)
-        CograButton(
-            text = "Try again",
-            onClick = actions.onSign,
-            kind = ButtonKind.Inverse,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "wizard_try_again",
-        )
-    }
-    Column(Modifier.fillMaxWidth()) {
-        // The report page Settings opens is not built on android (HAND TO
-        // FABLE): the word stands where the board draws it.
-        WideText("Report a problem", actions.onReport, "wizard_report")
-        WideText("Discard the post", actions.onDiscardPost, "wizard_discard_post")
-    }
+    SealBugNotice(
+        onTryAgain = actions.onSign,
+        onReport = actions.onReport,
+        discardLabel = "Discard the post",
+        onDiscard = actions.onDiscardPost,
+        tags = SealBugTags("wizard_seal_bug", "wizard_try_again", "wizard_report", "wizard_discard_post"),
+    )
 }
 
 /** No answer reached the seal: `TransportError`'s line over an outlined Retry and the same way back. */

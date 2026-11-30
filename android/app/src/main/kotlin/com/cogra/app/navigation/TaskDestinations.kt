@@ -178,6 +178,9 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         onBack = { navController.navigateUp() },
         keyCard = keyBanner(node = null),
         deletionBand = deletionBand(node = null),
+        // The bug notice opens the report over the edit; back returns to the
+        // edit with its changes as they were (ReportProblem.md:31).
+        onReportProblem = { navController.navigate(ReportProblem) },
     )
 }
 
@@ -226,6 +229,9 @@ private fun ShellScope.ReplyDestination(entry: NavBackStackEntry) {
         onLeave = { navController.navigateUp() },
         onRestoreKey = { navController.navigate(Restore) },
         keyBanner = keyBanner(node = null),
+        // The bug notice opens the report over the seal; back returns to the
+        // seal with the reply as it was (ReportProblem.md:31).
+        onReportProblem = { navController.navigate(ReportProblem) },
     )
 }
 
