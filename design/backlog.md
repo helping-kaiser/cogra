@@ -5421,7 +5421,7 @@ thing's or the application's own row (`Removing…`, `Closing it…`), drawn on
 each dialog's `removing` or `closing` setting. The failure's words on that
 row are 167.
 
-### 157 · The feed's failed re-query has no drawing · *design* · **filed 2026-11-11**
+### 157 · The feed's failed re-query has no drawing · *design* · **filed 2026-11-11** · **closed 2026-11-30**
 
 Round 35 (T8, seam 256-B-14). `FeedSheet.md` rules that Done keeps the
 filter that was set when the new ranking fails, and the feed shows the
@@ -5430,6 +5430,10 @@ drawn faults are a next page's (`ProfileMoreFailed`, Notifications'
 `Couldn't load more`) and a whole profile's (`ProfileUnreachable`). For
 jakob: the feed's failed read, drawn once — its line and where the band and
 the filter trigger stand over it.
+Closed by round 72 (jakob 2026-11-30, 16e): `Feed`'s `load` chip draws the
+failed first read under the standing band and trigger, `Can't reach the
+server — the feed can't load right now.` over an outlined `Retry`, and the
+failed refresh above the first post.
 
 ### 158 · One more gendered pronoun on a drawn line · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -7066,7 +7070,7 @@ is `icon.svg` filling the disc, clipped round, at every size and in both themes 
 *Imagery*; `MonogramAvatar`'s `mark`, the tile copied verbatim). `FeedBare`'s band draws
 `@genesis_mod` so at 24 px in place of the monogram `G`.
 
-### 309 · The references sheet when its read fails · *design* · **filed 2026-11-24**
+### 309 · The references sheet when its read fails · *design* · **filed 2026-11-24** · **closed 2026-11-30**
 
 Round 67, item 5 (impl seam 451.1). Impl builds the failed read of `RefsSheet` and `CommentRefsSheet`
 as "the thread sheet's house line" over an outline `Retry` in the rows' place, but the tree draws no
@@ -7079,6 +7083,8 @@ shape over `TransportError`'s default line `Can't reach the server. Check your c
 again.` (existing words, but beside `Retry` it says try again twice); (c) draw the thread sheet's
 own failed read first (`… comments can't load right now.`, an existing line) and the references
 sheet as its twin. Recommendation (a).
+Closed by round 72 (jakob 2026-11-30, 9: `references`): (a), drawn as both sheets' `load` chip
+`failed`, `postDetail.refsSheet.fault` and its `retry`, the sheet at its final height (6).
 
 ### 310 · The posts tabs' next page that does not arrive · *design* · **filed 2026-11-25** · **closed 2026-11-25**
 
@@ -7096,6 +7102,8 @@ chip, and `profile.chronicle` has no `moreFault`. The comments tabs' `more` (rou
 copy: a `load` chip on both boards with `more`, the row at the chronicle's foot through
 `ProfileOwnBody`'s `tail` (`ProfileOtherBody` has no such slot yet), keyed `more` under `profile.chronicle`. Held for the word that it is wanted;
 the first page's fault needs a noun from jakob (462.1).
+Round 72 drew the first page (jakob 2026-11-30, 10: `this activity`) as `Profile`'s and
+`ProfileOther`'s `load` chip, `profile.chronicle.loading` and `.moreFault`; the next page stays open.
 ### 312 · `TagPage`'s middle sample name draws the fit rule's 390 result as fixed numbers · *system* · **filed 2026-11-25**
 
 Round 69, item 5 (impl seam 471.4). The `name` chip's `middle` draws the heading at `17px` on `22px`
@@ -7141,3 +7149,45 @@ Round 71, item 1. The page draws no control that gives a row up: a row leaves wh
 and the server expires an unfinished act by itself. Options:
 (a) no control, as drawn; (b) a row's own trailing `×` that drops it from this device at once, the
 kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
+
+### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30**
+
+Round 72, item 1 (jakob 2026-11-30, 16a). An account with no recovery code whose lock was lost has no
+key anywhere; `FeedLockLost`'s standing card says so. Ruled: every signing door answers as the
+key-absent doors do, pointing at that card instead of Restore. Written as law (the notice opens,
+nothing is staged or signed, no `Restore the key`). Not written: the words, because every door's
+no-backup words become untrue for this account — `PadKeyAbsent` and its alternates (`Signing needs
+your key, which isn't in this browser — the write waits as pending.`, the no-backup sentence's `Make a
+recovery code on the device that holds it`, and `Keep it pending, restore later`); `ComposeKeyAbsent`
+(`Keep the draft, restore later`); `ReplyKeyAbsent` (`… restore the key before you write.`, or the
+no-backup sentence); `ReplySealKeyAbsent` (`… restore the key to sign this one.`); the vouch pads' key
+notices; `SettingsBackupKeyAbsent` and `YourKeyAbsent` (the no-backup sentence). Options: (a) each
+door's notice carries the standing card's own two sentences in place of its line, with no keep-pending
+or keep-the-draft answer (no new words; a kept pick or draft could only wait for a key that never
+comes); (b) one new line per door pointing at the card on the feed; (c) (a) with the keep-the-draft
+answers kept. Recommendation (a). His call.
+
+### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30**
+
+Round 72, item 5 (jakob 2026-11-30, 21). Ruled: one change in flight; Edit profile's Save inert under
+`Your last change is still settling.`; Edit profile and the badge do not open while the head reads
+`Signing…`. Once the change is taken and not landed the head no longer reads `Signing…`, so the badge
+opens the crop, whose `Next` leads to `AvatarSeal` and a commit the server refuses. Options: (a) the
+crop's `Next` visible and inert with the same line, `ProfileEdit`'s twin; (b) `Sign the change` inert on
+the seal with the line where the gate line stands; (c) the badge stays shut until the change lands.
+Recommendation (a). Undrawn; the law says only that the bug notice never answers.
+
+### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30**
+
+Round 72, item 1. The standing card's ruled body says the account `can still … remove what you posted`
+without a key. `api-spec.md`'s `RemoveContentInput` carries no signature, but the tree treats a
+removal as signed: `DidntSign`'s kinds include `Removal`, and `RemoveConfirm` lists
+`SIGNATURE_INVALID` among its answers. If a removal signs, the card promises what the account cannot
+do. For impl to confirm; the words stand as ruled.
+
+### 320 · The sign-out's custody clause against a lost lock · *design* · **filed 2026-11-30**
+
+Round 72, item 1. `SignOutConfirm`'s blessed body promises the key, the draft and the kept opinions
+stay `locked until you sign in again`. `FeedLockLost` is the case where that lock can no longer be
+opened, so the promise holds only while the server can open it. Options: (a) keep the clause, the lost
+lock being rare and told when it happens; (b) a softer clause. His call; nothing changed.
