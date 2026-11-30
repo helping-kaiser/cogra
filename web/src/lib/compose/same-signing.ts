@@ -166,13 +166,18 @@ export async function askAgain(
   };
 
   // What the server holds decides it: an attempt already approved is landing,
-  // and only one no write of which is relaying or landed is retired.
+  // and only one no write of which is relaying or landed is retired. An
+  // approval sent with no answer recorded (APPROVAL_UNCONFIRMED) may be
+  // ordered still, so it counts as approved: retiring it would let a second
+  // act land beside it.
   const readThenRetire = async (): Promise<AskedAgain> => {
     for (const id of attempt.writes) {
       const read = await deps.read(id);
       if (read.kind !== "success") return { kind: "unread", outcome: read };
       const state = read.value?.state;
-      if (state === "RELAYING" || state === "LANDED") return { kind: "landing" };
+      if (state === "RELAYING" || state === "LANDED" || state === "APPROVAL_UNCONFIRMED") {
+        return { kind: "landing" };
+      }
     }
     return retireAll();
   };

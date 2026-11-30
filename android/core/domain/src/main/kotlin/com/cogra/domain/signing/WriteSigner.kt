@@ -305,15 +305,18 @@ class WriteSigner @Inject constructor(
                     is Outcome.Failed -> WriteResult.Failed(staged.id, submitted.cause)
                 }
             }
-            WriteState.SEALING, WriteState.AWAITING_APPROVAL -> when (val pre = identity.handshake(staged.id)) {
-                // Pre-signed by a device that is not this one (or the
-                // material is gone): only the expiry re-stage recovers.
-                null -> WriteResult.Refused(
-                    staged.id,
-                    listOf(UserError(ErrorCode.INTERNAL, "handshake material lost — awaiting re-stage")),
-                )
-                else -> approveFrom(key, pre, staged)
-            }
+            // An unconfirmed approval is sent again: the host's approve is
+            // idempotent, and its answer settles the unknown.
+            WriteState.SEALING, WriteState.AWAITING_APPROVAL, WriteState.APPROVAL_UNCONFIRMED ->
+                when (val pre = identity.handshake(staged.id)) {
+                    // Pre-signed by a device that is not this one (or the
+                    // material is gone): only the expiry re-stage recovers.
+                    null -> WriteResult.Refused(
+                        staged.id,
+                        listOf(UserError(ErrorCode.INTERNAL, "handshake material lost — awaiting re-stage")),
+                    )
+                    else -> approveFrom(key, pre, staged)
+                }
             WriteState.RELAYING, WriteState.LANDED -> {
                 identity.clearHandshake(staged.id)
                 WriteResult.Done(staged.id, staged.state)
@@ -407,7 +410,7 @@ class WriteSigner @Inject constructor(
                                 is Outcome.Failed -> WriteResult.Failed(id, submitted.cause)
                             }
                         }
-                        WriteState.SEALING, WriteState.AWAITING_APPROVAL ->
+                        WriteState.SEALING, WriteState.AWAITING_APPROVAL, WriteState.APPROVAL_UNCONFIRMED ->
                             approveFrom(key, pre, staged)
                         WriteState.RELAYING, WriteState.LANDED -> {
                             identity.clearHandshake(id)

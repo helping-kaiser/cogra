@@ -1705,6 +1705,140 @@ async fn a_refused_approval_takes_its_mark_back_and_the_reap_deletes_the_write(p
     assert_eq!(rows, 0, "the write is deleted");
 }
 
+/// The double landing a lost approval answer allowed (sequence S2 of the
+/// 2026-11-30 research): the host takes the approval, and recording its
+/// answer fails. The write must read APPROVAL_UNCONFIRMED and the answer
+/// must be APPROVAL_OUTCOME_UNKNOWN — with AWAITING_APPROVAL and INTERNAL,
+/// a device whose user changed the words retires the write and prepares
+/// a fresh one, and both acts land, as the end of this test shows.
+///
+/// An approval the host took without a recorded answer reads unconfirmed and is answered as unknown, never as did-not-work.
+/// ´claim:pending:an-approval-taken-without-a-recorded-answer-reads-unconfirmed´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_taken_without_a_recorded_answer_reads_unconfirmed(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let first = rig
+        .prepare_post(&token, "First words", "as first signed")
+        .await;
+    let signed = rig
+        .pre_sign(&token, &key, &first["preparePost"]["writes"])
+        .await;
+    rig.refuse_the_relaying_transition().await;
+
+    for write in &signed {
+        let answer = rig.approve_raw(&token, &key, write).await;
+        assert_eq!(
+            answer["approveActs"]["userErrors"][0]["code"], "APPROVAL_OUTCOME_UNKNOWN",
+            "{answer}"
+        );
+        assert_eq!(
+            rig.staged_state(&token, &write.id).await,
+            "APPROVAL_UNCONFIRMED"
+        );
+    }
+
+    rig.lift_the_relaying_refusal().await;
+    let changed = rig
+        .prepare_post(&token, "Changed words", "as signed again")
+        .await;
+    rig.land(&token, &key, &changed["preparePost"]["writes"])
+        .await;
+    let landed: Vec<Value> = rig
+        .listed(None, "first: 10")
+        .await
+        .into_iter()
+        .filter(|edge| edge["node"]["landing"]["state"] == "LANDED")
+        .collect();
+    assert_eq!(
+        landed.len(),
+        2,
+        "the first act was taken too, so a retired write lands beside its successor: {landed:?}"
+    );
+    assert_eq!(rig.staged_state(&token, &signed[0].id).await, "LANDED");
+}
+
+/// A transport failure on the approval reads APPROVAL_UNCONFIRMED whether
+/// the host took the approval or never saw it: the server cannot tell the
+/// two apart, so it never serves either as AWAITING_APPROVAL.
+///
+/// An approval with an unknown outcome reads unconfirmed whether or not the host took it.
+/// ´claim:pending:an-unknown-approval-outcome-reads-unconfirmed´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unknown_approval_outcome_reads_unconfirmed(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    for takes in [true, false] {
+        let (_, act_id) = rig.approved_over(&token, &key, takes, true).await;
+        let id = rig.staged_id(&act_id).await;
+        assert_eq!(
+            rig.staged_state(&token, &id).await,
+            "APPROVAL_UNCONFIRMED",
+            "takes: {takes}"
+        );
+    }
+}
+
+/// A definite refusal of the approval is "did not work": the host holds
+/// nothing, the send's mark is taken back, and the write reads
+/// AWAITING_APPROVAL again.
+///
+/// A definitely refused approval reads awaiting approval again.
+/// ´claim:pending:a-refused-approval-reads-awaiting-approval´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_approval_reads_awaiting_approval(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (_, act_id) = rig.approved_over(&token, &key, true, false).await;
+    let id = rig.staged_id(&act_id).await;
+    assert_eq!(rig.staged_state(&token, &id).await, "AWAITING_APPROVAL");
+}
+
+/// The reconciliation the boundary allows: re-sending the same approval of
+/// an unconfirmed write is idempotent at the host and records the answer,
+/// so the write reads RELAYING and nothing second is formed.
+///
+/// Re-sending the same approval settles an unconfirmed write as relaying.
+/// ´claim:pending:resending-the-same-approval-settles-an-unconfirmed-write´
+#[sqlx::test(migrations = "../../migrations")]
+async fn resending_the_same_approval_settles_an_unconfirmed_write(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let prepared = rig.prepare_post(&token, "Asked again", "same words").await;
+    let signed = rig
+        .pre_sign(&token, &key, &prepared["preparePost"]["writes"])
+        .await;
+    let host_key = rig.standin.host_public_key().await.expect("host key");
+    let lossy = LostAnswer {
+        inner: api::l1::StandInBoundary(rig.standin.clone()),
+        takes: false,
+    };
+    for write in &signed {
+        let witness = write
+            .pre
+            .approve(&key, &write.act, &host_key)
+            .expect("approves");
+        let id = Uuid::parse_str(&write.id).expect("staged id");
+        assert!(matches!(
+            api::relay::submit_approval(&lossy, &rig.pool, id, witness.approval_signature).await,
+            Err(api::relay::RelayError::OutcomeUnknown { .. })
+        ));
+        assert_eq!(
+            rig.staged_state(&token, &write.id).await,
+            "APPROVAL_UNCONFIRMED"
+        );
+    }
+
+    rig.approve(&token, &key, &signed).await;
+    for write in &signed {
+        assert_eq!(rig.staged_state(&token, &write.id).await, "RELAYING");
+    }
+}
+
 /// An approved write its author redacted before the GC keeps its row at
 /// the reap, as a custodied write does, so the act ordered afterwards lands
 /// the way a redacted act lands: its staged row promotes, its carriage
@@ -1796,11 +1930,65 @@ impl Rig {
             api::relay::submit_approval(&standin, &self.pool, id, signature).await
         };
         match (valid, relayed) {
-            (true, Err(api::relay::RelayError::Boundary(BoundaryError::Substrate(_)))) => {}
+            (true, Err(api::relay::RelayError::OutcomeUnknown { .. })) => {}
             (false, Err(api::relay::RelayError::SignatureInvalid(_))) => {}
             (_, other) => panic!("unexpected relay outcome: {other:?}"),
         }
         (post_id, act_id)
+    }
+
+    /// One approval through `approveActs`, answered as it comes back.
+    async fn approve_raw(&self, token: &str, key: &ActorKey, write: &Signed) -> Value {
+        let host_key = self.standin.host_public_key().await.expect("host key");
+        let witness = write
+            .pre
+            .approve(key, &write.act, &host_key)
+            .expect("approves");
+        self.gql(
+            Some(token),
+            "mutation($input: ApproveActsInput!) {
+               approveActs(input: $input) {
+                 stagedWrites { state } userErrors { code message }
+               }
+             }",
+            json!({ "input": { "approvals": [{
+                "stagedWriteId": write.id,
+                "signature": B64.encode(witness.approval_signature),
+            }]}}),
+        )
+        .await
+    }
+
+    /// Fails every `awaiting_approval → relaying` transition, as a storage
+    /// fault right after the host accepted an approval would.
+    async fn refuse_the_relaying_transition(&self) {
+        sqlx::raw_sql(
+            "CREATE FUNCTION refuse_relaying() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN RAISE EXCEPTION 'injected: the relaying transition fails'; END $$;
+             CREATE TRIGGER refuse_relaying BEFORE UPDATE ON staged_writes
+                 FOR EACH ROW WHEN (NEW.state = 'relaying' AND OLD.state = 'awaiting_approval')
+                 EXECUTE FUNCTION refuse_relaying();",
+        )
+        .execute(&self.pool)
+        .await
+        .expect("injects");
+    }
+
+    async fn lift_the_relaying_refusal(&self) {
+        sqlx::raw_sql("DROP TRIGGER refuse_relaying ON staged_writes")
+            .execute(&self.pool)
+            .await
+            .expect("lifts");
+    }
+
+    /// The staged write that carries an act.
+    async fn staged_id(&self, act_id: &str) -> String {
+        let id: Uuid = sqlx::query_scalar("SELECT id FROM staged_writes WHERE act_id = $1")
+            .bind(act_id)
+            .fetch_one(&self.pool)
+            .await
+            .expect("reads");
+        id.to_string()
     }
 
     /// Whether the host's acceptance is recorded, and how many sends are
