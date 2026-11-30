@@ -70,7 +70,10 @@ import com.cogra.feature.topics.topicFromTopic
 /** The Feed tab's root. */
 internal fun NavGraphBuilder.feedRoot(shell: ShellScope) {
     // EVERY RANKED CARD'S SCORE IS A DOOR TO ITS TRACE over the root it stands on.
-    composable<Feed> { entry -> shell.ScoresOpenOver(TraceOrigin.Feed) { shell.FeedDestination(entry) } }
+    composable<Feed> { entry ->
+        shell.ScoresOpenOver(TraceOrigin.Feed) { shell.FeedDestination(entry) }
+        shell.IntroOverFeed(entry)
+    }
 }
 
 /** The vouch-back's ceremony (`VouchedIn`), which opens over the feed root alone. */
@@ -168,7 +171,6 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
     // THE BELL LIGHTS ON THIS ROOT'S FRESH LOAD (FeedUnread.md:5):
     // once per entry, and again on the reader's pull.
     val rootBell: RootBellViewModel? = if (signedIn == true) hiltViewModel(entry) else null
-    IntroOverFeed(entry)
     FeedRoute(
         signedIn = signedIn,
         reselectSignal = reselects(TopLevelTab.FEED),
