@@ -109,7 +109,11 @@ the wide anchor and the narrow ones alike, and where the viewpoint holds
 an opinion its reading follows, as a member's anchor reads its own:
 `@genesis_mod's opinion on this post: <face>, <pair>.`, never the
 press-and-hold hint (`StanceControl`'s `anchorName`). The tap opens
-`GuestGate`: nothing is staged and nothing signs.
+`GuestGate`: nothing is staged and nothing signs. A guest sees the
+viewpoint's LANDED opinions only (jakob 2026-11-30, 4): an opinion the
+viewpoint signed that is still settling is its own author's read, so the
+anchor wears the last landed one, or the hollow face where none has
+landed.
 
 **Its printed words speak the viewpoint's name too** (the vantage law,
 jakob 2026-10-13; readme §13). Where an anchor draws its words — the
