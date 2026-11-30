@@ -13288,6 +13288,11 @@ MVP; three states on every signing surface.
   backlog 166 as waiting for jakob, closed since round 41.
 - **Filed**: the hold's line, row only or also the page (backlog 315);
   giving a row up (backlog 316).
+
+### Round 72, the lost key's notices and standing card, the feed's own first page, failed first reads — 2026-11-30
+
+jakob's answers of 2026-11-30, third batch (the returning list's 4, 6, 9,
+10, 16a, 16d, 16e, 18c, 19, 21, 25 and 28b, and the confirmed read-back).
 ---
 
 ## 14. The canvases
