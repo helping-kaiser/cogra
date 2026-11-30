@@ -8786,7 +8786,14 @@ no timer, and an invite link does not care who is signed in.
   so a live link opened while signed in opens `Join` as a layer holding
   the link; `Create account` switches this device to the new account,
   the other's sessions staying valid, and back closes the layer onto the
-  signed-in state (§4, the layer law).
+  signed-in state (§4, the layer law). An act belongs to the account that
+  pressed it (jakob 2026-11-30, 19): a switch of account closes that
+  account's open pad or dialog as `Close` does and the act goes on; its
+  wait, its `Didn't sign` row, its `Signed …` snackbar and its result stay
+  with that account, hidden under another and there again when it
+  returns; another account never presses the first one's `Retry`; and a
+  card's opinion face is the hollow face until the next account's own
+  read arrives (`SignOutConfirm`).
 - **The entry funnel's residue, ruled** (backlog item 122): a dead
   invite link's arrival says `This invite link has expired.` once, over
   the unchanged landing; `DeleteAccountConfirmed` committed unticked
