@@ -3,22 +3,98 @@
 
 package com.cogra.feature.settings
 
+import com.cogra.domain.AuthTokens
 import com.cogra.domain.release.RunningVersion
+import com.cogra.domain.report.ReportWords
+import com.cogra.domain.testing.FakeTokenStore
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReportProblemViewModelTest {
 
     private val names = ReportFactNames(version = "Version", runningOn = "Running on", time = "Time")
 
+    private val tokens = FakeTokenStore()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        tokens.tokens.value = session("u1")
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun session(account: String) = AuthTokens("a-$account", "r-$account", account)
+
     private fun viewModel(kept: ReportWords = ReportWords(), at: String = "2026-10-01T14:32:00Z") =
-        ReportProblemViewModel(kept, RunningVersion("0.1.2")).apply {
+        ReportProblemViewModel(kept, tokens, RunningVersion("0.1.2")).apply {
             zone = ZoneOffset.UTC
             clock = { Instant.parse(at) }
             onTick()
         }
+
+    // Seam 504 D2 — the words are the typing account's: hidden under another
+    // account, whose own words are kept apart, and back when theirs returns.
+    @Test
+    fun theWordsBelongToTheAccountThatTypedThem() {
+        val kept = ReportWords()
+        viewModel(kept).onWords("A's words.")
+
+        // A signs out, B signs in, in the same process.
+        tokens.tokens.value = null
+        tokens.tokens.value = session("u2")
+        val underB = viewModel(kept)
+        assertThat(underB.state.value.words).isEmpty()
+        underB.onWords("B's words.")
+
+        tokens.tokens.value = session("u1")
+        assertThat(viewModel(kept).state.value.words).isEqualTo("A's words.")
+
+        tokens.tokens.value = session("u2")
+        assertThat(viewModel(kept).state.value.words).isEqualTo("B's words.")
+    }
+
+    // As built (undrawn): the session changing under an open page swaps the
+    // field to the new account's words, and what is typed then is theirs.
+    @Test
+    fun aSessionChangingUnderTheOpenPageNeverCarriesTheWordsAcross() {
+        val kept = ReportWords()
+        val vm = viewModel(kept)
+        vm.onWords("A's words.")
+
+        tokens.tokens.value = null
+        assertThat(vm.state.value.words).isEmpty()
+        vm.onWords("typed while signed out")
+
+        tokens.tokens.value = session("u2")
+        assertThat(vm.state.value.words).isEmpty()
+        vm.onWords("B's words.")
+
+        assertThat(kept.of("u1")).isEqualTo("A's words.")
+        assertThat(kept.of("u2")).isEqualTo("B's words.")
+    }
+
+    // A refreshed token pair for the same account is no change of account.
+    @Test
+    fun aRefreshedSessionKeepsTheFieldAsTyped() {
+        val vm = viewModel()
+        vm.onWords("Half a sentence")
+
+        tokens.tokens.value = AuthTokens("a-new", "r-new", "u1")
+
+        assertThat(vm.state.value.words).isEqualTo("Half a sentence")
+    }
 
     // ReportProblemEmpty.md:36 — no words kept, the field stands empty.
     @Test

@@ -21,6 +21,7 @@ import com.cogra.domain.map
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.OnboardingRepository
 import com.cogra.domain.repo.SessionRepository
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.search.ExploreDeviceStore
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.IdentityStore
@@ -276,18 +277,25 @@ class SignOut @Inject constructor(
     private val device: DeviceData,
     private val deviceLock: DeviceLock,
     private val explore: ExploreDeviceStore,
+    private val reportWords: ReportWords,
 ) {
     suspend fun signOut() {
         val forget = identity.forgetOnSignOut()
+        val account = tokens.current()?.accountId
         // The leaving account's recent searches go with its session
         // (Explore.md:31): a shared device never shows the next reader what
         // the last one looked for.
-        tokens.current()?.accountId?.let { explore.forgetRecents(it) }
+        account?.let { explore.forgetRecents(it) }
         // The opt-in's lock ends with the slot it guarded (sign-out-custody
         // §3.3): its server half discarded while a session still names it.
         if (forget) discardLock()
         sessions.revokeSession(null)
-        if (forget) identity.purgeCustodySet()
+        if (forget) {
+            identity.purgeCustodySet()
+            // The report's kept words go as the draft goes (seam 504 D2); a
+            // remembered sign-out keeps them, hidden until the account is back.
+            account?.let { reportWords.forget(it) }
+        }
         tokens.clear()
     }
 
@@ -308,6 +316,9 @@ class SignOut @Inject constructor(
         // server half goes first, while a session still exists to name it.
         discardLock()
         sessions.revokeSession(null)
+        // The report's kept words live in memory, beside the store: every
+        // account's go with the rest, before the edit that could fail.
+        reportWords.forgetAll()
         device.eraseEverything()
         // Already gone with the rest; said again so a wipe that failed
         // still ends the session.
