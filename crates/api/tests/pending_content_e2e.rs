@@ -1808,9 +1808,7 @@ async fn resending_the_same_approval_settles_an_unconfirmed_write(pool: PgPool) 
     let rig = Rig::new(pool).await;
     let (_, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let prepared = rig
-        .prepare_post(&token, "Asked again", "same words")
-        .await;
+    let prepared = rig.prepare_post(&token, "Asked again", "same words").await;
     let signed = rig
         .pre_sign(&token, &key, &prepared["preparePost"]["writes"])
         .await;

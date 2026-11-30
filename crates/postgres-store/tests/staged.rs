@@ -836,7 +836,9 @@ async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
     let late_p = proposal("alice", 1);
     let late = stage(&pool, actor_id, &late_p, 0).await;
     seal(&pool, late, &late_p, 22, false).await;
-    staged::mark_approval_sent(&pool, late).await.expect("marks");
+    staged::mark_approval_sent(&pool, late)
+        .await
+        .expect("marks");
     staged::expire_one(&pool, late, 8).await.expect("expires");
     assert!(matches!(
         staged::record_relaying(&pool, late).await,
