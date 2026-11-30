@@ -13452,7 +13452,8 @@ with the read-back the same evening, on `Reel`, `ReelSensitive` and
   reaches half the stage at 1×, backlog 325).
 - **Filed**: the own profile from the rail (323); the clip after `Undo` on
   an emptied stream (324); the viewer's strip sentences against PR-56
-  (326); the system's navigation strip below the stream's bar (327).
+  (326); the system's navigation strip below the stream's bar (327); the
+  applicant's locked rail face (328).
 ---
 
 ## 14. The canvases
