@@ -46,7 +46,11 @@ WHEN tap the write-rule notice's ? -> the dialog Why signing waits opens, its se
 
 WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed or spent
 
-WHEN the signing is refused for any other reason, a bug -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
+WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it AND everything above the foot stays as it was
+
+WHEN the signer on the device refuses the change itself, with no server answer at all -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it, as for an answered refusal
+
+WHEN the signing is refused GIVEN the refusal names a part of the change the crop should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
 
 WHEN tap the bug notice's Not now -> the crop returns with the picture as it was AND NEVER anything is signed
 
@@ -68,7 +72,7 @@ WHEN the change has not answered GIVEN the seal was closed while it signed -> th
 
 WHEN the signing does not go through GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign AND the feed's head carries its door card AND NEVER the snackbar carries the failure
 
-WHEN the signing is refused by the write rule or for any other reason, a bug, GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
+WHEN the signing is refused by the write rule or for any other reason GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
 
 WHEN the server refuses the picture GIVEN the seal was closed while it uploaded -> the line under the head goes AND the profile's head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry AND NEVER anything is signed
 

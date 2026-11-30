@@ -42,7 +42,7 @@ WHEN a profile or picture change's signing is taken GIVEN its seal was closed ->
 
 WHEN a profile or picture change's signing does not go through GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change stands as a row on DidntSign AND the feed's head carries the door card AND NEVER the snackbar carries the failure
 
-WHEN a profile or picture change is refused by the write rule or for any other reason, a bug, GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
+WHEN a profile or picture change is refused by the write rule or for any other reason GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
 
 WHEN the server refuses a picture of the change GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry
 
