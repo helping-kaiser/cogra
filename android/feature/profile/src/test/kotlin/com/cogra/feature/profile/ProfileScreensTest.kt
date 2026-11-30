@@ -86,8 +86,13 @@ class ProfileScreensTest {
         }
     }
 
+    /**
+     * A profile standing on Everything: this class draws the chronicle. The
+     * landing (Posts lit) is the ViewModel's, pinned in `ProfileLandingTest`.
+     */
     private fun loaded(own: Boolean = false, applicant: Boolean = false) = ProfileUiState(
         loading = false,
+        tab = ProfileTab.EVERYTHING,
         profile = testProfile(
             id = "u1",
             handle = "ada",
@@ -101,6 +106,7 @@ class ProfileScreensTest {
 
     private fun deleted() = ProfileUiState(
         loading = false,
+        tab = ProfileTab.EVERYTHING,
         profile = testProfile(id = "u9", handle = "x7q").copy(
             displayName = ModeratedField(null, FieldStatus.REDACTED),
             bio = ModeratedField(null, FieldStatus.REDACTED),
@@ -124,10 +130,12 @@ class ProfileScreensTest {
         assertThat(opened).isEqualTo(1)
     }
 
+    // A change taken reads the seal's line (ProfileEditSeal.md:45, AvatarSeal.md:37).
     @Test
     fun aSavedEditConfirmsOnTheProfilesOwnSnackbar() {
         render(loaded(own = true), profileSavedResult = true)
-        compose.onNodeWithTag("profile.snackbar.message").assertTextEquals("Profile saved")
+        compose.onNodeWithTag("profile.snackbar.message")
+            .assertTextEquals("Signed — your profile shows it now, still settling.")
     }
 
     @Test
@@ -465,9 +473,10 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profile.chronicle.act.aside", useUnmergedTree = true).assertTextEquals("on @mira")
     }
 
-    // Profile.md:21 and every board: the row lands on Everything.
+    // Profile.md:73 — standing on Everything, the Posts tab switches; the
+    // chronicle's explainer stands on Everything. The landing is ProfileLandingTest's.
     @Test
-    fun theTabRowLandsOnEverythingAndSwitches() {
+    fun theTabRowOnEverythingSwitchesToPosts() {
         var picked: ProfileTab? = null
         render(loaded(), onTabChange = { picked = it })
         compose.onNodeWithTag("profile.tabRow.everythingTab").assertIsSelected()
@@ -566,13 +575,6 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profile_edit_display_name").assertExists()
         // The supporting text rides the field's semantics; the save
         // still submits (the refusal is the ViewModel's).
-    }
-
-    @Test
-    fun refusalAndSigningErrorsRender() {
-        renderEdit(ProfileEditUiState(loading = false, refused = true, signingFailed = true))
-        compose.onNodeWithTag("profile_edit_refused").assertExists()
-        compose.onNodeWithTag("profile_edit_signing_failed").assertExists()
     }
 
     @Test

@@ -27,6 +27,12 @@ export type SeededStance = {
    */
   readonly rawPDirected?: number;
   readonly rawPInterest?: number;
+  /**
+   * The class the server holds this id as — what the page read's slot says
+   * (`PageStances`), which the seam matches against the control's kind. A
+   * post by default.
+   */
+  readonly kind?: "post" | "comment" | "profile";
 };
 
 /**
@@ -75,11 +81,33 @@ function root(
   });
 }
 
+const PAGE_CLASS = { post: "Post", comment: "Comment", profile: "User" } as const;
+
 /**
- * Handlers for all four roots, keyed by target id — a topic's being its
- * canonical name, the same key the seam hands the control. An id with
- * nothing seeded answers as a target this viewer has never stanced, so
- * the control shows the affordance — the ordinary case, not a refusal.
+ * The page read (`PageStances`): every id answered in its slot, in order, as
+ * the class the test seeded for it — a post where it seeded none.
+ */
+function pageRoot(seeded: Record<string, SeededStance>) {
+  return gqlLink.query("PageStances", ({ variables }) => {
+    const ids = (variables.ids as readonly unknown[]).map(String);
+    return HttpResponse.json({
+      data: {
+        nodes: ids.map((id) => ({
+          __typename: PAGE_CLASS[seeded[id]?.kind ?? "post"],
+          id,
+          viewerStance: stanceBundle(seeded[id] ?? NEVER_STANCED),
+        })),
+      },
+    });
+  });
+}
+
+/**
+ * Handlers for all four roots and the page read, keyed by target id — a
+ * topic's being its canonical name, the same key the seam hands the
+ * control. An id with nothing seeded answers as a target this viewer has
+ * never stanced, so the control shows the affordance — the ordinary case,
+ * not a refusal.
  */
 export function stanceHandlers(seeded: Record<string, SeededStance> = {}): RequestHandler[] {
   return [
@@ -87,5 +115,60 @@ export function stanceHandlers(seeded: Record<string, SeededStance> = {}): Reque
     root("CommentStance", "comment", "Comment", seeded),
     root("ProfileStance", "user", "User", seeded),
     root("HashtagStance", "hashtag", "Hashtag", seeded, "name"),
+    pageRoot(seeded),
+  ];
+}
+
+/** A seeded borrowed stance: the view's own landed bundle, as a guest reads it. */
+export type SeededBorrowed = {
+  readonly pDirected: number;
+  readonly pInterest: number;
+  readonly recordCount?: number;
+  readonly severed?: boolean;
+};
+
+function borrowedRoot(
+  operation: string,
+  field: string,
+  typename: string,
+  seeded: Record<string, SeededBorrowed>,
+  key: "id" | "name" = "id",
+) {
+  return gqlLink.query(operation, ({ variables }) => {
+    const id = String(variables[key]);
+    const held = seeded[id];
+    return HttpResponse.json({
+      data: {
+        [field]: {
+          __typename: typename,
+          id,
+          borrowedStance:
+            held === undefined
+              ? null
+              : {
+                  __typename: "BorrowedStance",
+                  pDirected: held.pDirected,
+                  pInterest: held.pInterest,
+                  recordCount: held.recordCount ?? 1,
+                  inert: held.pDirected === 0 || held.pInterest === 0,
+                  severed: held.severed ?? false,
+                },
+        },
+      },
+    });
+  });
+}
+
+/**
+ * A guest's four borrowed-stance reads (`borrowedStance`), keyed as
+ * `stanceHandlers` is. A target with nothing seeded answers null: the
+ * borrowed view holds none, the hollow face.
+ */
+export function borrowedStanceHandlers(seeded: Record<string, SeededBorrowed> = {}): RequestHandler[] {
+  return [
+    borrowedRoot("PostBorrowedStance", "post", "Post", seeded),
+    borrowedRoot("CommentBorrowedStance", "comment", "Comment", seeded),
+    borrowedRoot("ProfileBorrowedStance", "user", "User", seeded),
+    borrowedRoot("HashtagBorrowedStance", "hashtag", "Hashtag", seeded, "name"),
   ];
 }

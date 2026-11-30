@@ -55,6 +55,7 @@ import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.ratio
+import com.cogra.feature.content.wizard.refusesTheWholeAct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -150,6 +151,11 @@ data class PostEditUiState(
     val countChanged: Boolean = false,
     /** The write rule refused: `You can't sign right now` takes the commit's place. */
     val writeRuleRefused: Boolean = false,
+    /**
+     * `This shouldn't have happened` takes the commit's place: the edit's act
+     * refused whose target landed (EditCompose.md:129) — no server words.
+     */
+    val bugNotice: Boolean = false,
     /** The key is not on this device: the key-absent seal stands, nothing staged. */
     val keyAbsent: Boolean = false,
     val refusal: String? = null,
@@ -324,7 +330,14 @@ class PostEditViewModel @Inject constructor(
                     // unaddressable — no write could name it — so it stays
                     // out of the editable section and its absence is never
                     // read as a withdrawal.
-                    val refs = post.references.mapNotNull { it.editableRow() }
+                    //
+                    // THE EDIT OPENS ON THE WHOLE CITATION SET, OR NOT AT ALL:
+                    // `PostDetail` carries the list, and a read without it
+                    // (a card's, the count alone) must never open an edit
+                    // that would stage a set the author never chose.
+                    val cited = post.references
+                        ?: return@launch _state.update { it.copy(loading = false, transportFailed = true) }
+                    val refs = cited.mapNotNull { it.editableRow() }
                     // The mark is read before the edit opens, never
                     // defaulted: an edit prepared without it unmarks the
                     // post, so a mark this read could not confirm is a mark
@@ -388,6 +401,9 @@ class PostEditViewModel @Inject constructor(
         _state.update { it.copy(confirmingDiscard = true) }
         return false
     }
+
+    /** `Discard the edit` under the bug's notice: it asks first, always (EditCompose.md:131). */
+    fun onDiscardAsked() = _state.update { if (it.pressed) it else it.copy(confirmingDiscard = true) }
 
     /** `Keep writing` — the dialog closes onto the edit as it was. */
     fun onKeepWriting() = _state.update { it.copy(confirmingDiscard = false) }
@@ -765,6 +781,7 @@ class PostEditViewModel @Inject constructor(
                 slow = false,
                 countChanged = false,
                 refusal = null,
+                bugNotice = false,
                 signingFailed = false,
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
@@ -883,14 +900,16 @@ class PostEditViewModel @Inject constructor(
     }
 
     /**
-     * A refusal from the edit record: the write rule's takes the commit's
-     * place; anything else says its piece once (F2).
+     * A refusal from the edit record: the write rule's notice; a refusal of
+     * the whole act says its piece once (F2); any other — an act refused
+     * whose target landed — is the bug's notice in the commit's place, never
+     * the server's words (EditCompose.md:119, :129).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) {
-            st.copy(writeRuleRefused = true)
-        } else {
-            st.copy(refusal = errors.firstOrNull()?.message)
+        when {
+            errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> st.copy(writeRuleRefused = true)
+            refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
+            else -> st.copy(bugNotice = true)
         }
     }
 

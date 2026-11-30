@@ -8,13 +8,17 @@
 
 use std::sync::Arc;
 
+use api::l1::{BoundaryError, L1Boundary};
 use axum::body::Body;
 use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use common::l1::client::ActorKey;
-use common::l1::handshake::Proposal;
+use common::l1::handshake::{
+    AccountBalance, ApprovalWitness, BurnSettlement, BurnTicket, EpochPackage, Micro, Proposal,
+};
 use common::l1::identifier::ActId;
+use common::l1::proposal::{SealedAct, Submission};
 use common::l1::wire;
 use http_body_util::BodyExt;
 use l1_standin::StandIn;
@@ -1124,6 +1128,143 @@ async fn an_unlanded_edit_adds_no_chronicle_row(pool: PgPool) {
     assert_eq!(edges[0]["node"]["target"]["landing"]["state"], "LANDED");
 }
 
+/// A person's chronicle as the Everything view reads it, by an anonymous
+/// reader.
+const PROFILE_CHRONICLE: &str = r#"query($id: UUID!, $p: Boolean!) {
+  user(id: $id) {
+    chronicle(first: 10, includePending: $p) {
+      edges { cursor node {
+        __typename
+        ... on Record { family act target { id } }
+        ... on Post { id landing { state } title { value } }
+        ... on Comment { id landing { state } content { value } }
+      } }
+    }
+  }
+}"#;
+
+impl Rig {
+    async fn profile_chronicle(&self, author: &Uuid, include_pending: bool) -> Vec<Value> {
+        let read = self
+            .gql(
+                None,
+                PROFILE_CHRONICLE,
+                json!({ "id": author.to_string(), "p": include_pending }),
+            )
+            .await;
+        read["user"]["chronicle"]["edges"]
+            .as_array()
+            .expect("edges")
+            .clone()
+    }
+}
+
+/// One entry as the test names it: its typename and the id it carries —
+/// a record by its target, a settling post or comment by its own.
+fn entry(edge: &Value) -> (String, String) {
+    let node = &edge["node"];
+    let kind = node["__typename"].as_str().expect("typename").to_string();
+    let id = match kind.as_str() {
+        "Record" => node["target"]["id"].as_str(),
+        _ => node["id"].as_str(),
+    };
+    (kind, id.expect("id").to_string())
+}
+
+/// A person's chronicle leads with the post and the comment they signed
+/// that are still settling, newest signed first, each wearing PENDING,
+/// to every reader — the signed-but-unordered citation beside them is
+/// not there, because only posts and comments list while they settle.
+/// The settled read and the record set (`records`, today's Everything
+/// read) serve the landed record alone. Landed, the post stands once,
+/// as its minting record.
+///
+/// A person's chronicle leads with their settling posts and comments, wearing PENDING, to every reader; every other act lists once it has landed.
+/// ´claim:pending:the-chronicle-lists-settling-posts-and-comments´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_chronicle_lists_settling_posts_and_comments(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (author, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (_, other_key) = rig.seed_member("other", "other@example.com").await;
+    let other = rig.log_in("other@example.com").await;
+    let host = rig.landed_post(&token, &key, "Host", "b").await;
+    let cited = rig.landed_post(&other, &other_key, "Cited", "b").await;
+
+    let (post, _, held) = rig.pending_post_held(&token, &key, "Settling").await;
+    let comment = rig
+        .gql(
+            Some(&token),
+            PREPARE_COMMENT,
+            json!({ "input": {
+                "target": host,
+                "content": "Settling too.",
+                "license": { "attribution": 0.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+                "pInterest": 0.1,
+            }}),
+        )
+        .await;
+    let comment_id = comment["prepareComment"]["node"]
+        .as_str()
+        .expect("node")
+        .to_string();
+    rig.pre_sign(&token, &key, &comment["prepareComment"]["writes"])
+        .await;
+    let citation = rig
+        .gql(
+            Some(&token),
+            PREPARE_REFERENCE,
+            json!({ "input": {
+                "artifact": host, "target": cited, "relevance": 0.1, "support": 0.1,
+            }}),
+        )
+        .await;
+    rig.pre_sign(&token, &key, &citation["prepareReference"]["writes"])
+        .await;
+
+    let edges = rig.profile_chronicle(&author, true).await;
+    assert_eq!(
+        edges.iter().map(entry).collect::<Vec<_>>(),
+        vec![
+            ("Comment".to_string(), comment_id.clone()),
+            ("Post".to_string(), post.clone()),
+            ("Record".to_string(), host.clone()),
+        ],
+        "{edges:#?}"
+    );
+    assert_eq!(edges[0]["node"]["landing"]["state"], "PENDING");
+    assert_eq!(edges[0]["node"]["content"]["value"], "Settling too.");
+    assert_eq!(edges[1]["node"]["landing"]["state"], "PENDING");
+    assert_eq!(edges[1]["node"]["title"]["value"], "Settling");
+    assert_eq!(edges[2]["node"]["act"], "GENESIS");
+
+    let settled = rig.profile_chronicle(&author, false).await;
+    assert_eq!(
+        settled.iter().map(entry).collect::<Vec<_>>(),
+        vec![("Record".to_string(), host.clone())]
+    );
+    assert_eq!(
+        rig.chronicle(&author).await.len(),
+        1,
+        "the record set still lists only ordered fact"
+    );
+
+    rig.approve_and_close(&token, &key, &held).await;
+    let edges = rig.profile_chronicle(&author, true).await;
+    assert_eq!(
+        edges.iter().map(entry).collect::<Vec<_>>(),
+        vec![
+            ("Comment".to_string(), comment_id),
+            ("Record".to_string(), post),
+            ("Record".to_string(), host),
+        ],
+        "the landed post stands once, as its record: {edges:#?}"
+    );
+    assert_eq!(edges[1]["node"]["family"], "PUBLISH");
+    assert_eq!(edges[1]["node"]["act"], "GENESIS");
+}
+
 /// (´claim:pending:pending-content-reads-to-everyone´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_pending_comment_reads_in_its_thread(pool: PgPool) {
@@ -1426,7 +1567,270 @@ async fn a_redaction_waiting_on_the_custody_move_archives_and_reduces_it(pool: P
     );
 }
 
+/// A host whose answer to an approval is lost in transit: it answers every
+/// approval with a transport failure, after taking it (`takes`) or without
+/// ever seeing it. Everything else is the stand-in's.
+struct LostAnswer {
+    inner: api::l1::StandInBoundary,
+    takes: bool,
+}
+
+impl L1Boundary for LostAnswer {
+    async fn seal(&self, submission: Submission) -> Result<SealedAct, BoundaryError> {
+        self.inner.seal(submission).await
+    }
+
+    async fn approve(&self, witness: ApprovalWitness) -> Result<(), BoundaryError> {
+        if self.takes {
+            self.inner.approve(witness).await?;
+        }
+        Err(BoundaryError::Substrate("timed out".into()))
+    }
+
+    async fn epochs_since(&self, after: i64) -> Result<Vec<EpochPackage>, BoundaryError> {
+        self.inner.epochs_since(after).await
+    }
+
+    async fn balance(&self, address: &str) -> Result<AccountBalance, BoundaryError> {
+        self.inner.balance(address).await
+    }
+
+    async fn host_public_key(&self) -> Result<Vec<u8>, BoundaryError> {
+        self.inner.host_public_key().await
+    }
+
+    async fn current_theta(&self) -> Result<Micro, BoundaryError> {
+        self.inner.current_theta().await
+    }
+
+    async fn max_payload_bytes(&self) -> Result<usize, BoundaryError> {
+        self.inner.max_payload_bytes().await
+    }
+
+    async fn request_admission_burn(
+        &self,
+        address: &str,
+        amount_micro: i64,
+        key: Uuid,
+    ) -> Result<BurnTicket, BoundaryError> {
+        self.inner
+            .request_admission_burn(address, amount_micro, key)
+            .await
+    }
+
+    async fn burn_settlement(&self, ticket: &BurnTicket) -> Result<BurnSettlement, BoundaryError> {
+        self.inner.burn_settlement(ticket).await
+    }
+
+    async fn drop_carriage(&self, act_ids: &[String]) -> Result<u64, BoundaryError> {
+        self.inner.drop_carriage(act_ids).await
+    }
+}
+
+/// The crash window of the approval relay, end to end: the host takes the
+/// approval and its answer is lost, so the server never records it. The
+/// send it marked before the call stands, so the GC keeps custody, and
+/// the act ordered after the reap lands whole.
+///
+/// An approval the host took but whose answer was lost keeps custody at the reap, and its act lands whole.
+/// ´claim:pending:a-lost-approval-answer-keeps-custody´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_whose_answer_was_lost_keeps_custody_and_lands_whole(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (post_id, act_id) = rig.approved_over(&token, &key, true, true).await;
+    assert_eq!(
+        rig.approval_marks(&act_id).await,
+        (false, 1),
+        "no approval recorded, the send's mark stands"
+    );
+
+    rig.expire_everything().await;
+    rig.reap().await;
+    assert_eq!(rig.carriage_state(&act_id).await.as_deref(), Some("full"));
+    rig.close_and_ingest().await;
+
+    assert!(rig.payload_marked(&act_id).await, "the record reads marked");
+    let edges = rig.listed(None, "first: 10").await;
+    assert_eq!(edges.len(), 1, "the act lands whole: {edges:?}");
+    assert_eq!(edges[0]["node"]["id"], post_id);
+    assert_eq!(edges[0]["node"]["content"]["value"], "slow to order");
+    assert_eq!(edges[0]["node"]["landing"]["state"], "LANDED");
+}
+
+/// An approval whose outcome is unknown keeps its mark even when the host
+/// never received it: the relay cannot tell the two apart, so the GC keeps
+/// the write. A wrong keep is one hidden row; a wrong delete would lose a
+/// published act's content.
+///
+/// An approval send whose outcome is unknown keeps its mark, and the reap keeps the write.
+/// ´claim:pending:an-unknown-approval-outcome-keeps-the-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_with_an_unknown_outcome_keeps_its_mark(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (_, act_id) = rig.approved_over(&token, &key, false, true).await;
+    assert_eq!(rig.approval_marks(&act_id).await, (false, 1));
+
+    rig.expire_everything().await;
+    rig.reap().await;
+    assert_eq!(rig.carriage_state(&act_id).await.as_deref(), Some("full"));
+    assert!(rig.staged_row_kept(&act_id).await, "the row is kept");
+}
+
+/// A definite refusal takes the send's mark back: the host refused a
+/// witness that does not verify, so nothing is left it could order, and
+/// the reap deletes the write with no carriage row.
+///
+/// A definitely refused approval leaves no mark, and the reap deletes the write.
+/// ´claim:pending:a-refused-approval-is-deleted-at-the-reap´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_approval_takes_its_mark_back_and_the_reap_deletes_the_write(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (_, act_id) = rig.approved_over(&token, &key, true, false).await;
+    assert_eq!(rig.approval_marks(&act_id).await, (false, 0));
+
+    rig.expire_everything().await;
+    rig.reap().await;
+    assert_eq!(rig.carriage_state(&act_id).await, None);
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM staged_writes WHERE act_id = $1")
+        .bind(&act_id)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("counts");
+    assert_eq!(rows, 0, "the write is deleted");
+}
+
+/// An approved write its author redacted before the GC keeps its row at
+/// the reap, as a custodied write does, so the act ordered afterwards lands
+/// the way a redacted act lands: its staged row promotes, its carriage
+/// stays reduced, the record reads marked, and nothing the redaction
+/// removed comes back.
+///
+/// An approved write redacted before the GC keeps its row, and its late landing lands reduced.
+/// ´claim:pending:an-approved-redacted-write-lands-reduced-past-the-reap´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approved_write_redacted_before_the_reap_lands_reduced_from_its_kept_row(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (actor_id, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (_, act_id) = rig.approved_then_expired(&token, &key).await;
+    let done = api::redaction::redact_act(
+        &rig.pool,
+        &api::redaction::Redaction {
+            actor_id,
+            act_id: &act_id,
+            reason: "removed before the reap",
+            redacted_by: &actor_id.to_string(),
+        },
+    )
+    .await
+    .expect("redacts");
+    assert!(done.staged_reaped && done.reduced, "{done:?}");
+
+    rig.reap().await;
+    assert!(rig.staged_row_kept(&act_id).await, "the row is kept");
+    rig.close_and_ingest().await;
+
+    let state: String = sqlx::query_scalar("SELECT state FROM staged_writes WHERE act_id = $1")
+        .bind(&act_id)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("the row promoted");
+    assert_eq!(state, "landed", "the late landing promoted the kept row");
+    assert!(rig.payload_marked(&act_id).await, "the record reads marked");
+    assert_eq!(
+        rig.carriage_state(&act_id).await.as_deref(),
+        Some("reduced")
+    );
+    assert!(
+        rig.listed(None, "first: 10").await.is_empty(),
+        "nothing the redaction removed comes back"
+    );
+}
+
 impl Rig {
+    /// A post pre-signed and its approval relayed over a host that loses
+    /// the answer ([`LostAnswer`]): `takes` says whether the host took the
+    /// approval first. With `valid` false the witness does not verify, and
+    /// the stand-in itself refuses it. Returns the post's id and its act.
+    async fn approved_over(
+        &self,
+        token: &str,
+        key: &ActorKey,
+        takes: bool,
+        valid: bool,
+    ) -> (String, String) {
+        let prepared = self
+            .prepare_post(token, "Late lander", "slow to order")
+            .await;
+        let post_id = prepared["preparePost"]["node"]
+            .as_str()
+            .expect("node")
+            .to_string();
+        let signed = self
+            .pre_sign(token, key, &prepared["preparePost"]["writes"])
+            .await;
+        let write = &signed[0];
+        let act_id = write.pre.proposal.body.act_id().to_string();
+        let host_key = self.standin.host_public_key().await.expect("host key");
+        let mut signature = write
+            .pre
+            .approve(key, &write.act, &host_key)
+            .expect("approves")
+            .approval_signature;
+        let standin = api::l1::StandInBoundary(self.standin.clone());
+        let id = Uuid::parse_str(&write.id).expect("staged id");
+        let relayed = if valid {
+            let lossy = LostAnswer {
+                inner: standin,
+                takes,
+            };
+            api::relay::submit_approval(&lossy, &self.pool, id, signature).await
+        } else {
+            signature[0] ^= 0xFF;
+            api::relay::submit_approval(&standin, &self.pool, id, signature).await
+        };
+        match (valid, relayed) {
+            (true, Err(api::relay::RelayError::Boundary(BoundaryError::Substrate(_)))) => {}
+            (false, Err(api::relay::RelayError::SignatureInvalid(_))) => {}
+            (_, other) => panic!("unexpected relay outcome: {other:?}"),
+        }
+        (post_id, act_id)
+    }
+
+    /// Whether the host's acceptance is recorded, and how many sends are
+    /// open, on the act's staged row.
+    async fn approval_marks(&self, act_id: &str) -> (bool, i32) {
+        sqlx::query_as(
+            "SELECT approved_at IS NOT NULL, approval_sends_open
+             FROM staged_writes WHERE act_id = $1",
+        )
+        .bind(act_id)
+        .fetch_one(&self.pool)
+        .await
+        .expect("reads")
+    }
+
+    async fn staged_row_kept(&self, act_id: &str) -> bool {
+        sqlx::query_scalar("SELECT kept_at IS NOT NULL FROM staged_writes WHERE act_id = $1")
+            .bind(act_id)
+            .fetch_optional(&self.pool)
+            .await
+            .expect("reads")
+            .unwrap_or(false)
+    }
+
+    async fn reap(&self) {
+        postgres_store::staged::reap_expired(&self.pool, FAR_FUTURE_EPOCH + GC, GC)
+            .await
+            .expect("reaps");
+    }
+
     /// A post approved at the host and not yet ordered, whose write the
     /// GC then expires and reaps. Returns the post's id and its act.
     async fn approved_then_reaped(&self, token: &str, key: &ActorKey) -> (String, String) {
@@ -1926,4 +2330,236 @@ async fn a_tag_on_content_that_never_lands_expires_with_it(pool: PgPool) {
         json!([{ "code": "STAGED_WRITE_EXPIRED", "field": ["approvals", "0"] }]),
         "{late}"
     );
+}
+
+/// A finding, pinned as the server answers today (the retry hazard,
+/// audit defect 5): `preparePost` keeps no in-flight guard, so a second
+/// prepare of the same post while the first awaits its approval stages a
+/// second write under a fresh node, and the first stays where it was.
+/// Approving both lands the post twice. No sentence in the docs makes the
+/// server refuse it; the client's Retry is what re-prepares
+/// (SigningAfterClose.md: "the same signing is asked again").
+///
+/// A second post prepare while the first awaits approval stages a second write under a fresh node, and both land as two posts.
+/// ´claim:pending:a-second-post-prepare-stages-a-second-write´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_second_post_prepare_while_the_first_awaits_approval_stages_a_second_write(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+
+    let first = rig.prepare_post(&token, "Same post", "Same body").await;
+    let first_node = first["preparePost"]["node"].clone();
+    let first_signed = rig
+        .pre_sign(&token, &key, &first["preparePost"]["writes"])
+        .await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL",
+        "the first attempt is sealed and waits for its approval"
+    );
+
+    let second = rig.prepare_post(&token, "Same post", "Same body").await;
+    let second_node = second["preparePost"]["node"].clone();
+    assert_ne!(second_node, first_node, "a fresh node for the same post");
+    let second_ids: Vec<&str> = second["preparePost"]["writes"]
+        .as_array()
+        .expect("writes")
+        .iter()
+        .map(|w| w["id"].as_str().expect("id"))
+        .collect();
+    assert!(
+        !second_ids.contains(&first_signed[0].id.as_str()),
+        "a second staged write, not the first handed back"
+    );
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL",
+        "the first attempt stays parked beside the second"
+    );
+
+    rig.approve(&token, &key, &first_signed).await;
+    rig.land(&token, &key, &second["preparePost"]["writes"])
+        .await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "LANDED"
+    );
+    assert_eq!(rig.staged_state(&token, second_ids[0]).await, "LANDED");
+
+    let listing = rig.listed(None, "first: 10").await;
+    let landed: Vec<&Value> = listing
+        .iter()
+        .map(|e| &e["node"])
+        .filter(|n| n["title"]["value"] == "Same post")
+        .collect();
+    assert_eq!(
+        landed.len(),
+        2,
+        "the reader sees the post twice: {listing:?}"
+    );
+    assert!(
+        landed.iter().all(|n| n["landing"]["state"] == "LANDED"),
+        "{landed:?}"
+    );
+    let ids: Vec<&Value> = landed.iter().map(|n| &n["id"]).collect();
+    assert!(ids.contains(&&first_node) && ids.contains(&&second_node));
+}
+
+/// A finding, pinned as the server answers today: `prepareComment` keeps
+/// no in-flight guard either, so a second reply prepare while the first
+/// awaits its approval stages a second comment, and approving both lands
+/// the reply twice under its parent.
+///
+/// A second reply prepare while the first awaits approval stages a second comment, and both land in the thread.
+/// ´claim:pending:a-second-reply-prepare-stages-a-second-write´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_second_reply_prepare_while_the_first_awaits_approval_stages_a_second_write(
+    pool: PgPool,
+) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let host = rig.landed_post(&token, &key, "host", "body").await;
+    let prepare = || {
+        rig.gql(
+            Some(&token),
+            PREPARE_COMMENT,
+            json!({ "input": {
+                "target": host,
+                "content": "Same reply.",
+                "license": { "attribution": 0.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+                "pInterest": 0.1,
+            }}),
+        )
+    };
+
+    let first = prepare().await;
+    assert_eq!(first["prepareComment"]["userErrors"], json!([]), "{first}");
+    let first_signed = rig
+        .pre_sign(&token, &key, &first["prepareComment"]["writes"])
+        .await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL"
+    );
+
+    let second = prepare().await;
+    assert_eq!(
+        second["prepareComment"]["userErrors"],
+        json!([]),
+        "{second}"
+    );
+    let second_id = second["prepareComment"]["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .to_string();
+    assert_ne!(second_id, first_signed[0].id, "a second staged write");
+    assert_ne!(
+        second["prepareComment"]["node"], first["prepareComment"]["node"],
+        "a fresh comment node"
+    );
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL",
+        "the first attempt stays parked beside the second"
+    );
+
+    rig.approve(&token, &key, &first_signed).await;
+    rig.land(&token, &key, &second["prepareComment"]["writes"])
+        .await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "LANDED"
+    );
+    assert_eq!(rig.staged_state(&token, &second_id).await, "LANDED");
+
+    let thread = rig
+        .gql(
+            None,
+            r#"query($id: UUID!) { post(id: $id) {
+                 comments(first: 10) { edges { node { id content { value } } } }
+               } }"#,
+            json!({ "id": host }),
+        )
+        .await;
+    let comments = thread["post"]["comments"]["edges"]
+        .as_array()
+        .expect("edges");
+    let same: Vec<&Value> = comments
+        .iter()
+        .filter(|e| e["node"]["content"]["value"] == "Same reply.")
+        .collect();
+    assert_eq!(same.len(), 2, "the reply reads twice: {thread}");
+}
+
+/// The one content prepare that does hold a second attempt back: edits
+/// are serialized per (node, author) (substrate.md §9), so a second
+/// `preparePostEdit` while the first is sealed and awaits its approval is
+/// refused, and approving the first lands it alone. The unsigned case —
+/// the second supersedes the first — is pinned in `content_path.rs`
+/// (`an_unsigned_edit_is_superseded_by_the_next`).
+///
+/// A second edit prepare while the first is sealed and awaits approval is refused as already in flight, and the first lands alone.
+/// ´claim:pending:a-second-edit-prepare-is-refused-while-one-awaits-approval´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_second_edit_prepare_while_the_first_awaits_approval_is_refused(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post_id = rig.landed_post(&token, &key, "Old title", "Body").await;
+    let edit = |title: &'static str| {
+        rig.gql(
+            Some(&token),
+            PREPARE_POST_EDIT,
+            json!({ "input": { "id": post_id, "title": title, "content": "Body" }}),
+        )
+    };
+
+    let first = edit("First title").await;
+    assert_eq!(first["preparePostEdit"]["userErrors"], json!([]), "{first}");
+    let first_signed = rig
+        .pre_sign(&token, &key, &first["preparePostEdit"]["writes"])
+        .await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL"
+    );
+
+    let second = edit("Second title").await;
+    let errors = second["preparePostEdit"]["userErrors"]
+        .as_array()
+        .expect("array");
+    assert_eq!(errors.len(), 1, "{second}");
+    assert_eq!(errors[0]["code"], "BAD_INPUT", "{second}");
+    assert_eq!(
+        errors[0]["message"], "an edit of this content is already in flight",
+        "{second}"
+    );
+    assert!(
+        second["preparePostEdit"]["writes"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "nothing staged: {second}"
+    );
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "AWAITING_APPROVAL",
+        "the refusal leaves the first attempt as it was"
+    );
+
+    rig.approve_and_close(&token, &key, &first_signed).await;
+    assert_eq!(
+        rig.staged_state(&token, &first_signed[0].id).await,
+        "LANDED"
+    );
+    let post = rig
+        .gql(
+            None,
+            r#"query($id: UUID!) { post(id: $id) { title { value } } }"#,
+            json!({ "id": post_id }),
+        )
+        .await;
+    assert_eq!(post["post"]["title"]["value"], "First title");
 }
