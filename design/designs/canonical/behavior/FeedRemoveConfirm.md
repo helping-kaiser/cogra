@@ -12,7 +12,7 @@ WHEN the removal is taken -> feed.dialog closes AND the card stands in its place
 
 WHEN the removal does not go through GIVEN no answer reaches the device -> feed.dialog stays up with its pair AND feed.dialog.line reads That didn't send. Try again. AND feed.dialog.remove reads Retry AND the post is not removed
 
-WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> feed.dialog stays up with its pair AND feed.dialog.line reads That didn't go through. Try again. AND feed.dialog.remove reads Retry AND the post is not removed
+WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN or a BAD_INPUT naming no field -> feed.dialog stays up with its pair AND feed.dialog.line reads That didn't go through. Try again. AND feed.dialog.remove reads Retry AND the post is not removed
 
 WHEN press feed.dialog.keep GIVEN feed.dialog.remove was not pressed -> feed.dialog closes AND nothing is removed
 
@@ -24,4 +24,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN fee
 
 WHEN the removal is taken GIVEN feed.dialog was closed while it answered -> the line goes AND the card stands in its place as its mark, Removed by its author
 
-WHEN the removal does not go through GIVEN feed.dialog was closed while it answered -> the line under the card goes AND the card stands as it was AND the removal stands as a row on DidntSign, its Retry asking the same act again AND the feed's head carries its door card AND NEVER the snackbar carries the failure
+WHEN the removal does not go through GIVEN feed.dialog was closed while it answered -> the card stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
+
+WHEN tap Retry under the card's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer

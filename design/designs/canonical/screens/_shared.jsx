@@ -959,28 +959,23 @@ const REMOVE_CONFIRM_COPY = {
    the same dialog, its line `That didn't go through. Try again.`.
    One anatomy for both kinds, so the post and the comment fail alike. */
 /* `removing` IS THE REMOVAL IN FLIGHT (round 37, jakob 2026-11-11: the
-   remove and reject dialogs take the same Close while they sign): past 200ms
-   `Remove` reads `Removing…`, inert and never dimmed, and `Keep it` — reading
-   `Close` from the press itself — closes the dialog while the removal goes
-   on, its wait and its answer on the removed thing's own row. A board draws
-   it unnamed beside the named copies, so no path moves. */
-/* `noWordBack` IS THE REMOVAL'S APPROVAL WITH NO WORD BACK (jakob 2026-11-30,
-   18a + 20): it may or may not be taken, so the dialog stays locked as it is
-   while it removes — `Keep it` reads `Close` — the line `Can't reach the
-   server — this may or may not have gone through.` stands in its `line`
-   slot, and `Remove` reads `Retry`, which asks the server first. */
-function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, noWordBack = false, removing = false, node }) {
+   remove and reject dialogs take the same Close while they answer): past
+   200ms `Remove` reads `Removing…`, inert and never dimmed, and `Keep it` —
+   reading `Close` from the press itself — closes the dialog while the
+   removal goes on, its wait and its answer on the removed thing's own row.
+   A board draws it unnamed beside the named copies, so no path moves. */
+function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, removing = false, node }) {
   const { title, body } = REMOVE_CONFIRM_COPY[kind];
   const dialog = (
     <DialogSurface
       onScrimPress={() => {}}
       title={title}
       body={[body, "This is immediate and permanent."]}
-      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : noWordBack ? "Can't reach the server — this may or may not have gone through." : undefined}
+      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : undefined}
       actions={
         <>
-          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused || noWordBack ? "Retry" : "Remove"}</Button>
-          <Button node={node && "keep"}>{removing || noWordBack ? "Close" : "Keep it"}</Button>
+          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused ? "Retry" : "Remove"}</Button>
+          <Button node={node && "keep"}>{removing ? "Close" : "Keep it"}</Button>
         </>
       }
       node={node}

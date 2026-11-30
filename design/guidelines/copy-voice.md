@@ -1207,8 +1207,9 @@ a quick answer never flashes a word.
   what the press does: it shuts a layer (*The stream and the viewer*)
   so the reader need not wait. The commit's own in-flight label still
   waits the 200ms. A seal's or an edit's X is named `Close` too. The
-  wait passes to where the act lands (`SigningAfterClose`), and a
-  failure to the `Didn't sign` page.
+  wait passes to where the act lands (`SigningAfterClose`), and a signed
+  act's failure to the `Didn't sign` page; a removal's stands on its own
+  card or row (below).
   **Drawn** on `PadFailed`'s `pressed` and `setting`,
   `SeveranceConfirm`'s `signing`, `EmptySignConfirm`'s `setting`,
   `SealSigning`, and the `signing`, `removing` and `closing` settings of
@@ -1221,10 +1222,10 @@ a quick answer never flashes a word.
 - `Didn't sign` — the page that holds every signed act whose surface was
   closed while it signed and that did not go through (jakob 2026-11-30,
   16b + 22): a post, a reply, an edit, a profile or picture change, an
-  opinion from a closed pad or dialog, a removal, a closed application and
-  the kept picks' batch. The wait ends, the place stands as it was, and the
+  opinion from a closed pad or dialog, a closed application and the kept
+  picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change`, `Removal`,
+  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change`,
   `Closed application` (*proposed, round 71*) — with its own `Retry`, which
   asks the same signing again; its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
@@ -1244,6 +1245,11 @@ a quick answer never flashes a word.
   handle is taken.` — the handle change's wait, failure and refusal on
   the Handle row after `Close`, the dialog's and the hidden-accounts
   row's own words. **Drawn** on `Settings`' `handle` chip.
+- `Removing…` and `That didn't go through.` with `Retry` — a removal's
+  wait and failure after `Close`, under the removed post's or comment's
+  words. A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  failure is the card's line, never a row on `Didn't sign` (*proposed,
+  round 74*). **Drawn** on `FeedRemoveConfirm`'s `closedFailed`.
 
 Every other commit follows the same construction and needs no separate
 entry: `Sign comment` becomes `Signing comment…`, `Sign in` becomes
@@ -1652,7 +1658,9 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   and fields do not open, a pad's field does not move. `Close` leaves, and
   the act stands as a row on `DidntSign` in the same words, its `Retry`
   asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
-  `RemoveConfirm`'s and `EditCompose`'s `no-word-back`.
+  `SeveranceConfirm`'s and `EditCompose`'s `no-word-back`. A removal signs
+  nothing and asking it again answers the same, so its dialog has the
+  first state alone (round 74, *proposed*).
 
 Every line here is blessed (the failure pack's, the failure fixes' and
 the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 2026-10-02).
@@ -1706,7 +1714,7 @@ taken):
 - Seal, edit, pad or dialog: `Can't reach the server — this may or may not
   have gone through.` with `Retry`, which asks the server first, the
   surface locked until the answer is read (*One rule for a refused or failed
-  act*). **Drawn** on `NetworkError`, `PadFailed`, `RemoveConfirm` and
+  act*). **Drawn** on `NetworkError`, `PadFailed`, `SeveranceConfirm` and
   `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s

@@ -7177,13 +7177,19 @@ crop's `Next` visible and inert with the same line, `ProfileEdit`'s twin; (b) `S
 the seal with the line where the gate line stands; (c) the badge stays shut until the change lands.
 Recommendation (a). Undrawn; the law says only that the bug notice never answers.
 
-### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30**
+### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 72, item 1. The standing card's ruled body says the account `can still … remove what you posted`
 without a key. `api-spec.md`'s `RemoveContentInput` carries no signature, but the tree treats a
 removal as signed: `DidntSign`'s kinds include `Removal`, and `RemoveConfirm` lists
 `SIGNATURE_INVALID` among its answers. If a removal signs, the card promises what the account cannot
 do. For impl to confirm; the words stand as ruled.
+Closed by round 74 (impl seam 520, facts-518: `removeContent` takes a session and authorship, signs
+nothing, and answers NOT_FOUND, FORBIDDEN, BAD_INPUT or an internal fault): the card's promise holds.
+The tree's signed removal is corrected as a proposal for jakob (his question 20): `SIGNATURE_INVALID`
+leaves the three remove dialogs, `Removal` leaves `DidntSign`, a removal failing after `Close` reads
+`That didn't go through.` with `Retry` under its card, and the no-word-back state moves to
+`SeveranceConfirm`.
 
 ### 320 · The sign-out's custody clause against a lost lock · *design* · **filed 2026-11-30**
 

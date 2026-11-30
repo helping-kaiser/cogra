@@ -4392,8 +4392,7 @@
           "3",
           "4",
           "5",
-          "6",
-          "7"
+          "6"
         ],
         "didntSign.unsigned.kind": [
           "1",
@@ -4401,8 +4400,7 @@
           "3",
           "4",
           "5",
-          "6",
-          "7"
+          "6"
         ],
         "didntSign.unsigned.mark": [
           "1",
@@ -4410,8 +4408,7 @@
           "3",
           "4",
           "5",
-          "6",
-          "7"
+          "6"
         ],
         "didntSign.unsigned.name": [
           "1",
@@ -4419,8 +4416,7 @@
           "3",
           "4",
           "5",
-          "6",
-          "7"
+          "6"
         ],
         "didntSign.unsigned.retry": [
           "1",
@@ -4428,8 +4424,7 @@
           "3",
           "4",
           "5",
-          "6",
-          "7"
+          "6"
         ],
         "didntSign.unsigned.state": [
           "1"
@@ -18441,37 +18436,31 @@
         "postDetail.dialog": [
           "asking",
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.dialog.body": [
           "asking",
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.dialog.keep": [
           "asking",
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.dialog.line": [
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.dialog.remove": [
           "asking",
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.dialog.title": [
           "asking",
           "failed",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "postDetail.header": [],
         "postDetail.header.back": [],

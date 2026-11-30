@@ -917,8 +917,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // The `closedFailed` door card at the feed's head (round 71): its Review.
-    { n: 4, find: ">Review</button>", tag: "button" },
+    // The `closedFailed` line under the card (round 74): its Retry, the
+    // first in the markup (the failed dialog's Retry stands after the feed).
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   FeedRemoved: [
     { n: 1, find: '<a href="/u/sol', tag: "a" },

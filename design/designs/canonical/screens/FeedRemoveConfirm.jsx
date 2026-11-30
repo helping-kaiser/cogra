@@ -15,15 +15,17 @@
    THE `answer` CHIP'S `removing` IS THE REMOVAL CLOSED ON (round 37, jakob
    2026-11-11): past 200ms `Remove` reads `Removing…`, and `Keep it` reads
    `Close` from the press itself; it, the scrim, Back and Escape close the
-   dialog and the removal goes on, its wait on the removed thing's own row,
-   its failure on `DidntSign`. The copy is drawn unnamed, so no path moves. */
+   dialog and the removal goes on, its wait and its answer on the removed
+   thing's own row. The copy is drawn unnamed, so no path moves. */
 /* THE `answer` CHIP'S `closedFailed` IS THAT REMOVAL FAILING AFTER CLOSE
-   (jakob 2026-11-30, 16b + 22): the dialog is gone, the wait under the card
-   goes, the card stands as it was, and the removal is a row on `DidntSign`,
-   whose `Retry` asks the same removal again — the door card standing at the
-   feed's head, `1 thing didn't sign.` with `Review`. The dialog's own failure
-   while it stands open keeps its words, `That didn't send. Try again.`
-   (`failed`). The card is a drawn copy and carries no name; `Feed` names it. */
+   (round 74, *proposed*): a removal signs nothing (`api-spec.md`,
+   `removeContent`), so it is no row on `DidntSign`. The dialog is gone, the
+   card stands as it was, and the line under its words reads `That didn't go
+   through.` with `Retry` at its end, which asks the same removal again —
+   the house line for an act on a card (copy-voice, *One rule for a refused
+   or failed act*), the handle change's row line on `Settings`. The dialog's
+   own failure while it stands open keeps its words, `That didn't send. Try
+   again.` (`failed`). The line is a drawn copy and carries no name. */
 export const NODE = "feed";
 export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing", "closedFailed"], default: "asking" } };
 export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none"`;
@@ -33,8 +35,10 @@ export function Screen() {
     <>
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
-        <DidntSignCard shown="{{closedFailedShown}}" />
         <PostCard {...SOL_POST} menuItems={OWN_CARD_ROWS} bundle={mkBundle(0.1, 1)} node="card" />
+        <div style={{ display: "{{closedFailedShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
+          <SigningPending row message="That didn't go through." onRetry={() => {}} />
+        </div>
         <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} node="card" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
