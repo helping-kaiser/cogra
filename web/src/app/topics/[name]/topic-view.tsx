@@ -24,7 +24,8 @@
 // a topic nothing carries yet is still a topic to take a position on.
 //
 // EVERY ROW IS ITS CLAIM, THEN ITS CARD (`TaggedRow`): a post as its post
-// card, a comment as its card in the line shape `ProfileComments` draws,
+// card — a portrait clip's tap opening the stream over the tag's clips
+// (TagPage.md:71), any other media's the post (:73) — a comment as its card in the line shape `ProfileComments` draws,
 // leading with the thread it answers — no Reply and no view-replies line
 // (TagPage.md:15-17), its ⋮ the comment's whole menu (:19).
 //
@@ -41,6 +42,8 @@ import type { Removal } from "@/lib/api/removal-api";
 import { readCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { admitsRemoved } from "@/lib/feed/feed-predicates";
 import { readReaderDefault } from "@/lib/feed/reader-default";
+import { streamHref } from "@/lib/reel/stream-origin";
+import { openStream } from "@/lib/reel/stream-session";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { fetchHashtagDetail, type HashtagDetail } from "@/lib/api/topics-api";
 import { useHostSnack } from "@/lib/saved/save-row";
@@ -231,6 +234,21 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   const tagName = hashtag.name.value;
+  // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:71;
+  // Reel.md:3, "a tag page's list, whose clips are the ones tagged with that
+  // tag"): the posts this page lists, in its order, narrowed by the stream's
+  // one predicate. The page reads its whole list at once (`HashtagDetail`
+  // takes no cursor), so the stream has no further page to ask for. Its way
+  // back reads `Back to #<thattag>` and returns to this page opened with the
+  // origin it was opened with; its bar lights the root this page stands in
+  // (`streamBack`, `streamOriginToken`).
+  const openTagStream = (startId: string) => {
+    openStream({
+      origin: { kind: "tag", name, from },
+      rows: hashtag.taggedContent.flatMap(({ node }) => (node.__typename === "Post" ? [node] : [])),
+      startId,
+    });
+  };
   const removedFrom = (id: string, removal: Removal) =>
     setHashtag((current) =>
       current === null
@@ -329,6 +347,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
                     <PostCard
                       post={node}
                       href={`/posts/${node.id}${doorQuery}`}
+                      stream={{ href: streamHref(node.id), onOpen: () => openTagStream(node.id) }}
                       // THE SCORE OPENS ITS TRACE, whose back arrow reads `Back to #<thattag>`.
                       scoreOrigin={{ kind: "tag", name, from }}
                       doorFrom={doorFrom}

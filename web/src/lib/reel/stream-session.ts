@@ -3,8 +3,8 @@
 //
 // WHAT IT HOLDS. "ALWAYS the stream carries only clips taller than they are
 // wide, from the list it was opened from narrowed to them in that list's order
-// — the feed it narrowed, Saved's cards, History's rows or the profile's posts
-// — and by no ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
+// — the feed it narrowed, Saved's cards, History's rows, the profile's posts
+// or a tag page's list — and by no ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
 // rows narrowed by the one predicate (`stream-clip.ts`), the clip on screen,
 // and the origin's own way to its next page. Nothing here ranks, sorts or
 // compares: rows enter in the origin's order and stay in it.
@@ -34,7 +34,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { PostView } from "@/lib/api/content-api";
 
 import { onAccountChange } from "@/lib/session/account-change";
-import { personHref, personOrigin } from "@/lib/ui/back-origin";
+import { backFor, personHref, personOrigin, tagOrigin } from "@/lib/ui/back-origin";
 
 import { isStreamClip } from "./stream-clip";
 
@@ -60,6 +60,17 @@ export type StreamOrigin =
        * Profile tab's root: the way back returns there, still naming it yours.
        */
       readonly byHandle?: boolean;
+    }
+  | {
+      /**
+       * A tag's page (TagPage.md:71; Reel.md:3, "a tag page's list, whose
+       * clips are the ones tagged with that tag"): `name` as the page was
+       * asked for, the name its own doors carry (`tagOrigin`).
+       */
+      readonly kind: "tag";
+      readonly name: string;
+      /** Where the tag page was itself opened from, which the way back hands it again. */
+      readonly from?: string | null;
     };
 
 /** The way back, by the stream's noun table (Reel.md:79, :85; readme §13, the nav-noun sweep). */
@@ -80,6 +91,11 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
             href: personHref(origin.handle, origin.from ?? null),
             label: origin.own ? "Back to your profile" : "Back to the profile",
           };
+    case "tag":
+      // "Back to with the tag's name from a tag page" (Reel.md:111), the
+      // blessed `Back to #<thattag>` — the origin table's own tag row, so the
+      // stream and the page's other doors cannot name it two ways.
+      return backFor(tagOrigin(origin.name, origin.from ?? null));
   }
 }
 
@@ -97,6 +113,11 @@ export function streamOriginToken(origin: StreamOrigin): string | null {
       return origin.kind;
     case "profile":
       return origin.own && origin.byHandle !== true ? "profile" : personOrigin(origin.handle, origin.from ?? null);
+    case "tag":
+      // The page's own `from` chained, so the bar lights the root the tag page
+      // stands in (readme.md:4147-4148, "a stream opened from a tag page lights
+      // that same root").
+      return tagOrigin(origin.name, origin.from ?? null);
   }
 }
 

@@ -985,8 +985,7 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () =>
     await screen.findByTestId(byNode("tagPage.card", "p4"));
     const door = screen.getByTestId("topic-post-p4-stream-link");
     expect(door).toHaveAttribute("href", "/reel/p4");
-    // The words keep the card's door to the post.
-    expect(screen.getByTestId("topic-post-p4-link")).toHaveAttribute("href", "/posts/p4?from=tag%3Arust%2Fsearch");
+    expect(door.querySelector("video")).not.toBeNull();
     fireEvent.click(door);
     const held = heldStream()?.snapshot;
     expect(held?.clips[held.index]?.id).toBe("p4");
