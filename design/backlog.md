@@ -6825,7 +6825,7 @@ the actor's place, the rest as it stands, the empty disc in the picture's place 
 swept piece reads `in a deleted account's removed post` (`Notifications.md`, copy-voice; drawn as
 `Notifications`' `actor` chip).
 
-### 295 · A comment's references sheet has no board · *system* · **filed 2026-11-19**
+### 295 · A comment's references sheet has no board · *system* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61 (impl seam 380: "a comment's tags line and its refs sheet"). The comment's tags line is
 registered (`…commentCard.tagsLine`, `.tag`, `.counts`); its count opens the tags-and-references
@@ -7021,7 +7021,7 @@ board's other states keep every pixel.
 Closed by round 65 as (a), a sample fixture: the comment wears the place's figure, `12.40`, on both
 boards (`CommentMediaCopies`).
 
-### 307 · The pixel harness renders a board two ways under load · *system* · **filed 2026-11-23**
+### 307 · The pixel harness renders a board two ways under load · *system* · **filed 2026-11-23** · **closed 2026-11-24**
 
 Round 65, item 2. Round 64's unexplained differences are the harness, not the boards: one render in
 fifteen to twenty, with four renders running at once, comes out a few pixels off on BOTH trees
