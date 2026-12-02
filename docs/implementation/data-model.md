@@ -627,8 +627,9 @@ The host can still hold an approved act and order it later (its
 author cannot pay yet, or a dependency is missing) — an approved act
 has no expiry at the host — so **expiry never takes a write whose
 approval was sent**: accepted by the host, or sent with no refusal
-back — except when a dependency it declares is dead, expired with no
-approval sent or accepted: the host can never order it then. The
+back — except when a dependency it declares is dead (expired with no
+approval sent or accepted, or expired behind such a dependency in
+turn): the host can never order it then. The
 relay records each send on the row
 (`approval_sends_open`) in a committed write before it calls the
 host, and only while the write is `awaiting_approval` or `relaying`,
@@ -802,6 +803,11 @@ Lifecycle rules, driven off the ingestion pass:
   moves into carriage with the content nonce and salt. Every other
   row is deleted. A kept row is no longer listed to its author or
   signable.
+- **A write behind a dead dependency expires with it.** When a
+  write declares a dependency that expired before any approval of
+  it was sent, it expires in the same pass, whatever its own
+  window: the relay approves no expired write, so the dependency
+  can never be ordered, and neither can anything ordered behind it.
 - **A redaction reaps every copy.** A landed row keeps the bytes
   its carriage was promoted from, so a redaction reaps it too
   ("Redacting an act"). A reaped row is no longer listed to its

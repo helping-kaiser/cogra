@@ -1128,9 +1128,11 @@ blob's posture.
   destroy the only way back into the device's custody — and no
   session revocation touches a lock: a revoked session says
   nothing about the actor ("Sessions").
-- **Deleted with the account.** Account deletion deletes the
-  account's locks, which leaves any ciphertext still on a device
-  permanently unopenable.
+- **Deleted by a discard or with the account.** A lock goes only
+  by `discardDeviceLock` or with its account — the member
+  deletion's claim, an applicant's immediate deletion, the reaper,
+  a dead account replaced at registration — which leaves any
+  ciphertext still on a device under it permanently unopenable.
 - **Format (v1).** HKDF-SHA-256 over the 32-byte secret with a
   fresh random 16-byte salt per lock event and info
   `cogra:device-lock:v1` yields the lock key. Each locked record is
@@ -1152,10 +1154,12 @@ blob's posture.
   server's view log, so a flagged account's session ending —
   locked or not — drops that account's record and watermark, as
   the sign-out does; the next sign-in re-seeds it.
-- **A lock the server can no longer open completes the sign-in.**
-  When the release answers that the lock is gone, the sign-in
-  completes, the dead ciphertext is deleted, and the account is
-  told so once, in the same notice vehicle as the reuse notice.
+- **A locked set that can no longer open completes the sign-in.**
+  The set is dead when the release answers that the lock is gone,
+  when the device holds the set but no lock id, or when the
+  released secret does not open it. The sign-in then completes,
+  the dead ciphertext is deleted, and the account is told so once,
+  in the same notice vehicle as the reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

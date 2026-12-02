@@ -134,6 +134,86 @@ pub async fn standing(
     })
 }
 
+/// A standing as a walk-back nets it: the pending-inclusive [`standing`],
+/// plus the act ids of the still-in-flight records it counted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NettedStanding {
+    pub standing: Standing,
+    /// The act ids of the pending records folded into `standing`, in
+    /// staging order.
+    pub in_flight: Vec<String>,
+}
+
+/// [`standing`] under [`BundleView::IncludingPending`], with the act ids of
+/// the pending records it summed — the same halves, exclusions and newest
+/// record.
+///
+/// One statement rather than two, because the counter-records a walk-back
+/// stages net exactly the records this sum folded and must declare exactly
+/// those as dependencies: a second read could see the bundle after it
+/// moved, and a record landing between two reads would be in neither half,
+/// so the walk-back would under-net it.
+pub async fn netted_standing(
+    pool: &PgPool,
+    author_atom: &str,
+    family: Family,
+    target: &str,
+) -> Result<NettedStanding, sqlx::Error> {
+    let source = NodeId::Addr(author_atom.to_string()).to_string();
+    let row = sqlx::query!(
+        r#"WITH candidates AS (
+               SELECT l.p_d, l.p_i,
+                      FALSE        AS pending,
+                      r.epoch      AS epoch,
+                      r.position   AS position,
+                      NULL::bigint AS seq,
+                      NULL::text   AS act_id
+               FROM mirror_record_legs l
+               JOIN mirror_records r ON r.record_id = l.record_id
+               WHERE l.leg = 'binary' AND l.family = $1
+                 AND l.source = $2 AND l.target = $3
+                 AND NOT r.payload_marked
+                 AND NOT l.census_unknown
+             UNION ALL
+               SELECT s.p_d, s.p_i, TRUE, 0, 0, s.seq, s.act_id
+               FROM staged_writes s
+               WHERE s.family = $1 AND s.author = $4 AND s.target = $3
+                 AND s.middle IS NULL
+                 AND octet_length(s.payload) = 0
+                 AND (s.pre_signed_at IS NOT NULL OR s.carried)
+                 AND s.state NOT IN ('landed', 'expired')
+           )
+           SELECT COALESCE(SUM(p_d::text::numeric), 0)::text AS "p_d!",
+                  COALESCE(SUM(p_i::text::numeric), 0)::text AS "p_i!",
+                  COUNT(*)::bigint                            AS "records!",
+                  COALESCE((ARRAY_AGG(NOT (p_d = 0 AND p_i = 0)
+                                      ORDER BY pending DESC, epoch DESC,
+                                               position DESC, seq DESC))[1],
+                           FALSE)                             AS "newest_says!",
+                  COALESCE(
+                      array_agg(act_id ORDER BY seq) FILTER (WHERE act_id IS NOT NULL),
+                      '{}'
+                  )                                           AS "in_flight!: Vec<String>"
+           FROM candidates"#,
+        family.as_str(),
+        source,
+        target,
+        author_atom,
+    )
+    .fetch_one(pool)
+    .await?;
+
+    let mut sum = ExactSums::default();
+    sum.absorb(&row.p_d, &row.p_i, row.records)?;
+    Ok(NettedStanding {
+        standing: Standing {
+            sum: sum.bundle(),
+            newest_says_something: row.newest_says,
+        },
+        in_flight: row.in_flight,
+    })
+}
+
 /// One bundle a batched [`standings`] read names: the author's address
 /// atom, the family the target's node class fixes, the target in its
 /// stored form, and the view — the four arguments [`standing`] takes.

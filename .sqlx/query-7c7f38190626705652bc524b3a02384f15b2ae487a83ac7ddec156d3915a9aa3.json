@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH candidates AS (\n               SELECT l.p_d, l.p_i,\n                      FALSE        AS pending,\n                      r.epoch      AS epoch,\n                      r.position   AS position,\n                      NULL::bigint AS seq,\n                      NULL::text   AS act_id\n               FROM mirror_record_legs l\n               JOIN mirror_records r ON r.record_id = l.record_id\n               WHERE l.leg = 'binary' AND l.family = $1\n                 AND l.source = $2 AND l.target = $3\n                 AND NOT r.payload_marked\n                 AND NOT l.census_unknown\n             UNION ALL\n               SELECT s.p_d, s.p_i, TRUE, 0, 0, s.seq, s.act_id\n               FROM staged_writes s\n               WHERE s.family = $1 AND s.author = $4 AND s.target = $3\n                 AND s.middle IS NULL\n                 AND octet_length(s.payload) = 0\n                 AND (s.pre_signed_at IS NOT NULL OR s.carried)\n                 AND s.state NOT IN ('landed', 'expired')\n           )\n           SELECT COALESCE(SUM(p_d::text::numeric), 0)::text AS \"p_d!\",\n                  COALESCE(SUM(p_i::text::numeric), 0)::text AS \"p_i!\",\n                  COUNT(*)::bigint                            AS \"records!\",\n                  COALESCE((ARRAY_AGG(NOT (p_d = 0 AND p_i = 0)\n                                      ORDER BY pending DESC, epoch DESC,\n                                               position DESC, seq DESC))[1],\n                           FALSE)                             AS \"newest_says!\",\n                  COALESCE(\n                      array_agg(act_id ORDER BY seq) FILTER (WHERE act_id IS NOT NULL),\n                      '{}'\n                  )                                           AS \"in_flight!: Vec<String>\"\n           FROM candidates",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "p_d!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "p_i!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "records!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "newest_says!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "in_flight!: Vec<String>",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7c7f38190626705652bc524b3a02384f15b2ae487a83ac7ddec156d3915a9aa3"
+}

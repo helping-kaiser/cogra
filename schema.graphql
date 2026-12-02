@@ -2274,7 +2274,9 @@ type Mutation {
 	conviction than one record can walk back needs several
 	(feed-ranking.md §8.1). A bundle an empty sign left at `(0, 0)`
 	walks back in one `(0, 0)` record; one with nothing standing — no
-	record, or already severed — is refused.
+	record, or already severed — is refused. Every counter-record
+	declares the in-flight records it nets as dependencies, so the
+	walk-back of an opinion that never lands never lands either.
 	"""
 	prepareSeverance(input: PrepareSeveranceInput!): PreparePayload!
 	"""
@@ -3253,7 +3255,9 @@ input PrepareStanceInput {
 One standalone topic declaration on existing content — the gesture
 that adds a topic after creation, and, at `(0,0)`, the one that
 withdraws it. Tags are never edit fields: changing a post's topics is
-its own priced act (post.md §3).
+its own priced act (post.md §3). A tag declares the author's in-flight
+tags of the same content and topic as dependencies, so an earlier one
+never lands after it.
 """
 input PrepareTagInput {
 	"""

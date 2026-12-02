@@ -215,9 +215,11 @@ fun StatusBanners(
     /** `Retry` on the key that did not attach (ApplicantFeed.md:39). */
     onRetryAttach: () -> Unit = {},
     /**
-     * The security notice, the stack's first row: the top of the column,
-     * above an applicant's cards too (FeedSecurityNotice.md:3, :5). It owes
-     * nothing to the account state, so it stands while that loads.
+     * The security notice, the stack's first row ON THE FEED: the top of the
+     * column, above an applicant's cards too (FeedSecurityNotice.md:3, :5). It
+     * owes nothing to the account state, so it stands while that loads. The own
+     * profile never composes it (seam 513 item 24): no profile board draws it,
+     * and the pending notice stays kept until the feed's `Got it`.
      */
     securityNotice: @Composable () -> Unit = {},
 ) {
@@ -226,7 +228,7 @@ fun StatusBanners(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(layout.gap),
     ) {
-        securityNotice()
+        if (application.surface == ApplicationSurface.FEED) securityNotice()
         if (state.loading) return@Column
         if (state.applicant) {
             ApplicantStatus(

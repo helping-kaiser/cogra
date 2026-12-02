@@ -234,7 +234,7 @@ The route map (Android parity per surface):
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
 | `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | the feed score's trace — four levels on one route (not built on Android) |
-| `/reel/<id>` | public | Reel — the portrait-clip stream, drawing its own bar (not built on Android) |
+| `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
 | `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens (not built on Android) |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |

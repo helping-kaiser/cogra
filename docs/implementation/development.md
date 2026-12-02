@@ -99,13 +99,13 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_UPLOAD_PER_ACCOUNT` | `60` | Media uploads per account per hour — uploading is not an act, so this is the only cost control media has |
 | `RATE_LIMIT_MARK_SEEN_PER_ACCOUNT` | `600` | `markSeen` calls per account per hour — the seen-list never compacts, so this bounds how fast a script can grow it; refused as `RATE_LIMITED` ([api-spec.md "Private viewer state"](api-spec.md#private-viewer-state)) |
 | `RATE_LIMIT_REPORT_PER_ACCOUNT` | `10` | Content reports (`sendReport`) per account per day — each one mails an inbox people read; refused as `RATE_LIMITED`, nothing mailed ([api-spec.md "Auth and accounts"](api-spec.md#auth-and-accounts)) |
-| `RATE_LIMIT_SIGN_POST` | `10` | The signing budget ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
-| `RATE_LIMIT_SIGN_COMMENT` | `60` | Comment genesis acts per account per hour |
-| `RATE_LIMIT_SIGN_EDIT` | `30` | Edit records (Post, Comment, profile) per account per hour |
-| `RATE_LIMIT_SIGN_STANCE` | `300` | Opinion and Affinity acts, severance counter-records included, per account per hour |
-| `RATE_LIMIT_SIGN_CLAIM` | `300` | Tag and Reference acts — withdrawal counter-records and a creation batch's topics and citations included — per account per hour |
-| `RATE_LIMIT_SIGN_APPROVAL` | `50` | Applicant approvals per account per day |
-| `RATE_LIMIT_SIGN_ANY` | `2000` | The backstop: every staged act per account per day |
+| `RATE_LIMIT_SIGN_POST` | `200` | The signing budget ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
+| `RATE_LIMIT_SIGN_COMMENT` | `300` | Comment genesis acts per account per hour |
+| `RATE_LIMIT_SIGN_EDIT` | `200` | Edit records (Post, Comment, profile) per account per hour |
+| `RATE_LIMIT_SIGN_STANCE` | `1000` | Opinion and Affinity acts, severance counter-records included, per account per hour |
+| `RATE_LIMIT_SIGN_CLAIM` | `1000` | Tag and Reference acts — withdrawal counter-records and a creation batch's topics and citations included — per account per hour |
+| `RATE_LIMIT_SIGN_APPROVAL` | `200` | Applicant approvals per account per day |
+| `RATE_LIMIT_SIGN_ANY` | `10000` | The backstop: every staged act per account per day |
 | `RATE_LIMIT_ADMISSION_FUNDING` | `20` | Fresh admission fundings per voucher per day — approvals of an already-funded applicant spend none; refused with the approval batch as `WRITE_RULE_FAILED` ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 | `MEDIA_S3_ENDPOINT` | `http://localhost:9000` | The media service's S3 API endpoint. `stamp-net.sh` stamps it to the machine's LAN address like `DATABASE_URL` — the API and the store can live in separate WSL distros, where cross-distro localhost is dead — while the host firewall keeps the port closed to other devices; a phone reaches media through the web origin's `/media` proxy, never the store itself |
 | `MEDIA_BUCKET` | `cogra-media` | The live bucket, world-readable by design; created by the `media-init` one-shot |
