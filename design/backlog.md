@@ -7415,3 +7415,62 @@ line holds the footer's place until the landing, the count returning with it, an
 (nothing staged) is drawn. Options: (a) the hold wins until the landing, `:47` read as the rest state's
 rule [lean, the ruling's "one change in flight"]; (b) staging lifts the hold and the server's refusal
 at the commit answers instead. For jakob; nothing changed on the profile.
+
+### 338 · Sign-in's per-IP limit and its backoff send one answer, and copy-voice gives them two lines · *design* · **filed 2026-12-02**
+
+Round 78, item 2 (audit C6). `logIn` is guarded by a per-IP window, then the per-email backoff
+(`schema.graphql` on `logIn`). Both refuse as `RATE_LIMITED` with no field and no time, so the client cannot
+tell them apart (seam 537, point 14). `copy-voice.md`'s `RATE_LIMITED` entry gives the backoff the drawn
+`Too many tries in a row. Wait a moment, then try again.` and "every other visible one" `Too many tries. Wait
+a little, then try again.`. Options: (a) both read the drawn line [lean]; (b) both read the general line,
+and `SignInLimited` changes; (c) the contract separates them. For jakob; it pairs with audit C4 ("a moment"
+for a backoff capped at 15 minutes).
+
+### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02**
+
+Round 78, item 2 (audit B6). `verifyEmail` spends the per-IP token-confirm budget (`auth.md`, *Rate
+limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token confirms"). `Verified` and
+`VerifiedApp` draw only success: there is no fault slot, and no no-answer line either. Options: (a)
+`ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
+under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
+
+### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02**
+
+Round 78, item 1 (audit B7). `Settings.md`'s `Revoke` and `Sign out everywhere else` say "the network error
+answers" and name no place; an answered refusal (INTERNAL) has neither words nor place. Options: (a) the
+card form of `Invites`' `Revoke`, `That didn't go through.` with `Retry` at the row's end [lean]; (b) the
+snackbar `That didn't send. Try again.`; (c) the in-place line above the group. For jakob.
+
+### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02**
+
+Round 78, item 4 (audit B15). `deleteApplicantAccount` answers FORBIDDEN for an applicant whose address
+approval funded, re-checked under the account lock (`schema.graphql`); `DeleteAccount.md` has success,
+no answer and INTERNAL only. The key attach's race (`KeyDecline.md:21`, `RecoveryCode.md:37`) closes onto
+the member's key-elsewhere card, words that do not fit here. Options: (a) Settings returns, the row in its
+`LOCKED` look, the snackbar `You can delete your account once your registration lands.` (`Settings.md`)
+[lean]; (b) the in-place FORBIDDEN line, whose `Retry` cannot clear; (c) new words. For jakob.
+
+### 342 · The key backup's oversize refusal is pinned to a field the screen lacks · *design* · **filed 2026-12-02**
+
+Round 78, item 3 (audit B8). `uploadKeyBackup` refuses a blob past 4 KiB as `BAD_INPUT` at `blob`
+(`api-spec.md`; `mutation.rs`). Copy-voice's `BAD_INPUT` entry reads a field's refusal on that field and a
+no-field one in place; nothing covers a field the screen does not show. A bug of ours only (the client
+writes the blob). Options: (a) the answered-refusal line in place [lean]; (b) the bug notice's panel. For
+jakob.
+
+### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02**
+
+Round 78, found on item 3. From the ceremony, `I've written it down` attaches the key and then uploads the
+backup, and the upload needs the attached key (`uploadKeyBackup` refuses an account with no key). A refused
+or unanswered upload followed by a closed tab leaves the key attached with no backup, while
+`RecoveryCode.md` says "nothing this screen would make exists". Options: (a) the next open stands as after
+`I accept the risk` (`KeyDecline`): key made, no backup yet [lean]; (b) the code screen comes back with a
+fresh code; (c) the implementation side's word first on undoing the attach. For jakob.
+
+### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02**
+
+Round 78, found on item 1. Copy-voice's read faults (*No answer at all*, "A read with nothing loaded") cover
+no answer only. A read the server answers `INTERNAL`, such as `ResetNew`'s link check or a surface's first
+load, falls to no line. The forms that read at their press (`Restore`, `InviteEntry`) now take the form's
+answered-refusal line (round 78). Options: (a) the read's no-answer line for both, as a card's two answers
+read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
