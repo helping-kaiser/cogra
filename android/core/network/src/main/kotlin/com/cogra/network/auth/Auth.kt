@@ -271,15 +271,7 @@ class SessionRefresher @Inject constructor(
         val current = tokens.current() ?: return false
         if (staleAccess != null && current.accessToken != staleAccess) return true
         val presented = current.refreshToken
-        val started = clock.millis()
-        var outcome = rotate(presented)
-        for (backoff in RETRY_DELAYS_MILLIS) {
-            if (!outcome.answerLost()) break
-            delay(backoff)
-            if (tokens.current()?.refreshToken != presented) break
-            if (clock.millis() - started > RETRY_WINDOW_MILLIS) break
-            outcome = rotate(presented)
-        }
+        val outcome = rotateUntilAnswered(presented)
         // Sign-out and sign-in write the store without this lock: an answer
         // that lands after either belongs to a session this device no longer
         // holds, and must neither sign it back in nor end the one it holds now.
@@ -308,6 +300,20 @@ class SessionRefresher @Inject constructor(
             }
             is Outcome.Failed -> false
         }
+    }
+
+    /** The first attempt, then the same token again while the answer was lost and the window is open. */
+    private suspend fun rotateUntilAnswered(presented: String): Outcome<RefreshSessionMutation.Auth> {
+        val started = clock.millis()
+        var outcome = rotate(presented)
+        val backoffs = RETRY_DELAYS_MILLIS.iterator()
+        while (outcome.answerLost() && backoffs.hasNext()) {
+            delay(backoffs.next())
+            val signedOutOrSwitched = tokens.current()?.refreshToken != presented
+            if (signedOutOrSwitched || clock.millis() - started > RETRY_WINDOW_MILLIS) break
+            outcome = rotate(presented)
+        }
+        return outcome
     }
 
     private suspend fun rotate(refreshToken: String) = client.get()

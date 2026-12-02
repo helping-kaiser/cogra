@@ -214,7 +214,7 @@ class RefreshTest {
         assertThat(server.requestCount).isEqualTo(0)
     }
 
-    private fun reuseDetected() =
+    private val reuseDetected =
         """{"data":{"refreshSession":{"__typename":"RefreshPayload","auth":null,
            "userErrors":[{"__typename":"UserError","message":"reuse detected",
            "code":"REFRESH_TOKEN_INVALID","field":null}]}}}"""
@@ -334,7 +334,7 @@ class RefreshTest {
         custody.forget += "u2"
         val other = AuthTokens("access-u2", "refresh-u2", "u2")
         onAnswered = { tokenStore.save(other) }
-        enqueue(reuseDetected())
+        enqueue(reuseDetected)
 
         assertThat(refresher().refresh("access")).isFalse()
         assertThat(tokenStore.current()).isEqualTo(other)
