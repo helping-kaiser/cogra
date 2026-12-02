@@ -689,6 +689,147 @@ function litSlots(): string[] {
   );
 }
 
+// THE WAITS (jakob 2026-11-30, question 29.2; seam 513 item 29; round 73's
+// Reel.md for the placement): black before the first picture, never the cover;
+// `Loading…` once 200ms pass; `Retry` alone where nothing can be shown.
+describe("the waits (G5, G21)", () => {
+  const withCover = () =>
+    reelPost("p1", "9:16", {
+      attachments: [
+        {
+          ...reelPost("p1").attachments[0],
+          coverMedia: { __typename: "MediaAttachment", id: "p1-c", url: "https://media.test/p1-cover.jpg", status: "NORMAL" },
+          coverTaken: true,
+        },
+      ],
+    });
+  const hasPicture = (video: HTMLVideoElement) => {
+    Object.defineProperty(video, "readyState", { configurable: true, value: 2 });
+    fireEvent(video, new Event("loadeddata"));
+  };
+  const fails = (video: HTMLVideoElement) => {
+    Object.defineProperty(video, "error", { configurable: true, value: { code: 4 } });
+    fireEvent(video, new Event("error"));
+  };
+  const loading = () => screen.queryByTestId(byNode("reel.stage.loading"));
+  const retry = () => screen.queryByTestId(byNode("reel.stage.retry"));
+  const fakeTime = () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+  };
+
+  it("the_stream_never_hands_its_player_the_cover — black before the first picture (G21)", () => {
+    mountStream({ rows: [withCover()] });
+    expect(clip()).not.toHaveAttribute("poster");
+  });
+
+  it("loading_stands_on_the_plate_centred_on_the_stage_once_200ms_pass_with_no_picture", () => {
+    fakeTime();
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => vi.advanceTimersByTime(199));
+    expect(loading()).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(loading()).toHaveTextContent(/^Loading…$/);
+    expect(loading()).toHaveAttribute("data-testid-key", "loading");
+    // Centred on the stage: the plate's own `align-self` kept out of the grid
+    // by its wrapper (the harness measures the centre).
+    expect(loading()!.parentElement!.tagName).toBe("SPAN");
+    expect(loading()!.parentElement!.parentElement!.className.split(" ")).toEqual(
+      expect.arrayContaining(["absolute", "inset-0", "place-items-center"]),
+    );
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    // The seek line waits for a clip to seek.
+    expect(screen.queryByTestId(byNode("reel.seekLine"))).toBeNull();
+    act(() => hasPicture(clip()));
+    expect(loading()).toBeNull();
+    expect(screen.getByTestId(byNode("reel.seekLine"))).toBeInTheDocument();
+  });
+
+  it("a_first_picture_within_200ms_shows_no_loading", () => {
+    fakeTime();
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => vi.advanceTimersByTime(150));
+    act(() => hasPicture(clip()));
+    act(() => vi.advanceTimersByTime(500));
+    expect(loading()).toBeNull();
+  });
+
+  it("a_stall_of_200ms_reads_loading_over_the_frozen_frame", () => {
+    fakeTime();
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => hasPicture(clip()));
+    act(() => fireEvent(clip(), new Event("waiting")));
+    act(() => vi.advanceTimersByTime(200));
+    expect(loading()).toHaveTextContent(/^Loading…$/);
+    // The frame stays: the seek line with it.
+    expect(screen.getByTestId(byNode("reel.seekLine"))).toBeInTheDocument();
+    act(() => fireEvent(clip(), new Event("playing")));
+    expect(loading()).toBeNull();
+  });
+
+  it("loading_stands_beside_the_end_line_never_in_its_place (seam 525 point 2)", () => {
+    fakeTime();
+    mountStream({ rows: [reelPost("p1")] });
+    act(() => vi.advanceTimersByTime(200));
+    expect(loading()).toHaveTextContent(/^Loading…$/);
+    expect(screen.getByTestId(byNode("reel.caption.notice"))).toHaveTextContent(LAST_CLIP_HERE);
+  });
+
+  it("a_clip_that_cannot_load_with_no_cover_shows_the_outlined_retry_alone_on_the_black", () => {
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => fails(clip()));
+    expect(retry()).toHaveTextContent(/^Retry$/);
+    expect(retry()).toHaveAttribute("data-testid-key", "unloaded-bare");
+    expect(retry()!.className).toMatch(/border-outline/);
+    expect(loading()).toBeNull();
+    expect(screen.queryByTestId(byNode("reel.seekLine"))).toBeNull();
+    expect(screen.queryByTestId("reel-clip-cover")).toBeNull();
+    // No sentence stands with it.
+    expect(retry()!.parentElement!.textContent).toBe("Retry");
+  });
+
+  it("failed_begins_at_the_players_own_error_never_at_a_time_of_the_streams_own", () => {
+    fakeTime();
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(retry()).toBeNull();
+    expect(loading()).toHaveTextContent(/^Loading…$/);
+  });
+
+  it("a_clip_that_cannot_load_whose_cover_loads_wears_the_cover_whole_with_retry_on_it (Reel.md:71-73)", () => {
+    mountStream({ rows: [withCover(), reelPost("p2")] });
+    act(() => fails(clip()));
+    const cover = screen.getByTestId("reel-clip-cover") as HTMLImageElement;
+    expect(cover).toHaveAttribute("src", "https://media.test/p1-cover.jpg");
+    // Until the cover has loaded, the black and the Retry alone.
+    expect(retry()).toHaveAttribute("data-testid-key", "unloaded-bare");
+    act(() => fireEvent.load(cover));
+    expect(retry()).toHaveAttribute("data-testid-key", "unloaded");
+    expect(cover.parentElement).toHaveStyle({ aspectRatio: "4 / 5" });
+  });
+
+  it("a_cover_that_cannot_load_either_leaves_the_retry_alone_on_the_black", () => {
+    mountStream({ rows: [withCover(), reelPost("p2")] });
+    act(() => fails(clip()));
+    act(() => fireEvent.error(screen.getByTestId("reel-clip-cover")));
+    expect(screen.queryByTestId("reel-clip-cover")).toBeNull();
+    expect(retry()).toHaveAttribute("data-testid-key", "unloaded-bare");
+  });
+
+  it("retry_asks_for_the_clip_again (Reel.md:75)", () => {
+    const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    onTestFinished(() => load.mockRestore());
+    mountStream({ rows: [reelPost("p1"), reelPost("p2")] });
+    act(() => fails(clip()));
+    load.mockClear();
+    fireEvent.click(retry()!);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(retry()).toBeNull();
+  });
+});
+
 // THE STREAM LIGHTS ITS ORIGIN'S ROOT (jakob 2026-11-10; BottomNav.prompt.md:
 // "The originating root stays lit on a drill-in"; readme §13: "A stack is where
 // a screen was opened FROM"): the root the list it narrowed belongs to.
