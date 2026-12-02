@@ -3328,8 +3328,9 @@ dwells in and scrolls for content gives its top to the content; a
 surface they pass through to finish something keeps its top, because
 the way back and the content's acts must not leave mid-task. Collapse:
 feed, search results, topic page, profile, saved, notifications,
-history, invites list. Pin: post detail, every compose and edit stage,
-settings, the ceremonies, chats, About. On web **pinned means
+history, invites list, the chats list (the chats round, 2026-09-23).
+Pin: post detail, every compose and edit stage, settings, the
+ceremonies, a chat's thread, About. On web **pinned means
 `position: sticky`**, and the collapsing surfaces adopt `CollapsingTop`
 there too — settings and compose therefore FLIP to pinned, and the
 detail is pinned on both. The table lives in readme §4 beside the fixed
