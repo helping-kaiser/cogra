@@ -3952,13 +3952,13 @@ removed post`). Drawn on `FeedCommentShapes` (`answering`),
 (`piece`).
 
 **A one-line place under a passed proposal** (round 80; the two removal
-marks above): where a passed proposal removed the thing, the one line that
-holds `Removed by its author` holds the platform's mark's first line,
-`Removed under the platform's rules`, the way a kept pick's row and a
-removed message's quote hold a mark's first line. A pointer's words name
-no remover (`On @ada's removed post`) and stand for either removal. Drawn
-on `CitedBy` (`citing`), `RefsSheet` (`target`), `EditCompose` and
-`CommentEdit` (`target`) and `FeedCommentShapes` (`answering`).
+marks above): where a passed proposal removed the thing, a reference or
+citing row, a comment's head row and the chronicle's second line hold the
+platform's mark's first line, `Removed under the platform's rules`, where
+they hold `Removed by its author`, the way a removed message's quote holds
+a mark's first line. A pointer's words name no remover (`On @ada's removed
+post`) and stand for either removal. Drawn on `CitedBy` (`citing`),
+`RefsSheet` (`target`) and `FeedCommentShapes` (`answering`).
 
 **An untitled post** (jakob 2026-10-06): a words post is represented by
 its first line, the content itself, so a comment's head row shows its
