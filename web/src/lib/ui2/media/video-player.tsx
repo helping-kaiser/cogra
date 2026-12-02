@@ -215,11 +215,13 @@ function Player({
    *
    * `cover` is the media law and the default: a clip keeps its native ratio
    * clamped to tall and "letterboxing exists nowhere" (the reel round). THE
-   * FULLSCREEN VIEWER IS THE ONE EXCEPTION, and it is the rule's other half —
-   * "the frame is never cut here… this is the surface the feed card's 4:5 clamp
-   * exists against" (`MediaViewer.jsx:15-17`). `ViewerLandscape.jsx:5-9` states
-   * the contrast outright: a 16:9 clip fills the height and leaves ground at
-   * the sides, because "a card is a layout, and this is the frame itself".
+   * FULLSCREEN VIEWER AND THE STREAM ARE THE EXCEPTIONS, and they are the
+   * rule's other half — "the frame is never cut here… this is the surface the
+   * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); on the
+   * stream "we never show less of the video" (jakob 2026-11-30, 29.1;
+   * `streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
+   * 16:9 clip fills the height and leaves ground at the sides, because "a
+   * card is a layout, and this is the frame itself".
    */
   fit?: "cover" | "contain";
   /**

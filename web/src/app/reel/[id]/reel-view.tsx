@@ -3,8 +3,8 @@
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609).
 //
-// A portrait clip's tap opens it: the list the clip was tapped in, narrowed to
-// clips taller than they are wide, in that list's order (Reel.md:3) — held by
+// A portrait or square clip's tap opens it: the list the clip was tapped in,
+// narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
 // `stream-session.ts`. This file is the SCREEN over that state:
 //
 // - THE GROUND is the stream's own black in the dark theme (`data-theme`,
@@ -58,6 +58,7 @@ import {
   type StreamSession,
   type StreamState,
 } from "@/lib/reel/stream-session";
+import { streamFit } from "@/lib/reel/stream-clip";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
@@ -375,11 +376,13 @@ function Clip({
         entrance === "next" ? "cg-reel-next absolute inset-0" : entrance === "previous" ? "cg-reel-previous absolute inset-0" : "absolute inset-0"
       }
     >
-      {/* THE CLIP, at its own full frame (Reel.jsx:60-64): cover, as drawn —
-          "letterboxing exists nowhere" (the packet's RL-G10 reading). Under
-          the veil it stays mounted and blurred in place, so the unveil moves
-          nothing and is an eligibility change on the same element
-          (ReelSensitive.jsx:24-28; `body-veil.tsx`). */}
+      {/* THE CLIP, WHOLE ON THE BLACK (`streamFit`; jakob 2026-11-30,
+          question 29.1): its own shape, as large as the stage allows,
+          centred, never cropped — a square and a 9:16 on a taller phone
+          alike stand with the black above and below. Under the veil it
+          stays mounted and blurred in place, so the unveil moves nothing and
+          is an eligibility change on the same element (ReelSensitive.jsx
+          :24-28; `body-veil.tsx`). */}
       <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden">
         <div
           aria-hidden={veiled ? "true" : undefined}
@@ -398,6 +401,7 @@ function Clip({
                     mediaId={media.mediaId}
                     surface="stream"
                     framed
+                    fit={streamFit()}
                     testId="reel-clip"
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}

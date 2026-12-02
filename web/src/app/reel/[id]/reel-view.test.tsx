@@ -188,6 +188,16 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     expect(ground).toContainElement(top);
   });
 
+  // G3 (jakob 2026-11-30, question 29.1, "we never show less of the video"):
+  // every clip stands whole on the black — a portrait one and a square alike.
+  it.each(["9:16", "1:1"])("a_%s_clip_stands_whole_on_the_black_never_cropped", (ratio) => {
+    mountStream({ rows: [reelPost("p1", ratio)] });
+    const classes = clip().className.split(" ");
+    expect(classes).toContain("object-contain");
+    expect(classes).not.toContain("object-cover");
+    expect(classes).toContain("size-full");
+  });
+
   it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:11)", async () => {
     mountStream();
     await onScreen();
