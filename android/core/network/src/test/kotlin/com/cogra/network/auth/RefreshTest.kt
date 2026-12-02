@@ -5,6 +5,10 @@
 package com.cogra.network.auth
 
 import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.api.http.HttpRequest
+import com.apollographql.apollo.api.http.HttpResponse
+import com.apollographql.apollo.network.http.HttpInterceptor
+import com.apollographql.apollo.network.http.HttpInterceptorChain
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
@@ -14,6 +18,7 @@ import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.network.repo.SessionRepositoryImpl
 import com.google.common.truth.Truth.assertThat
+import java.io.IOException
 import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -32,8 +37,35 @@ class RefreshTest {
     private val tokenStore = FakeTokenStore()
     private val custody = FakeLockCustodyStore()
 
-    private fun refresher() =
-        SessionRefresher(tokenStore, EndLocalSession(custody, tokenStore), Provider { client })
+    /** The retry window's clock; a suite case moves it by hand. */
+    private var now = 0L
+
+    /** How many of the next answers the network loses after the server sent them. */
+    private var drops = 0
+
+    /** Runs once per request, after the server answered and before the device reads it. */
+    private var onAnswered: suspend (send: Int) -> Unit = {}
+    private var sends = 0
+
+    /**
+     * A lost answer as the device meets it: the request reaches the server,
+     * which acts on it, and the connection dies before the answer is read.
+     * Apollo turns the thrown `IOException` into its own `ApolloNetworkException`.
+     */
+    private val network = object : HttpInterceptor {
+        override suspend fun intercept(request: HttpRequest, chain: HttpInterceptorChain): HttpResponse {
+            val response = chain.proceed(request)
+            sends += 1
+            onAnswered(sends)
+            if (drops == 0) return response
+            drops -= 1
+            response.body?.close()
+            throw IOException("connection reset before the answer was read")
+        }
+    }
+
+    private fun refresher(clock: ElapsedClock = ElapsedClock { now }) =
+        SessionRefresher(tokenStore, EndLocalSession(custody, tokenStore), Provider { client }, clock)
 
     @Before
     fun setUp() {
@@ -41,6 +73,7 @@ class RefreshTest {
         server.start()
         client = ApolloClient.Builder()
             .serverUrl(server.url("/graphql").toString())
+            .addHttpInterceptor(network)
             // The suite's tokens are opaque, so the readiness gate reads
             // no expiry off them and leaves the refresh-on-refusal path
             // exactly as it was — which is what these cases are about.
@@ -179,5 +212,163 @@ class RefreshTest {
         val refresher = refresher()
         assertThat(refresher.refresh(null)).isFalse()
         assertThat(server.requestCount).isEqualTo(0)
+    }
+
+    private fun reuseDetected() =
+        """{"data":{"refreshSession":{"__typename":"RefreshPayload","auth":null,
+           "userErrors":[{"__typename":"UserError","message":"reuse detected",
+           "code":"REFRESH_TOKEN_INVALID","field":null}]}}}"""
+
+    /** The refresh tokens the requests presented, in order. */
+    private fun presented(): List<String> = List(server.requestCount) {
+        val body = server.takeRequest().body.readUtf8()
+        checkNotNull(Regex(""""refreshToken":"([^"]+)"""").find(body)) { "no refresh token in $body" }.groupValues[1]
+    }
+
+    @Test
+    fun aLostAnswerIsRetriedWithTheSameTokenAndTheSuccessorStoredOnce() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 1
+        // The server rotated on the first request; inside the grace it hands
+        // the replay of the consumed token the same successor (auth.md
+        // "Rotation grace").
+        enqueue(refreshSuccess("access-2", "refresh-2"))
+        enqueue(refreshSuccess("access-2", "refresh-2"))
+
+        assertThat(refresher().refresh("access")).isTrue()
+        assertThat(presented()).containsExactly("refresh-1", "refresh-1").inOrder()
+        assertThat(tokenStore.current()).isEqualTo(AuthTokens("access-2", "refresh-2", "u1"))
+    }
+
+    @Test
+    fun retriesBackOff250500And1000msAndStopAfterThree() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 4
+        val startedAt = mutableListOf<Long>()
+        val scheduler = testScheduler
+        onAnswered = { startedAt += scheduler.currentTime }
+        repeat(4) { enqueue(refreshSuccess("access-2", "refresh-2")) }
+
+        assertThat(refresher().refresh("access")).isFalse()
+        assertThat(startedAt).containsExactly(0L, 250L, 750L, 1_750L).inOrder()
+        assertThat(presented()).containsExactly("refresh-1", "refresh-1", "refresh-1", "refresh-1")
+        // The window spent: the token is kept, as nothing can tell a consumed
+        // one from one whose request never arrived.
+        assertThat(tokenStore.current()).isEqualTo(AuthTokens("access", "refresh-1", "u1"))
+    }
+
+    @Test
+    fun aRetryStartsUpToHalfTheGraceAfterTheFirstAttemptAndNeverLater() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 3
+        // The first attempt takes the whole half; the second runs past it.
+        onAnswered = { send -> now = if (send == 1) 5_000L else 5_001L }
+        repeat(3) { enqueue(refreshSuccess("access-2", "refresh-2")) }
+
+        assertThat(refresher().refresh("access")).isFalse()
+        assertThat(server.requestCount).isEqualTo(2)
+        assertThat(tokenStore.current()).isEqualTo(AuthTokens("access", "refresh-1", "u1"))
+    }
+
+    @Test
+    fun aDeviceAsleepThroughTheBackoffCountsTheSleepAndDoesNotRetry() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 1
+        // The first read starts the window; the next comes after a doze.
+        var reads = 0
+        val dozing = ElapsedClock { if (reads++ == 0) 0L else 60_000L }
+        repeat(2) { enqueue(refreshSuccess("access-2", "refresh-2")) }
+
+        assertThat(refresher(dozing).refresh("access")).isFalse()
+        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(tokenStore.current()).isEqualTo(AuthTokens("access", "refresh-1", "u1"))
+    }
+
+    @Test
+    fun anAnsweredFailureOrRefusalIsNeverRetried() = runTest {
+        val answers = listOf(
+            // An HTTP status, a gateway's included: ApolloHttpException.
+            MockResponse().setResponseCode(502),
+            // A body that is not JSON: JsonEncodingException.
+            MockResponse().setBody("not json").addHeader("Content-Type", "application/json"),
+            // The errors array.
+            MockResponse().setBody("""{"data":null,"errors":[{"message":"boom"}]}""")
+                .addHeader("Content-Type", "application/json"),
+            // A refusal that is not reuse detection.
+            MockResponse().setBody(
+                """{"data":{"refreshSession":{"__typename":"RefreshPayload","auth":null,
+                   "userErrors":[{"__typename":"UserError","message":"slow down",
+                   "code":"RATE_LIMITED","field":null}]}}}""",
+            ).addHeader("Content-Type", "application/json"),
+        )
+        for (answer in answers) {
+            tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+            val before = server.requestCount
+            server.enqueue(answer)
+            // A retry would find this one waiting and store its pair.
+            enqueue(refreshSuccess("access-2", "refresh-2"))
+
+            assertThat(refresher().refresh("access")).isFalse()
+            assertThat(server.requestCount - before).isEqualTo(1)
+            assertThat(tokenStore.current()).isEqualTo(AuthTokens("access", "refresh-1", "u1"))
+            server.takeRequest()
+            // Drain the unanswered spare before the next case.
+            refresher().refresh("access")
+        }
+    }
+
+    @Test
+    fun anAnswerThatLandsAfterASignOutNeverSignsTheDeviceBackIn() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        onAnswered = { tokenStore.clear() }
+        enqueue(refreshSuccess("access-2", "refresh-2"))
+
+        assertThat(refresher().refresh("access")).isFalse()
+        assertThat(tokenStore.current()).isNull()
+    }
+
+    @Test
+    fun aReuseAnswerThatLandsAfterAnotherSignInNeverEndsTheNewSession() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        custody.custodyOf("u2")["key-seed"] = byteArrayOf(1, 2, 3)
+        custody.forget += "u2"
+        val other = AuthTokens("access-u2", "refresh-u2", "u2")
+        onAnswered = { tokenStore.save(other) }
+        enqueue(reuseDetected())
+
+        assertThat(refresher().refresh("access")).isFalse()
+        assertThat(tokenStore.current()).isEqualTo(other)
+        assertThat(custody.custodyOf("u2")).containsKey("key-seed")
+    }
+
+    @Test
+    fun aSignOutDuringTheBackoffStopsTheRetries() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 1
+        onAnswered = { tokenStore.clear() }
+        repeat(2) { enqueue(refreshSuccess("access-2", "refresh-2")) }
+
+        assertThat(refresher().refresh("access")).isFalse()
+        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(tokenStore.current()).isNull()
+    }
+
+    @Test
+    fun aRefreshArrivingDuringTheRetriesWaitsAndFindsTheSuccessor() = runTest {
+        tokenStore.save(AuthTokens("access", "refresh-1", "u1"))
+        drops = 1
+        repeat(2) { enqueue(refreshSuccess("access-2", "refresh-2")) }
+        val refresher = refresher()
+
+        val results = listOf(
+            async { refresher.refresh("access") },
+            async { refresher.refresh("access") },
+        ).awaitAll()
+
+        // The lock held through the backoff: the second caller never spent
+        // the token, it found the stored successor.
+        assertThat(results).containsExactly(true, true)
+        assertThat(server.requestCount).isEqualTo(2)
+        assertThat(tokenStore.current()).isEqualTo(AuthTokens("access-2", "refresh-2", "u1"))
     }
 }
