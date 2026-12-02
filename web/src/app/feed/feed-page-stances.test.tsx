@@ -130,6 +130,9 @@ function rankedFeed(nodes: readonly ReturnType<typeof post>[]) {
   ];
 }
 
+/** testing-library's `waitFor` `timeout` option (default 1000 ms, "Async Methods"). */
+const FIRST_PAINT = { timeout: 3000 };
+
 describe("the feed's stance faces", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -140,10 +143,16 @@ describe("the feed's stance faces", () => {
   it("a first page of twenty cards sends one stance request, and each card wears its own standing", async () => {
     server.use(...rankedFeed(Array.from({ length: 20 }, (_, i) => post(`p${i + 1}`))));
     renderWithProviders(<FeedView />, { store: signedInStore() });
-    await waitFor(() =>
-      expect(screen.getByTestId(byNode("feed.card.actionRow.stance.anchor.exact", "p1"))).toHaveTextContent(
-        "+0.55 / +0.20",
-      ),
+    // The faces paint after the account, ranking and page reads, twenty whole
+    // cards and the one stance read: measured 0.5–0.85 s after render on an idle
+    // ext4 mirror, most of testing-library's 1 s default, which a full suite's
+    // load outruns. The first page's paint gets 3 s, as `feed-hide.test.tsx`'s.
+    await waitFor(
+      () =>
+        expect(screen.getByTestId(byNode("feed.card.actionRow.stance.anchor.exact", "p1"))).toHaveTextContent(
+          "+0.55 / +0.20",
+        ),
+      FIRST_PAINT,
     );
     expect(screen.getByTestId(byNode("feed.card.actionRow.stance.anchor.exact", "p20"))).toHaveTextContent(
       "−0.40 / +0.60",

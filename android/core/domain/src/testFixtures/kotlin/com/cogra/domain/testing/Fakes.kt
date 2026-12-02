@@ -1017,6 +1017,15 @@ open class ThrowingMediaProcessor : MediaProcessor {
         throw UnsupportedOperationException()
 
     override suspend fun aspectRatio(uri: String): Float? = throw UnsupportedOperationException()
+
+    /**
+     * Answered rather than thrown: every picked picture is screened with it,
+     * and a test about something else must not crash on it. A test names the
+     * animated GIFs it picks here.
+     */
+    open val animatedGifs: Set<String> = emptySet()
+
+    override suspend fun isAnimatedGif(uri: String): Boolean = uri in animatedGifs
 }
 
 /** Video-pipeline base: every call throws until a test scripts it. */

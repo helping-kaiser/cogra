@@ -2588,7 +2588,7 @@ describe("PostView", () => {
     // summary card, where the counts are the opener instead.
     expect(screen.queryByTestId("post-topic-rust-link")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.card.tagsLine")));
-    expect(screen.getByTestId("post-refs-sheet-topic-rust")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag", "rust"))).toBeInTheDocument();
     // Not the viewer's own post — no add/remove affordance.
     expect(screen.queryByTestId("post-tag-input")).not.toBeInTheDocument();
   });
@@ -2624,7 +2624,7 @@ describe("PostView", () => {
     // the chips inert, the sheet behind it.
     expect(screen.queryByTestId("post-topic-rust-link")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.card.tagsLine")));
-    expect(screen.getByTestId("post-refs-sheet-topic-rust")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag", "rust"))).toBeInTheDocument();
     expect(screen.queryByTestId("post-tag-input")).not.toBeInTheDocument();
     expect(screen.queryByTestId("post-topic-rust-remove")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.header.menu")));
