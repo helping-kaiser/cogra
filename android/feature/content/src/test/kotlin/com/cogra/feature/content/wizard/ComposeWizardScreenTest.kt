@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -1707,9 +1708,11 @@ class ComposeWizardScreenTest {
         val state = withPicks.copy(refused = listOf(moving))
         compose.setContent { Wizard(state) }
 
-        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed()
-        compose.onNodeWithText("That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.")
-            .assertExists()
+        // The line is one string: the refusal, then its `Remove it` span.
+        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed().assertTextContains(
+            "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+            substring = true,
+        )
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
