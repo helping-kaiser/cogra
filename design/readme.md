@@ -13597,6 +13597,37 @@ for the profile alone.
   profile's own two rules on a change staged during the hold (337).
 - **Registry**: four paths added (`postEdit.settling`, `.line`;
   `commentEdit.settling`, `.line`), none gone.
+
+### Round 78, refusals the contract can send that had words and no rule — 2026-12-02
+
+The contract audit's B6, B7, B8, B15 and C6, and seam 535's point 2. A refusal
+gets a line only where the contract sends it from that surface, copy-voice
+gives its words, and an existing rule gives its place.
+
+- **Answered refusals on the forms.** The entry and account forms (`Join`,
+  `JoinErrors`, `JoinInvalid`, `InviteEntry*`, `SignIn*`, `Reset`, `ResetNew`,
+  `Restore*`, the open `ChangePassword`, `ChangeEmail`, `ApplicantEmail`,
+  `DeleteAccount`, `SettingsBackup*`) read `INTERNAL`, and on the verbs keyed
+  by IP a `BAD_INPUT` naming no field, as `That didn't go through. Try again.`
+  in the no-answer line's slot (*Faults by code*: a form's line takes
+  SignInError's slot).
+- **Visible budgets.** The registration's budget (per IP, per invite link), the
+  reset's per-IP one and the reset's confirm budget read `Too many tries. Wait a
+  little, then try again.` in the same slot. A registration refused
+  `INVITE_UNUSABLE` at submit opens `JoinInvalid`. `Join`'s `answer` chip draws
+  `refused` and `limited` beside `failed`.
+- **The backup's upload.** `RecoveryCode` reads `INTERNAL`, `CHALLENGE_EXPIRED`
+  and `SIGNATURE_INVALID` in place, keeping the code. Retry asks for a fresh
+  challenge after the first and signs again after the second.
+- **`DidntSign`'s Retry** follows the three states (jakob 2026-11-30, 18a +
+  20): a row that did not work signs again, by the same signing or a fresh
+  one; a no-word-back row asks first.
+- **Not written; filed for jakob:** sign-in's per-IP limit (338), the
+  verification link's budget (339), a session's `Revoke` (340), the applicant
+  deletion funded meanwhile (341), the backup's oversize refusal (342), a key
+  attached with no backup (343), an answered fault on a read (344).
+  `ACTOR_KEY_IN_USE` waits for the implementation side.
+- **Registry** unchanged.
 ---
 
 ## 14. The canvases
