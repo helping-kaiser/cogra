@@ -437,5 +437,9 @@
     <string name="content_reel_last_clip">That\'s the last clip here.</string>
     <string name="content_reel_loading">Loading…</string>
     <string name="content_reel_play">Play this video</string>
+    <string name="content_reel_back_tag">Back to #%1$s</string>
+    <string name="content_reel_more_failed">Couldn\'t load more</string>
+    <string name="content_reel_retry">Retry</string>
+    <string name="content_reel_retry_more">Retry loading more</string>
     <string name="content_back_stream">Back to the stream</string>
 </resources>

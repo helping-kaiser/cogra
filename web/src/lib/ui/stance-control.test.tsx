@@ -89,7 +89,7 @@ function mount(
     lineNode?: DataNode;
   } = {},
 ) {
-  if (mode !== "pad") writeStanceInputMode(mode);
+  if (mode !== "pad") writeStanceInputMode("u1", mode);
   const data = createStubStanceData(options);
   renderWithProviders(
     <KeptPicksNavigation navigate={(href) => navigated.push(href)}>
@@ -4114,7 +4114,7 @@ describe("the alternate inputs", () => {
   });
 
   it("replace the pad everywhere once chosen, the tap that opens it included", async () => {
-    writeStanceInputMode("sliders");
+    writeStanceInputMode("u1", "sliders");
     mount();
     await settle();
     await openPad();
@@ -4124,7 +4124,7 @@ describe("the alternate inputs", () => {
   });
 
   it("open on the typed fields for a reader who chose them in settings", async () => {
-    writeStanceInputMode("entry");
+    writeStanceInputMode("u1", "entry");
     mount();
     await settle();
     await openPad();

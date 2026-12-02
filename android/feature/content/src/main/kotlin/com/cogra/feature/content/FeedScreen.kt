@@ -1537,7 +1537,7 @@ private class MediaDoor(val open: (page: Int) -> Unit, val label: String?)
  * clip's (`Reel.md:3`, [isStreamClip]) where the list has a stream to open,
  * whose tap opens the stream on it, its door named `Open the stream`
  * (FeedShapes.md:15). A wide clip still opens its post; so does every list
- * that hands no [onOpenStream] (the other origins, until they are built).
+ * that hands no [onOpenStream].
  */
 @Composable
 private fun mediaDoor(post: PostView, onOpenStream: ((String) -> Unit)?, onClick: () -> Unit): MediaDoor {

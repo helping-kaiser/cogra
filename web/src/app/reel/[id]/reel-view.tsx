@@ -419,7 +419,12 @@ function Clip({
                 <div className="absolute inset-0">
                   <VideoPlayer
                     src={media.src}
-                    poster={media.poster}
+                    // NO POSTER: "the stream never shows a clip's cover" while
+                    // the clip can still load — black before the first picture
+                    // (jakob 2026-11-30, question 29.2; Reel.md:69). The cover
+                    // is handed over only for the face of a clip that cannot
+                    // load (Reel.md:71).
+                    cover={media.poster}
                     altText={media.altText}
                     durationMs={media.durationMs}
                     mediaId={media.mediaId}
@@ -430,6 +435,8 @@ function Clip({
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}
                     seekNode={part(REEL, "seekLine")}
+                    loadingNode={{ ...part(STAGE, "loading"), key: "loading" }}
+                    retryNode={part(STAGE, "retry")}
                   />
                 </div>
               </ViewTransition>

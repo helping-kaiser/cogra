@@ -295,6 +295,7 @@ private fun HostedPostCard(
         onReveal = { actions.onReveal(post.id, post.sensitiveMark()) },
         stanceControl = actions.stanceControl,
         placement = cardPlacement(node, tag, placement),
+        onOpenStream = doors.onOpenStream,
     )
 }
 

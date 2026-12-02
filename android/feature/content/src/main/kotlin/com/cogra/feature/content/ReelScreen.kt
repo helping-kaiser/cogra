@@ -1,15 +1,13 @@
 // THE STREAM (design/designs/canonical/screens/Reel.jsx, behavior/Reel.md):
-// the feed's clips at least as tall as they are wide, one at a time, paged
-// vertically in the feed's order — the slice the feed opens (slice 1 of the
-// Reel; the other origins, the rail's acts and its ⋮ come later, staged).
+// the clips at least as tall as they are wide of the list it was opened from
+// — the feed, Saved, History, a profile's posts or a tag's page — one at a
+// time, paged vertically in that list's order (the rail's acts and its ⋮ come
+// later, staged).
 //
-// HOW IT READS THE FEED: the Feed root's own ViewModel, reached through the
-// Feed back-stack entry by the shell — Navigation's documented way to share a
-// ViewModel with a destination below on the stack
-// (developer.android.com/training/dependency-injection/hilt-jetpack#viewmodel-navigation,
-// `hiltViewModel(backStackEntry)`). So the stream narrows the very list the
-// reader was reading, with its loaded pages, its frozen order and its pager,
-// and no second copy of the feed exists to drift from it.
+// HOW IT READS ITS LIST: through a [StreamSource] the shell builds from the
+// origin's own ViewModel, reached through the origin's back-stack entry
+// (`StreamSource.kt`), so the stream narrows the very list the reader was
+// reading and no second copy of it exists to drift from it.
 
 package com.cogra.feature.content
 
@@ -54,6 +52,8 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.DeclareBarGround
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ExplainableNumber
+import com.cogra.core.designsystem.v2.atom.InlineAction
+import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.MEDIA_DISC_CORNER
@@ -68,16 +68,17 @@ import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipHasFrame
+import com.cogra.core.designsystem.v2.media.clipIsStalled
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.PostView
+import com.cogra.domain.content.SensitiveMark
+import com.cogra.domain.content.SensitiveReveals
 import com.cogra.domain.content.isRevealed
-import com.cogra.domain.feed.FeedCard
+import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
 import com.cogra.domain.score.cardFigure
-import com.cogra.feature.saved.rememberHiddenSet
-import com.cogra.feature.saved.viewState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,9 +90,28 @@ import com.cogra.core.designsystem.R as DesignR
 
 /** The stream as held across the reader's visits to the detail and the profile it opens. */
 @HiltViewModel
-class ReelViewModel @Inject constructor() : ViewModel() {
+class ReelViewModel @Inject constructor(
+    private val reveals: SensitiveReveals,
+    private val seen: SeenTracker,
+) : ViewModel() {
     private val _session = MutableStateFlow<StreamSession?>(null)
     val session: StateFlow<StreamSession?> = _session.asStateFlow()
+
+    /** SENSITIVE CONTENT KEEPS ITS VEIL, shared with every surface: each body the reader chose to look at. */
+    val revealed: StateFlow<Map<String, SensitiveMark>> = reveals.revealed
+
+    fun onReveal(nodeId: String, mark: SensitiveMark) = reveals.reveal(nodeId, mark)
+
+    /**
+     * A CLIP STANDING ON THE STAGE IS SEEN, once, whatever list the stream
+     * narrows (seam 511 G9; History.md:5): the app's one seen tracker, which
+     * ignores an id already reported this session. An origin with a cut of
+     * its own — the feed's tail — reports through its own ([StreamSource.onSeen]).
+     */
+    fun onSeen(postId: String) = seen.saw(listOf(postId))
+
+    /** The reading paused: the stream left. */
+    fun onSeenCheckpoint() = seen.flush()
 
     /** The origin's list as it stands now; the first offer opens the stream on [postId]. */
     internal fun offer(origin: List<PostView>, hasMore: Boolean, postId: String) {
@@ -101,7 +121,7 @@ class ReelViewModel @Inject constructor() : ViewModel() {
 
 /** What the stream's doors and lines do, routed by the shell. */
 data class ReelDoors(
-    /** `reel.backDisc`: the stream closes onto the feed it narrowed (`Reel.md:107`). */
+    /** `reel.backDisc`: the stream closes onto where it was opened, as left (`Reel.md:107`, `:109`). */
     val onBack: () -> Unit,
     /** `reel.rail.author`: the author's profile, its arrow `Back to the stream` (`:105`). */
     val onOpenProfile: (handle: String) -> Unit,
@@ -110,31 +130,27 @@ data class ReelDoors(
 )
 
 /**
- * The stream opened from the feed on [postId]. [origin] is the Feed root's
- * own ViewModel (see the file's head); [viewerId] whose figures the score
- * reads.
+ * The stream opened on [postId] from [origin], whose list [source] reads (see
+ * the file's head); [viewerId] whose figures the score reads.
  */
 @Composable
 fun ReelRoute(
     postId: String,
-    origin: FeedViewModel,
+    origin: StreamOrigin,
+    source: StreamSource,
     viewerId: String?,
     doors: ReelDoors,
     viewModel: ReelViewModel = hiltViewModel(),
     scores: ScoreDoorViewModel = hiltViewModel(),
 ) {
-    val feed by origin.state.collectAsStateWithLifecycle()
-    // THE FEED AS IT IS DRAWN (FeedScreen's own cut): the hidden people's rows
-    // out, every card as this device knows it now.
-    val hidden = rememberHiddenSet().viewState()
+    // EVERY CARD AS THIS DEVICE KNOWS IT NOW: a removal taken since the list
+    // was read stands as its mark, so the stream no longer carries it.
     val marks = rememberRemovedMarks()
-    val posts = remember(feed.cards, hidden, marks) {
-        feed.cards.filterNot { hidden.hides(it.authorId, it.id) }
-            .mapNotNull { (it.marked(marks) as? FeedCard.Post)?.post }
-    }
-    LaunchedEffect(posts, feed.hasNextPage) { viewModel.offer(posts, feed.hasNextPage, postId) }
+    val posts = remember(source.posts, marks) { source.posts.map { it.marked(marks) } }
+    LaunchedEffect(posts, source.hasMore) { viewModel.offer(posts, source.hasMore, postId) }
     val session by viewModel.session.collectAsStateWithLifecycle()
     val standings by scores.standings.collectAsStateWithLifecycle()
+    val reveals by viewModel.revealed.collectAsStateWithLifecycle()
     val held = session ?: return
     // A clip gone between the tap and the open leaves no stream to stand.
     if (held.start < 0) {
@@ -143,21 +159,26 @@ fun ReelRoute(
     }
     ReelScreen(
         session = held,
-        originBusy = feed.loadingMore || feed.transportFault != null,
+        origin = origin,
+        originBusy = source.loading || source.failed,
+        originFailed = source.failed,
         standing = { post -> standings.of(viewerId, post.id, post.landing.isPending) },
-        revealed = { post -> feed.reveals.isRevealed(post.id, post.sensitiveMark()) },
-        onReveal = { post -> origin.onReveal(post.id, post.sensitiveMark()) },
-        onWantMore = origin::loadMore,
-        onSeen = { id -> origin.seenCards.onCardsSeen(listOf(id)) },
-        onSeenCheckpoint = origin.seenCards::onSeenCheckpoint,
+        revealed = { post -> reveals.isRevealed(post.id, post.sensitiveMark()) },
+        onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
+        onWantMore = source.onLoadMore,
+        onRetry = source.onRetry,
+        onSeen = source.onSeen ?: viewModel::onSeen,
+        onSeenCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint,
         doors = doors,
     )
 }
 
 /**
- * The stream, stateless: [session] the held clips, [originBusy] the origin
- * loading or failed (no ask leaves then), [standing] each clip's score face,
- * [revealed] whether the reader has looked under a clip's veil.
+ * The stream, stateless: [session] the held clips, [origin] the list it was
+ * opened from (the way back's name), [originBusy] the origin loading or
+ * failed (no ask leaves then), [originFailed] its last further page did not
+ * come, [standing] each clip's score face, [revealed] whether the reader has
+ * looked under a clip's veil.
  */
 @Composable
 fun ReelScreen(
@@ -170,6 +191,9 @@ fun ReelScreen(
     onSeen: (postId: String) -> Unit,
     onSeenCheckpoint: () -> Unit,
     doors: ReelDoors,
+    origin: StreamOrigin = StreamOrigin.Feed,
+    originFailed: Boolean = false,
+    onRetry: () -> Unit = onWantMore,
 ) {
     // THE STATUS STRIP SHOWS THE STREAM'S DARK GROUND with light icons while
     // the stream is up (seam 169, `SystemBars.kt`); the clip itself stops
@@ -201,7 +225,14 @@ fun ReelScreen(
                     // screen mid-swipe neither plays nor counts as seen
                     // (seam 511 G9).
                     onStage = page == pager.settledPage,
-                    end = session.isEnd(page),
+                    line = when {
+                        session.isEnd(page) -> StreamLine.End
+                        // THE LOAD THAT DID NOT COME (`Reel.md:61`): the last
+                        // held clip stays and plays on, the line at its head.
+                        originFailed && session.wantsMore(page) -> StreamLine.Fault
+                        else -> null
+                    },
+                    onRetry = onRetry,
                     standing = standing(post),
                     veiled = post.isSensitive() && !revealed(post),
                     onReveal = { onReveal(post) },
@@ -210,7 +241,7 @@ fun ReelScreen(
             }
         }
         MediaDisc(
-            label = stringResource(R.string.content_reel_back_feed),
+            label = origin.backLabel(),
             glyph = Icons.AutoMirrored.Filled.ArrowBack,
             onClick = doors.onBack,
             node = REEL / "backDisc",
@@ -221,10 +252,11 @@ fun ReelScreen(
 
 /**
  * What the stream does on its own: it counts the clip standing on the stage
- * seen, once (seam 511 G9: History.md:5, `feed-ranking.md:765-767`); it asks
- * the feed for its next window while the last held clip stands and the feed
- * has more — again after a window that brought no clip (`Reel.md:61`); and it
- * tells History the reading paused when it leaves.
+ * seen, once, where its origin keeps a seen record (seam 511 G9: History.md:5,
+ * `feed-ranking.md:765-767`); it asks the origin for its next page while the
+ * last held clip stands and the origin has more — again after a page that
+ * brought no clip (`Reel.md:61`); and it tells History the reading paused when
+ * it leaves.
  */
 @Composable
 private fun StreamEffects(
@@ -251,7 +283,8 @@ private fun StreamEffects(
 private fun StreamPage(
     post: PostView,
     onStage: Boolean,
-    end: Boolean,
+    line: StreamLine?,
+    onRetry: () -> Unit,
     standing: Standing,
     veiled: Boolean,
     onReveal: () -> Unit,
@@ -309,13 +342,14 @@ private fun StreamPage(
                 SoundDisc(node = REEL / "soundDisc", modifier = corner)
             }
         }
-        StageLoading(waiting = onStage && !veiled && !clipHasFrame(clip.url))
+        StageLoading(waiting = onStage && !veiled && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
         StreamRail(post, standing, doors)
         StreamCaption(
             post = post,
             veiled = veiled,
             onReveal = onReveal,
-            notice = if (end) StreamLine.End else null,
+            notice = line,
+            onRetry = onRetry,
         )
     }
 }
@@ -331,14 +365,17 @@ internal fun streamScale(@Suppress("UNUSED_PARAMETER") ratio: Float): ContentSca
 /** What the stream's plate says at the caption's head, if anything. */
 private enum class StreamLine {
     End,
+    Fault,
 }
 
 /**
- * G5 — THE ONE FUNCTION FOR A CLIP WITHOUT ITS PICTURE YET (jakob, seam 513
- * item 29): before the first frame the stage is black, and once
- * [LOADING_AFTER_MS] pass with none `Loading…` stands on the stream's plate,
- * centred on the stage — never in the caption's place, so the last clip's line
- * (`Reel.md:57`) stands beside it (seam 525). A stall mid-play says nothing new.
+ * G5 — THE ONE FUNCTION FOR A CLIP WAITING FOR ITS PICTURE (jakob, seam 513
+ * item 29.2: "before the first picture and during a stall"): before the first
+ * frame the stage is black, in a stall the frozen frame stands, and once
+ * [LOADING_AFTER_MS] of either wait pass `Loading…` stands on the stream's
+ * plate, centred on the stage — never in the caption's place, so the last
+ * clip's line (`Reel.md:57`) stands beside it (seam 525). The seek line stays
+ * in a stall.
  */
 @Composable
 private fun BoxScope.StageLoading(waiting: Boolean) {
@@ -424,7 +461,13 @@ private fun BoxScope.StreamRail(post: PostView, standing: Standing, doors: ReelD
 }
 
 @Composable
-private fun BoxScope.StreamCaption(post: PostView, veiled: Boolean, onReveal: () -> Unit, notice: StreamLine?) {
+private fun BoxScope.StreamCaption(
+    post: PostView,
+    veiled: Boolean,
+    onReveal: () -> Unit,
+    notice: StreamLine?,
+    onRetry: () -> Unit,
+) {
     val caption = REEL / "caption"
     ReelCaption(
         handle = post.author?.handle,
@@ -432,23 +475,7 @@ private fun BoxScope.StreamCaption(post: PostView, veiled: Boolean, onReveal: ()
         description = post.description.value,
         moreLabel = stringResource(R.string.content_more),
         node = caption,
-        notice = notice?.let { line ->
-            {
-                ReelPlate(
-                    text = stringResource(
-                        when (line) {
-                            StreamLine.End -> R.string.content_reel_last_clip
-                        },
-                    ),
-                    // Keyed by its value (`Reel.jsx:72-73`).
-                    node = (caption / "notice").keyed(
-                        when (line) {
-                            StreamLine.End -> "end"
-                        },
-                    ),
-                )
-            }
-        },
+        notice = notice?.let { line -> { StreamNoticePlate(line, caption / "notice", onRetry) } },
         modifier = Modifier
             .align(Alignment.BottomStart)
             .padding(start = CAPTION_START, end = CAPTION_END, bottom = CAPTION_BOTTOM),
@@ -458,6 +485,40 @@ private fun BoxScope.StreamCaption(post: PostView, veiled: Boolean, onReveal: ()
             SensitiveVeil(veiled = veiled, onReveal = onReveal, testTag = (caption / "show").tag, content = content)
         },
     )
+}
+
+/**
+ * The caption's head line on the stream's plate, keyed by its value
+ * (`Reel.jsx:181-193`): `end` and `fault` as drawn. The load that did not
+ * come carries its `Retry`, named `Retry loading more`, asking the origin's
+ * next page again (`Reel.md:61`, `:63`).
+ */
+@Composable
+private fun StreamNoticePlate(line: StreamLine, notice: DataNode, onRetry: () -> Unit) {
+    val key = when (line) {
+        StreamLine.End -> "end"
+        StreamLine.Fault -> "fault"
+    }
+    val text = stringResource(
+        when (line) {
+            StreamLine.End -> R.string.content_reel_last_clip
+            StreamLine.Fault -> R.string.content_reel_more_failed
+        },
+    )
+    val retry: (@Composable () -> Unit)? = if (line == StreamLine.Fault) {
+        {
+            InlineAction(
+                text = stringResource(R.string.content_reel_retry),
+                onClick = onRetry,
+                size = InlineSize.Small,
+                contentDescription = stringResource(R.string.content_reel_retry_more),
+                node = (notice / "retry").keyed(key),
+            )
+        }
+    } else {
+        null
+    }
+    ReelPlate(text = text, node = notice.keyed(key), action = retry)
 }
 
 /** The board's `state` value whose face the score door wears (`Reel.jsx:144-152`). */

@@ -121,6 +121,9 @@ function referenceKind(view: ReferenceTargetView): string {
 }
 
 function referenceMark(view: ReferenceTargetView): ReactNode {
+  // A removed post's or comment's cover and words left with it: the tile keeps
+  // its space and fills with nothing (RefsSheet.md:11).
+  if (view.removed) return <NodeTile>{null}</NodeTile>;
   switch (view.kind) {
     case "User":
       // The monogram is the DESIGNED placeholder rather than a gap waiting for a
@@ -260,6 +263,10 @@ export function RefsSheet({
             testId={`${testId}-reference-${claim.targetId}`}
             mark={referenceMark(view)}
             title={view.label}
+            // A removed target's mark stands in the name's place in the
+            // system's voice, and the row opens nothing (RefsSheet.md:11):
+            // `href` is null for it, so the row is a plain row.
+            quiet={view.removed}
             kind={referenceKind(view)}
             // `RefsSheet` 2: the referenced node's own surface. The two this
             // client can address are the profile and the post; a citation whose
