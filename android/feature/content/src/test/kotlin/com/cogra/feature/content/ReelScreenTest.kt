@@ -372,7 +372,7 @@ class ReelScreenTest {
         }
     }
 
-    /** Ruling 29.2 — a playing clip that stalls: its frozen frame, then `Loading…` once 200 ms pass, the seek line kept. */
+    /** Ruling 29.2 — a playing clip that stalls: its frozen frame, then `Loading…` after 200 ms, seek line kept. */
     @Test
     fun aStalledClipSaysLoadingAfterTwoHundredMilliseconds() {
         render(start = "a")
@@ -497,7 +497,7 @@ class ReelScreenTest {
         compose.waitForIdle()
     }
 
-    /** The player reports buffering while meant to play, or the data back, as Media3's listener would ([VideoStage.buffering]). */
+    /** The player reports a stall or the data back, as Media3's listener would ([VideoStage.buffering]). */
     private fun stall(id: String, buffering: Boolean) {
         compose.runOnIdle { VideoStage.buffering(clipUrl(id), buffering) }
         compose.waitForIdle()
