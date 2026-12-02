@@ -150,6 +150,22 @@ WHEN the signing is refused for one staged act GIVEN the act's target landed -> 
 
 WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
+ALWAYS one edit of a comment is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
+
+WHEN the edit opens GIVEN the last edit of this comment has not landed -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+
+WHEN the edit opens GIVEN the comment itself has not landed since it was signed, a proposal of round 77 for jakob -> the edit holds as when its last edit has not landed, commentEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
+
+ALWAYS commentEdit.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the comment or its last edit has not landed -> the edit holds as it opens while the last edit settles, commentEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
+
+ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the comment or its last edit not landed, the same code refusing an edit of a comment removed while the edit stood open
+
+WHEN the last edit lands GIVEN the edit stands open -> commentEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
+
+WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
+
 WHEN the stage opens -> focus lands on the stage's heading AND NEVER the keyboard rises before a field is tapped
 
 WHEN the keyboard is up -> the stage's pinned foot stays at the bottom, under the keyboard, AND the words field takes the room and is brought into view AND the reader closes the keyboard to reach the commit AND NEVER the foot rides above the keyboard

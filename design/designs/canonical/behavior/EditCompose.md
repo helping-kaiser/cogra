@@ -142,6 +142,22 @@ WHEN the signing is refused for one staged act GIVEN the act's target landed -> 
 
 WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
+ALWAYS one edit of a post is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
+
+WHEN the edit opens GIVEN the last edit of this post has not landed -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+
+WHEN the edit opens GIVEN the post itself has not landed since it was signed, a proposal of round 77 for jakob -> the edit holds as when its last edit has not landed, postEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
+
+ALWAYS postEdit.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as it opens while the last edit settles, postEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
+
+ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the post or its last edit not landed, the same code refusing an edit of a post removed while the edit stood open
+
+WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
+
+WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
+
 WHEN press the header back arrow or the header X GIVEN the batch holds an act and Sign the edit was not pressed -> the dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
 WHEN press the header back arrow GIVEN the batch is empty and Sign the edit was not pressed -> the edit is left toward where it began AND NEVER a dialog asks

@@ -4206,7 +4206,10 @@ master itself recorded as unruled:
   while the last profile or picture change has not landed: one change in
   flight at a time, said in the zero's place and its quiet voice, never
   the bug notice (`ProfileEdit`'s `settling`; *blessed (jakob 2026-11-30,
-  21)*).
+  21)*). The same line, in the footer's place over `Sign the edit` inert,
+  on the edit of a post or a comment whose last edit has not landed
+  (`EditCompose`'s and `CommentEdit`'s `last` chip, round 77); on one whose
+  post or comment has itself never landed it is a proposal.
 
 ## Invites
 
