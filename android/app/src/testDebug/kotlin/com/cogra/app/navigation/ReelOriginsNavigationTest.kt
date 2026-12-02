@@ -269,6 +269,24 @@ class ReelOriginsNavigationTest {
         compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title s2") }
     }
 
+    /** R13 (`Reel.md:61`) — a page of the origin that holds no stream clip asks for the one after it. */
+    @Test
+    fun aPageWithNoClipAsksForTheNext() {
+        val wide = clip("w2").let { post ->
+            post.copy(attachments = post.attachments.map { it.copy(aspectRatio = 16f / 9f) })
+        }
+        saved.pages[SavedRead(null, null)] = Outcome.Success(SavedPage(listOf(kept(clip("s1"))), "c1", true))
+        saved.pages[SavedRead(null, "c1")] = Outcome.Success(SavedPage(listOf(kept(wide)), "c2", true))
+        saved.pages[SavedRead(null, "c2")] = Outcome.Success(SavedPage(listOf(kept(clip("s3"))), null, false))
+        openSaved()
+        tapMediaOf("saved.card", "s1")
+        waitForStream(StreamOrigin.Saved)
+
+        compose.waitUntil(timeoutMillis = 30_000) { SavedRead(null, "c2") in saved.reads }
+        compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
+        compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title s3") }
+    }
+
     private fun member(feed: List<PostView> = listOf(testPost("f1"))) {
         runBlocking { tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1")) }
         identity.seed = ActorKey.generate().seed()
