@@ -131,26 +131,7 @@ internal fun StagedReferenceRow(
             horizontalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
             StagedMark(row.target, node?.div("mark"))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.bodyMedium.let {
-                        if (removedName != null) it.copy(fontWeight = FontWeight.Normal) else it
-                    },
-                    color = quietIf(removedName != null),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.dataNode(node?.div("name")),
-                )
-                kind?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.dataNode(node?.div("kind")),
-                    )
-                }
-            }
+            StagedNameOverKind(name, kind, quiet = removedName != null, node, Modifier.weight(1f))
             StagedPair(point, node?.div("pair"))
         }
         RemoveCross(
@@ -160,6 +141,32 @@ internal fun StagedReferenceRow(
             onRemove = onRemove,
             tag = node?.div("remove")?.tag ?: testTag?.let { "${it}_remove" },
         )
+    }
+}
+
+/**
+ * The staged citation's name over its kind; [quiet] where the name is a
+ * removed target's mark, in the system's voice at the body's weight.
+ */
+@Composable
+private fun StagedNameOverKind(name: String, kind: String?, quiet: Boolean, node: DataNode?, modifier: Modifier) {
+    Column(modifier) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium.let { if (quiet) it.copy(fontWeight = FontWeight.Normal) else it },
+            color = quietIf(quiet),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.dataNode(node?.div("name")),
+        )
+        kind?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.dataNode(node?.div("kind")),
+            )
+        }
     }
 }
 
