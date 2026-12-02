@@ -198,7 +198,7 @@ class ReelOriginsNavigationTest {
         topics.content["rust"] = listOf(testTaggedContent("t1").copy(node = TaggedNode.Post(tagged)))
         render()
         waitForTag("feed.card.tagsLine.tag:rust")
-        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performClick()
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("tagPage.card:t1")
 
         tapMediaOf("tagPage.card", "t1")
@@ -348,7 +348,7 @@ class ReelOriginsNavigationTest {
         topics.content["rust"] = listOf(first, second).map { testTaggedContent(it.id).copy(node = TaggedNode.Post(it)) }
         render()
         waitForTag("feed.card.tagsLine.tag:rust")
-        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performClick()
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performSemanticsAction(SemanticsActions.OnClick)
         tapMediaOf("tagPage.card", "t1")
         waitForStream(StreamOrigin.Tag("rust"))
         compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
