@@ -3920,7 +3920,10 @@ input PrepareStanceInput {
  current bundle needs, each its own priced act, so the batch length
  is the gesture's cost (conventions). A bundle an empty sign left at
  (0, 0) walks back in one (0, 0) record. Refused when nothing
- stands to walk back — no record, or already severed."
+ stands to walk back — no record, or already severed. Every
+ counter-record declares the in-flight records it nets as
+ dependencies, so the walk-back of an opinion that never lands
+ never lands either."
 input PrepareSeveranceInput {
   target: UUID!
   actAs: UUID
@@ -4424,7 +4427,9 @@ input PrepareCommentEditInput {
  further Tag. Tags are never edit fields; changing a post's topics
  is its own priced act (post.md §3). Tagging is not restricted to
  the content's author — the read side separates the author's own
- declarations from third-party claims."
+ declarations from third-party claims. A tag declares the author's
+ in-flight tags of the same content and topic as dependencies, so
+ an earlier one never lands after it."
 input PrepareTagInput {
   "The content being tagged."
   target: UUID!
@@ -4479,7 +4484,8 @@ input PrepareReferenceInput {
  count differs re-states it before signing. A bundle that netted to
  `(0, 0)` meanwhile refuses at `target`. Every counter-record
  declares the in-flight records it nets as dependencies, so the
- walk-back of a citation that never lands never lands either.
+ walk-back of a citation that never lands never lands either, and
+ is collected with it.
 
  A citation whose target this instance cannot type is not
  addressable here: the mutation names its target by L2 id, and a

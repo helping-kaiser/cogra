@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -42,10 +43,37 @@ import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
  * black at 60 %, the one surface a word can be read on over any frame. It is a
  * line, not a snackbar: it stands until it is answered and never fades on a
  * timer (`Reel.md:93`). The words keep their own ink; the plate only gives
- * them ground.
+ * them ground. [action] is the line's own answer standing after its words on
+ * the same plate, 8 apart (`gap: var(--space-2)`, `:72`) — the load that did
+ * not come and its `Retry` (`Reel.jsx:186-193`).
  */
 @Composable
-fun ReelPlate(text: String, modifier: Modifier = Modifier, node: DataNode? = null) {
+fun ReelPlate(
+    text: String,
+    modifier: Modifier = Modifier,
+    node: DataNode? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
+    if (action != null) {
+        Row(
+            modifier = modifier
+                .dataNode(node)
+                .clip(CircleShape)
+                .background(StreamOverlay.Plate)
+                .padding(horizontal = PLATE_X, vertical = PLATE_Y),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PLATE_GAP),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            action()
+        }
+        return
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -214,6 +242,9 @@ private val RAIL_GAP = 16.dp
 
 /** `size={44}` (`ReelRail.jsx:192`). */
 private val RAIL_AVATAR = 44.dp
+
+/** `gap: "var(--space-2)"` between a plate's words and its answer (`ReelRail.jsx:72`). */
+private val PLATE_GAP = 8.dp
 
 /** `RAIL_SHADOW`, `drop-shadow(0 1px 6px rgba(0,0,0,0.75))` (`ReelRail.jsx:53`). */
 internal val RAIL_SHADOW = DropShadow(

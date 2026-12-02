@@ -79,6 +79,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { Button } from "@/lib/ui/button";
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 
 import { useAutoplaySuppressed } from "./autoplay-suppression";
@@ -87,6 +88,7 @@ import * as clipMemory from "./clip-memory";
 import { HandoverStill, pictureOf } from "./handover-still";
 import { setMuted, useMuted } from "./mute";
 import { startPlayback } from "./playback";
+import { ReelPlate } from "./reel-plate";
 import { OnStage, useStage } from "./stage-host";
 import { formatDuration } from "./video";
 import { Timeline, VideoTransport } from "./video-transport";
@@ -156,6 +158,9 @@ function Player({
   soundNode,
   playNode,
   seekNode,
+  loadingNode,
+  retryNode,
+  cover: coverSrc = null,
   mediaId,
   carry = false,
   handedOver = false,
@@ -190,6 +195,16 @@ function Player({
   playNode?: DataNode;
   /** The stream's seek line (`surface="stream"`), likewise. */
   seekNode?: DataNode;
+  /** The stream's `Loading…` on its plate (`reel.stage.loading`), likewise. */
+  loadingNode?: DataNode;
+  /** The stream's outlined `Retry` for a clip that cannot load (`reel.stage.retry`), likewise. */
+  retryNode?: DataNode;
+  /**
+   * The clip's cover, for the stream's ONE face that may show it: a clip that
+   * cannot load (Reel.md:71). Never the element's poster there — "the stream
+   * never shows a clip's cover" while the clip can still load.
+   */
+  cover?: string | null;
   /** The video's face. Null when there is none, or when it was redacted. */
   poster?: string | null;
   altText?: string | null;
@@ -215,11 +230,13 @@ function Player({
    *
    * `cover` is the media law and the default: a clip keeps its native ratio
    * clamped to tall and "letterboxing exists nowhere" (the reel round). THE
-   * FULLSCREEN VIEWER IS THE ONE EXCEPTION, and it is the rule's other half —
-   * "the frame is never cut here… this is the surface the feed card's 4:5 clamp
-   * exists against" (`MediaViewer.jsx:15-17`). `ViewerLandscape.jsx:5-9` states
-   * the contrast outright: a 16:9 clip fills the height and leaves ground at
-   * the sides, because "a card is a layout, and this is the frame itself".
+   * FULLSCREEN VIEWER AND THE STREAM ARE THE EXCEPTIONS, and they are the
+   * rule's other half — "the frame is never cut here… this is the surface the
+   * feed card's 4:5 clamp exists against" (`MediaViewer.jsx:15-17`); on the
+   * stream "we never show less of the video" (jakob 2026-11-30, 29.1;
+   * `streamFit`). `ViewerLandscape.jsx:5-9` states the contrast outright: a
+   * 16:9 clip fills the height and leaves ground at the sides, because "a
+   * card is a layout, and this is the frame itself".
    */
   fit?: "cover" | "contain";
   /**
@@ -323,6 +340,16 @@ function Player({
   const carriedIn = useRef(false);
   // What the element says, heard by whichever render is current.
   const hear = useRef<((event: Event) => void) | null>(null);
+  // THE STREAM'S WAITS (jakob 2026-11-30, question 29.2): since when the clip
+  // has waited for a picture — before its first, or stalled mid-play — and
+  // whether the player itself said it cannot load. Each is set by the
+  // element's own events only, so "cannot load" is the player's signal and
+  // never a time of the stream's own.
+  const [waitSince, setWaitSince] = useState<number | null>(null);
+  const [overdueSince, setOverdueSince] = useState<number | null>(null);
+  const [pictured, setPictured] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [cover, setCover] = useState<"loading" | "loaded" | "gone">("loading");
 
   // THE CLIP'S ELEMENT, taken into the slot as the slot attaches and released
   // as it detaches. A ref callback rather than an effect because of WHEN it
@@ -342,6 +369,11 @@ function Player({
       carriedIn.current = carried;
       const forward = (event: Event) => hear.current?.(event);
       for (const type of HEARD) video.addEventListener(type, forward);
+      // A carried element may already hold its picture; one that does not
+      // starts its wait now.
+      const hasPicture = video.readyState >= HAVE_CURRENT_DATA;
+      setPictured(hasPicture);
+      setWaitSince(hasPicture ? null : performance.now());
       if (carried) {
         // The controls read what the element is doing, and a carried element
         // is already doing it: it fires no `play` for a start that happened
@@ -446,6 +478,25 @@ function Player({
           return;
         case "timeupdate":
           setElapsedSec(video.currentTime);
+          return;
+        // THE WAITS' SIGNALS (html.spec.whatwg.org, "Event summary"):
+        // `loadeddata` is the first frame at the current position, `waiting`
+        // a stall for want of data, `playing` / `canplay` the data back, and
+        // `error` the player's own word that the clip cannot load.
+        case "loadeddata":
+        case "playing":
+        case "canplay":
+          if (video.readyState >= HAVE_CURRENT_DATA) {
+            setPictured(true);
+            setWaitSince(null);
+          }
+          return;
+        case "waiting":
+          setWaitSince((since) => since ?? performance.now());
+          return;
+        case "error":
+          setFailed(true);
+          setWaitSince(null);
           return;
         case "durationchange":
           // A stream whose length the browser does not know answers `Infinity`
@@ -620,6 +671,16 @@ function Player({
     if (autoplay) stage?.setVeiled(stageToken, veiled);
   }, [autoplay, stage, stageToken, veiled]);
 
+  // A WAIT 200ms OLD IS SAID (the stream only): the timer marks the wait it
+  // was set for, so a wait that ended — or a new one — never inherits it.
+  useEffect(() => {
+    if (!stream || waitSince === null) return;
+    const left = Math.max(0, waitSince + LOADING_AFTER_MS - performance.now());
+    const timer = window.setTimeout(() => setOverdueSince(waitSince), left);
+    return () => window.clearTimeout(timer);
+  }, [stream, waitSince]);
+  const loading = stream && !failed && waitSince !== null && overdueSince === waitSince;
+
   /**
    * The reader starts the clip — its play disc, or the transport's play. On
    * the stage it becomes the incumbent (FeedCover.md:27); a player kept off
@@ -635,6 +696,17 @@ function Player({
     }
     claim(stageToken, video);
     startPlayback(video);
+  };
+
+  /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:75). */
+  const reload = () => {
+    const video = ref.current;
+    if (!video) return;
+    setFailed(false);
+    setCover("loading");
+    setWaitSince(performance.now());
+    video.load();
+    startByHand();
   };
 
   // The chrome only hides over a clip that is RUNNING. Hiding it over a paused
@@ -812,12 +884,14 @@ function Player({
         </button>
       )}
       {/* THE STREAM'S SEEK LINE (`SeekLine` = `Timeline thin hitAbove`,
-          Reel.jsx:143-145): full width, 4px above the bottom bar, its 48px
+          Reel.jsx:143-145): full width, 3px above the bottom bar, its 48px
           target rising from the track (Reel.md:13-15). The times are spoken,
           never printed. Veiled, it goes with the sound control: "the stream
           carries no sound control and no seek line GIVEN the clip is veiled"
-          (ReelSensitive.md:9). */}
-      {stream && !veiled && (
+          (ReelSensitive.md:9). Nor while there is no clip yet to seek — the
+          `loading`, `unloaded` and `unloaded-bare` faces carry none (round
+          73's `Reel` board); a stall keeps it over the frozen frame. */}
+      {stream && !veiled && !failed && !(loading && !pictured) && (
         <div
           {...testAttributes(seekNode, `${testId}-seek`)}
           style={{ position: "absolute", left: 0, right: 0, bottom: STREAM_SEEK_BOTTOM, zIndex: 3, display: "flex" }}
@@ -831,6 +905,58 @@ function Player({
             onSeek={(fraction) => seekTo(fraction * (totalSec ?? 0))}
             testId={`${testId}-timeline`}
           />
+        </div>
+      )}
+      {/* THE WAIT, SAID (jakob 2026-11-30, question 29.2): black before the
+          first picture, and once the wait is 200ms old `Loading…` on the
+          stream's plate, centred on the stage — over the frozen frame during
+          a stall; no spinner, no progress. It stands beside any line at the
+          caption's head, never in its place (seam 525 point 2). */}
+      {loading && !veiled && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center" style={{ zIndex: 2 }}>
+          {/* The plate holds `align-self: flex-start` for the caption's
+              head; wrapped, the grid centres the wrapper instead. */}
+          <span>
+            <ReelPlate node={loadingNode} testId={`${testId}-loading`}>
+              <span className="text-on-surface-variant">{LOADING}</span>
+            </ReelPlate>
+          </span>
+        </div>
+      )}
+      {/* A CLIP THAT CANNOT LOAD (Reel.md:71-75; round 73 for the bare
+          face): its cover, whole at its own 4:5 and centred on the black,
+          once that cover has loaded; and the outlined `Retry` alone, centred,
+          with no sentence — on the cover, or on the black where no cover
+          could be shown. */}
+      {stream && failed && (
+        <div className="absolute inset-0 grid place-items-center" style={{ zIndex: 2 }}>
+          {coverSrc !== null && cover !== "gone" && (
+            <div
+              className="col-start-1 row-start-1 w-full"
+              style={{ aspectRatio: "4 / 5", visibility: cover === "loaded" ? "visible" : "hidden" }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- served media is display-ready; the optimizer is off for the whole app (next.config.ts) */}
+              <img
+                src={coverSrc}
+                alt=""
+                data-testid={`${testId}-cover`}
+                className="block size-full object-cover"
+                onLoad={() => setCover("loaded")}
+                onError={() => setCover("gone")}
+              />
+            </div>
+          )}
+          <span className="col-start-1 row-start-1">
+            <Button
+              variant="outline"
+              size="sm"
+              testId={`${testId}-retry`}
+              node={retryNode === undefined ? undefined : { ...retryNode, key: cover === "loaded" && coverSrc !== null ? "unloaded" : "unloaded-bare" }}
+              onClick={reload}
+            >
+              Retry
+            </Button>
+          </span>
         </div>
       )}
     </span>
@@ -865,7 +991,21 @@ const HEARD = [
   "timeupdate",
   "durationchange",
   "click",
+  "loadeddata",
+  "playing",
+  "canplay",
+  "waiting",
+  "error",
 ] as const;
+
+/** `HTMLMediaElement.HAVE_CURRENT_DATA`: the element holds the frame at its position. */
+const HAVE_CURRENT_DATA = 2;
+
+/** How long a wait stands black before `Loading…` says so (jakob 2026-11-30, 29.2). */
+const LOADING_AFTER_MS = 200;
+
+/** The house ladder's line for a wait (copy-voice; round 73's `reel.stage.loading`). */
+export const LOADING = "Loading…";
 
 /**
  * A new element for a clip, built the way React built the `<video>` this
@@ -936,12 +1076,12 @@ const STREAM_DISC_STYLE: CSSProperties = {
 };
 
 /**
- * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13;
- * `bottom: BAND_HEIGHT + 4`, Reel.jsx:143): the stream's frame reaches the
- * screen's foot under the bar, so the lift is the bar's own height and the
- * phone's bottom inset, never the screen's edge where the gesture zone is.
+ * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13):
+ * the stream's stage ends at the bar's top edge (jakob 2026-11-30, question
+ * 29.3), so the line stands 3px above the stage's foot (round 73's
+ * `REEL_SEEK_FOOT`), never on the screen's edge where the gesture zone is.
  */
-const STREAM_SEEK_BOTTOM = "calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 4px)";
+const STREAM_SEEK_BOTTOM = "3px";
 
 /**
  * A disc's press is the disc's alone, as the master's `MediaDisc` keeps it

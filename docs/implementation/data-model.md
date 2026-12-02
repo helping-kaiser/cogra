@@ -791,6 +791,11 @@ Lifecycle rules, driven off the ingestion pass:
   moves into carriage with the content nonce and salt. Every other
   row is deleted. A kept row is no longer listed to its author or
   signable.
+- **A write behind a dead dependency expires with it.** When a
+  write declares a dependency that expired before any approval of
+  it was sent, it expires in the same pass, whatever its own
+  window: the relay approves no expired write, so the dependency
+  can never be ordered, and neither can anything ordered behind it.
 - **A redaction reaps every copy.** A landed row keeps the bytes
   its carriage was promoted from, so a redaction reaps it too
   ("Redacting an act"). A reaped row is no longer listed to its
