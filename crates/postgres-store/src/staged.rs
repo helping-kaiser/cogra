@@ -1504,7 +1504,9 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
 /// (layer1-interface.md §8.2). A walk-back netting such a dependency would
 /// otherwise stay pending beside it, and the author's own read would net
 /// the walk-back alone — the negation of what it cancelled. The pass
-/// repeats until no write moves, so a chain of dependents goes together.
+/// repeats until no write moves, and a write it expired is a dead
+/// dependency in turn, approved or not, so a chain of dependents goes
+/// together.
 pub async fn expire_due(
     pool: &PgPool,
     current_epoch: i64,
@@ -1523,28 +1525,34 @@ pub async fn expire_due(
     )
     .fetch_all(&mut *tx)
     .await?;
+    let mut dead: Vec<String> = Vec::new();
     loop {
-        let dependents = sqlx::query_as!(
-            StagedRows,
+        let dependents = sqlx::query!(
             "UPDATE staged_writes w
              SET state = 'expired', expired_epoch = $1, updated_at = NOW()
              WHERE w.state NOT IN ('landed', 'expired', 'carried')
-               AND EXISTS (
-                   SELECT 1 FROM staged_writes d
-                   WHERE d.act_id = ANY (w.deps)
-                     AND d.state = 'expired'
-                     AND d.approved_at IS NULL
-                     AND d.approval_sends_open = 0
-               )
-             RETURNING node_id, pre_signed_at",
+               AND (w.deps && $2::text[]
+                    OR EXISTS (
+                        SELECT 1 FROM staged_writes d
+                        WHERE d.act_id = ANY (w.deps)
+                          AND d.state = 'expired'
+                          AND d.approved_at IS NULL
+                          AND d.approval_sends_open = 0
+                    ))
+             RETURNING act_id, node_id, pre_signed_at",
             current_epoch,
+            &dead,
         )
         .fetch_all(&mut *tx)
         .await?;
         if dependents.is_empty() {
             break;
         }
-        expired.extend(dependents);
+        dead = dependents.iter().map(|w| w.act_id.clone()).collect();
+        expired.extend(dependents.into_iter().map(|w| StagedRows {
+            node_id: w.node_id,
+            pre_signed_at: w.pre_signed_at,
+        }));
     }
     let count = expired.len() as u64;
     discard_pending_content(&mut tx, expired.into_iter()).await?;
