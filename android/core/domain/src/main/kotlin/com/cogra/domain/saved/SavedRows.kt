@@ -8,8 +8,10 @@
 
 package com.cogra.domain.saved
 
+import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
+import com.cogra.domain.RemovalAgent
 
 /** The words a removed post's or comment's row carries, in the system's voice. */
 const val REMOVED_BY_AUTHOR = "Removed by its author"
@@ -39,6 +41,18 @@ fun postTitle(title: ModeratedField, content: ModeratedField, mimeTypes: List<St
     return mediaStandIn(mimeTypes, handle)
 }
 
+/**
+ * A head row's removal line: the node's own mark first — a passed proposal's
+ * removal reads the platform's line, AUTHOR and ACCOUNT the author's (copy-voice,
+ * *Two removal marks, never interchangeable*; seam 546) — then, for a removal
+ * read before the mark was served, the moderation verdict.
+ */
+private fun removalLine(by: RemovalAgent?, moderation: ModerationState): String = when {
+    by == RemovalAgent.MODERATION -> REMOVED_BY_THE_PLATFORM
+    by == null && moderation == ModerationState.ILLEGAL -> REMOVED_BY_THE_PLATFORM
+    else -> REMOVED_BY_AUTHOR
+}
+
 /** What a comment card's head row draws: the answered thing's mark, title and sub-line. */
 data class HeadRow(
     val comment: Boolean,
@@ -60,23 +74,35 @@ data class HeadRow(
 fun headRowOf(target: CommentTarget): HeadRow = when (target) {
     is CommentTarget.Comment -> {
         val handle = target.authorHandle
-        HeadRow(
-            comment = true,
-            title = handle?.let { "@$it" }.orEmpty(),
-            sub = firstLine(target.content.text()).first,
-            coverUrl = null,
-            removed = false,
-            label = handle?.let { "@$it's comment" } ?: "a comment",
-        )
+        if (target.removed || target.content.status == FieldStatus.REDACTED) {
+            // A removed comment keeps its row: its author over the removal
+            // line where its words were, the tile empty (FeedCommentShapes.md:23).
+            HeadRow(
+                comment = true,
+                title = handle?.let { "@$it" }.orEmpty(),
+                sub = removalLine(target.removedBy, ModerationState.NORMAL),
+                coverUrl = null,
+                removed = true,
+                label = handle?.let { "@$it's removed comment" } ?: "a removed comment",
+            )
+        } else {
+            HeadRow(
+                comment = true,
+                title = handle?.let { "@$it" }.orEmpty(),
+                sub = firstLine(target.content.text()).first,
+                coverUrl = null,
+                removed = false,
+                label = handle?.let { "@$it's comment" } ?: "a comment",
+            )
+        }
     }
 
     is CommentTarget.Post -> {
         val by = target.authorHandle?.let { "@$it" }.orEmpty()
         if (target.removed) {
-            val byPlatform = target.moderation == ModerationState.ILLEGAL
             HeadRow(
                 comment = false,
-                title = if (byPlatform) REMOVED_BY_THE_PLATFORM else REMOVED_BY_AUTHOR,
+                title = removalLine(target.removedBy, target.moderation),
                 sub = by,
                 coverUrl = null,
                 removed = true,
