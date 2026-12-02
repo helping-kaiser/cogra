@@ -13561,6 +13561,42 @@ say a step happened and not that the item is done.
   as awaiting jakob, ruled (a) on 2026-10-16 and law in `EditCompose.md`;
   backlog 184's second paragraph is backlog 176's question.
 - **Registry** unchanged; no board, rule or copy touched.
+
+### Round 77, one edit in flight on the post's and the comment's edit — 2026-12-02
+
+jakob's ruling 21 (2026-11-30: "one edit or profile change in flight, the line
+`Your last change is still settling.` with `Save` dimmed"), drawn until now
+for the profile alone.
+
+- **The held edit.** An edit of a post or a comment opened while its last
+  edit has not landed holds as `ProfileEdit`'s `settling` does: `Sign the
+  edit` visible and inert, the ruled line in the place the footer's `Nothing
+  to sign yet` takes (`EditComposeUnchanged`), quiet, announced as a status,
+  never the bug notice. The edit opens with nothing staged, so no
+  `Withdrawn:` line stands. The line goes and the commit answers when the
+  last edit lands; one that never lands brings `Your edit didn't land`.
+  `EditCompose`'s and `CommentEdit`'s `last` chip draws it (`settling`), once
+  per scale, as the cover's ring is drawn once; `EditWords`,
+  `EditComposeVideo` and `CommentEditVideo` carry the law.
+- **The server's answer.** `BAD_INPUT` at `id` on an edit's prepare (one edit
+  per post or comment and author in flight, `api-spec.md`) answers the same
+  hold when it arrives at the commit, everything chosen kept, no `Retry`;
+  never the general refusal, never the bug notice. The same code also refuses
+  an edit of content removed meanwhile, so the hold answers it only when the
+  edit's own read finds the content or its last edit unlanded (335).
+- **Proposed:** a post or comment that has itself never landed since it was
+  signed takes the same hold and line; the server refuses its edit the same
+  way. Alternatives for jakob: words of its own, or no `Edit` row until it
+  lands.
+- **`SIGNATURE_INVALID`** leaves `ChangeHandleConfirm`'s and `KeyDecline`'s
+  answers: `changeHandle` and `attachActorKey` sign nothing. Only named there;
+  nothing drawn hung on it.
+- **Stopped:** the own profile from the stream (323) and the applicant on the
+  stream (328); each rule leaves one drawing choice open, written in its item.
+- **Filed**: 335, the hold when the last change never lands (336), and the
+  profile's own two rules on a change staged during the hold (337).
+- **Registry**: four paths added (`postEdit.settling`, `.line`;
+  `commentEdit.settling`, `.line`), none gone.
 ---
 
 ## 14. The canvases
