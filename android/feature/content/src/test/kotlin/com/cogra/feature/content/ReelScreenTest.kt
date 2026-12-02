@@ -372,6 +372,47 @@ class ReelScreenTest {
         }
     }
 
+    /** Ruling 29.2 — a playing clip that stalls: its frozen frame, then `Loading…` once 200 ms pass, the seek line kept. */
+    @Test
+    fun aStalledClipSaysLoadingAfterTwoHundredMilliseconds() {
+        render(start = "a")
+        firstFrame("a")
+        loading().assertDoesNotExist()
+
+        stall("a", true)
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
+        loading().assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS)
+
+        loading().assertTextEquals("Loading…")
+        compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertExists()
+    }
+
+    /** Ruling 29.2 — the data back, the stall's line goes. */
+    @Test
+    fun theStallsLineGoesWhenTheDataComesBack() {
+        render(start = "a")
+        firstFrame("a")
+        stall("a", true)
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
+        loading().assertTextEquals("Loading…")
+
+        stall("a", false)
+
+        loading().assertDoesNotExist()
+    }
+
+    /** A wait before the first frame is the first picture's, never a stall: the stage stays black until the frame. */
+    @Test
+    fun bufferingBeforeTheFirstFrameIsNoStall() {
+        render(start = "a")
+        stall("a", true)
+        firstFrame("a")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
+
+        loading().assertDoesNotExist()
+    }
+
     /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
     @Test
     fun everyShapeStandsWhole() {
@@ -453,6 +494,12 @@ class ReelScreenTest {
     /** The player reports the clip's first frame, as a decoder would ([VideoStage.rendered]). */
     private fun firstFrame(id: String) {
         compose.runOnIdle { VideoStage.rendered(clipUrl(id)) }
+        compose.waitForIdle()
+    }
+
+    /** The player reports buffering while meant to play, or the data back, as Media3's listener would ([VideoStage.buffering]). */
+    private fun stall(id: String, buffering: Boolean) {
+        compose.runOnIdle { VideoStage.buffering(clipUrl(id), buffering) }
         compose.waitForIdle()
     }
 
