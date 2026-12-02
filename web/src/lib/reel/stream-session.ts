@@ -1,10 +1,11 @@
 // THE STREAM'S HELD STATE — the list it was opened from, narrowed, and where
 // the reader stands in it (Reel.md:3, :31-47; the reel packet's BD-R2 hold).
 //
-// WHAT IT HOLDS. "ALWAYS the stream carries only clips taller than they are
-// wide, from the list it was opened from narrowed to them in that list's order
-// — the feed it narrowed, Saved's cards, History's rows, the profile's posts
-// or a tag page's list — and by no ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
+// WHAT IT HOLDS. "ALWAYS the stream carries every clip at least as tall as it
+// is wide, portrait or square, of the list it was opened from and only those,
+// that list narrowed to them in its order — the feed it narrowed, Saved's
+// cards, History's rows, the profile's posts or a tag page's list … and by no
+// ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
 // rows narrowed by the one predicate (`stream-clip.ts`), the clip on screen,
 // and the origin's own way to its next page. Nothing here ranks, sorts or
 // compares: rows enter in the origin's order and stay in it.
@@ -291,8 +292,8 @@ onAccountChange(() => {
 });
 
 /**
- * A portrait clip's tap opens the stream on it (Reel.md:3; graph.json «post
- * media», «a portrait clip — the stream opens»): the surface hands its list
+ * A portrait or square clip's tap opens the stream on it (Reel.md:3; graph.json
+ * «post media», «a portrait or square clip — the stream opens»): the surface hands its list
  * as it stands — its rows, the tapped clip, and its own way to the next page.
  */
 export function openStream({
