@@ -813,7 +813,7 @@ acts sheet, the wizard's ways-out header with the forward action at
 the bottom, and the veil as one state rather than a reader-tuned
 scale.
 
-### 24 · Wizard ergonomics catch-up in the apps · *implementation*
+### 24 · Wizard ergonomics catch-up in the apps · *implementation* · **closed 2026-12-02**
 
 Jakob's hand test (2026-09-01) found two wizard faults, ruled and
 fixed on the canonical boards the same day: the crop viewport was
@@ -854,6 +854,9 @@ and applicant gaps renamed to carry their rulings. New overdue
 surfaces the round exposed as gaps: the settings screen, the invites
 screen, the profile menus. Next: round 2, the pattern boards
 (guest-gate, network-error, key-absent).
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+both apps keep the forward action at the bottom and the ways out in the header, and crop full-bleed.
 
 ### 28 · Author the full user-flow set · *design* · **round closed**
 
@@ -1011,7 +1014,7 @@ components among them. Decide once what those become (a `design/readme.md`
 section reference, or nothing) and sweep them in one pass; a dangling
 citation is worse than the duplicate doc it replaces.
 
-### 30 · The app pads lag the boards' pick readout · *implementation*
+### 30 · The app pads lag the boards' pick readout · *implementation* · **closed 2026-12-02**
 
 Both apps still draw the anchor's WORDS beside its face on the open
 pad — Android stacks face, words and pair centred
@@ -1028,6 +1031,9 @@ line, with the standing above it and the landing below — each of the
 three labelled above its own value so the eye can compare them without
 reading. Neither app draws the label. Catch both up, and keep the
 spoken line naming the anchor and both axes.
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+both apps draw `Your pick` over the face and the pair, the anchor's words kept on the spoken line.
 
 ### 31 · Comment video and the media error states · *design + system* · **built**
 
@@ -3227,7 +3233,7 @@ other is being checked; a single fold would serve one of them badly.
 Recorded in `TopicsLine.prompt.md`, `ActsCard.prompt.md` and the seal's
 tags-row docblock (`_shared.jsx`).
 
-### 97 · Both apps lag the draft offer's new shape · *implementation* · **open**
+### 97 · Both apps lag the draft offer's new shape · *implementation* · **closed 2026-12-02**
 
 Filed by the re-review 2026-09-15, when jakob ruled the compose entry's
 existing-draft state: "yes web everywhere... maybe we should make the
@@ -3257,6 +3263,10 @@ dialog anatomy already shared with `DiscardConfirm`. Web's own
 
 Nothing here is a design question; the boards are the contract and this
 is conformance work.
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+Android's pick stage goes out of reach under the shield, and both apps ring the draft card and raise
+`ComposeDraftDiscard` from the shield.
 
 ### 85 · The signed reply's landing state is promised and undrawn · *design* · **drawn 2026-09-17** · **closed 2026-09-22**
 
