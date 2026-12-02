@@ -54,6 +54,8 @@ WHEN tap a staged citation's row -> the citation's pair opens in a sheet over th
 
 ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood
 
+ALWAYS the standing citation's row reads Removed under the platform's rules where the name stood in place of Removed by its author, the row otherwise as a removed target's stands, GIVEN a passed proposal removed its target
+
 ALWAYS a standing citation whose target was removed keeps its pair, its sheet and its ×, and adds nothing to the batch by standing
 
 ALWAYS the line Uploading N of M — signing waits for the picture. stands above the acts footer GIVEN pictures the edit took or re-framed are uploading and M is 1

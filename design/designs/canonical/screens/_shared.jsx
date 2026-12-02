@@ -2996,7 +2996,11 @@ const EDIT_WITHDRAWN_CITATION = `${REPLY_CITATION} — @juno`;
    draw the chips; a copy is never marked on a board that draws one state. */
 const chipCopy = (chip, value) => ({ "data-node-chip": chip, "data-node-key": value });
 
-function EditCitationRow({ holes, removedProps, ...props }) {
+/* `moderated` (round 80) adds the `target` chip's third copy on the two edit
+   boards whose chip draws it: the target removed by a passed proposal, the
+   platform's mark's line in the name's place (copy-voice, *Two removal
+   marks, never interchangeable*), the row otherwise the removed face. */
+function EditCitationRow({ holes, moderated = false, removedProps, ...props }) {
   const row = { ...props, node: "stagedReference", nodeKey: "1" };
   if (!holes) return <StagedReference {...row} />;
   return (
@@ -3007,6 +3011,11 @@ function EditCitationRow({ holes, removedProps, ...props }) {
       <div style={{ display: "{{removedShown}}" }} {...chipCopy("target", "removed")}>
         <StagedReference {...row} {...removedProps} removed="Removed by its author" />
       </div>
+      {moderated && (
+        <div style={{ display: "{{moderatedShown}}" }} {...chipCopy("target", "moderated")}>
+          <StagedReference {...row} {...removedProps} removed="Removed under the platform's rules" />
+        </div>
+      )}
     </>
   );
 }
@@ -3297,6 +3306,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
                 stands, so its pick adds a record — and its × withdraws it. */}
             <EditCitationRow
               holes={targetHoles}
+              moderated={holes}
               removedProps={{ src: undefined }}
               kind="post"
               name="The long way home — @ada"
@@ -3459,6 +3469,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <FieldLabel node="label">References</FieldLabel>
             <EditCitationRow
               holes={holes}
+              moderated={holes}
               removedProps={{ src: undefined }}
               kind="post"
               name="Sunday at the tide market — @mira"
