@@ -169,7 +169,9 @@ class Host {
       state: row.state,
       family: row.family.toUpperCase() as StagedWriteView["family"],
       canonicalProposal: toBase64(encodeProposal(row.proposal)),
-      verifiedAct: row.state === "AWAITING_APPROVAL" ? row.verifiedAct : null,
+      // An unconfirmed write is sealed too, and serves its act (types.rs `verified_act`).
+      verifiedAct:
+        row.state === "AWAITING_APPROVAL" || row.state === "APPROVAL_UNCONFIRMED" ? row.verifiedAct : null,
     };
   }
 
