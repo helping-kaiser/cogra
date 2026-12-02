@@ -629,6 +629,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 16, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 80): the same row, named by the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 16, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
     // Round 53 act 2: the `recrop-failed` line's Retry and the gate's come
@@ -3022,6 +3025,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 9, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 80): the same row, named by the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 9, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 16, find: "+ Add pictures · 2 of 10", tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
