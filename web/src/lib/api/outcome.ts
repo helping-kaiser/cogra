@@ -100,8 +100,10 @@ function classify(error: unknown): Outcome<never> {
  * answered.
  */
 export function answerLost(outcome: Outcome<unknown>): boolean {
-  if (outcome.kind !== "failed" || !(outcome.cause instanceof Error)) return false;
-  return ["TypeError", "AbortError", "TimeoutError"].includes(outcome.cause.name);
+  if (outcome.kind !== "failed") return false;
+  const { cause } = outcome;
+  if (!(cause instanceof Error || cause instanceof DOMException)) return false;
+  return ["TypeError", "AbortError", "TimeoutError"].includes(cause.name);
 }
 
 /**
