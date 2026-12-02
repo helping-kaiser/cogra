@@ -301,10 +301,14 @@ export function createWriteSigner(deps: {
         return submitAndApprove(key, id, fresh);
       }
       case "SEALING":
-      case "AWAITING_APPROVAL": {
+      case "AWAITING_APPROVAL":
+      // Sent with no answer recorded: the SAME approval again settles it —
+      // RELAYING, or the host's refusal (Android: WriteSigner.kt:310).
+      case "APPROVAL_UNCONFIRMED": {
         if (pre !== null) return approveFrom(key, id, pre, staged);
         // Pre-signed by another device, or custody was cleared. Not a
-        // device rejection — only the expiry re-stage recovers.
+        // device rejection — the expiry re-stage recovers an unsent approval;
+        // an unconfirmed one waits for the server to report its fate.
         return refuse(id, [
           synthesized("INTERNAL", "handshake material lost — awaiting re-stage"),
         ]);
