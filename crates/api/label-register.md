@@ -1400,6 +1400,7 @@ label.
 | `test:unit:the-reference-gesture-writes-the-act-tuple-never-a-leg-rendering`                                   | the_reference_gesture_writes_the_act_tuple_never_a_leg_rendering                            |
 | `test:unit:the-reserved-handles-are-normalized`                                                                | the_reserved_handles_are_normalized                                                         |
 | `test:unit:the-self-mark-is-readable-apart-from-the-veil`                                                      | the_self_mark_is_readable_apart_from_the_veil                                               |
+| `test:unit:the-session-key-encodes-to-fixed-pkcs8-and-spki-bytes`                                              | the_session_key_encodes_to_fixed_pkcs8_and_spki_bytes                                       |
 | `test:unit:the-sigil-does-not-make-a-name-distinct`                                                            | the_sigil_does_not_make_a_name_distinct                                                     |
 | `test:unit:the-signal-drains-in-flight-requests`                                                               | the_signal_drains_in_flight_requests                                                        |
 | `test:unit:the-smtp-password-is-never-printed`                                                                 | the_smtp_password_is_never_printed                                                          |

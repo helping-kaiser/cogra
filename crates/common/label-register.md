@@ -26,6 +26,7 @@ label.
 | `test:unit:a-dependency-opening-holder-confirms-no-payload-guess`                     | a_dependency_opening_holder_confirms_no_payload_guess                     |
 | `test:unit:a-dirty-bundle-walks-back-to-exact-zero`                                   | a_dirty_bundle_walks_back_to_exact_zero                                   |
 | `test:unit:a-double-denotes-its-shortest-decimal`                                     | a_double_denotes_its_shortest_decimal                                     |
+| `test:unit:a-fixed-signature-still-verifies-and-re-signs-identically`                 | a_fixed_signature_still_verifies_and_re_signs_identically                 |
 | `test:unit:a-malformed-code-refuses-by-name`                                          | a_malformed_code_refuses_by_name                                          |
 | `test:unit:a-manifest-entry-without-an-upload-digest-is-refused-at-prepare`           | a_manifest_entry_without_an_upload_digest_is_refused_at_prepare           |
 | `test:unit:a-newer-ceiling-relaxes-the-reserved-range-alone`                          | a_newer_ceiling_relaxes_the_reserved_range_alone                          |
