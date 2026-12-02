@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,9 +57,10 @@ import com.cogra.domain.ReferenceTargetView
 @Composable
 internal fun stagedName(target: ReferenceTargetView?): String = when (target) {
     is ReferenceTargetView.Profile -> target.displayName?.takeIf { it.isNotBlank() } ?: "@${target.handle}"
+    // A removed target: the mark alone where the name stood (EditCompose.md:55).
     is ReferenceTargetView.Content -> {
         val label = referenceLabel(target)
-        target.authorHandle?.let { "$label — @$it" } ?: label
+        target.authorHandle?.takeUnless { target.removed }?.let { "$label — @$it" } ?: label
     }
     null -> referenceLabel(null)
 }
@@ -98,6 +100,14 @@ internal fun StagedReferenceRow(
     val name = stagedName(row.target)
     val kind = stagedKind(row.target)
     val point = StancePoint(row.relevance, row.support)
+    // A STANDING CITATION WHOSE TARGET WAS REMOVED wears the kept picks'
+    // removed-mark face — an empty tile, the mark in the system's voice where
+    // the name stood — and keeps its pair, its sheet and its × (EditCompose.md:
+    // 55-57, CommentEdit.md:69-71); its controls are named by the mark
+    // (copy-voice "A standing citation whose target was removed").
+    val removedName = removedCitationName(row.target)
+    val spokenName = removedName ?: name
+    val removeName = removedName?.let { "Remove this citation: $it" } ?: "Remove $name"
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -115,39 +125,50 @@ internal fun StagedReferenceRow(
                 .weight(1f)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button, onClick = onEdit)
-                .semantics { contentDescription = "$name — set how it relates" }
+                .semantics { contentDescription = "$spokenName — set how it relates" }
                 .then(if (testTag != null) Modifier.testTag("${testTag}_repair") else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
             StagedMark(row.target, node?.div("mark"))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.dataNode(node?.div("name")),
-                )
-                kind?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.dataNode(node?.div("kind")),
-                    )
-                }
-            }
+            StagedNameOverKind(name, kind, quiet = removedName != null, node, Modifier.weight(1f))
             StagedPair(point, node?.div("pair"))
         }
         RemoveCross(
-            name = "Remove $name",
+            name = removeName,
             drawn = REMOVE_BOX,
             glyph = 18.dp,
             onRemove = onRemove,
             tag = node?.div("remove")?.tag ?: testTag?.let { "${it}_remove" },
         )
+    }
+}
+
+/**
+ * The staged citation's name over its kind; [quiet] where the name is a
+ * removed target's mark, in the system's voice at the body's weight.
+ */
+@Composable
+private fun StagedNameOverKind(name: String, kind: String?, quiet: Boolean, node: DataNode?, modifier: Modifier) {
+    Column(modifier) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium.let {
+                if (quiet) it.copy(fontWeight = FontWeight.Normal) else it
+            },
+            color = quietIf(quiet),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.dataNode(node?.div("name")),
+        )
+        kind?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.dataNode(node?.div("kind")),
+            )
+        }
     }
 }
 
@@ -196,7 +217,7 @@ private fun StagedMark(target: ReferenceTargetView?, node: DataNode?) {
         else -> NodeMark(
             comment = (target as? ReferenceTargetView.Content)?.kind == ReferenceContentKind.COMMENT,
             coverUrl = null,
-            removed = false,
+            removed = (target as? ReferenceTargetView.Content)?.removed == true,
             testTag = node?.tag ?: "staged_mark",
         )
     }

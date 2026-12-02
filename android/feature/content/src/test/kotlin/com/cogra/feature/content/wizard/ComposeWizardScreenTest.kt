@@ -564,16 +564,29 @@ class ComposeWizardScreenTest {
     )
 
     // CW-06 (`ComposePickVideo`'s `PickTray`): one clip is not a set to
-    // reorder, so the tray drops Show all and carries the caption this state
-    // needs instead of the sheet. A square clip keeps a cover step, so it
-    // gets the full caption.
+    // reorder, so the tray drops Show all and carries the clip's caption
+    // instead of the sheet. A square clip keeps its cover step, and still
+    // reads the one line (`ComposePickVideo.md:7`, round 42's trim).
     @Test
     fun theTraySwapsInTheClipsOwnCaptionAndDropsShowAll() {
         compose.setContent { Wizard(withVideoPicked) }
 
         compose.onNodeWithTag("wizard_picked_count").assertTextEquals("Picked · 1")
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
+    }
+
+    // `ComposePickVideoCover`: back from the cover step with a face chosen,
+    // the tray's line is still the one sentence (copy-voice "Staging a video").
+    @Test
+    fun theTrayKeepsTheOneLineOnceTheCoverIsChosen() {
+        val withCover = withVideoPicked.copy(
+            coverFrames = List(3) { VideoFrame(it * 1_000, ProcessedPicture(ByteArray(4), 108, 192)) },
+            coverChoice = CoverChoice.Frame(0),
+        )
+        compose.setContent { Wizard(withCover) }
+
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
     }
 
     private val withVerticalVideoPicked = ComposeWizardState(
@@ -585,17 +598,13 @@ class ComposeWizardScreenTest {
         ),
     )
 
-    // jakob's ruling 2026-09-24, backlog item 104 (design/guidelines/copy-voice.md
-    // "Staging a video"; design/components/compose/PickTray.prompt.md "The clip
-    // caption is the shape's."): a vertical clip skips the cover step, so its
-    // second sentence — which previews that step — would be a false promise,
-    // and the tray wears the trim instead of the full caption.
+    // A vertical clip skips the cover step and reads the same one line
+    // (`ComposePickVideo.md:9`; backlog item 104).
     @Test
     fun theTrayTrimsTheCaptionForAVerticalClip() {
         compose.setContent { Wizard(withVerticalVideoPicked) }
 
-        compose.onNodeWithText("A video is the whole post.").assertIsDisplayed()
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
     }
 
