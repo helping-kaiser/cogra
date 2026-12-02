@@ -192,6 +192,48 @@ describe("RefsSheet", () => {
     expect(screen.queryByRole("link", { name: /l1-unknown/ })).toBeNull();
   });
 
+  // RefsSheet.md:11: "a reference row reads Removed by its author in the
+  // name's place, its mark's tile empty, and opens nothing GIVEN the post or
+  // comment it points at was removed, a deleted account's swept one included".
+  it.each([
+    ["a post its author removed", "Post", "AUTHOR"],
+    ["a deleted account's swept post", "Post", "ACCOUNT"],
+    ["a removed comment", "Comment", "AUTHOR"],
+  ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by) => {
+    open({
+      topics: [],
+      references: [
+        reference("l1-gone", 0.3, 0.2, {
+          __typename: typename,
+          id: "gone-1",
+          title: { value: "The tide tables" },
+          content: { value: "What the tide left" },
+          author: { handle: "sol" },
+          target: { __typename: "Post", id: "p1" },
+          removal: { by },
+        }),
+      ],
+    });
+    const row = screen.getByTestId("refs-sheet-reference-l1-gone");
+    expect(row).toHaveTextContent("Removed by its author");
+    expect(row).toHaveTextContent(typename);
+    expect(row).not.toHaveTextContent("The tide tables");
+    expect(row).not.toHaveTextContent("What the tide left");
+    expect(row).not.toHaveTextContent("@sol");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.querySelector("button")).toBeNull();
+    // The mark in the system's voice, the tile kept and empty.
+    expect(screen.getByText("Removed by its author")).toHaveClass("text-on-surface-variant");
+    expect(row.querySelector('[aria-hidden="true"] > *')?.textContent).toBe("");
+    // The pair it signs still stands.
+    expect(screen.getByTestId("refs-sheet-reference-l1-gone-pair")).toHaveTextContent("+0.30 / +0.20");
+  });
+
+  it("keeps a live target's name in the name's voice", () => {
+    open({ topics: [] });
+    expect(screen.getByText("@sol: Salt maps of the coast road")).toHaveClass("text-on-surface");
+  });
+
   it("draws no caption over a group with nothing in it", () => {
     open({ references: [] });
     expect(screen.getByText("Tags")).toBeInTheDocument();
