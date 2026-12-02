@@ -1491,8 +1491,9 @@ pub async fn landed_without_content_row(pool: &PgPool) -> Result<Vec<PromotedWri
 ///
 /// A write already in a terminal state is refused as `WrongState`, not as
 /// `NotFound`: the row is there, and saying otherwise would send a caller
-/// looking for a write it is holding. So is a write whose approval may
-/// have reached the host, which no expiry settles ([`expire_due`]).
+/// looking for a write it is holding. Its one caller is the seal leg, on a
+/// write in `sealing`, which no approval has left: [`mark_approval_sent`]
+/// marks only a write in `awaiting_approval` or `relaying`.
 pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(), StagedError> {
     let mut tx = pool.begin().await?;
     let expired = sqlx::query_as!(
@@ -1500,7 +1501,6 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
         "UPDATE staged_writes
          SET state = 'expired', expired_epoch = $2, updated_at = NOW()
          WHERE id = $1 AND state NOT IN ('landed', 'expired')
-           AND approved_at IS NULL AND approval_sends_open = 0
          RETURNING node_id, pre_signed_at",
         id,
         current_epoch,
@@ -1508,7 +1508,7 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
     .fetch_optional(&mut *tx)
     .await?;
     let Some(expired) = expired else {
-        return Err(missed_transition(pool, id, "neither landed nor expired, nothing sent").await);
+        return Err(missed_transition(pool, id, "neither landed nor expired").await);
     };
     discard_pending_content(&mut tx, std::iter::once(expired)).await?;
     tx.commit().await?;
