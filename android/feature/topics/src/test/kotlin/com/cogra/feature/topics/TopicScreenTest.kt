@@ -25,6 +25,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.StanceAxes
@@ -289,6 +292,21 @@ class TopicScreenTest {
     fun thePageIsTitledByTheTagHashAndAll() {
         render(emptied)
         compose.onNodeWithTag("tagPage.header.title", useUnmergedTree = true).assertTextEquals("#rust")
+    }
+
+    // design/readme.md "Browse collapses, task pins" (backlog item 98): the
+    // topic page is a browse surface, so its header leaves on the way down and
+    // returns at the top.
+    @Test
+    fun theHeaderCollapsesOnTheWayDownAndReturnsAtTheTop() {
+        render(populated(*Array(24) { taggedPost("p$it") }), stanceControl = row)
+        assertThat(shown("tagPage.header")).isTrue()
+        compose.onNodeWithTag("topic_list").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertThat(shown("tagPage.header")).isFalse()
+        repeat(4) { compose.onNodeWithTag("topic_list").performTouchInput { swipeDown() } }
+        compose.waitForIdle()
+        assertThat(shown("tagPage.header")).isTrue()
     }
 
     // :5 — the tag page carries no bottom bar.
