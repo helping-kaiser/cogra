@@ -68,6 +68,7 @@ import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.media.clipHasFrame
+import com.cogra.core.designsystem.v2.media.clipIsStalled
 import com.cogra.core.designsystem.v2.token.StreamOverlay
 import com.cogra.domain.PostView
 import com.cogra.domain.content.SensitiveMark
@@ -341,7 +342,7 @@ private fun StreamPage(
                 SoundDisc(node = REEL / "soundDisc", modifier = corner)
             }
         }
-        StageLoading(waiting = onStage && !veiled && !clipHasFrame(clip.url))
+        StageLoading(waiting = onStage && !veiled && (!clipHasFrame(clip.url) || clipIsStalled(clip.url)))
         StreamRail(post, standing, doors)
         StreamCaption(
             post = post,
@@ -368,11 +369,13 @@ private enum class StreamLine {
 }
 
 /**
- * G5 — THE ONE FUNCTION FOR A CLIP WITHOUT ITS PICTURE YET (jakob, seam 513
- * item 29): before the first frame the stage is black, and once
- * [LOADING_AFTER_MS] pass with none `Loading…` stands on the stream's plate,
- * centred on the stage — never in the caption's place, so the last clip's line
- * (`Reel.md:57`) stands beside it (seam 525). A stall mid-play says nothing new.
+ * G5 — THE ONE FUNCTION FOR A CLIP WAITING FOR ITS PICTURE (jakob, seam 513
+ * item 29.2: "before the first picture and during a stall"): before the first
+ * frame the stage is black, in a stall the frozen frame stands, and once
+ * [LOADING_AFTER_MS] of either wait pass `Loading…` stands on the stream's
+ * plate, centred on the stage — never in the caption's place, so the last
+ * clip's line (`Reel.md:57`) stands beside it (seam 525). The seek line stays
+ * in a stall.
  */
 @Composable
 private fun BoxScope.StageLoading(waiting: Boolean) {
