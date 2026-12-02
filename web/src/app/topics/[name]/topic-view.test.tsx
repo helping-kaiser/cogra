@@ -10,6 +10,7 @@ import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { writeReaderDefault } from "@/lib/feed/reader-default";
 import { atTheEnd, forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
 import { createTokenStore } from "@/lib/session/token-store";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { streamRoot } from "@/app/reel/[id]/reel-view";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
@@ -1050,6 +1051,77 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () =>
     // The last clip of the tag's list: it stays, and the list says so.
     expect(session.next()).toBe(false);
     expect(atTheEnd(session.snapshot)).toBe(true);
+  });
+
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the page's list and the place, as the feed's memory.
+  it("back_from_the_stream_lands_on_the_tag_page_as_the_reader_left_it_its_list_and_its_place", async () => {
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    // Logs, then falls through to the page's own handler served above.
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = (from: string | null) =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <TopicView name="rust" from={from} />
+        </ScrollHostProvider>,
+        { writeSigner: fakeWriteSigner() },
+      );
+    const first = mount("search");
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    scroller.scrollTop = 640;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    expect(recallOrigin("tag:rust:search", null)?.place.offset).toBe(640);
+    first.unmount();
+    expect(reads).toEqual(["rust"]);
+
+    // The stream's back disc (`/topics/rust?from=search`): the list on the
+    // first frame and the place, read from nothing.
+    scroller.scrollTop = 0;
+    const back = mount("search");
+    expect(postCards()).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(scroller.scrollTop).toBe(640);
+    await act(async () => {});
+    expect(reads).toEqual(["rust"]);
+    back.unmount();
+
+    // Held one return long, and only for the page it left: the next arrival
+    // reads the tag afresh, at its top.
+    mount("search");
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
+  });
+
+  it("a_return_to_the_same_tag_from_another_origin_reads_it_afresh", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const first = renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    first.unmount();
+    renderWithProviders(<TopicView name="rust" from="feed" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
   });
 
   it("a_wide_clip_tap_on_the_tag_page_still_opens_the_post", async () => {
