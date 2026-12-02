@@ -4212,7 +4212,7 @@ executed jakob's rulings and left these for his eye:
   round's wordings): the verify card's seven-day line, `JoinInvalid`'s
   paragraph and `VouchAskInvalid`'s paragraph.
 
-### 128 · What the applicant fix round left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-02**
+### 128 · What the applicant fix round left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-02** · **closed 2026-12-02**
 
 The applicant fix round (readme §13) executed jakob's morning rulings on
 the applicant pages and the vouch pair, and left these for his eye. His
@@ -4251,6 +4251,10 @@ evening ruling closed all but the seam's half of the for-good dismissal
   the fix round's wordings): `Browsing from @mira's view — your first
   opinion starts your own.`, `See @noor's profile`, `Your post waits — it
   arrives when someone vouches you in.`
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+the for-good dismissal is account state on the wire (`dismissVouchBack`, `User.vouchBackDismissed`),
+read by both apps.
 
 ### 129 · What the filter-and-olive round left for rulings · *design* · **filed 2026-10-02** · **closed 2026-10-02**
 
@@ -4381,7 +4385,7 @@ come back together:
 - **The beyond-this-app face.** How the reading surfaces show a target
   that lives outside CoGra.
 
-### 134 · What the comment edit's withdrawals left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05**
+### 134 · What the comment edit's withdrawals left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05** · **closed 2026-12-02**
 
 The comment edit's round (readme §13, *The comment edit's withdrawals*)
 drew backlog 126 and left these for jakob's eye:
@@ -4405,7 +4409,10 @@ drew backlog 126 and left these for jakob's eye:
   take the one additive record `RefPairEdit` stages. api-spec has to
   serve both for a comment's citations as it does for a post's.
 
-### 135 · What the applicant remainder left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05**
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+`Comment.references` serves `withdrawalCost`, and both apps stage a comment's withdrawals.
+
+### 135 · What the applicant remainder left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05** · **closed 2026-12-02**
 
 The applicant remainder (readme §13) executed jakob's six rulings and
 left these for his eye:
@@ -4429,6 +4436,9 @@ left these for his eye:
   keeps a device-local answered-bit as the dismissal memory; the
   dismissal is account state (auth.md), so the line follows when the seam
   (048) lands it.
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+roadmap.md's line names the dismissal memory as account state, `User.vouchBackDismissed`.
 
 ### 136 · What the 134 and 135 residue left for rulings · *design + contract* · **filed 2026-10-05** · **ruled 2026-10-05**
 
