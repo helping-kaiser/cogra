@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use chrono::{Duration, Utc};
 use common::l1::census::Family;
@@ -61,6 +61,10 @@ struct Realization {
     failing_requests: Arc<AtomicUsize>,
     /// Every settlement read answers Failed with this reason.
     refusal: Option<String>,
+    /// While set, every approval is refused for good — the act unknown to
+    /// the host — and counted in `refused_approvals`.
+    refusing_approvals: Arc<AtomicBool>,
+    refused_approvals: Arc<AtomicUsize>,
 }
 
 impl L1Boundary for Realization {
@@ -69,6 +73,10 @@ impl L1Boundary for Realization {
     }
 
     async fn approve(&self, witness: ApprovalWitness) -> Result<(), BoundaryError> {
+        if self.refusing_approvals.load(Ordering::SeqCst) {
+            self.refused_approvals.fetch_add(1, Ordering::SeqCst);
+            return Err(BoundaryError::UnknownAct(witness.act_id.to_string()));
+        }
         self.inner.approve(witness).await
     }
 
@@ -152,6 +160,8 @@ impl Rig {
                 inner: StandInBoundary(standin.clone()),
                 failing_requests: Arc::new(AtomicUsize::new(0)),
                 refusal: None,
+                refusing_approvals: Arc::new(AtomicBool::new(false)),
+                refused_approvals: Arc::new(AtomicUsize::new(0)),
             },
             standin,
             pool,
@@ -752,6 +762,102 @@ async fn the_registration_relay_waits_for_settlement(pool: PgPool) {
         StagedState::Landed
     );
     assert_eq!(rig.account_state(applicant.account).await, "member");
+}
+
+/// A held approval the host refuses for good is released, not sent again:
+/// the settlement pass that relays it after the burn settles meets the
+/// refusal, clears the hold for that witness, and no later pass calls the
+/// host for it. Left held, every pass would relay it again.
+///
+/// A held approval the host refuses is cleared, and no later settlement pass sends it again.
+/// ´claim:onboarding:a-refused-hold-is-not-relayed-again´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_definitely_refused_hold_is_not_relayed_again(pool: PgPool) {
+    let rig = Rig::settling_after(pool, 2).await;
+    let (mira, mira_key) = rig.inviter("mira").await;
+    let link = rig.link(mira).await;
+    let applicant = rig.applicant(link, "newbie").await;
+    let vouch = rig
+        .approve_one(mira, rig.registration_path(applicant.account).await)
+        .await;
+    rig.sign(&mira_key, vouch.id)
+        .await
+        .expect("the vouch relays");
+    let registration = rig.the_registration(applicant.account).await;
+    assert_eq!(
+        rig.sign(&applicant.key, registration.id).await,
+        Ok(StagedState::Relaying)
+    );
+    assert!(rig.held_signature(registration.id).await.is_some());
+
+    rig.realization
+        .refusing_approvals
+        .store(true, Ordering::SeqCst);
+    rig.tick().await;
+    let settling = rig.tick().await;
+    assert!(settling.funding.relayed.is_empty());
+    assert_eq!(rig.realization.refused_approvals.load(Ordering::SeqCst), 1);
+    assert!(
+        rig.held_signature(registration.id).await.is_none(),
+        "the refused witness is released"
+    );
+
+    rig.tick().await;
+    rig.tick().await;
+    assert_eq!(
+        rig.realization.refused_approvals.load(Ordering::SeqCst),
+        1,
+        "no later pass sends the refused witness again"
+    );
+}
+
+/// An admission Registration whose approval left is never re-staged. Its
+/// send is marked and its answer never recorded — the relay died after
+/// the mark — and the collection runs far past the horizon. The status
+/// poll's repair finds the same write still in flight and returns it: a
+/// fresh Registration under a new act id could land beside the first.
+///
+/// The status poll never re-stages an admission Registration whose approval left.
+/// ´claim:onboarding:a-registration-whose-approval-left-is-never-restaged´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_registration_whose_approval_left_is_never_restaged(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (mira, mira_key) = rig.inviter("mira").await;
+    let link = rig.link(mira).await;
+    let applicant = rig.applicant(link, "newbie").await;
+    let vouch = rig
+        .approve_one(mira, rig.registration_path(applicant.account).await)
+        .await;
+    rig.sign(&mira_key, vouch.id)
+        .await
+        .expect("the vouch relays");
+    let registration = rig.the_registration(applicant.account).await;
+    let pre = PreSigned::sign(&applicant.key, registration.proposal.clone());
+    api::relay::submit_pre_signed(
+        &rig.realization,
+        &rig.pool,
+        registration.id,
+        PreSignedParts::from(&pre),
+    )
+    .await
+    .expect("seals");
+    staged::mark_approval_sent(&rig.pool, registration.id)
+        .await
+        .expect("marks");
+
+    staged::expire_due(&rig.pool, 1_000_000, rig.cfg.gc_after_epochs)
+        .await
+        .expect("gc");
+    let repaired = onboarding::ensure_admission_staged(
+        &rig.pool,
+        &rig.realization,
+        &rig.cfg,
+        applicant.account,
+    )
+    .await
+    .expect("the poll's repair");
+    assert_eq!(repaired.id, registration.id, "the same write, no new act");
+    assert_eq!(rig.admission_registrations(applicant.account).await.len(), 1);
 }
 
 /// At the stand-in's default delay the burn settles at the request, and
