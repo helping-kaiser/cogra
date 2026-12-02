@@ -66,36 +66,42 @@ data class HeadRow(
 )
 
 /**
+ * A comment answered, by its author over its first words; a removed one keeps
+ * its row, its author over the removal line where its words were, the tile
+ * empty (FeedCommentShapes.md:23).
+ */
+private fun commentHeadRow(target: CommentTarget.Comment): HeadRow {
+    val title = target.authorHandle?.let { "@$it" }.orEmpty()
+    val removed = target.removed || target.content.status == FieldStatus.REDACTED
+    return if (removed) {
+        HeadRow(
+            comment = true,
+            title = title,
+            sub = removalLine(target.removedBy, ModerationState.NORMAL),
+            coverUrl = null,
+            removed = true,
+            label = target.authorHandle?.let { "@$it's removed comment" } ?: "a removed comment",
+        )
+    } else {
+        HeadRow(
+            comment = true,
+            title = title,
+            sub = firstLine(target.content.text()).first,
+            coverUrl = null,
+            removed = false,
+            label = target.authorHandle?.let { "@$it's comment" } ?: "a comment",
+        )
+    }
+}
+
+/**
  * What the head row names, per target: a post by its title (an untitled one by
  * its first words, a wordless one by B11) over its author; a removed post by
  * its removal line over its author, its tile empty; a comment by its author
  * over its first words.
  */
 fun headRowOf(target: CommentTarget): HeadRow = when (target) {
-    is CommentTarget.Comment -> {
-        val handle = target.authorHandle
-        if (target.removed || target.content.status == FieldStatus.REDACTED) {
-            // A removed comment keeps its row: its author over the removal
-            // line where its words were, the tile empty (FeedCommentShapes.md:23).
-            HeadRow(
-                comment = true,
-                title = handle?.let { "@$it" }.orEmpty(),
-                sub = removalLine(target.removedBy, ModerationState.NORMAL),
-                coverUrl = null,
-                removed = true,
-                label = handle?.let { "@$it's removed comment" } ?: "a removed comment",
-            )
-        } else {
-            HeadRow(
-                comment = true,
-                title = handle?.let { "@$it" }.orEmpty(),
-                sub = firstLine(target.content.text()).first,
-                coverUrl = null,
-                removed = false,
-                label = handle?.let { "@$it's comment" } ?: "a comment",
-            )
-        }
-    }
+    is CommentTarget.Comment -> commentHeadRow(target)
 
     is CommentTarget.Post -> {
         val by = target.authorHandle?.let { "@$it" }.orEmpty()
