@@ -223,7 +223,8 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe("3px");
     const wash = screen.getByTestId(byNode("reel.washBottom"));
     expect(wash).toHaveStyle({ height: "195px" });
-    expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.465), rgba(0, 0, 0, 0))");
+    // 0.465, as the CSS parser keeps an alpha: to the nearest 1/255 (0.467).
+    expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
   // G3 (jakob 2026-11-30, question 29.1, "we never show less of the video"):
