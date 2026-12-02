@@ -2,6 +2,8 @@ import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { describe, expect, it } from "vitest";
 
 import {
+  answerLost,
+  failed,
   fetchOutcome,
   hasCode,
   payload,
@@ -171,5 +173,23 @@ describe("hasCode", () => {
     expect(hasCode(unauthenticated(), "UNAUTHENTICATED")).toBe(true);
     expect(hasCode(refused([]), "UNAUTHENTICATED")).toBe(false);
     expect(hasCode({ kind: "failed", cause: new Error() }, "UNAUTHENTICATED")).toBe(false);
+  });
+});
+
+// The refresher retries only a failure that carried no answer (refresher.ts):
+// what the Fetch standard rejects with on a network error or an abort.
+describe("answerLost", () => {
+  it("reads a network error, an abort and a timeout as no answer", () => {
+    expect(answerLost(failed(new TypeError("Failed to fetch")))).toBe(true);
+    expect(answerLost(failed(new DOMException("aborted", "AbortError")))).toBe(true);
+    expect(answerLost(failed(new DOMException("timed out", "TimeoutError")))).toBe(true);
+  });
+
+  it("reads every answered failure, refusal and success as answered", () => {
+    expect(answerLost(failed(unauthenticatedError()))).toBe(false);
+    expect(answerLost(failed(new Error("response carried no data")))).toBe(false);
+    expect(answerLost(failed("not an error"))).toBe(false);
+    expect(answerLost(unauthenticated())).toBe(false);
+    expect(answerLost({ kind: "success", value: 1 })).toBe(false);
   });
 });
