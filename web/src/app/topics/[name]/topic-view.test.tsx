@@ -700,11 +700,13 @@ describe("TopicView — the rows", () => {
       renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
       fireEvent.click(await screen.findByTestId(byNode("tagPage.card.tagsLine.counts", "p1")));
       const ownRow = await screen.findByTestId("topic-post-p1-refs-sheet-topic-rust");
+      // The row is the link (`ReferenceRow`), so an inert row is no link at all.
+      expect(ownRow.closest("a")).toBeNull();
       expect(within(ownRow).queryByRole("link")).toBeNull();
       expect(within(ownRow).getByText("rust")).toBeInTheDocument();
-      expect(
-        within(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm")).getByRole("link").getAttribute("href"),
-      ).toMatch(/^\/topics\/wasm\?from=/);
+      expect(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm").closest("a")?.getAttribute("href")).toMatch(
+        /^\/topics\/wasm\?from=/,
+      );
     });
   });
 

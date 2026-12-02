@@ -3,6 +3,7 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PostView } from "@/lib/api/content-api";
+import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -359,9 +360,11 @@ describe("PostCard", () => {
     const log = servedReferences([MIRA]);
     mount(post({ ...tagged(), references: [MIRA] }), { variant: "detail" });
     fireEvent.click(screen.getByTestId("card-topics"));
-    expect(screen.getByTestId("card-refs-sheet")).toHaveAttribute("open");
+    // Over the detail the sheet wears the board's registered paths (RefsSheet.jsx).
+    expect(screen.getByTestId("postDetail.refsSheet")).toHaveAttribute("open");
     // The detail's own read carried the list: the sheet holds it and reads nothing.
-    expect(screen.getByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.reference", "1"))).toHaveTextContent("@mira");
+    expect(screen.queryByTestId("card-refs-sheet-rows-place")).toBeNull();
     expect(log.reads).toBe(0);
   });
 
@@ -381,6 +384,10 @@ describe("PostCard", () => {
       await act(async () => {});
       expect(log.reads).toBe(0);
       fireEvent.click(screen.getByTestId("card-topics-counts"));
+      // The sheet opens at its final height from the card's count (jakob
+      // 2026-11-30): the caption and one row's place stand before the answer.
+      expect(screen.getByText("References")).toBeInTheDocument();
+      expect(screen.getByTestId("card-refs-sheet-rows-place").style.minHeight).toBe("3rem");
       await waitFor(() => expect(log.reads).toBe(1));
       // The house ladder: past 200ms the wait says Loading… where the rows go.
       expect(await screen.findByTestId("card-refs-sheet-loading", {}, { timeout: 1000 })).toHaveTextContent(
@@ -429,7 +436,7 @@ describe("PostCard", () => {
       // The detail painted off the cache holds no list; its whole line opens the sheet.
       mount(post({ ...tagged(), referenceCount: 0 }), { variant: "detail" });
       fireEvent.click(screen.getByTestId("card-topics"));
-      expect(screen.getByTestId("card-refs-sheet")).toHaveAttribute("open");
+      expect(screen.getByTestId("postDetail.refsSheet")).toHaveAttribute("open");
       await act(async () => {});
       expect(log.reads).toBe(0);
       expect(screen.queryByText("References")).toBeNull();
