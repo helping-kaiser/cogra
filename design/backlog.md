@@ -7255,6 +7255,14 @@ Round 73, item 7. The reader's own avatar on the rail opens their own profile in
 on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
 only as the tab's root; the drilled-in own profile with a back arrow is undrawn. A drawing item; the
 `graph.json` edge names `Profile` and says so.
+Round 77, a STOP: the rules decide the arrival (Posts lit, `Profile.md:25`), the arrow's words and
+the lit bar slot (the originating root stays lit, §13), not the head. `Profile` wears the own band
+(the gear, chats and the bell) and no back arrow; `ProfileOther` wears a `PageHeader`, the arrow and
+the handle as its title, the band law giving a detail surface's bar only the way back. Options: (a)
+`ProfileOther`'s head, `@sol` as the title, the band gone, the own actions row (Edit profile,
+Invites, ⋮) kept [lean: the band law]; (b) the own band kept whole, the back arrow added before the
+wordmark; (c) the arrow in the wordmark's place, the gear kept as the band's trailing control. For
+jakob.
 
 ### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30**
 
@@ -7303,6 +7311,12 @@ Round 73, item 7. An applicant's stance face on the rail takes the applicant's l
 line, `You can give your opinion once you're in.` (`Reel.md`, `staged-surfaces.md`). The lock's look
 over media — the rail's white face at the locked opacity — is undrawn; no Reel board draws an
 applicant. A drawing item.
+Round 77, a STOP: the face's look is decided (hollow, at the disabled opacity, `Reel.md:145`; the
+bar's `New post` at it too, `ApplicantFeed`'s bar), not where the line answers. `Reel.md:147` says
+`in place`; an applicant's face on the feed answers in a snackbar (`ApplicantFeed.md:73`), while the
+rail's own in-place line is the plate beside the face (`rail.stanceLine`, a hold's row line).
+Options: (a) the snackbar at its house place on the stream, as `Link copied` stands [lean: one
+face, one answer wherever it stands]; (b) the plate beside the face. For jakob.
 
 ### 329 · A clip whose shape is not stated, and the stream · *design* · **filed 2026-11-30**
 
@@ -7369,3 +7383,35 @@ chat previews of `The third headland light is real — …`, @mira's bio version
 description; and one post in `designs/core-loop/data.jsx` (`… Leaving both up — the second one says
 it better …`). The same sweep, the same rule (a comma or a full stop, the product's copy untouched);
 the product's own lines there (`A group chat — invite only.`, the encrypted notices) stay. A lane item, no ruling needed beyond 314's.
+
+### 335 · An edit refused because its post or comment was removed while it stood open · *design* · **filed 2026-12-02**
+
+Round 77, item 1. `BAD_INPUT` at `id` answers two causes on an edit's prepare: an edit already in
+flight, and content removed (`api-spec.md`'s `PreparePostEditInput` and `PrepareCommentEditInput`,
+"at prepare, and again at the pre-sign leg for an edit prepared while the removal ran";
+`crates/api/src/content.rs`, `removed content takes no edit`). Round 77 gives the first its answer,
+the hold, and scopes it to the edit's own read. The second has none: no sidecar says what the edit
+reads when its post or comment was removed from another device while it stood open, so it falls to no
+named answer, and the bug notice would be wrong (nothing broke). Options: (a) the edit closes onto the
+post's page, its removal mark standing, as a removal shows its mark at once elsewhere (round 73,
+29.5) [lean]; (b) the answered-refusal line `That didn't go through. Try again.`, whose `Retry` can
+never clear; (c) a line of its own (new words). For jakob.
+
+### 336 · The held edit or profile change when the last one never lands · *design* · **filed 2026-12-02**
+
+Round 77, item 1. `ProfileEdit.md:99` and the five edits' law lift the hold only when the last change
+lands. A change that never lands brings its did-not-land card (`ComposeExpired`), nothing is in
+flight any more and the server takes a new change (the settling-acts audit, rows A5 and A13), but no
+rule lifts the line on an edit standing open. Options: (a) the line goes and the commit answers when
+the did-not-land card arrives [lean]; (b) the line stands until the edit is next opened. For jakob;
+it touches the profile's ruled family as much as the edits'.
+
+### 337 · A change staged while the hold stands: the profile's two rules · *design* · **filed 2026-12-02**
+
+Round 77, item 1, a contradiction found in `ProfileEdit.md`. `:47` makes `Save` answer once a field
+stages the first change; `:95` and `:99` keep `Save` inert under `Your last change is still settling.`
+until the last change lands, staged or not. The edits' law, mirrored in round 77, follows `:99`: the
+line holds the footer's place until the landing, the count returning with it, and only the opening
+(nothing staged) is drawn. Options: (a) the hold wins until the landing, `:47` read as the rest state's
+rule [lean, the ruling's "one change in flight"]; (b) staging lifts the hold and the server's refusal
+at the commit answers instead. For jakob; nothing changed on the profile.
