@@ -1091,7 +1091,10 @@ async fn a_write_before_its_seal_is_never_marked_sent(pool: PgPool) {
             staged::mark_approval_sent(&pool, id).await,
             Err(StagedError::WrongState { actual, .. }) if actual == state
         ));
-        assert_eq!(approval_marks(&pool, id).await, (state.to_string(), false, 0));
+        assert_eq!(
+            approval_marks(&pool, id).await,
+            (state.to_string(), false, 0)
+        );
     }
 }
 
