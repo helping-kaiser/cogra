@@ -5967,16 +5967,20 @@ const REMOVED_BY_AUTHOR = "Removed by its author";
    mark's line where the title or the words were, the author — or `Deleted
    account` — in the other. */
 const DELETED_ACCOUNT_POSSESSIVE = "a deleted account's";
+/* `removed` is `true` for the author's removal, or the mark's line itself
+   where another stands (round 80: a passed proposal's, `Removed under the
+   platform's rules`); the spoken pointer names neither, `removed` alone. */
 const commentTarget = (parent, kind) => {
   const gone = Boolean(parent.author.redacted);
   const whose = gone ? DELETED_ACCOUNT_POSSESSIVE : `@${parent.author.handle}'s`;
   const author = gone ? REDACTED_ACTOR_NAME : "@" + parent.author.handle;
+  const mark = typeof parent.removed === "string" ? parent.removed : REMOVED_BY_AUTHOR;
   if (kind === "comment") {
     return parent.removed
-      ? { kind: "comment", label: `${whose} removed comment`, title: author, sub: REMOVED_BY_AUTHOR, removed: true, titleQuiet: gone }
+      ? { kind: "comment", label: `${whose} removed comment`, title: author, sub: mark, removed: true, titleQuiet: gone }
       : { kind: "comment", label: `${whose} comment`, title: author, sub: parent.content, titleQuiet: gone };
   }
-  if (parent.removed) return { kind: "post", label: `${whose} removed post`, title: REMOVED_BY_AUTHOR, sub: author, removed: true };
+  if (parent.removed) return { kind: "post", label: `${whose} removed post`, title: mark, sub: author, removed: true };
   return {
     kind: "post",
     label: `“${parent.title ?? parent.content}” — ${author}`,

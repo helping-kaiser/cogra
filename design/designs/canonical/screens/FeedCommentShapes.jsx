@@ -61,9 +61,14 @@ export const FRAME = { width: 390, height: 3482 };
    `deleted-comment` — `Deleted account` over its first words, spoken `On a
    deleted account's comment`; `swept-post` — `Removed by its author` over
    `Deleted account`, spoken `On a deleted account's removed post`;
-   `swept-comment` — `Deleted account` over `Removed by its author`. Never
-   the removed thing's title or words (`commentTarget`). */
+   `swept-comment` — `Deleted account` over `Removed by its author`;
+   `moderated-post` and `moderated-comment` (round 80) — the two removed
+   shapes with the platform's mark's line in the mark's place, `Removed under
+   the platform's rules` (copy-voice, *Two removal marks, never
+   interchangeable*), spoken as the removed shapes are. Never the removed
+   thing's title or words (`commentTarget`). */
 const DELETED_COMMENT = { author: DELETED_POST.author, content: "The tunnel is faster; the coast road is the reason to drive at all." };
+const PLATFORM_MARK = "Removed under the platform's rules";
 const ANSWERING = [
   ["removed-post", { author: ADA, removed: true }, "post"],
   ["removed-comment", { author: TOBIAS, removed: true }, "comment"],
@@ -71,6 +76,8 @@ const ANSWERING = [
   ["deleted-comment", DELETED_COMMENT, "comment"],
   ["swept-post", { author: DELETED_POST.author, removed: true }, "post"],
   ["swept-comment", { author: DELETED_POST.author, removed: true }, "comment"],
+  ["moderated-post", { author: ADA, removed: PLATFORM_MARK }, "post"],
+  ["moderated-comment", { author: TOBIAS, removed: PLATFORM_MARK }, "comment"],
 ];
 const answeringHole = (value) => "answering" + value.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
 export const PROPS = {
