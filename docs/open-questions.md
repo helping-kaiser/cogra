@@ -986,8 +986,8 @@ specification release; jakob, 2026-11-20)
 A staged write that does not land is expired and, one window later,
 reaped — unless its approval was sent (accepted by the host, or sent
 with no refusal back): the host may still order the act later, so
-such a write is never expired, and stays whole in `staged_writes`,
-its content pending. An expired row that holds such an approval all
+such a write is never expired unless a dependency it declares is
+dead, and stays whole in `staged_writes`, its content pending. An expired row that holds such an approval all
 the same is kept by the reap as the act's structure, with its
 dependency opening, and a non-empty payload it still held moves into
 carriage. A write a redaction already emptied is kept the same way.

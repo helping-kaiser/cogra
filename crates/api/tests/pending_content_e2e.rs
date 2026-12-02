@@ -2576,18 +2576,17 @@ async fn a_tag_or_stance_on_pending_content_declares_its_mint(pool: PgPool) {
     );
 }
 
-/// A tag on content that never lands never lands on its own. The tag,
-/// signed and approved, is orderable but waits on the content's minting
-/// act, so an epoch close passes it over. The content's write is never
-/// approved, and the sweep expires it; the tag's approval left, so the
-/// sweep leaves the tag's write RELAYING — an approved act has no expiry
-/// at the host — and no later close lands it. The same approval sent again
-/// is taken again, and nothing second is formed.
+/// A tag on content that never lands goes with it. The tag, signed and
+/// approved, is orderable but waits on the content's minting act, so an
+/// epoch close passes it over; the content's write is never approved, and
+/// one sweep collects both — the tag's write reads `EXPIRED`, the state a
+/// later submit or approve answers as `STAGED_WRITE_EXPIRED` — and no
+/// later close lands it.
 ///
-/// A tag on content that never lands never lands on its own, and its approved write is never collected.
-/// ´claim:pending:a-tag-never-lands-without-the-content-it-names´
+/// A tag on content that never lands expires with it and never lands on its own.
+/// ´claim:pending:a-tag-expires-with-the-content-it-names´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_tag_on_content_that_never_lands_never_lands_on_its_own(pool: PgPool) {
+async fn a_tag_on_content_that_never_lands_expires_with_it(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (_, author_key) = rig.seed_member("author", "author@example.com").await;
     let author = rig.log_in("author@example.com").await;
@@ -2618,12 +2617,12 @@ async fn a_tag_on_content_that_never_lands_never_lands_on_its_own(pool: PgPool) 
 
     rig.expire_everything().await;
     assert_eq!(rig.staged_state(&author, &held[0].id).await, "EXPIRED");
-    assert_eq!(rig.staged_state(&reader, &signed[0].id).await, "RELAYING");
+    assert_eq!(rig.staged_state(&reader, &signed[0].id).await, "EXPIRED");
     rig.close_and_ingest().await;
     assert_eq!(
         rig.staged_state(&reader, &signed[0].id).await,
-        "RELAYING",
-        "a tag whose content never landed never lands"
+        "EXPIRED",
+        "an expired tag never lands later"
     );
 
     let host_key = rig.standin.host_public_key().await.expect("host key");
@@ -2644,8 +2643,8 @@ async fn a_tag_on_content_that_never_lands_never_lands_on_its_own(pool: PgPool) 
         )
         .await;
     assert_eq!(
-        late["approveActs"],
-        json!({ "stagedWrites": [{ "state": "RELAYING" }], "userErrors": [] }),
+        late["approveActs"]["userErrors"],
+        json!([{ "code": "STAGED_WRITE_EXPIRED", "field": ["approvals", "0"] }]),
         "{late}"
     );
 }

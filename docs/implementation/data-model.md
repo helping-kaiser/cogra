@@ -627,7 +627,9 @@ The host can still hold an approved act and order it later (its
 author cannot pay yet, or a dependency is missing) — an approved act
 has no expiry at the host — so **expiry never takes a write whose
 approval was sent**: accepted by the host, or sent with no refusal
-back. The relay records each send on the row
+back — except when a dependency it declares is dead, expired with no
+approval sent or accepted: the host can never order it then. The
+relay records each send on the row
 (`approval_sends_open`) in a committed write before it calls the
 host, and only while the write is `awaiting_approval` or `relaying`,
 so a write expired first is never sent; the host's answer settles
@@ -787,7 +789,8 @@ Lifecycle rules, driven off the ingestion pass:
   its pending display rows dropped, state observable, so a device
   polling a lost handshake sees the terminal state rather than a
   vanished id — unless its approval was sent: that write waits for
-  its landing or the host's answer. One further window later an
+  its landing or the host's answer, and expires only when a
+  dependency it declares is dead. One further window later an
   expired row is reaped: one whose approval was sent keeps the act's structure — the body, the
   dependency list, the actor, node and authoring instant a landing
   builds display rows from, the content commitment a redaction

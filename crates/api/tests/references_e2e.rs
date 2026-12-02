@@ -1822,16 +1822,15 @@ async fn a_citation_between_landed_nodes_declares_nothing(pool: PgPool) {
     );
 }
 
-/// A target that never lands is never cited on the graph: the citation is
-/// signed and approved, yet no epoch orders it. The sweep that collects
-/// the target leaves the citation's write RELAYING — its approval left,
-/// and an approved act has no expiry at the host — and no later close
-/// orders it.
+/// A target that never lands takes the citation with it: the citation is
+/// signed and approved, yet no epoch orders it, and the sweep that
+/// collects the target collects it too — the staged write the seal reads
+/// as did-not-land (`STAGED_WRITE_EXPIRED` on the client's handshake).
 ///
-/// A citation whose target never lands is never ordered, and its approved write is never collected.
-/// ´claim:references:a-citation-never-lands-without-its-target´
+/// A citation whose target never lands is never ordered, and expires with it.
+/// ´claim:references:a-citation-expires-with-its-target´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_citation_whose_target_never_lands_is_never_ordered(pool: PgPool) {
+async fn a_citation_whose_target_never_lands_expires(pool: PgPool) {
     let rig = Citer::new(pool).await;
     let (_, key) = rig.member("alice", "alice@example.test").await;
     let token = rig.log_in("alice@example.test").await;
@@ -1862,13 +1861,7 @@ async fn a_citation_whose_target_never_lands_is_never_ordered(pool: PgPool) {
     postgres_store::staged::expire_due(&rig.pool, 1_000, GC)
         .await
         .expect("expires");
-    assert_eq!(rig.staged_state(&token, &citation).await, json!("RELAYING"));
-    rig.close_and_ingest().await;
-    assert_eq!(
-        rig.landed_references_of_post(&token, &carrier).await,
-        json!([]),
-        "no later close orders it"
-    );
+    assert_eq!(rig.staged_state(&token, &citation).await, json!("EXPIRED"));
 }
 
 /// The withdrawal's counter-records carry the same dependency the records
@@ -2041,13 +2034,12 @@ async fn a_gesture_awaiting_two_in_flight_acts_lands_behind_both(pool: PgPool) {
 /// The behavior the declaration buys. The bundle stands at one landed
 /// citation plus one in flight; the withdrawal nets both, and is signed
 /// and approved. The in-flight citation never lands — so no epoch orders
-/// the counter-record either: the sweep expires the citation, the
-/// counter-record's approved write stays RELAYING, and the landed bundle
-/// stays exactly where it stood before the withdrawal. A counter-record
-/// free of the dependency lands alone and drives the bundle to
-/// `(−0.5, −0.5)`: a refutation the author never made.
+/// the counter-record either, the sweep expires the two together, and the
+/// landed bundle stays exactly where it stood before the withdrawal. A
+/// counter-record free of the dependency lands alone and drives the bundle
+/// to `(−0.5, −0.5)`: a refutation the author never made.
 ///
-/// A withdrawal's counter-records land only behind the in-flight citations they net.
+/// A withdrawal's counter-records land only behind the in-flight citations they net, and expire with them.
 /// ´claim:references:a-walk-back-lands-only-behind-what-it-nets´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_withdrawal_of_a_citation_that_never_lands_never_lands_either(pool: PgPool) {
@@ -2097,11 +2089,7 @@ async fn a_withdrawal_of_a_citation_that_never_lands_never_lands_either(pool: Pg
         .await
         .expect("expires");
     rig.close_and_ingest().await;
-    assert_eq!(
-        rig.staged_state(&token, &counter).await,
-        json!("RELAYING"),
-        "an approved walk-back is never collected, and never ordered ahead of what it nets"
-    );
+    assert_eq!(rig.staged_state(&token, &counter).await, json!("EXPIRED"));
     assert_eq!(
         landed_bundle().await,
         landed_net,

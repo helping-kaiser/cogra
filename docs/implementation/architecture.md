@@ -361,7 +361,10 @@ steps:
    parameter, [data-model.md](data-model.md)). An approved act has
    no expiry at the host, so the collection never takes a write
    whose approval may have reached it: only its landing, or the
-   host's answer to the same approval sent again, settles it. An
+   host's answer to the same approval sent again, settles it —
+   except when a dependency it declares is dead (expired with no
+   approval sent or accepted), for then the host can never order
+   it. An
    expired row that holds such an approval all the same keeps its
    structure, with its dependency opening, and its content pair
    moves into carriage; its late record promotes like any other,

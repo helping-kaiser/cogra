@@ -1532,6 +1532,9 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
 /// or the host's answer to the same approval sent again settles it
 /// ([`approval_left`]). A definite refusal takes the send back
 /// ([`approval_refused`]), and the write is then expired as any other.
+/// The one exception is a write a dead dependency takes with it: an act
+/// whose declared dependency expired with no approval sent or accepted
+/// can never be ordered.
 pub async fn expire_due(
     pool: &PgPool,
     current_epoch: i64,

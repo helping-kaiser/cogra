@@ -574,9 +574,10 @@ Registration; their edges race only on L1.
 unlanded lapses, and its path waits again: the node (a landed
 Registration) and the funding stay, and any member may vouch anew,
 through any path — no second burn, no second Registration, only a
-new edge. A vouch whose approval left for the host is never
-collected, so it never lapses before it lands or the host refuses
-it. The poll's repair re-stages the
+new edge. A vouch whose approval left for the host is collected
+only when a dependency it declares is dead, so otherwise it never
+lapses before it lands or the host refuses it. The poll's repair
+re-stages the
 Registration alone, when its staged row was collected unlanded — its
 approval never having left — while
 some vouch is live — under a new act id, so a vouch bound to the old
