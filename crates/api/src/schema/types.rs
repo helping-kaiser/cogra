@@ -804,17 +804,19 @@ pub enum StagedWriteState {
     /// this is that call in progress; after a lost answer the act's fate
     /// is unknown. Never retire or re-prepare the write in this state:
     /// sending the same approval again settles it (RELAYING, or a
-    /// refusal), and so does its landing.
+    /// refusal), and so does its landing. The collection never expires it.
     ApprovalUnconfirmed,
     /// Approved and submitted for ordering; the backend drives retries
     /// across epoch boundaries — including relaying the approval of an
     /// admission Registration whose funding has not settled yet, once it
-    /// does.
+    /// does. An approved act is never collected: it reads RELAYING until
+    /// it lands.
     Relaying,
     /// The accepted act is in the mirror and the staged effects are
     /// promoted.
     Landed,
-    /// Garbage-collected without landing — nothing existed on the graph.
+    /// Garbage-collected without landing, its approval never having reached
+    /// the host or refused by it — nothing existed on the graph.
     Expired,
 }
 
@@ -1178,7 +1180,8 @@ impl PreparedWrite {
     /// garbage-collected — staged payload included — after this many
     /// epochs (an operational parameter; data-model.md "Staged writes").
     /// A carried write is never collected before the landing releases it;
-    /// its window starts then.
+    /// its window starts then. A write whose approval has left for the
+    /// host is never collected before it lands or the host refuses it.
     async fn gc_after_epochs(&self) -> i64 {
         self.gc_after_epochs
     }
