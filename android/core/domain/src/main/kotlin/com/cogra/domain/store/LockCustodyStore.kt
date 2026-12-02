@@ -4,6 +4,14 @@ package com.cogra.domain.store
 class HeldLock(val id: String, val secret: ByteArray)
 
 /**
+ * What [LockCustodyStore.holdLock] did: [held] — the slot holds a lock now,
+ * the offered one or the one it already held; [unused] — a lock id the slot
+ * no longer names (the offered one it refused, or one it replaced), whose
+ * server half the caller discards.
+ */
+class LockHold(val held: Boolean, val unused: String?)
+
+/**
  * The device lock's custody operations (sign-out-custody slice L2).
  *
  * A "don't remember" account keeps nothing usable on the device once its
@@ -32,14 +40,21 @@ interface LockCustodyStore {
     /** The held lock (id + secret), or null — none issued, or locked (the secret goes at lock). */
     suspend fun heldLock(account: String): HeldLock?
 
-    /** Holds a lock; answers the id it replaced, so the caller can discard that one's server half. */
-    suspend fun holdLock(account: String, lock: HeldLock): String?
+    /**
+     * Holds [lock], decided inside the edit: refused while the slot is
+     * locked, and a lock the slot already holds is kept over the offered one.
+     */
+    suspend fun holdLock(account: String, lock: HeldLock): LockHold
 
     /** The lock's id — while signed in and while locked alike. */
     suspend fun lockId(account: String): String?
 
-    /** Forgets the lock locally, id and secret. Never touches a locked set. */
-    suspend fun dropLock(account: String)
+    /**
+     * Forgets the lock locally, id and secret, and answers the id it dropped
+     * for the caller to discard. Decided inside the edit: while the slot is
+     * locked nothing changes and it answers null.
+     */
+    suspend fun dropLock(account: String): String?
 
     suspend fun setLockPending(account: String, pending: Boolean)
 

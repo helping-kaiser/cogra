@@ -19,6 +19,7 @@ import com.cogra.crypto.NodeId
 import com.cogra.crypto.Proposal
 import com.cogra.crypto.StructuralBody
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.Outcome
 import com.cogra.domain.compose.ComposeDraft
 import com.cogra.domain.compose.DraftBodyKind
 import com.cogra.domain.history.SeenWatermark
@@ -27,17 +28,22 @@ import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.identity.LocalSessionEnd
 import com.cogra.domain.identity.SignInLeg
+import com.cogra.domain.repo.DeviceLockRepository
+import com.cogra.domain.repo.IssuedLock
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceTarget
+import com.cogra.domain.store.HeldLock
 import com.cogra.domain.testing.FakeDeviceLockRepository
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
@@ -73,6 +79,54 @@ private class EditCounter(private val inner: DataStore<Preferences>) : DataStore
     }
 }
 
+/**
+ * One call that waits where a real one can: armed by [holdNext], the next
+ * call says [reached] and goes on only at [release] — so a test runs another
+ * writer exactly inside that window, the same way on every run.
+ */
+private class HeldBack {
+    private var armed = false
+    private val answer = CompletableDeferred<Unit>()
+    val reached = CompletableDeferred<Unit>()
+
+    fun holdNext() {
+        armed = true
+    }
+
+    fun release() {
+        answer.complete(Unit)
+    }
+
+    suspend fun pass() {
+        if (!armed) return
+        armed = false
+        reached.complete(Unit)
+        answer.await()
+    }
+}
+
+/** The server with an issue answer that can be held back (a slow network). */
+private class HeldBackIssue(private val inner: FakeDeviceLockRepository) : DeviceLockRepository by inner {
+    val hold = HeldBack()
+
+    override suspend fun issue(accessToken: String?): Outcome<IssuedLock> {
+        hold.pass()
+        return inner.issue(accessToken)
+    }
+}
+
+/** A store whose next transaction can be held back before it reads anything. */
+private class HeldBackEdit(private val inner: DataStore<Preferences>) : DataStore<Preferences> {
+    val hold = HeldBack()
+
+    override val data: Flow<Preferences> get() = inner.data
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+        hold.pass()
+        return inner.updateData(transform)
+    }
+}
+
 class LockCustodyStoreTest {
 
     @get:Rule
@@ -89,7 +143,8 @@ class LockCustodyStoreTest {
         val counter = EditCounter(
             PreferenceDataStoreFactory.create(scope = scope) { File(tmp.newFolder(), "test.preferences_pb") },
         )
-        val encrypted = EncryptedStore(counter, MarkingCipher())
+        val edits = HeldBackEdit(counter)
+        val encrypted = EncryptedStore(edits, MarkingCipher())
         val tokens = TokenStoreImpl(encrypted)
         val identity = IdentityStoreImpl(encrypted, tokens)
         val custody = LockCustodyStoreImpl(encrypted)
@@ -99,7 +154,8 @@ class LockCustodyStoreTest {
             passwords[A] = PASSWORD
             passwords[B] = PASSWORD
         }
-        val engine = DeviceLock(custody, tokens, server)
+        val issues = HeldBackIssue(server)
+        val engine = DeviceLock(custody, tokens, issues)
         val endLocal = EndLocalSession(custody, tokens)
 
         suspend fun signIn(account: String) {
@@ -618,5 +674,118 @@ class LockCustodyStoreTest {
         assertThat(w.signInAgain(A, forget = true).ready).isTrue()
         assertThat(w.identity.actorSeed()).isNull()
         assertThat(w.identity.carriedExpectation("c1")).isEqualTo(byteArrayOf(7, 7, 7))
+    }
+
+    // -------------------------------- concurrent writers (one process, many coroutines)
+    //
+    // THE INVARIANT: the stored lock id, the server's row and the locked set
+    // belong together — nothing replaces or drops the id while a set locked
+    // under it is stored.
+
+    @Test
+    fun `a late issue never re-keys a slot that was locked while it waited`() = runTest {
+        val w = World()
+        val seed = w.forgetAccount(A, holdLock = false)
+        // The start's retry asks for a lock; its answer is slow.
+        w.issues.hold.holdNext()
+        val keeper = launch { w.engine.retryHoldOnStart() }
+        w.issues.hold.reached.await()
+        // Meanwhile the Settings switch obtains one, and the session ends elsewhere.
+        w.engine.followForgetSwitch(true)
+        val lockedUnder = w.custody.lockId(A)!!
+        assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.LOCKED)
+        w.issues.hold.release()
+        keeper.join()
+
+        assertThat(w.custody.lockId(A)).isEqualTo(lockedUnder)
+        assertThat(w.custody.heldLock(A)).isNull()
+        // The late lock is discarded; the one the set needs is kept.
+        assertThat(w.server.rows.keys).containsExactly(lockedUnder)
+        assertThat(w.signInAgain(A, forget = true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
+    }
+
+    @Test
+    fun `a switch-off discard never drops the id of a set locked before its drop landed`() = runTest {
+        val w = World()
+        val seed = w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        // The switch's discard has made its checks; its edit waits in the queue.
+        w.edits.hold.holdNext()
+        val switchOff = launch { w.engine.followForgetSwitch(false) }
+        w.edits.hold.reached.await()
+        // A session end that read the opt-in before the switch flipped it locks first.
+        assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.LOCKED)
+        w.edits.hold.release()
+        switchOff.join()
+
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
+        assertThat(w.server.rows).containsKey(id)
+        assertThat(w.signInAgain(A, forget = true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
+    }
+
+    @Test
+    fun `two holds at once keep one lock and discard the other`() = runTest {
+        val w = World()
+        w.forgetAccount(A, holdLock = false)
+        w.issues.hold.holdNext()
+        val keeper = launch { w.engine.retryHoldOnStart() }
+        w.issues.hold.reached.await()
+        w.engine.followForgetSwitch(true)
+        w.issues.hold.release()
+        keeper.join()
+
+        val held = w.custody.heldLock(A)!!
+        assertThat(w.server.rows.keys).containsExactly(held.id)
+    }
+
+    @Test
+    fun `the store never re-keys a locked slot`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.engine.lock(A)
+        w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32)))
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
+        assertThat(w.custody.heldLock(A)).isNull()
+    }
+
+    @Test
+    fun `the store never drops a locked slot's id`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.engine.lock(A)
+        w.custody.dropLock(A)
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
+    }
+
+    @Test
+    fun `the store keeps the lock a slot already holds`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32)))
+        assertThat(w.custody.heldLock(A)?.id).isEqualTo(id)
+    }
+
+    @Test
+    fun `a refused or kept-over hold names the id to discard, never the one the set needs`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        // A slot already holding a lock answers the offered id as unused — the
+        // sign-in's re-hold discards its released lock this way.
+        val kept = w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32)))
+        assertThat(kept.held).isTrue()
+        assertThat(kept.unused).isEqualTo("lock-late")
+        w.engine.lock(A)
+        // Locked: a different id is unused; the set's own id is never named.
+        assertThat(w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32))).unused).isEqualTo("lock-late")
+        val own = w.custody.holdLock(A, HeldLock(id, ByteArray(32)))
+        assertThat(own.held).isFalse()
+        assertThat(own.unused).isNull()
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
     }
 }
