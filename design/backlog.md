@@ -1899,7 +1899,7 @@ not need the pad roundtrip. A composer's × unstages on the spot as
 ever; the graph's edit-board × edges already read "the tag leaves the
 edit", which covers both doors honestly.
 
-### 51 · The length caps and pulls the f2 lanes filed · *status: ruled same day*
+### 51 · The length caps and pulls the f2 lanes filed · *status: ruled same day* · **narrowed 2026-12-02**
 
 Filed by the f2-droid lane 2026-09-10 as a pull-to-refresh + pad-inset
 prompt, renumbered here because the design side's items 47–49 landed
@@ -1911,6 +1911,12 @@ lane's filing: the post veil face's remaining divergences, `HelpDot`'s
 geometry drifting from its board while its KDoc claims conformance,
 item 30, and four surfaces still using spinners as loading states —
 each named in PR #667's body.
+
+Narrowed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+item 30 is closed, the web's loading states conform and its veil face as far as impl's tracking names
+it, and PR #667 is a number from before
+the repository swap. What stays: Android's loading spinners (its A-LOADING-LADDER remainder),
+`HelpDot`'s geometry, which needs a measure, and Android's veil face, which no reading settles.
 ### 52 · The length caps have no affordance · *design* · **drawn 2026-09-11** · **closed 2026-09-11**
 
 Filed by the caps lane 2026-09-10 (renumbered at integration, finally 52), which enforced the title cap (100
@@ -3975,7 +3981,7 @@ rulings and left these calls for his eye. Every one is settled:
   `Nothing carries this tag right now.` and the trace's kind-neutral
   `then what reached you`.
 
-### 121 · What the pads and edits round left open · *design + contract* · **filed 2026-10-01**
+### 121 · What the pads and edits round left open · *design + contract* · **filed 2026-10-01** · **narrowed 2026-12-02**
 
 The pads and edits round (readme §13, *The pads and the edit's
 withdrawals*) executed jakob's D1–D3 and left these for his eye:
@@ -4022,6 +4028,11 @@ Recorded in readme §13, *The kept picks and the pads, ruled*.
   prepare), and what the seal says if it does; and the batch's
   all-or-none, which api-spec's edit docstring promises and its
   cross-record section denies (audit K5.4).
+  Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+  `tmp_dev/2026-12-02-census-532/census-532.md`): the count half is
+  closed — the prepared `writes` are the truth and the seal re-states a
+  count that differs (`EditCompose.md`, both apps). The all-or-none waits
+  for jakob's words on the L1 team's answer (Q57).
 ### 122 · What the entry funnel round left for rulings · *design* · **filed 2026-10-01** · **narrowed 2026-10-02**
 
 The entry funnel round (readme §13, *The entry funnel round*) executed
@@ -4440,7 +4451,7 @@ left these for his eye:
 Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
 roadmap.md's line names the dismissal memory as account state, `User.vouchBackDismissed`.
 
-### 136 · What the 134 and 135 residue left for rulings · *design + contract* · **filed 2026-10-05** · **ruled 2026-10-05**
+### 136 · What the 134 and 135 residue left for rulings · *design + contract* · **filed 2026-10-05** · **ruled 2026-10-05** · **narrowed 2026-12-02**
 
 The residue round (readme §13, *The 134 and 135 residue*) executed
 jakob's seven rulings and left these for his eye. The design bullets are
@@ -4473,6 +4484,11 @@ closed (jakob 2026-10-05, "1-5 all as recommended"; the rulings digest
   waits for its uploads, holding the press client-side; a standing
   citation's `ReferenceClaim` has to say its target was removed and
   carry the removal mark, as a kept pick's target does.
+  Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+  `tmp_dev/2026-12-02-census-532/census-532.md`): both apps hold Sign
+  for the uploads. The removed target's mark needs no contract change
+  (`ReferenceClaim.target` resolves to a Post or Comment carrying
+  `removal`); both apps still owe selecting and drawing it.
 
 ### 13X-passc-entry-b · What the applicant and vouch sidecars left for rulings · *design + docs* · **filed 2026-10-05** · **closed 2026-10-05**
 
@@ -5393,7 +5409,7 @@ person rows (`invites.application`, `profileStances.list.row`,
 the lowercase UUID the wire carries; everything inside a card follows its
 key. No path moved.
 
-### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11**
+### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11** · **narrowed 2026-12-02**
 
 Round 33. `redactedAccount`, `redactedApplication`, `redactedRow` and
 `redactedOpinion` key by the deleted person's actor id, and each rule ends
@@ -5404,6 +5420,11 @@ the live rows' say "id". A rule is reworded only in a named breaking change
 (readme's registry law): for jakob and impl, whether to reword the four in
 the next one, and whether "actor id" and the person's id are one wire field
 (both clients mint the live rows from `User.id`, seam 263).
+
+Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+`tmp_dev/2026-12-02-census-532/census-532.md`): seam 274 answers that they are one wire field, and no
+client change follows a reword. What stays is the reword itself, design's, in the next named breaking
+change of the registry (with item 130's frame key).
 
 ### 155 · After Close: where a seal's, an edit's and the handle change's act shows · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
