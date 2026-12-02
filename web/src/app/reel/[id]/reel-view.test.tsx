@@ -733,7 +733,12 @@ describe("the waits (G5, G21)", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(loading()).toHaveTextContent(/^Loading…$/);
     expect(loading()).toHaveAttribute("data-testid-key", "loading");
-    expect(loading()!.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "inset-0", "place-items-center"]));
+    // Centred on the stage: the plate's own `align-self` kept out of the grid
+    // by its wrapper (the harness measures the centre).
+    expect(loading()!.parentElement!.tagName).toBe("SPAN");
+    expect(loading()!.parentElement!.parentElement!.className.split(" ")).toEqual(
+      expect.arrayContaining(["absolute", "inset-0", "place-items-center"]),
+    );
     expect(screen.queryByRole("progressbar")).toBeNull();
     // The seek line waits for a clip to seek.
     expect(screen.queryByTestId(byNode("reel.seekLine"))).toBeNull();

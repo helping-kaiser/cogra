@@ -914,9 +914,13 @@ function Player({
           caption's head, never in its place (seam 525 point 2). */}
       {loading && !veiled && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center" style={{ zIndex: 2 }}>
-          <ReelPlate node={loadingNode} testId={`${testId}-loading`}>
-            <span className="text-on-surface-variant">{LOADING}</span>
-          </ReelPlate>
+          {/* The plate holds `align-self: flex-start` for the caption's
+              head; wrapped, the grid centres the wrapper instead. */}
+          <span>
+            <ReelPlate node={loadingNode} testId={`${testId}-loading`}>
+              <span className="text-on-surface-variant">{LOADING}</span>
+            </ReelPlate>
+          </span>
         </div>
       )}
       {/* A CLIP THAT CANNOT LOAD (Reel.md:71-75; round 73 for the bare
