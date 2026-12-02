@@ -153,7 +153,9 @@ private fun StagedNameOverKind(name: String, kind: String?, quiet: Boolean, node
     Column(modifier) {
         Text(
             text = name,
-            style = MaterialTheme.typography.bodyMedium.let { if (quiet) it.copy(fontWeight = FontWeight.Normal) else it },
+            style = MaterialTheme.typography.bodyMedium.let {
+                if (quiet) it.copy(fontWeight = FontWeight.Normal) else it
+            },
             color = quietIf(quiet),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
