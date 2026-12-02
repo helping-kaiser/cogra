@@ -341,12 +341,13 @@ private fun StreamPage(
                 SoundDisc(node = REEL / "soundDisc", modifier = corner)
             }
         }
+        StageLoading(waiting = onStage && !veiled && !clipHasFrame(clip.url))
         StreamRail(post, standing, doors)
         StreamCaption(
             post = post,
             veiled = veiled,
             onReveal = onReveal,
-            notice = streamNotice(line, waiting = onStage && !veiled && !clipHasFrame(clip.url)),
+            notice = line,
             onRetry = onRetry,
         )
     }
@@ -361,17 +362,20 @@ private fun StreamPage(
 internal fun streamScale(@Suppress("UNUSED_PARAMETER") ratio: Float): ContentScale = ContentScale.Fit
 
 /** What the stream's plate says at the caption's head, if anything. */
-private enum class StreamLine { End, Fault, Loading }
+private enum class StreamLine {
+    End,
+    Fault,
+}
 
 /**
  * G5 — THE ONE FUNCTION FOR A CLIP WITHOUT ITS PICTURE YET (jakob, seam 513
  * item 29): before the first frame the stage is black, and once
- * [LOADING_AFTER_MS] pass with none `Loading…` stands on the stream's plate. A
- * stall mid-play says nothing new. The last clip's line (`Reel.md:57`) stands
- * when nothing is waiting.
+ * [LOADING_AFTER_MS] pass with none `Loading…` stands on the stream's plate,
+ * centred on the stage — never in the caption's place, so the last clip's line
+ * (`Reel.md:57`) stands beside it (seam 525). A stall mid-play says nothing new.
  */
 @Composable
-private fun streamNotice(line: StreamLine?, waiting: Boolean): StreamLine? {
+private fun BoxScope.StageLoading(waiting: Boolean) {
     var overdue by remember(waiting) { mutableStateOf(false) }
     LaunchedEffect(waiting) {
         if (waiting) {
@@ -379,9 +383,14 @@ private fun streamNotice(line: StreamLine?, waiting: Boolean): StreamLine? {
             overdue = true
         }
     }
-    return when {
-        waiting && overdue -> StreamLine.Loading
-        else -> line
+    if (waiting && overdue) {
+        // Its own line beside any the caption's head carries: a plate line
+        // stands until the clip leaves (`Reel.md:93`).
+        ReelPlate(
+            text = stringResource(R.string.content_reel_loading),
+            node = REEL / "stage" / "loading",
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 }
 
@@ -477,22 +486,20 @@ private fun BoxScope.StreamCaption(
 
 /**
  * The caption's head line on the stream's plate, keyed by its value
- * (`Reel.jsx:181-193`): `end` and `fault` as drawn, `loading` G5's. The load
- * that did not come carries its `Retry`, named `Retry loading more`, asking
- * the origin's next page again (`Reel.md:61`, `:63`).
+ * (`Reel.jsx:181-193`): `end` and `fault` as drawn. The load that did not
+ * come carries its `Retry`, named `Retry loading more`, asking the origin's
+ * next page again (`Reel.md:61`, `:63`).
  */
 @Composable
 private fun StreamNoticePlate(line: StreamLine, notice: DataNode, onRetry: () -> Unit) {
     val key = when (line) {
         StreamLine.End -> "end"
         StreamLine.Fault -> "fault"
-        StreamLine.Loading -> "loading"
     }
     val text = stringResource(
         when (line) {
             StreamLine.End -> R.string.content_reel_last_clip
             StreamLine.Fault -> R.string.content_reel_more_failed
-            StreamLine.Loading -> R.string.content_reel_loading
         },
     )
     val retry: (@Composable () -> Unit)? = if (line == StreamLine.Fault) {
