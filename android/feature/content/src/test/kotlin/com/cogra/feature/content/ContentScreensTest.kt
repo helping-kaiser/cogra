@@ -2924,6 +2924,26 @@ class ContentScreensTest {
     }
 
     /**
+     * RefsSheet.md:11: a row whose post was removed reads `Removed by its
+     * author` in the name's place and opens nothing — the name was the page's
+     * address.
+     */
+    @Test
+    fun aRemovedTargetsRowWearsTheMarkAndOpensNothing() {
+        val removed = testContentTarget("p2", title = null, snippet = null).copy(removed = true)
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(removed))),
+            ),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_name", useUnmergedTree = true)
+            .assertTextEquals("Removed by its author")
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertHasNoClickAction()
+    }
+
+    /**
      * THE COUNT IS A DOOR IN THE THREAD TOO (TopicsLine.jsx:202-212; seam
      * 352): a comment's tags and references come up stacked over the thread.
      */

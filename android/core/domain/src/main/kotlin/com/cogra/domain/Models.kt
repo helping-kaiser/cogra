@@ -730,6 +730,14 @@ sealed interface ReferenceTargetView {
          * picker's lookup.
          */
         val coverUrl: String? = null,
+        /**
+         * The post or comment was removed — by its author, or with its
+         * account's content sweep, which read alike. Its [title] and
+         * [snippet] are gone with it: the citation still stands, and every
+         * surface draws `Removed by its author` where the name stood
+         * (RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:17-21).
+         */
+        val removed: Boolean = false,
     ) : ReferenceTargetView
 }
 

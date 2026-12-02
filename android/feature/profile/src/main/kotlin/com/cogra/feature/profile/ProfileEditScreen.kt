@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
-import com.cogra.core.designsystem.collapsingTop
-import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
@@ -148,13 +146,12 @@ fun ProfileEditScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val collapsingTop = rememberCollapsingTop()
+    // AN EDIT STAGE PINS ITS TOP (design/readme.md "Browse collapses, task
+    // pins", backlog item 98): the way back never leaves mid-task.
     Scaffold(
-        modifier = Modifier.collapsingTop(collapsingTop),
         topBar = {
             TopAppBar(
                 colors = surfaceTopAppBarColors(),
-                scrollBehavior = collapsingTop.scrollBehavior,
                 title = { Text(stringResource(R.string.profile_edit_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("profile_edit_back")) {
