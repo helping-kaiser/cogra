@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { referenceDrafts } from "@/lib/references/claims";
 import { newReferenceDraft, type ReferenceDraft } from "@/lib/references/draft";
 import { ReferenceEntryField } from "./reference-entry-field";
 
@@ -168,6 +169,49 @@ describe("ReferenceEntryField", () => {
       fireEvent.click(screen.getByTestId("compose-reference-0-remove"));
       expect(staged()).toEqual([]);
       expect(screen.queryByTestId("compose-reference-pair")).not.toBeInTheDocument();
+    });
+
+    // EditCompose.md:55-57 and CommentEdit.md:69-71: a standing citation whose
+    // target was removed keeps its row, wearing the removed-mark face, with
+    // Removed by its author where the name stood, and keeps its pair, its
+    // sheet and its ×; RefPairEdit.md:17-21 titles the sheet by the mark and
+    // never says the removed post's name.
+    it("draws a standing citation whose target was removed by its mark, everywhere it is named", () => {
+      const [removed] = referenceDrafts([
+        {
+          targetId: "l1-tide",
+          relevance: 0.4,
+          support: 0.2,
+          withdrawalCost: 1,
+          rawRelevance: 0.4,
+          rawSupport: 0.2,
+          pending: false,
+          target: {
+            __typename: "Post",
+            id: "p-tide",
+            title: { value: "Sunday at the tide market" },
+            author: { handle: "mira" },
+            removal: { by: "AUTHOR" },
+          },
+        },
+      ]);
+      render(<SheetHost initial={[removed!]} />);
+      expect(screen.getByTestId("compose-reference-0-name")).toHaveTextContent("Removed by its author");
+      expect(screen.getByTestId("compose-reference-0")).not.toHaveTextContent("Sunday at the tide market");
+      expect(screen.getByTestId("compose-reference-0-remove")).toHaveAccessibleName(
+        "Remove this citation: Post, Removed by its author",
+      );
+      const select = screen.getByTestId("compose-reference-0-select");
+      expect(select).toHaveAccessibleName("Post, Removed by its author — set how it relates");
+      fireEvent.click(select);
+      expect(pairSheet().open).toBe(true);
+      expect(pairSheet()).toHaveAttribute("aria-label", "Post, Removed by its author");
+      expect(screen.getByTestId("compose-reference-pair-exact-route")).toHaveTextContent(
+        "Set exact values for Post, Removed by its author",
+      );
+      expect(pairSheet()).not.toHaveTextContent("Sunday at the tide market");
+      // The pair stands as it does for a live target.
+      expect(screen.getByTestId("compose-reference-pair-exact")).toHaveTextContent("+0.40 / +0.20");
     });
   });
 });

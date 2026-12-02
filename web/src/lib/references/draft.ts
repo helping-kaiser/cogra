@@ -51,6 +51,11 @@ export type ReferenceTargetView = {
   readonly author?: string;
   readonly createdAt?: string;
   readonly cover?: string | null;
+  /**
+   * The cited post or comment was removed: `label` is the removal mark, the
+   * name is gone, and `href` is null (`normalize.ts`, `removedTargetView`).
+   */
+  readonly removed?: boolean;
 };
 
 export type ReferenceDraft = {
