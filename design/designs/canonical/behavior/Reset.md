@@ -18,6 +18,8 @@ WHEN the reset mail's link is opened GIVEN the link is live -> ResetNew opens
 
 WHEN press Send reset link GIVEN no answer reaches the device -> the field keeps what was typed AND the line That didn't send. Try again. stands above Send reset link AND Send reset link stays, the retry
 
+WHEN press Send reset link GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Send reset link AND Send reset link stays, the retry
+
 WHEN no answer has come 5s after the press of Send reset link -> Send reset link still reads Sending reset link… AND NEVER a slow line or a progress indicator appears
 
 ALWAYS the screen's ways out refuse a press, undimmed and unchanged in face, from 200ms after the press of Send reset link until its answer comes — an entry form keeps its exits held while it submits, the named exception to Close (jakob 2026-11-11)

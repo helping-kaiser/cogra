@@ -26,6 +26,8 @@ WHEN press Restore the key GIVEN the code, read that way, is not 26 characters -
 
 WHEN press Restore the key GIVEN no answer reaches the device -> the field keeps what was typed AND the line That didn't send. Try again. stands above Restore the key AND Restore the key stays, the retry
 
+WHEN press Restore the key GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Restore the key AND Restore the key stays, the retry
+
 WHEN the key is restored -> the line goes AND the reader returns where restore began AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
 
 WHEN the key is restored -> the key-absent state that sent the reader is gone AND the settings row that opened restore shows its key-present board AND the feed's key card leaves AND a draft that waited on the key goes on to be signed

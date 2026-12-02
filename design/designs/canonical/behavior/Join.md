@@ -82,6 +82,8 @@ ALWAYS an errored field's line replaces its hint, and an unerrored field keeps i
 
 WHEN press Create account GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
 
+WHEN press Create account GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
+
 ALWAYS the commit stack reads, in order, the failure line, the line By creating your account you accept the Terms., then Create account GIVEN a press got no answer
 
 WHEN tap Already have an account? Sign in -> SignIn opens
