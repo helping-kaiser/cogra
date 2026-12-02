@@ -715,7 +715,9 @@ describe("the waits (G5, G21)", () => {
   const retry = () => screen.queryByTestId(byNode("reel.stage.retry"));
   const fakeTime = () => {
     vi.useFakeTimers();
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
   };
 
   it("the_stream_never_hands_its_player_the_cover — black before the first picture (G21)", () => {
