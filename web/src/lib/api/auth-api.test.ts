@@ -200,7 +200,9 @@ describe("refreshExecutor", () => {
     expect(answerLost(await refreshExecutor(appClient())("refresh-1"))).toBe(true);
 
     server.use(
-      gqlLink.mutation("RefreshSession", () => new HttpResponse("bad gateway", { status: 502 })),
+      gqlLink.mutation("RefreshSession", () =>
+        HttpResponse.json({ errors: [{ message: "bad gateway" }] }, { status: 502 }),
+      ),
     );
     const answered = await refreshExecutor(appClient())("refresh-1");
     expect(answered.kind).toBe("failed");
