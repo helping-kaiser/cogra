@@ -6,6 +6,8 @@ WHEN press Sign in or join, the band's or a guest gate's, GIVEN the invite link 
 
 WHEN tap New here? Enter your invite on the sign-in screen GIVEN the invite link held no longer works -> JoinInvalid opens
 
+WHEN the registration on Join is refused because its invite link can no longer be used -> JoinInvalid opens
+
 WHEN a dead invite link is opened from outside the app -> the landing stands unchanged AND the snackbar reads This invite link has expired. once AND NEVER JoinInvalid opens
 
 WHEN a dead invite link is opened GIVEN the reader is signed in -> the reader stays where they were AND the snackbar reads This invite link has expired. AND NEVER anything else moves
