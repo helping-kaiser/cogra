@@ -2261,3 +2261,131 @@ async fn a_foreign_cursor_or_an_oversized_page_is_bad_input(pool: PgPool) {
         );
     }
 }
+
+/// The proposals a prepare handed back, decoded as the device decodes
+/// them before signing.
+fn proposals(writes: &Value) -> Vec<common::l1::handshake::Proposal> {
+    writes
+        .as_array()
+        .expect("writes array")
+        .iter()
+        .map(|w| {
+            wire::decode_proposal(
+                &B64.decode(w["canonicalProposal"].as_str().expect("proposal"))
+                    .expect("b64"),
+            )
+            .expect("decodes")
+        })
+        .collect()
+}
+
+fn withdrawal(name: &str) -> Value {
+    json!({ "name": name, "pDirected": 0.0, "pInterest": 0.0 })
+}
+
+impl Rig {
+    /// One standalone tag, staged and pre-signed: in flight, its approval
+    /// not yet given.
+    async fn sealed_tag(&self, token: &str, key: &ActorKey, target: &str, tag: Value) -> Vec<Signed> {
+        let prepared = self.prepare_tag(token, target, tag).await;
+        assert_eq!(
+            errors(&prepared, "prepareTag"),
+            json!([]),
+            "tag refused: {prepared}"
+        );
+        self.pre_sign(token, key, &prepared["prepareTag"]["writes"])
+            .await
+    }
+
+    async fn staged_state(&self, id: &str) -> String {
+        sqlx::query_scalar::<_, String>("SELECT state FROM staged_writes WHERE id = $1::uuid")
+            .bind(id)
+            .fetch_one(&self.pool)
+            .await
+            .expect("reads the state")
+    }
+}
+
+/// A later Tag declares the author's earlier records of the same bundle
+/// still in flight, beside nothing landed: under newest-wins any of them
+/// landing after it would undo it.
+///
+/// (´claim:topics:a-later-tag-lands-after-the-earlier-ones´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tag_withdrawal_declares_the_in_flight_tag_it_withdraws(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig.landed_post(&token, &key, "A post", json!([])).await;
+    let tagged = rig.sealed_tag(&token, &key, &post, tag("saltmaps")).await;
+
+    let withdrawn = rig.prepare_tag(&token, &post, withdrawal("saltmaps")).await;
+    let staged = proposals(&withdrawn["prepareTag"]["writes"]);
+    assert_eq!(staged.len(), 1, "{withdrawn}");
+    assert_eq!(staged[0].deps, vec![tagged[0].pre.act_id()]);
+}
+
+/// The behaviour the declaration buys. A tag is in flight, its approval
+/// held; its withdrawal is approved and a close runs: nothing orders the
+/// withdrawal ahead of the tag. Once the tag is approved one close lands
+/// both, the tag first, and the topic reads withdrawn — never the tag
+/// standing again after the reader took it back.
+///
+/// A later Tag lands only after the earlier records of its bundle, so a withdrawn tag never stands again.
+/// ´claim:topics:a-later-tag-lands-after-the-earlier-ones´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tag_withdrawn_while_in_flight_never_stands_again(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig.landed_post(&token, &key, "A post", json!([])).await;
+    let tagged = rig.sealed_tag(&token, &key, &post, tag("saltmaps")).await;
+    let withdrawn = rig
+        .sealed_tag(&token, &key, &post, withdrawal("saltmaps"))
+        .await;
+    rig.approve(&token, &key, &withdrawn).await;
+    rig.close_and_ingest().await;
+    assert_ne!(
+        rig.staged_state(&withdrawn[0].id).await,
+        "landed",
+        "no close orders the withdrawal ahead of the tag it withdraws"
+    );
+
+    rig.approve(&token, &key, &tagged).await;
+    rig.close_and_ingest().await;
+    assert_eq!(rig.staged_state(&tagged[0].id).await, "landed");
+    assert_eq!(rig.staged_state(&withdrawn[0].id).await, "landed");
+    assert_eq!(rig.post_topics(Some(&token), &post, false).await, json!([]));
+}
+
+/// The same rule the other way: a re-tag over a withdrawal still in
+/// flight lands after it, approved first or not, and the topic stands at
+/// the re-tag.
+///
+/// (´claim:topics:a-later-tag-lands-after-the-earlier-ones´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_retag_over_an_in_flight_withdrawal_stands(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig.landed_post(&token, &key, "A post", json!([])).await;
+    rig.land_tag(&token, &key, &post, tag("saltmaps")).await;
+    let withdrawn = rig
+        .sealed_tag(&token, &key, &post, withdrawal("saltmaps"))
+        .await;
+    let retagged = rig
+        .sealed_tag(
+            &token,
+            &key,
+            &post,
+            json!({ "name": "saltmaps", "pDirected": 0.6, "pInterest": 0.6 }),
+        )
+        .await;
+    rig.approve(&token, &key, &retagged).await;
+    rig.approve(&token, &key, &withdrawn).await;
+    rig.close_and_ingest().await;
+
+    let topics = rig.post_topics(Some(&token), &post, false).await;
+    assert_eq!(topics.as_array().expect("topics").len(), 1, "{topics}");
+    assert_eq!(topics[0]["relevance"], json!(0.6), "{topics}");
+}
