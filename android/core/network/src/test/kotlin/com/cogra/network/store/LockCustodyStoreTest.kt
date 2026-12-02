@@ -769,4 +769,23 @@ class LockCustodyStoreTest {
         w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32)))
         assertThat(w.custody.heldLock(A)?.id).isEqualTo(id)
     }
+
+    @Test
+    fun `a refused or kept-over hold names the id to discard, never the one the set needs`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        // A slot already holding a lock answers the offered id as unused — the
+        // sign-in's re-hold discards its released lock this way.
+        val kept = w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32)))
+        assertThat(kept.held).isTrue()
+        assertThat(kept.unused).isEqualTo("lock-late")
+        w.engine.lock(A)
+        // Locked: a different id is unused; the set's own id is never named.
+        assertThat(w.custody.holdLock(A, HeldLock("lock-late", ByteArray(32))).unused).isEqualTo("lock-late")
+        val own = w.custody.holdLock(A, HeldLock(id, ByteArray(32)))
+        assertThat(own.held).isFalse()
+        assertThat(own.unused).isNull()
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
+    }
 }
