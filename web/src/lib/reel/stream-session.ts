@@ -154,6 +154,11 @@ export function atTheEnd(state: StreamState): boolean {
   return state.index === state.clips.length - 1 && !state.hasMore;
 }
 
+/** "Nothing here yet." — every clip the stream held has left it (round 73's `emptied`; jakob 2026-11-30, 29.4). */
+export function emptied(state: StreamState): boolean {
+  return state.clips.length === 0;
+}
+
 export class StreamSession {
   private state: StreamState;
   private readonly listeners = new Set<() => void>();
@@ -161,6 +166,21 @@ export class StreamSession {
   private failedLoad = false;
   /** The reader swiped up past the loaded clips since the last load landed. */
   private wanted = false;
+  /**
+   * EVERY CLIP THE LIST GAVE, in its order, the ones a hide took out included:
+   * `state.clips` is this less `drop`, so an Undo puts them back in their
+   * places (jakob 2026-11-30, 29.4).
+   */
+  private all: PostView[];
+  private drop: (clip: PostView) => boolean = () => false;
+  /** The clip that stood when the last clip left — where an Undo from the emptied stream stands again. */
+  private emptiedOn: string | null = null;
+  /**
+   * The authors already hidden when the stream first knew the reader's hidden
+   * set (`syncHidden`): their clips came with the list it was opened from — a
+   * hidden person's own profile — and stay; only a hide made since takes clips out.
+   */
+  private hiddenAtOpen: Set<string> | null = null;
 
   constructor(
     origin: StreamOrigin,
@@ -170,6 +190,7 @@ export class StreamSession {
     hasMore: boolean,
   ) {
     const clips = rows.filter(isStreamClip);
+    this.all = clips;
     const at = clips.findIndex((clip) => clip.id === startId);
     this.state = {
       origin,
@@ -188,6 +209,88 @@ export class StreamSession {
   /** Whether `postId` is one of the stream's clips — a return into it. */
   holds(postId: string): boolean {
     return this.state.clips.some((clip) => clip.id === postId);
+  }
+
+  /**
+   * THE READER'S HIDDEN SET, AS IT STANDS NOW (ReelMenu.md: "that person's
+   * clips leave the stream at once, the one on screen too"). `isHidden` is the
+   * set's answer; `known` says the set has been read, so the authors hidden
+   * before the stream opened can be told from a hide made on it. A person
+   * unhidden since leaves that first count, so hiding them again takes their
+   * clips out.
+   */
+  syncHidden(isHidden: (author: string) => boolean, known: boolean): void {
+    if (this.hiddenAtOpen === null) {
+      if (!known) return;
+      this.hiddenAtOpen = new Set(
+        this.all.map((clip) => clip.author?.id).filter((id): id is string => id != null && isHidden(id)),
+      );
+    }
+    const atOpen = this.hiddenAtOpen;
+    for (const author of atOpen) if (!isHidden(author)) atOpen.delete(author);
+    this.exclude((clip) => {
+      const author = clip.author?.id;
+      return author != null && isHidden(author) && !atOpen.has(author);
+    });
+  }
+
+  /**
+   * Takes out the clips `drop` names and puts back the ones it no longer
+   * names, each in its place in the list. THE SCREEN STAYS ON ITS CLIP while
+   * that clip stands (29.4: "Undo puts the clips back … and the screen stays on
+   * the clip it shows"); a clip on screen that leaves hands the screen to the
+   * next clip standing after it, else to the one before it (29.4: "a hidden
+   * last clip: the one before takes the screen"), else to no clip at all — the
+   * emptied stream, which stays.
+   */
+  exclude(drop: (clip: PostView) => boolean): void {
+    this.drop = drop;
+    this.reflow();
+  }
+
+  /**
+   * The clip `post.id` as it stands now — a removal's mark taken or learned
+   * (ReelMenu.md: "the stream stays on it"; round 73, 29.5: "its mark stands
+   * on reel.stage at once"). Nothing moves.
+   */
+  replace(post: PostView): void {
+    const at = this.all.findIndex((clip) => clip.id === post.id);
+    if (at < 0) return;
+    this.all = this.all.map((clip) => (clip.id === post.id ? post : clip));
+    this.reflow();
+  }
+
+  private reflow(): void {
+    const standing = onScreen(this.state)?.id ?? this.emptiedOn;
+    const clips = this.all.filter((clip) => !this.drop(clip));
+    if (clips.length === 0) {
+      this.emptiedOn = standing;
+      this.set({ clips, index: 0, fault: false });
+      return;
+    }
+    this.emptiedOn = null;
+    let index = standing === null ? 0 : clips.findIndex((clip) => clip.id === standing);
+    let handedBack = false;
+    if (index < 0) {
+      const from = this.all.findIndex((clip) => clip.id === standing);
+      const after = this.all.slice(from + 1).find((clip) => !this.drop(clip));
+      const before = this.all
+        .slice(0, Math.max(0, from))
+        .reverse()
+        .find((clip) => !this.drop(clip));
+      handedBack = after === undefined;
+      index = Math.max(0, clips.indexOf((after ?? before)!));
+    }
+    const moved = clips[index]?.id !== standing;
+    const same =
+      index === this.state.index &&
+      clips.length === this.state.clips.length &&
+      clips.every((clip, at) => clip === this.state.clips[at]);
+    if (same) return;
+    this.set({ clips, index, fault: moved ? false : this.state.fault });
+    // The clip before took the screen as the list's last loaded one: the
+    // clips after it are asked for, as on any arrival there.
+    if (handedBack) this.prefetch();
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -270,10 +373,13 @@ export class StreamSession {
         return;
       }
       hasMore = page.value.hasMore;
-      const known = new Set(this.state.clips.map((clip) => clip.id));
+      const known = new Set(this.all.map((clip) => clip.id));
       const arrived = page.value.rows.filter((row) => isStreamClip(row) && !known.has(row.id));
-      found = arrived.length > 0;
-      this.set({ clips: [...this.state.clips, ...arrived], hasMore });
+      this.all = [...this.all, ...arrived];
+      // A page whose clips are all a hidden person's brings none to the screen.
+      found = arrived.some((clip) => !this.drop(clip));
+      this.set({ hasMore });
+      this.reflow();
     }
     this.failedLoad = false;
     this.wanted = false;

@@ -1,6 +1,5 @@
 package com.cogra.feature.home
 
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -13,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.ErrorCode
@@ -232,13 +230,13 @@ class StatusBannersTest {
 
     @Test
     fun aRateLimitedResendShowsTheDeliberateRefusalCopy() {
-        val context: Context = ApplicationProvider.getApplicationContext()
+        // copy-voice RATE_LIMITED: a spent mail budget, not sign-in's backoff.
         render(
             applicant(awaiting(emailVerified = false))
                 .copy(resendError = ErrorCode.RATE_LIMITED),
         )
         compose.onNodeWithTag("resend_error")
-            .assertTextEquals(context.getString(R.string.error_rate_limited))
+            .assertTextEquals("Too many tries. Wait a little, then try again.")
         compose.onNodeWithTag("verify_resent").assertDoesNotExist()
     }
 
