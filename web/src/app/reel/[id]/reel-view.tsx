@@ -224,6 +224,10 @@ function Stream({ session }: { session: StreamSession }) {
   // fresh read behind the score door — stands as its mark at once (round 73,
   // jakob 2026-11-30, 29.5).
   const clip = held === undefined ? undefined : withCachedRemoval(client, held);
+  // The stream holds what it learned, so the mark stays put once seen.
+  useEffect(() => {
+    if (clip !== undefined && clip !== held) session.replace(clip);
+  }, [clip, held, session]);
   const back = streamBack(state.origin);
   const phase = useAuthPhase();
   const reader = useActiveAccountId();
@@ -232,6 +236,10 @@ function Stream({ session }: { session: StreamSession }) {
   const [moved, setMoved] = useState<"next" | "previous" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The clip the menu was last raised over, kept past the stream's last clip
+  // (React's "storing information from previous renders" pattern).
+  const [lastClip, setLastClip] = useState<PostView | null>(clip ?? null);
+  if (clip !== undefined && clip.id !== lastClip?.id) setLastClip(clip);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
 
   // THE READER'S HIDDEN SET TAKES CLIPS OUT AT ONCE (ReelMenu.md: "that
@@ -334,6 +342,29 @@ function Stream({ session }: { session: StreamSession }) {
     />
   );
   const bar = <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />;
+  // THE POST'S OWN MENU, over the stream (ReelMenu.md; ReelMenu.jsx): the
+  // card's rows, the reader's or the own, through the one host every surface
+  // raises it with — Save, Hide and their Undo, Report's confirm, Remove's
+  // think-twice dialog, the readings, the license and the guest gate are that
+  // host's, never a second copy. Its sheet suspends the stage as the comments
+  // sheet does, so the clip pauses under it and plays on from where it paused
+  // when it closes without leaving. No Share row folds in at any width: the
+  // rail keeps the share (round 73, a reading written as law). It outlives the
+  // last clip, so a hide that empties the stream lets the sheet finish closing.
+  const menu = (
+    <PostMenuHost
+      post={clip ?? lastClip}
+      open={menuOpen}
+      onClose={() => setMenuOpen(false)}
+      nodes={{ sheet: part(REEL, "menuSheet"), row: reelMenuRow }}
+      testId="reel-menu"
+      notify={notify}
+      narrowShare={false}
+      // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
+      // "the reader's own clip's removal is taken -> the stream stays on it").
+      onRemoved={(removed) => session.replace(removed)}
+    />
+  );
 
   if (clip === undefined) {
     // EVERY CLIP WAS THE HIDDEN PERSON'S: the stream STAYS and reads the house
@@ -353,6 +384,7 @@ function Stream({ session }: { session: StreamSession }) {
           {snackbar}
         </Ground>
         {bar}
+        {menu}
       </>
     );
   }
@@ -393,27 +425,7 @@ function Stream({ session }: { session: StreamSession }) {
           question 29.3: "the bottom bar should have the apps theme color and
           not always black"). */}
       {bar}
-      {/* THE POST'S OWN MENU, over the stream (ReelMenu.md; ReelMenu.jsx):
-          the card's rows, the reader's or the own, through the one host every
-          surface raises it with — Save, Hide and their Undo, Report's confirm,
-          Remove's think-twice dialog, the readings, the license and the guest
-          gate are that host's, never a second copy. Its sheet suspends the
-          stage as the comments sheet does, so the clip pauses under it and
-          plays on from where it paused when it closes without leaving. No
-          Share row folds in at any width: the rail keeps the share (round 73,
-          a reading written as law). */}
-      <PostMenuHost
-        post={clip}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        nodes={{ sheet: part(REEL, "menuSheet"), row: reelMenuRow }}
-        testId="reel-menu"
-        notify={notify}
-        narrowShare={false}
-        // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
-        // "the reader's own clip's removal is taken -> the stream stays on it").
-        onRemoved={(removed) => session.replace(removed)}
-      />
+      {menu}
       {/* THE SAME COMMENTS SHEET, over the clip (Reel.md:71): its covering
           layer stops the clip — a sheet suspends the stage. */}
       <CommentsSheet
