@@ -469,7 +469,9 @@ async fn a_write_whose_dependency_died_unsent_expires_with_it(pool: PgPool) {
 }
 
 /// A dependency whose approval left may still be ordered, so its expiry
-/// takes nothing with it: the dependent keeps its own horizon.
+/// takes nothing with it: the dependent keeps its own horizon. The
+/// collection never expires such a dependency itself, so the test expires
+/// it directly, as an earlier collection would have left it.
 ///
 /// A dependency whose approval was sent cascades nothing when it expires.
 /// ´claim:staged:a-dependency-whose-approval-left-cascades-nothing´
@@ -490,6 +492,7 @@ async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
     )
     .await;
 
+    expire_regardless_of_sends(&pool, sent_id, 8).await;
     staged::expire_due(&pool, 8, 8).await.expect("gc");
     assert_eq!(state_of(&pool, sent_id).await, StagedState::Expired);
     assert_eq!(
