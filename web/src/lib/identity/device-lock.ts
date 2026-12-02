@@ -242,19 +242,33 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
       if (issued.kind !== "success") return "failed";
       const key = await importLockSecret(issued.value.secret);
       issued.value.secret.fill(0);
-      const replaced = await identity.holdLock(account, { id: issued.value.id, key });
-      if (replaced !== null) await discardServerHalf(replaced, accessToken);
-      return "held";
+      const minted = issued.value.id;
+      // THE INVARIANT: the stored lock id, the server's row and the locked set
+      // belong together — no path replaces or drops a lock id while a set
+      // locked under it is stored. The issue's await is a window in which
+      // another tab may hold and lock, so the slot is read again inside the
+      // section every lock and unlock runs in, and only then held. The
+      // network stays outside it: a hung call must not hold up a sign-out.
+      const section = await exclusive(account, async () => {
+        if ((await identity.heldLock(account)) !== null) return { held: true, unused: minted };
+        if ((await identity.lockedSet(account)) !== null) return { held: false, unused: minted };
+        return { held: true, unused: await identity.holdLock(account, { id: minted, key }) };
+      });
+      if (section.unused !== null) await discardServerHalf(section.unused, accessToken);
+      return section.held ? "held" : "failed";
     },
 
     async discard(account, accessToken) {
-      const id = await identity.lockIdOf(account);
-      if (id === null) return;
-      // NEVER while locked: the server half is then the only way back to the
-      // locked set, and discarding it would erase the key.
-      if ((await identity.lockedSet(account)) !== null) return;
-      await identity.dropLock(account);
-      await discardServerHalf(id, accessToken);
+      // Checked and dropped in one section (the invariant at `ensureHeld`):
+      // NEVER while locked, since the server half is then the only way back
+      // to the locked set, and discarding it would erase the key.
+      const id = await exclusive(account, async () => {
+        const held = await identity.lockIdOf(account);
+        if (held === null || (await identity.lockedSet(account)) !== null) return null;
+        await identity.dropLock(account);
+        return held;
+      });
+      if (id !== null) await discardServerHalf(id, accessToken);
     },
 
     lock(account, clearTokens) {

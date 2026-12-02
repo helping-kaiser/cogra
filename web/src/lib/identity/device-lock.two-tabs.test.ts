@@ -46,23 +46,23 @@ function gate(): Gate & { arrive: () => Promise<void> } {
 
 /** The Web Locks API's exclusive `request(name, callback)`, shared by every tab of the origin. */
 function fakeLockManager() {
-  const tails = new Map<string, Promise<void>>();
-  let queued = 0;
+  const names = new Map<string, { held: boolean; waiting: (() => void)[] }>();
   return {
+    /** Requests waiting while another holds their name. */
     get queued() {
-      return queued;
+      return [...names.values()].reduce((n, s) => n + s.waiting.length, 0);
     },
     async request<T>(name: string, callback: () => Promise<T>): Promise<T> {
-      const before = tails.get(name) ?? Promise.resolve();
-      let release!: () => void;
-      tails.set(name, before.then(() => new Promise<void>((r) => (release = r))));
-      queued += 1;
-      await before;
-      queued -= 1;
+      const slot = names.get(name) ?? { held: false, waiting: [] };
+      names.set(name, slot);
+      if (slot.held) await new Promise<void>((grant) => slot.waiting.push(grant));
+      else slot.held = true;
       try {
         return await callback();
       } finally {
-        release();
+        const next = slot.waiting.shift();
+        if (next === undefined) slot.held = false;
+        else next();
       }
     },
   };
@@ -253,7 +253,45 @@ describe.each(modes)("two tabs, %s", (_name, webLocks) => {
   });
 });
 
-describe("two tabs, with Web Locks: discard", () => {
+// Without `navigator.locks` these two stay open: nothing keeps the other tab
+// out between a check and its write. Every browser this app supports ships
+// Web Locks in a secure context.
+describe("two tabs, with Web Locks: a tab paused between its check and its write", () => {
+  it("a_hold_paused_after_its_check_never_rekeys_the_other_tabs_set", async () => {
+    const locks = fakeLockManager();
+    vi.stubGlobal("navigator", { locks });
+    const w = browser();
+    const hold = gate();
+    const tabA = w.tab();
+    const tabB = w.tab((s) => ({
+      ...s,
+      holdLock: async (account, lock) => {
+        await hold.arrive();
+        return s.holdLock(account, lock);
+      },
+    }));
+    const seed = await unbackedForgetAccount(tabA);
+
+    // Tab B has its answer and found the slot empty; it is about to hold.
+    const heldB = tabB.engine.ensureHeld(A);
+    await hold.reached;
+
+    // Tab A obtains a lock and its session ends — or it waits for B's section.
+    const ending = tracked(
+      (async () => {
+        await tabA.engine.ensureHeld(A);
+        return tabA.engine.lock(A, w.clearTokens);
+      })(),
+    );
+    await until(() => locks.queued > 0 || ending.settled);
+    hold.open();
+    expect(await heldB).toBe("held");
+    expect(await ending.promise).toBe(true);
+
+    await expectSignInOpensTheSet(w, tabA, seed);
+  });
+
+
   it("a_discard_paused_between_its_check_and_its_drop_never_strands_the_other_tabs_set", async () => {
     const locks = fakeLockManager();
     vi.stubGlobal("navigator", { locks });
