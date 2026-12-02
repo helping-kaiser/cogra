@@ -7581,3 +7581,22 @@ newness is read by signing time, where an act signed later and landed first woul
 Posts and Comments tabs' law says "at the head of the list, above every landed one". Options: (a) the
 docs' reading: the chronicle's sentence says the head as the tabs' do [lean: his accepted words]; (b)
 signing time, and the docs change. Neither side is changed. For jakob.
+
+### 350 · The Reel's seek line while the first frame loads · *design* · **filed 2026-12-02**
+
+Round 80, item 6 (seam 544, point 4; seam 545, point 4). `Reel.md:23`: "ALWAYS the stream wears
+reel.soundDisc and reel.seekLine"; the board's `state` chip draws no seek line on `loading` (round 73,
+jakob 2026-11-30, 29.2), nor on `unloaded` and `unloaded-bare` (`Reel.jsx`, `seekShown`). No ruling
+covers the wait. Android keeps the line on the loading face. Options: (a) no line before there is a clip
+to seek, and the sentence names the waits as its exception [lean: the board as drawn, nothing to seek];
+(b) the line shown empty on the waits, and the board draws it. Nothing changed. For jakob.
+
+### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02**
+
+Round 80, item 6 (seam 544, point 7; seam 545, point 7). The switch is all that exists: `Settings.md:39`
+(it flips, no dialog asks), `:41` (it stays on this device), copy-voice's *The multi-action switch*, and
+one clause in `docs/implementation/roadmap.md:105`. No sidecar reads it, no board draws a confirmation,
+no flow names one, and the web's `MultiActionConfirm` is mounted nowhere. Options: (a) name the flows it
+governs and draw the confirmation, new words; (b) retire the switch, every signing of several acts
+already passing a seal that lists what is signed. What Android does with it is asked of the
+implementation loop (seam 545). Nothing changed. For jakob.
