@@ -3093,8 +3093,33 @@ function editFootCount({ unchanged, faultHoles }) {
       <div style={{ display: "{{footSlowShown}}", flexDirection: "column" }} {...chipCopy("signing", "slow")}>
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
+      <EditSettlingLine />
     </>
   );
+}
+
+/* ONE EDIT IN FLIGHT (round 77; jakob 2026-11-30, 21: "one edit or profile
+   change in flight, the line `Your last change is still settling.` with
+   `Save` dimmed"). `ProfileEdit`'s `settling`, mirrored: the edit opened
+   while the last edit of this post or comment has not landed keeps `Sign the
+   edit` visible and inert, and the line stands in the place the footer's
+   `Nothing to sign yet` takes (`EditComposeUnchanged`), in its quiet voice,
+   announced as a status — never the bug notice. The edit opens with nothing
+   staged, so no `Withdrawn:` line stands. The `last` chip's `settling` draws
+   it on `EditCompose` and `CommentEdit`; named `settling` and its `line`, as
+   the profile's. */
+function EditSettlingLine() {
+  return (
+    <div role="status" style={{ display: "{{settlingShown}}", alignItems: "center", justifyContent: "center" }} data-node="settling">
+      <QuietNote node="line">Your last change is still settling.</QuietNote>
+    </div>
+  );
+}
+
+/* The withdrawn line's wrapper on the boards that draw the `last` chip: at
+   `settling` the edit stands as it opens, nothing staged. */
+function editWithdrawn(holes, line) {
+  return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -3111,6 +3136,9 @@ function editFootSign({ unchanged, faultHoles }) {
         <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
       <div style={{ display: "{{signRefusedShown}}" }} {...chipCopy("upload", "refused")}>
+        <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
+      </div>
+      <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
         <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
     </>
@@ -3255,7 +3283,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             </div>
             {holes && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {!unchanged && <WithdrawnLine name="#coastroad" node="withdrawn" />}
+            {!unchanged && editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3276,7 +3304,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {!unchanged && <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />}
+            {!unchanged && editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3422,7 +3450,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             </div>
             {holes && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            <WithdrawnLine name="#coastroad" node="withdrawn" />
+            {editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3438,7 +3466,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />
+            {editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3457,11 +3485,25 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <UploadStatusLine failed onRetry={() => {}} />
           </div>
         )}
-        <ActsFooter count={5} node="acts" />
+        {holes ? (
+          <>
+            <div style={{ display: "{{footShown}}", flexDirection: "column" }}>
+              <ActsFooter count={5} node="acts" />
+            </div>
+            <EditSettlingLine />
+          </>
+        ) : (
+          <ActsFooter count={5} node="acts" />
+        )}
         {holes ? (
           <>
             <div style={{ display: "{{signRestShown}}" }}>
               <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
+            </div>
+            {/* `last` = settling (round 77): the commit visible and inert, a
+                drawn copy carrying no name, as the `recrop-failed` one. */}
+            <div style={{ display: "{{signSettlingShown}}" }}>
+              <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>
               <Button style={{ width: "100%" }} busy busyLabel="Signing the edit…">Sign the edit</Button>
