@@ -13540,6 +13540,27 @@ text on the canonical boards, the masters and their examples (backlog 314).
   tree shares no fixture with these boards and was not changed; its
   person-voice strings, and one post in `designs/core-loop/`, are backlog 334.
 - **Registry** unchanged: no path added or gone.
+
+### Round 76, the backlog's truth pass — 2026-12-02
+
+Which backlog items are really open before the MVP. Every header without a
+final stamp (`closed`, `built`, `done`, `retired`, `fixed`, or a parking
+form) was read to its end and checked against this section, the rulings and
+the tree: 128 items, the `drawn` and `ruled` stamps among them, since those
+say a step happened and not that the item is done.
+
+- **Stamped.** 77 headers take ` · **closed <date>**`, the date the proof
+  gives; ten of them (10, 13, 52, 55, 58, 59, 62, 89, 107, 327), closed by a
+  record outside their body, gain one `Closed by …` line naming it. Eleven
+  part-done items take ` · **narrowed <date>**`. No item's text changed.
+- **Open.** 51: 18 wait for jakob, 15 are part done with a named remainder,
+  13 wait for the implementation side, 4 need no decision, 1 is parked.
+- **Found.** The Terms page and the Privacy Policy page that `Join`'s two
+  doors open are still `gap` ends in `graph.json` and had no item of their
+  own; backlog 23 carries them. Backlog 140 still reads an opinion-only edit
+  as awaiting jakob, ruled (a) on 2026-10-16 and law in `EditCompose.md`;
+  backlog 184's second paragraph is backlog 176's question.
+- **Registry** unchanged; no board, rule or copy touched.
 ---
 
 ## 14. The canvases
