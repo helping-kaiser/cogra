@@ -1699,6 +1699,19 @@ class ComposeWizardScreenTest {
         compose.onNodeWithText("Remove it", substring = true).assertIsDisplayed()
     }
 
+    // ComposePickedErrors.md:21 and :9: a moving GIF is refused in the board's
+    // words, its only way out Remove it.
+    @Test
+    fun aMovingGifIsRefusedInTheBoardsWords() {
+        val moving = RefusedPick("content://media/moving.gif", UploadFailure.ANIMATED_GIF)
+        val state = withPicks.copy(refused = listOf(moving))
+        compose.setContent { Wizard(state) }
+
+        compose.onNodeWithText("That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun theStepStaysUsableWithNothingPickedButSomethingRefused() {
         val state = ComposeWizardState(
