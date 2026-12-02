@@ -16,6 +16,9 @@ import {
   sessionAuthOf,
   uploadKeyBackup,
 } from "./auth-api";
+import { answerLost } from "./outcome";
+import { authorizedLink } from "@/lib/apollo-link";
+import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
 
 const server = startMswServer();
@@ -182,6 +185,28 @@ describe("refreshExecutor", () => {
     expect(outcome.kind).toBe("refused");
     if (outcome.kind !== "refused") return;
     expect(outcome.errors[0]?.code).toBe("REFRESH_TOKEN_INVALID");
+    expect(answerLost(outcome)).toBe(false);
+  });
+
+  // Through the app's own chain (`authorizedLink`): a dropped connection is a
+  // lost answer the refresher may retry; a server's error status is an answer.
+  it("reads a dropped connection as a lost answer and a 502 as answered", async () => {
+    const appClient = () =>
+      new ApolloClient({
+        cache: new InMemoryCache(),
+        link: authorizedLink(createTokenStore(), "http://localhost/graphql", () => Promise.resolve()),
+      });
+    server.use(gqlLink.mutation("RefreshSession", () => HttpResponse.error()));
+    expect(answerLost(await refreshExecutor(appClient())("refresh-1"))).toBe(true);
+
+    server.use(
+      gqlLink.mutation("RefreshSession", () =>
+        HttpResponse.json({ errors: [{ message: "bad gateway" }] }, { status: 502 }),
+      ),
+    );
+    const answered = await refreshExecutor(appClient())("refresh-1");
+    expect(answered.kind).toBe("failed");
+    expect(answerLost(answered)).toBe(false);
   });
 });
 
