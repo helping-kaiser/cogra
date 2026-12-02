@@ -91,6 +91,20 @@ function classify(error: unknown): Outcome<never> {
 }
 
 /**
+ * A failure that carried no answer: the request left, or may have left, and
+ * no HTTP response was read. The Fetch standard rejects with a `TypeError` on
+ * a network error and with the signal's abort reason on an abort — an
+ * `AbortError`, or a `TimeoutError` from `AbortSignal.timeout`
+ * (fetch.spec.whatwg.org, "fetch() method"). Everything else that fails
+ * (`ServerError`, `ServerParseError`, GraphQL errors, a contract break) was
+ * answered.
+ */
+export function answerLost(outcome: Outcome<unknown>): boolean {
+  if (outcome.kind !== "failed" || !(outcome.cause instanceof Error)) return false;
+  return ["TypeError", "AbortError", "TimeoutError"].includes(outcome.cause.name);
+}
+
+/**
  * Transport split: run an Apollo call and lift its result into an outcome.
  * Apollo v4 surfaces GraphQL errors on `result.error` under the default
  * error policy and rejects on link-level faults — both land in `failed`.
