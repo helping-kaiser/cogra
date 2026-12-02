@@ -7515,3 +7515,68 @@ no answer only. A read the server answers `INTERNAL`, such as `ResetNew`'s link 
 load, falls to no line. The forms that read at their press (`Restore`, `InviteEntry`) now take the form's
 answered-refusal line (round 78). Options: (a) the read's no-answer line for both, as a card's two answers
 read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
+
+### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02**
+
+Round 79, item 4, a PROPOSAL not drawn (audit B9; seam 537, point 10). `approveApplicants` refuses
+`BAD_INPUT` pinned to the entry (`approvals.<i>.application`): already approved, already rejected, the
+applicant already landed, unknown or another member's queue, no longer approvable, email not verified,
+no key attached (`facts-533.md` §10). `ApprovePad.md` reads only a `BAD_INPUT` naming no field; both apps
+show `That didn't send. Try again.` with a `Retry` that re-sends the refused approval. The ask pad's
+branch (`VouchAskPad.md:27`) opens `VouchAskUnusable`, whose words cover one case alone, `@noor is
+already in` · `See @noor's profile`, on a page whose back arrow returns where a link opened. The
+not-registered cases have words on Invites: the row's `Not fully registered yet` and the snackbar
+`@imke has to finish registering before you can approve`. Approved or closed elsewhere, unknown and no
+longer approvable have none. Options: (a) the mirrored branch: Set closes the pad and the case answers in
+its own words, the landed case on `VouchAskUnusable`, the not-registered case as its row does, words of
+jakob's for the rest [lean: the ask path's ruled shape]; (b) the row leaves the queue and the pad closes
+onto Invites, the queue read again, silent or with a snackbar in new words; (c) a line in the pad in
+place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
+
+### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02**
+
+Round 79, item 2, not written (audit C7; seam 537, point 13). The switch writes `setPreferences`. The
+comforts' rule (copy-voice, *A read-side comfort that fails*) names save, unsave, hide, undo, unhide and
+the default license, never a switch, and its reading is the row's `That didn't go through.` with
+`Retry`, where `Settings.md` gives the switch no second line, on or off. Both apps put the switch back and
+show the snackbar `That didn't send. Try again.`, also for an answered fault, against
+`NetworkError.md`'s "a failure is never carried on the snackbar". Options: (a) the comforts' rule takes
+the switch: it goes back and the row's second line reads `That didn't go through.` with `Retry` while
+the failure stands [lean: one rule for every read-side comfort]; (b) the switch goes back and the
+snackbar carries no answer and an answered fault, as both apps do; (c) the switch goes back silently.
+For jakob.
+
+### 347 · A clip the server could not re-encode: the fault or the refusal · *design* · **filed 2026-12-02**
+
+Round 79, item 1 (audit A4; seam 537, point 9). A clip the server re-encodes reads as still uploading
+(round 79). When the re-encode ends `FAILED` (`failureReason`; "Uploading the file again is a fresh
+attempt", `schema.graphql`), both apps show the server's reason with `Remove` alone. Copy-voice's refusal
+(*A picture the server refuses at upload*) rests on "retrying cannot change the answer" for a file
+refused at its upload, and the contract says a second upload is a fresh attempt, so the rule's words do
+not settle it. Options: (a) the refusal, `That video didn't upload.` with `Remove it` alone, the gate's
+`The video didn't upload.` [lean: the reasons (too long, no encoder, gave up) rarely change, and both
+apps draw it]; (b) the fault, `That video didn't upload.` with `Retry`, a fresh upload, and `Remove it`;
+(c) by reason, which needs a code on the wire. The reason's own words on screen are the implementation
+side's. For jakob.
+
+### 348 · Three choices stay on this device and the page says so for one · *design* · **filed 2026-12-02**
+
+Round 79, found on item 2. Copy-voice (*Where a setting lives is said only when it is this device*):
+"one that stays on this device says so where it is set", Reading's `Both choices stay on this device.`
+being that line. `Settings.md` keeps three more choices on this device, the theme, the input (`The pad`,
+`Sliders`, `Typed values`) and `Confirm multi-action submits` (round 79), and nothing on the page says so
+for them. Options: (a) each group says so in its "?" or footnote, new words; (b) the rule reads as
+Reading's alone, the theme being a platform convention; (c) as drawn. For jakob.
+
+### 349 · Where a still-settling post stands on the chronicle: "lead" or "by newness" · *design* · **filed 2026-12-02**
+
+Round 79, item 5, inspected, not resolved (seam 537 A). `api-spec.md` (`User.chronicle`): the posts and
+comments a person signed that are still settling "lead it"; `schema.graphql`: "ahead of them".
+`Profile.md:31`, `ProfileOther.md:27`: "in its place by newness among the landed ones". jakob's
+2026-11-23 point 6 accepted the recommendation "at its head" and added "ride the lists in their normal
+position … very high at the top if not the first ones". Under the docs' clock (landed entries in landing
+order, pending ones above every epoch) both sentences put a settling act first; they part only if
+newness is read by signing time, where an act signed later and landed first would stand above it. The
+Posts and Comments tabs' law says "at the head of the list, above every landed one". Options: (a) the
+docs' reading: the chronicle's sentence says the head as the tabs' do [lean: his accepted words]; (b)
+signing time, and the docs change. Neither side is changed. For jakob.
