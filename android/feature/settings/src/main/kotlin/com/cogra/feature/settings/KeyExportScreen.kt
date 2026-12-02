@@ -39,11 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cogra.core.designsystem.CollapsingTop
-import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.KeyGate
-import com.cogra.core.designsystem.collapsingTop
-import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.domain.identity.ExportedSecret
@@ -73,10 +69,10 @@ fun KeyExportScreen(
     val gate = rememberKeyGateRunner(keyGate)
     val revealSubtitle = stringResource(R.string.key_gate_export)
     KeyGateWarning(gate)
-    val collapsingTop = rememberCollapsingTop()
+    // A CEREMONY PINS ITS TOP (design/readme.md "Browse collapses, task pins",
+    // backlog item 98): the way back never leaves mid-task.
     Scaffold(
-        modifier = Modifier.collapsingTop(collapsingTop),
-        topBar = { KeyExportTopBar(collapsingTop, onBack, deletionBand) },
+        topBar = { KeyExportTopBar(onBack, deletionBand) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -105,14 +101,13 @@ fun KeyExportScreen(
     }
 }
 
-/** The page's header, with the deletion band directly under it, collapsing with it (`FeedDeleting.md:5`). */
+/** The page's pinned header, with the deletion band directly under it (`FeedDeleting.md:5`). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KeyExportTopBar(collapsingTop: CollapsingTop, onBack: () -> Unit, deletionBand: @Composable () -> Unit) {
+private fun KeyExportTopBar(onBack: () -> Unit, deletionBand: @Composable () -> Unit) {
     Column {
         TopAppBar(
             colors = surfaceTopAppBarColors(),
-            scrollBehavior = collapsingTop.scrollBehavior,
             title = {
                 Text(
                     text = stringResource(R.string.key_export_title),
@@ -131,7 +126,7 @@ private fun KeyExportTopBar(collapsingTop: CollapsingTop, onBack: () -> Unit, de
                 }
             },
         )
-        CollapsingTopBand(collapsingTop) { deletionBand() }
+        deletionBand()
     }
 }
 
