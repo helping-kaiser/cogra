@@ -598,6 +598,56 @@ mod tests {
         assert!(verify_access_token(&cfg, &signed(&cfg, &claims)).is_none());
     }
 
+    /// RFC 7468 armour over `der`: base64 in 64-column lines.
+    fn pem_of(label: &str, der: &[u8]) -> String {
+        let body = base64::engine::general_purpose::STANDARD.encode(der);
+        let mut pem = format!("-----BEGIN {label}-----\n");
+        for line in body.as_bytes().chunks(64) {
+            pem.push_str(std::str::from_utf8(line).expect("base64 is ASCII"));
+            pem.push('\n');
+        }
+        pem.push_str(&format!("-----END {label}-----\n"));
+        pem
+    }
+
+    /// The session key reaches the token library as PEM, so its encodings
+    /// are pinned byte for byte: PKCS#8 version 2 carrying the public key
+    /// (RFC 8410 §7) and the SPKI public key (RFC 8410 §4), each in its
+    /// RFC 7468 armour. The seed is the one the client vectors sign with.
+    ///
+    /// The session-signing key encodes to the same PKCS#8 and SPKI bytes and PEM text on every build.
+    /// ´claim:auth:the-session-key-encodes-to-fixed-pkcs8-and-spki-bytes´
+    #[test]
+    fn the_session_key_encodes_to_fixed_pkcs8_and_spki_bytes() {
+        let seed: [u8; 32] = core::array::from_fn(|i| i as u8 + 1);
+        let public = "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664";
+        let key = SigningKey::from_bytes(&seed);
+
+        let private_der = key.to_pkcs8_der().expect("pkcs8 der");
+        let expected_private = format!(
+            "3051020101300506032b657004220420{}812100{public}",
+            hex::encode(seed)
+        );
+        assert_eq!(hex::encode(private_der.as_bytes()), expected_private);
+        let public_der = key.verifying_key().to_public_key_der().expect("spki der");
+        let expected_public = format!("302a300506032b6570032100{public}");
+        assert_eq!(hex::encode(public_der.as_bytes()), expected_public);
+
+        let private_pem = key.to_pkcs8_pem(LineEnding::LF).expect("pkcs8 pem");
+        assert_eq!(
+            private_pem.as_str(),
+            pem_of("PRIVATE KEY", &hex::decode(&expected_private).expect("hex"))
+        );
+        let public_pem = key
+            .verifying_key()
+            .to_public_key_pem(LineEnding::LF)
+            .expect("spki pem");
+        assert_eq!(
+            public_pem,
+            pem_of("PUBLIC KEY", &hex::decode(&expected_public).expect("hex"))
+        );
+    }
+
     /// Only EdDSA verifies. The HMAC case is the classic algorithm
     /// confusion: an attacker who knows the service's public key signs
     /// HS256 with that key's PEM as the shared secret.
