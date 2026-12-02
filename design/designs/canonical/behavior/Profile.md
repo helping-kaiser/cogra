@@ -38,6 +38,8 @@ ALWAYS profile.chronicle.act.second reads Removed by its author where the target
 
 ALWAYS a chronicle card whose post or comment was removed keeps its place, its disc, its verb and its age, profile.chronicle.act.second reading Removed by its author where its words were, in the row's quiet second line, whatever the feed's filter holds
 
+ALWAYS profile.chronicle.act.second reads Removed under the platform's rules wherever a removed post or comment wears Removed by its author, the row otherwise as the removed one stands, GIVEN a passed proposal removed it
+
 ALWAYS a tab with nothing in it reads Nothing here yet. below profile.tabRow, the line alone
 
 ALWAYS the chronicle offers no Show more, no page numbers and no count of what is left

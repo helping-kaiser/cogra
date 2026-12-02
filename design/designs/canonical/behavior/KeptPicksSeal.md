@@ -14,6 +14,8 @@ ALWAYS nothing on the seal is removable
 
 ALWAYS a pick whose target was removed reads back by its removal mark where the name stood, Removed by its author in the system's voice, over the pair it still signs
 
+ALWAYS the pick's row reads Removed under the platform's rules where the name stood in place of Removed by its author, the row otherwise as a removed target's stands, GIVEN a passed proposal removed its target
+
 ALWAYS a pick whose target's read gets no answer reads back by its kind alone where the name stood, A post, A comment or A person, over the pair it still signs
 
 ALWAYS a pick that nets its bundle to nothing reads its pair and nothing more on the seal

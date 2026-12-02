@@ -38,6 +38,8 @@ ALWAYS profile.chronicle.act.aside reads a deleted account, with no on, after Me
 
 ALWAYS a chronicle card whose post or comment was removed keeps its place, its disc, its verb and its age, profile.chronicle.act.second reading Removed by its author where its words were, in the row's quiet second line, whatever the feed's filter holds
 
+ALWAYS profile.chronicle.act.second reads Removed under the platform's rules wherever a removed post or comment wears Removed by its author, the row otherwise as the removed one stands, GIVEN a passed proposal removed it
+
 WHEN tap the wide anchor -> the pad blooms at the lower centre of the viewport AND nothing is staged
 
 WHEN a press-and-hold on the wide anchor signs -> the anchor refuses a second press-and-hold until the signing answers AND NEVER the anchor's face moves before the signature is taken
