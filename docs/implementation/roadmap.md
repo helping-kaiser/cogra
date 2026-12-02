@@ -580,11 +580,12 @@ the start — and delivery splits by content kind.
   transport — play/pause and a seekable timeline, uniform for every
   clip, its chrome auto-hiding — and so does the fullscreen viewer
   (2.5.3); the stream (slice 3) carries sound and a drag-to-seek line.
-  A portrait clip's tap opens the post detail here, like every other
-  media tap; the stream takes that tap when it ships in slice 3.
-- **A clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
+  A portrait or square clip's tap opens the post detail here, like
+  every other media tap; the stream takes that tap when it ships in
+  slice 3.
+- **A card's clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
   display true, anything taller than 4:5 centre-crops to 4:5, and
-  the cover crops identically. Nothing is letterboxed. Where the
+  the cover crops identically. Nothing on a card is letterboxed. Where the
   device suppresses autoplay, the card wears a **play disc** in the
   sound disc's place and a tap plays it there.
 - **Hand test:** post a video from the phone; watch it autoplay
@@ -684,11 +685,12 @@ from the media path and carrying their own doc write-back:
   controls toward the same node — the references they authored
   toward that Profile — and tells them, so the author can close
   those through the citation withdrawal that owns them.
-- **The reel view** — a **portrait** clip's tap in the feed opens the
-  stream fullscreen and swipes through to the next one; every other
-  media tap opens the post. The stream is **the default feed narrowed
-  to those clips**: the same slice, the same graph ranking, one shape
-  admitted. There is no second algorithm and no separate ranker,
+- **The reel view** — a **portrait or square** clip's tap in the feed
+  opens the stream and swipes through to the next one; every other
+  media tap opens the post. Every clip stands whole on the stream's
+  black, never cropped. The stream is **the default feed narrowed
+  to those clips**: the same slice, the same graph ranking, only
+  clips at least as tall as wide admitted. There is no second algorithm and no separate ranker,
   because a feed a reader did not choose the shape of is exactly what
   this product refuses — and the no-AI-in-ranking rule has no
   exception for a surface that is fun. Nothing labels the stream: the

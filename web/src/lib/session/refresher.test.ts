@@ -176,3 +176,167 @@ describe("refresher", () => {
     expect(exec).toHaveBeenCalledWith("refresh-2");
   });
 });
+
+// auth.md "Rotation grace": for 10 s after a rotation the server answers a
+// replay of the consumed token with the same successor — the idempotent answer
+// to a client retrying a refresh whose response was lost.
+describe("refresher — a lost answer", () => {
+  const lost = () => failed(new TypeError("Failed to fetch"));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("retries with the same token and stores the successor once", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const save = vi.spyOn(store, "save");
+    const exec = vi
+      .fn<RefreshExecutor>()
+      .mockResolvedValueOnce(lost())
+      .mockResolvedValueOnce(success(pair(2)));
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(true);
+    expect(exec.mock.calls).toEqual([["refresh-1"], ["refresh-1"]]);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(store.refreshToken()).toBe("refresh-2");
+  });
+
+  it("never retries an answered refusal or an answered failure", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const exec = vi
+      .fn<RefreshExecutor>()
+      .mockResolvedValueOnce(refused([{ code: "RATE_LIMITED", message: "backoff", field: null }]))
+      .mockResolvedValueOnce(failed(new Error("response carried no data")))
+      .mockResolvedValueOnce(refreshTokenInvalid());
+    const refresher = createRefresher(store, exec);
+    for (let i = 0; i < 3; i++) {
+      const result = refresher.refresh("access-1");
+      await vi.runAllTimersAsync();
+      expect(await result).toBe(false);
+    }
+    expect(exec).toHaveBeenCalledTimes(3);
+    expect(store.hasSession()).toBe(false);
+  });
+
+  it("gives up after three retries and keeps the session", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const exec = vi.fn<RefreshExecutor>().mockImplementation(() => Promise.resolve(lost()));
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(4);
+    expect(new Set(exec.mock.calls.map(([token]) => token))).toEqual(new Set(["refresh-1"]));
+    expect(store.refreshToken()).toBe("refresh-1");
+  });
+
+  it("starts no retry past the grace's first half", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    // The first attempt hangs for six seconds before the connection drops.
+    const exec = vi.fn<RefreshExecutor>().mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(lost()), 6_000)),
+    );
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts no retry when the tab slept past the grace in its backoff", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const exec = vi.fn<RefreshExecutor>().mockImplementationOnce(() => {
+      // The wall clock jumps while the timers stay throttled: a suspended tab.
+      vi.setSystemTime(Date.now() + 60_000);
+      return Promise.resolve(lost());
+    });
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops retrying when the device signs out in the backoff", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const exec = vi.fn<RefreshExecutor>().mockImplementationOnce(() => {
+      setTimeout(() => store.clear(), 100);
+      return Promise.resolve(lost());
+    });
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(store.hasSession()).toBe(false);
+  });
+
+  it("holds the Web Lock across the retries, so no other tab spends the token", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    let held = false;
+    const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => {
+      held = true;
+      try {
+        return await callback();
+      } finally {
+        held = false;
+      }
+    });
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+    const heldAtCall: boolean[] = [];
+    const exec = vi.fn<RefreshExecutor>().mockImplementation(() => {
+      heldAtCall.push(held);
+      return Promise.resolve(heldAtCall.length === 1 ? lost() : success(pair(2)));
+    });
+    const refresher = createRefresher(store, exec);
+    const result = refresher.refresh("access-1");
+    await vi.runAllTimersAsync();
+    expect(await result).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(heldAtCall).toEqual([true, true]);
+  });
+});
+
+// Sign-out clears the store without the refresh lock, so an answer can land
+// for a session this device no longer holds.
+describe("refresher — an answer for a session already ended", () => {
+  it("never signs the device back in after a sign-out", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const exec = vi.fn<RefreshExecutor>().mockImplementation(() => {
+      store.clear();
+      return Promise.resolve(success(pair(2)));
+    });
+    const refresher = createRefresher(store, exec);
+    expect(await refresher.refresh("access-1")).toBe(false);
+    expect(store.hasSession()).toBe(false);
+  });
+
+  it("never ends the session a sign-in stored meanwhile", async () => {
+    const store = createTokenStore();
+    store.save(pair(1));
+    const onInvalidated = vi.fn(() => Promise.resolve());
+    const exec = vi.fn<RefreshExecutor>().mockImplementation(() => {
+      store.clear();
+      store.save({ ...pair(9), accountId: "acct-2" });
+      return Promise.resolve(refreshTokenInvalid());
+    });
+    const refresher = createRefresher(store, exec, onInvalidated);
+    expect(await refresher.refresh("access-1")).toBe(false);
+    expect(onInvalidated).not.toHaveBeenCalled();
+    expect(store.refreshToken()).toBe("refresh-9");
+  });
+});
