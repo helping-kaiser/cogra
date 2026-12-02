@@ -13653,6 +13653,31 @@ decides is written.
 - **Inspected:** where a still-settling post stands on the chronicle, api-spec's
   "lead" against the sidecars' "by newness" (349). Neither side changed.
 - **Registry** unchanged; no board's drawing touched.
+
+### Round 80, the platform's mark where a removed thing is named in a row — 2026-12-02
+
+The implementation loop's seam 544 and the answer 545: a target a passed
+proposal removed read `Removed by its author` on both clients' rows.
+Copy-voice's two marks decide the words; only places that hold the
+platform's line whole take it.
+
+- **Drawn:** `Removed under the platform's rules` in the name's place on
+  `CitedBy` (`citing`'s `moderated`) and `RefsSheet` (`target`'s
+  `moderated`), and in a comment's head row on `FeedCommentShapes`
+  (`answering`'s `moderated-post`, `moderated-comment`). Written for the
+  chronicle's second line (`Profile`, `ProfileOther`), not drawn.
+- **Not written, to jakob:** the edit's staged citation row and the kept
+  picks' rows cut the line at their width (352); the card's whole mark (the
+  date under the platform's mark) and a moderated own post's menu (353).
+- **Aligned:** backlog 98's text with the collapse / pin table (the chats
+  list collapses, a chat's thread pins); `PickTray`'s prompt with round
+  42's one-sentence clip caption.
+- **Inspected, not changed:** the bottom bar's 64px against the boards' 65
+  (354); Explore's collapsing top and the ceremonies' list (355).
+  **Filed:** 350 (the Reel's seek line while it loads), 351 (the
+  multi-action switch).
+- **Registry** unchanged; untouched boards render byte-identical, the
+  changed boards' old states pixel-identical.
 ---
 
 ## 14. The canvases
