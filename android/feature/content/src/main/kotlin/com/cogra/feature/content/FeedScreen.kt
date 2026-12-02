@@ -314,6 +314,8 @@ data class FeedKindDoors(
     val onComposeWithTag: (String) -> Unit = {},
     /** The filter sheet's `All your topics`: the reader's own Your topics. */
     val onOpenTopics: (() -> Unit)? = null,
+    /** A stream clip's media tap (`Reel.md:3`): the stream opened on that post; null opens the post. */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
 )
 
 private fun filterCallbacks(viewModel: FeedViewModel, doors: FeedKindDoors) = FeedFilterCallbacks(
@@ -335,6 +337,7 @@ private fun kindHooks(
     onComposeWithTag = doors.onComposeWithTag,
     onShareTopic = { name -> share(viewModel.shares.topic(name)) },
     topicStance = feedTopicStanceControl,
+    onOpenStream = doors.onOpenStream,
 )
 
 /**
@@ -359,6 +362,8 @@ data class FeedKindHooks(
     val onComposeWithTag: (String) -> Unit = {},
     val onShareTopic: (String) -> Unit = {},
     val topicStance: @Composable (name: String, node: DataNode) -> Unit = { _, _ -> },
+    /** A post card's stream clip tap: the stream opened on it ([FeedKindDoors.onOpenStream]). */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
 )
 
 /** The tag card's Affinity control on the feed (FeedTagShapes.md: the face is the reader's own Affinity). */
@@ -510,7 +515,7 @@ fun FeedScreen(
     reselectSignal: Int = 0,
     /** The band's filter trigger and its sheet (FeedSheet.md), hoisted. */
     filter: FeedFilterCallbacks = FeedFilterCallbacks(),
-    /** The comment, profile and tag cards' own hooks (FeedKinds.md). */
+    /** The comment, profile and tag cards' own hooks (FeedKinds.md), and the stream's door. */
     kinds: FeedKindHooks = FeedKindHooks(),
 ) {
     // THE FILTER SHEET (FeedSheet.md), its trigger's focus and its one polite
@@ -813,6 +818,7 @@ fun FeedScreen(
                                                 revealed = state.reveals.isRevealed(post.id, post.sensitiveMark()),
                                                 onReveal = { onReveal(post.id, post.sensitiveMark()) },
                                                 stanceControl = stanceControl,
+                                                onOpenStream = kinds.onOpenStream,
                                             )
                                         }
                                     }
@@ -1445,6 +1451,8 @@ internal fun PostCard(
     onReveal: () -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     placement: CardPlacement = FEED_PLACEMENT,
+    /** A stream clip's media tap ([mediaDoor]); null opens the post. */
+    onOpenStream: ((postId: String) -> Unit)? = null,
 ) {
     // The instance the board keys by author handle is keyed here by the
     // post's id — the same key the web's card carries, so the harness pairs
@@ -1501,7 +1509,8 @@ internal fun PostCard(
                     // the DETAIL's question — "the card's tap opens the post,
                     // the post's tap opens the frame"
                     // (`ViewerPicture.jsx:2-3`) — so it is dropped here.
-                    onOpenMedia = { onClick() },
+                    onOpenMedia = mediaDoor(shown, onOpenStream, onClick).open,
+                    openMediaLabel = mediaDoor(shown, onOpenStream, onClick).label,
                     revealed = revealed,
                     onReveal = onReveal,
                 )
@@ -1518,6 +1527,23 @@ internal fun PostCard(
             CardRow(shown, card, tag, onOpenComments, onShare, stanceControl)
         }
     }
+}
+
+/** Where a card's media tap goes, and the door's own name where it is not the card's. */
+private class MediaDoor(val open: (page: Int) -> Unit, val label: String?)
+
+/**
+ * THE CARD'S MEDIA DOOR: the card's own tap opens the post — except a stream
+ * clip's (`Reel.md:3`, [isStreamClip]) where the list has a stream to open,
+ * whose tap opens the stream on it, its door named `Open the stream`
+ * (FeedShapes.md:15). A wide clip still opens its post; so does every list
+ * that hands no [onOpenStream] (the other origins, until they are built).
+ */
+@Composable
+private fun mediaDoor(post: PostView, onOpenStream: ((String) -> Unit)?, onClick: () -> Unit): MediaDoor {
+    val stream = onOpenStream?.takeIf { post.isStreamClip() }
+        ?: return MediaDoor(open = { onClick() }, label = null)
+    return MediaDoor(open = { stream(post.id) }, label = stringResource(R.string.content_reel_open_stream))
 }
 
 /**

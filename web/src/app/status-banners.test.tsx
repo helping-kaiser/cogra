@@ -256,6 +256,27 @@ describe("StatusBanners", () => {
     expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
   });
 
+  // The feed is the notice's only surface (FeedSecurityNotice.md:3, 5; jakob,
+  // seam 513 item 24): the own profile's banners never show it, and the
+  // pending card still stands when the feed comes back.
+  it("never shows the security notice on the own profile, and keeps it for the feed", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
+    const profile = renderWithProviders(<StatusBanners notices={notices} surface="profile" />, {
+      store: signedInStore(),
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+    expect(notices.reuseDetectedAt()).toBe("2026-08-10T09:30:00Z");
+    profile.unmount();
+
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect(await screen.findByTestId("security_notice")).toBeInTheDocument();
+  });
+
   it("shows no security notice when none is pending", async () => {
     server.use(meHandler("MEMBER"));
     renderWithProviders(<StatusBanners notices={createSecurityNotices()} />, {

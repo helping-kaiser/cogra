@@ -462,6 +462,64 @@ describe("write signer", () => {
     expect(await store.handshake(ID)).not.toBeNull();
   });
 
+  it("an unconfirmed write re-sends the same approval from the stored material", async () => {
+    const key = await store.actorKey();
+    if (key === null) throw new Error("expected a key");
+    const pre = await key.preSign(PROPOSAL);
+    await store.saveHandshake(ID, pre);
+    const sealed = toBase64(encodeVerifiedAct(await sealOver(host, pre)));
+    const sent: string[] = [];
+    server.use(
+      hostHandler,
+      gqlLink.query("StagedWrite", () =>
+        HttpResponse.json({ data: { stagedWrite: stagedJson(ID, "APPROVAL_UNCONFIRMED", sealed) } }),
+      ),
+      gqlLink.mutation("ApproveActs", ({ variables }) => {
+        const input = (variables as { input: { approvals: { signature: string }[] } }).input;
+        sent.push(input.approvals[0].signature);
+        const unknown = sent.length === 1;
+        return HttpResponse.json({
+          data: {
+            approveActs: {
+              __typename: "ApproveActsPayload",
+              stagedWrites: unknown ? null : [stagedJson(ID, "RELAYING", null)],
+              userErrors: unknown
+                ? [{ __typename: "UserError", message: "not recorded", code: "APPROVAL_OUTCOME_UNKNOWN", field: null }]
+                : [],
+            },
+          },
+        });
+      }),
+    );
+
+    const first = await signer.signStaged(view(ID, "AWAITING_APPROVAL", sealed), REGISTRATION_EXEMPTION);
+    expect(first.kind).toBe("refused");
+    if (first.kind === "refused") expect(first.errors[0].code).toBe("APPROVAL_OUTCOME_UNKNOWN");
+    expect(await store.handshake(ID)).not.toBeNull();
+
+    expect(await signer.resume()).toEqual([{ kind: "done", id: ID, state: "RELAYING" }]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
+    expect(await store.handshake(ID)).toBeNull();
+  });
+
+  it("an unconfirmed write without this device's material keeps waiting and spends nothing", async () => {
+    let approvals = 0;
+    server.use(
+      hostHandler,
+      gqlLink.mutation("ApproveActs", () => {
+        approvals += 1;
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    const result = await signer.signStaged(view(ID, "APPROVAL_UNCONFIRMED", null), REGISTRATION_EXEMPTION);
+    expect(result.kind).toBe("refused");
+    if (result.kind === "refused") {
+      expect(result.errors.every((e) => e.code === "INTERNAL")).toBe(true);
+    }
+    expect(approvals).toBe(0);
+  });
+
   /** Writes the record shape this device wrote before it kept both nonces, raw, under `ID`. */
   async function seedOneNonceRecord(): Promise<PreSignedProposal> {
     const key = await store.actorKey();

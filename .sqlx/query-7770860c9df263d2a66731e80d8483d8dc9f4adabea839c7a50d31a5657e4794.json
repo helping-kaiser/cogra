@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes w\n             SET state = 'expired', expired_epoch = $1, updated_at = NOW()\n             WHERE w.state NOT IN ('landed', 'expired', 'carried')\n               AND (w.deps && $2::text[]\n                    OR EXISTS (\n                        SELECT 1 FROM staged_writes d\n                        WHERE d.act_id = ANY (w.deps)\n                          AND d.state = 'expired'\n                          AND d.approved_at IS NULL\n                          AND d.approval_sends_open = 0\n                    ))\n             RETURNING act_id, node_id, pre_signed_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "act_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "node_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "pre_signed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "7770860c9df263d2a66731e80d8483d8dc9f4adabea839c7a50d31a5657e4794"
+}

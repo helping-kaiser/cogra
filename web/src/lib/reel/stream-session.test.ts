@@ -57,10 +57,10 @@ function pages(script: (OriginPage | "fault")[]): { load: LoadOrigin; asked: () 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("what the stream carries (Reel.md:3)", () => {
-  it("the_stream_is_the_derived_list_narrowed_to_portrait_clips_in_order", () => {
+  it("the_stream_is_the_derived_list_narrowed_to_portrait_and_square_clips_in_order", () => {
     const rows = [post("a"), post("wide", "16:9"), post("b", "3:4"), post("sq", "1:1"), post("ph", "photo"), post("c")];
     const stream = openStream({ origin: { kind: "feed" }, rows, startId: "b" });
-    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "c"]);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "sq", "c"]);
     expect(onScreen(stream.snapshot)?.id).toBe("b");
   });
 
@@ -120,10 +120,10 @@ describe("the swipe grammar (Reel.md:31-43)", () => {
 });
 
 describe("past the clips loaded (Reel.md:45-47; the fill rule)", () => {
-  it("a_window_with_no_portrait_clip_loads_the_next", async () => {
+  it("a_window_with_no_stream_clip_loads_the_next", async () => {
     const origin = pages([
       { rows: [post("w1", "16:9"), post("p1", "photo")], hasMore: true },
-      { rows: [post("sq", "1:1")], hasMore: true },
+      { rows: [post("un", null)], hasMore: true },
       { rows: [post("d")], hasMore: true },
     ]);
     const stream = openStream({ origin: { kind: "feed" }, rows: [post("a")], startId: "a", more: origin.load, hasMore: true });

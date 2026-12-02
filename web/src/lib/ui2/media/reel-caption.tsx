@@ -43,7 +43,7 @@ export function ReelCaption({
   handle: string | null;
   title: string | null;
   description: string | null;
-  /** Distance from the surface's bottom edge (`BAND_HEIGHT + 66`). */
+  /** Distance from the stage's bottom edge, the bar's top (`REEL_CAPTION_FOOT`, 65). */
   bottom: string;
   /** The stream's line at the caption's head, on its plate. */
   notice?: ReactNode;

@@ -436,6 +436,100 @@ async fn gc_expires_then_reaps_and_spares_landed_writes(pool: PgPool) {
     ));
 }
 
+/// A proposal by `author` at `seq` that declares `dependency` alone.
+fn depending_on(author: &str, seq: u64, dependency: ActId) -> Proposal {
+    let mut p = proposal(author, seq);
+    p.deps = vec![dependency];
+    p
+}
+
+async fn state_of(pool: &PgPool, id: Uuid) -> StagedState {
+    staged::load(pool, id).await.expect("loads").state
+}
+
+/// A write declaring a dependency that expired before any approval of it
+/// was sent expires in the same pass, whatever its own horizon — the
+/// relay never approves an expired write, so neither act can be ordered —
+/// and a chain of dependents goes with it, an approved one included.
+///
+/// A write whose dependency expired unsent expires with it, a chain of dependents together.
+/// ´claim:staged:a-write-behind-a-dead-dependency-expires-with-it´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_write_whose_dependency_died_unsent_expires_with_it(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let dead = proposal("alice", 0);
+    let dead_id = stage(&pool, actor_id, &dead, 0).await;
+    let behind = depending_on("alice", 1, dead.body.act_id());
+    let behind_id = stage(&pool, actor_id, &behind, 5).await;
+    seal(&pool, behind_id, &behind, 31, true).await;
+    let chained = depending_on("alice", 2, behind.body.act_id());
+    let chained_id = stage(&pool, actor_id, &chained, 5).await;
+
+    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 3);
+    assert_eq!(state_of(&pool, dead_id).await, StagedState::Expired);
+    assert_eq!(state_of(&pool, behind_id).await, StagedState::Expired);
+    assert_eq!(state_of(&pool, chained_id).await, StagedState::Expired);
+}
+
+/// A dependency whose approval left may still be ordered, so its expiry
+/// takes nothing with it: the dependent keeps its own horizon.
+///
+/// A dependency whose approval was sent cascades nothing when it expires.
+/// ´claim:staged:a-dependency-whose-approval-left-cascades-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let sent = proposal("alice", 0);
+    let sent_id = stage(&pool, actor_id, &sent, 0).await;
+    seal(&pool, sent_id, &sent, 32, false).await;
+    staged::mark_approval_sent(&pool, sent_id)
+        .await
+        .expect("marks");
+    let behind_id = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 1, sent.body.act_id()),
+        5,
+    )
+    .await;
+
+    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    assert_eq!(state_of(&pool, sent_id).await, StagedState::Expired);
+    assert_eq!(
+        state_of(&pool, behind_id).await,
+        StagedState::AwaitingPreSign
+    );
+}
+
+/// A landed dependency is no dead one: its dependent keeps its horizon.
+///
+/// A landed dependency cascades nothing.
+/// ´claim:staged:a-landed-dependency-cascades-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_landed_dependency_cascades_nothing(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let landed = proposal("alice", 0);
+    let landed_id = stage(&pool, actor_id, &landed, 0).await;
+    sqlx::query("UPDATE staged_writes SET state = 'landed' WHERE id = $1")
+        .bind(landed_id)
+        .execute(&pool)
+        .await
+        .expect("mark landed");
+    let behind_id = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 1, landed.body.act_id()),
+        5,
+    )
+    .await;
+
+    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 0);
+    assert_eq!(
+        state_of(&pool, behind_id).await,
+        StagedState::AwaitingPreSign
+    );
+}
+
 /// Drives a staged write through the pre-commitment leg and the seal,
 /// and relays its approval when `approved`.
 async fn seal(pool: &PgPool, id: Uuid, p: &Proposal, nonce: u8, approved: bool) {

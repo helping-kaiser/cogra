@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT act_id AS \"act_id!\"\n           FROM staged_writes\n           WHERE family = 'tag'\n             AND middle = $1\n             AND author = $2\n             AND target = $3\n             AND octet_length(payload) = 0\n             AND pre_signed_at IS NOT NULL\n             AND state NOT IN ('landed', 'expired')\n           ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "act_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fefffb56bb82c6d3816ba05407c1650d048e46a4ca3c1f8df8b1f0d8229bd060"
+}
