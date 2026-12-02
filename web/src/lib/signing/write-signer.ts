@@ -308,7 +308,7 @@ export function createWriteSigner(deps: {
         if (pre !== null) return approveFrom(key, id, pre, staged);
         // Pre-signed by another device, or custody was cleared. Not a
         // device rejection — the expiry re-stage recovers an unsent approval;
-        // an unconfirmed one settles only at its landing.
+        // an unconfirmed one waits for the server to report its fate.
         return refuse(id, [
           synthesized("INTERNAL", "handshake material lost — awaiting re-stage"),
         ]);
