@@ -13628,6 +13628,31 @@ gives its words, and an existing rule gives its place.
   attached with no backup (343), an answered fault on a read (344).
   `ACTOR_KEY_IN_USE` waits for the implementation side.
 - **Registry** unchanged.
+
+### Round 79, what the implementation loop's answers settle — 2026-12-02
+
+The implementation loop's seam 535 and 537 and its census of seam 532's
+items, read on main. Only what the build's stated fact or an existing rule
+decides is written.
+
+- **A clip the server re-encodes** (audit A4). An upload has landed only once
+  the server reports its file ready; a clip re-encoded after its bytes
+  arrive reads as still uploading, its ring kept and the gate waiting
+  (`ComposeUploading`, `ComposeDetailsVideo`, `ComposeSealUploading`,
+  `SealSigning`, `ReplySealUploading`, the four edits). Both apps draw it so.
+  A failed re-encode's shape is not written (347).
+- **Settings' comforts** (audit C7). `Confirm multi-action submits` stays on
+  this device. `Always unveil sensitive content`'s failed write is not
+  written: the comforts' rule names no switch (346). Found: two more
+  device-local choices the page never calls so (348).
+- **The backlog from the census.** Closed: 24, 30, 97, 128, 134, 135.
+  Narrowed: 51, 121, 136, and 154, whose reword remains design's.
+- **Proposed, not drawn: the approval pad's branch** for an application that
+  turned unusable since it opened (audit B9). The ask pad's words cover the
+  landed case alone; the options are 345's.
+- **Inspected:** where a still-settling post stands on the chronicle, api-spec's
+  "lead" against the sidecars' "by newness" (349). Neither side changed.
+- **Registry** unchanged; no board's drawing touched.
 ---
 
 ## 14. The canvases
