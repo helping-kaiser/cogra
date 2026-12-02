@@ -34,6 +34,7 @@ import type { ReactNode } from "react";
 
 import { bundleReadout } from "@/lib/stance/anchors";
 import { tagReadout } from "@/lib/topics/anchors";
+import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { SEVERED_LABEL } from "@/lib/ui/stance-readout";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { targetView, untypedTargetView } from "@/lib/references/normalize";
@@ -262,10 +263,12 @@ export function RefsSheet({
             key={claim.targetId}
             testId={`${testId}-reference-${claim.targetId}`}
             mark={referenceMark(view)}
-            title={view.label}
+            title={view.removed && view.removedBy === "MODERATION" ? REMOVED_UNDER_RULES : view.label}
             // A removed target's mark stands in the name's place in the
             // system's voice, and the row opens nothing (RefsSheet.md:11):
-            // `href` is null for it, so the row is a plain row.
+            // `href` is null for it, so the row is a plain row. A passed
+            // proposal's removal reads the platform's line (copy-voice, *Two
+            // removal marks*; seam 546).
             quiet={view.removed}
             kind={referenceKind(view)}
             // `RefsSheet` 2: the referenced node's own surface. The two this
