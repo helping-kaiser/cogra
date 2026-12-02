@@ -82,7 +82,10 @@ sealed interface StreamOrigin {
         private const val OWN_PROFILE = "own-profile"
         private const val TAG_PREFIX = "tag:"
 
-        /** The origin a route's token names; one no origin carries names the feed, the stream's home root (`Reel.md:23`). */
+        /**
+         * The origin a route's token names; one no origin carries names the
+         * feed, the stream's home root (`Reel.md:23`).
+         */
         fun of(token: String): StreamOrigin = when {
             token == Saved.token -> Saved
             token == History.token -> History
