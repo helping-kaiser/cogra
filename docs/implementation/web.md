@@ -339,7 +339,9 @@ parity, not doc-fixed:
   browser, or custody cleared): the device refuses with a
   synthesized `INTERNAL` "awaiting re-stage" and keeps polling;
   the staging garbage-collects and the approved application
-  re-stages on a later poll. Cross-device continuation is parked
+  re-stages on a later poll. A write at `APPROVAL_UNCONFIRMED` with
+  no local nonces is answered the same way, but is never collected:
+  it waits for its landing. Cross-device continuation is parked
   in [open-questions.md](../open-questions.md).
 
 Member-time prepares — the approval vouch, reciprocation — never

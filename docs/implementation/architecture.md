@@ -344,7 +344,8 @@ steps:
    the host's definite refusal takes that mark back: a crash or an
    unknown outcome leaves the write marked as possibly orderable,
    and the write reads `APPROVAL_UNCONFIRMED`, never
-   `AWAITING_APPROVAL`, until the host's answer is recorded — the
+   `AWAITING_APPROVAL`, until the host's answer is recorded or the
+   act lands — the
    acceptance and the `relaying` state in one transaction. A failure
    after the mark that is not a definite refusal is answered as
    `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
@@ -357,12 +358,14 @@ steps:
    state advances. A staged write that never completes the
    handshake and lands is garbage-collected — staged payload
    included — after a bounded number of epochs (an operational
-   parameter, [data-model.md](data-model.md)). The host can still
-   order an act whose approval was sent, so the collection keeps
-   such a write's row as the act's structure, with its dependency
-   opening, and moves its content pair into carriage instead of
-   dropping it; a write a redaction already emptied keeps its row
-   too. Its late record promotes like any other, whole or reduced
+   parameter, [data-model.md](data-model.md)). An approved act has
+   no expiry at the host, so the collection never takes a write
+   whose approval may have reached it: only its landing, or the
+   host's answer to the same approval sent again, settles it. An
+   expired row that holds such an approval all the same keeps its
+   structure, with its dependency opening, and its content pair
+   moves into carriage; its late record promotes like any other,
+   whole or reduced
    ([data-model.md "Staged writes"](data-model.md#staged-writes)).
 
 Staged content is served, not withheld. From the pre-commitment

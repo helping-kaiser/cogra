@@ -166,7 +166,10 @@ clients refuse with a synthesized `INTERNAL` "awaiting re-stage"
 and wait: the staging garbage-collects after `gcAfterEpochs`, and
 an approved application re-stages on a later status poll. Correct
 and self-healing, but slow — and on web the second-browser case
-is easier to hit than on Android.
+is easier to hit than on Android. A write at `APPROVAL_UNCONFIRMED`
+on such a device does not heal this way: its approval may have
+reached the host, so it is never collected, and it settles only at
+its landing.
 
 ### The question
 
@@ -981,14 +984,15 @@ specification release; jakob, 2026-11-20)
 ### Context
 
 A staged write that does not land is expired and, one window later,
-reaped. The reap keeps the row of every write whose approval was sent
-— accepted by the host, or sent with no refusal back — because the
-host may still order the act later. The row stays as the act's
-structure, with its dependency opening, and a non-empty payload it
-still held moves into carriage. A write a redaction already emptied
-is kept the same way.
+reaped — unless its approval was sent (accepted by the host, or sent
+with no refusal back): the host may still order the act later, so
+such a write is never expired, and stays whole in `staged_writes`,
+its content pending. An expired row that holds such an approval all
+the same is kept by the reap as the act's structure, with its
+dependency opening, and a non-empty payload it still held moves into
+carriage. A write a redaction already emptied is kept the same way.
 
-Such a row stays for good, like a landed act's row. For an act the
+Either row stays for good, like a landed act's row. For an act the
 host never orders, CoGra holds its structure, and its content unless
 a redaction reduced it, with no end date. The author sees it in no
 list. An account deletion and a redaction by act identifier reduce

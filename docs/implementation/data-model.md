@@ -621,24 +621,31 @@ takes the write's pending display rows with it, in the same
 transaction: the content leaves every reader's view at once. The
 row and its payload stay, invisible, until the **reap** — so a
 record that lands between the two still promotes, rebuilding the
-display rows under its real landing order. The host can still hold
-an approved act and order it later (its author cannot pay yet, or a
-dependency is missing), so the reap **keeps the row** of every write
-whose approval was sent: accepted by the host, or sent with no
-refusal back. The relay records each send on the row
-(`approval_sends_open`) in a committed write before it calls the
-host; the host's answer settles it — acceptance stamps
-`approved_at`, and a definite refusal (the witness does not verify,
-the act is unknown, or its formation or identifier is refused) takes
-the send back. A transport failure, a timeout or a crash leaves the
-send standing, so the reap keeps a write the host may have taken
-without the server hearing of it, and the write is served as
-`APPROVAL_UNCONFIRMED` while its state column still reads
-`awaiting_approval` (api-spec.md "The write flow"). The acceptance
-and the move to `relaying` are one transaction. A held admission
-approval is sent, and marked, only when its release calls the host.
+display rows under its real landing order.
 
-A kept row (`kept_at`) is the act's structure. A non-empty payload
+The host can still hold an approved act and order it later (its
+author cannot pay yet, or a dependency is missing) — an approved act
+has no expiry at the host — so **expiry never takes a write whose
+approval was sent**: accepted by the host, or sent with no refusal
+back. The relay records each send on the row
+(`approval_sends_open`) in a committed write before it calls the
+host, and only while the write is `awaiting_approval` or `relaying`,
+so a write expired first is never sent; the host's answer settles
+it — acceptance stamps `approved_at`, and a definite refusal (the
+witness does not verify, the act is unknown, or its formation or
+identifier is refused) takes the send back. A transport failure, a
+timeout or a crash leaves the send standing, and the write is served
+as `APPROVAL_UNCONFIRMED` while its state column still reads
+`awaiting_approval` (api-spec.md "The write flow"), its content
+pending, until the act lands or the same approval sent again is
+answered. An accepted write reads `relaying` until it lands. The
+acceptance and the move to `relaying` are one transaction. A held
+admission approval is sent, and marked, only when its release calls
+the host; a hold the host refuses for good is released, and its
+write is then collected like any other.
+
+The reap **keeps the row** of an expired write that holds such an
+approval all the same. A kept row (`kept_at`) is the act's structure. A non-empty payload
 it still holds **stays in custody**: in the reap's own transaction
 its content pair and salt move into `act_payloads`. A record landing
 after that reads marked and whole and promotes from the row and the
@@ -779,8 +786,9 @@ Lifecycle rules, driven off the ingestion pass:
   preparation ([development.md](development.md)) is **expired** —
   its pending display rows dropped, state observable, so a device
   polling a lost handshake sees the terminal state rather than a
-  vanished id. One further window later the row is reaped: a write
-  whose approval was sent keeps the act's structure — the body, the
+  vanished id — unless its approval was sent: that write waits for
+  its landing or the host's answer. One further window later an
+  expired row is reaped: one whose approval was sent keeps the act's structure — the body, the
   dependency list, the actor, node and authoring instant a landing
   builds display rows from, the content commitment a redaction
   archives under while no record has landed, and the dependency
