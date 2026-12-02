@@ -118,6 +118,12 @@ class Host {
   readonly approveFault = new Set<string>();
   /** Ids whose next ApproveActs the server ACCEPTS, but whose answer is lost. */
   readonly approveAnswerLost = new Set<string>();
+  /**
+   * Ids whose next ApproveActs the server marked sent but recorded no answer
+   * for: the write reads APPROVAL_UNCONFIRMED and the reply is
+   * APPROVAL_OUTCOME_UNKNOWN (relay.rs `OutcomeUnknown`).
+   */
+  readonly approveUnconfirmed = new Set<string>();
   /** Ids whose next ApproveActs the server REFUSES with this code (the write stays unapproved). */
   readonly approveRefusal = new Map<string, UserError["code"]>();
   /** Ids whose next StagedWrite read dies on the wire. */
@@ -163,7 +169,9 @@ class Host {
       state: row.state,
       family: row.family.toUpperCase() as StagedWriteView["family"],
       canonicalProposal: toBase64(encodeProposal(row.proposal)),
-      verifiedAct: row.state === "AWAITING_APPROVAL" ? row.verifiedAct : null,
+      // An unconfirmed write is sealed too, and serves its act (types.rs `verified_act`).
+      verifiedAct:
+        row.state === "AWAITING_APPROVAL" || row.state === "APPROVAL_UNCONFIRMED" ? row.verifiedAct : null,
     };
   }
 
@@ -310,6 +318,18 @@ class Host {
                 __typename: "ApproveActsPayload",
                 stagedWrites: null,
                 userErrors: [refusal(refused, "refused at approve")],
+              },
+            },
+          });
+        }
+        if (this.approveUnconfirmed.delete(id)) {
+          this.row(id).state = "APPROVAL_UNCONFIRMED";
+          return HttpResponse.json({
+            data: {
+              approveActs: {
+                __typename: "ApproveActsPayload",
+                stagedWrites: null,
+                userErrors: [refusal("APPROVAL_OUTCOME_UNKNOWN", "the approval's outcome is not recorded")],
               },
             },
           });
@@ -843,6 +863,24 @@ describe("Retry after a parked signing, then Resume", () => {
     expect(results.map((r) => r.kind)).toEqual(["failed", "failed", "refused"]);
     expect(host.approvals).toHaveLength(0);
     expect((await store.handshakeIds()).sort()).toEqual([...ids].sort());
+  });
+
+  it("signAgain over an unconfirmed batch re-sends its approvals from the stored material and prepares nothing", async () => {
+    const prepared = preparePost(host);
+    if (prepared.kind !== "staged") throw new Error("must stage");
+    const ids = prepared.writes.map((w) => w.id);
+    ids.forEach((id) => host.approveUnconfirmed.add(id));
+    const first = await signer.sign(prepared.writes, prepared.expected);
+    expect(first.every((r) => r.kind === "refused")).toBe(true);
+    for (const id of ids) expect(host.row(id).state).toBe("APPROVAL_UNCONFIRMED");
+    expect((await store.handshakeIds()).sort()).toEqual([...ids].sort());
+
+    const again = await signer.signAgain!(ids, prepared.expected);
+    expect(again.map((r) => r.kind)).toEqual(ids.map(() => "done"));
+    expect(host.prepares).toBe(1);
+    expect(host.approvals.sort()).toEqual([...ids].sort());
+    expect(host.landed("publish")).toHaveLength(1);
+    expect(await store.handshakeIds()).toEqual([]);
   });
 
   // ---- the fix: the editors' Retry (post-edit-route.tsx, comment-editor.tsx) ----
