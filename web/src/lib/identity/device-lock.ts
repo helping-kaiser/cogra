@@ -214,6 +214,29 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
     }
   }
 
+  /**
+   * THE INVARIANT: the stored lock id, the server's row and the locked set
+   * belong together — no path replaces or drops a lock id while a set locked
+   * under it is stored. Every hold therefore reads the slot again inside the
+   * section every lock and unlock runs in, and only then writes: a lock
+   * another tab already holds is kept, a locked slot is never re-keyed. The
+   * id left unused is discarded after the section (never the one stored),
+   * so the network never holds up a sign-out in another tab.
+   */
+  async function holdInSection(account: string, lock: HeldLock, accessToken?: string) {
+    const section = await exclusive(account, async () => {
+      let held = true;
+      let unused: string | null = lock.id;
+      if ((await identity.heldLock(account)) === null) {
+        if ((await identity.lockedSet(account)) !== null) held = false;
+        else unused = await identity.holdLock(account, lock);
+      }
+      return { held, unused: unused === (await identity.lockIdOf(account)) ? null : unused };
+    });
+    if (section.unused !== null) await discardServerHalf(section.unused, accessToken);
+    return section.held;
+  }
+
   const engine: DeviceLockEngine = {
     async signIn(account, password, accessToken, forget) {
       const unlocked = await engine.unlock(account, password, accessToken);
@@ -222,9 +245,7 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
       if (unlocked.kind === "unlocked" && forget) {
         // The released lock stays this slot's lock: it is held again, and no
         // new one is minted (§3.5 UNLOCK step 3).
-        const replaced = await identity.holdLock(account, unlocked.lock);
-        if (replaced !== null) await discardServerHalf(replaced, accessToken);
-        return { ready: true, lockLost };
+        return { ready: await holdInSection(account, unlocked.lock, accessToken), lockLost };
       }
       if (forget) {
         return { ready: (await engine.ensureHeld(account, accessToken)) === "held", lockLost };
@@ -242,24 +263,12 @@ export function createDeviceLockEngine(deps: DeviceLockDeps): DeviceLockEngine {
       if (issued.kind !== "success") return "failed";
       const key = await importLockSecret(issued.value.secret);
       issued.value.secret.fill(0);
-      const minted = issued.value.id;
-      // THE INVARIANT: the stored lock id, the server's row and the locked set
-      // belong together — no path replaces or drops a lock id while a set
-      // locked under it is stored. The issue's await is a window in which
-      // another tab may hold and lock, so the slot is read again inside the
-      // section every lock and unlock runs in, and only then held. The
-      // network stays outside it: a hung call must not hold up a sign-out.
-      const section = await exclusive(account, async () => {
-        if ((await identity.heldLock(account)) !== null) return { held: true, unused: minted };
-        if ((await identity.lockedSet(account)) !== null) return { held: false, unused: minted };
-        return { held: true, unused: await identity.holdLock(account, { id: minted, key }) };
-      });
-      if (section.unused !== null) await discardServerHalf(section.unused, accessToken);
-      return section.held ? "held" : "failed";
+      // The issue's await is a window in which another tab may hold and lock.
+      return (await holdInSection(account, { id: issued.value.id, key }, accessToken)) ? "held" : "failed";
     },
 
     async discard(account, accessToken) {
-      // Checked and dropped in one section (the invariant at `ensureHeld`):
+      // Checked and dropped in one section (the invariant at `holdInSection`):
       // NEVER while locked, since the server half is then the only way back
       // to the locked set, and discarding it would erase the key.
       const id = await exclusive(account, async () => {

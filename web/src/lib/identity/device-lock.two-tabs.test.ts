@@ -292,6 +292,44 @@ describe("two tabs, with Web Locks: a tab paused between its check and its write
   });
 
 
+  it("a_sign_in_whose_re_hold_lands_after_another_tabs_sign_in_keeps_a_live_lock", async () => {
+    const locks = fakeLockManager();
+    vi.stubGlobal("navigator", { locks });
+    const w = browser();
+    const rehold = gate();
+    let armed = false;
+    const tabA = w.tab((s) => ({
+      ...s,
+      holdLock: async (account, lock) => {
+        if (armed) await rehold.arrive();
+        return s.holdLock(account, lock);
+      },
+    }));
+    const tabB = w.tab();
+    const seed = await unbackedForgetAccount(tabA);
+    expect(await tabA.engine.ensureHeld(A)).toBe("held");
+    expect(await tabA.engine.lock(A, w.clearTokens)).toBe(true);
+
+    // Tab A's sign-in has unlocked the set and is about to hold the released lock again.
+    armed = true;
+    const signingInA = tabA.engine.signIn(A, PASSWORD, `token-${A}`, true);
+    await rehold.reached;
+    armed = false;
+
+    // Tab B signs in to the same account meanwhile — or waits for A's section.
+    const signingInB = tracked(tabB.engine.signIn(A, PASSWORD, `token-${A}`, true));
+    await until(() => locks.queued > 0 || signingInB.settled);
+    rehold.open();
+    expect(await signingInA).toEqual({ ready: true, lockLost: false });
+    expect(await signingInB.promise).toEqual({ ready: true, lockLost: false });
+    w.tokens.account = A;
+
+    // The session ends again: the lock this slot holds must still open the set.
+    expect(await tabA.engine.lock(A, w.clearTokens)).toBe(true);
+    await expectSignInOpensTheSet(w, tabA, seed);
+    expect(w.server.rowsOf(A)).toHaveLength(1);
+  });
+
   it("a_discard_paused_between_its_check_and_its_drop_never_strands_the_other_tabs_set", async () => {
     const locks = fakeLockManager();
     vi.stubGlobal("navigator", { locks });
