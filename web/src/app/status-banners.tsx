@@ -40,8 +40,10 @@ export const LOCK_LOST_NOTICE =
  * WHERE THE SECURITY NOTICE STANDS (FeedSecurityNotice.jsx: the card is
  * `FeedList`'s first child, full width, above the posts and above an
  * applicant's cards). A list that heads with it provides its head element
- * here and the card renders into it; without one (the profile) the card
- * stands where the banners are rendered.
+ * here and the card renders into it; without one the card stands where the
+ * banners are rendered. The feed is its only surface: no board draws it on the
+ * own profile, and a pending card waits for the feed until Got it (jakob,
+ * seam 513 item 24).
  */
 export const SecurityNoticeHead = createContext<HTMLElement | null>(null);
 
@@ -150,7 +152,8 @@ export function StatusBanners({
 
   return (
     <section aria-label="Account status" className="flex w-full flex-col gap-4">
-      {reuseDetectedAt !== null &&
+      {surface === "feed" &&
+        reuseDetectedAt !== null &&
         (noticeHead === null ? (
           <SecurityNotice onDismiss={notices.dismiss} />
         ) : (
