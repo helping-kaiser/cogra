@@ -497,7 +497,7 @@ failed, and drift from the blessed witness fails until `--rebless`.
 Readme §13 *The user-flow layer* records the shape. Seven seed flows
 are declared; authoring the full set is item 28.
 
-### 23 · Close the gaps — in roadmap order · *design*
+### 23 · Close the gaps — in roadmap order · *design* · **narrowed 2026-10-16**
 
 Jakob's directive (2026-09-01): knock out all 125 flow gaps and the
 missing screens **in the order the development needs them**, keyed to
@@ -4092,7 +4092,7 @@ survives a glance away, still once per release, never forcing an update
 and never nagging. Whatever the vehicle, its action is `Update now` onto
 the download (readme §13, *The filter-and-olive round*); the snackbar
 carries it today, and this item stays open for the vehicle itself.
-### 124 · What the navigation-and-sheets round left for rulings · *design* · **filed 2026-10-01**
+### 124 · What the navigation-and-sheets round left for rulings · *design* · **filed 2026-10-01** · **narrowed 2026-10-06**
 
 The navigation-and-sheets round (readme §13) executed jakob's two laws
 and the K11 recommendations, and left these for his eye:
@@ -4853,7 +4853,7 @@ each with the lane's recommendation in the round's report:
   second deletion request supersedes the first, and the handle's taken
   answer arrives after the dialog's `Change it`.
 
-### 13X-close-bite · What the close bite left open · *design* · **filed 2026-10-05**
+### 13X-close-bite · What the close bite left open · *design* · **filed 2026-10-05** · **narrowed 2026-11-12**
 
 The close bite (readme §13) executed the fabric's last ruling and left
 these for jakob's eye, each with the lane's recommendation in its report:
@@ -4896,7 +4896,7 @@ mails across the tree. No lane redraws a fixture ahead of it.
   sol@ferreira.studio.` The words are blessed; the address settles in
   this pass.
 
-### 13X-exec-night · What the night-rulings execution left open · *design + contract* · **filed 2026-10-06**
+### 13X-exec-night · What the night-rulings execution left open · *design + contract* · **filed 2026-10-06** · **narrowed 2026-11-23**
 
 The night rulings executed (readme §13) left these for jakob's eye:
 
@@ -4951,7 +4951,7 @@ it).
 - **Until ruled,** the role stays generated and unspent; no lane spends
   it to give it a home.
 
-### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13**
+### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13** · **narrowed 2026-10-14**
 
 Round 9 (readme §13) wrote the vantage law and moved the vouch card's
 act onto the stance face. These are the drawing-level calls it could not
@@ -5002,7 +5002,7 @@ make alone:
   Whose read a guest's tag page or profile shows is two readings until
   ruled.
 
-### 140 · What the own-stance round left for jakob · *design + contract* · **filed 2026-10-16**
+### 140 · What the own-stance round left for jakob · *design + contract* · **filed 2026-10-16** · **narrowed 2026-10-16**
 
 Round 13 (readme §13) drew jakob's own-stance rulings: the full pad on
 one's own post, the post edits' opinion row inert at (0, 0), and the
@@ -5043,7 +5043,7 @@ make alone:
 - ~~**The pad help's draft.**~~ Superseded by round 15's draft (item
   142).
 
-### 141 · What the search-law round left for jakob · *design + contract* · **filed 2026-10-16**
+### 141 · What the search-law round left for jakob · *design + contract* · **filed 2026-10-16** · **narrowed 2026-11-11**
 
 Round 14 (readme §13) drew the unified search law and the sectioned
 results, people first, capped at three. These are the calls it could
@@ -5099,7 +5099,7 @@ not make alone:
   follows them. Start with # to find tags and what carries them." The
   blessed text stands until he rules.
 
-### 142 · What the census revert left for jakob · *design + contract + docs* · **filed 2026-10-16**
+### 142 · What the census revert left for jakob · *design + contract + docs* · **filed 2026-10-16** · **narrowed 2026-10-16**
 
 Round 15 (readme §13) drew PR-101: the authoring pad one axis again
 (`AttachmentPad`), the face stance an Opinion of its own. jakob ruled
@@ -5269,7 +5269,7 @@ it on its own.`
   the clip; `CommentEditVideo`'s `clip` setting draws a clip picked in the
   edit. The post's edit keeps the staged refusal.
 
-### 149 · What round 27's registrations left undrawn · *system* · **filed 2026-10-29**
+### 149 · What round 27's registrations left undrawn · *system* · **filed 2026-10-29** · **narrowed 2026-11-11**
 
 Round 27 (seam 252, items 1 and 5) registered what the asks named and
 stopped there. Two families stay unregistered until a board draws them:
@@ -5661,7 +5661,7 @@ cases (readme §13, *A long name or handle takes one of three cases*), the
 masters carry them and `NamesLong` draws them; what stays open on boards
 this round did not touch is backlog 183.
 
-### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11**
+### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11**
 
 Round 38. The section lists every person the reader ever vouched in, newest
 first, with no cap and no paging; and nothing says whether a person the
@@ -7123,7 +7123,7 @@ Round 68, item 2 and addendum 1 (impl seam 463.3). Drawn on all four card tabs a
 the head and the tab row standing: `ProfilePosts` hides its first post and keeps the second;
 `ProfilePostsOwn` hides the gallery post and keeps the board's shortest sample, `SOL_SECOND_POST`
 landed.
-### 311 · The Everything tab's next page that does not arrive — registered · *design* · **filed 2026-11-25**
+### 311 · The Everything tab's next page that does not arrive — registered · *design* · **filed 2026-11-25** · **narrowed 2026-11-30**
 
 Round 68, item 2. The chronicle's failed next page is drawn only on `ProfileMoreFailed`, a board of its
 own that registers nothing (pattern-exemplar exempt); `Profile` and `ProfileOther` carry no `load`
