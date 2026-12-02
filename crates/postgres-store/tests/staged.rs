@@ -479,12 +479,23 @@ async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
     let sent = proposal("alice", 0);
     let sent_id = stage(&pool, actor_id, &sent, 0).await;
     seal(&pool, sent_id, &sent, 32, false).await;
-    staged::mark_approval_sent(&pool, sent_id).await.expect("marks");
-    let behind_id = stage(&pool, actor_id, &depending_on("alice", 1, sent.body.act_id()), 5).await;
+    staged::mark_approval_sent(&pool, sent_id)
+        .await
+        .expect("marks");
+    let behind_id = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 1, sent.body.act_id()),
+        5,
+    )
+    .await;
 
     staged::expire_due(&pool, 8, 8).await.expect("gc");
     assert_eq!(state_of(&pool, sent_id).await, StagedState::Expired);
-    assert_eq!(state_of(&pool, behind_id).await, StagedState::AwaitingPreSign);
+    assert_eq!(
+        state_of(&pool, behind_id).await,
+        StagedState::AwaitingPreSign
+    );
 }
 
 /// A landed dependency is no dead one: its dependent keeps its horizon.
@@ -501,10 +512,19 @@ async fn a_landed_dependency_cascades_nothing(pool: PgPool) {
         .execute(&pool)
         .await
         .expect("mark landed");
-    let behind_id = stage(&pool, actor_id, &depending_on("alice", 1, landed.body.act_id()), 5).await;
+    let behind_id = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 1, landed.body.act_id()),
+        5,
+    )
+    .await;
 
     assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 0);
-    assert_eq!(state_of(&pool, behind_id).await, StagedState::AwaitingPreSign);
+    assert_eq!(
+        state_of(&pool, behind_id).await,
+        StagedState::AwaitingPreSign
+    );
 }
 
 /// Drives a staged write through the pre-commitment leg and the seal,

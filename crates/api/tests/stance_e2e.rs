@@ -1344,13 +1344,11 @@ impl Rig {
     }
 
     async fn prepared_epoch(&self, id: &str) -> i64 {
-        sqlx::query_scalar::<_, i64>(
-            "SELECT prepared_epoch FROM staged_writes WHERE id = $1::uuid",
-        )
-        .bind(id)
-        .fetch_one(&self.pool)
-        .await
-        .expect("reads the epoch")
+        sqlx::query_scalar::<_, i64>("SELECT prepared_epoch FROM staged_writes WHERE id = $1::uuid")
+            .bind(id)
+            .fetch_one(&self.pool)
+            .await
+            .expect("reads the epoch")
     }
 }
 
@@ -1411,7 +1409,11 @@ async fn a_walk_back_of_an_opinion_that_never_lands_never_lands_either(pool: PgP
         "no close orders the walk-back ahead of the pick it nets"
     );
     let landed = rig.post_bundle(&token, &post, false).await;
-    assert_eq!(f(&landed["pDirected"]), 0.5, "the landed bundle is untouched");
+    assert_eq!(
+        f(&landed["pDirected"]),
+        0.5,
+        "the landed bundle is untouched"
+    );
 
     let horizon = rig.prepared_epoch(&netted).await + GC;
     assert!(
@@ -1425,7 +1427,10 @@ async fn a_walk_back_of_an_opinion_that_never_lands_never_lands_either(pool: PgP
     assert_eq!(rig.staged_state(&counter).await, "expired");
     let own = rig.post_bundle(&token, &post, true).await;
     assert_eq!(f(&own["pDirected"]), 0.5, "never past (0, 0) into −0.5");
-    assert_eq!(f(&rig.post_bundle(&token, &post, false).await["pDirected"]), 0.5);
+    assert_eq!(
+        f(&rig.post_bundle(&token, &post, false).await["pDirected"]),
+        0.5
+    );
 }
 
 /// Approved in either order, the walk-back lands behind the pick it nets

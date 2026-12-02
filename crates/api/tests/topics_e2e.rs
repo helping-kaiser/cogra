@@ -2286,7 +2286,13 @@ fn withdrawal(name: &str) -> Value {
 impl Rig {
     /// One standalone tag, staged and pre-signed: in flight, its approval
     /// not yet given.
-    async fn sealed_tag(&self, token: &str, key: &ActorKey, target: &str, tag: Value) -> Vec<Signed> {
+    async fn sealed_tag(
+        &self,
+        token: &str,
+        key: &ActorKey,
+        target: &str,
+        tag: Value,
+    ) -> Vec<Signed> {
         let prepared = self.prepare_tag(token, target, tag).await;
         assert_eq!(
             errors(&prepared, "prepareTag"),

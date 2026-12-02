@@ -401,14 +401,10 @@ pub async fn prepare_severance<B: L1Boundary>(
 ) -> Result<Vec<prepare::Prepared>, StanceError> {
     let author = author_address(pool, viewer).await?;
     let resolved = resolve_target(pool, target).await?;
-    let netted = stance_store::netted_standing(
-        pool,
-        &author,
-        resolved.family,
-        &resolved.node.to_string(),
-    )
-    .await
-    .map_err(StanceError::Storage)?;
+    let netted =
+        stance_store::netted_standing(pool, &author, resolved.family, &resolved.node.to_string())
+            .await
+            .map_err(StanceError::Storage)?;
     let batch = netted.standing.severance_batch();
     if batch.is_empty() {
         return Err(StanceError::BadInput {
