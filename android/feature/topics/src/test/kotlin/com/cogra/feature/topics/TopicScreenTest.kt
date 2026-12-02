@@ -299,7 +299,8 @@ class TopicScreenTest {
     // returns at the top.
     @Test
     fun theHeaderCollapsesOnTheWayDownAndReturnsAtTheTop() {
-        render(populated(*Array(24) { taggedPost("p$it") }), stanceControl = row)
+        val long = TopicUiState(loading = false, hashtag = testHashtag("rust"), content = List(24) { taggedPost("p$it") })
+        render(long, stanceControl = row)
         assertThat(shown("tagPage.header")).isTrue()
         compose.onNodeWithTag("topic_list").performTouchInput { swipeUp() }
         compose.waitForIdle()

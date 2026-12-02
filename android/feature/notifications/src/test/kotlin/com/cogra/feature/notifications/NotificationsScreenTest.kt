@@ -279,7 +279,7 @@ class NotificationsScreenTest {
     // down and returns at the top.
     @Test
     fun `the header collapses on the way down and returns at the top`() {
-        render(loaded(*Array(30) { commented.copy(id = "n$it") }))
+        render(NotificationsUiState(notifications = List(30) { commented.copy(id = "n$it") }, loading = false))
         compose.onNodeWithTag("notifications.header").assertExists()
         compose.onNodeWithTag("notifications.list").performTouchInput { swipeUp() }
         compose.onNodeWithTag("notifications.header").assertDoesNotExist()
