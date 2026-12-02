@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -1706,6 +1707,22 @@ class ComposeWizardScreenTest {
 
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Remove it", substring = true).assertIsDisplayed()
+    }
+
+    // ComposePickedErrors.md:21 and :9: a moving GIF is refused in the board's
+    // words, its only way out Remove it.
+    @Test
+    fun aMovingGifIsRefusedInTheBoardsWords() {
+        val moving = RefusedPick("content://media/moving.gif", UploadFailure.ANIMATED_GIF)
+        val state = withPicks.copy(refused = listOf(moving))
+        compose.setContent { Wizard(state) }
+
+        // The line is one string: the refusal, then its `Remove it` span.
+        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed().assertTextContains(
+            "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+            substring = true,
+        )
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
     @Test
