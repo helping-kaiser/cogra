@@ -194,7 +194,7 @@ Item 4 built `FeedFilter` (kinds, forms, Ranked/Newest order, the
 trigger reading the view in words) — and no canonical feed board
 ever drew the trigger; it slipped while compose had the focus.
 
-### 10 · Sensitive veil treatment · *system* · **ruled 2026-09-22**
+### 10 · Sensitive veil treatment · *system* · **ruled 2026-09-22** · **closed 2026-09-22**
 Granularity is settled (blur only what is marked, reveal per post),
 and the compose session (item 6) settled more: the author's self-mark
 veils body + description with the title readable, and the veil's face
@@ -206,6 +206,9 @@ feed to profile and back to feed leaves it revealed — and returns on a
 full app close or another hard reset of the media. The reader's 0–10
 severity setting is read as a **single show-sensitive threshold**; the
 gradient across it is post-MVP. No `error` colouring, no warning glyph.
+
+Closed by the veil's-scope round (2026-09-22, readme §13 *The veil's scope*): the two questions this
+item carried are answered there, and §9 holds the standing rules.
 
 ### 11 · Money & CGT figures · *system* · **built**
 `components/core/MoneyFigure.jsx` (`MoneyFigure`, `CgtMark`,
@@ -301,7 +304,7 @@ comment rows confused): one unified Comments section — the
 thread row + the reply-composer row, each with its own note; no
 board deleted (none were duplicates — distinct states).
 
-### 13 · Post Score drill-down · *design* · **drawn 2026-09-12**
+### 13 · Post Score drill-down · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 Four screens — FeedEntry → RankPath → RankHop → raw records — each
 carrying a small cover of the post it came from. The register is graph,
 paths, connections; never statistics, never a chart. Its five parts
@@ -311,6 +314,9 @@ belong to the design. Rebuild them there. Level one shows the strongest
 handful with a quiet row past it, and a post whose paths all moved long
 ago reads a quiet line (`FeedEntryMoved`) — readme §13, *The
 score-and-opinions round*.
+
+Closed by the score-and-opinions round (readme §13 *The score-and-opinions round*): all four screens
+are drawn, and jakob ruled every input before the round opened.
 
 ### 14 · Marketplace · *design* · **post-MVP**
 CoGra v1.0.0 serves no items or offers (readme §13, *The v1.0.0 scope cut*).
@@ -1899,7 +1905,7 @@ lane's filing: the post veil face's remaining divergences, `HelpDot`'s
 geometry drifting from its board while its KDoc claims conformance,
 item 30, and four surfaces still using spinners as loading states —
 each named in PR #667's body.
-### 52 · The length caps have no affordance · *design* · **drawn 2026-09-11**
+### 52 · The length caps have no affordance · *design* · **drawn 2026-09-11** · **closed 2026-09-11**
 
 Filed by the caps lane 2026-09-10 (renumbered at integration, finally 52), which enforced the title cap (100
 characters, jakob's ruling) end to end and found no drawn way to say so.
@@ -1972,6 +1978,10 @@ second-line examples (`Changed 3 weeks ago`, `Last created
 12 August`) contradict the ages ruling on its own page — the
 examples predate it and need jakob's word on whether settings
 prose follows the ladder like everything else.
+
+Closed by the caps-affordance round (2026-09-11, readme §13 *The caps-affordance round*): the late
+counter and the field's one error state are drawn; the specimens named above no longer carry the
+stale menus or ages (`settings.card.html` reads `Last created 12.08.2026`).
 
 ### 53 · Geek mode — glyph-first signal numbers · *design* · **drawn 2026-09-11** · **closed 2026-09-11**
 
@@ -2071,7 +2081,7 @@ batch could not settle:
    screens. A check in the design gate that validates those literals
    against the format contract would close the rest.
 
-### 55 · The opinions-on-content list · *design* · **drawn 2026-09-12**
+### 55 · The opinions-on-content list · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 
 jakob, 2026-09-11 (the MVP design-queue rulings): the profile's
 "opinions on you" needs its content mirror — who holds opinions on
@@ -2082,6 +2092,9 @@ remainders, beside the item-13 drill-down). Entry point awaiting
 jakob's word — recommended: a bottom sheet from a row on the detail
 (the tags-&-references sheet's pattern) plus the comment ⋮ menu.
 Contract implication: a per-node opinion-holders query, ungated.
+
+Closed by the score-and-opinions round (readme §13 *The score-and-opinions round*): the list is
+drawn, its entry a bottom sheet from a row on the detail plus the comment's ⋮, as jakob ruled.
 
 ### 56 · The design linter walks the build's node_modules · *tooling* · **done 2026-09-14**
 
@@ -2123,7 +2136,7 @@ history paragraph deleted and FeedFilter's docblock rewritten to
 current state; the frozen boards' ages onto the ladder, `1w` → `7d`
 included). Leftovers filed as item 72.
 
-### 58 · The vouch-back ceremony · *design* · **drawn 2026-09-12**
+### 58 · The vouch-back ceremony · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 
 jakob, 2026-09-11 (the second ruling round): once a landed member
 vouches back, the moment deserves a ceremonial ending — "some
@@ -2133,7 +2146,10 @@ approved kind already notifies the vouch-in); this is the crown of
 the entry flow, a dedicated surface after reciprocation. Runs as its
 own standalone mini-round after round 4 of the MVP queue.
 
-### 59 · The minus sign disagrees with its own guideline · *system* · **ruled**
+Closed by the vouch-back ceremony round (readme §13 *The vouch-back ceremony*): one board,
+`VouchedIn`, between the signed vouch-back and the feed.
+
+### 59 · The minus sign disagrees with its own guideline · *system* · **ruled** · **closed 2026-09-12**
 
 Found by the score-and-opinions round: readme §3 writes negative pairs
 with U+2212 MINUS (`−0.90 / +0.30`), but `formatDimension`'s
@@ -2142,6 +2158,9 @@ paints `-0.20 / +0.10`. System-wide and pre-existing; changing the
 formatter moves every board with a negative pair, so it is its own
 pass — rule which character wins, then conform formatter or guideline
 and re-render.
+
+Closed by the close-out round (2026-09-12, readme §13 *The close-out round*): U+2212 wins, and
+`formatDimension` swaps the sign part for it (`StanceReadout.jsx`).
 
 ### 60 · The gate should catch a truncating filter summary · *tooling* · **closed 2026-09-14**
 
@@ -2232,7 +2251,7 @@ ceremony's own fix rather than a token change: `SkyField`'s two
 field on `outline` (far) / `primaryContainer` (near) plus `primary`,
 the three values `VouchedIn` already proved on both grounds.
 
-### 62 · The canvas sits at the editor's file ceiling · *tooling* · **strategy ruled**
+### 62 · The canvas sits at the editor's file ceiling · *tooling* · **strategy ruled** · **closed 2026-09-14**
 
 The published canvas editor loads at most 200 files; the tree now
 holds exactly 200 (188 artboards + 10 images + canvas.json + Theme).
@@ -2268,6 +2287,9 @@ under the ceiling. Six needs a ruling rather than a merge: the gallery's four
 frames are four distinct foods under one crop shape, the two faces sit
 side by side on the weighted-accounts list, and `clip-lakeside` is the
 9:16 crop case the stream and viewer show whole.
+
+Closed by item 69 (the canvas split by domain, done 2026-09-14): the 200-file cap is per canvas, and
+per-canvas image budgets end this item's squeeze.
 
 ### 63 · The pair formatter floats with the runtime locale · *system* · **done 2026-09-24**
 
@@ -2925,7 +2947,7 @@ docblock, its `.d.ts` and the People card state the accuracy argument;
 `BottomNav`, the §7 Explore reasoning and the connection-count
 reasoning no longer cite a ban as their justification.
 
-### 89 · Whose view does a turned-down applicant borrow · *design* · **narrowed 2026-09-15**
+### 89 · Whose view does a turned-down applicant borrow · *design* · **narrowed 2026-09-15** · **closed 2026-09-15**
 
 Surfaced by the invites round's reject extension 2026-09-15, and
 answered provisionally on the board because a board cannot decline to
@@ -2967,6 +2989,9 @@ for a plainer reason than the one it was given.
 vouch-back surface shows once a vouch does exist. That is the same
 question in its own right, and it cannot be answered while the ruling
 and the spec disagree about which edge fixes the inviter.
+
+Closed by item 92 (ruled and swept 2026-09-15): the remainder this item handed over is answered
+there, every surface naming the approver and never the role "inviter".
 
 ### 90 · The empty tag page's missing stance row has no recorded reason · *design* · **ruled + drawn 2026-09-15** · **closed 2026-09-15**
 
@@ -3534,7 +3559,7 @@ still. Recorded in readme §13 (the stored first frame) and the
 `MediaAttachment` docblock; the web change is the implementation
 session's, relayed as a contract.
 
-### 107 · The v1.0.0 audit's scope cut — the application queue · *design + system* · **verdicts ruled 2026-09-25, application in progress**
+### 107 · The v1.0.0 audit's scope cut — the application queue · *design + system* · **verdicts ruled 2026-09-25, application in progress** · **closed 2026-10-01**
 
 The v1.0.0 audit (2026-09-24, seven lanes over all 218 canonical
 boards plus the docs and an external UX rubric; trail in dev-state
@@ -3592,6 +3617,10 @@ The application queue, in order:
 
 The audit's master findings (325 entries, 15 clusters) queue behind
 this item's work as their own review rounds with jakob.
+
+Closed by the application queue itself (2026-10-01): every step above is marked landed, drawn or
+done, the last being the applicant mechanism round (item 108, closed 2026-10-01). The audit's master
+findings are their own rounds, not this item.
 
 ### 108 · The applicant mechanism's corrections · *design + docs* · **closed 2026-10-01**
 
@@ -7256,7 +7285,7 @@ under it): the three sidecars, `MediaViewer`'s docblock and prompt, the three vi
 and the readme's two sentences read the strip as the viewer's black ground with light icons, no paint
 of the viewer's own.
 
-### 327 · The system's navigation strip below the stream's bar · *design* · **filed 2026-11-30**
+### 327 · The system's navigation strip below the stream's bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 73, item 3. Seam 512 asked what the system's own navigation strip (the gesture pill's band,
 below the shell's bar) wears on the stream under a light app theme, building the stream's dark
@@ -7264,6 +7293,9 @@ ground with a light pill. That question assumed the bar was dark and the stage r
 bar wears the app's theme and the stage ends at its top edge (jakob 2026-11-30, 29.3), so by the
 same rule (the strip shows the surface under it) the strip shows the bar's ground in the app's
 theme. For the orchestrator to answer impl.
+
+Closed by the orchestrator's answer to impl (2026-11-30, seam 513 and 523): the shell's bar wears
+the app's theme on the stream, so the system's strip shows that bar's ground, as this item reads.
 
 ### 328 · The applicant's locked stance face on the stream's rail · *design* · **filed 2026-11-30**
 
