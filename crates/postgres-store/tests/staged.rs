@@ -1070,6 +1070,31 @@ async fn an_expired_write_is_never_marked_sent(pool: PgPool) {
     );
 }
 
+/// No write before the seal is marked sent: one awaiting its pre-commitment
+/// and one in `sealing` are refused with their state, and no send opens.
+/// So the seal leg's immediate expiry (`expire_one`) can never meet an
+/// approval that left — the server sends approvals only through the mark.
+///
+/// A write before its seal is refused at the send mark, and nothing is marked.
+/// ´claim:staged:a-write-before-its-seal-is-never-marked-sent´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_write_before_its_seal_is_never_marked_sent(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let unsigned = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
+    let sealing = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
+    staged::record_pre_signed(&pool, sealing, &pre_parts_with(vec![24; 32]))
+        .await
+        .expect("pre-signs");
+
+    for (id, state) in [(unsigned, "awaiting_pre_sign"), (sealing, "sealing")] {
+        assert!(matches!(
+            staged::mark_approval_sent(&pool, id).await,
+            Err(StagedError::WrongState { actual, .. }) if actual == state
+        ));
+        assert_eq!(approval_marks(&pool, id).await, (state.to_string(), false, 0));
+    }
+}
+
 /// A hold the host refused is cleared for the refused witness only: a hold
 /// a retry replaced in the meantime keeps its own witness. The write keeps
 /// its state, and with nothing sent the collection expires it.

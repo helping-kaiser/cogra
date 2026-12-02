@@ -59,6 +59,7 @@ label.
 | `test:integration:a-verdict-mark-does-not-hide-a-real-claim`                          | a_verdict_mark_does_not_hide_a_real_claim                          |
 | `test:integration:a-walk-with-landings-between-every-page-serves-each-entry-once`     | a_walk_with_landings_between_every_page_serves_each_entry_once     |
 | `test:integration:a-withdrawal-reads-in-the-order-of-record`                          | a_withdrawal_reads_in_the_order_of_record                          |
+| `test:integration:a-write-before-its-seal-is-never-marked-sent`                       | a_write_before_its_seal_is_never_marked_sent                       |
 | `test:integration:a-write-reaped-after-its-load-takes-no-pre-commitment-leg`          | a_write_reaped_after_its_load_takes_no_pre_commitment_leg          |
 | `test:integration:a-write-whose-approval-was-never-sent-is-deleted-at-the-reap`       | a_write_whose_approval_was_never_sent_is_deleted_at_the_reap       |
 | `test:integration:a-write-whose-dependency-died-unsent-expires-with-it`               | a_write_whose_dependency_died_unsent_expires_with_it               |
