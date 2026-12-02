@@ -2,6 +2,7 @@ package com.cogra.feature.profile
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -9,8 +10,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.crypto.Family
 import com.cogra.domain.FieldStatus
@@ -25,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
 
@@ -567,6 +572,17 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profile_edit_bio").assertExists()
         compose.onNodeWithTag("profile_edit_website").assertExists()
         compose.onNodeWithTag("profile_edit_save").assertExists()
+    }
+
+    // design/readme.md "Browse collapses, task pins" (backlog item 98): an
+    // edit stage pins its top, so the way back never leaves mid-task.
+    @Test
+    @Config(qualifiers = "w360dp-h480dp")
+    fun theEditsTopStaysOnScreenAsTheFormScrolls() {
+        renderEdit(ProfileEditUiState(loading = false, displayName = "Ada", bio = "Hi\n".repeat(30)))
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile_edit_back").assertIsDisplayed()
     }
 
     @Test
