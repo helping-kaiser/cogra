@@ -1,5 +1,6 @@
 use ed25519_dalek::SigningKey;
-use rand::rngs::OsRng;
+use getrandom::SysRng;
+use getrandom::rand_core::UnwrapErr;
 
 use super::*;
 use crate::l1::census::Family;
@@ -196,7 +197,7 @@ fn a_one_nonce_pre_commitment_never_verifies() {
 #[test]
 fn approval_refuses_a_content_commitment_over_the_payload() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let pre = pre_signed(&actor, b"hello");
     let sealed = host_side(&pre.submission(), &host);
     let host_key = host.verifying_key().to_bytes();
@@ -282,7 +283,7 @@ fn the_blob_round_trips_and_refuses_version_one() {
 #[test]
 fn the_sealed_act_round_trips_and_refuses_version_one() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let sealed = host_side(&pre_signed(&actor, b"hello").submission(), &host);
     assert_eq!(
         SealedAct::decode(&sealed.encode()).expect("decodes"),
@@ -328,7 +329,7 @@ fn the_sealed_act_round_trips_and_refuses_version_one() {
 #[test]
 fn the_sealed_act_carries_no_payload_and_no_nonce() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let payload = b"a payload long enough that no hash or key repeats it";
     let pre = pre_signed(&actor, payload);
     let wire = host_side(&pre.submission(), &host).encode();
@@ -352,7 +353,7 @@ fn the_sealed_act_carries_no_payload_and_no_nonce() {
 #[test]
 fn the_host_needs_neither_payload_nor_content_nonce() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let pre = pre_signed(&actor, b"hello");
 
     fn host_scope(submission: Submission, host: &SigningKey) -> SealedAct {
@@ -392,7 +393,7 @@ fn the_host_needs_neither_payload_nor_content_nonce() {
 #[test]
 fn approval_compares_the_body_by_its_canonical_bytes() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let host_key = host.verifying_key().to_bytes();
     let mut proposal = proposal(&actor.address(), b"hello");
     proposal.body.p_d = 0.0;
@@ -530,7 +531,7 @@ fn a_submission_under_another_actors_key_is_refused() {
 #[test]
 fn a_submission_not_the_authors_is_refused() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let submission = pre_signed(&actor, b"hello").submission();
 
     let mut digest = submission.clone();
@@ -610,7 +611,7 @@ fn the_content_commitment_is_formed_over_the_pre_digest() {
 #[test]
 fn approval_refuses_what_the_device_cannot_recompute() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let host_key = host.verifying_key().to_bytes();
     let pre = pre_signed(&actor, b"hello");
     let sealed = host_side(&pre.submission(), &host);
@@ -657,7 +658,7 @@ fn approval_refuses_what_the_device_cannot_recompute() {
     for unsealed in [salt, dependency_salt] {
         assert!(pre.approve(&actor, &unsealed, &host_key).is_err());
     }
-    let impostor = SigningKey::generate(&mut OsRng);
+    let impostor = SigningKey::generate(&mut UnwrapErr(SysRng));
     assert!(
         pre.approve(&actor, &reseal(sealed, &impostor), &host_key)
             .is_err()
@@ -674,7 +675,7 @@ fn approval_refuses_what_the_device_cannot_recompute() {
 #[test]
 fn the_approval_signs_the_act_alone() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let pre = pre_signed(&actor, b"hello");
     let sealed = host_side(&pre.submission(), &host);
     let witness = pre
@@ -716,7 +717,7 @@ fn the_approval_signs_the_act_alone() {
 #[test]
 fn recovery_proves_authorship_and_signs_the_same_approval() {
     let actor = ActorKey::from_seed([7u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let host_key = host.verifying_key().to_bytes();
     let pre = pre_signed(&actor, b"hello");
     let sealed = host_side(&pre.submission(), &host);
@@ -748,7 +749,7 @@ fn recovery_proves_authorship_and_signs_the_same_approval() {
 fn recovery_refuses_what_this_key_did_not_pre_sign() {
     let actor = ActorKey::from_seed([7u8; 32]);
     let other = ActorKey::from_seed([8u8; 32]);
-    let host = SigningKey::generate(&mut OsRng);
+    let host = SigningKey::generate(&mut UnwrapErr(SysRng));
     let pre = pre_signed(&actor, b"hello");
     let sealed = host_side(&pre.submission(), &host);
     let recover = |key: &ActorKey, proposal: Proposal, content_nonce: &[u8]| {

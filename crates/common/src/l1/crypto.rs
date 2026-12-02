@@ -142,7 +142,8 @@ pub fn address_of(key: &VerifyingKey) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::rngs::OsRng;
+    use getrandom::SysRng;
+    use getrandom::rand_core::UnwrapErr;
 
     /// A signature verifies only under the tag and message it was made for:
     /// the same message under another domain tag and a tampered message both
@@ -152,7 +153,7 @@ mod tests {
     /// ´claim:crypto:a-signature-verifies-only-under-its-own-tag-and-message´
     #[test]
     fn signatures_verify_and_are_domain_separated() {
-        let key = SigningKey::generate(&mut OsRng);
+        let key = SigningKey::generate(&mut UnwrapErr(SysRng));
         let msg = b"structural body";
         let sig = sign(&key, tags::PRE_COMMITMENT, msg);
         assert!(verify(
