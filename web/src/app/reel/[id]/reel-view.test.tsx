@@ -131,7 +131,8 @@ function mountStream({
 const clip = () => screen.getByTestId("reel-clip") as HTMLVideoElement;
 const rail = () => screen.getByTestId(byNode("reel.rail"));
 const caption = () => screen.getByTestId(byNode("reel.caption"));
-const stage = () => screen.getByTestId("reel").firstElementChild as HTMLElement;
+const ground = () => screen.getByTestId("reel-ground");
+const stage = () => ground().firstElementChild as HTMLElement;
 
 /** The clip on screen, wholly in view. */
 async function onScreen() {
@@ -174,18 +175,56 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
 
   it("the_streams_black_and_washes_end_below_the_status_bar (Reel.md:7-9)", () => {
     mountStream();
-    const ground = screen.getByTestId("reel");
     // The black is the stream's own box, in the page's flow under whatever the
     // system draws above it — never fixed over the viewport, never a
     // theme-colour change.
-    expect(ground.style.background).toBe("rgb(0, 0, 0)");
-    expect(ground.className).not.toMatch(/fixed/);
-    expect(ground).toHaveAttribute("data-theme", "dark");
+    expect(ground().style.background).toBe("rgb(0, 0, 0)");
+    expect(ground().className).not.toMatch(/fixed/);
+    expect(ground()).toHaveAttribute("data-theme", "dark");
     expect(document.querySelector('meta[name="theme-color"]')).toBeNull();
     const top = screen.getByTestId(byNode("reel.washTop"));
     expect(top.className.split(" ")).toContain("top-0");
     expect(top).toHaveStyle({ height: "140px" });
-    expect(ground).toContainElement(top);
+    expect(ground()).toContainElement(top);
+  });
+
+  // G14 (jakob 2026-11-30, question 29.3: "the bottom bar should have the apps
+  // theme color and not always black"): the bar is the ordinary bar in the
+  // app's theme, and the stream's dark scope ends at its top edge.
+  it("the_bottom_bar_wears_the_apps_theme_never_the_streams_dark", () => {
+    mountStream();
+    const bar = screen.getByTestId(byNode("reel.bottomBar"));
+    expect(bar.closest('[data-theme="dark"]')).toBeNull();
+    expect(ground()).not.toContainElement(bar);
+  });
+
+  it("the_streams_black_ends_at_the_bars_top_edge_and_the_clip_never_runs_under_it", () => {
+    mountStream();
+    const bar = screen.getByTestId(byNode("reel.bottomBar"));
+    // One column: the dark scope takes what the bar leaves, and the bar
+    // stands below it in the flow, its own hairline its top edge.
+    const column = screen.getByTestId("reel");
+    expect(column.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+    expect(ground().className.split(" ")).toEqual(expect.arrayContaining(["flex-1", "overflow-hidden"]));
+    expect(ground().parentElement).toBe(column);
+    expect(ground().compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.closest(".absolute")).toBeNull();
+    expect(bar.className).toMatch(/border-t/);
+    expect(ground()).toContainElement(clip());
+  });
+
+  // The chrome keeps its pixels, placed from the bar's top edge now (round 73,
+  // `REEL_RAIL_FOOT` 95, `REEL_CAPTION_FOOT` 65, `REEL_SEEK_FOOT` 3, and the
+  // bottom wash cut at the edge, `REEL_WASH_BOTTOM`).
+  it("the_chrome_stands_from_the_bars_top_edge", () => {
+    mountStream();
+    expect(rail().style.bottom).toBe("95px");
+    expect(caption().style.bottom).toBe("65px");
+    expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe("3px");
+    const wash = screen.getByTestId(byNode("reel.washBottom"));
+    expect(wash).toHaveStyle({ height: "195px" });
+    // 0.465, as the CSS parser keeps an alpha: to the nearest 1/255 (0.467).
+    expect(wash.style.background).toBe("linear-gradient(to top, rgba(0, 0, 0, 0.467), rgba(0, 0, 0, 0))");
   });
 
   // G3 (jakob 2026-11-30, question 29.1, "we never show less of the video"):
@@ -213,9 +252,8 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
   // declaration itself, so these read the element's own style.
   it("the seek line rides directly above the bottom bar (Reel.md:13)", () => {
     mountStream();
-    expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe(
-      declared("bottom", "calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 4px)"),
-    );
+    // 3px above the stage's foot, which is the bar's top edge.
+    expect(screen.getByTestId(byNode("reel.seekLine")).style.bottom).toBe("3px");
   });
 
   it("the_seek_target_rises_48dp_from_the_track_and_the_ink_stays_3px (Reel.md:15)", () => {
@@ -233,17 +271,15 @@ describe("the stream's chrome (Reel.md:5-19)", () => {
     const layout = fakeClampLayout(10);
     onTestFinished(() => layout.restore());
     mountStream();
-    // The seek line's foot stands 4px above the bar and its 48px target rises
-    // to 52px; the caption stands at 66, so `More`'s own 48px target — its
-    // 20px ink grown 14px either side — meets the seek line's at 52 and never
-    // reaches under it.
-    expect(caption().style.bottom).toBe(
-      declared("bottom", "calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 66px)"),
-    );
-    const SEEK_TOP = 4 + 48;
+    // The seek line's foot stands 3px above the bar's edge and its 48px
+    // target rises to 51px; the caption stands at 65, so `More`'s own 48px
+    // target — its 20px ink grown 14px either side — meets the seek line's at
+    // 51 and never reaches under it.
+    expect(caption().style.bottom).toBe("65px");
+    const SEEK_TOP = 3 + 48;
     const MORE_INK = 20;
     const MORE_GROWTH = (48 - MORE_INK) / 2;
-    expect(66 - MORE_GROWTH).toBeGreaterThanOrEqual(SEEK_TOP);
+    expect(65 - MORE_GROWTH).toBeGreaterThanOrEqual(SEEK_TOP);
     expect(screen.getByTestId(byNode("reel.caption.more")).className).toMatch(/cg-hit/);
   });
 

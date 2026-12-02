@@ -938,12 +938,12 @@ const STREAM_DISC_STYLE: CSSProperties = {
 };
 
 /**
- * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13;
- * `bottom: BAND_HEIGHT + 4`, Reel.jsx:143): the stream's frame reaches the
- * screen's foot under the bar, so the lift is the bar's own height and the
- * phone's bottom inset, never the screen's edge where the gesture zone is.
+ * The stream's seek line rides DIRECTLY ABOVE THE BOTTOM BAR (Reel.md:13):
+ * the stream's stage ends at the bar's top edge (jakob 2026-11-30, question
+ * 29.3), so the line stands 3px above the stage's foot (round 73's
+ * `REEL_SEEK_FOOT`), never on the screen's edge where the gesture zone is.
  */
-const STREAM_SEEK_BOTTOM = "calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 4px)";
+const STREAM_SEEK_BOTTOM = "3px";
 
 /**
  * A disc's press is the disc's alone, as the master's `MediaDisc` keeps it
