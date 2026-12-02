@@ -73,6 +73,7 @@ import com.cogra.domain.PostView
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
 import com.cogra.domain.content.isRevealed
+import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.removal.marked
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
@@ -88,7 +89,10 @@ import com.cogra.core.designsystem.R as DesignR
 
 /** The stream as held across the reader's visits to the detail and the profile it opens. */
 @HiltViewModel
-class ReelViewModel @Inject constructor(private val reveals: SensitiveReveals) : ViewModel() {
+class ReelViewModel @Inject constructor(
+    private val reveals: SensitiveReveals,
+    private val seen: SeenTracker,
+) : ViewModel() {
     private val _session = MutableStateFlow<StreamSession?>(null)
     val session: StateFlow<StreamSession?> = _session.asStateFlow()
 
@@ -96,6 +100,17 @@ class ReelViewModel @Inject constructor(private val reveals: SensitiveReveals) :
     val revealed: StateFlow<Map<String, SensitiveMark>> = reveals.revealed
 
     fun onReveal(nodeId: String, mark: SensitiveMark) = reveals.reveal(nodeId, mark)
+
+    /**
+     * A CLIP STANDING ON THE STAGE IS SEEN, once, whatever list the stream
+     * narrows (seam 511 G9; History.md:5): the app's one seen tracker, which
+     * ignores an id already reported this session. An origin with a cut of
+     * its own — the feed's tail — reports through its own ([StreamSource.onSeen]).
+     */
+    fun onSeen(postId: String) = seen.saw(listOf(postId))
+
+    /** The reading paused: the stream left. */
+    fun onSeenCheckpoint() = seen.flush()
 
     /** The origin's list as it stands now; the first offer opens the stream on [postId]. */
     internal fun offer(origin: List<PostView>, hasMore: Boolean, postId: String) {
@@ -151,8 +166,8 @@ fun ReelRoute(
         onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
         onWantMore = source.onLoadMore,
         onRetry = source.onRetry,
-        onSeen = source.onSeen,
-        onSeenCheckpoint = source.onSeenCheckpoint,
+        onSeen = source.onSeen ?: viewModel::onSeen,
+        onSeenCheckpoint = source.onSeenCheckpoint ?: viewModel::onSeenCheckpoint,
         doors = doors,
     )
 }

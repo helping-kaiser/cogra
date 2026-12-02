@@ -109,7 +109,7 @@ private fun streamSource(origin: StreamOrigin, entry: NavBackStackEntry): Stream
 /**
  * A PROFILE'S POSTS (`ProfilePosts.md:69`, `:71`): the posts view's cards in
  * the order the read serves, its next page and its tail's Retry; each clip
- * that stands on the stage joins History as the profile's own cards do.
+ * that stands on the stage joins History by the stream's own report.
  */
 @Composable
 private fun rememberProfileStream(origin: ProfileViewModel): StreamSource {
@@ -123,23 +123,17 @@ private fun rememberProfileStream(origin: ProfileViewModel): StreamSource {
         failed = profile.pageFailed,
         onLoadMore = origin::onLoadMore,
         onRetry = origin::onRetryPage,
-        onSeen = { id -> origin.seen.onCardsSeen(listOf(id)) },
-        onSeenCheckpoint = origin.seen.onCheckpoint,
     )
 }
 
 /**
  * A TAG'S PAGE (`TagPage.md:71`): the tagged posts in the page's order, the
  * tag's own clips only. The page reads its list whole, so it holds no more;
- * each clip that stands on the stage joins History as the page's cards do.
+ * each clip that stands on the stage joins History by the stream's own report.
  */
 @Composable
 private fun rememberTagStream(origin: TopicViewModel): StreamSource {
     val topic by origin.state.collectAsStateWithLifecycle()
     val posts = remember(topic.content) { topic.content.mapNotNull { (it.node as? TaggedNode.Post)?.post } }
-    return StreamSource(
-        posts = posts,
-        onSeen = { id -> origin.onCardsSeen(listOf(id)) },
-        onSeenCheckpoint = origin::onSeenCheckpoint,
-    )
+    return StreamSource(posts = posts)
 }

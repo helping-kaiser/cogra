@@ -29,8 +29,10 @@ import com.cogra.feature.saved.viewState
  * narrows them further to its clips); [hasMore] the origin holds rows past
  * what it read; [loading] a further page is on its way; [failed] the last
  * further page did not come (`Reel.md:61`); [onRetry] asks it again (`:63`).
- * [onSeen] and [onSeenCheckpoint] are the origin's own seen tracker, where it
- * keeps one.
+ * A clip standing on the stage is seen whatever the origin (seam 511 G9);
+ * [onSeen] and [onSeenCheckpoint] are only for an origin whose list cuts what
+ * it reports — the feed's tail — and null leaves the report to the stream's
+ * own call on the app's one seen tracker ([ReelViewModel.onSeen]).
  */
 class StreamSource(
     val posts: List<PostView>,
@@ -39,8 +41,8 @@ class StreamSource(
     val failed: Boolean = false,
     val onLoadMore: () -> Unit = {},
     val onRetry: () -> Unit = onLoadMore,
-    val onSeen: (postId: String) -> Unit = {},
-    val onSeenCheckpoint: () -> Unit = {},
+    val onSeen: ((postId: String) -> Unit)? = null,
+    val onSeenCheckpoint: (() -> Unit)? = null,
 )
 
 /**
@@ -107,7 +109,9 @@ internal fun StreamOrigin.backLabel(): String = when (this) {
 /**
  * THE FEED AS IT IS DRAWN (FeedScreen's own cut): the hidden people's rows
  * out, its next window asked with no ranking call, a failed window
- * (`TransportFault.APPEND`) asked again by the feed's own Retry.
+ * (`TransportFault.APPEND`) asked again by the feed's own Retry, and its
+ * seen reports through the feed's own tracker, which never reports the tail
+ * (FeedSeenTail.md).
  */
 @Composable
 fun rememberFeedStream(origin: FeedViewModel): StreamSource {
@@ -130,7 +134,6 @@ fun rememberFeedStream(origin: FeedViewModel): StreamSource {
 /**
  * SAVED'S CARDS (`Saved.md:41`): its posts in its order, a hidden account's
  * things kept as Saved keeps them (ruling 49d); its next page and its Retry.
- * Saved keeps no seen record of its own, so the stream adds none.
  */
 @Composable
 fun rememberSavedStream(origin: SavedViewModel): StreamSource {
@@ -149,7 +152,7 @@ fun rememberSavedStream(origin: SavedViewModel): StreamSource {
 /**
  * HISTORY'S ROWS (`History.md:67`): its posts in its order, already cut of
  * the hidden people as History draws them; its next page asked again on
- * Retry. History keeps no seen record of its own, so the stream adds none.
+ * Retry.
  */
 @Composable
 fun rememberHistoryStream(origin: HistoryViewModel): StreamSource {

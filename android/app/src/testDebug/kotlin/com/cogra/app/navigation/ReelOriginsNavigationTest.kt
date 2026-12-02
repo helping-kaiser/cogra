@@ -4,7 +4,8 @@
 // list in its tab's stack; the back disc names the list, the bar lights the
 // root that stack began in, Back closes the stream onto the list, and the
 // stream pages through the list's own next page. The origin stays the list it
-// was opened from after the stream's detail and profile doors come back.
+// was opened from after the stream's detail and profile doors come back, and a
+// clip standing on the stage is seen once from every origin (seam 511 G9).
 
 package com.cogra.app.navigation
 
@@ -58,6 +59,7 @@ import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.HistoryRead
 import com.cogra.domain.testing.RecordingSavedRepository
+import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.SavedRead
 import com.cogra.domain.testing.ScriptedHistoryRepository
 import com.cogra.domain.testing.testModeratedField
@@ -107,6 +109,8 @@ class ReelOriginsNavigationTest {
     @Inject lateinit var history: ScriptedHistoryRepository
 
     @Inject lateinit var topics: ScriptedTopicRepository
+
+    @Inject lateinit var viewHistory: RecordingViewHistoryRepository
 
     private lateinit var navController: TestNavHostController
 
@@ -285,6 +289,75 @@ class ReelOriginsNavigationTest {
         compose.waitUntil(timeoutMillis = 30_000) { SavedRead(null, "c2") in saved.reads }
         compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
         compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title s3") }
+    }
+
+    /** Seam 511 G9 (History.md:5) — a clip standing on the stage is seen once, whatever list the stream narrows: Saved. */
+    @Test
+    fun aClipOnTheStageFromSavedIsSeen() {
+        keptInSaved(listOf(clip("s1")))
+        openSaved()
+        tapMediaOf("saved.card", "s1")
+        waitForStream(StreamOrigin.Saved)
+
+        backDisc().performSemanticsAction(SemanticsActions.OnClick)
+
+        waitUntil { "s1" in viewHistory.calls.flatten() }
+        assertThat(viewHistory.calls.flatten().count { it == "s1" }).isEqualTo(1)
+    }
+
+    /** Seam 511 G9 — the same from History. */
+    @Test
+    fun aClipOnTheStageFromHistoryIsSeen() {
+        seenInHistory(listOf(clip("h1")))
+        openHistory()
+        tapMediaOf("history.card", "h1")
+        waitForStream(StreamOrigin.History)
+
+        backDisc().performSemanticsAction(SemanticsActions.OnClick)
+
+        waitUntil { "h1" in viewHistory.calls.flatten() }
+    }
+
+    /** Seam 511 G9 — from a profile's posts: the clip swiped to, never whole on the list, is seen once. */
+    @Test
+    fun aClipSwipedToFromAProfileIsSeenOnce() {
+        member(feed = listOf(testPost("f1").copy(author = MIRA)))
+        profiles.posts["mira-1"] = listOf(clip("m1"), clip("m2"))
+        render()
+        waitForTag("feed.card:f1")
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntil { onTop<Profile>() }
+        tapMediaOf("profile.posts.card", "m1")
+        waitForStream(StreamOrigin.Profile(own = false))
+        compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
+        compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title m2") }
+
+        backDisc().performSemanticsAction(SemanticsActions.OnClick)
+
+        waitUntil { "m2" in viewHistory.calls.flatten() }
+        assertThat(viewHistory.calls.flatten().count { it == "m2" }).isEqualTo(1)
+    }
+
+    /** Seam 511 G9 — from a tag's page: the clip swiped to is seen once. */
+    @Test
+    fun aClipSwipedToFromATagPageIsSeenOnce() {
+        val first = clip("t1").copy(topics = listOf(testTopicClaim("rust")))
+        val second = clip("t2").copy(topics = listOf(testTopicClaim("rust")))
+        member(feed = listOf(first))
+        detailOf(second)
+        topics.content["rust"] = listOf(first, second).map { testTaggedContent(it.id).copy(node = TaggedNode.Post(it)) }
+        render()
+        waitForTag("feed.card.tagsLine.tag:rust")
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performClick()
+        tapMediaOf("tagPage.card", "t1")
+        waitForStream(StreamOrigin.Tag("rust"))
+        compose.onNodeWithTag("reel").performTouchInput { swipeUp() }
+        compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title t2") }
+
+        backDisc().performSemanticsAction(SemanticsActions.OnClick)
+
+        waitUntil { "t2" in viewHistory.calls.flatten() }
+        assertThat(viewHistory.calls.flatten().count { it == "t2" }).isEqualTo(1)
     }
 
     private fun member(feed: List<PostView> = listOf(testPost("f1"))) {
