@@ -384,6 +384,14 @@ pub async fn prepare_stance<B: L1Boundary>(
 /// followed by a refetch reads `(0,0)` at once rather than after the acts
 /// land. Each counter-record is its own priced act, so the batch length is
 /// the gesture's cost — legible before signing (api-spec.md "Conventions").
+///
+/// Each counter-record declares the target's minting act while it is in
+/// flight and, beside it, every still-in-flight record the batch nets —
+/// the citation withdrawal's rule (`references::prepare_reference_withdrawal`).
+/// Opinions sum, so landing order never matters, but a counter-record
+/// free of what it nets could land while that expires, and the bundle
+/// would stand at the negation of an opinion that never landed. If the
+/// opinion does not land, neither does its walk-back.
 pub async fn prepare_severance<B: L1Boundary>(
     pool: &PgPool,
     boundary: &B,
@@ -393,8 +401,15 @@ pub async fn prepare_severance<B: L1Boundary>(
 ) -> Result<Vec<prepare::Prepared>, StanceError> {
     let author = author_address(pool, viewer).await?;
     let resolved = resolve_target(pool, target).await?;
-    let standing = read_standing(pool, &author, &resolved, true).await?;
-    let batch = standing.severance_batch();
+    let netted = stance_store::netted_standing(
+        pool,
+        &author,
+        resolved.family,
+        &resolved.node.to_string(),
+    )
+    .await
+    .map_err(StanceError::Storage)?;
+    let batch = netted.standing.severance_batch();
     if batch.is_empty() {
         return Err(StanceError::BadInput {
             field: "target",
@@ -410,6 +425,7 @@ pub async fn prepare_severance<B: L1Boundary>(
         &[(SigningClass::Stance, batch.len())],
     )
     .await?;
+    let deps = severance_deps(&resolved.awaits, &netted.in_flight)?;
     let mut prepared = Vec::with_capacity(batch.len());
     for (p_d, p_i) in batch {
         prepared.push(
@@ -418,12 +434,32 @@ pub async fn prepare_severance<B: L1Boundary>(
                 pool,
                 staging.gc_after_epochs,
                 viewer,
-                stance_gesture(&author, &resolved, p_d, p_i),
+                Gesture {
+                    deps: deps.clone(),
+                    ..stance_gesture(&author, &resolved, p_d, p_i)
+                },
             )
             .await?,
         );
     }
     Ok(prepared)
+}
+
+/// The dependencies of a walk-back's counter-records: the target's mint
+/// while it is in flight, plus the pending records the batch nets, as
+/// [`stance_store::netted_standing`] named them.
+fn severance_deps(
+    target_awaits: &Option<ActId>,
+    in_flight: &[String],
+) -> Result<Vec<ActId>, StanceError> {
+    let mut awaited = Vec::with_capacity(in_flight.len() + 1);
+    awaited.push(target_awaits.clone());
+    for act in in_flight {
+        let act = ActId::parse(act)
+            .map_err(|e| StanceError::Internal(format!("stored act id {act}: {e}")))?;
+        awaited.push(Some(act));
+    }
+    Ok(nodes::deps_awaiting(&[], &awaited))
 }
 
 fn stance_gesture(author: &str, resolved: &StanceTarget, p_d: f64, p_i: f64) -> Gesture {
