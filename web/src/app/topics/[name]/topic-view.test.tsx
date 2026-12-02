@@ -229,6 +229,28 @@ describe("TopicView", () => {
     expect(actionRow.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // design/readme.md §4, "Browse collapses, task pins": the topic page is in
+  // the Collapses column, and on web the collapsing surfaces adopt
+  // `CollapsingTop`. The header goes in it; the page's content never does.
+  it("collapses its header on the way down: the header rides the collapsing top, the content does not", async () => {
+    serve("rust", [row(postNode("p1", "About Rust"))]);
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const header = await screen.findByTestId("tagPage.header");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(header);
+    expect(top).not.toContainElement(screen.getByTestId("tagPage.actionRow"));
+    expect(top).not.toContainElement(screen.getByTestId(byNode("tagPage.card", "p1")));
+  });
+
+  it("collapses the header of the page that answers no, too", async () => {
+    server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: { hashtag: null } })));
+    renderWithProviders(<TopicView name="salt maps" />, { writeSigner: fakeWriteSigner() });
+    const answer = await screen.findByTestId("topic-not-found");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(screen.getByTestId("topic-back"));
+    expect(top).not.toContainElement(answer);
+  });
+
   it("renders the tagged posts, reusing PostCard", async () => {
     serve("rust", [row(postNode("p1", "About Rust"))]);
     renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
