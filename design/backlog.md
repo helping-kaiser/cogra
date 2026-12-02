@@ -7600,3 +7600,44 @@ no flow names one, and the web's `MultiActionConfirm` is mounted nowhere. Option
 governs and draw the confirmation, new words; (b) retire the switch, every signing of several acts
 already passing a seal that lists what is signed. What Android does with it is asked of the
 implementation loop (seam 545). Nothing changed. For jakob.
+
+### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02**
+
+Round 80, item 1. A target a passed proposal removed wears `Removed under the platform's rules`
+(copy-voice, *Two removal marks, never interchangeable*). In `StagedReference`'s row (`EditCompose`,
+`CommentEdit`, `KeptPicksReview`) and the seal's acts card (`KeptPicksSeal`) the line ellipsizes at the
+board's width (`Removed under the platform's …`, measured round 80), though copy-voice's kept-picks list
+already names it for the pick's row. Options: (a) the line wraps to a second line in these rows, the
+row growing [lean: the mark is never cut, and the rows already grow for a consequence line]; (b) the cut
+stands, the full line spoken; (c) a shorter line for one-line places, new words. Not drawn. For jakob.
+
+### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02**
+
+Round 80, item 1. The card's whole mark has its moderated reading (`LadderStates.md:23`, drawn without a
+date). The tabs' law gives the author's mark "the removal's date" (`ProfilePosts.md:9`,
+`ProfileComments.md:19`); no law says whether the platform's mark carries one. And a moderated post's
+menu for its own author is unwritten (`FeedRemovedMenuOwn.md:5` is the author's removal; the reader's
+menu is ruled the same whichever removed it, `FeedRemovedMenu.md`). Options: (a) the date under the
+sentence, and the author's menu as the own removed menu [lean: copy-voice's "the removal mark's when" is
+the redaction's moment for any mark, and nothing in that menu depends on who removed it]; (b) no date on
+the platform's mark; (c) the author's menu adds a way to the proposal. Not drawn on the tabs. For jakob.
+
+### 354 · The bottom bar: 64px with its hairline, or under it · *design* · **filed 2026-12-02**
+
+Round 80, item 5, inspected, not changed. The readme (§4, *Spacing and layout*; *Type*) says the bar is
+64px with a hairline top; `BottomNav.jsx` sets `minHeight: var(--bottom-bar-height)` (64px,
+`tokens/spacing.css`) and a 1px `borderTop` with no box-sizing rule, so every board draws 65; the web
+builds 64 with the hairline inside. Options: (a) the sentence follows the boards, "64px under a 1px
+hairline", and the web adds the pixel [lean: no board moves, and the 64 is the slots' height]; (b) the
+master takes the hairline inside and every board with a bar moves by a pixel. For jakob.
+
+### 355 · Explore's collapsing top while searching, and which screens are "the ceremonies" · *design* · **filed 2026-12-02**
+
+Round 80, item 3. The collapse / pin table (readme §4) puts search results under Collapses; on
+`ExploreSearch` the top is the search field and the trigger row (`SearchTriggerRow`), and no sidecar
+names what collapses. Options: (a) the field and the trigger row collapse together and return on the
+way up, as History's search top does [lean: the table's words]; (b) the field pins while a query
+stands. "The ceremonies" under Pins are named nowhere as a list; the entry flow's record names invite
+entry, the vouch screen, the key ceremony, recovery code, sign-in and restore, and `VouchedIn` is the
+vouch-back ceremony. Options: (a) those, `KeyCeremonyUnsupported` as the key ceremony's face [lean]; (b)
+a list drawn up anew. For jakob.
