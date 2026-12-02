@@ -61,6 +61,12 @@ enum class UploadFailure {
     COMMENT_PICTURE_COUNT,
 
     /**
+     * A GIF with more than one frame: refused in words, never flattened to its
+     * first (backlog item 33; `ComposePickedErrors.md:21`); a still GIF converts.
+     */
+    ANIMATED_GIF,
+
+    /**
      * A clip picked at an edit. UNDRAWN — the edit's video path waits on the
      * cover step, so the edits refuse a new clip on the media row in the words
      * the web already says (`pick.ts` `VIDEO_AT_EDIT`); a deviation candidate
