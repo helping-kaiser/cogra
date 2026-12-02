@@ -1707,8 +1707,9 @@ class ComposeWizardScreenTest {
         val state = withPicks.copy(refused = listOf(moving))
         compose.setContent { Wizard(state) }
 
+        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed()
         compose.onNodeWithText("That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.")
-            .assertIsDisplayed()
+            .assertExists()
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
