@@ -3,14 +3,15 @@
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609).
 //
-// A portrait clip's tap opens it: the list the clip was tapped in, narrowed to
-// clips taller than they are wide, in that list's order (Reel.md:3) — held by
+// A portrait or square clip's tap opens it: the list the clip was tapped in,
+// narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
 // `stream-session.ts`. This file is the SCREEN over that state:
 //
-// - THE GROUND is the stream's own black in the dark theme (`data-theme`,
-//   Reel.jsx:59), standing below the system status bar and never painting its
-//   strip (Reel.md:7-9): the page sets no `theme-color` and draws nothing
-//   outside its own box.
+// - THE GROUND is the stream's own black in the dark theme (`data-theme`),
+//   standing below the system status bar and never painting its strip
+//   (Reel.md:7-9): the page sets no `theme-color` and draws nothing outside
+//   its own box. It ENDS AT THE BAR'S TOP EDGE: the bar below it wears the
+//   app's theme (jakob 2026-11-30, question 29.3; round 73's `ReelFrame`).
 // - ONE CLIP ON ONE STAGE (web-stage-law.md L01, "one stage per scroll
 //   surface"): the clip on screen is the only candidate, so the stage elects
 //   it the moment it is on screen where the device allows autoplay, and
@@ -41,6 +42,7 @@ import {
   useState,
   useSyncExternalStore,
   ViewTransition,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
@@ -58,6 +60,7 @@ import {
   type StreamSession,
   type StreamState,
 } from "@/lib/reel/stream-session";
+import { streamFit } from "@/lib/reel/stream-clip";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
@@ -102,13 +105,18 @@ export const COULDNT_LOAD_MORE = "Couldn't load more";
 const VEIL_LABEL = "Sensitive — tap to view";
 
 /**
- * Where the stream's stacked chrome stands above the screen's foot: the bar's
- * own height plus the phone's bottom inset, and the drawn lift over it
- * (`BAND_HEIGHT + n`, Reel.jsx:87, :123, :143).
+ * Where the stream's stacked chrome stands, from the stage's foot — the bar's
+ * top edge, since the stage ends there (jakob 2026-11-30, question 29.3; round
+ * 73's `REEL_RAIL_FOOT` and `REEL_CAPTION_FOOT`, unchanged on screen).
  */
-function aboveBar(px: number): string {
-  return `calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + ${px}px)`;
-}
+const RAIL_FOOT = "95px";
+const CAPTION_FOOT = "65px";
+
+/**
+ * The bottom wash, from the bar's top edge: the gradient that ran 260px from
+ * the screen's foot at 0.62, cut at the edge (round 73's `REEL_WASH_BOTTOM`).
+ */
+const WASH_BOTTOM = { height: 195, background: "linear-gradient(to top, rgba(0,0,0,0.465), rgba(0,0,0,0))" };
 
 /** How far a drag travels before it is a swipe rather than a tap. */
 const SWIPE_PX = 48;
@@ -155,16 +163,30 @@ export function ReelView({ postId }: { postId: string }) {
     };
   }, [client, postId, router, session]);
 
+  // ONE COLUMN: the stream's dark scope takes what the bar leaves, and the
+  // bar stands below it in the app's theme (round 73's `ReelFrame`).
+  return (
+    <div data-testid="reel" className="relative flex min-h-0 flex-1 flex-col">
+      {session !== null ? <Stream session={session} /> : <Ground />}
+    </div>
+  );
+}
+
+/**
+ * THE STREAM'S DARK SCOPE — the stage, the black, the washes and the chrome —
+ * ending at the bar's top edge, the bar's own hairline meeting the black
+ * (jakob 2026-11-30, question 29.3). The black is a literal, as the media
+ * ground is everywhere: the viewer's ground is black in both themes.
+ */
+function Ground({ children }: { children?: ReactNode }) {
   return (
     <div
       data-theme="dark"
-      data-testid="reel"
-      // THE STREAM'S BLACK (Reel.jsx:59) — a literal, as the media ground is
-      // everywhere: the viewer's ground is black in both themes.
+      data-testid="reel-ground"
       className="relative min-h-0 flex-1 overflow-hidden text-on-surface"
       style={{ background: "#000", colorScheme: "dark" }}
     >
-      {session !== null && <Stream session={session} />}
+      {children}
     </div>
   );
 }
@@ -247,55 +269,58 @@ function Stream({ session }: { session: StreamSession }) {
 
   return (
     <>
-      <div
-        className="absolute inset-0"
-        style={{ touchAction: "none" }}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => (start.current = null)}
-        onWheel={onWheel}
-      >
-        {/* THE STREAM'S ONE STAGE (web-stage-law.md L01). */}
-        <StageHost>
-          <Clip
-            key={clip.id}
-            post={clip}
-            state={state}
-            entrance={moved}
-            onRetry={() => session.retry()}
-            onOpenComments={() => setCommentsOpen(true)}
-            comments={comments}
-            onCopied={() => notify(LINK_COPIED)}
-          />
-        </StageHost>
-        {/* THE WAY BACK (Reel.md:75-79), the media disc's surface because it
-            sits on photography. Back closes onto the origin exactly — the
-            origin keeps its own place (`feed-memory.ts`), so the arrow does
-            not scroll it. */}
-        <Link
-          href={back.href}
-          scroll={false}
-          aria-label={back.label}
-          {...testAttributes(part(REEL, "backDisc"))}
-          className="cg-state cg-focus cg-hit absolute grid size-9 place-items-center rounded-full"
-          style={{ top: 8, left: 8, zIndex: 4, background: "var(--surface-snackbar)", color: "var(--on-surface-snackbar)" }}
+      <Ground>
+        <div
+          className="absolute inset-0"
+          style={{ touchAction: "none" }}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => (start.current = null)}
+          onWheel={onWheel}
         >
-          <Icon name="arrow_back" size={20} />
-        </Link>
-      </div>
-      {/* THE BOTTOM BAR STAYS (Reel.md:17; Reel.jsx:147-149), its origin's
-          root lit (`streamRoot`). */}
-      <div className="absolute inset-x-0 bottom-0" style={{ zIndex: 4 }}>
-        <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />
-      </div>
-      <Snackbar
-        testId="reel-snackbar"
-        node={part(REEL, "snackbar")}
-        message={snack?.message ?? null}
-        action={snack?.action}
-        token={snack?.token}
-        onDismiss={dismiss}
-      />
+          {/* THE STREAM'S ONE STAGE (web-stage-law.md L01). */}
+          <StageHost>
+            <Clip
+              key={clip.id}
+              post={clip}
+              state={state}
+              entrance={moved}
+              onRetry={() => session.retry()}
+              onOpenComments={() => setCommentsOpen(true)}
+              comments={comments}
+              onCopied={() => notify(LINK_COPIED)}
+            />
+          </StageHost>
+          {/* THE WAY BACK (Reel.md:75-79), the media disc's surface because it
+              sits on photography. Back closes onto the origin exactly — the
+              origin keeps its own place (`feed-memory.ts`), so the arrow does
+              not scroll it. */}
+          <Link
+            href={back.href}
+            scroll={false}
+            aria-label={back.label}
+            {...testAttributes(part(REEL, "backDisc"))}
+            className="cg-state cg-focus cg-hit absolute grid size-9 place-items-center rounded-full"
+            style={{ top: 8, left: 8, zIndex: 4, background: "var(--surface-snackbar)", color: "var(--on-surface-snackbar)" }}
+          >
+            <Icon name="arrow_back" size={20} />
+          </Link>
+        </div>
+        <Snackbar
+          testId="reel-snackbar"
+          node={part(REEL, "snackbar")}
+          message={snack?.message ?? null}
+          action={snack?.action}
+          token={snack?.token}
+          onDismiss={dismiss}
+        />
+      </Ground>
+      {/* THE BOTTOM BAR STAYS (Reel.md:19), its origin's root lit
+          (`streamRoot`) — the ordinary bar in the APP'S theme, light or dark,
+          below the stream's black and never over the clip (jakob 2026-11-30,
+          question 29.3: "the bottom bar should have the apps theme color and
+          not always black"). */}
+      <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />
       {/* THE SAME COMMENTS SHEET, over the clip (Reel.md:71): its covering
           layer stops the clip — a sheet suspends the stage. */}
       <CommentsSheet
@@ -375,11 +400,13 @@ function Clip({
         entrance === "next" ? "cg-reel-next absolute inset-0" : entrance === "previous" ? "cg-reel-previous absolute inset-0" : "absolute inset-0"
       }
     >
-      {/* THE CLIP, at its own full frame (Reel.jsx:60-64): cover, as drawn —
-          "letterboxing exists nowhere" (the packet's RL-G10 reading). Under
-          the veil it stays mounted and blurred in place, so the unveil moves
-          nothing and is an eligibility change on the same element
-          (ReelSensitive.jsx:24-28; `body-veil.tsx`). */}
+      {/* THE CLIP, WHOLE ON THE BLACK (`streamFit`; jakob 2026-11-30,
+          question 29.1): its own shape, as large as the stage allows,
+          centred, never cropped — a square and a 9:16 on a taller phone
+          alike stand with the black above and below. Under the veil it
+          stays mounted and blurred in place, so the unveil moves nothing and
+          is an eligibility change on the same element (ReelSensitive.jsx
+          :24-28; `body-veil.tsx`). */}
       <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden">
         <div
           aria-hidden={veiled ? "true" : undefined}
@@ -392,16 +419,24 @@ function Clip({
                 <div className="absolute inset-0">
                   <VideoPlayer
                     src={media.src}
-                    poster={media.poster}
+                    // NO POSTER: "the stream never shows a clip's cover" while
+                    // the clip can still load — black before the first picture
+                    // (jakob 2026-11-30, question 29.2; Reel.md:69). The cover
+                    // is handed over only for the face of a clip that cannot
+                    // load (Reel.md:71).
+                    cover={media.poster}
                     altText={media.altText}
                     durationMs={media.durationMs}
                     mediaId={media.mediaId}
                     surface="stream"
                     framed
+                    fit={streamFit()}
                     testId="reel-clip"
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}
                     seekNode={part(REEL, "seekLine")}
+                    loadingNode={{ ...part(STAGE, "loading"), key: "loading" }}
+                    retryNode={part(STAGE, "retry")}
                   />
                 </div>
               </ViewTransition>
@@ -449,11 +484,11 @@ function Clip({
         aria-hidden="true"
         {...testAttributes(part(REEL, "washBottom"))}
         className="pointer-events-none absolute inset-x-0 bottom-0"
-        style={{ height: 260, zIndex: 2, background: "linear-gradient(to top, rgba(0,0,0,0.62), rgba(0,0,0,0))" }}
+        style={{ ...WASH_BOTTOM, zIndex: 2 }}
       />
       <ReelRail
         node={RAIL}
-        bottom={aboveBar(96)}
+        bottom={RAIL_FOOT}
         author={
           author === null
             ? null
@@ -507,7 +542,7 @@ function Clip({
       />
       <ReelCaption
         node={CAPTION}
-        bottom={aboveBar(66)}
+        bottom={CAPTION_FOOT}
         handle={author?.handle ?? null}
         title={title}
         description={description}

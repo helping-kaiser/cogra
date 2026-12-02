@@ -5,6 +5,7 @@
 package com.cogra.network.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -57,6 +58,7 @@ import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.HeldTopicsRepository
 import com.cogra.network.auth.BearerInterceptor
+import com.cogra.network.auth.ElapsedClock
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
@@ -127,6 +129,14 @@ annotation class GraphqlEndpoint
 @Module
 @InstallIn(SingletonComponent::class)
 internal object NetworkProvidesModule {
+
+    /**
+     * The refresh retry's clock: `elapsedRealtime` counts deep sleep and is
+     * monotonic (SystemClock docs), so a device that dozes in the backoff
+     * counts the doze and a changed wall clock moves nothing.
+     */
+    @Provides
+    fun elapsedClock(): ElapsedClock = ElapsedClock(SystemClock::elapsedRealtime)
 
     @Provides
     @Singleton
