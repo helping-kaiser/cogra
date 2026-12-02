@@ -66,6 +66,8 @@ WHEN press Sign the edit GIVEN the count the signing prepared differs from the c
 
 WHEN press Sign the edit again GIVEN the count line stands under the acts footer -> the count line goes
 
+ALWAYS an upload has landed only once the server reports its file ready, so a clip the server re-encodes after its bytes arrive reads as still uploading until then, its tile keeping its ring and the gate line counting it among the uploads still running
+
 WHEN the last upload lands GIVEN Sign the edit was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN Sign the edit was pressed while the uploads ran -> the held press drops AND the gate line takes its fault reading AND Sign the edit reads Sign the edit again AND the header X is named as at rest again AND NEVER anything is signed

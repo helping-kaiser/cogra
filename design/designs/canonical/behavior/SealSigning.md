@@ -46,6 +46,8 @@ ALWAYS the commit stays enabled GIVEN the seal's uploads are still running
 
 WHEN the commit is pressed GIVEN the seal's uploads are still running -> the press is held AND NEVER anything is signed before the last upload lands AND NEVER the commit dims
 
+ALWAYS an upload has landed only once the server reports its file ready, so a clip the server re-encodes after its bytes arrive reads as still uploading until then, the gate line counting it among the uploads still running and signing waiting on it
+
 WHEN the last upload lands GIVEN the press is held -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN the press is held -> the held press drops AND the commit reads its resting label again AND Back reads Back again AND NEVER anything is signed

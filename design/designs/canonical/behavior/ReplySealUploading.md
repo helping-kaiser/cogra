@@ -12,6 +12,8 @@ WHEN the signing has not answered 200ms after the press GIVEN Sign comment was p
 
 WHEN the signing has not answered 5s after the press GIVEN Sign comment was pressed while the uploads ran -> the subline under the total reads Still signing — the network is slow right now. AND NEVER a progress indicator appears
 
+ALWAYS an upload has landed only once the server reports its file ready, so a clip the server re-encodes after its bytes arrive reads as still uploading until then, the gate line counting it among the uploads still running and signing waiting on it
+
 WHEN the last upload lands GIVEN Sign comment was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN Sign comment was pressed while the uploads ran -> the held press drops AND the gate line takes its fault reading AND Sign comment reads Sign comment again AND Back reads Back again AND NEVER anything is signed
