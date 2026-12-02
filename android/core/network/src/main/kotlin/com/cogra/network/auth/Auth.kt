@@ -12,6 +12,7 @@ package com.cogra.network.auth
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.http.HttpRequest
 import com.apollographql.apollo.api.http.HttpResponse
+import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpInterceptor
 import com.apollographql.apollo.network.http.HttpInterceptorChain
 import com.cogra.domain.ErrorCode
@@ -24,10 +25,12 @@ import com.cogra.network.graphql.RefreshSessionMutation
 import com.cogra.network.graphql.type.RefreshSessionInput
 import com.cogra.network.payloadOutcome
 import com.cogra.domain.AuthTokens
+import java.io.IOException
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -207,10 +210,46 @@ class BearerInterceptor(private val gate: SessionGate) : HttpInterceptor {
 }
 
 /**
+ * Milliseconds on a clock that keeps counting while the device sleeps —
+ * `SystemClock.elapsedRealtime` in the app (NetworkModule).
+ */
+fun interface ElapsedClock {
+    fun millis(): Long
+}
+
+/** `ROTATION_GRACE_SECONDS` in `crates/api/src/auth.rs` (auth.md "Rotation grace"). */
+private const val ROTATION_GRACE_MILLIS = 10_000L
+
+/** No retry starts later than this after the first attempt started. */
+private const val RETRY_WINDOW_MILLIS = ROTATION_GRACE_MILLIS / 2
+
+/** Exponential backoff, at most three retries. */
+private val RETRY_DELAYS_MILLIS = longArrayOf(250L, 500L, 1_000L)
+
+/**
+ * Whether the answer was lost on the way: Apollo's I/O failure over an
+ * `IOException` — the send that failed, or a body that broke off while it
+ * was read. An HTTP status (`ApolloHttpException`), a parse error, a GraphQL
+ * error and a refusal are answers.
+ */
+private fun Outcome<*>.answerLost(): Boolean =
+    this is Outcome.Failed && (cause as? ApolloNetworkException)?.platformCause is IOException
+
+/**
  * The single-flight refresh: one caller rotates the pair, concurrent
  * callers wait on the lock and find fresh tokens. Reuse detection
  * (REFRESH_TOKEN_INVALID) signs the device out — every session was
  * revoked server-side (auth.md "Refresh token").
+ *
+ * A refresh whose answer was lost is retried with the SAME token. The
+ * server may have rotated it already; for 10 s after a rotation it answers
+ * a replay of the consumed token with the same successor (auth.md
+ * "Rotation grace"), and past that it reads the replay as theft. Keeping
+ * the old token for a later refresh is what turned a dropped answer into
+ * the security notice. The retries stay under the lock, so no caller spends
+ * the token meanwhile, and start only in the grace's first half — the other
+ * half is the retry's own way to the server. A thief gains nothing: the
+ * retry presents only the token this device already holds.
  */
 @Singleton
 class SessionRefresher @Inject constructor(
@@ -219,6 +258,7 @@ class SessionRefresher @Inject constructor(
     // Provider breaks the construction cycle: the client's interceptor
     // reads the token store, and this refresher calls the client.
     private val client: Provider<ApolloClient>,
+    private val clock: ElapsedClock,
 ) {
     private val mutex = Mutex()
 
@@ -230,16 +270,12 @@ class SessionRefresher @Inject constructor(
     suspend fun refresh(staleAccess: String?): Boolean = mutex.withLock {
         val current = tokens.current() ?: return false
         if (staleAccess != null && current.accessToken != staleAccess) return true
-        val outcome = client.get()
-            .mutation(RefreshSessionMutation(RefreshSessionInput(current.refreshToken)))
-            // The one call that must not consult the gate: the gate's
-            // own remedy is this mutation, and the lock is already held
-            // here — gating it would wait for itself.
-            .addHttpHeader(SESSION_BYPASS_HEADER, "1")
-            .payloadOutcome(
-                { it.refreshSession.userErrors.map { e -> e.userErrorFields } },
-                { it.refreshSession.auth },
-            )
+        val presented = current.refreshToken
+        val outcome = rotateUntilAnswered(presented)
+        // Sign-out and sign-in write the store without this lock: an answer
+        // that lands after either belongs to a session this device no longer
+        // holds, and must neither sign it back in nor end the one it holds now.
+        if (tokens.current()?.refreshToken != presented) return false
         return when (outcome) {
             is Outcome.Success -> {
                 val fields = outcome.value.authSessionFields
@@ -265,6 +301,31 @@ class SessionRefresher @Inject constructor(
             is Outcome.Failed -> false
         }
     }
+
+    /** The first attempt, then the same token again while the answer was lost and the window is open. */
+    private suspend fun rotateUntilAnswered(presented: String): Outcome<RefreshSessionMutation.Auth> {
+        val started = clock.millis()
+        var outcome = rotate(presented)
+        val backoffs = RETRY_DELAYS_MILLIS.iterator()
+        while (outcome.answerLost() && backoffs.hasNext()) {
+            delay(backoffs.next())
+            val signedOutOrSwitched = tokens.current()?.refreshToken != presented
+            if (signedOutOrSwitched || clock.millis() - started > RETRY_WINDOW_MILLIS) break
+            outcome = rotate(presented)
+        }
+        return outcome
+    }
+
+    private suspend fun rotate(refreshToken: String) = client.get()
+        .mutation(RefreshSessionMutation(RefreshSessionInput(refreshToken)))
+        // The one call that must not consult the gate: the gate's
+        // own remedy is this mutation, and the lock is already held
+        // here — gating it would wait for itself.
+        .addHttpHeader(SESSION_BYPASS_HEADER, "1")
+        .payloadOutcome(
+            { it.refreshSession.userErrors.map { e -> e.userErrorFields } },
+            { it.refreshSession.auth },
+        )
 }
 
 /**
