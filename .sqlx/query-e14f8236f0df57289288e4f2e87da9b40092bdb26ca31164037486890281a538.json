@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE staged_writes\n         SET state = 'expired', expired_epoch = $2, updated_at = NOW()\n         WHERE id = $1 AND state NOT IN ('landed', 'expired')\n         RETURNING node_id, pre_signed_at",
+  "query": "UPDATE staged_writes\n         SET state = 'expired', expired_epoch = $2, updated_at = NOW()\n         WHERE id = $1 AND state NOT IN ('landed', 'expired')\n           AND approved_at IS NULL AND approval_sends_open = 0\n         RETURNING node_id, pre_signed_at",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       true
     ]
   },
-  "hash": "db6dbdf147a126febec03679b47d2e15318331f53e24f7b04e9e78198e11b022"
+  "hash": "e14f8236f0df57289288e4f2e87da9b40092bdb26ca31164037486890281a538"
 }

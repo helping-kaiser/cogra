@@ -857,7 +857,10 @@ async fn a_registration_whose_approval_left_is_never_restaged(pool: PgPool) {
     .await
     .expect("the poll's repair");
     assert_eq!(repaired.id, registration.id, "the same write, no new act");
-    assert_eq!(rig.admission_registrations(applicant.account).await.len(), 1);
+    assert_eq!(
+        rig.admission_registrations(applicant.account).await.len(),
+        1
+    );
 }
 
 /// At the stand-in's default delay the burn settles at the request, and

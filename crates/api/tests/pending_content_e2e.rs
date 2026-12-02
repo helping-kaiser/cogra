@@ -1855,7 +1855,9 @@ async fn an_unconfirmed_write_past_the_horizon_reads_unconfirmed_and_lands_once(
     let rig = Rig::new(pool).await;
     let (_, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let prepared = rig.prepare_post(&token, "Taken words", "kept waiting").await;
+    let prepared = rig
+        .prepare_post(&token, "Taken words", "kept waiting")
+        .await;
     let signed = rig
         .pre_sign(&token, &key, &prepared["preparePost"]["writes"])
         .await;
