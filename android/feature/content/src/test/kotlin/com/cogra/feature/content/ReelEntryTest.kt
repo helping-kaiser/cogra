@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.media3.common.util.UnstableApi
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
@@ -23,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
  * THE FEED CARD'S DOOR INTO THE STREAM (`Reel.md:3`, FeedShapes.md:15): a clip
  * at least as tall as it is wide opens the stream on itself, its door named
  * `Open the stream`; a wide clip opens its post, as every card's media did.
+ * The hosted lists (a profile's posts, a tag's page) open it the same way.
  */
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
@@ -73,7 +75,7 @@ class ReelEntryTest {
         compose.onNodeWithContentDescription(ALT, substring = true).assertDoesNotExist()
     }
 
-    /** Every list but the feed keeps its card's media opening the post until its origin is built. */
+    /** A list that hands no stream door keeps its card's media opening the post. */
     @Test
     fun withNoStreamDoorAPortraitClipOpensItsPost() {
         val opened = render(clip(ratio = 9f / 16f), streams = false)
@@ -81,6 +83,58 @@ class ReelEntryTest {
         compose.onNodeWithTag(MEDIA, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
 
         assertThat(opened.post).containsExactly(POST)
+    }
+
+    /** `Reel.md:3` — a hosted list's card (a profile's posts, a tag's page) opens the stream through its doors. */
+    @Test
+    fun aHostedCardsPortraitClipOpensTheStreamThroughItsDoors() {
+        val opened = renderHosted(clip(ratio = 9f / 16f))
+
+        compose.onNodeWithContentDescription(OPEN_THE_STREAM).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(opened.stream).containsExactly(POST)
+        assertThat(opened.post).isEmpty()
+    }
+
+    /** `Reel.md:3` — on a hosted list a wide clip still opens its post. */
+    @Test
+    fun aHostedCardsWideClipOpensItsPost() {
+        val opened = renderHosted(clip(ratio = 16f / 9f))
+
+        compose.onNodeWithTag(HOSTED_MEDIA, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(opened.post).containsExactly(POST)
+        assertThat(opened.stream).isEmpty()
+    }
+
+    private fun renderHosted(post: PostView): Opened {
+        val opened = Opened()
+        compose.setContent {
+            HostedCardsScope(
+                doors = CardDoors(
+                    onOpenPost = { opened.post += it },
+                    onOpenComment = { _, _, _ -> },
+                    onOpenActor = {},
+                    onOpenTopic = {},
+                    onOpenStream = { opened.stream += it },
+                ),
+                routes = HostedCardRoutes(
+                    viewerId = null,
+                    signedIn = true,
+                    onEditPost = {},
+                    onCitePost = {},
+                    onReply = {},
+                    onEditComment = { _, _ -> },
+                    onSignInOrJoin = {},
+                ),
+                hooks = CardHooks(),
+                revealed = emptyMap(),
+                tag = "profile",
+                notify = {},
+            ) { hosted -> hosted.post(post, DataNode("profile") / "posts" / "card") }
+        }
+        compose.waitForIdle()
+        return opened
     }
 
     private class Opened {
@@ -123,6 +177,7 @@ class ReelEntryTest {
     private companion object {
         const val POST = "p1"
         const val MEDIA = "feed.card.media"
+        const val HOSTED_MEDIA = "profile.posts.card.media"
         const val OPEN_THE_STREAM = "Open the stream"
         const val ALT = "A man standing at the edge of a lake"
     }

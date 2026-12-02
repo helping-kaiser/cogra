@@ -192,6 +192,38 @@ pub async fn topics_of(
         .collect()
 }
 
+/// The act ids of one author's Tag records still in flight in one
+/// (author, content, Type) bundle, in staging order — the pending half of
+/// [`topics_of`] for that one Type.
+///
+/// Every Tag of a bundle supersedes the earlier ones under newest-wins, so
+/// a further Tag declares these as dependencies: an earlier record landing
+/// after it would otherwise become the newest and stand again.
+pub async fn in_flight_of_bundle(
+    pool: &PgPool,
+    node: &str,
+    author: &str,
+    type_target: &str,
+) -> Result<Vec<String>, TopicsError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT act_id AS "act_id!"
+           FROM staged_writes
+           WHERE family = 'tag'
+             AND middle = $1
+             AND author = $2
+             AND target = $3
+             AND octet_length(payload) = 0
+             AND pre_signed_at IS NOT NULL
+             AND state NOT IN ('landed', 'expired')
+           ORDER BY seq"#,
+        node,
+        author,
+        type_target,
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 /// The nodes currently tagged with one Type, newest claim first.
 ///
 /// `canonical_name` is the bare name; the Type identifier is built from

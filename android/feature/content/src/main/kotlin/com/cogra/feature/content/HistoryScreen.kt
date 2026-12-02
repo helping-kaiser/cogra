@@ -727,6 +727,7 @@ private fun HistoryCardFor(entry: HistoryEntry, actions: CardActions, tags: TagC
             onReveal = { actions.onReveal(card.post.id, card.post.sensitiveMark()) },
             stanceControl = actions.stanceControl,
             placement = HISTORY_PLACEMENT,
+            onOpenStream = doors.onOpenStream,
         )
 
         // A HISTORY COMMENT CARD CARRIES NO VIEW-REPLIES LINE (History.md:37):

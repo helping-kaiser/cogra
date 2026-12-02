@@ -3,9 +3,9 @@
 // THE CHOICES THAT STAY ON THIS DEVICE (Settings.md: the theme, and the exact
 // values; jakob's ruling, backlog item 53 — "like the theme, never an L2
 // preference"). Each is a rendering preference with nothing private in it,
-// so it lives in `localStorage` beside the stance input mode
-// (`lib/stance/input-mode.ts`, the same construction): no account key, no
-// server round-trip, and every mounted reader re-renders when it changes, in
+// so it lives in `localStorage` under one device-wide key — unlike the
+// stance input and the multi-action confirmation, which follow the account
+// (`account-preference.ts`): no account key, no server round-trip, and every mounted reader re-renders when it changes, in
 // this tab or another, through `useSyncExternalStore`.
 
 import { useCallback, useSyncExternalStore } from "react";

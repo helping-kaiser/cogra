@@ -25,6 +25,7 @@ import com.cogra.crypto.openDeviceLockRecord
 import com.cogra.crypto.sealDeviceLockRecord
 import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.LockHold
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -72,23 +73,44 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         return HeldLock(id, secret)
     }
 
-    override suspend fun holdLock(account: String, lock: HeldLock): String? {
-        var replaced: String? = null
+    // THE INVARIANT, enforced here and in [dropLock]: the stored lock id, the
+    // server's row and the locked set belong together — nothing replaces or
+    // drops the id while a set locked under it is stored. A caller's own
+    // checks are stale by the time its write lands (an issue's answer, or any
+    // other edit, can come between), so each write decides inside its own
+    // `DataStore.edit`: "an atomic read-write-modify operation", and writes
+    // are serialized (developer.android.com/topic/libraries/architecture/datastore).
+    override suspend fun holdLock(account: String, lock: HeldLock): LockHold {
+        var hold = LockHold(held = false, unused = null)
         store.edit {
-            replaced = get(scoped(account, LOCK_ID))?.decodeToString()?.takeIf { it != lock.id }
-            put(scoped(account, LOCK_ID), lock.id.encodeToByteArray())
-            put(scoped(account, LOCK_SECRET), lock.secret)
+            val stored = get(scoped(account, LOCK_ID))?.decodeToString()
+            hold = when {
+                // The offered id is unused unless it is the one the set needs.
+                names(lockedPrefix(account)).isNotEmpty() ->
+                    LockHold(held = false, unused = lock.id.takeIf { it != stored })
+                stored != null && stored != lock.id && scoped(account, LOCK_SECRET) in this ->
+                    LockHold(held = true, unused = lock.id)
+                else -> {
+                    put(scoped(account, LOCK_ID), lock.id.encodeToByteArray())
+                    put(scoped(account, LOCK_SECRET), lock.secret)
+                    LockHold(held = true, unused = stored?.takeIf { it != lock.id })
+                }
+            }
         }
-        return replaced
+        return hold
     }
 
     override suspend fun lockId(account: String): String? = store.get(scoped(account, LOCK_ID))?.decodeToString()
 
-    override suspend fun dropLock(account: String) {
+    override suspend fun dropLock(account: String): String? {
+        var dropped: String? = null
         store.edit {
+            if (names(lockedPrefix(account)).isNotEmpty()) return@edit
+            dropped = get(scoped(account, LOCK_ID))?.decodeToString()
             remove(scoped(account, LOCK_ID))
             remove(scoped(account, LOCK_SECRET))
         }
+        return dropped
     }
 
     override suspend fun setLockPending(account: String, pending: Boolean) {
