@@ -27,9 +27,9 @@ describe("device preferences with blocked storage", () => {
 describe("the stance input mode with blocked storage", () => {
   it("reads the pad, and keeps a choice for the life of the page", async () => {
     const { readStanceInputMode, writeStanceInputMode } = await import("../stance/input-mode");
-    expect(readStanceInputMode()).toBe("pad");
-    expect(() => writeStanceInputMode("entry")).not.toThrow();
-    expect(readStanceInputMode()).toBe("entry");
+    expect(readStanceInputMode("u1")).toBe("pad");
+    expect(() => writeStanceInputMode("u1", "entry")).not.toThrow();
+    expect(readStanceInputMode("u1")).toBe("entry");
   });
 });
 

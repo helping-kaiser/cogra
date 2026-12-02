@@ -42,7 +42,7 @@ describe("erase everything from this browser (EraseConfirm.md:21)", () => {
     window.localStorage.setItem("cogra.theme", "dark");
     window.localStorage.setItem("cogra.refreshToken", "r");
     window.localStorage.setItem("cogra.activeAccount", "acct-1");
-    window.localStorage.setItem("cogra.stanceInputMode", "entry");
+    window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.sessionStorage.setItem("cogra.heldEmailChangeLink", "t");
     window.localStorage.setItem("not-ours", "kept");
     await eraseEverything();

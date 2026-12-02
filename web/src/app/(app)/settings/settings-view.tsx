@@ -76,8 +76,12 @@ import {
   carriedExpectationStore,
   type CarriedExpectationStore,
 } from "@/lib/signing/carried";
-import { useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
-import { useStanceInputMode, type StanceInputMode } from "@/lib/stance/input-mode";
+import { forgetConfirmMultiAction, useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
+import {
+  forgetStanceInputMode,
+  useStanceInputMode,
+  type StanceInputMode,
+} from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
 import { DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
@@ -451,6 +455,13 @@ export function SettingsView({
     // The report's kept words are this account's, as its draft is, and go
     // with it (`report/report-problem.ts`; seam 504 D2).
     if (accountId !== null) forgetKeptWords(accountId);
+    // The stance input and the multi-action confirmation are this account's
+    // choices kept on this device, and go with its other device material
+    // (`settings/account-preference.ts`; design/backlog.md item 20.10).
+    if (accountId !== null) {
+      forgetStanceInputMode(accountId);
+      forgetConfirmMultiAction(accountId);
+    }
   };
 
   const endSession = async (purge: boolean) => {
