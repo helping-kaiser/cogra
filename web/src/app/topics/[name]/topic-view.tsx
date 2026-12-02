@@ -50,6 +50,7 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { backFor, EXPLORE_COLD, tagOrigin, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
+import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { useLineCut } from "@/lib/ui/line-cut";
@@ -174,16 +175,23 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
   // two-line rule (`useNameFit`) with the heading's 12px floor.
   const [holdName, nameFit] = useNameFit<HTMLParagraphElement>(`#${hashtag?.name.value ?? ""}`, TAG_NAME_FLOOR);
+  // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
+  // pins": the topic page is in the Collapses column, and on web the
+  // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the
+  // header — the full name, the topic's row, the not-found and failed states —
+  // keeps its own top, as before.
   const header = (title: string, named: boolean) => (
-    <PageHeader
-      title={title}
-      backHref={back.href}
-      backScroll={false}
-      backLabel={back.label}
-      backTestId="topic-back"
-      node={named ? { path: `${NODE}.header` } : undefined}
-      titleRef={named ? holdTitle : undefined}
-    />
+    <CollapsingTop flush>
+      <PageHeader
+        title={title}
+        backHref={back.href}
+        backScroll={false}
+        backLabel={back.label}
+        backTestId="topic-back"
+        node={named ? { path: `${NODE}.header` } : undefined}
+        titleRef={named ? holdTitle : undefined}
+      />
+    </CollapsingTop>
   );
   const asked = `#${name}`;
 
