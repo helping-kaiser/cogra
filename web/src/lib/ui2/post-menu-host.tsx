@@ -96,6 +96,7 @@ export function PostMenuHost({
   notify,
   onRemoved,
   readings,
+  narrowShare = true,
 }: {
   /** The post whose menu is up, or was last; null before any. */
   post: PostView | null;
@@ -118,6 +119,12 @@ export function PostMenuHost({
    * the host raises its own pair over itself, read when asked.
    */
   readings?: PostReadings;
+  /**
+   * Whether the narrow phone's menu takes the share its host's row shed. A
+   * host whose share never folds — the stream's rail keeps it at every width
+   * (ReelMenu.md, round 73: "no Share row at any width") — passes false.
+   */
+  narrowShare?: boolean;
 }) {
   const router = useRouter();
   const client = useApolloClient();
@@ -197,7 +204,7 @@ export function PostMenuHost({
           // server would refuse (ReportConfirm.md:21).
           openReport: () => (phase === "signedOut" ? setJoinOpen(true) : setReportOpen(true)),
           shareRow:
-            narrow && shareCapable
+            narrowShare && narrow && shareCapable
               ? {
                   label: "Share",
                   onSelect: () => {
