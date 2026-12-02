@@ -271,24 +271,39 @@ class ReelScreenTest {
     fun loadingGoesWithTheFirstFrame() {
         render(start = "a")
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
-        notice().assertTextEquals("Loading…")
+        loading().assertTextEquals("Loading…")
 
         firstFrame("a")
 
-        notice().assertDoesNotExist()
+        loading().assertDoesNotExist()
     }
 
-    /** Seam 513 G5 — no frame yet: black, then `Loading…` on the plate once 200 ms pass. */
+    /** Seam 513 G5 — no frame yet: black, then `Loading…` on the plate once 200 ms pass, never at the caption's head. */
     @Test
     fun aClipWithoutItsPictureSaysLoadingAfterTwoHundredMilliseconds() {
         compose.mainClock.autoAdvance = false
         render(start = "a")
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
-        notice().assertDoesNotExist()
+        loading().assertDoesNotExist()
 
         compose.mainClock.advanceTimeBy(LOADING_WAIT_MS)
 
-        notice().assertTextEquals("Loading…")
+        loading().assertTextEquals("Loading…")
+        notice().assertDoesNotExist()
+    }
+
+    /** Seam 525 point 2 (`Reel.md:57`, `:93`) — `Loading…` centred on the stage and the last clip's line at the caption's head, both at once. */
+    @Test
+    fun theLastClipsLineStandsWhileTheClipIsLoading() {
+        render(start = "c")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
+
+        loading().assertTextEquals("Loading…")
+        notice().assertTextEquals("That's the last clip here.")
+        val stage = compose.onNodeWithTag("reel", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val plate = loading().fetchSemanticsNode().boundsInRoot
+        assertThat(plate.center.x).isWithin(1f).of(stage.center.x)
+        assertThat(plate.center.y).isWithin(1f).of(stage.center.y)
     }
 
     /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
@@ -354,6 +369,9 @@ class ReelScreenTest {
         },
         useUnmergedTree = true,
     )
+
+    /** `Loading…` on the stream's plate, centred on the stage (`reel.stage.loading`, round 73 for seam 513 item 29). */
+    private fun loading() = compose.onNodeWithTag("reel.stage.loading", useUnmergedTree = true)
 
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
