@@ -80,9 +80,11 @@ class DeviceLock @Inject constructor(
         // locked set with no id to release it by.
         if (custody.isLocked(account)) return false
         val issued = locks.issue(accessToken) as? Outcome.Success ?: return false
-        val replaced = custody.holdLock(account, HeldLock(issued.value.id, issued.value.secret))
-        replaced?.let { discardServerHalf(it, accessToken) }
-        return true
+        // The checks above are stale once the issue answers: the store decides
+        // again inside its edit, and the lock it does not hold is discarded.
+        val hold = custody.holdLock(account, HeldLock(issued.value.id, issued.value.secret))
+        hold.unused?.let { discardServerHalf(it, accessToken) }
+        return hold.held
     }
 
     /**
@@ -104,11 +106,10 @@ class DeviceLock @Inject constructor(
 
     /** Ends the opt-in: the server half discarded (best effort), the local half dropped. */
     suspend fun discard(account: String, accessToken: String? = null) {
-        val id = custody.lockId(account) ?: return
-        // NEVER while locked: the server half is then the only way back to
-        // the locked set, and discarding it would erase the key.
-        if (custody.isLocked(account)) return
-        custody.dropLock(account)
+        // NEVER while locked — decided inside the store's edit: the server half
+        // is then the only way back to the locked set, and discarding it would
+        // erase the key.
+        val id = custody.dropLock(account) ?: return
         discardServerHalf(id, accessToken)
     }
 
@@ -159,7 +160,8 @@ class DeviceLock @Inject constructor(
                 // only when the unlock lands; a set that will not open under
                 // the server's own secret can never open again.
                 if (!custody.unlock(account, released.value)) return dead(account)
-                custody.holdLock(account, HeldLock(id, released.value))
+                val hold = custody.holdLock(account, HeldLock(id, released.value))
+                hold.unused?.let { discardServerHalf(it, accessToken) }
                 Unlocked.OPENED
             }
             is Outcome.Refused -> if (released.has(ErrorCode.NOT_FOUND)) dead(account) else null

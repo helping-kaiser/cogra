@@ -117,6 +117,7 @@ import com.cogra.domain.store.DevicePreferences
 import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.LockHold
 import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.store.TokenStore
@@ -290,18 +291,21 @@ class FakeLockCustodyStore : LockCustodyStore {
 
     override suspend fun heldLock(account: String): HeldLock? = held[account]
 
-    override suspend fun holdLock(account: String, lock: HeldLock): String? {
-        val replaced = lockIds[account]?.takeIf { it != lock.id }
+    override suspend fun holdLock(account: String, lock: HeldLock): LockHold {
+        val stored = lockIds[account]
+        if (account in locked) return LockHold(held = false, unused = lock.id.takeIf { it != stored })
+        if (stored != null && stored != lock.id && account in held) return LockHold(held = true, unused = lock.id)
         held[account] = lock
         lockIds[account] = lock.id
-        return replaced
+        return LockHold(held = true, unused = stored?.takeIf { it != lock.id })
     }
 
     override suspend fun lockId(account: String): String? = lockIds[account]
 
-    override suspend fun dropLock(account: String) {
+    override suspend fun dropLock(account: String): String? {
+        if (account in locked) return null
         held.remove(account)
-        lockIds.remove(account)
+        return lockIds.remove(account)
     }
 
     override suspend fun setLockPending(account: String, pending: Boolean) {
