@@ -42,7 +42,12 @@ class ReelRailShadowTest {
         compose.setContent {
             Cogra2PreviewTheme {
                 ReelRail {
-                    ReelRailAuthor(name = "Mira", avatarUrl = null, onOpenProfile = {}, node = DataNode("reel.rail.author"))
+                    ReelRailAuthor(
+                        name = "Mira",
+                        avatarUrl = null,
+                        onOpenProfile = {},
+                        node = DataNode("reel.rail.author"),
+                    )
                 }
             }
         }

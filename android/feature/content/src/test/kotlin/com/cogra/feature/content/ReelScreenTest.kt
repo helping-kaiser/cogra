@@ -278,7 +278,7 @@ class ReelScreenTest {
         loading().assertDoesNotExist()
     }
 
-    /** Seam 513 G5 — no frame yet: black, then `Loading…` on the plate once 200 ms pass, never at the caption's head. */
+    /** Seam 513 G5 — no frame yet: black, then `Loading…` on the stage's plate once 200 ms pass. */
     @Test
     fun aClipWithoutItsPictureSaysLoadingAfterTwoHundredMilliseconds() {
         compose.mainClock.autoAdvance = false
@@ -292,7 +292,10 @@ class ReelScreenTest {
         notice().assertDoesNotExist()
     }
 
-    /** Seam 525 point 2 (`Reel.md:57`, `:93`) — `Loading…` centred on the stage and the last clip's line at the caption's head, both at once. */
+    /**
+     * Seam 525 point 2 (`Reel.md:57`, `:93`) — `Loading…` centred on the stage
+     * and the last clip's line at the caption's head, both at once.
+     */
     @Test
     fun theLastClipsLineStandsWhileTheClipIsLoading() {
         render(start = "c")

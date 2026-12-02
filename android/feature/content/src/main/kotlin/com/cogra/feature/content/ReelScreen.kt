@@ -329,7 +329,9 @@ private fun StreamPage(
 internal fun streamScale(@Suppress("UNUSED_PARAMETER") ratio: Float): ContentScale = ContentScale.Fit
 
 /** What the stream's plate says at the caption's head, if anything. */
-private enum class StreamLine { End }
+private enum class StreamLine {
+    End,
+}
 
 /**
  * G5 — THE ONE FUNCTION FOR A CLIP WITHOUT ITS PICTURE YET (jakob, seam 513
