@@ -14,6 +14,8 @@ WHEN the signing has not answered 5s after the press GIVEN Sign and publish was 
 
 ALWAYS an upload has landed only once the server reports its file ready, so a clip the server re-encodes after its bytes arrive reads as still uploading until then, the gate line counting it among the uploads still running and signing waiting on it
 
+ALWAYS a clip whose re-encode failed reads as a file the server refused, That video didn't upload. with Remove it alone where its row or stage stands and The video didn't upload. on a seal's gate, and never Retry
+
 WHEN the last upload lands GIVEN Sign and publish was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN Sign and publish was pressed while the uploads ran -> the held press drops AND Sign and publish reads Sign and publish again AND Back reads Back again AND NEVER anything is signed

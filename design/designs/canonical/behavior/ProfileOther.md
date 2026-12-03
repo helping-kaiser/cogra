@@ -24,7 +24,7 @@ WHEN tap profile.tabRow.everythingTab -> the person's chronicle stands below pro
 
 ALWAYS the chronicle stands one act to a card, newest first, each card leading with its act's disc, then its verb and snippet, its age on the trailing edge
 
-ALWAYS a post or a comment the person signed that is still settling stands on the chronicle as its act's card, in its place by newness among the landed ones, and reads Still settling under its age
+ALWAYS a post or a comment the person signed that is still settling stands on the chronicle as its act's card, at the head of the list above every landed one, and reads Still settling under its age
 
 ALWAYS every other act stands on the chronicle once it has landed, and never while it pends
 

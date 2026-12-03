@@ -38,6 +38,8 @@ WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and no answ
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server answers INTERNAL -> the line That didn't go through. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
 
+WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because an approval funded the address meanwhile -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
+
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
 WHEN the request has not answered 200ms after Send the confirmation link GIVEN User.deletionPath reads BY_LINK -> Send the confirmation link reads Sending the confirmation link… in its own place AND NEVER a spinner appears

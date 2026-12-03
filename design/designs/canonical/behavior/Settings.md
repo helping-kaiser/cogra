@@ -54,6 +54,8 @@ WHEN tap Always unveil sensitive content GIVEN the switch is off -> the switch t
 
 WHEN tap Always unveil sensitive content GIVEN the switch is on -> the switch turns off AND sensitive content stays veiled until it is tapped
 
+WHEN the switch's write does not go through, no answer or an answered refusal alike -> the switch goes back AND its row's second line reads That didn't go through. in the failure voice followed by Retry while the failure stands, as a read-side comfort's does AND NEVER the snackbar carries the failure
+
 ALWAYS settings.sensitive.unveil carries no second line, on or off
 
 ALWAYS settings.sensitive carries no footnote: a setting that follows the account never says so
@@ -106,7 +108,9 @@ WHEN tap Revoke -> that session's row goes AND the snackbar reads Signed out of,
 
 WHEN the revoke has not answered 200ms after the press -> Revoke reads Revoking… in its own place AND NEVER a spinner appears
 
-WHEN tap Revoke GIVEN the reader is offline -> the network error answers AND the session's row stays
+WHEN the revoke does not go through, no answer or an answered refusal alike -> the session's row stays AND That didn't go through. stands last on the row, in the failure voice, with Retry at its end, as Invites' Revoke reads AND NEVER the snackbar carries the failure
+
+WHEN tap Retry on the session's row -> the same revoke is asked again AND Revoke's wait reads Revoking… once 200ms pass without an answer
 
 WHEN tap Sign out everywhere else -> every session row but this one goes AND the snackbar reads Signed out everywhere else. AND this device stays signed in AND NEVER a dialog asks
 
