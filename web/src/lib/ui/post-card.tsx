@@ -52,6 +52,7 @@ import { ActorChip } from "./actor-chip";
 import { Card } from "./card";
 import { useClampFold } from "./clamp-fold";
 import { part, testAttributes, type DataNode } from "./data-node";
+
 import { Icon } from "./icons";
 import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
@@ -72,6 +73,9 @@ import { StanceControl } from "./stance-control";
 import { shortTimestamp } from "./timestamp";
 import { TopicsLine } from "./topics-line";
 import { WRITTEN } from "./written";
+
+/** The tags-and-references sheet as the detail registers it (nodes.json, RefsSheet). */
+const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /* THE CLAMPS — the media law's drawn ones (title 1 line, body 18, description
    2; tmp_dev/2026-09-11-mvp-design-queue-rulings.md): the description is the
@@ -593,11 +597,15 @@ export function PostCard({
             open={refsOpen}
             onClose={() => setRefsOpen(false)}
             topics={post.topics}
+            count={referenceCount}
             references={cited.references}
             failed={cited.failed}
             onRetry={cited.retry}
             from={doorFrom}
             here={tagHere}
+            // Registered over the detail (RefsSheet.jsx `postDetail`); a list's
+            // card raises the same sheet unregistered.
+            node={detail ? REFS_SHEET : undefined}
             testId={`${testId}-refs-sheet`}
           />
         </>
