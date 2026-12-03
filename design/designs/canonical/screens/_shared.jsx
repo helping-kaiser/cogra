@@ -1539,10 +1539,32 @@ function ChronicleRows({ load = false, children }) {
     </>
   );
 }
-function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false, load = false }) {
+/* YOUR OWN PROFILE FROM THE STREAM (jakob 2026-12-03, question 49 (a);
+   `Reel.md`): opened from your own face on the stream's rail, the page sits
+   in the stream's stack, so it wears the header another person's profile
+   has — the back arrow reading `Back to the stream` and `@sol` — the band
+   with its gear, chats and bell gone, and keeps your own row (`Edit
+   profile`, `Invites`, ⋮); it opens on Posts. The bar is the stream's own,
+   Feed lit, as it stands under every page of that stack (`ProfileOther`).
+   `from` turns the board's `from` chip on: the band and the tab's bar, or
+   the header and the stack's bar, one pair shown at a time. The header is
+   `ProfileOtherBody`'s, named as there (`profile.header`); the second bar is
+   a drawn copy and carries no name. */
+function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false, load = false, from = false }) {
   return (
     <>
-      <ProfileBand node="band" />
+      {from ? (
+        <>
+          <div style={{ display: "{{bandShown}}" }}>
+            <ProfileBand node="band" />
+          </div>
+          <div style={{ display: "{{streamHeaderShown}}" }}>
+            <PageHeader title="@sol" backHref="#" backLabel="Back to the stream" node="header" />
+          </div>
+        </>
+      ) : (
+        <ProfileBand node="band" />
+      )}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
@@ -1586,7 +1608,18 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           }
         />
       </div>
-      <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+      {from ? (
+        <>
+          <div style={{ display: "{{bandShown}}" }}>
+            <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+          </div>
+          <div style={{ display: "{{streamHeaderShown}}" }}>
+            <BottomNav active="feed" slots={ALL_SLOTS} inline />
+          </div>
+        </>
+      ) : (
+        <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
+      )}
     </>
   );
 }

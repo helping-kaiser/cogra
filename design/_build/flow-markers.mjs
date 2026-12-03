@@ -1898,6 +1898,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 23, find: ">Feed score</span>", tag: "button", all: true },
     { n: 24, find: 'aria-label="2 comments"', tag: "button" },
     { n: 25, find: 'aria-label="Share this post"', tag: "button", all: true },
+    // The `from` chip's stream (round 83, question 49): the header's way back,
+    // the next free number, and the stack's bar, a drawn copy of the same
+    // five slots under the same numbers.
+    { n: 26, find: 'aria-label="Back to the stream"', tag: "a" },
+    ...nav(10).map((m) => ({ ...m, skip: 1 })),
   ],
   // The failed next page is this board's whole subject; the profile beneath it
   // is `Profile`'s and is wired there (the pattern-exemplar exemption).
