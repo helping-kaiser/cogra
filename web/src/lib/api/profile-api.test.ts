@@ -571,6 +571,19 @@ describe("fetchProfileChronicle's removed rows", () => {
     expect(row).toMatchObject({ snippet: "Removed under the platform's rules" });
   });
 
+  it("reads a citation of a thing a passed proposal removed in the platform's line (seam 546)", async () => {
+    const moderated = { ...removed, by: "MODERATION" };
+    const [ofPost, ofComment] = await rows([
+      record("r-mp", "REFERENCE", { target: post("p-3", "The citing post"), terminal: post("p-7", null, moderated) }),
+      record("r-mc", "REFERENCE", {
+        target: post("p-3", "The citing post"),
+        terminal: comment("c-7", null, moderated, { __typename: "Post", id: "p-5" }),
+      }),
+    ]);
+    expect(ofPost).toMatchObject({ label: "Cited a post", snippet: "Removed under the platform's rules" });
+    expect(ofComment).toMatchObject({ label: "Cited a comment", snippet: "Removed under the platform's rules" });
+  });
+
   it("leaves a row whose thing stands unchanged, beside a removed one", async () => {
     const [live, gone] = await rows([
       record("r-l", "REVIEW", {

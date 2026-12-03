@@ -213,5 +213,35 @@ describe("ReferenceEntryField", () => {
       // The pair stands as it does for a live target.
       expect(screen.getByTestId("compose-reference-pair-exact")).toHaveTextContent("+0.40 / +0.20");
     });
+
+    // Seam 546: the staged row cuts the platform's line at its width, so it
+    // is not written there and the row keeps what it reads today for every
+    // agent until jakob answers (design backlog 352).
+    it("keeps the staged row's line unchanged for a target a passed proposal removed", () => {
+      const [removed] = referenceDrafts([
+        {
+          targetId: "l1-tide",
+          relevance: 0.4,
+          support: 0.2,
+          withdrawalCost: 1,
+          rawRelevance: 0.4,
+          rawSupport: 0.2,
+          pending: false,
+          target: {
+            __typename: "Post",
+            id: "p-tide",
+            title: { value: "Sunday at the tide market" },
+            author: { handle: "mira" },
+            removal: { by: "MODERATION" },
+          },
+        },
+      ]);
+      render(<SheetHost initial={[removed!]} />);
+      expect(screen.getByTestId("compose-reference-0-name")).toHaveTextContent("Removed by its author");
+      expect(screen.getByTestId("compose-reference-0")).not.toHaveTextContent("platform's rules");
+      expect(screen.getByTestId("compose-reference-0-remove")).toHaveAccessibleName(
+        "Remove this citation: Post, Removed by its author",
+      );
+    });
   });
 });
