@@ -40,7 +40,7 @@ WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and no answ
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server answers INTERNAL -> the line That didn't go through. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
 
-WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because an approval funded the address meanwhile -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
+WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because the applicant's Registration was sent meanwhile and has not landed -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
