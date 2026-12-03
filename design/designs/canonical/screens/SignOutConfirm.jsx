@@ -42,8 +42,42 @@
    page beneath keeps its `Settings` names and the dialog is `dialog`, its
    three answers `recovery`, `lock` and `erase`. The pinned header drawn over
    the scrolled page stays unnamed: the body's own `header` already carries
-   the name. */
+   the name.
+
+   THE `answer` CHIP (round 83, part c; seam 564, 4) draws the dialog's
+   three failure lines (`SignOutConfirm.md`), the confirms' shape
+   (`RemoveConfirm`'s and `FeedReportConfirm`'s `answer`): the dialog stays
+   up with its three answers and the line stands in it, the master's
+   `line` slot between the body and the answers. `failed`, no answer, `That
+   didn't send. Try again.`; `refused`, an answered refusal, `That didn't go
+   through. Try again.` — each with the pressed answer reading `Retry`,
+   drawn on `Sign out, keep them locked`; `limited`, the device lock not
+   issued, `Too many tries. Wait a little, then try again.`, the lock
+   answer keeping its word. `asking`, the default, is the dialog as it
+   always stood and keeps its names unkeyed; each failure is a chip copy,
+   its line `dialog.line`. */
 export const NODE = "settings";
+export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "limited"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none"`;
+const SIGN_OUT_BODY = "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
+function SignOutDialog({ line, lockLabel = "Sign out, keep them locked" }) {
+  return (
+    <DialogSurface
+      node="dialog"
+      onScrimPress={() => {}}
+      title="Sign out without a backup?"
+      body={SIGN_OUT_BODY}
+      line={line}
+      actions={
+        <>
+          <Button node="recovery">Make a recovery code</Button>
+          <Button variant="text" node="lock">{lockLabel}</Button>
+          <Button variant="text" node="erase">Erase them and sign out</Button>
+        </>
+      }
+    />
+  );
+}
 export function Screen() {
   return (
     <>
@@ -55,19 +89,18 @@ export function Screen() {
           <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" />
         </div>
       </div>
-      <DialogSurface
-        node="dialog"
-        onScrimPress={() => {}}
-        title="Sign out without a backup?"
-        body="This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back."
-        actions={
-          <>
-            <Button node="recovery">Make a recovery code</Button>
-            <Button variant="text" node="lock">Sign out, keep them locked</Button>
-            <Button variant="text" node="erase">Erase them and sign out</Button>
-          </>
-        }
-      />
+      <div style={{ display: "{{askingShown}}" }}>
+        <SignOutDialog />
+      </div>
+      <div style={{ display: "{{failedShown}}" }} data-node-chip="answer" data-node-key="failed">
+        <SignOutDialog line="That didn't send. Try again." lockLabel="Retry" />
+      </div>
+      <div style={{ display: "{{refusedShown}}" }} data-node-chip="answer" data-node-key="refused">
+        <SignOutDialog line="That didn't go through. Try again." lockLabel="Retry" />
+      </div>
+      <div style={{ display: "{{limitedShown}}" }} data-node-chip="answer" data-node-key="limited">
+        <SignOutDialog line="Too many tries. Wait a little, then try again." />
+      </div>
     </>
   );
 }
