@@ -22,7 +22,7 @@ WHEN press feed.lockLostNotice.dismiss -> feed.lockLostNotice goes AND NEVER fee
 
 ALWAYS KeyElsewhere's card stands under the notice, its restore working, GIVEN the account has a recovery code
 
-ALWAYS feed.keyCard stands where KeyElsewhereNoBackup's card stands, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key is gone
+ALWAYS feed.keyCard stands where KeyElsewhereNoBackup's card stands, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key went with a lock on this device that can no longer open, the lock made by a session ended from elsewhere or by the reader's own Sign out, keep them locked, since a session ended from elsewhere never erases a key
 
 ALWAYS feed.keyCard keeps the feed card's ground with the brand ring and the mark, never the olive, GIVEN the account can never sign again
 
