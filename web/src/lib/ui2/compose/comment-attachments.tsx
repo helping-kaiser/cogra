@@ -197,12 +197,15 @@ export function CommentAttachments({
                 Retry
               </PillButton>
             )}
+            {/* ReplyVideoFailed.md:3, :19 — the way out is `Remove it`, alone
+                where nothing could change the answer (a refusal, or a clip
+                whose re-encode failed: ReplySealUploading.md:17). */}
             <PillButton
               variant="text"
               testId={`${testIdPrefix}-media-drop-${clip.id}`}
               onClick={() => onRemove(clip.id)}
             >
-              Remove
+              Remove it
             </PillButton>
           </p>
         )}

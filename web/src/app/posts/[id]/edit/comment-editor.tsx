@@ -24,7 +24,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
-import { fetchCommentSelfMark, prepareCommentEdit } from "@/lib/api/content-api";
+import { fetchCommentSelfMark, isPending, prepareCommentEdit } from "@/lib/api/content-api";
+import { fetchEditStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
@@ -183,6 +185,8 @@ type CommentEditorProps = {
   onSigned: () => void;
   /** Test injection: the custody that holds this edit's handshake material. */
   store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
 };
 
 /**
@@ -217,10 +221,20 @@ function LoadedCommentEditor({
   onLeave,
   onSigned,
   store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
 }: Omit<CommentEditorProps, "comment"> & { comment: EditedComment }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  // THE HOLD (CommentEdit.md:159-169): the comment as the edit opens on it
+  // says whether its last change landed — an unlanded edit, or a comment not
+  // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
+  const readStanding = () => fetchEditStanding(client, "comment", comment.id);
+  const settling = useSettlingHold({
+    initiallyHeld: isPending(comment),
+    read: readStanding,
+    pollMs: settlingPollMs,
+  });
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
   const attempt = useRef<SigningAttempt | null>(null);
@@ -531,6 +545,24 @@ function LoadedCommentEditor({
         unanswered(prepared);
         return;
       }
+      if (prepared.kind === "refused" && refusedAt(prepared.errors, "id")) {
+        // ONE EDIT IN FLIGHT (CommentEdit.md:165-167): a refusal at the
+        // comment's id holds the edit where the edit's own read finds the
+        // comment or its last edit unlanded — never the bug notice, never
+        // Retry, everything chosen kept. A removed comment is the same code's
+        // other meaning.
+        const reading = readingOf(await readStanding());
+        if (reading === "settling") {
+          end();
+          settling.hold();
+          return;
+        }
+        if (reading === "unread") {
+          end();
+          setFailedLine(NO_ANSWER_LINE);
+          return;
+        }
+      }
       if (prepared.kind === "refused") {
         recordRefused = true;
         if (writeRuleIn(prepared.errors)) nextFault = { kind: "writeRule" };
@@ -710,6 +742,7 @@ function LoadedCommentEditor({
     // edit's reason is never sent (`sensitiveInput`).
     // A comment needs words (the reply's own gate), whatever else it carries.
     if (
+      settling.held ||
       signing ||
       count === 0 ||
       editing.draft.trim() === "" ||
@@ -824,6 +857,7 @@ function LoadedCommentEditor({
         actsOpen={actsOpen}
         busy={busy}
         held={held}
+        settling={settling.held}
         slow={slow}
         countChanged={countChanged}
         fault={fault}

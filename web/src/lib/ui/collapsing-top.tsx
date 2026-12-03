@@ -48,7 +48,15 @@ export function CollapsingTop({
   initiallyHidden = false,
   onBackToTop,
   flush = false,
+  still = false,
 }: {
+  /**
+   * THE REGION STANDS IN THE FLOW, neither pinned nor collapsing — for a
+   * surface whose top collapses in one state only (Explore: only while
+   * searching, ExploreSearch.md:5). The same element in both states keeps its
+   * children mounted, so the field being typed into never loses its focus.
+   */
+  still?: boolean;
   /**
    * No 8px under the region. The feed draws its list's 8px top padding
    * here; the profile's header stands directly under its bar
@@ -77,7 +85,17 @@ export function CollapsingTop({
   const [summonedDeep, setSummonedDeep] = useState(false);
   // Where the band ends, measured as it returns: the pill sits directly under.
   const [bandBottom, setBandBottom] = useState(0);
+  // A still region shows whole; going still clears what a scroll left hidden.
+  const [wasStill, setWasStill] = useState(still);
+  if (wasStill !== still) {
+    setWasStill(still);
+    if (still) {
+      setHidden(false);
+      setSummonedDeep(false);
+    }
+  }
   useEffect(() => {
+    if (still) return;
     let lastY = scrollOffsetOf(host);
     let upRun = 0;
     let ticking = false;
@@ -118,7 +136,7 @@ export function CollapsingTop({
     const target: HTMLElement | Window = scrollElementOf(host) ?? window;
     target.addEventListener("scroll", onScroll, { passive: true });
     return () => target.removeEventListener("scroll", onScroll);
-  }, [host]);
+  }, [host, still]);
   return (
     <>
       <div ref={sentinel} aria-hidden />
@@ -128,7 +146,8 @@ export function CollapsingTop({
         // The duration is the token, not a literal, so a reader who asked for
         // stillness is answered by `tokens-2.css` zeroing it rather than by
         // this component remembering to ask.
-        className={`sticky top-0 z-20 flex flex-col gap-4 bg-surface ${flush ? "" : "pb-2"} transition-transform duration-[var(--duration-collapsing-top)] ${
+        data-still={still || undefined}
+        className={`${still ? "" : "sticky top-0 z-20 "}flex flex-col gap-4 bg-surface ${flush ? "" : "pb-2"} transition-transform duration-[var(--duration-collapsing-top)] ${
           hidden ? "-translate-y-[110%]" : "translate-y-0"
         }`}
       >

@@ -465,6 +465,7 @@ export function ReplySealStep({
               total={uploads.total}
               failed
               failedCount={uploads.failed}
+              refused={uploads.refused}
               message={
                 uploads.video
                   ? "The video didn't upload."
