@@ -21,3 +21,7 @@ WHEN press Back to CoGra GIVEN this browser is signed in to a different account 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
 WHEN press system Back -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+
+WHEN the link's check is refused by its budget -> the line Too many tries. Wait a little, then try again. stands over an outlined Retry in the screen's place, as ResetNew's link check reads it AND NEVER the mark or the heading stands AND NEVER the email is verified
+
+WHEN tap that Retry -> the same link is checked again AND the screen answers as the check does

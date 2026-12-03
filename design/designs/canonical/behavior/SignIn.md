@@ -66,7 +66,9 @@ WHEN the sign-in is taken GIVEN the reader came from the email change's signed-o
 
 WHEN the sign-in is refused for its email and password -> the line That email and password don't match. stands above Sign in AND the fields keep what was typed AND NEVER either field is marked
 
-WHEN the sign-in is refused by the login backoff -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed
+WHEN the sign-in is refused by the login backoff or by the per-connection window, one answer the device cannot tell apart -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed
+
+WHEN the device lock is refused GIVEN Don't remember this account on this device is unticked -> the line Too many tries. Wait a little, then try again. stands above Sign in AND the fields keep what was typed AND NEVER the sign-in completes without its lock AND NEVER Retry appears
 
 WHEN press Sign in GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands above Sign in AND Sign in stays, the retry
 
