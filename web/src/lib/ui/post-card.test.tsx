@@ -411,7 +411,8 @@ describe("PostCard", () => {
       await waitFor(() => expect(log.reads).toBe(2));
     });
 
-    it("says the house line over Retry when the read gets no answer, and Retry reads again", async () => {
+    // RefsSheet.md:37 — the references' noun line over Retry.
+    it("says the references' line over Retry when the read gets no answer, and Retry reads again", async () => {
       let fail = true;
       let reads = 0;
       server.use(
@@ -423,7 +424,9 @@ describe("PostCard", () => {
       );
       mount(post(tagged()));
       fireEvent.click(screen.getByTestId("card-topics-counts"));
-      expect(await screen.findByTestId("card-refs-sheet-error")).toHaveTextContent("Can't reach the server.");
+      expect(await screen.findByTestId("card-refs-sheet-error")).toHaveTextContent(
+        "Can't reach the server — references can't load right now.",
+      );
       fail = false;
       fireEvent.click(screen.getByTestId("card-refs-sheet-retry"));
       expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -327,11 +330,34 @@ describe("RefsSheet while its rows are read", () => {
     expect(screen.queryByText("References")).toBeNull();
   });
 
-  it("says the house line over Retry in the rows' place when the read got no answer", () => {
+  // RefsSheet.md:37, CommentRefsSheet.md:19 WHEN the rows do not arrive ->
+  // postDetail.refsSheet.fault ... reading Can't reach the server — references
+  // can't load right now. over postDetail.refsSheet.fault.retry, outlined.
+  it("says the references' line over an outlined Retry in the rows' place when the read got no answer", () => {
+    const law = "Can't reach the server — references can't load right now.";
+    for (const board of ["RefsSheet", "CommentRefsSheet"]) {
+      expect(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+      ).toContain(`reading ${law} over postDetail.refsSheet.fault.retry, outlined`);
+    }
+    const onRetry = vi.fn();
+    open({ references: null, count: 2, failed: true, onRetry, node: { path: "postDetail.refsSheet" } });
+    const fault = screen.getByTestId("postDetail.refsSheet.fault");
+    expect(fault).toHaveTextContent(law);
+    expect(fault.className).toContain("flex-col");
+    const retry = screen.getByTestId("postDetail.refsSheet.fault.retry");
+    expect(fault).toContainElement(retry);
+    expect(retry.className).toContain("border-outline");
+    expect(screen.getByTestId("refs-sheet-rows-place")).toContainElement(fault);
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps its legacy ids on the fault when the sheet wears no node", () => {
     const onRetry = vi.fn();
     open({ references: null, count: 2, failed: true, onRetry });
     expect(screen.getByTestId("refs-sheet-error")).toHaveTextContent(
-      "Can't reach the server. Check your connection and try again.",
+      "Can't reach the server — references can't load right now.",
     );
     expect(screen.getByTestId("refs-sheet-rows-place")).toContainElement(screen.getByTestId("refs-sheet-error"));
     expect(screen.getByTestId("refs-sheet-rows-place").style.minHeight).toBe("6rem");

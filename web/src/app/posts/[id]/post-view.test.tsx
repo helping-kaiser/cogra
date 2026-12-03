@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { gql, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -4970,6 +4973,28 @@ describe("PostView — a link that names nothing", () => {
     expect(await screen.findByTestId("post-transport-error")).toBeInTheDocument();
     expect(screen.getByTestId("post-retry")).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("postDetail.notFound"))).not.toBeInTheDocument();
+  });
+
+  // PostUnreachable.md:3 ALWAYS the page reads Can't reach the server — this
+  // post can't load right now. in the failure voice, with an outlined Retry
+  // under it GIVEN the post's first read reached no server.
+  it("PostUnreachable:3 the_unreached_post_says_its_noun_line_over_an_outlined_retry", async () => {
+    const law = "Can't reach the server — this post can't load right now.";
+    expect(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "PostUnreachable.md"), "utf8"),
+    ).toContain(`ALWAYS the page reads ${law} in the failure voice, with an outlined Retry under it`);
+    server.use(gqlLink.query("PostDetail", () => HttpResponse.error()));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    const line = await screen.findByTestId("post-transport-error");
+    expect(line).toHaveTextContent(law);
+    expect(line.className).toContain("text-error");
+    const retry = screen.getByTestId("post-retry");
+    expect(retry.className).toContain("border-outline");
+    // Under, not beside: one column, the line first.
+    const column = line.parentElement!;
+    expect(column).toContainElement(retry);
+    expect(column.className).toContain("flex-col");
+    expect(line.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("a_comment_link_that_resolves_to_nothing_is_the_whole_screen_and_never_a_thread", async () => {
