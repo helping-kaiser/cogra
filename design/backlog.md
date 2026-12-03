@@ -7889,3 +7889,13 @@ Both clients built `:15` only. The remove dialogs carry the same pair (`RemoveCo
 and #799 built their closed road. Options: (a) the closed road rules and `:15` reads "until the closing
 answers or the reader closes it" [lean: the remove dialogs' built reading]; (b) `:15` rules, the closed
 road leaves. Waits for: jakob's pick.
+
+### 378 · An immediate deletion keeps nothing, yet the funding row stays · *design* · **filed 2026-12-03**
+
+Round 83 part e, CONTRADICTION: `DeleteAccount.md:35` "CoGra's servers keep nothing of an applicant deleted before
+anything of theirs landed, the moment of the deletion included GIVEN User.deletionPath reads IMMEDIATE" against
+main's `auth.md:701-702` "the funding row and the burn beneath L1 stay with the address, which is never funded
+again" and `erasure.md:268-269` "the burn beneath L1 and the address's funding row stay". Since the merged rule an
+IMMEDIATE applicant may be one an approval funded. Options: (a) the rule gains "save the funding row of an
+address an approval funded" [lean]; (b) the server drops the row too; (c) the rule stays as a statement about the
+person only. Waits for: jakob.
