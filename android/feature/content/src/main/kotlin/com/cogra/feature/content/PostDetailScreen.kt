@@ -1099,6 +1099,7 @@ private fun DetailCardFoot(
                 onOpenActor = onOpenActor,
                 onOpenPost = onOpenPost,
                 testTagPrefix = "detail_post",
+                registered = POST_DETAIL / "refsSheet",
             )
         }
     }
