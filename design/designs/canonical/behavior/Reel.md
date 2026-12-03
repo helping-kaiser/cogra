@@ -6,6 +6,8 @@ ALWAYS no header labels the stream
 
 ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
 
+ALWAYS a clip whose shape the post does not state streams like any other, shown whole at the shape the player reports, and never stays out of the stream for it
+
 ALWAYS the clip stands as wide as reel.stage with the stream's black above and below it, GIVEN the clip is less tall for its width than the stage, as a square or a 4:5 clip is, or a portrait clip on a screen taller than its shape
 
 ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
@@ -20,7 +22,9 @@ ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar ever
 
 ALWAYS reel.stage and the stream's black end at reel.bottomBar's top edge, the bar's own hairline meeting the black
 
-ALWAYS the stream wears reel.soundDisc and reel.seekLine, and never a pause or the full transport
+ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never a pause or the full transport
+
+ALWAYS reel.seekLine stands nowhere while the first picture loads or while a clip cannot load, its cover or the black standing alone, there being nothing to seek yet
 
 ALWAYS reel.seekLine rides directly above reel.bottomBar, never on the screen's bottom edge
 
@@ -114,6 +118,8 @@ ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or n
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
+WHEN the stream comes back from a post's page GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
 WHEN drag reel.seekLine -> the clip moves under the finger
@@ -126,7 +132,7 @@ WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the cli
 
 WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened -> the stream resumes the same clip at its position
 
-WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. in the failure voice followed by reel.rail.stanceLine.retry, Retry, on the stream's plate AND NEVER reel.snackbar carries the failure
+WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
 
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
@@ -144,13 +150,15 @@ WHEN tap reel.rail.stance.anchor GIVEN the reader is signed out -> the join prom
 
 ALWAYS reel.rail.stance.anchor.face stands hollow in the locked look, GIVEN the reader is an applicant
 
-WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> the face answers You can give your opinion once you're in. in place AND NEVER the pad opens
+WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> reel.snackbar reads You can give your opinion once you're in., as on the applicant's feed AND NEVER the pad opens AND NEVER a line stands beside the face
 
 ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applicant
 
 WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
 
 WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the reader's own profile opens in the stream's stack, on its posts tab, AND its back arrow reads Back to the stream
+
+ALWAYS the reader's own profile opened from the stream wears the header another person's profile has, the back arrow and the handle, the band with its gear, chats and bell gone, and keeps the reader's own row of Edit profile, Invites and ⋮
 
 WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
 

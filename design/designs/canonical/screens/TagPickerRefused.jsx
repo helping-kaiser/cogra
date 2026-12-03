@@ -44,7 +44,7 @@
    *The tag name's refusal*). One field and one line, their words the chip's. */
 export const NODE = "tagPicker";
 export const PROPS = { refusal: { editor: "enum", options: ["charset", "length"], default: "charset" } };
-export const VALS = `typed: this.props.refusal === "length" ? "#salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third_" : "#salt maps", refusalLine: this.props.refusal === "length" ? "A tag name is at most 128 characters." : "A tag name is letters, digits, dot, dash and underscore."`;
+export const VALS = `typed: this.props.refusal === "length" ? "#salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third_" : "#salt maps", refusalLine: this.props.refusal === "length" ? "A tag name is at most 128 characters." : "A tag name is plain letters (a–z), digits, dot, dash and underscore."`;
 export function Screen() {
   return (
     <>

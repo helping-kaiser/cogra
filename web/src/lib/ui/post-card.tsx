@@ -58,6 +58,7 @@ import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import {
   VeilPart,
   PostMedia,
@@ -420,7 +421,7 @@ export function PostCard({
   const hasText = (!media && heading !== null) || hasWords || hasDescription;
   const textBlock = hasText ? <div className="flex flex-col gap-1">{bodyText}</div> : null;
 
-  return (
+  const card = (
     <Card testId={testId} node={node} door={!detail && !redacted} attach={attach}>
       {/* AUTHOR, TIMESTAMP, AND THE ⋮ — the card's header line. ON A DETAIL
           SURFACE THE PAGE HEADER OWNS THE ONE OVERFLOW (`_shared.jsx:341-346`
@@ -720,5 +721,15 @@ export function PostCard({
           lanes wire them. */}
       {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
     </Card>
+  );
+  return (
+    <>
+      {card}
+      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (FeedRemoveConfirm.md:23-29,
+          RemoveConfirm.md:23-29): under the card's words, its own row beneath
+          the card as FeedRemoveConfirm.jsx's `closedFailed` draws it — on the
+          detail as in every list. */}
+      <RemovalLine node={post.id} testId={`${testId}-removal-line`} underCard />
+    </>
   );
 }
