@@ -136,7 +136,7 @@ class RefsSheetFinalHeightTest {
         compose.onNodeWithText("Tag", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    /** nodes.json `postDetail.refsSheet.*`: the detail's sheet wears the board's paths, rows keyed as the board keys them. */
+    /** nodes.json `postDetail.refsSheet.*`: the detail's sheet wears the board's paths, its rows keyed as drawn. */
     @Test
     fun theDetailsSheetWearsTheRegisteredPaths() {
         reads.answer = Outcome.Success(claims(2))
