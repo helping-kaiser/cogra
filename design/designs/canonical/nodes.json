@@ -89,12 +89,23 @@
     "ApplicantFeed": {
       "prefix": "feed",
       "keys": {
+        "feed.applicationFault": "the application chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "feed.keyCard.attachFault": "the keyCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.keyCard.attachFault": "the keyCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
+        "feed.applicationFault": [
+          "failed"
+        ],
+        "feed.applicationFault.retry": [
+          "failed"
+        ],
         "feed.band": [],
         "feed.band.bell": [],
         "feed.band.chats": [],
@@ -183,6 +194,21 @@
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
+        "feed.didntSign": [],
+        "feed.didntSign.review": [],
+        "feed.didntSign.title": [],
+        "feed.empty": [
+          "empty"
+        ],
+        "feed.empty.title": [
+          "empty"
+        ],
+        "feed.fault": [
+          "failed"
+        ],
+        "feed.fault.retry": [
+          "failed"
+        ],
         "feed.keyCard": [],
         "feed.keyCard.attachFault": [
           "attach"
@@ -190,6 +216,15 @@
         "feed.keyCard.body": [],
         "feed.keyCard.create": [],
         "feed.keyCard.title": [],
+        "feed.loading": [
+          "loading"
+        ],
+        "feed.refreshFault": [
+          "refresh-failed"
+        ],
+        "feed.refreshFault.retry": [
+          "refresh-failed"
+        ],
         "feed.verifyCard": [],
         "feed.verifyCard.address": [],
         "feed.verifyCard.note": [],
@@ -430,6 +465,7 @@
     "ApplicantLanding": {
       "prefix": "feed",
       "keys": {
+        "feed.application.fault": "the signing chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -437,6 +473,9 @@
       "nodes": {
         "feed.application": [],
         "feed.application.body": [],
+        "feed.application.fault": [
+          "refused"
+        ],
         "feed.application.restore": [],
         "feed.application.title": [],
         "feed.band": [],
@@ -1602,7 +1641,26 @@
         "commentEdit.facts.sensitive.value": [],
         "commentEdit.fault": [
           "unsent",
-          "refused"
+          "refused",
+          "bug"
+        ],
+        "commentEdit.fault.discard": [
+          "bug"
+        ],
+        "commentEdit.fault.notice": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.body": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.retry": [
+          "bug"
+        ],
+        "commentEdit.fault.notice.title": [
+          "bug"
+        ],
+        "commentEdit.fault.report": [
+          "bug"
         ],
         "commentEdit.fault.retry": [
           "unsent",
@@ -1658,6 +1716,8 @@
         ],
         "commentEdit.references.withdrawn": [],
         "commentEdit.references.withdrawn.undo": [],
+        "commentEdit.settling": [],
+        "commentEdit.settling.line": [],
         "commentEdit.sign": [],
         "commentEdit.tags": [],
         "commentEdit.tags.add": [],
@@ -2674,6 +2734,8 @@
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.reference": "the reference's position in the References section, counted from 1 (the tags-and-references sheet)",
         "postDetail.refsSheet.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -2762,6 +2824,15 @@
         "postDetail.header.menu": [],
         "postDetail.refsSheet": [],
         "postDetail.refsSheet.dragHandle": [],
+        "postDetail.refsSheet.fault": [
+          "failed"
+        ],
+        "postDetail.refsSheet.fault.retry": [
+          "failed"
+        ],
+        "postDetail.refsSheet.loading": [
+          "loading"
+        ],
         "postDetail.refsSheet.reference": [
           "1"
         ],
@@ -4320,6 +4391,67 @@
         "deleteAccount.title": []
       }
     },
+    "DidntSign": {
+      "prefix": "didntSign",
+      "keys": {
+        "didntSign.empty": "the rows chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "didntSign.unsigned": "the act's position on the Didn't sign page, newest first, counted from 1 (DidntSign)"
+      },
+      "nodes": {
+        "didntSign.empty": [
+          "empty"
+        ],
+        "didntSign.empty.title": [
+          "empty"
+        ],
+        "didntSign.header": [],
+        "didntSign.header.back": [],
+        "didntSign.header.title": [],
+        "didntSign.unsigned": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "didntSign.unsigned.kind": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "didntSign.unsigned.mark": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "didntSign.unsigned.name": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "didntSign.unsigned.retry": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "didntSign.unsigned.state": [
+          "1"
+        ]
+      }
+    },
     "EditActs": {
       "prefix": "postEdit",
       "keys": {
@@ -4521,11 +4653,32 @@
         "postEdit.facts.sensitive.value": [],
         "postEdit.fault": [
           "unsent",
-          "refused"
+          "refused",
+          "no-word-back",
+          "bug"
+        ],
+        "postEdit.fault.discard": [
+          "bug"
+        ],
+        "postEdit.fault.notice": [
+          "bug"
+        ],
+        "postEdit.fault.notice.body": [
+          "bug"
+        ],
+        "postEdit.fault.notice.retry": [
+          "bug"
+        ],
+        "postEdit.fault.notice.title": [
+          "bug"
+        ],
+        "postEdit.fault.report": [
+          "bug"
         ],
         "postEdit.fault.retry": [
           "unsent",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "postEdit.gate": [
           "uploading",
@@ -4579,6 +4732,8 @@
         ],
         "postEdit.references.withdrawn": [],
         "postEdit.references.withdrawn.undo": [],
+        "postEdit.settling": [],
+        "postEdit.settling.line": [],
         "postEdit.sign": [
           "none",
           "slow",
@@ -5373,7 +5528,11 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.band": [],
@@ -5483,6 +5642,30 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.didntSign": [],
+        "feed.didntSign.review": [],
+        "feed.didntSign.title": [],
+        "feed.empty": [
+          "empty"
+        ],
+        "feed.empty.title": [
+          "empty"
+        ],
+        "feed.fault": [
+          "failed"
+        ],
+        "feed.fault.retry": [
+          "failed"
+        ],
+        "feed.loading": [
+          "loading"
+        ],
+        "feed.refreshFault": [
+          "refresh-failed"
+        ],
+        "feed.refreshFault.retry": [
+          "refresh-failed"
         ]
       }
     },
@@ -6800,6 +6983,121 @@
         "feed.tagCard.timestamp": [
           "fc7d18fe-c334-4c2a-82b3-eed28f2eaa26"
         ]
+      }
+    },
+    "FeedLockLost": {
+      "prefix": "feed",
+      "keys": {
+        "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
+        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.keyCard": "the code chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "feed.band": [],
+        "feed.band.bell": [],
+        "feed.band.chats": [],
+        "feed.band.filterTrigger": [],
+        "feed.band.mark": [],
+        "feed.band.wordmark": [],
+        "feed.bottomBar": [],
+        "feed.bottomBar.composeSlot": [],
+        "feed.bottomBar.feedSlot": [],
+        "feed.bottomBar.profileSlot": [],
+        "feed.bottomBar.searchSlot": [],
+        "feed.bottomBar.walletSlot": [],
+        "feed.card": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.comments": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.comments.count": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.score": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.score.value": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.share": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor.exact": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor.face": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.avatar": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.handle": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.name": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.description": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.media": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.media.frame": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/1"
+        ],
+        "feed.card.menu": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.opener": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine.counts": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine.tag": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/photography",
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/coastroad"
+        ],
+        "feed.card.timestamp": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.title": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.keyCard": [
+          "none"
+        ],
+        "feed.keyCard.body": [
+          "none"
+        ],
+        "feed.keyCard.deleteAccount": [
+          "none"
+        ],
+        "feed.keyCard.title": [
+          "none"
+        ],
+        "feed.lockLostNotice": [],
+        "feed.lockLostNotice.body": [],
+        "feed.lockLostNotice.dismiss": [],
+        "feed.lockLostNotice.title": []
       }
     },
     "FeedNewerVersion": {
@@ -12176,6 +12474,54 @@
         "notifications.header.title": []
       }
     },
+    "OnboardingLayers": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingPublic": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingShape": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingSteps": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
     "OnboardingVouch": {
       "prefix": "onboarding",
       "keys": {},
@@ -13643,6 +13989,9 @@
           "4",
           "5"
         ],
+        "profile.chronicle.loading": [],
+        "profile.chronicle.moreFault": [],
+        "profile.chronicle.moreFault.retry": [],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -15023,6 +15372,8 @@
         "profileEdit.refused.line": [],
         "profileEdit.remove": [],
         "profileEdit.save": [],
+        "profileEdit.settling": [],
+        "profileEdit.settling.line": [],
         "profileEdit.undo": [],
         "profileEdit.uploadError": [],
         "profileEdit.uploadError.message": [],
@@ -15337,6 +15688,9 @@
           "4",
           "5"
         ],
+        "profile.chronicle.loading": [],
+        "profile.chronicle.moreFault": [],
+        "profile.chronicle.moreFault.retry": [],
         "profile.header": [],
         "profile.header.back": [],
         "profile.header.title": [],
@@ -17230,6 +17584,7 @@
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.stanceLine": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.retry": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -17285,8 +17640,12 @@
         "reel.snackbar.message": [],
         "reel.soundDisc": [],
         "reel.stage": [],
+        "reel.stage.loading": [
+          "loading"
+        ],
         "reel.stage.retry": [
-          "unloaded"
+          "unloaded",
+          "unloaded-bare"
         ],
         "reel.washBottom": [],
         "reel.washTop": []
@@ -17307,6 +17666,8 @@
         "reel.menuSheet.report": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.menuSheet.save": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.snackbar": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.stage.empty": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.removalMark": "the whose chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -17427,8 +17788,23 @@
           "own-removed"
         ],
         "reel.seekLine": [],
+        "reel.snackbar": [
+          "emptied"
+        ],
+        "reel.snackbar.action": [
+          "emptied"
+        ],
+        "reel.snackbar.message": [
+          "emptied"
+        ],
         "reel.soundDisc": [],
         "reel.stage": [],
+        "reel.stage.empty": [
+          "emptied"
+        ],
+        "reel.stage.empty.title": [
+          "emptied"
+        ],
         "reel.stage.removalMark": [
           "own-removed"
         ],
@@ -17681,6 +18057,8 @@
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.reference": "the reference's position in the References section, counted from 1 (the tags-and-references sheet)",
         "postDetail.refsSheet.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
@@ -17766,6 +18144,15 @@
         "postDetail.header.menu": [],
         "postDetail.refsSheet": [],
         "postDetail.refsSheet.dragHandle": [],
+        "postDetail.refsSheet.fault": [
+          "failed"
+        ],
+        "postDetail.refsSheet.fault.retry": [
+          "failed"
+        ],
+        "postDetail.refsSheet.loading": [
+          "loading"
+        ],
         "postDetail.refsSheet.reference": [
           "1",
           "2",
@@ -18994,6 +19381,7 @@
         "replySeal.footer": [
           "rest",
           "refused",
+          "bug",
           "tag-refused",
           "signing"
         ],
@@ -19002,6 +19390,24 @@
           "refused",
           "tag-refused",
           "signing"
+        ],
+        "replySeal.footer.discard": [
+          "bug"
+        ],
+        "replySeal.footer.notice": [
+          "bug"
+        ],
+        "replySeal.footer.notice.body": [
+          "bug"
+        ],
+        "replySeal.footer.notice.retry": [
+          "bug"
+        ],
+        "replySeal.footer.notice.title": [
+          "bug"
+        ],
+        "replySeal.footer.report": [
+          "bug"
         ],
         "replySeal.footer.sign": [
           "rest",
@@ -19110,6 +19516,65 @@
         "postDetail.reportSheet.dragHandle": [],
         "postDetail.reportSheet.report": [],
         "postDetail.reportSheet.title": []
+      }
+    },
+    "ReportProblem": {
+      "prefix": "reportProblem",
+      "keys": {
+        "reportProblem.facts.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "reportProblem.commit": [],
+        "reportProblem.facts": [],
+        "reportProblem.facts.copyFault": [
+          "failed"
+        ],
+        "reportProblem.facts.runningOn": [],
+        "reportProblem.facts.runningOn.label": [],
+        "reportProblem.facts.runningOn.value": [],
+        "reportProblem.facts.time": [],
+        "reportProblem.facts.time.label": [],
+        "reportProblem.facts.time.value": [],
+        "reportProblem.facts.to": [],
+        "reportProblem.facts.to.copy": [],
+        "reportProblem.facts.to.label": [],
+        "reportProblem.facts.to.value": [],
+        "reportProblem.facts.version": [],
+        "reportProblem.facts.version.label": [],
+        "reportProblem.facts.version.value": [],
+        "reportProblem.header": [],
+        "reportProblem.header.back": [],
+        "reportProblem.note": [],
+        "reportProblem.whatHappened": [],
+        "reportProblem.whatHappened.input": [],
+        "reportProblem.whatHappened.label": []
+      }
+    },
+    "ReportProblemEmpty": {
+      "prefix": "reportProblem",
+      "keys": {},
+      "nodes": {
+        "reportProblem.commit": [],
+        "reportProblem.facts": [],
+        "reportProblem.facts.runningOn": [],
+        "reportProblem.facts.runningOn.label": [],
+        "reportProblem.facts.runningOn.value": [],
+        "reportProblem.facts.time": [],
+        "reportProblem.facts.time.label": [],
+        "reportProblem.facts.time.value": [],
+        "reportProblem.facts.to": [],
+        "reportProblem.facts.to.copy": [],
+        "reportProblem.facts.to.label": [],
+        "reportProblem.facts.to.value": [],
+        "reportProblem.facts.version": [],
+        "reportProblem.facts.version.label": [],
+        "reportProblem.facts.version.value": [],
+        "reportProblem.header": [],
+        "reportProblem.header.back": [],
+        "reportProblem.note": [],
+        "reportProblem.whatHappened": [],
+        "reportProblem.whatHappened.input": [],
+        "reportProblem.whatHappened.label": []
       }
     },
     "Reset": {
@@ -23435,7 +23900,8 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.vouchCard.dismissFault": "the vouchCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.band": [],
@@ -23530,6 +23996,9 @@
         "feed.vouchCard.avatar": [],
         "feed.vouchCard.body": [],
         "feed.vouchCard.dismiss": [],
+        "feed.vouchCard.dismissFault": [
+          "dismiss-failed"
+        ],
         "feed.vouchCard.hint": [],
         "feed.vouchCard.stance": [],
         "feed.vouchCard.stance.anchor": [],

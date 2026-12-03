@@ -70,9 +70,19 @@
    `PadFailed`'s `closed` moment draws it. `Keep it` reads `Close` from the
    press itself (jakob 2026-11-11: "swap at the press"); only the act's own
    label waits the 200ms, so inside them `Close` stands beside `Walk it back`
-   — the pad's `pressed` moment, drawn on `PadFailed` alone. */
-export const PROPS = { answer: { editor: "enum", options: ["asking", "signing", "writeRule"], default: "asking" } };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", writeRuleShown: this.props.answer === "writeRule" ? "block" : "none"`;
+   — the pad's `pressed` moment, drawn on `PadFailed` alone.
+
+   `no-word-back` is the walk-back's approval with no word back (jakob
+   2026-11-30, 18a + 20; drawn here in round 74, *proposed*, where it stood on
+   the remove dialog, which signs nothing): it may or may not be taken, so
+   the dialog stays locked as `signing` draws it — `Keep it` reads `Close` —
+   its line `Can't reach the server — this may or may not have gone
+   through.` stands where the fault line would, and `Walk it back` reads
+   `Retry`, which asks the server first. The pad's signing dialog with a
+   value for the line in the fault's place (`writeRule`) and the locked way
+   out (`signing`) is the host. */
+export const PROPS = { answer: { editor: "enum", options: ["asking", "signing", "writeRule", "no-word-back"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", writeRuleShown: this.props.answer === "writeRule" ? "block" : "none", noWordBackShown: this.props.answer === "no-word-back" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -108,6 +118,15 @@ export function Screen() {
           bundle={mkBundle(1, 1)}
           records={1}
           writeRule
+        />
+      </div>
+      <div style={{ display: "{{noWordBackShown}}" }}>
+        <SeveranceConfirm
+          pick={{ pDirected: -1, pInterest: -1 }}
+          targetLabel="this post"
+          bundle={mkBundle(1, 1)}
+          records={1}
+          noWordBack
         />
       </div>
     </>
