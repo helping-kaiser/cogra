@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -124,7 +125,7 @@ class ReferenceRowTest {
                 MarkKind.POST,
                 "Salt maps",
                 node = node,
-                mark = { modifier -> Box(modifier.size(32.dp).testTag("caller_mark")) },
+                mark = { modifier -> Box(modifier.size(32.dp)) { Box(Modifier.testTag("caller_mark")) } },
             )
         }
         compose.onNodeWithTag("caller_mark", useUnmergedTree = true).assertExists()
