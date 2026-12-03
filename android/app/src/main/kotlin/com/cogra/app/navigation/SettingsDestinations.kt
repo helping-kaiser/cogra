@@ -75,6 +75,10 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
         BackupRoute(
             onBack = { navController.navigateUp() },
             onExportKey = { navController.navigate(KeyExport) },
+            onDone = { notice ->
+                navController.report(settingsNoticeKey, notice)
+                navController.popBackStack()
+            },
             deletionBand = deletionBand(node = null),
         )
     }

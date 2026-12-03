@@ -692,25 +692,101 @@ class SettingsViewModelTest {
 
     // ------------------------------------------------- the interim backup
 
-    @Test
-    fun theNewBackupCodeOpensTheUploadedBlob() = runTest(dispatcher) {
-        signedIn()
-        val account = object : ThrowingAccountRepository() {
-            var uploaded: ByteArray? = null
+    private class BackupAccount : ThrowingAccountRepository() {
+        var uploaded: ByteArray? = null
+        var uploads = 0
+        var failUpload = false
 
-            override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
+        override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
 
-            override suspend fun uploadKeyBackup(blob: ByteArray, challenge: ByteArray, signature: ByteArray) =
-                Outcome.Success(Unit).also { uploaded = blob }
+        override suspend fun uploadKeyBackup(blob: ByteArray, challenge: ByteArray, signature: ByteArray): Outcome<Unit> {
+            uploads += 1
+            if (failUpload) return Outcome.Failed(IOException("upload lost"))
+            uploaded = blob
+            return Outcome.Success(Unit)
         }
+    }
+
+    /**
+     * Road 5 (facts-63 A9): SettingsBackup.md:33, RecoveryCode.md:43 — the
+     * new code shows with nothing sent, so leaving it (a kill: a fresh
+     * ViewModel) keeps the old backup and the old code exactly as they were.
+     */
+    @Test
+    fun aNewCodeOnScreenSendsNothing() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount()
         val vm = BackupViewModel(BackupManager(identity, account), identity)
         idle()
         assertThat(vm.state.value.actorPresent).isTrue()
         vm.onCreateBackup()
         idle()
+        assertThat(vm.state.value.newBackupCode).isNotNull()
+        assertThat(account.uploads).isEqualTo(0)
+        assertThat(identity.keyBacked).isFalse()
+
+        val reopened = BackupViewModel(BackupManager(identity, account), identity)
+        idle()
+        assertThat(reopened.state.value.newBackupCode).isNull()
+        assertThat(account.uploads).isEqualTo(0)
+    }
+
+    /** RecoveryCode.md:35 — the typed-back press uploads a blob the new code opens; Settings opens. */
+    @Test
+    fun theTypedBackPressUploadsTheNewCode() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount()
+        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        idle()
+        vm.onCreateBackup()
+        idle()
         val code = checkNotNull(vm.state.value.newBackupCode)
-        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code))).isEqualTo(identity.seed)
         vm.onBackupCodeSaved()
-        assertThat(vm.state.value.newBackupCode).isNull()
+        idle()
+        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code))).isEqualTo(identity.seed)
+        assertThat(identity.keyBacked).isTrue()
+        assertThat(vm.state.value.backedUp).isTrue()
+    }
+
+    /**
+     * Road 5 (facts-63 A8): RecoveryCode.md:39 — no answer keeps the code on
+     * screen with the retry line, claims nothing, and the press again lands.
+     */
+    @Test
+    fun aPressWithoutAnswerKeepsTheCodeAndRetries() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount().apply { failUpload = true }
+        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        idle()
+        vm.onCreateBackup()
+        idle()
+        val code = vm.state.value.newBackupCode
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(vm.state.value.newBackupCode).isEqualTo(code)
+        assertThat(vm.state.value.notSent).isTrue()
+        assertThat(vm.state.value.backedUp).isFalse()
+        assertThat(identity.keyBacked).isFalse()
+
+        account.failUpload = false
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(vm.state.value.backedUp).isTrue()
+        assertThat(vm.state.value.notSent).isFalse()
+    }
+
+    /** RecoveryCode.md:31 — a second press while the first runs is refused: one upload. */
+    @Test
+    fun aSecondPressWhileTheFirstRunsIsRefused() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount()
+        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        idle()
+        vm.onCreateBackup()
+        idle()
+        vm.onBackupCodeSaved()
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(account.uploads).isEqualTo(1)
     }
 }
