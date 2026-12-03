@@ -25,7 +25,7 @@
 // update), so the refusal holds the edit only where the edit's own read finds
 // the node unlanded (EditCompose.md:157, CommentEdit.md:165).
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { EditStanding } from "@/lib/api/edit-standing-api";
 import type { Outcome, UserError } from "@/lib/api/outcome";
@@ -97,5 +97,6 @@ export function useSettlingHold({
     };
   }, [held, pollMs]);
 
-  return { held, hold: () => setHeld(true) };
+  const hold = useCallback(() => setHeld(true), []);
+  return { held, hold };
 }
