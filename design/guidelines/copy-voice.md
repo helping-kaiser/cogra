@@ -1767,7 +1767,8 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
   issue (ten an hour, or the account's live ones at their cap) answers a
-  sign-in or a restore that keeps this device remembered with the same
+  sign-in or a restore that sets this device not to remember the account
+  (the box ticked) with the same
   general line in the form's slot, never `That didn't send. Try again.`,
   since trying again cannot help within the hour; the Settings switch that
   asks for one goes back, its row's line drawn in round 82 (question 38).

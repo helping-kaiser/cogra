@@ -34,7 +34,7 @@ WHEN press Restore the key GIVEN no answer reaches the device -> the field keeps
 
 WHEN press Restore the key GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Restore the key AND Restore the key stays, the retry
 
-WHEN the device lock is refused GIVEN Don't remember this account on this device is unticked -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Restore the key AND NEVER the restore completes without its lock AND NEVER Retry appears
+WHEN the device lock is refused GIVEN Don't remember this account on this device is ticked -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Restore the key AND NEVER the restore completes without its lock AND NEVER Retry appears
 
 WHEN the key is restored -> the reader returns where restore began AND the snackbar reads Your key is on this browser now. on the web and Your key is in this app now. in the app
 
