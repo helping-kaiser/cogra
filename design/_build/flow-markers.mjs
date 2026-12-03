@@ -3574,6 +3574,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 16, find: ">Retry</button>", tag: "button" },
     // The `comment` chip's clip (round 62): its sound, the next free number.
     { n: 17, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The `leftOut` chip (round 83, a proposal): the quiet line's "?", its
+    // dialog's Close and scrim, Settings' section-help numbers' pattern.
+    { n: 19, find: 'aria-label="Removed things"', tag: "button" },
+    { n: 20, find: ">Close</button>", tag: "button" },
+    { n: 21, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* The page a moment after a hide (item 83): the same body, so the same
      markers; the snackbar's Undo takes the next free number. */
