@@ -13851,6 +13851,24 @@ withdrawn lines while an edit is held. `EditCompose`'s held `Sign the edit`
 stays unnamed: naming it changes a registered key rule, round 84's to do.
 *Registry:* 17 paths added, none gone.
 
+**Part d**, the cure's part 1 as law, after the implementation loop's
+wording reached main (auth.md, Sign-out and Device lock, PR #800): a
+session ended from elsewhere never erases a key, backed or not; the
+reader's own sign-out clears as before. *Aligned:* the readme's rule (*A
+session ended from elsewhere never erases a key*), `ChangePassword.md:21`,
+`SignInExpired.md:9`, copy-voice's lost-lock prose, and the comments of
+`FeedLockLost` and `SignOutConfirm`; `FeedLockLost`'s standing card names
+its causes, a dead lock made by a session ended elsewhere or by the
+reader's own `Sign out, keep them locked`. *Still true, left:*
+`SignOutConfirm.md:35`, `PadKeyAbsent.md:49`, `:53`, `Settings.md:193`.
+*Answered from the law:* the web's kept backed key needs no surface, the
+account being signed out until `SignInExpired.md:41` signs it in with its
+key here. *Listed* for jakob, no word changed: the dead lock's notice
+against auth.md's "told so once" (a CONTRADICTION), the notice's cause
+clause, the forget box's line (backlog 375, 376), and `RejectConfirm`'s
+closed road against its locked dialog (a CONTRADICTION, 377). No board's
+render changed. *Registry:* unchanged.
+
 
 ## 14. The canvases
 
