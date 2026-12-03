@@ -7774,6 +7774,9 @@ whether `Sign out everywhere else` could require the key. Impl's facts (seam 552
 session's recommendation (seam 553: keep it on a session alone, build the sign-out dialog's third
 answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
 account was signed out from another device". Waits for: his word on the facts.
+Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
+a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
+reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
 
 ### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
@@ -7854,3 +7857,35 @@ copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTER
 `NetworkError.md:35` says an `INTERNAL` line never says the server can't be reached. Left without a
 pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
 network error answers", which names no shape. Waits for: jakob's reading.
+
+### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03**
+
+Round 83 part d, the cure's part 1 (auth.md, Device lock: "an account left with no key on the device
+is told so once"). CONTRADICTION: `FeedLockLost.md:3` tells every dead lock, and `:15`-`:17` give an
+account with a code `What you kept here is gone` with `KeyElsewhere`'s card under it; a browser never
+locks a backed key, so a dead lock there leaves the key, and the web tells nothing (PR #800). Options:
+(a) the web tells it too, the `What you kept here is gone` notice alone with no key card, auth.md widened
+[lean: the words exist and the lost draft and picks are worth one notice]; (b) silence on the web, the
+notice narrowed to an account left with no key. Also: `:3` names one dead cause, auth.md three (the lock
+gone, no lock id held, the secret not opening it); and `:13`'s `It was locked when this account was
+signed out from another device` is untrue when the reader's own `Sign out, keep them locked` made the
+lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
+
+### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03**
+
+Round 83 part d. `Your key, your draft, any kept picks and what you've seen are cleared from this
+browser when you sign out.` (`Settings.md:153`, `:155`) is still true of the reader's own sign-out and
+says nothing of a session ended elsewhere, which now keeps the key (on the web a backed key in place,
+refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a sentence for the remote
+end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
+refused, with no way to drop it. Waits for: jakob's word.
+
+### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03**
+
+Round 83 part d, census-8182. CONTRADICTION: `RejectConfirm.md:15` "the dialog stays up until the closing
+answers" against `:31`-`:33` (`Keep it` reads `Close` from the press; tapping it closes the dialog and the
+closing goes on, `Closing it…` on the row); the same pair in `RejectAllConfirm.md:23` against `:39`-`:41`.
+Both clients built `:15` only. The remove dialogs carry the same pair (`RemoveConfirm.md:7`, `:21`-`:23`)
+and #799 built their closed road. Options: (a) the closed road rules and `:15` reads "until the closing
+answers or the reader closes it" [lean: the remove dialogs' built reading]; (b) `:15` rules, the closed
+road leaves. Waits for: jakob's pick.
