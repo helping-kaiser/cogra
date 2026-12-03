@@ -3709,15 +3709,15 @@ argues with a decision the reader has made.
 row, no footnote: the chevron promises a surface, and `DeleteAccount`
 says what goes, what stays and how it is confirmed (jakob 2026-11-12).
 Whether the row is open is read from `User.deletionPath` and never from
-the application. An applicant whose address is funded but
-whose Registration has not landed (`LOCKED`) meets the row in the
-applicant locked look, and its tap answers `You can delete your account
-once your registration lands.` — the moment deletion opens, which can
-come before the vouch lets them in, so `You can vouch once you're in.`'s
-construction does not fit here (*new 2026-10-13, drafted — wording
-jakob's at review; his direction 2026-10-13*). The same snackbar answers a
-deletion refused because an approval funded the address meanwhile, the
-request closing onto Settings (jakob 2026-12-03, question 61 (a));
+the application. An applicant whose Registration was sent and has not
+landed (`LOCKED`) meets the row in the applicant locked look, and its
+tap answers `You can delete your account once your registration lands.`
+— the moment deletion opens, which can come before the vouch lets them
+in, so `You can vouch once you're in.`'s construction does not fit here
+(*new 2026-10-13, drafted — wording jakob's at review; his direction
+2026-10-13*). The same snackbar answers a deletion refused because the
+Registration was sent meanwhile, the request closing onto Settings
+(jakob 2026-12-03, question 61 (a));
 **drawn** on `Settings`' `delete` = `locked`.
 
 **The request screen says what goes before what stays, and says both.**
