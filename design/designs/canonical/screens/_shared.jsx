@@ -4317,6 +4317,71 @@ function WhatsNewBody({ newer }) {
   );
 }
 
+/* THE LEGAL PAIR'S PAGE (jakob 2026-12-03, question 31 (a): "draw the page
+   now (a title, the text scrolling, Back) with placeholder paragraphs"; his
+   text follows). `Terms` and `Privacy` are one shape: a plain reading page,
+   the header's back arrow and the title, the text scrolling under the pinned
+   header, nothing else — no "?", no bottom bar, a task page like every page
+   Settings opens (`About`, `WhatsNew`). The title is the Settings row's own
+   word; the join form's door reads `Privacy Policy` for the second (listed
+   for jakob, round 83). The board draws the settings origin, `Back to
+   settings`, as `About` does; from the join form the arrow is a plain `Back`.
+
+   THE PARAGRAPHS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before
+   release by jakob's text. The type roles are `About`'s: a section's heading
+   in `title-small` on the surface's ink, its text in `body-medium` in the
+   secondary ink.
+
+   REGISTERED under the board's own prefix (`terms`, `privacy`): the header
+   and the `text` that scrolls under it. */
+const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
+const LEGAL_PLACEHOLDER_SECTIONS = [
+  { heading: "Placeholder heading 1", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
+  { heading: "Placeholder heading 2", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`, LEGAL_PLACEHOLDER] },
+  { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
+];
+
+function LegalPageBody({ title }) {
+  return (
+    <>
+      <PageHeader title={title} backHref="/settings" backLabel="Back to settings" node="header" />
+      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "8px 24px 32px" }} data-node="text">
+        {LEGAL_PLACEHOLDER_SECTIONS.map((section) => (
+          <section key={section.heading} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <h2
+              style={{
+                margin: 0,
+                color: "var(--on-surface)",
+                fontSize: "var(--text-title-small)",
+                lineHeight: "var(--text-title-small--line-height)",
+                fontWeight: "var(--text-title-small--font-weight)",
+                letterSpacing: "var(--text-title-small--letter-spacing)",
+              }}
+            >
+              {section.heading}
+            </h2>
+            {section.paragraphs.map((line, i) => (
+              <p
+                key={i}
+                style={{
+                  margin: 0,
+                  fontSize: "var(--text-body-medium)",
+                  fontWeight: "var(--text-body-medium--font-weight)",
+                  lineHeight: "var(--text-body-medium--line-height)",
+                  letterSpacing: "var(--text-body-medium--letter-spacing)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {line}
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /* THE HANDLE CHANGE, whole (`ChangeHandle`'s anatomy, shared the moment its
    confirm dialog drew it a second time). `value` is what the field holds. */
 /* A COMMIT WAITING ON ITS FIELDS — the disabled-until-filled law drawn
@@ -4930,9 +4995,11 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             and never again, and there is none here — every row's label already
             says exactly what it opens.
 
-            PRIVACY AND TERMS ARE ROWS AND NOTHING ELSE. They open static legal
-            documents, which are written rather than designed; a board drawing
-            one would be a drawing of text nobody in this repo writes.
+            PRIVACY AND TERMS ARE DOORS ONTO PLAIN READING PAGES (jakob
+            2026-12-03, question 31 (a)): `Privacy` and `Terms`, a title, the
+            text scrolling, Back — the shape drawn with placeholder paragraphs
+            until jakob's text drops in. The join form's two doors open the
+            same pages.
 
             THE SUPPORT STACK JOINS IT (jakob, 2026-10-01): `What's new`,
             whose value is the version running here and which opens the

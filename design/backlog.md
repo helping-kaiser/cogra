@@ -7727,6 +7727,7 @@ Ruled by jakob 2026-12-03 (~17:17), "12. as rec": the rule is written (`ReportPr
 jakob 2026-12-03, question 31 (a): "31 as rec. i will do a session this eve for some." Backlog 23's
 remainder. Round 83 draws one page shape (a title, the text scrolling, Back) with placeholder paragraphs
 for both doors on `Join · @mira invited you`; his text drops in later. Waits for: round 83, then his text.
+Drawn by round 83 (part b): `Terms` and `Privacy`, one reading page with placeholder paragraphs, the Join doors and the Settings rows wired to them. Waits for: his text, and his answers on a dated version line, in-page anchors and a contact block.
 
 ### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03**
 

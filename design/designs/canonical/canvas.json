@@ -461,6 +461,24 @@
       "page": "entry"
     },
     {
+      "file": "Terms.dc.html",
+      "title": "Terms · the reading page",
+      "x": 2880,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
+      "file": "Privacy.dc.html",
+      "title": "Privacy · the reading page",
+      "x": 3360,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "ComposePick.dc.html",
       "title": "Compose · pick the body",
       "x": 0,

@@ -3844,6 +3844,9 @@ Object.assign(FLOW_MARKERS, {
     // edge covers them all.
     { n: 2, find: "aria-expanded=", tag: "button", all: true },
   ],
+  // The legal pair's reading pages (round 83, question 31): the way out alone.
+  Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
 });
 
 const introCard = (forward) => [

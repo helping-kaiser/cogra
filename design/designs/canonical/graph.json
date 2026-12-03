@@ -4,8 +4,7 @@
   "terminals": {
     "back": "Back — returns to the previous screen",
     "self": "Acts on this screen — state changes in place",
-    "os": "Hands off to the OS — browser download, mail app, system sheet",
-    "document": "Opens a written document — legal text the product ships and design does not draw, so there is no board owed behind it"
+    "os": "Hands off to the OS — browser download, mail app, system sheet"
   },
   "scanExempt": {
     "HistoryPostMenu": "the reader's sheet covers History — everything beneath the scrim is inactive in this state; only the sheet (and its scrim) is live",
@@ -462,11 +461,14 @@
     { "from": "Join", "via": 6, "kind": "advance", "label": "Create account", "to": [{ "board": "ApplicantFeed", "case": "account created — applicant days begin" }, { "board": "ApplicantFeed", "case": "opened signed in — the new account's applicant days begin, and this device switches to it; the other account's sessions stay valid" },{ "board": "JoinErrors", "case": "handle taken / invalid input" }, { "terminal": "self", "case": "offline — the form answers in its own slot (E5): That didn't send. Try again. stands above Create account, what was entered stays, and Create account is the retry" }] },
     { "from": "Join", "via": 7, "kind": "advance", "label": "Already have an account? Sign in", "to": [{ "board": "SignIn" }] },
     { "from": "Join", "via": 8, "kind": "detour", "label": "? — About CoGra", "to": [{ "board": "About", "case": "the door's one explanation, behind the \"?\" rather than a fifth clickable line" }] },
-    { "from": "Join", "via": 9, "kind": "detour", "label": "Terms", "to": [{ "gap": "the Terms page — the door stands in the accept sentence (ruling 76); the page it opens is design still owed" }] },
-    { "from": "Join", "via": 10, "kind": "detour", "label": "Privacy Policy", "to": [{ "gap": "the Privacy Policy page — the notice's door stands at the form's foot (ruling 76); the page it opens is design still owed" }] },
+    { "from": "Join", "via": 9, "kind": "detour", "label": "Terms", "to": [{ "board": "Terms", "case": "the door in the accept sentence (ruling 76); the page's arrow is a plain `Back` from here and returns the form with every field as it was left" }] },
+    { "from": "Join", "via": 10, "kind": "detour", "label": "Privacy Policy", "to": [{ "board": "Privacy", "case": "the notice's door at the form's foot (ruling 76); the page's arrow is a plain `Back` from here and returns the form with every field as it was left" }] },
 
     { "from": "About", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened — history, and the label names that origin (readme §13, *The nav-noun sweep*): `Back to settings` from settings, the state the board draws; the join form's help dot opens it too, and from there the arrow is a plain `Back` — the funnel exception, its screens carry no origin nouns — and returns the form with every field as it was left" }] },
     { "from": "About", "via": 2, "kind": "detour", "label": "topic row", "to": [{ "terminal": "self", "case": "the topic unfolds, and folds again — each answers on its own, so opening a second leaves the first open" }] },
+
+    { "from": "Terms", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Terms door a plain `Back`, returning the form with every field as it was left" }] },
+    { "from": "Privacy", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "back where it was opened, as `About`'s arrow: `Back to settings` from settings, the state the board draws; from the join form's Privacy Policy door a plain `Back`, returning the form with every field as it was left" }] },
 
     { "from": "JoinErrors", "via": 1, "kind": "back", "label": "back", "to": [{ "board": "InviteEntry", "case": "the link was pasted at the door" }, { "board": "Main", "case": "the link was held from the arrival — back to the borrowed view it was opened from" }, { "terminal": "back", "case": "opened signed in — the layer closes onto the signed-in state, untouched (the layer law)" }] },
     { "from": "JoinErrors", "via": 2, "kind": "advance", "label": "Handle field", "to": [{ "terminal": "self", "case": "typing" }] },
@@ -477,8 +479,8 @@
     { "from": "JoinErrors", "via": 6, "kind": "advance", "label": "Create account", "to": [{ "board": "ApplicantFeed", "case": "account created — applicant days begin" }, { "board": "ApplicantFeed", "case": "opened signed in — the new account's applicant days begin, and this device switches to it; the other account's sessions stay valid" },{ "terminal": "self", "case": "still failing — the line updates in place" }, { "terminal": "self", "case": "offline — the form answers in its own slot (E5): That didn't send. Try again. stands above Create account, what was entered stays, and Create account is the retry" }] },
     { "from": "JoinErrors", "via": 7, "kind": "advance", "label": "Already have an account? Sign in", "to": [{ "board": "SignIn" }] },
     { "from": "JoinErrors", "via": 11, "kind": "detour", "label": "? — About CoGra", "to": [{ "board": "About", "case": "Join's one explanation, as on Join" }] },
-    { "from": "JoinErrors", "via": 8, "kind": "detour", "label": "Terms", "to": [{ "gap": "the Terms page — the door stands in the accept sentence (ruling 76); the page it opens is design still owed" }] },
-    { "from": "JoinErrors", "via": 9, "kind": "detour", "label": "Privacy Policy", "to": [{ "gap": "the Privacy Policy page — the notice's door stands at the form's foot (ruling 76); the page it opens is design still owed" }] },
+    { "from": "JoinErrors", "via": 8, "kind": "detour", "label": "Terms", "to": [{ "board": "Terms", "case": "as on Join: a plain `Back` returns the form with every field as it was left" }] },
+    { "from": "JoinErrors", "via": 9, "kind": "detour", "label": "Privacy Policy", "to": [{ "board": "Privacy", "case": "as on Join: a plain `Back` returns the form with every field as it was left" }] },
 
     { "from": "JoinInvalid", "via": 1, "kind": "back", "label": "back", "to": [{ "board": "FeedBare", "case": "the arrow is a link, not history — from a root of the funnel, up is the public front door" }] },
     { "from": "JoinInvalid", "via": 2, "kind": "advance", "label": "invite link field", "to": [{ "terminal": "self", "case": "typing" }] },
@@ -2947,8 +2949,8 @@
     { "from": "Settings", "via": 18, "kind": "advance", "label": "Delete account", "to": [{ "board": "DeleteAccount", "case": "what goes, what stays, and the content sweep as a choice — nothing is deleted from the row" }] },
     { "from": "Settings", "via": 19, "kind": "advance", "label": "Watch the intro again", "to": [{ "board": "OnboardingSteps", "case": "the intro from its first card — the one way back to it once the seen flag is set" }] },
     { "from": "Settings", "via": 20, "kind": "advance", "label": "About CoGra", "to": [{ "board": "About" }] },
-    { "from": "Settings", "via": 21, "kind": "advance", "label": "Privacy", "to": [{ "terminal": "document", "case": "the privacy document" }] },
-    { "from": "Settings", "via": 22, "kind": "advance", "label": "Terms", "to": [{ "terminal": "document", "case": "the terms document" }] },
+    { "from": "Settings", "via": 21, "kind": "advance", "label": "Privacy", "to": [{ "board": "Privacy", "case": "the reading page, its arrow `Back to settings`" }] },
+    { "from": "Settings", "via": 22, "kind": "advance", "label": "Terms", "to": [{ "board": "Terms", "case": "the reading page, its arrow `Back to settings`" }] },
     { "from": "Settings", "via": 23, "kind": "advance", "label": "What's new", "to": [{ "board": "WhatsNew", "case": "the release chronicle, newest first, the version running here marked" }] },
     { "from": "Settings", "via": 24, "kind": "advance", "label": "Report a problem", "to": [{ "board": "ReportProblemEmpty", "case": "nothing written yet — the field empty, Send by email live all the same" }, { "board": "ReportProblem", "case": "words kept from a visit left with Back — they are there again" }] },
     { "from": "Settings", "via": 25, "kind": "advance", "label": "Contact", "to": [{ "terminal": "os", "case": "the reader's own mail opens, addressed to the contact placeholder — kept apart from reports" }] },

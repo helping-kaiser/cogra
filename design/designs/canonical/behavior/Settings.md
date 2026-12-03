@@ -146,7 +146,9 @@ WHEN tap Report a problem GIVEN no words were kept -> the report opens with its 
 
 WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
 
-WHEN tap Privacy or Terms -> the written document opens
+WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
+
+WHEN tap Terms -> the Terms page opens, its back arrow reading Back to settings
 
 ALWAYS the don't-remember switch's line reads Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out. on the web
 
