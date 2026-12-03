@@ -66,7 +66,9 @@ WHEN tap a staged tag chip -> the tag's pair opens in a sheet over the edit
 
 WHEN tap a staged citation's row -> the citation's pair opens in a sheet over the edit
 
-ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood
+ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood GIVEN its author removed it
+
+ALWAYS commentEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the target
 
 ALWAYS a standing citation whose target was removed keeps its pair, its sheet and its ×, and adds nothing to the batch by standing
 

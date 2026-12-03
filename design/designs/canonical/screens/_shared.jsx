@@ -3042,6 +3042,11 @@ function EditCitationRow({ holes, removedProps, ...props }) {
       <div style={{ display: "{{removedShown}}" }} {...chipCopy("target", "removed")}>
         <StagedReference {...row} {...removedProps} removed="Removed by its author" />
       </div>
+      {/* `moderated` (jakob 2026-12-03, question 74 (a)): a passed proposal
+          removed the target; the platform's mark wraps and the row grows. */}
+      <div style={{ display: "{{moderatedShown}}" }} {...chipCopy("target", "moderated")}>
+        <StagedReference {...row} {...removedProps} removed="Removed under the platform's rules" />
+      </div>
     </>
   );
 }
