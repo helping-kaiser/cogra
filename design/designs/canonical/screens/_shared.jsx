@@ -5844,7 +5844,7 @@ function TagFullName({ name, display, size = "var(--text-title-large)", lineHeig
     </p>
   );
 }
-function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
+function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
   /* A guest's page (`vantageHoles`, the `reader` chip): the topic hollow for
      both readers, @tobias's post held for both (the view holds the member's
      opinion there), @sol's post and @ada's comment held for the member and
@@ -5925,6 +5925,12 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             </>
           ) : commentRemoved === "ada" ? adaRemoved : adaLive}
         </TaggedRow>
+        {leftOut && (
+          <div style={{ display: "{{leftOutShown}}", alignItems: "center", gap: 8, padding: "4px 16px 0" }} data-node="leftOut">
+            <QuietNote node="line">{TAG_LEFT_OUT_LINE}</QuietNote>
+            <HelpDot ariaLabel={TAG_LEFT_OUT_HELP_TITLE} onOpen={() => {}} node="help" />
+          </div>
+        )}
       </div>
   );
   /* `scrolledBy` keeps the reader where they stood when they opened the
@@ -5947,9 +5953,30 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
           {list}
         </>
       )}
+      {leftOut && (
+        <div style={{ display: "{{leftOutHelpShown}}" }}>
+          <DialogSurface onScrimPress={() => {}} title={TAG_LEFT_OUT_HELP_TITLE} body={TAG_LEFT_OUT_HELP} actions={<Button>Close</Button>} />
+        </div>
+      )}
     </>
   );
 }
+/* WHY THE TAG'S COUNT AND THIS LIST DIFFER (jakob 2026-12-03, question 16:
+   removed things stay in the tag's count, "there were posts there.. in fact
+   they still are just their content is redacted"; and "in the '?' sounds
+   good ofcourse but i think the quite line below the non removed ones also
+   makes a lot of sense"). While the feed's `Removed` is off, the page lists
+   what still stands, and a quiet line under the last of it says how many
+   removed things it leaves out, a "?" at its end opening the reason. BOTH
+   THE WORDS ARE A PROPOSAL (round 83), the line's and the dialog's;
+   `TagPage`'s `leftOut` chip draws them (`line`, and `help` with the dialog
+   open). */
+const TAG_LEFT_OUT_LINE = "2 removed things aren't shown.";
+const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
+const TAG_LEFT_OUT_HELP = [
+  "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",
+  "This list follows your feed's filter: while Removed is off there, removed things are left out here.",
+];
 /* Where the tagged comment's row stands once the reader scrolled to it: its
    flag 8px under the header (the row starts at 1010 on a page whose header
    ends at 56). One number, so the four comment-menu boards agree. */

@@ -7708,6 +7708,7 @@ Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest
 where the newest thing was removed, the glimpse naming the next. Not settled by his answer, for the
 drawing round to propose: whether the how-many-more count leaves the removed thing out, and what the card
 reads when nothing that carries the tag still stands.
+Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
 
 ### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03**
 

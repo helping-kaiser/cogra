@@ -4066,7 +4066,13 @@ only: search never matches the stand-in.
 newest thing's name, its author, then how many more stand behind it; with
 nothing more, the author alone. A removed newest thing never stands in
 the glimpse: it names the newest thing that still stands (jakob
-2026-12-03, question 79 (a)).
+2026-12-03, question 79 (a)). The count keeps removed things: they are
+still there, their content redacted (jakob 2026-12-03, question 16: "we
+should keep them in the count. there were posts there.. in fact they
+still are just their content is redacted"). The tag page, whose list
+follows the feed's `Removed` switch, says why its list is shorter
+(*proposed*, round 83: a quiet line under the last standing thing and a
+sentence in a "?", both on `TagPage`'s `removed` chip).
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.
