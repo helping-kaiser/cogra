@@ -2,6 +2,8 @@
 
 WHEN the reader types in explore.searchField -> the results refine as the reader types
 
+ALWAYS explore.searchField and the trigger row under it collapse together on the way down and return together on the way up, as History's search top does
+
 ALWAYS full matches stand before partial matches, a full match being a name or title equal to the query, case aside, each tier ordered by the reader's ranker and never newest by default GIVEN the order is Ranked
 
 ALWAYS what the ranker cannot score stands behind a visible seam, newest first GIVEN the order is Ranked
