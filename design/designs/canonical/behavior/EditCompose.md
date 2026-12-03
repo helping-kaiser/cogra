@@ -166,6 +166,8 @@ WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit s
 
 WHEN a change is staged GIVEN the last edit has not landed -> the change is kept AND postEdit.settling.line stays in the footer's place AND Sign the edit stays inert until the hold lifts AND NEVER the staged change lifts the hold
 
+WHEN the server drops this edit, not yet signed, because the same post's edit was prepared somewhere else GIVEN the edit stands open -> postEdit.elsewhere.line reads This edit was opened somewhere else. It can't be signed from here, but your text stays to copy. in the footer's place AND Sign the edit stays visible and inert AND every field keeps what was typed, its text selectable to copy AND NEVER the did-not-land card Your edit didn't land answers it AND NEVER Retry appears
+
 WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
 
 WHEN press the header back arrow or the header X GIVEN the batch holds an act and Sign the edit was not pressed -> the dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked

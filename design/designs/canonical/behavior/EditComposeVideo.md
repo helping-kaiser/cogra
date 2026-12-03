@@ -120,6 +120,8 @@ ALWAYS one edit of a post is in flight at a time, and an edit refused because th
 
 WHEN the edit opens GIVEN the last edit of this post has not landed, or the post itself has not landed since it was signed -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on EditCompose's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
 
+WHEN the server drops this edit, not yet signed, because the same post's edit was prepared somewhere else GIVEN the edit stands open -> the edit answers as EditCompose's does, postEdit.elsewhere.line in the footer's place AND Sign the edit stays visible and inert AND every field keeps what was typed AND NEVER Retry appears
+
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as EditCompose's does, postEdit.settling.line in the footer's place AND everything the reader chose stays as it was AND NEVER Retry appears AND NEVER the bug notice answers
 
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id because the post was removed while the edit stood open -> the edit closes as EditCompose's does, onto the post's page with the removal mark AND NEVER anything is signed AND NEVER Retry appears

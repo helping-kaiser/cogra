@@ -4306,6 +4306,14 @@ master itself recorded as unruled:
   14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
   it is kept (questions 52 and 53).
+- `This edit was opened somewhere else. It can't be signed from here, but
+  your text stays to copy.` — the open edit of a post or a comment that
+  the server dropped, unsigned, because the same edit was prepared in
+  another tab or on another device: in the footer's place, its quiet
+  voice, `Sign the edit` visible and inert, no `Retry`, and the fields
+  keeping what was typed for copying; never the did-not-land card's
+  words (*blessed (jakob 2026-12-03, question 45)*; **drawn** on
+  `EditCompose`'s `opened` chip).
 
 ## Invites
 

@@ -174,6 +174,8 @@ WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit s
 
 WHEN a change is staged GIVEN the last edit has not landed -> the change is kept AND commentEdit.settling.line stays in the footer's place AND Sign the edit stays inert until the hold lifts AND NEVER the staged change lifts the hold
 
+WHEN the server drops this edit, not yet signed, because the same comment's edit was prepared somewhere else GIVEN the edit stands open -> the line This edit was opened somewhere else. It can't be signed from here, but your text stays to copy. stands in the footer's place, as EditCompose's board draws it at its opened chip's elsewhere AND Sign the edit stays visible and inert AND every field keeps what was typed, its text selectable to copy AND NEVER the did-not-land card Your edit didn't land answers it AND NEVER Retry appears
+
 WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
 
 WHEN the stage opens -> focus lands on the stage's heading AND NEVER the keyboard rises before a field is tapped

@@ -3096,7 +3096,23 @@ function editFootCount({ unchanged, faultHoles }) {
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
       <EditSettlingLine />
+      <EditElsewhereLine />
     </>
+  );
+}
+
+/* AN EDIT OPENED SOMEWHERE ELSE (jakob 2026-12-03, question 45): the open
+   edit the server dropped, unsigned, because the same edit was prepared in
+   another tab or on another device. The settling line's shape, in the
+   footer's place and its quiet voice, announced as a status; `Sign the edit`
+   stands inert beside it (the settling copy), and the fields keep what was
+   typed for copying. `EditCompose`'s `opened` chip draws it; named
+   `elsewhere` and its `line`. */
+function EditElsewhereLine() {
+  return (
+    <div role="status" style={{ display: "{{elsewhereShown}}", alignItems: "center", justifyContent: "center" }} data-node="elsewhere">
+      <QuietNote node="line">This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.</QuietNote>
+    </div>
   );
 }
 
