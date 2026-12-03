@@ -17,7 +17,9 @@
    as `Join` does, and the contract is: at run time this face is the ACTUAL
    link-issuer's avatar, falling back to the monogram `MonogramAvatar` already
    draws when there is no photo. One face changes; nothing else on the card
-   moves with it.
+   moves with it. The board draws @mira as her monogram (jakob 2026-11-30,
+   question 27: no stock portrait stands on an intro card), the rule's own
+   fallback.
 
    THE OTHER MEMBERS ARE BARE DOTS, deliberately. Faces up there would make the
    card about seven strangers; dots make it about the shape. They are wired to
@@ -266,7 +268,7 @@ export function Screen() {
           />
         ))}
 
-        <IntroFace x={MIRA_AT.x} y={MIRA_AT.y} size={64} name="Mira Voss" src="inviter.jpg" node="inviter" />
+        <IntroFace x={MIRA_AT.x} y={MIRA_AT.y} size={64} name="Mira Voss" node="inviter" />
         <IntroCaption x={252} y={316} node="inviterCaption">
           @mira
         </IntroCaption>

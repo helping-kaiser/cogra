@@ -17,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,9 +25,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
@@ -360,6 +363,116 @@ class ReelOriginsNavigationTest {
         assertThat(viewHistory.calls.flatten().count { it == "t2" }).isEqualTo(1)
     }
 
+    // -- Back lands on the clip's card, the list as the reader left it (Reel.md:109) --
+    //
+    // The origin's entry stays on the back stack under the stream, so its
+    // ViewModel keeps the pages and its saveable state (the list's
+    // `rememberLazyListState`, the collapsing top) is restored when the stream
+    // pops (developer.android.com/guide/navigation/backstack; Compose
+    // "Save UI state"). The web's twin holds the same in `origin-memory.ts`.
+
+    /** Reel.md:109 — Back from a clip deep in Saved lands on that card where it stood. */
+    @Test
+    fun backFromTheStreamLandsOnSavedsClipCardWhereItStood() {
+        keptInSaved(deepList("s"))
+        openSaved()
+        backLandsWhereTheCardStood("saved_list", "saved.card", "s$DEEP", StreamOrigin.Saved) { onTop<Saved>() }
+    }
+
+    /** Reel.md:109 — the same from History. */
+    @Test
+    fun backFromTheStreamLandsOnHistorysClipCardWhereItStood() {
+        seenInHistory(deepList("h"))
+        openHistory()
+        backLandsWhereTheCardStood("history_list", "history.card", "h$DEEP", StreamOrigin.History) {
+            onTop<History>()
+        }
+    }
+
+    /** Reel.md:109 — the same from another's profile posts. */
+    @Test
+    fun backFromTheStreamLandsOnTheProfilesClipCardWhereItStood() {
+        member(feed = listOf(testPost("f1").copy(author = MIRA)))
+        profiles.posts["mira-1"] = deepList("m")
+        render()
+        waitForTag("feed.card:f1")
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntil { onTop<Profile>() }
+        backLandsWhereTheCardStood(
+            "profile.posts",
+            "profile.posts.card",
+            "m$DEEP",
+            StreamOrigin.Profile(own = false),
+        ) { onTop<Profile>() }
+    }
+
+    /** Reel.md:109 — the same from a tag's page. */
+    @Test
+    fun backFromTheStreamLandsOnTheTagPagesClipCardWhereItStood() {
+        val tagged = deepList("t").map { it.copy(topics = listOf(testTopicClaim("rust"))) }
+        member(feed = listOf(tagged.first()))
+        tagged.forEach(::detailOf)
+        topics.content["rust"] = tagged.map { testTaggedContent(it.id).copy(node = TaggedNode.Post(it)) }
+        render()
+        waitForTag("feed.card.tagsLine.tag:rust")
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<Topic>() }
+        backLandsWhereTheCardStood("topic_list", "tagPage.card", "t$DEEP", StreamOrigin.Tag("rust")) {
+            onTop<Topic>()
+        }
+    }
+
+    /** Only the return off the stream keeps the place: a fresh arrival at Saved starts at its top. */
+    @Test
+    fun aFreshArrivalAtSavedStartsAtTheTop() {
+        keptInSaved(deepList("s"))
+        openSaved()
+        waitForTag("saved.card:s0")
+        compose.onNodeWithTag("saved_list").performScrollToNode(hasTestTag("saved.card:s$DEEP"))
+        compose.waitForIdle()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitUntil { onTop<Profile>() }
+        compose.onNodeWithTag("profile.identity.actionRow.menu").performScrollTo().performClick()
+        waitForTag("profile.menuSheet.saved")
+        compose.onNodeWithTag("profile.menuSheet.saved").performClick()
+        waitUntil { onTop<Saved>() }
+        waitForTag("saved.card:s0")
+    }
+
+    /**
+     * Scrolls [list] to [clipId]'s card, opens the stream from its clip, presses
+     * the back disc, and finds the card back on [list] exactly where it stood.
+     * A list read afresh would stand at its top, where the deep card is not
+     * even composed.
+     */
+    private fun backLandsWhereTheCardStood(
+        list: String,
+        card: String,
+        clipId: String,
+        origin: StreamOrigin,
+        backOnOrigin: () -> Boolean,
+    ) {
+        waitForTag(list)
+        compose.onNodeWithTag(list).performScrollToNode(hasTestTag("$card:$clipId"))
+        compose.waitForIdle()
+        val before = topOf("$card:$clipId")
+
+        tapMediaOf(card, clipId)
+        waitForStream(origin)
+        backDisc().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(backOnOrigin)
+
+        waitForTag("$card:$clipId")
+        assertThat(topOf("$card:$clipId")).isEqualTo(before)
+    }
+
+    private fun topOf(tag: String): Dp =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+
+    /** [DEEP] text posts, then a clip: the clip's card stands far below the list's top. */
+    private fun deepList(prefix: String): List<PostView> =
+        (0 until DEEP).map { testPost("$prefix$it").copy(author = MIRA) } + clip("$prefix$DEEP")
+
     private fun member(feed: List<PostView> = listOf(testPost("f1"))) {
         runBlocking { tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1")) }
         identity.seed = ActorKey.generate().seed()
@@ -497,5 +610,8 @@ class ReelOriginsNavigationTest {
     private companion object {
         val MIRA = ActorRef("mira-1", "mira", displayName = "Mira")
         val JAKOB = ActorRef("u1", "jakob", displayName = "Jakob")
+
+        /** How many cards stand above the clip in a deep list. */
+        const val DEEP = 10
     }
 }

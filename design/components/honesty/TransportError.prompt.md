@@ -3,7 +3,7 @@ Use `TransportError` for a read or write that never reached the server, and `Sig
 ```jsx
 {fault === "refresh" && (
   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-    <TransportError message={posts.length ? "Can't reach the server — new posts can't load right now." : undefined} />
+    <TransportError message="Can't reach the server — the feed can't load right now." />
     <Button variant="outline" size="sm" onClick={retry}>Retry</Button>
   </div>
 )}

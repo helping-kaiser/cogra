@@ -4,9 +4,9 @@ ALWAYS feed.vouchCard stands GIVEN the account has landed, the pair with the mem
 
 ALWAYS feed.vouchCard names the member whose approval landed the account
 
-ALWAYS feed.vouchCard reads Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it.
+ALWAYS feed.vouchCard reads You're in. Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it.
 
-ALWAYS feed.vouchCard reads Vouch back to open the way from your side — your opinion toward a deleted account, and your feed grows from it. GIVEN the member who vouched the account in deleted their account
+ALWAYS feed.vouchCard reads You're in. Vouch back to open the way from your side — your opinion toward a deleted account, and your feed grows from it. GIVEN the member who vouched the account in deleted their account
 
 ALWAYS feed.vouchCard's act is feed.vouchCard.stance.anchor, the stance control's own face, at the end of its row of controls, with Got it leading the row
 
@@ -45,7 +45,7 @@ ALWAYS feed.vouchCard reads as it does with nothing kept GIVEN a vouch-back is k
 
 WHEN tap Got it GIVEN the put-away goes through -> feed.vouchCard is put away for good AND NEVER a snackbar appears AND NEVER a reminder appears AND NEVER anything stands in its place
 
-WHEN tap Got it GIVEN the put-away does not go through -> feed.vouchCard comes back into its place AND the line That didn't go through. with Retry stands in its row of controls
+WHEN tap Got it GIVEN the put-away does not go through -> feed.vouchCard comes back into its place AND feed.vouchCard.dismissFault reads That didn't go through. with Retry at its end in the place of Got it, in the card's own ink AND NEVER the line takes the error colour
 
 WHEN tap Retry on feed.vouchCard -> feed.vouchCard steps aside AND the put-away is asked again
 
@@ -55,7 +55,7 @@ ALWAYS feed.vouchCard stays away on every device the account signs in on GIVEN i
 
 WHEN a vouch-back is kept from the profile of the member who vouched the account in GIVEN feed.vouchCard was put away -> feed.vouchCard returns on the device that kept it AND NEVER it returns on another device
 
-ALWAYS the security notice stands first, then the key card, then feed.vouchCard GIVEN two or more of them stand at the feed's head
+ALWAYS the security notice stands first, then the key card, then feed.vouchCard, then the didn't-sign card GIVEN two or more of them stand at the feed's head
 
 ALWAYS vouching back stays open from the profile of the member who vouched the account in GIVEN the pair is incomplete, the card put away or not
 

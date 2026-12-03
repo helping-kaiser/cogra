@@ -12,7 +12,9 @@ ALWAYS Skip and Next are the card's only live controls
 
 ALWAYS the dots are an indicator and never a control, spoken Step 1 of 5
 
-ALWAYS the card's drawing carries no numbers
+ALWAYS the card's drawing carries no weights or scores
+
+ALWAYS the reader's own face, captioned you, is the reader's own picture, and their monogram where they have none
 
 WHEN tap Next -> the second card opens
 
