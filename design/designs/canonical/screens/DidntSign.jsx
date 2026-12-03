@@ -24,9 +24,11 @@
    the trailing slot, where the review's × stands — the Settings row's
    failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
    never a fresh one. The kinds are the retired lines' own nouns: a post, a
-   comment, an edit, an opinion, a profile change, a closed application, and
-   the kept picks. A removal signs nothing, so it is no row here: its
-   failure after `Close` is its card's own line (round 74, *proposed*).
+   comment, an edit, an opinion, a profile change, and the kept picks. A
+   removal signs nothing, so it is no row here: its failure after `Close`
+   is its card's own line (round 74; blessed, jakob 2026-12-03, question
+   20). Nor does closing an application: its failure is the line under its
+   row on Invites (`RejectConfirm`'s `closedFailed`; question 25).
 
    A POST'S ROW OPENS ITS DRAFT, which stays on the device as it always did:
    the row's body is the door, `StagedReference`'s pressable form, and
@@ -46,7 +48,9 @@
    pick with the dialog over it.
 
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
-   first; `one` row; the `kept` batch; the refused `picture`; a row's
+   first, the kept picks' batch its oldest row (round 82: it takes the sixth
+   place the closed application left, so the sixth row's registered key
+   stays drawn); `one` row; the `kept` batch; the refused `picture`; a row's
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
    act closed on with `no-word-back`, its `Retry` asking the server first; and
@@ -66,15 +70,15 @@ export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "non
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
+const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
   { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m" },
   { kind: "person", name: ADA.displayName, sub: "Opinion · 12m" },
   DIDNT_SIGN_PROFILE,
-  { kind: "person", name: "@rafa", markName: "rafa", sub: "Closed application · 2h" },
+  DIDNT_SIGN_KEPT,
 ];
-const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
 
 const ROW_TEXT = (role) => ({
   fontSize: `var(--text-${role})`,

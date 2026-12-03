@@ -6924,7 +6924,14 @@ function KeptApprovalRow({ shown }) {
      go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
      where `Link copied` would have answered. The link stays whole on the
      card, readable by hand. */
-function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
+/* `closedFailed` draws a closing that failed after Close (jakob 2026-12-03,
+   question 25: a closing signs nothing, so its failure is the row's line on
+   Invites, never a `DidntSign` row): `row` the single close's, @imke's row
+   standing as it was and the line under it reading `That didn't go through.`
+   with `Retry`, a removal's line after Close on this host; `group` the
+   link's whole closing, the same line once under the group's label, the
+   batch failing whole. Both lines are drawn copies and carry no name. */
+function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFailed }) {
   return (
     <>
       <PageHeader title="Invites" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -6963,6 +6970,11 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
+          {closedFailed && (
+            <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
+              <SigningPending row message="That didn't go through." onRetry={() => {}} />
+            </div>
+          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6975,6 +6987,11 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
+          {closedFailed && (
+            <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
+              <SigningPending row message="That didn't go through." onRetry={() => {}} />
+            </div>
+          )}
           <ContentRow
             variant="chronicle"
             chevron={false}

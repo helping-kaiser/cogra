@@ -1256,9 +1256,8 @@ a quick answer never flashes a word.
   `Close`: closing signs nothing either (`api-spec.md`,
   `rejectApplication`), so its failure is the line under the
   application's row on Invites, or once under the group's label, never a
-  row on `Didn't sign` (jakob 2026-12-03, question 25 (a)). The line is
-  drawn in round 82; until then `DidntSign`'s `several` still draws a
-  `Closed application` sample row, and its sidecar still lists the kind.
+  row on `Didn't sign` (jakob 2026-12-03, question 25 (a)). **Drawn** on
+  `RejectConfirm`'s and `RejectAllConfirm`'s `closedFailed`.
 
 Every other commit follows the same construction and needs no separate
 entry: `Sign comment` becomes `Signing comment…`, `Sign in` becomes
