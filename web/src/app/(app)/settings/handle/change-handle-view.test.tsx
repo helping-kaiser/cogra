@@ -204,24 +204,23 @@ describe("ChangeHandle", () => {
 
   // ChangeHandleConfirm.md:41 — INTERNAL, FORBIDDEN (either tier) or a BAD_INPUT naming no field.
   it.each([
-    ["an errors-array INTERNAL", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] })],
-    ["an errors-array FORBIDDEN", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "FORBIDDEN" } }] })],
-    ["an errors-array BAD_INPUT", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "BAD_INPUT" } }] })],
+    ["an errors-array INTERNAL", { errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }],
+    ["an errors-array FORBIDDEN", { errors: [{ message: "x", extensions: { code: "FORBIDDEN" } }] }],
+    ["an errors-array BAD_INPUT", { errors: [{ message: "x", extensions: { code: "BAD_INPUT" } }] }],
     [
       "a userErrors BAD_INPUT naming no field",
-      () =>
-        HttpResponse.json({
-          data: {
-            changeHandle: {
-              __typename: "ChangeHandlePayload",
-              user: null,
-              userErrors: [{ __typename: "UserError", message: "x", code: "BAD_INPUT", field: null }],
-            },
+      {
+        data: {
+          changeHandle: {
+            __typename: "ChangeHandlePayload",
+            user: null,
+            userErrors: [{ __typename: "UserError", message: "x", code: "BAD_INPUT", field: null }],
           },
-        }),
+        },
+      },
     ],
-  ])("change_it_answered_with_%s_reads_retry_with_the_not_through_line", async (_, reply) => {
-    server.use(gqlLink.mutation("ChangeHandle", reply));
+  ])("change_it_answered_with_%s_reads_retry_with_the_not_through_line", async (_, body) => {
+    server.use(gqlLink.mutation("ChangeHandle", () => HttpResponse.json(body)));
     renderPage();
     type("solferreira");
     press();
