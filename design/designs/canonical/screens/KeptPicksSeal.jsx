@@ -93,8 +93,8 @@ export function Screen() {
                      chip's author mark, or the platform's, which wraps to a
                      second line and grows the row. */
                   <>
-                    <span style={{ display: "{{authorMarkShown}}", fontWeight: 400, color: "var(--text-secondary)" }}>{pick.removed}</span>
-                    <span style={{ display: "{{platformMarkShown}}", fontWeight: 400, color: "var(--text-secondary)" }}>Removed under the platform&apos;s rules</span>
+                    <span style={{ display: "{{authorMarkShown}}", whiteSpace: "normal", fontWeight: 400, color: "var(--text-secondary)" }}>{pick.removed}</span>
+                    <span style={{ display: "{{platformMarkShown}}", whiteSpace: "normal", fontWeight: 400, color: "var(--text-secondary)" }}>Removed under the platform&apos;s rules</span>
                   </>
                 ) : (
                   <span
