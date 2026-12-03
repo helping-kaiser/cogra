@@ -187,6 +187,25 @@ class StoresTest {
         assertThat(stores.identity.actorSeed()).isEqualTo(seedB)
     }
 
+    /** The ceremony's roll-back empties only the active account's slot. */
+    @Test
+    fun clearingTheSeedEmptiesOnlyTheActiveAccountsSlot() = runTest {
+        val stores = Stores(store())
+        val seedA = ActorKey.generate().seed()
+        stores.signIn("account-a")
+        stores.identity.saveActorSeed(seedA)
+        stores.signIn("account-b")
+        stores.identity.saveActorSeed(ActorKey.generate().seed())
+        stores.identity.savePendingBackupBlob(byteArrayOf(7, 8))
+
+        stores.identity.clearActorSeed()
+
+        assertThat(stores.identity.actorSeed()).isNull()
+        assertThat(stores.identity.pendingBackupBlob()).isEqualTo(byteArrayOf(7, 8))
+        stores.signIn("account-a")
+        assertThat(stores.identity.actorSeed()).isEqualTo(seedA)
+    }
+
     @Test
     fun withoutAnActiveAccountReadsAreEmptyAndWritesAreDropped() = runTest {
         val stores = Stores(store())

@@ -168,6 +168,10 @@ class IdentityStoreImpl @Inject constructor(
         key(SEED)?.let { store.put(it, seed) }
     }
 
+    override suspend fun clearActorSeed() {
+        key(SEED)?.let { store.remove(it) }
+    }
+
     override suspend fun pendingBackupBlob(): ByteArray? = key(PENDING_BLOB)?.let { store.get(it) }
 
     override suspend fun savePendingBackupBlob(blob: ByteArray) {
