@@ -1643,8 +1643,9 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   commitment itself reading `Retry` (`RemoveConfirm`'s `answer`); a card —
   the line last on the card with `Retry` at its end, the copy fault's form
   (`Invites`' copy fault and its `Revoke`, and a session's `Revoke` in
-  Settings, last on the session's row; jakob 2026-12-03, question 60 (a)):
-  `That didn't go through.` with `Retry`.
+  Settings, last on the session's row; jakob 2026-12-03, question 60 (a),
+  **drawn** on `Settings`' `session` = `failed`): `That didn't go
+  through.` with `Retry`.
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The card's copy fault already reads so, and
@@ -1769,8 +1770,11 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   sign-in or a restore that sets this device not to remember the account
   (the box ticked) with the same
   general line in the form's slot, never `That didn't send. Try again.`,
-  since trying again cannot help within the hour; the Settings switch that
-  asks for one goes back, its row's line drawn in round 82 (question 38).
+  since trying again cannot help within the hour (question 38; **drawn** on
+  `SignIn`'s and `Restore`'s `lock` = `refused`). The Settings switch
+  that asks for one goes back and its row's second line reads the same
+  line in its sentence's place, no `Retry` (`Settings`' `lock` =
+  `refused`; *proposed*, round 82: the place).
   The eleventh report of a day reads the same general line in the
   report's sheet, `Report` keeping its word and no `Retry` (question 37;
   **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
@@ -1928,7 +1932,8 @@ the default license, and the `Always unveil sensitive content` switch,
 jakob 2026-12-03, question 66 (a); not a code): it reverts, and the
 target's row says `That didn't go through.` with `Retry`, in the hold's
 vehicle, the switch's row as its second line while the failure stands.
-**Drawn** on `RowSigning`'s third card.
+**Drawn** on `RowSigning`'s third card, and the switch on `Settings`'
+`unveil` = `failed`.
 
 ## The reset and verify landings
 
@@ -3683,7 +3688,10 @@ applicant locked look, and its tap answers `You can delete your account
 once your registration lands.` — the moment deletion opens, which can
 come before the vouch lets them in, so `You can vouch once you're in.`'s
 construction does not fit here (*new 2026-10-13, drafted — wording
-jakob's at review; his direction 2026-10-13*).
+jakob's at review; his direction 2026-10-13*). The same snackbar answers a
+deletion refused because an approval funded the address meanwhile, the
+request closing onto Settings (jakob 2026-12-03, question 61 (a));
+**drawn** on `Settings`' `delete` = `locked`.
 
 **The request screen says what goes before what stays, and says both.**
 Heading `Delete account`; then `This takes your name off CoGra. What you
