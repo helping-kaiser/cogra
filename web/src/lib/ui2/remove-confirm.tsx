@@ -30,20 +30,26 @@
 // `Removing…` through the node's own re-read, hands the host the mark, and
 // only then closes — so the surface beneath goes from the thing to its mark
 // with no moment of either missing.
+//
+// THE DIALOG CAN BE LEFT WHILE THE REMOVAL IS OUT (RemoveConfirm.md:21-29,
+// round 37). From the press itself `Keep it` reads `Close`, filled and live;
+// it, the scrim, Back and Escape close the dialog and the removal goes on,
+// NEVER cancelled. That is why the removal is not this component's: it runs
+// in the app's one `Removals` store, and the removed thing's own row carries
+// its wait and its answer once the dialog is gone (`useRemovalLine`).
 
-import { useApolloClient } from "@apollo/client/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import { markAfterRemoval, removeContent, type Removal } from "@/lib/api/removal-api";
-import { useAuthGuard } from "@/lib/session/runtime";
-import { outcomeFaultLine } from "@/lib/ui/error-messages";
+import type { Removal } from "@/lib/api/removal-api";
+import { useRemovals } from "@/lib/removal/provider";
+import type { RemoveKind } from "@/lib/removal/removals";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 
 import { DialogSurface } from "./dialog-surface";
 import { useSlowAnswer } from "./waiting-commit";
 
-export type RemoveKind = "post" | "comment";
+export type { RemoveKind };
 
 /** The board's `REMOVE_CONFIRM_COPY`, verbatim (copy-voice, the confirm's words). */
 export const REMOVE_CONFIRM_COPY: Record<RemoveKind, { title: string; body: string }> = {
@@ -77,14 +83,14 @@ export function RemoveDialog({
   testId,
 }: {
   kind: RemoveKind;
-  /** The removal is in flight: Remove refuses a second press, the ways out hold. */
+  /** The removal is in flight: Remove refuses a second press, `Keep it` reads `Close`. */
   busy?: boolean;
   /** The last removal did not go through: the line stands, Remove reads Retry. */
   failed?: boolean;
   /** What that line says: the no-answer line, or FORBIDDEN's not-through line. */
   failedLine?: string;
   onRemove: () => void;
-  /** Keep it, the scrim, Escape — ignored while `busy`. */
+  /** Keep it (Close while `busy`), the scrim, Back, Escape — live in every state. */
   onClose: () => void;
   /** The dialog's node, where its board is registered; parts `title`, `body`, `remove`, `keep`, `line`. */
   node?: DataNode;
@@ -95,10 +101,8 @@ export function RemoveDialog({
   return (
     <DialogSurface
       title={copy.title}
-      // THE WAYS OUT WAIT FOR THE ANSWER while it is in flight — the act was
-      // sent from this dialog, so the scrim, Escape and Back hold, locked and
-      // never dimmed (the walk-back's rule, the same family of confirm).
-      locked={busy}
+      // THE WAYS OUT STAY LIVE while the removal is out (RemoveConfirm.md:23):
+      // they close the dialog and the removal goes on — never locked.
       onDismiss={onClose}
       node={node}
       testId={testId}
@@ -122,16 +126,16 @@ export function RemoveDialog({
           >
             {slow ? "Removing…" : failed ? "Retry" : "Remove"}
           </button>
+          {/* `Close` IN ITS PLACE FROM THE PRESS ITSELF, filled and live, never
+              dimmed (RemoveConfirm.md:21; the board's `removing ? "Close" :
+              "Keep it"`). */}
           <button
             type="button"
-            aria-disabled={busy || undefined}
-            onClick={() => {
-              if (!busy) onClose();
-            }}
+            onClick={onClose}
             className={buttonClassName({ variant: "primary" })}
             {...testAttributes(part(node, "keep"), `${testId}-keep`)}
           >
-            Keep it
+            {busy ? "Close" : "Keep it"}
           </button>
         </>
       }
@@ -154,64 +158,55 @@ export function RemoveConfirm({
   nodeId: string;
   /** Its `genesisRecordId`: what `removeContent` names, the chain with it. */
   record: string;
-  /** Keep it, the scrim, Escape — and the close after a taken removal. */
+  /** Keep it / Close, the scrim, Back, Escape — and the close after a taken removal. */
   onClose: () => void;
   /**
    * The removal was taken: the host swaps its node for one wearing `removal`,
-   * so the card stands as its mark in place. Called before the dialog closes.
+   * so the card stands as its mark in place. Called before the dialog closes —
+   * and called still when the dialog was closed while the removal was out
+   * (RemoveConfirm.md:25), so the host must stay able to take it.
    */
   onRemoved: (removal: Removal) => void;
   node?: DataNode;
   testId: string;
 }) {
-  const client = useApolloClient();
-  const guard = useAuthGuard();
-  const [busy, setBusy] = useState(false);
-  // The removal's fault line: an answered fault's own, else the no-answer line.
-  const [fault, setFault] = useState<string | null>(null);
-  // REFUSES A SECOND PRESS (RemoveConfirm.md:7): held in a ref as well as in
-  // state, so two presses inside one frame — before `busy` has rendered —
-  // still send one removal.
-  const inFlight = useRef(false);
-  // A host may take the dialog down mid-flight (its surface left); the answer
-  // that arrives after must not set state on what is gone.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const removals = useRemovals();
+  const entry = removals.entry(nodeId);
+  // While this dialog stands it is the removal's surface: a removal it holds
+  // is never `closed` (`reopen` below takes back one left earlier).
+  const busy = entry?.phase === "inFlight";
+  const failed = entry?.phase === "failed";
 
-  const remove = async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setFault(null);
-    const outcome = await guard.run(() => removeContent(client, record));
-    if (outcome.kind !== "success") {
-      inFlight.current = false;
-      if (!mounted.current) return;
-      setBusy(false);
-      setFault(outcomeFaultLine(outcome) ?? REMOVE_NOT_SENT);
-      return;
-    }
-    const removal = await markAfterRemoval(client, kind, nodeId, outcome.value);
-    onRemoved(removal);
-    inFlight.current = false;
-    if (!mounted.current) return;
-    setBusy(false);
-    onClose();
-  };
+  // RAISED AGAIN over a node whose removal is out, the dialog is its surface
+  // again; a failure left on the row is forgotten for a fresh asking. LEFT
+  // any way at all — Close, the scrim, Back, Escape, or the host taking it
+  // down — the removal goes on and the row carries it (RemoveConfirm.md:23).
+  useEffect(() => {
+    removals.reopen(nodeId);
+    return () => removals.close(nodeId);
+  }, [removals, nodeId]);
+
+  // TAKEN: the store hands the host the mark first, then lets go of the
+  // entry — and the dialog closes on that (RemoveConfirm.md:11).
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && entry === null) onClose();
+    wasBusy.current = busy;
+  });
 
   return (
     <RemoveDialog
       kind={kind}
       busy={busy}
-      failed={fault !== null}
-      failedLine={fault ?? REMOVE_NOT_SENT}
-      onRemove={() => void remove()}
-      onClose={onClose}
+      failed={failed}
+      failedLine={entry?.fault ?? REMOVE_NOT_SENT}
+      // REFUSES A SECOND PRESS (RemoveConfirm.md:7): the store sends nothing
+      // for a node whose removal is still out, however fast the presses come.
+      onRemove={() => removals.start({ kind, node: nodeId, record }, onRemoved)}
+      onClose={() => {
+        removals.close(nodeId);
+        onClose();
+      }}
       node={node}
       testId={testId}
     />
