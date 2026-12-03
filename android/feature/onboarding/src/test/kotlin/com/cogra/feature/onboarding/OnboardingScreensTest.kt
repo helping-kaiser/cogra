@@ -151,6 +151,14 @@ class OnboardingScreensTest {
         compose.onNodeWithTag("recovery_code").assertExists()
     }
 
+    /** RecoveryCode.md:41 — the server refused: its own line above the button. */
+    @Test
+    fun aRefusedPressShowsTheNotThroughLine() {
+        showCeremony(KeyCeremonyUiState(recoveryCode = CEREMONY_CODE, notThrough = true))
+        compose.onNodeWithTag("recovery_code_not_through").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("recovery_code_not_sent").assertDoesNotExist()
+    }
+
     /** RecoveryCode.md:31 — while the press runs a second press is refused, and the button never dims. */
     @Test
     fun aRunningPressRefusesASecondWithoutDimming() {

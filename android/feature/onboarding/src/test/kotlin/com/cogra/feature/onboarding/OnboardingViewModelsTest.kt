@@ -501,7 +501,7 @@ class OnboardingViewModelsTest {
     )
 
     /**
-     * Roads 4 and 5 (facts-63 A3, A4): RecoveryCode.md:41 — with the code on
+     * Roads 4 and 5 (facts-63 A3, A4): RecoveryCode.md:47 — with the code on
      * screen nothing exists yet, so a kill here (a fresh ViewModel) leaves
      * the account exactly as it stood; KeyCeremony.md "no key exists until
      * the typed-back code confirms".
@@ -541,6 +541,8 @@ class OnboardingViewModelsTest {
         assertThat(identity.pendingBlob).isNull()
         assertThat(identity.keyBacked).isTrue()
         assertThat(vm.state.value.done).isTrue()
+        // The route says `Key made and backed up.` where the ceremony began.
+        assertThat(vm.state.value.backedUp).isTrue()
         // Finishing kicked the app-scoped flow into an immediate poll.
         assertThat(onboarding.statusPolls).isAtLeast(1)
     }
@@ -606,8 +608,29 @@ class OnboardingViewModelsTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.done).isTrue()
         assertThat(vm.state.value.notSent).isFalse()
+        // No `Key made and backed up.`: nothing was made.
+        assertThat(vm.state.value.backedUp).isFalse()
         assertThat(account.uploaded).isNull()
         assertThat(identity.pendingBlob).isNull()
+    }
+
+    /** RecoveryCode.md:41 — the server refused the press: its own line, the code stays, nothing claimed. */
+    @Test
+    fun aRefusedAttachAtThePressIsNotThrough() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Refused(
+            listOf(UserError(code = ErrorCode.INTERNAL, message = "internal", field = null)),
+        )
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onAcceptBackup()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.recoveryCode).isNotNull()
+        assertThat(vm.state.value.notThrough).isTrue()
+        assertThat(vm.state.value.notSent).isFalse()
+        assertThat(vm.state.value.done).isFalse()
+        assertThat(identity.keyBacked).isFalse()
     }
 
     /** RecoveryCode.md:31 — a second press while the first runs is refused. */
@@ -665,5 +688,6 @@ class OnboardingViewModelsTest {
         assertThat(onboarding.attachedKeys).hasSize(1)
         assertThat(identity.pendingBlob).isNull()
         assertThat(vm.state.value.recoveryCode).isNull()
+        assertThat(vm.state.value.backedUp).isFalse()
     }
 }

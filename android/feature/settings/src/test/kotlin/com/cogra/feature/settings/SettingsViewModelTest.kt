@@ -5,8 +5,10 @@ import com.cogra.crypto.RecoveryCode
 import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
@@ -696,6 +698,7 @@ class SettingsViewModelTest {
         var uploaded: ByteArray? = null
         var uploads = 0
         var failUpload = false
+        var refuseUpload = false
 
         override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
 
@@ -706,13 +709,14 @@ class SettingsViewModelTest {
         ): Outcome<Unit> {
             uploads += 1
             if (failUpload) return Outcome.Failed(IOException("upload lost"))
+            if (refuseUpload) return Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "bad proof", null)))
             uploaded = blob
             return Outcome.Success(Unit)
         }
     }
 
     /**
-     * Road 5 (facts-63 A9): SettingsBackup.md:33, RecoveryCode.md:43 — the
+     * Road 5 (facts-63 A9): SettingsBackup.md:35, RecoveryCode.md:49 — the
      * new code shows with nothing sent, so leaving it (a kill: a fresh
      * ViewModel) keeps the old backup and the old code exactly as they were.
      */
@@ -777,6 +781,29 @@ class SettingsViewModelTest {
         idle()
         assertThat(vm.state.value.backedUp).isTrue()
         assertThat(vm.state.value.notSent).isFalse()
+    }
+
+    /** RecoveryCode.md:41, :45 — a refusal keeps the code with its own line; the press again signs anew and lands. */
+    @Test
+    fun aRefusedPressIsNotThroughAndRetries() = runTest(dispatcher) {
+        signedIn()
+        val account = BackupAccount().apply { refuseUpload = true }
+        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        idle()
+        vm.onCreateBackup()
+        idle()
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(vm.state.value.newBackupCode).isNotNull()
+        assertThat(vm.state.value.notThrough).isTrue()
+        assertThat(vm.state.value.notSent).isFalse()
+        assertThat(identity.keyBacked).isFalse()
+
+        account.refuseUpload = false
+        vm.onBackupCodeSaved()
+        idle()
+        assertThat(vm.state.value.backedUp).isTrue()
+        assertThat(vm.state.value.notThrough).isFalse()
     }
 
     /** RecoveryCode.md:31 — a second press while the first runs is refused: one upload. */

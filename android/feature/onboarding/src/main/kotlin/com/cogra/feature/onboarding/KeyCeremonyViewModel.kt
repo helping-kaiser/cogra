@@ -36,10 +36,14 @@ data class KeyCeremonyUiState(
     val confirming: Boolean = false,
     /** The press did not get the backup onto the server; the code stays (RecoveryCode.md:39). */
     val notSent: Boolean = false,
+    /** The server refused the press's attach or upload; the code stays (RecoveryCode.md:41). */
+    val notThrough: Boolean = false,
     /** The decline path asks for an explicit confirmation of the price. */
     val confirmingDecline: Boolean = false,
     val attachError: AttachError? = null,
     val done: Boolean = false,
+    /** The ceremony ended with its backup on the server: `Key made and backed up.` (RecoveryCode.md:33). */
+    val backedUp: Boolean = false,
 )
 
 /**
@@ -47,7 +51,7 @@ data class KeyCeremonyUiState(
  * the key and its code are made in memory and shown; the typed-back
  * code's `I've written it down` keeps the key, attaches its public halves
  * and uploads the sealed backup, all at that moment (RecoveryCode.md:33).
- * A process death before the press leaves nothing (:41) — the code and the
+ * A process death before the press leaves nothing (:47) — the code and the
  * key live only in this ViewModel, never in saved state. The key stays
  * replaceable until approval, so a later ceremony may simply mint again.
  */
@@ -77,18 +81,21 @@ class KeyCeremonyViewModel @Inject constructor(
     fun onCodeSaved() {
         val backup = unconfirmed ?: return
         if (_state.value.confirming) return
-        _state.update { it.copy(confirming = true, notSent = false) }
+        _state.update { it.copy(confirming = true, notSent = false, notThrough = false) }
         viewModelScope.launch {
-            when (ceremony.confirmBackup(backup)) {
+            when (val ended = ceremony.confirmBackup(backup)) {
                 // The approval came first (RecoveryCode.md:37): the ceremony
-                // ends with no fault line, and the feed's poll shows the
-                // member's key-elsewhere card.
+                // ends with no fault line and no snackbar, and the feed's poll
+                // shows the member's key-elsewhere card.
                 CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE -> {
                     unconfirmed = null
-                    _state.update { it.copy(confirming = false) }
+                    _state.update {
+                        it.copy(confirming = false, backedUp = ended == CeremonyBackup.BACKED_UP)
+                    }
                     finish()
                 }
                 CeremonyBackup.NOT_SENT -> _state.update { it.copy(confirming = false, notSent = true) }
+                CeremonyBackup.NOT_THROUGH -> _state.update { it.copy(confirming = false, notThrough = true) }
             }
         }
     }

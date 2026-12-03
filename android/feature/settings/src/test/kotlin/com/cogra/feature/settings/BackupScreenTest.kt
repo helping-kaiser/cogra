@@ -58,7 +58,7 @@ class BackupScreenTest {
         compose.onNodeWithTag("settings_backup_header_back").assertDoesNotExist()
     }
 
-    /** SettingsBackup.md:35 — before a code is made, the back arrow returns to Settings. */
+    /** SettingsBackup.md:37 — before a code is made, the back arrow returns to Settings. */
     @Test
     fun theOfferKeepsItsBackArrow() {
         var left = false
@@ -76,6 +76,14 @@ class BackupScreenTest {
         compose.onNodeWithTag("recovery_code_typed_back").performTextInput(NEW_CODE)
         compose.onNodeWithTag("recovery_code_saved").performClick()
         assertThat(presses).isEqualTo(1)
+    }
+
+    /** RecoveryCode.md:41 — the server refused: its own line above the button. */
+    @Test
+    fun aRefusedPressShowsTheNotThroughLine() {
+        render(BackupUiState(actorPresent = true, newBackupCode = NEW_CODE, notThrough = true))
+        compose.onNodeWithTag("recovery_code_not_through").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("recovery_code_not_sent").assertDoesNotExist()
     }
 
     /** RecoveryCode.md:31 — while the press runs a second is refused, undimmed. */

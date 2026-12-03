@@ -60,11 +60,14 @@ import kotlinx.coroutines.launch
  *
  * While [confirming], `I've written it down` refuses a second press
  * without dimming (RecoveryCode.md:31); [notSent] stands the line `That
- * didn't send. Try again.` above it, and the button stays, the retry (:39).
+ * didn't send. Try again.` above it, and the button stays, the retry (:39);
+ * [notThrough] does the same with `That didn't go through. Try again.` for
+ * a server that answered with a refusal (:41).
  *
  * Test tags: `recovery_code`, `recovery_code_copy`,
  * `recovery_code_copied`, `recovery_code_typed_back`,
- * `recovery_code_not_sent`, `recovery_code_saved`.
+ * `recovery_code_not_sent`, `recovery_code_not_through`,
+ * `recovery_code_saved`.
  */
 @Composable
 fun RecoveryCodeConfirm(
@@ -76,6 +79,7 @@ fun RecoveryCodeConfirm(
     modifier: Modifier = Modifier,
     confirming: Boolean = false,
     notSent: Boolean = false,
+    notThrough: Boolean = false,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -138,6 +142,7 @@ fun RecoveryCodeConfirm(
             diverged = diverged(typedBack),
         )
         if (notSent) ErrorLine(R.string.recovery_code_not_sent, testTag = "recovery_code_not_sent")
+        if (notThrough) ErrorLine(R.string.recovery_code_not_through, testTag = "recovery_code_not_through")
         Button(
             onClick = { if (!confirming) onConfirmed() },
             enabled = matches(typedBack),

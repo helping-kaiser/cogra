@@ -43,13 +43,19 @@ import com.cogra.domain.identity.recoveryCodeTypedBack
 
 @Composable
 fun KeyCeremonyRoute(
-    onDone: () -> Unit,
+    /**
+     * The ceremony ended; the reader returns where it began. [notice] is
+     * `Key made and backed up.` when the backup landed (RecoveryCode.md:33),
+     * null when it ended without one.
+     */
+    onDone: (notice: String?) -> Unit,
     onBack: () -> Unit,
     viewModel: KeyCeremonyViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val backedUpNotice = stringResource(R.string.backup_made_and_backed_up)
     LaunchedEffect(state.done) {
-        if (state.done) onDone()
+        if (state.done) onDone(backedUpNotice.takeIf { state.backedUp })
     }
     KeyCeremonyScreen(
         state = state,
@@ -143,6 +149,7 @@ fun KeyCeremonyScreen(
                             modifier = Modifier.padding(16.dp),
                             confirming = state.confirming,
                             notSent = state.notSent,
+                            notThrough = state.notThrough,
                         )
                     }
                 }

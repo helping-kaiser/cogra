@@ -1460,7 +1460,7 @@ class CograNavGraphTest {
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyCeremony>()).isTrue()
 
         // Accept the backup: the code shows once, and nothing exists yet
-        // (RecoveryCode.md:41; KeyCeremony.md "no key exists until the
+        // (RecoveryCode.md:47; KeyCeremony.md "no key exists until the
         // typed-back code confirms").
         compose.onNodeWithTag("backup_accept").performClick()
         waitForTag("recovery_code")
@@ -1483,6 +1483,8 @@ class CograNavGraphTest {
         assertThat(identity.seed).isNotNull()
         assertThat(onboarding.attachedKeys).hasSize(1)
         assertThat(account.uploadedBackup).isNotNull()
+        // Where the ceremony began, on the shell's own snackbar.
+        waitForText("Key made and backed up.")
     }
 
     // Cold-start deep links ride the same NavController.handleDeepLink

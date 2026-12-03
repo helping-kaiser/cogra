@@ -45,7 +45,7 @@ private val backupUploads = Mutex()
  * A recovery code made on this device and not yet typed back: the key it
  * seals, the sealed blob, and the code's display form. It lives in memory
  * only — nothing of it is stored or sent before `I've written it down`
- * (RecoveryCode.md:7, :41, :43), so an app killed while the code shows
+ * (RecoveryCode.md:7, :47, :49), so an app killed while the code shows
  * leaves the account exactly as it stood.
  */
 class UnconfirmedBackup internal constructor(
@@ -77,8 +77,11 @@ enum class CeremonyBackup {
     /** Kept, attached and uploaded: the backup is on the server. */
     BACKED_UP,
 
-    /** Something did not go through; the code stays and the same press continues. */
+    /** No answer reached the device; the code stays and the same press continues (RecoveryCode.md:39). */
     NOT_SENT,
+
+    /** The server answered with a refusal; the code stays and the same press continues (RecoveryCode.md:41). */
+    NOT_THROUGH,
 
     /** The application was approved meanwhile: the ceremony ends, nothing attached or uploaded. */
     APPROVED_MEANWHILE,
@@ -158,15 +161,22 @@ class KeyCeremony @Inject constructor(
             identity.setKeyBacked(false)
             identity.saveActorSeed(backup.seed)
         }
-        if (attachActorKey() !is Outcome.Success) {
-            if (!approvedMeanwhile()) return CeremonyBackup.NOT_SENT
+        val attached = attachActorKey()
+        if (attached !is Outcome.Success) {
+            if (!approvedMeanwhile()) return attached.asCeremonyBackup()
             // The new key was never attached and goes; the slot holds the
             // key that stood before the ceremony, if there was one.
             backup.before?.let { identity.saveActorSeed(it) }
             return CeremonyBackup.APPROVED_MEANWHILE
         }
         identity.savePendingBackupBlob(backup.blob)
-        return if (uploadPendingBackup()) CeremonyBackup.BACKED_UP else CeremonyBackup.NOT_SENT
+        return flushPending().asCeremonyBackup()
+    }
+
+    private fun Outcome<Unit>.asCeremonyBackup(): CeremonyBackup = when (this) {
+        is Outcome.Success -> CeremonyBackup.BACKED_UP
+        is Outcome.Refused -> CeremonyBackup.NOT_THROUGH
+        is Outcome.Failed -> CeremonyBackup.NOT_SENT
     }
 
     /**
@@ -186,16 +196,23 @@ class KeyCeremony @Inject constructor(
      * code's blob is ever parked ([confirmBackup]). Failure keeps the blob;
      * true when nothing is pending.
      */
-    suspend fun uploadPendingBackup(): Boolean = backupUploads.withLock {
-        val blob = identity.pendingBackupBlob() ?: return@withLock true
-        val seed = identity.actorSeed() ?: return@withLock false
-        when (account.uploadSigned(seed, blob)) {
-            is Outcome.Success -> {
+    suspend fun uploadPendingBackup(): Boolean = flushPending() is Outcome.Success
+
+    /**
+     * The parked blob's upload, its outcome kept; Success when nothing is
+     * pending. Each call takes a fresh challenge and signs over it, which is
+     * the retry RecoveryCode.md:43 and :45 ask after CHALLENGE_EXPIRED and
+     * SIGNATURE_INVALID.
+     */
+    private suspend fun flushPending(): Outcome<Unit> = backupUploads.withLock {
+        val blob = identity.pendingBackupBlob() ?: return@withLock Outcome.Success(Unit)
+        val seed = identity.actorSeed()
+            ?: return@withLock Outcome.Failed(IllegalStateException("no actor key on this device"))
+        account.uploadSigned(seed, blob).also {
+            if (it is Outcome.Success) {
                 identity.clearPendingBackupBlob()
                 identity.setKeyBacked(true)
-                true
             }
-            else -> false
         }
     }
 }
@@ -212,7 +229,7 @@ class BackupManager @Inject constructor(
     /**
      * A new code for this device's key, sealed in memory and sent nowhere:
      * the old code keeps working until the new one is confirmed
-     * (RecoveryCode.md:43, SettingsBackup.md:33).
+     * (RecoveryCode.md:49, SettingsBackup.md:35).
      */
     suspend fun makeCode(): Outcome<UnconfirmedBackup> {
         val seed = identity.actorSeed()
@@ -223,7 +240,7 @@ class BackupManager @Inject constructor(
 
     /**
      * `I've written it down`, the new code typed back (RecoveryCode.md:35,
-     * SettingsBackup.md:31): the new backup uploads, and only its landing
+     * SettingsBackup.md:33): the new backup uploads, and only its landing
      * marks the key backed. A ceremony blob still parked goes with the
      * landing — the poll would otherwise lay the older code over this one.
      */

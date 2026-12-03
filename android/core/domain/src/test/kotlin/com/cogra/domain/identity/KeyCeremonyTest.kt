@@ -11,7 +11,9 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.ApplicationView
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.repo.SessionRepository
 import com.cogra.domain.report.ReportWords
 import com.cogra.domain.store.DeviceData
@@ -43,11 +45,15 @@ private class StubAccount : ThrowingAccountRepository() {
     var served: ByteArray? = null
     var failUpload = false
     var failChallenge = false
+    var refuseUpload: ErrorCode? = null
+    var challenges = 0
 
     override suspend fun keyBackup(): Outcome<ByteArray?> = Outcome.Success(served)
 
-    override suspend fun keyBackupChallenge(): Outcome<ByteArray> =
-        if (failChallenge) Outcome.Failed(IOException("challenge lost")) else Outcome.Success(challenge)
+    override suspend fun keyBackupChallenge(): Outcome<ByteArray> {
+        challenges += 1
+        return if (failChallenge) Outcome.Failed(IOException("challenge lost")) else Outcome.Success(challenge)
+    }
 
     override suspend fun uploadKeyBackup(
         blob: ByteArray,
@@ -55,6 +61,7 @@ private class StubAccount : ThrowingAccountRepository() {
         signature: ByteArray,
     ): Outcome<Unit> {
         if (failUpload) return Outcome.Failed(IOException("upload lost"))
+        refuseUpload?.let { return Outcome.Refused(listOf(UserError(it, "refused", null))) }
         uploaded = blob
         uploadedChallenge = challenge
         uploadedSignature = signature
@@ -103,7 +110,7 @@ class KeyCeremonyTest {
         assertThat(onboarding.attached).containsExactly(public.publicKeyBase64 to public.realizationAddress)
     }
 
-    /** RecoveryCode.md:7, :41; KeyCeremony.md "no key exists until the typed-back code confirms". */
+    /** RecoveryCode.md:7, :47; KeyCeremony.md "no key exists until the typed-back code confirms". */
     @Test
     fun theOfferMakesNothingBeforeTheCodeIsTypedBack() = runTest {
         val backup = ceremony.mintWithCode()
@@ -175,6 +182,25 @@ class KeyCeremonyTest {
         assertThat(identity.seed).isEqualTo(earlier)
         assertThat(identity.pendingBlob).isNull()
         assertThat(account.uploaded).isNull()
+    }
+
+    /**
+     * RecoveryCode.md:41, :43 — a refused upload (CHALLENGE_EXPIRED) reads
+     * as its own answer, claims nothing, and the press again asks a fresh
+     * challenge and signs over it.
+     */
+    @Test
+    fun aRefusedUploadIsNotThroughAndThePressAgainTakesAFreshChallenge() = runTest {
+        account.refuseUpload = ErrorCode.CHALLENGE_EXPIRED
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_THROUGH)
+        assertThat(identity.keyBacked).isFalse()
+        assertThat(account.challenges).isEqualTo(1)
+
+        account.refuseUpload = null
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(account.challenges).isEqualTo(2)
+        assertThat(identity.keyBacked).isTrue()
     }
 
     /** RecoveryCode.md:39 — a lost upload: the typed-back blob stays parked, nothing claims a backup. */
@@ -250,7 +276,7 @@ class KeyCeremonyTest {
         assertThat(identity.pendingBlob).isNull()
     }
 
-    /** SettingsBackup.md:33, RecoveryCode.md:43 — a code made from Settings is sent nowhere before the press. */
+    /** SettingsBackup.md:35, RecoveryCode.md:49 — a code made from Settings is sent nowhere before the press. */
     @Test
     fun aSettingsCodeSendsNothingBeforeThePress() = runTest {
         identity.seed = ActorKey.generate().seed()

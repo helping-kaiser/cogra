@@ -61,6 +61,8 @@ data class BackupUiState(
     val confirming: Boolean = false,
     /** The press did not get the new backup onto the server; the code stays (RecoveryCode.md:39). */
     val notSent: Boolean = false,
+    /** The server refused the press's upload; the code stays (RecoveryCode.md:41). */
+    val notThrough: Boolean = false,
     /** The new backup landed: Settings opens with its snackbar (RecoveryCode.md:35). */
     val backedUp: Boolean = false,
     /** One-shot snackbar fault; consumed after display. */
@@ -73,7 +75,7 @@ data class BackupUiState(
  * nothing sent; only its typed-back `I've written it down` uploads it, so
  * a screen left any other way — the app killed, the task swiped away —
  * leaves the old backup and the old code exactly as they were
- * (SettingsBackup.md:33). The code lives only in this ViewModel, never in
+ * (SettingsBackup.md:35). The code lives only in this ViewModel, never in
  * saved state.
  */
 @HiltViewModel
@@ -114,13 +116,15 @@ class BackupViewModel @Inject constructor(
     fun onBackupCodeSaved() {
         val code = unconfirmed ?: return
         if (_state.value.confirming) return
-        _state.update { it.copy(confirming = true, notSent = false) }
+        _state.update { it.copy(confirming = true, notSent = false, notThrough = false) }
         viewModelScope.launch {
-            if (backup.upload(code) is Outcome.Success) {
-                unconfirmed = null
-                _state.update { it.copy(confirming = false, backedUp = true) }
-            } else {
-                _state.update { it.copy(confirming = false, notSent = true) }
+            when (backup.upload(code)) {
+                is Outcome.Success -> {
+                    unconfirmed = null
+                    _state.update { it.copy(confirming = false, backedUp = true) }
+                }
+                is Outcome.Refused -> _state.update { it.copy(confirming = false, notThrough = true) }
+                is Outcome.Failed -> _state.update { it.copy(confirming = false, notSent = true) }
             }
         }
     }
@@ -217,6 +221,7 @@ fun BackupScreen(
                     modifier = Modifier.fillMaxWidth(),
                     confirming = state.confirming,
                     notSent = state.notSent,
+                    notThrough = state.notThrough,
                 )
             }
         }
