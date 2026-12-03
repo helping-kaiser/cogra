@@ -13809,6 +13809,20 @@ whose words are his.
   never erases a key). Question 11 is options only (backlog 367).
 - **Registry:** 7 paths added, none gone.
 
+**Part b**, the five drawings his answers ruled. A 4:5 clip on the stream
+on the comment picture (`Reel`'s `shape` = `four-five`, 21); the `Terms`
+and `Privacy` reading pages with placeholder paragraphs, the Join doors and
+the Settings rows wired to them (31); both profiles reached from the
+stream's rail, your own wearing another person's header (`Profile`'s and
+`ProfileOther`'s `from` = `stream`, 49); the platform's mark wrapping in
+the staged citation row and the kept picks' rows (`EditCompose`'s and
+`CommentEdit`'s `target` = `moderated`, the kept picks' `target`, 74).
+**PROPOSAL** for his look: a hold that got no word back (`RowSigning`'s
+`failure` and `Reel`'s `state`, each `no-word-back`, 36); on the card the
+line wraps under the face, on the rail its one-line plate runs past the
+screen's edge. The placeholder text is a drawing aid, replaced before
+release. Copy-voice's `TagPage` chip is named `leftOut`.
+
 
 ## 14. The canvases
 
