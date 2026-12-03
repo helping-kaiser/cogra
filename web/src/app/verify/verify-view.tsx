@@ -28,31 +28,31 @@ import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationFlow } from "@/lib/signing/provider";
-import { Button, buttonClassName } from "@/lib/ui/button";
+import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
-import { TransportError } from "@/lib/ui/transport-error";
 import { FormTextField } from "@/lib/ui2/form-fields";
+import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
 import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
-/** VerifyExpired's registration (`nodes.json`, prefix `verify`). */
+/** The verification family's registration — Verified and VerifyExpired (`nodes.json`, prefix `verify`). */
 const NODE: DataNode = { path: "verify" };
 
 type VerifyState =
-  | "missingToken"
-  | "verifying"
-  | "verified"
-  | "invalid"
-  | "rateLimited"
-  | "transportFailed";
+  | { kind: "missingToken" }
+  | { kind: "verifying" }
+  | { kind: "verified" }
+  | { kind: "invalid" }
+  /** The check did not answer with the link: refused by its budget, or no answer. */
+  | { kind: "fault"; answer: LinkFault };
 
 export function VerifyView() {
   const client = useApolloClient();
   const flow = useRegistrationFlow();
   const token = useSearchParams().get("token");
 
-  const [state, setState] = useState<VerifyState>(token === null ? "missingToken" : "verifying");
+  const [state, setState] = useState<VerifyState>({ kind: token === null ? "missingToken" : "verifying" });
   const [attempt, setAttempt] = useState(0);
   // A verification token is consumed by its first use; the ref keeps
   // React's double-invoked dev effects from burning it twice.
@@ -75,46 +75,38 @@ export function VerifyView() {
     const attemptKey = `${token}:${attempt}`;
     if (fired.current === attemptKey) return;
     fired.current = attemptKey;
-    setState("verifying");
+    setState({ kind: "verifying" });
     void verifyEmail(client, token).then((outcome) => {
       if (!live.current || fired.current !== attemptKey) return;
       if (outcome.kind === "success") {
-        setState("verified");
+        setState({ kind: "verified" });
         flow.ensureAdvancing();
-      } else if (outcome.kind === "refused") {
-        // A backoff is neither an invalid link nor a connectivity
-        // failure — the token may still be good on a later retry.
-        setState(hasCode(outcome, "RATE_LIMITED") ? "rateLimited" : "invalid");
+      } else if (outcome.kind === "refused" && !hasCode(outcome, "RATE_LIMITED")) {
+        setState({ kind: "invalid" });
       } else {
-        setState("transportFailed");
+        // Verified.md:25-27: the budget's refusal, and every check that
+        // brought no usable answer (none reached the device, or the server
+        // answered with a fault), lead the screen over Retry — the token may
+        // still be good, and the email is not verified.
+        setState({ kind: "fault", answer: linkFaultOf(outcome) });
       }
     });
   }, [client, token, attempt, flow]);
 
-  if (state === "verified") return <Verified />;
-  if (state === "invalid" || state === "missingToken") return <VerifyExpired />;
+  if (state.kind === "verified") return <Verified />;
+  if (state.kind === "invalid" || state.kind === "missingToken") return <VerifyExpired />;
 
-  // The check in flight, a backoff and no answer are not drawn: they stand
-  // in the landing's own column with the shared lines.
+  // The check in flight is not drawn: it stands in the landing's own column.
   return (
     <TaskPage>
-      {state === "verifying" && (
+      {state.kind === "verifying" && (
         <p role="status" data-testid="verify_progress" className="m-0 text-body-medium text-on-surface-variant">
           Verifying…
         </p>
       )}
-      {state === "rateLimited" && (
-        <p role="alert" data-testid="verify_rate_limited" className="m-0 text-body-medium text-error">
-          Too many tries. Wait a little, then try again.
-        </p>
-      )}
-      {state === "transportFailed" && <TransportError testId="verify_transport_error" />}
-      {(state === "rateLimited" || state === "transportFailed") && (
-        <div className="mt-6">
-          <Button testId="verify_retry" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
-          </Button>
-        </div>
+      {state.kind === "fault" && (
+        // Verified.md:29 (and its twin :31): the same link is checked again.
+        <LinkCheckFault node={NODE} answer={state.answer} onRetry={() => setAttempt((n) => n + 1)} />
       )}
     </TaskPage>
   );
@@ -126,19 +118,22 @@ function Verified() {
   const phase = useAuthPhase();
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 text-center">
-      <span className="inline-flex text-primary" aria-hidden="true">
+      <span className="inline-flex text-primary" aria-hidden="true" {...testAttributes(part(NODE, "mark"))}>
         <Icon name="mark" size={56} />
       </span>
-      <h1 data-testid="verify_success" className="m-0 mt-6 text-headline-small">
+      <h1 className="m-0 mt-6 text-headline-small" {...testAttributes(part(NODE, "title"))}>
         Email verified
       </h1>
-      <p className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant">
+      <p
+        className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant"
+        {...testAttributes(part(NODE, "body"))}
+      >
         You can go back to the app — it already knows.
       </p>
       <div className="mt-6">
         <button
           type="button"
-          data-testid="verify_continue"
+          {...testAttributes(part(NODE, "onward"))}
           onClick={() => router.replace(phase === "signedIn" ? "/" : "/login")}
           className={buttonClassName({ variant: "text" })}
         >
