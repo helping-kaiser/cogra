@@ -705,6 +705,15 @@ contribution:
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
   viewer from then on: a request carrying it is unauthenticated.
+- An executed deletion takes the account off every vouch surface: its
+  waiting applications leave the approval queues and its unlanded
+  rows leave its inviter's link listing (both filtered on read,
+  nothing written; a landed row stays), its ask link reads as unknown,
+  and approving it is refused `BAD_INPUT` `no longer approvable`
+  before anything is charged, funded or staged — re-checked under the
+  account lock the execution takes, so an approval and an execution
+  serialize. A deletion still in its grace can be cancelled and
+  changes none of this.
 
 ---
 
