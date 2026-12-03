@@ -2640,10 +2640,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: "Don&#x27;t remember this account on this device", tag: "label", all: true },
     { n: 4, find: ">Restore the key</button>", tag: "button", all: true },
   ],
+  // Round 83 part c: the `state` chip's copies of the card carry the same
+  // three controls, so each marker tags every copy.
   RecoveryCode: [
-    { n: 1, find: ">Copy</button>", tag: "button" },
-    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div" },
-    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button" },
+    { n: 1, find: ">Copy</button>", tag: "button", all: true },
+    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div", all: true },
+    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button", all: true },
   ],
 });
 
