@@ -13869,6 +13869,17 @@ clause, the forget box's line (backlog 375, 376), and `RejectConfirm`'s
 closed road against its locked dialog (a CONTRADICTION, 377). No board's
 render changed. *Registry:* unchanged.
 
+**Part e**, the Delete account lock as the merged rule has it (auth.md,
+An applicant's deletion is immediate and in-app, PR #804): the lock is
+the window between the Registration's send and its landing, and a funded
+applicant whose Registration was never sent deletes at once. *Aligned:*
+`DeleteAccount.md:43` (the refusal), `Settings.md` (two rules for
+`LOCKED` and `IMMEDIATE`), copy-voice's settings-row paragraph, and the
+comments of `Settings`, `DeleteAccount` and the shared settings body.
+*Listed* for jakob, no word changed: `DeleteAccount.md:35` against the
+funding row that stays (a CONTRADICTION, backlog 378). No board's render
+changed. *Registry:* unchanged.
+
 
 ## 14. The canvases
 
