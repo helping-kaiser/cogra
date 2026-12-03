@@ -1151,8 +1151,8 @@ describe("signing out", () => {
     [false, "resolving, then backed", "purge"],
     [false, "resolving, then no key", "purge"],
     [false, "unavailable", "ask"],
-    // Custody that cannot answer is treated as an unbacked key: the dialog asks.
-    [false, "unavailable, backup known", "ask"],
+    // A backup positively known clears whatever custody answered (Settings.md:183).
+    [false, "unavailable, backup known", "purge"],
     [false, "backed", "purge"],
     [false, "unbacked", "ask"],
     [false, "no key", "purge"],

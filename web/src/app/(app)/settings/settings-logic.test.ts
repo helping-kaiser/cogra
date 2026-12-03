@@ -17,8 +17,10 @@ describe("signOutPath (Settings.md:123-127)", () => {
     }
   });
 
-  it("the switch on clears without asking when a backup is known", () => {
-    expect(signOutPath({ forget: true, key: "present", backed: true })).toBe("purge");
+  it("the switch on clears without asking when a backup is known — whatever the key check answered", () => {
+    for (const key of ["resolving", "present", "absent", "unavailable"] as const) {
+      expect(signOutPath({ forget: true, key, backed: true })).toBe("purge");
+    }
   });
 
   it("the switch on clears without asking when the key is not here at all", () => {
@@ -30,11 +32,9 @@ describe("signOutPath (Settings.md:123-127)", () => {
     expect(signOutPath({ forget: true, key: "present", backed: false })).toBe("ask");
   });
 
-  it("a key check not known to have answered 'no key' never clears without asking", () => {
+  it("without a known backup, a key check not known to have answered 'no key' never clears without asking", () => {
     for (const key of ["resolving", "unavailable"] as const) {
-      for (const backed of [false, true]) {
-        expect(signOutPath({ forget: true, key, backed })).toBe("ask");
-      }
+      expect(signOutPath({ forget: true, key, backed: false })).toBe("ask");
     }
   });
 });

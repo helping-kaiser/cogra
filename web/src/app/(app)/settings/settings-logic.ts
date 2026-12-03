@@ -41,9 +41,10 @@ export type SignOutPath = "plain" | "purge" | "ask";
  * does not hold the only copy of an unbacked key, and asking first when it
  * does. A backup this browser cannot confirm counts as none: asking costs one
  * dialog, and not asking can erase the only copy (sign-out-custody §8). The
- * same holds for the key itself: only a check that answered "no key here"
- * clears without asking — one still resolving, or one custody could not
- * answer, asks.
+ * same holds for the key itself: without a known backup, only a check that
+ * answered "no key here" clears without asking — one still resolving, or one
+ * custody could not answer, asks. A backup positively known clears whatever
+ * the check says: this browser cannot hold the only copy then (Settings.md:183).
  */
 export function signOutPath({
   forget,
@@ -57,7 +58,7 @@ export function signOutPath({
   backed: boolean;
 }): SignOutPath {
   if (!forget) return "plain";
-  if (key === "absent" || (key === "present" && backed)) return "purge";
+  if (key === "absent" || backed) return "purge";
   return "ask";
 }
 
