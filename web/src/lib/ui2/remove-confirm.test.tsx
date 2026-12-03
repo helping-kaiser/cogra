@@ -388,6 +388,8 @@ describe("the removal closed on (RemoveConfirm.md:21-29)", () => {
     expect(keepButton()).toHaveTextContent("Close");
     expect(keepButton().className).toBe(atRest);
     expect(keepButton()).not.toHaveAttribute("aria-disabled");
+    // Answered only once it has reached the server, so nothing is left hanging.
+    await waitFor(() => expect(sent).toHaveLength(1));
     release("taken");
   });
 

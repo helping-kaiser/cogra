@@ -696,12 +696,16 @@ describe("the feed's post menu", () => {
       calls = 0;
     });
 
-    async function pressRemove() {
+    async function openAndAsk() {
       server.use(...rankedFeed([post("p1", "acct-1"), post("p2")]), ...gatedRemoval());
       renderWithProviders(<FeedView />, { store: signedInStore() });
       await openMenu();
       fireEvent.click(screen.getByTestId("feed.menuSheet.remove"));
-      const dialog = (await screen.findByTestId("feed.dialog")) as HTMLDialogElement;
+      return (await screen.findByTestId("feed.dialog")) as HTMLDialogElement;
+    }
+
+    async function pressRemove() {
+      const dialog = await openAndAsk();
       fireEvent.click(screen.getByTestId("feed.dialog.remove"));
       await waitFor(() => expect(calls).toBe(1));
       return dialog;
@@ -712,14 +716,21 @@ describe("the feed's post menu", () => {
     // :21 WHEN press Remove -> Keep it reads Close in its place from the
     // press itself, filled and live AND NEVER Close dims
     it("reads_close_in_keep_its_place_from_the_press_filled_and_live", async () => {
-      await pressRemove();
+      await openAndAsk();
+      const atRest = screen.getByTestId("feed.dialog.keep").className;
+      fireEvent.click(screen.getByTestId("feed.dialog.remove"));
       const close = screen.getByTestId("feed.dialog.keep");
-      expect(close).toHaveTextContent("Close");
-      expect(close.className).toContain("bg-primary");
-      expect(close).not.toHaveAttribute("aria-disabled");
-      expect(close).not.toBeDisabled();
-      expect(close.className).not.toMatch(/opacity/);
-      release("taken");
+      try {
+        expect(close).toHaveTextContent("Close");
+        expect(close.className).toContain("bg-primary");
+        // Live and never dimmed: it wears exactly what Keep it wore.
+        expect(close.className).toBe(atRest);
+        expect(close).not.toHaveAttribute("aria-disabled");
+        expect(close).not.toBeDisabled();
+      } finally {
+        await waitFor(() => expect(calls).toBe(1));
+        release("taken");
+      }
     });
 
     // :23 WHEN tap Close GIVEN Remove was pressed and has not answered ->
