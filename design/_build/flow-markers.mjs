@@ -1909,7 +1909,7 @@ Object.assign(FLOW_MARKERS, {
     // The `from` chip's stream (round 83, question 49): the header's way back,
     // the next free number, and the stack's bar, a drawn copy of the same
     // five slots under the same numbers.
-    { n: 26, find: 'aria-label="Back to the stream"', tag: "a" },
+    { n: 27, find: 'aria-label="Back to the stream"', tag: "a" },
     ...nav(10).map((m) => ({ ...m, skip: 1 })),
   ],
   // The failed next page is this board's whole subject; the profile beneath it

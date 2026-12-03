@@ -2633,7 +2633,7 @@
     { "from": "Profile", "via": 23, "kind": "detour", "label": "Feed score", "to": [{ "board": "FeedEntry" }] },
     { "from": "Profile", "via": 24, "kind": "advance", "label": "comment count", "to": [{ "board": "ReplyEntry" }] },
     { "from": "Profile", "via": 25, "kind": "advance", "label": "share", "to": [{ "terminal": "os", "case": "the platform's own share sheet" }] },
-    { "from": "Profile", "via": 26, "kind": "back", "label": "back arrow (from the stream)", "to": [{ "board": "Reel", "case": "the `from` chip's stream: back into the stream the own face was tapped on, the clip as it was left — the layer law" }] },
+    { "from": "Profile", "via": 27, "kind": "back", "label": "back arrow (from the stream)", "to": [{ "board": "Reel", "case": "the `from` chip's stream: back into the stream the own face was tapped on, the clip as it was left — the layer law" }] },
 
     { "from": "ProfileMoreFailed", "via": 1, "kind": "advance", "label": "Retry", "to": [{ "board": "Profile", "case": "the page comes this time — the row gives way to rows" }, { "terminal": "self", "case": "still nothing — the row stays where it stood", "info": true }] },
 
