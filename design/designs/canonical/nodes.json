@@ -13939,6 +13939,16 @@
         "postDetail.opinionsSheet.title": []
       }
     },
+    "Privacy": {
+      "prefix": "privacy",
+      "keys": {},
+      "nodes": {
+        "privacy.header": [],
+        "privacy.header.back": [],
+        "privacy.header.title": [],
+        "privacy.text": []
+      }
+    },
     "Profile": {
       "prefix": "profile",
       "keys": {
@@ -14005,6 +14015,9 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
+        "profile.header": [],
+        "profile.header.back": [],
+        "profile.header.title": [],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -17655,10 +17668,12 @@
         "reel.rail.stance.anchor.face": [],
         "reel.rail.stanceLine": [
           "unsigned",
-          "refused"
+          "refused",
+          "no-word-back"
         ],
         "reel.rail.stanceLine.retry": [
-          "unsigned"
+          "unsigned",
+          "no-word-back"
         ],
         "reel.seekLine": [],
         "reel.snackbar": [],
@@ -23820,6 +23835,16 @@
         "tagPicker.tag.trailing": [
           "saltmaps"
         ]
+      }
+    },
+    "Terms": {
+      "prefix": "terms",
+      "keys": {},
+      "nodes": {
+        "terms.header": [],
+        "terms.header.back": [],
+        "terms.header.title": [],
+        "terms.text": []
       }
     },
     "Verified": {
