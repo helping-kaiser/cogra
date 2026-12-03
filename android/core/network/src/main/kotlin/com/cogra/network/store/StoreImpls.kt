@@ -271,9 +271,8 @@ class IdentityStoreImpl @Inject constructor(
     }
 
     // No adoption: carried expectations arrived after multi-account custody,
-    // so no flat legacy record can exist. The slot name is no key material
-    // (`LockCustodyStoreImpl.isKeyMaterial`), so a lock locks it with the
-    // draft even when the key itself is purged as backed.
+    // so no flat legacy record can exist. A lock locks it with the draft and
+    // the key.
     override suspend fun carriedExpectation(stagedWriteId: String): ByteArray? =
         account()?.let { store.get(scoped(it, CARRIED_PREFIX + stagedWriteId)) }
 
@@ -368,7 +367,7 @@ class IdentityStoreImpl @Inject constructor(
 
     override suspend fun setKeyBacked(value: Boolean) {
         val account = account() ?: return
-        // Read by the device lock by name (`LockCustodyStoreImpl.BACKED`).
+        // Named in the lock's namespace (`LockCustodyStoreImpl.BACKED`).
         val name = scoped(account, LockCustodyStoreImpl.BACKED)
         if (value) store.put(name, byteArrayOf(1)) else store.remove(name)
     }

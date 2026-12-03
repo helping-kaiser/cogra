@@ -40,7 +40,7 @@ export function fakeCeremony(overrides: Partial<KeyCeremony> = {}): KeyCeremony 
     publicIdentity: vi.fn(() => Promise.resolve(null)),
     attachActorKey: vi.fn(() => Promise.resolve({ kind: "success" as const, value: true as const })),
     prepareBackedKey: vi.fn(() =>
-      Promise.resolve({ code: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE", confirm: vi.fn(() => Promise.resolve(true)) }),
+      Promise.resolve({ code: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE", confirm: vi.fn(() => Promise.resolve({ kind: "backedUp" as const })) }),
     ),
     ...overrides,
   };

@@ -3620,7 +3620,7 @@ describe("PostView", () => {
       // A refused NAME reads as the picker's own line, never the server's
       // text (jakob 2026-11-13; TagPickerRefused).
       expect(await screen.findByTestId("comment-edit-tag-error-0")).toHaveTextContent(
-        "A tag name is letters, digits, dot, dash and underscore.",
+        "A tag name is plain letters (a–z), digits, dot, dash and underscore.",
       );
       expect(screen.getByTestId("comment-edit-tag-error-0")).not.toHaveTextContent(/topic name/);
       expect(signer.signStaged).not.toHaveBeenCalled();

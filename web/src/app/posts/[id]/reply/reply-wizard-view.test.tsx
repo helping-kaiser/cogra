@@ -779,7 +779,7 @@ describe("the reply wizard", () => {
       stageTag("reserved");
       fireEvent.click(screen.getByTestId("reply-sign"));
       const fault = await screen.findByTestId("reply-seal-tags-fault");
-      expect(fault).toHaveTextContent("A tag name is letters, digits, dot, dash and underscore.");
+      expect(fault).toHaveTextContent("A tag name is plain letters (a–z), digits, dot, dash and underscore.");
       expect(screen.getByTestId("reply-seal")).not.toHaveTextContent(/topic name/);
     });
 
