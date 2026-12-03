@@ -3547,10 +3547,10 @@ words — the line under the picker's field says `Letters, digits, dot,
 dash and underscore. Capitals become lowercase.` at rest, and in the
 refused state:
 
-- `A tag name is letters, digits, dot, dash and underscore.` — **drawn**
-  on `TagPickerRefused`. The server takes plain a–z only, so the
-  sentence gains `plain letters (a–z)` in its letters' place (jakob
-  2026-12-03, question 40), drawn in round 82.
+- `A tag name is plain letters (a–z), digits, dot, dash and underscore.`
+  — **drawn** on `TagPickerRefused`. The server takes plain a–z only, so
+  the refusal names it (jakob 2026-12-03, question 40); the rule line at
+  rest keeps its words.
 - `A tag name is at most 128 characters.` — the gate's other half, in
   the same construction as every cap above. Copy-only.
 
