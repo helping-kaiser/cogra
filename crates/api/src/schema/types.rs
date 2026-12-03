@@ -2620,14 +2620,15 @@ impl AccountDeletion {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum AccountDeletionPath {
     /// deleteApplicantAccount — removed at once (an applicant whose
-    /// address was never funded).
+    /// Registration was never sent to Layer 1, whether or not an approval
+    /// funded its address).
     Immediate,
     /// requestAccountDeletion, then the mailed link and the seven-day
     /// grace (a member, or an applicant whose Registration landed: item
     /// 69's husk path).
     ByLink,
-    /// Neither verb opens: funded, Registration not yet in the mirror,
-    /// not a member.
+    /// Neither verb opens: the applicant's Registration was sent and has
+    /// not landed.
     Locked,
 }
 
