@@ -12,6 +12,7 @@ import { NOTHING_HELD } from "./held";
 import { NOBODY_HIDDEN } from "./hidden";
 import { NOTHING_INBOUND } from "./inbound";
 import { NOTHING_PUBLISHED } from "./published";
+import { EVERYTHING_SETTLED } from "./settled";
 
 export { gqlLink } from "./gql-link";
 
@@ -24,6 +25,7 @@ export function startMswServer(...handlers: RequestHandler[]) {
     ...NOTHING_PUBLISHED,
     ...NOTHING_INBOUND,
     ...NOTHING_HELD,
+    ...EVERYTHING_SETTLED,
     ...QUIET_CHROME,
   );
   beforeAll(() => server.listen({ onUnhandledFrame: "error" }));

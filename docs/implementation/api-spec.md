@@ -741,7 +741,10 @@ interface Actor implements Node {
    neither approved nor rejected — oldest first. An application
    whose applicant has landed through another member's vouch leaves
    the queue at that landing: the row is filtered out on read,
-   nothing is written, and approving it is BAD_INPUT. Field-level
+   nothing is written, and approving it is BAD_INPUT. An application
+   whose applicant's account deletion has executed leaves the same
+   way, and approving it is BAD_INPUT `no longer approvable`; a
+   deletion still in its grace leaves nothing. Field-level
    like inviteLinks: resolves only for the approving actor (or, for
    a Collective, its authorized members); null otherwise."
   approvalQueue(first: Int, after: String, last: Int, before: String): ApplicationConnection
@@ -2847,7 +2850,8 @@ type Query {
 
   "Anonymous pre-stage check of an ask link, so a member following
    one sees who is asking before anything is written, and the app
-   can gate the staging call. Null when the id references no link."
+   can gate the staging call. Null when the id references no link,
+   or its account's deletion has executed."
   askLinkCheck(id: UUID!): AskLinkCheck
 
   "Anonymous pre-sign-in check of an email change's new-address link,
@@ -5603,7 +5607,8 @@ type AttachActorKeyPayload { user: User }
  exists, so this writes only the queue entry; approving it is the
  ordinary approveApplicants act, with the stance values chosen
  there, and the entry waits with no timer (auth.md \"Expiry\").
- ASK_LINK_UNUSABLE when the id is unknown, the applicant has
+ ASK_LINK_UNUSABLE when the id is unknown, the applicant's account
+ deletion has executed, the applicant has
  already landed, or an application of theirs already waits in the
  caller's own queue — or sits there approved, the caller's vouch
  still in flight; a live application in another member's queue
@@ -5628,7 +5633,11 @@ type StageApplicantPayload { application: Application }
  vouch-Opinion to confirm, on any path; a vouch that never lands
  lapses, the path waits again, and any member may vouch anew — no
  second burn. An application whose applicant already landed
- refuses with BAD_INPUT.
+ refuses with BAD_INPUT, and so does one whose applicant's account
+ deletion has executed (`no longer approvable`): it is refused
+ before anything is charged, funded or staged, and re-checked under
+ the account lock the deletion's execution takes, so the two
+ serialize.
  An entry that funds a fresh address spends the inviter's admission
  funding budget, priced with the batch: a batch it cannot carry is
  refused whole with WRITE_RULE_FAILED before anything is burned.

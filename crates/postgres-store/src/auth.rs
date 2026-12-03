@@ -560,6 +560,9 @@ pub async fn current_application_for(
 /// The inviter's approval queue for one link, newest first. A row whose
 /// account landed through another path has left the queue (seam 099
 /// ruling 67): it is filtered here, at the read, and nothing marks it.
+/// So has every unlanded row of an account whose deletion executed — a
+/// deleted account leaves the vouch surfaces; a landed row stays, since a
+/// landed vouch is history.
 pub async fn applications_for_link(
     pool: &PgPool,
     invite_link_id: Uuid,
@@ -577,6 +580,10 @@ pub async fn applications_for_link(
              AND NOT EXISTS (SELECT 1 FROM auth_applications o
                              WHERE o.account_id = ap.account_id
                                AND o.landed_at IS NOT NULL AND o.id <> ap.id)
+             AND (ap.landed_at IS NOT NULL
+                  OR NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                                 WHERE d.user_id = ap.account_id
+                                   AND d.executed_at IS NOT NULL))
            ORDER BY ap.created_at DESC"#,
         invite_link_id,
     )
@@ -592,7 +599,10 @@ pub async fn applications_for_link(
 /// staged through their invite links or taken up from ask links, oldest
 /// first. Waiting only — neither approved nor rejected. A row whose
 /// account landed through another path has left the queue (seam 099
-/// ruling 67): it is filtered here, at the read, and nothing marks it.
+/// ruling 67), and so has one whose account's deletion executed: both
+/// are filtered here, at the read, and nothing marks them. A deletion
+/// confirmed but still in its grace can be cancelled, so its account
+/// stays in the queue until the deletion executes.
 pub async fn approval_queue(
     pool: &PgPool,
     approver: Uuid,
@@ -613,6 +623,9 @@ pub async fn approval_queue(
              AND NOT EXISTS (SELECT 1 FROM auth_applications o
                              WHERE o.account_id = ap.account_id
                                AND o.landed_at IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                             WHERE d.user_id = ap.account_id
+                               AND d.executed_at IS NOT NULL)
            ORDER BY ap.created_at ASC, ap.id ASC"#,
         approver,
     )
@@ -649,7 +662,9 @@ pub struct AskLinkState {
 }
 
 /// Reads an ask link for `viewer` (or anonymously); None when the id
-/// names no link. The two flags are exactly [`stage_application`]'s
+/// names no link, or its account's deletion executed — a deleted account
+/// leaves the vouch surfaces, and [`stage_application`] reads it as
+/// unknown too. The two flags are exactly [`stage_application`]'s other
 /// refusals, so the check gates the staging call it precedes.
 pub async fn ask_link_state(
     pool: &PgPool,
@@ -667,7 +682,10 @@ pub async fn ask_link_state(
            FROM auth_ask_links k
            JOIN actors a ON a.id = k.account_id
            JOIN user_credentials c ON c.actor_id = k.account_id
-           WHERE k.id = $1"#,
+           WHERE k.id = $1
+             AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                             WHERE d.user_id = k.account_id
+                               AND d.executed_at IS NOT NULL)"#,
         id,
         viewer,
     )
@@ -685,7 +703,8 @@ pub async fn ask_link_state(
 pub enum StageOutcome {
     /// The account now waits in the approver's queue on this row.
     Staged(Application),
-    /// The id names no ask link (or its account is gone).
+    /// The id names no ask link, or its account is gone or its deletion
+    /// executed.
     Unknown,
     /// The account is a member: landing retired the link.
     Landed,
@@ -724,14 +743,20 @@ pub async fn stage_application(
     if !lock_account(&mut tx, account_id).await? {
         return Ok(StageOutcome::Unknown);
     }
-    let member = sqlx::query_scalar!(
-        r#"SELECT account_state = 'member' AS "member!"
-           FROM user_credentials WHERE actor_id = $1"#,
+    let account = sqlx::query!(
+        r#"SELECT c.account_state = 'member' AS "member!",
+                  EXISTS(SELECT 1 FROM auth_account_deletions d
+                         WHERE d.user_id = c.actor_id AND d.executed_at IS NOT NULL)
+                      AS "deleted!"
+           FROM user_credentials c WHERE c.actor_id = $1"#,
         account_id,
     )
     .fetch_one(&mut *tx)
     .await?;
-    if member {
+    if account.deleted {
+        return Ok(StageOutcome::Unknown);
+    }
+    if account.member {
         return Ok(StageOutcome::Landed);
     }
     let inserted = sqlx::query!(
@@ -930,7 +955,11 @@ pub async fn attach_actor_key(
 /// here as well as validated by the caller (auth.md §Application). No
 /// clock gates it — an application waits on a vouch with no timer
 /// (auth.md "Expiry"). A path whose account already landed — through any
-/// path — is past every decision: it left its queue at the landing.
+/// path — is past every decision: it left its queue at the landing. So is
+/// a path whose account's deletion executed: the caller holds the account
+/// lock the executor's claim takes, so a claim and this mark serialize —
+/// the account is either deleted and refused here, or approved first and
+/// then deleted, when its landing answers [`Landing::Deleted`].
 ///
 /// `approved_at` means "this path has a live vouch since": the caller
 /// records the vouch ([`record_vouch`]) under the account lock before
@@ -950,6 +979,8 @@ pub async fn approve_application(pool: &PgPool, id: Uuid) -> Result<Option<Uuid>
            AND a.actor_pubkey IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM auth_applications o
                            WHERE o.account_id = ap.account_id AND o.landed_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = ap.account_id AND d.executed_at IS NOT NULL)
          RETURNING ap.account_id",
         id,
     )
@@ -1793,6 +1824,23 @@ pub async fn live_vouch(
     .fetch_optional(pool)
     .await?
     .map(|r| (r.voucher_id, r.act_id)))
+}
+
+/// Whether the account's deletion executed (erasure.md §6) — a deletion
+/// still in its grace can be cancelled and does not count.
+pub async fn account_deletion_executed(
+    pool: &PgPool,
+    account_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+               SELECT 1 FROM auth_account_deletions
+               WHERE user_id = $1 AND executed_at IS NOT NULL
+           ) AS "exists!""#,
+        account_id,
+    )
+    .fetch_one(pool)
+    .await
 }
 
 /// Whether the account landed — through any path.

@@ -60,6 +60,7 @@ import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -864,5 +865,13 @@ export function CommentFeedCard({
   // ProfileCommentsOwn.md:15, FeedKinds.md:25, History.md:41, Saved.md:19,
   // TagPage.md:17): the collapsed branch is the thread's own line, and the
   // card's door already opens the thread on this comment.
-  return card;
+  return (
+    <>
+      {card}
+      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (CommentRemoveConfirm.md:23-29):
+          under the comment's words, in the place FeedRemoveConfirm.jsx's
+          `closedFailed` draws it under a card in a list. */}
+      <RemovalLine node={comment.id} testId={`${testId}-removal-line`} underCard />
+    </>
+  );
 }
