@@ -155,13 +155,15 @@ chronicle behind every fold is reachable through the generic
 record surface (`records`), so any consumer can replay any fold
 from public records.
 
-Reads serve pending content. A record is its author's content from
-the moment they sign it, so node reads and listings serve it to
+Reads serve pending content. Display content — a post, a comment,
+an edit of either, a profile change — is its author's from the
+moment they sign it, so node reads, listings and search serve it to
 **every** viewer — not only its author — with its pending state
 visible and ahead of the newest landed entry
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 Landing is a state content reaches, never the condition of its
-being read.
+being read. Any other act in flight — a tag, a citation, an
+Opinion — is served to its author alone.
 
 Consequently there is no destructive verb on graph state: no
 `delete`/`unlike`/`unfollow`. A stance is changed by a new
@@ -3736,10 +3738,11 @@ enum StagedWriteState {
 
 "One staged write — the observation point for the handshake and
  the asynchronous confirm. Field-authorized to the staging actor's
- session: the handshake is the author's own business. The staged
- *content* is nobody's secret — it reads through the ordinary node
- and listing surfaces from the pre-commitment onward, for every
- viewer. The one exception is an act carried with an application:
+ session: the handshake is the author's own business. Staged
+ display content is nobody's secret — it reads through the ordinary
+ node and listing surfaces from the pre-commitment onward, for every
+ viewer; any other staged act is its author's read until it lands.
+ The one exception is an act carried with an application:
  it is its author's alone until the landing — no node or listing
  surface serves it, only its author's own stagedWrites and
  stance reads — and it is never pre-committed before the landing
@@ -3917,7 +3920,10 @@ input PrepareStanceInput {
  current bundle needs, each its own priced act, so the batch length
  is the gesture's cost (conventions). A bundle an empty sign left at
  (0, 0) walks back in one (0, 0) record. Refused when nothing
- stands to walk back — no record, or already severed."
+ stands to walk back — no record, or already severed. Every
+ counter-record declares the in-flight records it nets as
+ dependencies, so the walk-back of an opinion that never lands
+ never lands either."
 input PrepareSeveranceInput {
   target: UUID!
   actAs: UUID
@@ -4067,7 +4073,7 @@ recordCount, inert, severed }`, the readings that account's own
 shape: no `targetGraphId`, `severanceCost` or `projected`, nothing
 a gesture starts from. It is null with a session, and null where
 the borrowed view holds no landed record toward the node — the
-hollow face. Only the landed half is served, because an act in
+hollow face. Only the landed half is served, because a stance in
 flight is its own author's read. A sessionless `viewerStance`
 stays null. The faces at one depth of a document share one batch:
 the vantage and one grouped bundle read, whatever the page's size.
@@ -4421,7 +4427,9 @@ input PrepareCommentEditInput {
  further Tag. Tags are never edit fields; changing a post's topics
  is its own priced act (post.md §3). Tagging is not restricted to
  the content's author — the read side separates the author's own
- declarations from third-party claims."
+ declarations from third-party claims. A tag declares the author's
+ in-flight tags of the same content and topic as dependencies, so
+ an earlier one never lands after it."
 input PrepareTagInput {
   "The content being tagged."
   target: UUID!
@@ -4476,7 +4484,8 @@ input PrepareReferenceInput {
  count differs re-states it before signing. A bundle that netted to
  `(0, 0)` meanwhile refuses at `target`. Every counter-record
  declares the in-flight records it nets as dependencies, so the
- walk-back of a citation that never lands never lands either.
+ walk-back of a citation that never lands never lands either, and
+ is collected with it.
 
  A citation whose target this instance cannot type is not
  addressable here: the mutation names its target by L2 id, and a

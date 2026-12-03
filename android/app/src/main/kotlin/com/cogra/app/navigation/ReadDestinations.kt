@@ -35,6 +35,7 @@ import com.cogra.feature.content.HostedPlacement
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.PostDetailRoute
 import com.cogra.feature.content.SavedRoute
+import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.postFromProfile
 import com.cogra.feature.home.ApplicationSurface
 import com.cogra.feature.home.NewerVersionAnnouncement
@@ -141,6 +142,11 @@ internal fun NavGraphBuilder.readDrillIns(shell: ShellScope) {
     // THE SCORE'S TRACE (FeedEntry and below): opened from any card's score,
     // over the root that card stands on.
     scoreTrace(shell)
+    // THE STREAM (Reel.md): a stream clip's tap on a card of the feed, Saved,
+    // History, a profile's posts or a tag's page, standing above that list in
+    // its tab's stack, so Back closes it onto the list as left
+    // (`StreamDestination.kt`).
+    composable<Reel> { entry -> shell.ReelDestination(entry) }
     composable<ChatsComingSoon> { entry ->
         ChatsComingSoonRoute(
             from = entry.toRoute<ChatsComingSoon>().from,
@@ -256,6 +262,8 @@ private fun ShellScope.feedKindDoors() = FeedKindDoors(
     },
     onComposeWithTag = { name -> openComposer(ComposePost(tag = name)) },
     onOpenTopics = { navController.navigate(YourTopics) },
+    // A stream clip's tap opens the stream on it (Reel.md:3).
+    onOpenStream = navController.openStream(StreamOrigin.Feed),
 )
 
 @Composable
@@ -368,6 +376,8 @@ private fun ShellScope.topicCardsHost(entry: NavBackStackEntry, topic: String): 
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = topicOrigin(topic))) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFromTopic(topic))) },
+        // A stream clip opens the stream over this tag's page, its clips the tag's own (TagPage.md:71).
+        onOpenStream = navController.openStream(StreamOrigin.Tag(topic)),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -489,6 +499,7 @@ private fun ShellScope.profileCardsHost(entry: NavBackStackEntry, postFrom: Stri
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle)) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFrom)) },
+        onOpenStream = navController.openStream(StreamOrigin.Profile(own = postFrom == POST_FROM_OWN_PROFILE)),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -560,6 +571,7 @@ private fun ShellScope.SavedDestination(entry: NavBackStackEntry) {
             },
             onOpenActor = { handle -> navController.navigate(Profile(handle, from = SAVED_ORIGIN)) },
             onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_SAVED)) },
+            onOpenStream = navController.openStream(StreamOrigin.Saved),
         ),
         viewerId = accountId,
         signedIn = signedIn,
@@ -592,6 +604,7 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
                 },
                 onOpenActor = { handle -> navController.navigate(Profile(handle, from = HISTORY_ORIGIN)) },
                 onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_HISTORY)) },
+                onOpenStream = navController.openStream(StreamOrigin.History),
             ),
             // `Tag a new post with it` (History.md:63): the composer at its
             // first stage, the tag riding staged.

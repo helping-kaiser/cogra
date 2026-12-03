@@ -175,7 +175,12 @@ export function KeyExportView({
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      <PageHeader title="Your key" backHref="/settings" backLabel="Back to settings" backTestId="key_export_back" />
+      {/* A CEREMONY PINS (design/readme.md §4, "Browse collapses, task pins";
+          on web "pinned means `position: sticky`" — the bar rides the page's
+          edge and never hides), as settings' and About's do. */}
+      <div className="sticky top-0 z-10 bg-surface" data-testid="key-export-header-bar">
+        <PageHeader title="Your key" backHref="/settings" backLabel="Back to settings" backTestId="key_export_back" />
+      </div>
       <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
         {absent && (
           <NoticePanel

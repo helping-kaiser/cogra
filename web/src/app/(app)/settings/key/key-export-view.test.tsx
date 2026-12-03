@@ -104,6 +104,19 @@ describe("KeyExportView", () => {
     expect(await screen.findByTestId("key_export_back")).toHaveAttribute("href", "/settings");
   });
 
+  // design/readme.md §4, "Browse collapses, task pins": a ceremony pins, and on
+  // web "pinned means `position: sticky`" — the bar rides the page's edge and
+  // never hides.
+  it("pins its header: the bar rides the page's edge and never collapses", async () => {
+    renderExport({ seed: new Uint8Array(32) });
+    const back = await screen.findByTestId("key_export_back");
+    const bar = screen.getByTestId("key-export-header-bar");
+    expect(bar.className).toMatch(/\bsticky\b/);
+    expect(bar.className).toMatch(/\btop-0\b/);
+    expect(bar).toContainElement(back);
+    expect(screen.queryByTestId("collapsing-top")).toBeNull();
+  });
+
   // YourKey.jsx: the lead, the key card with both encodings and their copies, the quiet note.
   it("the shown key reads the drawn words and copies each encoding", async () => {
     const writeText = vi.fn(() => Promise.resolve());

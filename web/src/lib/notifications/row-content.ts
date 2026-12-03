@@ -8,7 +8,8 @@
 //   actor reads `A deleted account …` and wears the reserved disc (design
 //   digest items 18, 56a).
 // - THE SECOND LINE: a comment's or a reply's words; `in <title>` for a
-//   mention or a citation; nothing else.
+//   mention or a citation, `in @mira's removed post` once that post was
+//   removed; nothing else.
 // - THE DISC: the opinion row wears the opinion's face, the withdrawal row 🤷;
 //   the approvable row the applicant's monogram, never a picture; every other
 //   row the actor's picture, else their monogram.
@@ -102,6 +103,22 @@ function predicate(row: Notification): string {
   }
 }
 
+/**
+ * The pointer to a removed post that carries a mention or a citation: its
+ * author by handle, or a deleted account once the account is gone, and never
+ * its title (Notifications.md:15, :23; copy-voice *Naming a removed or deleted
+ * thing*). A pointer names no remover, so an author's, an account's and a
+ * moderator's removal read alike. A post whose author does not resolve keeps
+ * the removal's words: the law names no pointer without an author.
+ */
+function removedPostPointer(
+  author: { readonly handle: string; readonly displayName: { readonly status: string } } | null,
+): string {
+  if (author === null) return REMOVED_BY_AUTHOR;
+  if (author.displayName.status === "REDACTED") return "in a deleted account's removed post";
+  return `in @${author.handle}'s removed post`;
+}
+
 /** The second line: the words that arrived, or the piece that carries them. */
 function secondLine(row: Notification): string | undefined {
   const subject = row.subject;
@@ -119,7 +136,7 @@ function secondLine(row: Notification): string | undefined {
     case "CITATION": {
       if (subject?.__typename === "Post") {
         if (subject.title.status === "REDACTED" || subject.content.status === "REDACTED") {
-          return REMOVED_BY_AUTHOR;
+          return removedPostPointer(subject.author ?? null);
         }
         return `in ${postTitle(subject)}`;
       }

@@ -71,6 +71,7 @@ function open(props: Partial<Parameters<typeof RefsSheet>[0]> = {}) {
       onClose={vi.fn()}
       topics={TAGS}
       references={REFERENCES}
+      count={props.references?.length ?? REFERENCES.length}
       {...props}
     />,
   );
@@ -192,6 +193,80 @@ describe("RefsSheet", () => {
     expect(screen.queryByRole("link", { name: /l1-unknown/ })).toBeNull();
   });
 
+  // RefsSheet.md:11: "a reference row reads Removed by its author in the
+  // name's place, its mark's tile empty, and opens nothing GIVEN the post or
+  // comment it points at was removed, a deleted account's swept one included".
+  // A passed proposal's removal reads the platform's line in the same place
+  // (copy-voice, *Two removal marks, never interchangeable*; seam 546).
+  it.each([
+    ["a post its author removed", "Post", "AUTHOR", "Removed by its author"],
+    ["a deleted account's swept post", "Post", "ACCOUNT", "Removed by its author"],
+    ["a removed comment", "Comment", "AUTHOR", "Removed by its author"],
+    ["a swept comment", "Comment", "ACCOUNT", "Removed by its author"],
+    ["a post a passed proposal removed", "Post", "MODERATION", "Removed under the platform's rules"],
+    ["a comment a passed proposal removed", "Comment", "MODERATION", "Removed under the platform's rules"],
+  ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by, line) => {
+    open({
+      topics: [],
+      references: [
+        reference("l1-gone", 0.3, 0.2, {
+          __typename: typename,
+          id: "gone-1",
+          title: { value: "The tide tables" },
+          content: { value: "What the tide left" },
+          author: { handle: "sol" },
+          target: { __typename: "Post", id: "p1" },
+          removal: { by },
+        }),
+      ],
+    });
+    const row = screen.getByTestId("refs-sheet-reference-l1-gone");
+    expect(row).toHaveTextContent(line);
+    expect(row).not.toHaveTextContent(
+      line === "Removed by its author" ? "Removed under the platform's rules" : "Removed by its author",
+    );
+    expect(row).toHaveTextContent(typename);
+    expect(row).not.toHaveTextContent("The tide tables");
+    expect(row).not.toHaveTextContent("What the tide left");
+    expect(row).not.toHaveTextContent("@sol");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.querySelector("button")).toBeNull();
+    // The mark in the system's voice, the tile kept and empty.
+    expect(screen.getByText(line)).toHaveClass("text-on-surface-variant");
+    const mark = row.firstElementChild;
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(mark?.textContent).toBe("");
+    // The pair it signs still stands.
+    expect(screen.getByTestId("refs-sheet-reference-l1-gone-pair")).toHaveTextContent("+0.30 / +0.20");
+  });
+
+  it("keeps a live target's name in the name's voice", () => {
+    open({ topics: [] });
+    // The row's own on-surface voice (`ReferenceRow`), never the quiet one.
+    const name = screen.getByText("@sol: Salt maps of the coast road");
+    expect(name).not.toHaveClass("text-on-surface-variant");
+    expect(screen.getByTestId("refs-sheet-reference-l1-salt")).toHaveClass("text-on-surface");
+  });
+
+  // RefsSheet.jsx draws every row as the master's `ReferenceRow`: mark, name
+  // and pair on one 48px line, the kind carried in words for the ear only.
+  it("draws each row as the master's one-line row, the kind heard and not drawn", () => {
+    open({ topics: [] });
+    const row = screen.getByTestId("refs-sheet-reference-l1-mira");
+    expect(row).toHaveClass("min-h-12", "px-6", "py-1", "gap-3");
+    expect(screen.getByText("Mention")).toHaveClass("sr-only");
+  });
+
+  it("names its rows by the board's paths where it is registered", () => {
+    open({ node: { path: "postDetail.refsSheet" } });
+    expect(screen.getByTestId("postDetail.refsSheet")).toBeInTheDocument();
+    const tag = screen.getAllByTestId("postDetail.refsSheet.tag");
+    expect(tag.map((row) => row.getAttribute("data-testid-key"))).toEqual(["photography", "coastroad"]);
+    const references = screen.getAllByTestId("postDetail.refsSheet.reference");
+    expect(references.map((row) => row.getAttribute("data-testid-key"))).toEqual(["1", "2", "3"]);
+    expect(screen.getAllByTestId("postDetail.refsSheet.reference.value")).toHaveLength(3);
+  });
+
   it("draws no caption over a group with nothing in it", () => {
     open({ references: [] });
     expect(screen.getByText("Tags")).toBeInTheDocument();
@@ -206,34 +281,60 @@ describe("RefsSheet", () => {
 describe("RefsSheet while its rows are read", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("shows nothing for the first 200ms, then Loading… under the tags", () => {
+  it("shows nothing for the first 200ms, then Loading… in the rows' place", () => {
     vi.useFakeTimers();
-    open({ references: null });
+    open({ references: null, count: 3 });
     expect(screen.getByText("Tags")).toBeInTheDocument();
     expect(screen.queryByTestId("refs-sheet-loading")).toBeNull();
     act(() => void vi.advanceTimersByTime(199));
     expect(screen.queryByTestId("refs-sheet-loading")).toBeNull();
     act(() => void vi.advanceTimersByTime(1));
-    expect(screen.getByTestId("refs-sheet-loading")).toHaveTextContent("Loading…");
-    expect(screen.getByTestId("refs-sheet-loading")).toHaveAttribute("role", "status");
+    const loading = screen.getByTestId("refs-sheet-loading");
+    expect(loading).toHaveTextContent("Loading…");
+    expect(loading).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("refs-sheet-rows-place")).toContainElement(loading);
+  });
+
+  // jakob 2026-11-30 (seam 513 item 6): the sheet opens at its FINAL height
+  // from the card's count and never grows. The group's caption and its rows'
+  // place stand from the first frame, the place as tall as the count's rows —
+  // each row `min-h-12`, 3rem, the master's touch-target height.
+  it("opens at its final height: the caption and the count's rows' place stand from the first frame", () => {
+    vi.useFakeTimers();
+    open({ references: null, count: 3 });
+    expect(screen.getByText("References")).toBeInTheDocument();
+    expect(screen.getByTestId("refs-sheet-rows-place").style.minHeight).toBe("9rem");
+    act(() => void vi.advanceTimersByTime(300));
+    expect(screen.getByTestId("refs-sheet-rows-place").style.minHeight).toBe("9rem");
+  });
+
+  it("gives the place to exactly the count's rows, each a row's height, when they arrive", () => {
+    vi.useFakeTimers();
+    const { rerender } = open({ references: null, count: 3 });
+    act(() => void vi.advanceTimersByTime(300));
+    rerender(<RefsSheet open onClose={vi.fn()} topics={TAGS} count={3} references={REFERENCES} />);
+    expect(screen.queryByTestId("refs-sheet-loading")).toBeNull();
+    expect(screen.queryByTestId("refs-sheet-rows-place")).toBeNull();
+    expect(screen.getByText("References")).toBeInTheDocument();
+    for (const id of ["l1-mira", "l1-salt", "l1-bend"]) {
+      expect(screen.getByTestId(`refs-sheet-reference-${id}`)).toHaveClass("min-h-12");
+    }
+  });
+
+  it("holds no place and no caption when the card counts no references", () => {
+    open({ references: null, count: 0 });
+    expect(screen.queryByTestId("refs-sheet-rows-place")).not.toBeInTheDocument();
     expect(screen.queryByText("References")).toBeNull();
   });
 
-  it("drops the line the moment the rows arrive", () => {
-    vi.useFakeTimers();
-    const { rerender } = open({ references: null });
-    act(() => void vi.advanceTimersByTime(300));
-    rerender(<RefsSheet open onClose={vi.fn()} topics={TAGS} references={REFERENCES} />);
-    expect(screen.queryByTestId("refs-sheet-loading")).toBeNull();
-    expect(screen.getByText("References")).toBeInTheDocument();
-  });
-
-  it("says the house line over Retry when the read got no answer", () => {
+  it("says the house line over Retry in the rows' place when the read got no answer", () => {
     const onRetry = vi.fn();
-    open({ references: null, failed: true, onRetry });
+    open({ references: null, count: 2, failed: true, onRetry });
     expect(screen.getByTestId("refs-sheet-error")).toHaveTextContent(
       "Can't reach the server. Check your connection and try again.",
     );
+    expect(screen.getByTestId("refs-sheet-rows-place")).toContainElement(screen.getByTestId("refs-sheet-error"));
+    expect(screen.getByTestId("refs-sheet-rows-place").style.minHeight).toBe("6rem");
     expect(screen.queryByTestId("refs-sheet-loading")).toBeNull();
     fireEvent.click(screen.getByTestId("refs-sheet-retry"));
     expect(onRetry).toHaveBeenCalledTimes(1);

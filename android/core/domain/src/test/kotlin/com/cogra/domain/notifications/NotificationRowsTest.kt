@@ -6,6 +6,7 @@ import com.cogra.domain.ModerationState
 import com.cogra.domain.saved.SavedNode
 import com.cogra.domain.saved.ThreadPost
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.time.Instant
 
@@ -155,6 +156,74 @@ class NotificationRowsTest {
         assertThat(gone.title).isEqualTo("A deleted account commented on your post")
         assertThat(gone.disc).isEqualTo(NotificationDisc.Redacted)
         assertThat(gone.deleted).isTrue()
+    }
+
+    /**
+     * A removed post as the wire serves it: every payload field REDACTED,
+     * whoever removed it (an author's `removeContent`, an account deletion's
+     * sweep, a passed moderation verdict — the tombstone redacts alike); a
+     * moderated one may also carry its verdict's state.
+     */
+    private fun removedPost(moderation: ModerationState, handle: String?, deleted: Boolean) = SavedNode.Post(
+        id = "p2",
+        title = text(null, FieldStatus.REDACTED),
+        description = text(null, FieldStatus.REDACTED),
+        content = text(null, FieldStatus.REDACTED),
+        mimeTypes = emptyList(),
+        moderation = moderation,
+        sensitiveReason = null,
+        authorHandle = handle,
+        authorDeleted = deleted,
+    )
+
+    private val removers = mapOf(
+        "its author" to ModerationState.NORMAL,
+        "the account's deletion" to ModerationState.NORMAL,
+        "moderation" to ModerationState.ILLEGAL,
+    )
+
+    private val carried = listOf(NotificationKind.MENTION, NotificationKind.CITATION)
+
+    /** Notifications.md:23: `in @mira's removed post`, never the title; a pointer names no remover. */
+    @Test
+    fun `a mention or citation carried by a removed post points at its author for every remover`() {
+        removers.forEach { (by, state) ->
+            carried.forEach { kind ->
+                val got = notificationRow(row(kind, NotificationSubject.Content(removedPost(state, "mira", false))))
+                assertWithMessage("%s removed by %s", kind, by).that(got.second).isEqualTo("in @mira's removed post")
+            }
+        }
+    }
+
+    /** Notifications.md:15: the piece went with its deleted account. */
+    @Test
+    fun `a mention or citation carried by a deleted account's removed post names a deleted account`() {
+        removers.forEach { (by, state) ->
+            carried.forEach { kind ->
+                val got = notificationRow(row(kind, NotificationSubject.Content(removedPost(state, "mira", true))))
+                assertWithMessage("%s removed by %s", kind, by).that(got.second)
+                    .isEqualTo("in a deleted account's removed post")
+            }
+        }
+    }
+
+    /** No law names a pointer without an author: the removal's words stand. */
+    @Test
+    fun `a removed post whose author does not resolve keeps the removal words`() {
+        val orphan = removedPost(ModerationState.NORMAL, null, false)
+        val got = notificationRow(row(NotificationKind.CITATION, NotificationSubject.Content(orphan)))
+        assertThat(got.second).isEqualTo("Removed by its author")
+    }
+
+    /** Outside this change (seam 548, 2b and 2c): the removed comment's lines keep what stands. */
+    @Test
+    fun `a removed comment's lines keep what stands`() {
+        val removed = comment("c3", "x").copy(content = text(null, FieldStatus.REDACTED))
+        listOf(NotificationKind.MENTION, NotificationKind.CITATION, NotificationKind.COMMENT, NotificationKind.REPLY)
+            .forEach { kind ->
+                val got = notificationRow(row(kind, NotificationSubject.Content(removed)))
+                assertWithMessage("%s", kind).that(got.second).isEqualTo("Removed by its author")
+            }
     }
 
     @Test

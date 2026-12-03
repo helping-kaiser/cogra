@@ -471,6 +471,7 @@ private fun SavedCardFor(entry: SavedEntry, actions: CardActions) {
             onReveal = { actions.onReveal(card.post.id, card.post.sensitiveMark()) },
             stanceControl = actions.stanceControl,
             placement = SAVED_PLACEMENT,
+            onOpenStream = doors.onOpenStream,
         )
 
         is SavedCard.Comment -> ListCommentCard(

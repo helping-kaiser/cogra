@@ -7,7 +7,8 @@
 //   actor reads `A deleted account …` and wears the reserved disc (design
 //   digest items 18, 56a).
 // - THE SECOND LINE: a comment's or a reply's words; `in <title>` for a
-//   mention or a citation; nothing else.
+//   mention or a citation, `in @mira's removed post` once that post was
+//   removed; nothing else.
 // - THE DISC: the opinion row wears the opinion's face, the withdrawal row 🤷;
 //   the approvable row the applicant's monogram, never a picture; every other
 //   row the actor's picture, else their monogram.
@@ -136,12 +137,26 @@ private fun wordsLine(comment: SavedNode.Comment): String? = if (comment.content
 /** `in <title>` of the piece that carries a mention or a citation. */
 private fun carryingLine(node: SavedNode): String? = when (node) {
     is SavedNode.Post -> if (node.title.redacted() || node.content.redacted()) {
-        REMOVED_BY_AUTHOR
+        removedPostPointer(node)
     } else {
         "in ${postTitle(node.title, node.content, node.mimeTypes, node.authorHandle)}"
     }
     is SavedNode.Comment -> commentCarryingLine(node)
     else -> null
+}
+
+/**
+ * The pointer to a removed post that carries a mention or a citation: its
+ * author by handle, or a deleted account once the account is gone, and never
+ * its title (Notifications.md:15, :23; copy-voice *Naming a removed or deleted
+ * thing*). A pointer names no remover, so an author's, an account's and a
+ * moderator's removal read alike. A post whose author does not resolve keeps
+ * the removal's words: the law names no pointer without an author.
+ */
+private fun removedPostPointer(post: SavedNode.Post): String = when {
+    post.authorDeleted -> "in a deleted account's removed post"
+    post.authorHandle != null -> "in @${post.authorHandle}'s removed post"
+    else -> REMOVED_BY_AUTHOR
 }
 
 /** NT-G3(a): a comment carrying it reads its thread's post. */

@@ -1,7 +1,7 @@
 // THE TAP'S ROUTING (graph.json «post media», 23 origin boards: "pictures —
-// the post opens", "a clip wider than tall — the post opens", "a portrait
-// clip — the stream opens"; readme §13: square and wider open the post). One
-// predicate decides the route and the narrowing (`stream-clip.ts`).
+// the post opens", "a clip wider than tall — the post opens", "a portrait or
+// square clip — the stream opens"; Reel.md:3). One predicate decides the
+// route and the narrowing (`stream-clip.ts`).
 
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -68,9 +68,20 @@ describe("a media tap's route", () => {
     expect(screen.getByRole("link", { name: OPEN_THE_STREAM })).toHaveAttribute("href", "/reel/p1");
   });
 
+  // G1 (Reel.md:3, "every clip at least as tall as it is wide, portrait or
+  // square"): a square is a stream clip as a portrait one is.
+  it("a_square_clip_tap_opens_the_stream_on_that_clip", () => {
+    const { onOpen } = card("1:1");
+    const door = screen.getByTestId("card-stream-link");
+    expect(door).toHaveAttribute("href", "/reel/p1");
+    expect(door.querySelector("video")).not.toBeNull();
+    fireEvent.click(door);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
-    ["a_square_clip_tap_opens_the_post", "1:1"],
     ["a_wide_clip_tap_opens_the_post", "16:9"],
+    ["a_barely_wide_clip_tap_opens_the_post", "101:100"],
     ["a_picture_tap_opens_the_post", "photo"],
     ["an_unprobed_clip_tap_opens_the_post", null],
   ] as const)("%s", (_name, ratio) => {

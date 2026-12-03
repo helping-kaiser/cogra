@@ -470,12 +470,15 @@ private fun HeadRow(target: CommentTarget, testTagPrefix: String, onOpen: () -> 
             removed = row.removed,
             testTag = "${testTagPrefix}_head_mark",
         )
+        // A removed comment's title stays its author's handle; its mark is the
+        // second line, already in the quiet ink.
+        val quietTitle = row.removed && !row.comment
         Column(Modifier.weight(1f)) {
             Text(
                 text = row.title,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (row.removed) TypeTokens.SystemVoiceWeight else null,
-                color = quietIf(row.removed),
+                fontWeight = if (quietTitle) TypeTokens.SystemVoiceWeight else null,
+                color = quietIf(quietTitle),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("${testTagPrefix}_head_title"),
