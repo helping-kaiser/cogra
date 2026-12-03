@@ -7793,3 +7793,64 @@ the budgets (waiting cures them) and the balance (never cured in the stand-in; a
 Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
 its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
 then his pick and the words. Beside 361.
+
+### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (2). Three reads have no line: the feed's next page (`Feed.md` is silent; the
+web still reads `… new posts can't load right now.`), a refresh of the post's page with the post on screen
+(`PostDetail.md`), and a pull of a profile's Everything with acts on screen (`Profile.md:95`). Options in
+round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the feed's next page, as
+`Saved.md:121`; the feed's refresh shape with `this post` and `this profile`). An answered first read is
+decided (question 64 (a)). Waits for: jakob's pick.
+
+### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (1). The step rows are ruled and drawn (`RankPath.md:19-37`, `RankPath.jsx:70`).
+`RankHop.md:7` and `RankRecords.md:5` give the note over a step and the records' line only for an
+opinion: the publish, comment, citation, tag and feeling families, a deleted giver, and a row whose object
+is not the reached thing have no example. Option (a), the row's words with the giver's handle in front
+(as the build shows), is the lean. Waits for: jakob's word.
+
+### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (4). The dialog's three failures are drawn (`SignOutConfirm`'s `answer`); the
+pressed answer's face while the lock is taken has no word. Options: (a) `Signing out…`, the row's blessed
+word (`Settings.md:197`) [lean]; (b) the face unchanged; (c) words of its own. Waits for: jakob's pick.
+
+### 371 · The did-not-land cards: order, an expiry while signing, a batch · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (7). `ComposeExpired` is registered (`feed.didntLand`). Unruled: the order of
+two cards at once (built: the post's first; both stand above `feed.didntSign`, `Feed.md:5`); a profile
+change that expires while it signs (today the bug notice; lean: the feed card, as a post's); which notice
+stands when a post and its tag fail in one batch (lean: the post's alone). The profile family's card is
+ruled (`ComposeExpired.md:13`) and not drawn. Waits for: jakob's picks.
+
+### 372 · The edit hold's open points · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 566 (#798). The withdrawn lines while an edit is held (`EditCompose.jsx:127-129`
+and the VALS hide them; `EditCompose.md:157` keeps "everything the reader chose"): a contradiction put
+to jakob, not resolved. `Edit profile` and the badge while `Signing…` (`Profile.md:105`) are undrawn
+(lean: as built, unchanged). Whether an applicant may edit their profile before their Registration lands
+is open (lean: yes, the hold reads only their own last change). `CommentEdit`'s held `Sign the edit` is
+now named (`commentEdit.sign`, `last` = `settling`); `EditCompose`'s is not, because naming it changes
+`postEdit.sign`'s registered key rule. Waits for: jakob's answers; the `EditCompose` name for round 84's
+breaking change.
+
+### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 566 (#799). `FeedRemoveConfirm` draws `Removing…` (`closedRemoving`) and the
+failure (`closedFailed`) under the card. Open: the stream's closed road (`ReelMenu.md:45`; lean: the
+rail's row line); the post's page and the thread (ruled in `RemoveConfirm.md:23-27` and
+`CommentRemoveConfirm.md:23-27`, undrawn until the next point is settled); the card's two row-line places,
+the comfort line inside `PostCard` and the removal's beneath it (lean: one slot, inside); the dialog closed
+after a failure it showed (lean: as built, nothing removed, no line); the dialog raised again over a
+removal still out (lean: as built). Waits for: jakob's picks.
+
+### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (5). `DeleteAccountConfirmed`'s link check is listed with the reads in
+copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTERNAL` the no-answer line,
+`Can't reach the server — the deletion can't be confirmed right now.`; but it is also an act, where
+`NetworkError.md:35` says an `INTERNAL` line never says the server can't be reached. Left without a
+pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
+network error answers", which names no shape. Waits for: jakob's reading.
