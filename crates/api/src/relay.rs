@@ -276,8 +276,8 @@ pub async fn submit_pre_signed<B: L1Boundary>(
 ///
 /// The send is marked on the row before the host is called
 /// ([`staged::mark_approval_sent`]), so a crash or an unknown outcome
-/// after the host took the approval still leaves the GC keeping the
-/// write, and the write reads `APPROVAL_UNCONFIRMED`
+/// after the host took the approval leaves a write the GC never expires,
+/// and the write reads `APPROVAL_UNCONFIRMED`
 /// ([`staged::approval_left`]); only a definite refusal takes the mark
 /// back. A failure before the mark sent nothing and is answered as
 /// itself. Every failure after it that is not a definite refusal is
@@ -356,13 +356,14 @@ fn taken_then_failed(id: Uuid, e: impl std::fmt::Display) -> RelayError {
 /// (`Authentication`), the act is unknown to it (`UnknownAct`), or it
 /// refused the act's formation or identifier (`Formation`, `Conflict`).
 /// A `Substrate` failure (storage, transport, a timeout) leaves the
-/// outcome unknown, so the mark stands, the GC keeps the write
+/// outcome unknown, so the mark stands, the GC never expires the write
 /// (data-model.md "Staged writes") and the answer is
 /// [`RelayError::OutcomeUnknown`].
 ///
 /// A definite refusal is answered as the refusal even when taking the mark
 /// back fails: the host took nothing, and the mark that stands only makes
-/// the write read `APPROVAL_UNCONFIRMED`, the safe side, until it expires.
+/// the write read `APPROVAL_UNCONFIRMED`, the safe side, until the same
+/// approval sent again is answered.
 async fn approval_failed(pool: &PgPool, id: Uuid, e: BoundaryError) -> RelayError {
     let refusal = match e {
         BoundaryError::Substrate(m) => return RelayError::OutcomeUnknown { id, reason: m },
@@ -425,6 +426,11 @@ fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Resu
 /// half of the admission Registration's relay, and the hold's own re-check
 /// when the funding settled under it. Idempotent: the substrate's approve
 /// is, and the hold is cleared only for the witness that was relayed.
+///
+/// A definite refusal clears the hold too ([`staged::refuse_held_approval`]):
+/// the host will not take that witness, and a hold left standing would be
+/// relayed again on every settlement pass. An unknown outcome keeps it, so
+/// the next pass sends the same witness again.
 pub async fn relay_held<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -447,6 +453,14 @@ pub async fn relay_held<B: L1Boundary>(
             tracing::info!(staged = %id, "held admission Registration relayed after its funding settled");
             Ok(())
         }
-        Err(e) => Err(approval_failed(pool, id, e).await),
+        Err(e) => {
+            let failed = approval_failed(pool, id, e).await;
+            if !matches!(failed, RelayError::OutcomeUnknown { .. }) {
+                staged::refuse_held_approval(pool, id, &approval_signature)
+                    .await
+                    .map_err(|e| taken_then_failed(id, e))?;
+            }
+            Err(failed)
+        }
     }
 }

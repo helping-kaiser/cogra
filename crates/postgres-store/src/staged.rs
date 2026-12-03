@@ -1101,20 +1101,24 @@ pub async fn held_approvals_ready(pool: &PgPool) -> Result<Vec<HeldApproval>, St
 
 /// Records that an approval is being sent to the host, in a committed
 /// write before the call: a crash, a transport error or a timeout after
-/// the host took the approval leaves the mark standing, and the GC keeps
-/// the write ([`reap_expired`]). The host's answer settles the send:
+/// the host took the approval leaves the mark standing, and the GC never
+/// expires the write ([`expire_due`]). The host's answer settles the send:
 /// [`record_relaying`] or [`release_held_approval`] when it accepted,
 /// [`approval_refused`] when it refused.
 ///
 /// The mark is a count of open sends, so a refusal of one send never takes
 /// back another send of the same approval still in flight. Only a sealed
-/// write the GC has not kept is marked; any other is refused, and nothing
-/// is sent — a write the GC deleted can no longer be relayed.
+/// write in `awaiting_approval` or `relaying` the GC has not kept is
+/// marked; any other is refused with its state, and nothing is sent. The
+/// state guard and [`expire_due`]'s are one row's two updates, so they
+/// serialize: a write marked first is never expired, and one expired first
+/// is never sent.
 pub async fn mark_approval_sent(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
     let marked = sqlx::query!(
         "UPDATE staged_writes
          SET approval_sends_open = approval_sends_open + 1, updated_at = NOW()
-         WHERE id = $1 AND kept_at IS NULL AND content_commitment IS NOT NULL",
+         WHERE id = $1 AND kept_at IS NULL AND content_commitment IS NOT NULL
+           AND state IN ('awaiting_approval', 'relaying')",
         id,
     )
     .execute(pool)
@@ -1123,7 +1127,7 @@ pub async fn mark_approval_sent(pool: &PgPool, id: Uuid) -> Result<(), StagedErr
     if marked == 1 {
         Ok(())
     } else {
-        Err(StagedError::NotFound(id))
+        Err(missed_transition(pool, id, "awaiting_approval or relaying").await)
     }
 }
 
@@ -1149,8 +1153,9 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
 /// an answer that never came, the column still reads `awaiting_approval`
 /// while the host may hold the approval and order the act.
 ///
-/// A row that is gone answers false: the GC deletes only writes with no
-/// send open and no acceptance ([`reap_expired`]).
+/// A row that is gone answers false: the GC expires and deletes only
+/// writes with no send open and no acceptance ([`expire_due`],
+/// [`reap_expired`]).
 pub async fn approval_left(pool: &PgPool, id: Uuid) -> Result<bool, StagedError> {
     Ok(sqlx::query_scalar!(
         r#"SELECT (approval_sends_open > 0
@@ -1201,6 +1206,28 @@ pub async fn release_held_approval(
     signature: &[u8],
 ) -> Result<(), StagedError> {
     mark_approved(pool, id).await?;
+    sqlx::query!(
+        "UPDATE staged_writes SET held_approval_signature = NULL, updated_at = NOW()
+         WHERE id = $1 AND held_approval_signature = $2",
+        id,
+        signature,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Clears a hold the host definitely refused — only the witness that was
+/// refused, so a retry that replaced it in the meantime keeps its own. The
+/// settlement pass relays every hold it finds ([`held_approvals_ready`]),
+/// so a refused hold left in place would be sent again on every pass. The
+/// write stays in `relaying` with nothing held; with no send open and no
+/// acceptance, the collection expires it at its horizon ([`expire_due`]).
+pub async fn refuse_held_approval(
+    pool: &PgPool,
+    id: Uuid,
+    signature: &[u8],
+) -> Result<(), StagedError> {
     sqlx::query!(
         "UPDATE staged_writes SET held_approval_signature = NULL, updated_at = NOW()
          WHERE id = $1 AND held_approval_signature = $2",
@@ -1464,7 +1491,9 @@ pub async fn landed_without_content_row(pool: &PgPool) -> Result<Vec<PromotedWri
 ///
 /// A write already in a terminal state is refused as `WrongState`, not as
 /// `NotFound`: the row is there, and saying otherwise would send a caller
-/// looking for a write it is holding.
+/// looking for a write it is holding. Its one caller is the seal leg, on a
+/// write in `sealing`, which no approval has left: [`mark_approval_sent`]
+/// marks only a write in `awaiting_approval` or `relaying`.
 pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(), StagedError> {
     let mut tx = pool.begin().await?;
     let expired = sqlx::query_as!(
@@ -1487,24 +1516,33 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
 }
 
 /// GC, first phase: expires every unlanded staged write prepared at least
-/// `gc_after_epochs` epochs ago — never a carried act, which the server
-/// holds for its author until the landing however long that takes
-/// (auth.md "Application"), taking whatever it had on screen while
-/// pending with it in the same transaction. The content leaves every
-/// reader's view at once — on the graph nothing ever existed
-/// (substrate.md §6) — while the row itself remains until the reap: a
-/// device polling a lost handshake sees the terminal state rather than a
-/// vanished id, and the payload stays with it, invisible, so a record
-/// that lands late can still be promoted.
+/// `gc_after_epochs` epochs ago whose approval never left for the host,
+/// taking whatever it had on screen while pending with it in the same
+/// transaction. The content leaves every reader's view at once — on the
+/// graph nothing ever existed (substrate.md §6) — while the row itself
+/// remains until the reap: a device polling a lost handshake sees the
+/// terminal state rather than a vanished id, and the payload stays with
+/// it, invisible, so a record that lands late can still be promoted.
+///
+/// The horizon never expires two kinds of write. A carried act, which the
+/// server holds for its author until the landing however long that takes
+/// (auth.md "Application"). And a write whose approval may have reached
+/// the host — a send is open ([`mark_approval_sent`]) or the host's
+/// acceptance is recorded ([`mark_approved`]): an approved act has no
+/// expiry at the host, so it may still be ordered, and only its landing
+/// or the host's answer to the same approval sent again settles it
+/// ([`approval_left`]). A definite refusal takes the send back
+/// ([`approval_refused`]), and the write is then expired as any other.
 ///
 /// A write that declares a dependency collected before any approval of it
-/// left expires in the same pass, whatever its own horizon: the relay
-/// never approves an expired write, so that dependency can never be
-/// ordered, and the host orders no act ahead of its dependencies
-/// (layer1-interface.md §8.2). A walk-back netting such a dependency would
-/// otherwise stay pending beside it, and the author's own read would net
-/// the walk-back alone — the negation of what it cancelled. The pass
-/// repeats until no write moves, and a write it expired is a dead
+/// left expires in the same pass, whatever its own horizon and whether or
+/// not its own approval left: the relay never approves an expired write,
+/// so that dependency can never be ordered, and the host orders no act
+/// ahead of its dependencies (layer1-interface.md §8.2). This is the one
+/// way a write whose approval left is expired. A walk-back netting such a
+/// dependency would otherwise stay pending beside it, and the author's own
+/// read would net the walk-back alone — the negation of what it cancelled.
+/// The pass repeats until no write moves, and a write it expired is a dead
 /// dependency in turn, approved or not, so a chain of dependents goes
 /// together.
 pub async fn expire_due(
@@ -1519,6 +1557,7 @@ pub async fn expire_due(
          SET state = 'expired', expired_epoch = $1, updated_at = NOW()
          WHERE state NOT IN ('landed', 'expired', 'carried')
            AND prepared_epoch + $2 <= $1
+           AND approved_at IS NULL AND approval_sends_open = 0
          RETURNING node_id, pre_signed_at",
         current_epoch,
         gc_after_epochs,
@@ -1759,8 +1798,10 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// after expiry, returning how many it reaped.
 ///
 /// The host can still hold an approved act and order it later. Its
-/// author may not be able to pay yet, or a dependency may be missing. So
-/// the reap keeps the row of every write whose approval was sent: accepted
+/// author may not be able to pay yet, or a dependency may be missing.
+/// [`expire_due`] does not expire such a write; the keeps below serve any
+/// expired row that holds one all the same. The reap keeps the row of
+/// every write whose approval was sent: accepted
 /// by the host (`approved_at`), or sent with no refusal back
 /// ([`mark_approval_sent`]). A kept row is the act's structure, and holds
 /// what the act's late landing, its redaction and an ordering fraud proof
