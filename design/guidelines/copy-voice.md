@@ -3612,14 +3612,15 @@ sentences, all present tense of the act that happened:
   line says where: `in Sunday at the tide market`. A mention's and a
   citation's piece, once removed, is named by kind and author, `in
   @mira's removed post` (*Naming a removed or deleted thing*;
-  `Notifications`' `piece` chip).
+  `Notifications`' `piece` chip; round 82 draws the comment's first
+  words, `in @ada's removed comment`, `cited your comment` and the two
+  removal marks there).
 - `@rafa is ready for your approval` — an applicant staged through your
   invite who has finished both proofs. The person is the subject, not the
   application: *An application is ready* names the schema, and what the
   inviter is being asked about is a someone.
-- `@juno landed through your invite` — becomes `@juno landed through your
-  vouch` in round 82 (jakob 2026-12-03, question 47): true for an invite and
-  for an ask link answered alike. *Landed* is already the word the
+- `@juno landed through your vouch` (jakob 2026-12-03, question 47): true
+  for an invite and for an ask link answered alike. *Landed* is already the word the
   approval flow speaks (`Your registration is landing`), so the invite's
   other end keeps it.
 - `@mira approved your application` — the approver's act, named as
