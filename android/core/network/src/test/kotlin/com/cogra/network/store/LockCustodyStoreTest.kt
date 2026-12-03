@@ -46,6 +46,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -121,13 +122,19 @@ private class HeldBack {
     }
 }
 
-/** The server with an issue answer that can be held back (a slow network). */
+/** The server with an issue or a release answer that can be held back (a slow network). */
 private class HeldBackIssue(private val inner: FakeDeviceLockRepository) : DeviceLockRepository by inner {
     val hold = HeldBack()
+    val releaseHold = HeldBack()
 
     override suspend fun issue(accessToken: String?): Outcome<IssuedLock> {
         hold.pass()
         return inner.issue(accessToken)
+    }
+
+    override suspend fun release(lock: String, password: String, accessToken: String?): Outcome<ByteArray> {
+        releaseHold.pass()
+        return inner.release(lock, password, accessToken)
     }
 }
 
@@ -713,6 +720,30 @@ class LockCustodyStoreTest {
         w.edits.diskFails = false
         assertThat(w.encrypted.names("locked:$A:")).isEqualTo(locked)
         assertThat(w.custody.unlock(A, secret)).isEqualTo(LockOpening.OPENED)
+    }
+
+    @Test
+    fun `an_unlock_that_finds_the_set_already_opened_reports_no_loss_and_holds_the_lock`() = runTest {
+        // Two presses of one sign-in: the slow one's release answers after the
+        // fast one opened the set. An empty set is no dead lock — nothing was
+        // lost — and the released lock is the slot's own lock, held again.
+        val w = World()
+        val seed = w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        val secret = w.server.rows.getValue(id).second
+        w.engine.lock(A)
+        w.issues.releaseHold.holdNext()
+        val slow = async { w.engine.signIn(A, PASSWORD, "token-$A", true) }
+        w.issues.releaseHold.reached.await()
+        assertThat(w.engine.signIn(A, PASSWORD, "token-$A", true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        w.issues.releaseHold.release()
+        assertThat(slow.await()).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        assertThat(w.custody.lockId(A)).isEqualTo(id)
+        assertThat(w.custody.heldLock(A)?.secret).isEqualTo(secret)
+        assertThat(w.server.rows.keys).containsExactly(id)
+        assertThat(w.encrypted.get("acct:$A:actor_seed")).isEqualTo(seed)
+        // At the store: an empty set opens vacuously and changes nothing.
+        assertThat(w.custody.unlock(B, secret)).isEqualTo(LockOpening.OPENED)
     }
 
     @Test
