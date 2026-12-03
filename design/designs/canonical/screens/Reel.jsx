@@ -21,9 +21,13 @@
    too. A square stands screen-wide with the black above and below; a clip
    taller than the stage stands whole as tall as it, the black beside it. The
    caption, the rail and the washes keep their places over the black. The
-   `shape` chip draws the fit: `portrait`, the lakeside, and `square`, the
-   grapes clip's frame under the same rail and caption, as the `title` chip
-   borrows @tobias's title (one fit, one picture changed). The stream pages
+   `shape` chip draws the fit: `portrait`, the lakeside, `square`, the
+   grapes clip's frame, and `four-five`, the comment clip's 512 × 640 poster
+   standing in as a post's 4:5 clip (jakob 2026-12-03, question 21 (a): the
+   existing comment picture, no new file), each under the same rail and
+   caption, as the `title` chip borrows @tobias's title (one fit, one picture
+   changed). A 4:5 clip is less tall for its width than the stage, so it
+   stands screen-wide with the black above and below. The stream pages
    vertically: up brings the next clip, down the one before, from the tapped
    clip both ways through the list; it never wraps and never moves on by
    itself.
@@ -116,11 +120,11 @@ export const PROPS = {
     options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "copied", "unloaded", "unloaded-bare", "loading"],
     default: "playing",
   },
-  shape: { editor: "enum", options: ["portrait", "square"], default: "portrait" },
+  shape: { editor: "enum", options: ["portrait", "square", "four-five"], default: "portrait" },
   caption: { editor: "enum", options: ["folded", "unfolded"], default: "folded" },
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", lineUnsigned: this.props.state === "unsigned" ? "block" : "none", lineRefused: this.props.state === "refused" ? "block" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape === "square" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", lineUnsigned: this.props.state === "unsigned" ? "block" : "none", lineRefused: this.props.state === "refused" ? "block" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
@@ -144,6 +148,14 @@ export function Screen() {
           src="gallery-grapes.jpg"
           alt="Two hands turning a bunch of grapes in the light."
           style={{ ...REEL_CLIP_FIT, display: "{{squareShown}}" }}
+        />
+        {/* THE `shape` CHIP'S `four-five` (jakob 2026-12-03, question 21 (a)):
+            the comment clip's 4:5 poster as a post's clip, whole, screen-wide
+            on the black, the black above and below it (Reel.md, the fit). */}
+        <img
+          src="comment-camera.jpg"
+          alt="A person holding a film camera"
+          style={{ ...REEL_CLIP_FIT, display: "{{fourFiveShown}}" }}
         />
         {/* THE `state` CHIP'S `unloaded` (round 50, jakob 2026-11-17, C6): the
             clip itself cannot load, so its cover stands in the stream, whole
