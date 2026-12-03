@@ -7782,3 +7782,13 @@ check's shape, but no answer at all has no words there. The reset link's own are
 of landing, words already blessed]; (b) words of its own. For jakob.
 Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
 Closed by jakob 2026-12-03 (~17:17), round 82's proposal 3 "as rec": the drawn `fault` stands.
+
+### 367 · An account whose balance can't cover an act · *design + contract* · **filed 2026-12-03**
+
+jakob 2026-12-03 (~17:52), question 11: "you can draw it already (as we will need it for when we swap
+our stand-in for the real L1 where top ups exist) but it is low prio as we do not need it right now."
+Impl's facts (seam 558): both clients read `You can't sign right now` for one refusal code that covers
+the budgets (waiting cures them) and the balance (never cured in the stand-in; a top-up on the real L1).
+Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
+its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
+then his pick and the words. Beside 361.
