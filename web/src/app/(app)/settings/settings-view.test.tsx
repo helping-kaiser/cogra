@@ -1393,10 +1393,10 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
 
   it("while the lock runs the dialog holds: no answer takes a press, the scrim and Escape wait", async () => {
     const r = await openDialog();
-    let finish = (_held: "held" | "failed") => {};
+    let finish: (held: "held" | "failed") => void = () => {};
     r.deviceLock.ensureHeld.mockImplementationOnce(
       () =>
-        new Promise((resolve) => {
+        new Promise<"held" | "failed">((resolve) => {
           finish = resolve;
         }),
     );

@@ -20,7 +20,7 @@ describe("the sign-out dialog's lock fault", () => {
     ["noAnswer", "That didn't send. Try again.", "Retry"],
     ["refused", "That didn't go through. Try again.", "Retry"],
     ["limited", "Too many tries. Wait a little, then try again.", "Sign out, keep them locked"],
-  ] as const)("%s reads its line in the dialog and the answer reads %s", (fault, line, word) => {
+  ] as const)("%s: the line %s in the dialog, the answer reading %s", (fault, line, word) => {
     renderDialog(fault);
     const faultLine = screen.getByTestId("settings.dialog.line");
     expect(faultLine).toHaveTextContent(line);
