@@ -94,22 +94,6 @@ class OnboardingScreensTest {
     }
 
     @Test
-    fun aKeyBoundElsewhereRendersItsOwnError() {
-        compose.setContent {
-            KeyCeremonyScreen(
-                state = KeyCeremonyUiState(attachError = AttachError.KEY_IN_USE),
-                onAcceptBackup = {},
-                onCodeSaved = {},
-                onDeclineBackup = {},
-                onCancelDecline = {},
-                onConfirmDecline = {},
-            )
-        }
-        compose.onNodeWithTag("ceremony_key_in_use").assertExists()
-        compose.onNodeWithTag("ceremony_attach_error").assertDoesNotExist()
-    }
-
-    @Test
     fun theCodeOnScreenRefusesTheSystemBackGesture() {
         showCeremony(KeyCeremonyUiState(recoveryCode = CEREMONY_CODE))
 

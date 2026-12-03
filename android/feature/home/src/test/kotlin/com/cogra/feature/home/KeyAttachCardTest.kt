@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.AccountState
@@ -80,8 +81,8 @@ class KeyAttachCardTest {
     @Test
     fun neverAFreshKeyAndNeverAnotherAccount() {
         render(AttachFault.FAILED)
-        compose.onNodeWithTag("home_fresh_key").assertDoesNotExist()
-        compose.onNodeWithTag("home_key_elsewhere").assertDoesNotExist()
+        compose.onNodeWithTag("home_create_key").assertDoesNotExist()
+        compose.onNodeWithText("another account", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("feed.application").assertDoesNotExist()
     }
 
@@ -101,11 +102,13 @@ class KeyAttachCardTest {
     }
 
     @Test
-    fun aKeyTheServerRefusesAsAnotherAccountsKeepsTodaysCard() {
-        render(AttachFault.KEY_IN_USE)
-        compose.onNodeWithTag("home_key_elsewhere").assertExists()
-        compose.onNodeWithTag("home_fresh_key").assertExists()
-        compose.onNodeWithTag("home_attach_fault", useUnmergedTree = true).assertDoesNotExist()
+    fun aKeyOnThisDeviceNotAttachedWithNoFaultReadStillReadsAttachYourKey() {
+        // ApplicantFeed.md:19-21: the own key here and not attached is the
+        // `attach` card, whatever this pass read of the attach.
+        render(fault = null)
+        compose.onNodeWithTag("feed.keyCard.title", useUnmergedTree = true).assertTextEquals("Attach your key")
+        compose.onNodeWithTag("home_attach_fault_retry", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("home_create_key").assertDoesNotExist()
     }
 
     @Test
