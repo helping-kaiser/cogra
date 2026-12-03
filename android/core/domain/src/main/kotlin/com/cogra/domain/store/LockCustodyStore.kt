@@ -12,6 +12,33 @@ class HeldLock(val id: String, val secret: ByteArray)
 class LockHold(val held: Boolean, val unused: String?)
 
 /**
+ * What [LockCustodyStore.unlock] found. Only [WILL_NOT_OPEN] is proof that a
+ * locked set is dead: the store gave back every record and one of them
+ * refused the server's own secret. A store that could not give its records
+ * back proves nothing about the lock, so [UNREADABLE] keeps the set for the
+ * next attempt.
+ */
+enum class LockOpening {
+    /** Every locked record opened and is back in place (or nothing was locked). */
+    OPENED,
+
+    /** A record the store read whole will not open under this secret; nothing changed. */
+    WILL_NOT_OPEN,
+
+    /** The store could not read the set (its own cipher or the disk failed); nothing changed. */
+    UNREADABLE,
+}
+
+/** The lock's id as the store reads it: an unreadable id is not an absent one. */
+sealed interface StoredLockId {
+    data class Present(val id: String) : StoredLockId
+
+    data object Absent : StoredLockId
+
+    data object Unreadable : StoredLockId
+}
+
+/**
  * The device lock's custody operations (sign-out-custody slice L2).
  *
  * A "don't remember" account keeps nothing usable on the device once its
@@ -49,6 +76,9 @@ interface LockCustodyStore {
     /** The lock's id — while signed in and while locked alike. */
     suspend fun lockId(account: String): String?
 
+    /** The same id, keeping "not there" apart from "could not be read" — the unlock's read. */
+    suspend fun readLockId(account: String): StoredLockId
+
     /**
      * Forgets the lock locally, id and secret, and answers the id it dropped
      * for the caller to discard. Decided inside the edit: while the slot is
@@ -79,14 +109,18 @@ interface LockCustodyStore {
     /**
      * THE UNLOCK, one edit: every locked record opened under [secret] and put
      * back, the locked records removed. All or nothing: a record that will not
-     * open leaves everything as it was and answers false.
+     * open, or a set the store cannot read, leaves everything as it was, and
+     * the answer says which of the two it was.
      */
-    suspend fun unlock(account: String, secret: ByteArray): Boolean
+    suspend fun unlock(account: String, secret: ByteArray): LockOpening
 
     /**
      * DELETES A LOCKED SET THE SERVER CAN NO LONGER OPEN — the one deletion of
      * locked material there is (PR-62: complete the sign-in, delete the dead
      * ciphertext, say so once). The lock's id and pending mark go with it.
+     * Called only on proof: the server no longer knows the lock, the slot
+     * names no lock, or [unlock] answered [LockOpening.WILL_NOT_OPEN] —
+     * never because the store could not be read.
      */
     suspend fun deleteDeadLockedSet(account: String)
 
