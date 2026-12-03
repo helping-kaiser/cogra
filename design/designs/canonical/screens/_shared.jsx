@@ -4518,8 +4518,10 @@ function ChangeHandleBody({ value = "" } = {}) {
    REGISTERED under `reportProblem` (seam 505): the band `header`, the field
    `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
    `.time` with the copy control `facts.to.copy` and its fault
-   `facts.copyFault`, the line under them `note`, and `Send by email`
-   `commit`. The headline and the lead are the page's words, unnamed. */
+   `facts.copyFault`, the line under them `note`, `Send by email`
+   `commit`, and the copy's `Copied` the page's `snackbar` (`copied`, drawn
+   on `ReportProblem` alone). The headline and the lead are the page's
+   words, unnamed. */
 function ReportCopyGlyph({ node }) {
   return (
     <button
@@ -4547,7 +4549,7 @@ function ReportCopyGlyph({ node }) {
   );
 }
 
-function ReportProblemBody({ words, copyFailed }) {
+function ReportProblemBody({ words, copyFailed, copied }) {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" node="header" />
@@ -4604,6 +4606,11 @@ function ReportProblemBody({ words, copyFailed }) {
           <Button style={{ width: "100%" }} node="commit">Send by email</Button>
         </div>
       </div>
+      {copied && (
+        <span style={{ display: copied }}>
+          <Snackbar message="Copied" offset={16} node="snackbar" />
+        </span>
+      )}
     </>
   );
 }

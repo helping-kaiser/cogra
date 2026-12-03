@@ -55,18 +55,24 @@
    address stays selectable text, no line and no `Retry`
    (`ReportProblem.md`); `copyFault` is registered and a registered path
    may not stop rendering, so the value and its path leave together in
-   round 84's breaking change. REGISTERED under `reportProblem`
+   round 84's breaking change. The chip's `copied` draws the copy that went
+   through as the browser answers it, and Android before 13: `Copied` in the
+   house snackbar, 16px off the foot of a page with no bar
+   (`SettingsUnhidden`'s; round 83, part c, seam 564, 3) — on Android 13
+   and later the system's own confirmation answers alone (`ReportProblem.md`).
+   REGISTERED under `reportProblem`
    (`ReportProblemBody`'s note names the parts). */
 export const NODE = "reportProblem";
 export const PROPS = {
-  copy: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+  copy: { editor: "enum", options: ["rest", "copied", "failed"], default: "rest" },
 };
-export const VALS = `copyFailedShown: this.props.copy === "failed" ? "block" : "none"`;
+export const VALS = `copyFailedShown: this.props.copy === "failed" ? "block" : "none", copiedShown: this.props.copy === "copied" ? "contents" : "none"`;
 export function Screen() {
   return (
     <ReportProblemBody
       words="I tried to post with a citation and the seal said this shouldn't have happened. Try again said the same thing."
       copyFailed="{{copyFailedShown}}"
+      copied="{{copiedShown}}"
     />
   );
 }

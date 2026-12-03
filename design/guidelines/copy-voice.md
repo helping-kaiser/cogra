@@ -406,7 +406,8 @@ cards and profile, the Reel's share without a share sheet) and `Copied`
 (the report's address, the key export's two copies). They stand in the
 browser, and on Android before 13, which shows no confirmation of its
 own. The recovery code's `Code copied` is a line, the browser's alone.
-Drawn on the boards as they stand: `Reel`'s `Link copied` is the browser's
+Drawn on the boards as they stand: `Reel`'s `Link copied` and
+`ReportProblem`'s `Copied` (its `copy` chip's `copied`) are the browser's
 reading.
 
 ## The "?" dialogs
