@@ -30,10 +30,9 @@ function client() {
 }
 
 function fakeCeremony(overrides: Partial<KeyCeremony> = {}): KeyCeremony & {
-  flushes: number;
   attaches: number;
 } {
-  const state = { flushes: 0, attaches: 0 };
+  const state = { attaches: 0 };
   return {
     createActorKey: () => Promise.reject(new Error("unused")),
     publicIdentity: () => Promise.resolve(null),
@@ -41,15 +40,8 @@ function fakeCeremony(overrides: Partial<KeyCeremony> = {}): KeyCeremony & {
       state.attaches += 1;
       return Promise.resolve({ kind: "success", value: true as const });
     },
-    createPendingBackup: () => Promise.reject(new Error("unused")),
-    uploadPendingBackup() {
-      state.flushes += 1;
-      return Promise.resolve(true);
-    },
+    prepareBackedKey: () => Promise.reject(new Error("unused")),
     ...overrides,
-    get flushes() {
-      return state.flushes;
-    },
     get attaches() {
       return state.attaches;
     },
@@ -147,12 +139,12 @@ describe("registration signer", () => {
     });
   }
 
-  it("returns the status refusal before flushing anything", async () => {
+  it("returns the status refusal before attaching anything", async () => {
     server.use(statusHandler(null));
     const ceremony = fakeCeremony();
     const progress = await signer({ ceremony }).advance();
     expect(progress.kind).toBe("refused");
-    expect(ceremony.flushes).toBe(0);
+    expect(ceremony.attaches).toBe(0);
   });
 
   it("maps a transport fault to failed", async () => {
@@ -189,14 +181,6 @@ describe("registration signer", () => {
     const writeSigner = fakeWriteSigner({ kind: "done", id: "sw-1", state: "RELAYING" });
     expect(await signer({ writeSigner }).advance()).toEqual({ kind: "member" });
     expect(writeSigner.calls).toBe(0);
-  });
-
-  it("flushes the parked backup on every pass, before branching", async () => {
-    server.use(statusHandler(me({ accountState: "MEMBER" })));
-    const ceremony = fakeCeremony();
-    const progress = await signer({ ceremony }).advance();
-    expect(progress).toEqual({ kind: "member" });
-    expect(ceremony.flushes).toBe(1);
   });
 
   // facts-63 road 4: a blob parked while its code was on screen, never typed
