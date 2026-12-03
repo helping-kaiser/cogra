@@ -615,10 +615,23 @@ function HistoryDayDivider({ children, node, nodeKey }) {
    AA floor for a label and under 3:1 for the mark — and the page's own inks
    fare no better (`on-surface-variant` 4.0:1 light, `on-surface` 1.8:1
    dark). So the card scopes `--primary`, `--outline`, `--on-surface`,
-   `--on-surface-variant` and `--text-secondary` to `on-tertiary-container`
-   (4.6:1): the mark, an outlined or text button, an inline action and a
-   master drawn inside the card (the ask link's block) all read in the
-   panel's own pair — the reason `inverse` exists, carried to the rest. */
+   `--on-surface-variant`, `--text-secondary` and `--text-failure` to
+   `on-tertiary-container` (4.6:1): the mark, an outlined or text button, an
+   inline action, a master drawn inside the card (the ask link's block) and a
+   fault line all read in the panel's own pair — the reason `inverse` exists,
+   carried to the rest. A fault line on the olive says its failure in words
+   and `Retry`, never in the error colour, which measures 3.4:1 light and
+   1.2:1 dark on this ground. `NOTICE_INKS` is the set, shared with the vouch
+   card's lines. */
+const NOTICE_INKS = {
+  color: "var(--on-tertiary-container)",
+  "--primary": "var(--on-tertiary-container)",
+  "--outline": "var(--on-tertiary-container)",
+  "--on-surface": "var(--on-tertiary-container)",
+  "--on-surface-variant": "var(--on-tertiary-container)",
+  "--text-secondary": "var(--on-tertiary-container)",
+  "--text-failure": "var(--on-tertiary-container)",
+};
 function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
   const notice = tone === "notice";
   const ground = notice ? "var(--tertiary-container)" : "var(--surface-card)";
@@ -630,16 +643,7 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
         boxSizing: "border-box",
         border: "var(--ring-task-width) solid transparent",
         background: `linear-gradient(${ground}, ${ground}) padding-box, var(--ring-task) border-box`,
-        ...(notice
-          ? {
-              color: "var(--on-tertiary-container)",
-              "--primary": "var(--on-tertiary-container)",
-              "--outline": "var(--on-tertiary-container)",
-              "--on-surface": "var(--on-tertiary-container)",
-              "--on-surface-variant": "var(--on-tertiary-container)",
-              "--text-secondary": "var(--on-tertiary-container)",
-            }
-          : {}),
+        ...(notice ? NOTICE_INKS : {}),
       }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
@@ -667,6 +671,30 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
       {body && <p style={{ margin: 0, overflowWrap: "anywhere", fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", color: "var(--text-secondary)", display: bodyDisplay }} data-node={node && "body"}><NameInText text={body} /></p>}
       {children}
     </Card>
+  );
+}
+
+/* THE DOOR TO `DidntSign` (jakob 2026-11-30, 16b + 22), one card on every
+   feed head that draws it (`Feed`, `ApplicantFeed`): the count line as the
+   card's title — `1 thing didn't sign.`, `{n} things didn't sign.` — and
+   `Review` at its end, `ComposeExpired`'s small filled action in
+   `Open the draft`'s place. The feed card's ground (see `Feed`). The
+   `didntSign` chip shows it; `none` draws nothing, so the head is as it was.
+   A board that draws where a failure goes after Close (`SigningAfterClose`,
+   `FeedRemoveConfirm`) shows it unnamed through its own hole (`shown`). */
+const DIDNT_SIGN_CARD_VALS = `didntSignShown: this.props.didntSign === "none" ? "none" : "block", didntSignTitle: this.props.didntSign === "one" ? "1 thing didn't sign." : "2 things didn't sign."`;
+function DidntSignCard({ shown } = {}) {
+  const named = shown === undefined;
+  return (
+    <div style={{ display: named ? "{{didntSignShown}}" : shown }}>
+      <TaskCard title={named ? "{{didntSignTitle}}" : "1 thing didn't sign."} node={named ? "didntSign" : undefined}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <Button size="sm" node={named ? "review" : undefined}>
+            Review
+          </Button>
+        </div>
+      </TaskCard>
+    </div>
   );
 }
 
@@ -880,18 +908,23 @@ const REMOVE_CONFIRM_COPY = {
    `Close` from the press itself — closes the dialog while the removal goes
    on, its wait and its answer on the removed thing's own row. A board draws
    it unnamed beside the named copies, so no path moves. */
-function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, removing = false, node }) {
+/* `noWordBack` IS THE REMOVAL'S APPROVAL WITH NO WORD BACK (jakob 2026-11-30,
+   18a + 20): it may or may not be taken, so the dialog stays locked as it is
+   while it removes — `Keep it` reads `Close` — the line `Can't reach the
+   server — this may or may not have gone through.` stands in its `line`
+   slot, and `Remove` reads `Retry`, which asks the server first. */
+function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, noWordBack = false, removing = false, node }) {
   const { title, body } = REMOVE_CONFIRM_COPY[kind];
   const dialog = (
     <DialogSurface
       onScrimPress={() => {}}
       title={title}
       body={[body, "This is immediate and permanent."]}
-      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : undefined}
+      line={failed ? "That didn't send. Try again." : refused ? "That didn't go through. Try again." : noWordBack ? "Can't reach the server — this may or may not have gone through." : undefined}
       actions={
         <>
-          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused ? "Retry" : "Remove"}</Button>
-          <Button node={node && "keep"}>{removing ? "Close" : "Keep it"}</Button>
+          <Button variant="text" busy={removing} busyLabel="Removing…" node={node && "remove"}>{failed || refused || noWordBack ? "Retry" : "Remove"}</Button>
+          <Button node={node && "keep"}>{removing || noWordBack ? "Close" : "Keep it"}</Button>
         </>
       }
       node={node}
@@ -2139,7 +2172,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2186,6 +2219,16 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             <TransportError message="That didn't send. Try again." />
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Back</Button>
+          </div>
+        ) : state === "noWordBack" ? (
+          /* NO WORD BACK ON THE APPROVAL (jakob 2026-11-30, 18a + 20): the
+             post may or may not be out, so the seal stays locked as it is
+             while it signs — the way out reads `Close`, the fact rows do not
+             open — and `Retry` first asks the server what became of it. */
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <TransportError message="Can't reach the server — this may or may not have gone through." />
+            <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
+            <Button variant="text" style={{ width: "100%" }}>Close</Button>
           </div>
         ) : state === "writeRule" ? (
           <>
@@ -2974,11 +3017,21 @@ function editFootSign({ unchanged, faultHoles }) {
    and the commit alone, its way back the header's arrow and X, which the
    fault leaves where they are. The `fault` chip draws it on `EditCompose`
    and `CommentEdit`, keyed by the answer. */
-const EDIT_FAULT_LINES = { unsent: "That didn't send. Try again.", refused: "That didn't go through. Try again." };
+/* `no-word-back` (jakob 2026-11-30, 18a + 20; `EditCompose` alone draws it):
+   the edit's approval got no word back, so it may or may not be taken — the
+   line `Can't reach the server — this may or may not have gone through.`
+   over the same outlined `Retry`, which asks the server first, the fields
+   locked as while it signs and the X named `Close`. */
+const EDIT_FAULT_LINES = {
+  unsent: "That didn't send. Try again.",
+  refused: "That didn't go through. Try again.",
+  "no-word-back": "Can't reach the server — this may or may not have gone through.",
+};
+const EDIT_FAULT_HOLES = { unsent: "Unsent", refused: "Refused", "no-word-back": "NoWordBack" };
 
-function editFault() {
-  return Object.entries(EDIT_FAULT_LINES).map(([answer, line]) => (
-    <div key={answer} style={{ display: `{{fault${answer === "unsent" ? "Unsent" : "Refused"}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+function editFault(answers = ["unsent", "refused"]) {
+  return answers.map((answer) => [answer, EDIT_FAULT_LINES[answer]]).map(([answer, line]) => (
+    <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
         <TransportError message={line} />
         <Button variant="outline" style={{ width: "100%" }} node="retry">
@@ -3101,7 +3154,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
         {editFootCount({ unchanged, faultHoles: holes })}
         {editFootSign({ unchanged, faultHoles: holes })}
-        {holes && editFault()}
+        {holes && editFault(["unsent", "refused", "no-word-back"])}
       </div>
     </>
   );
@@ -3560,14 +3613,13 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
-     parent the reply's wait or its failure stands instead — the
-     commit's own in-flight label in the pending marker's quiet register, or
-     the failure line with Retry. Nothing is drawn as a card before its
-     signature is taken. */
+     parent the reply's wait stands instead — the commit's own in-flight
+     label in the pending marker's quiet register. Nothing is drawn as a
+     card before its signature is taken; a failure is a row on `DidntSign`. */
   const expanded = landed || afterClose !== undefined || removedOther;
   const closeLine = afterClose === undefined ? null : (
     <div style={{ padding: "var(--space-2) 0 0 var(--space-6)" }}>
-      {afterClose === "failed" ? <SigningPending row message="Your comment didn't sign." onRetry={() => {}} /> : <PendingMarker label="Signing comment…" />}
+      <PendingMarker label="Signing comment…" />
     </div>
   );
   const readerCopy = (value) => (node ? { "data-node-chip": "reader", "data-node-key": value } : null);
@@ -4116,11 +4168,53 @@ function ChangeHandleBody({ value = "" } = {}) {
    `Send by email` is live whatever the field holds — the carve-out from the
    disabled-until-filled law (readme §4, *Interaction states*; jakob
    2026-10-05): the law gates commits, and a handoff that only prefills
-   another app's draft is not one. */
-function ReportProblemBody({ words }) {
+   another app's draft is not one.
+
+   THE `To` ROW CARRIES A COPY CONTROL, ALWAYS (jakob 2026-11-30, 28d: "give
+   the email adress as copy to clipboard option"): the invite link's copy
+   glyph (`PayoutAddress`'s control, drawn here as `ReportCopyGlyph`), named
+   `Copy the address`, the master's own name. It stands whatever the device
+   has for mail, because a browser cannot know. A copy that does not go
+   through says so in the house line under the row it was pressed on
+   (`copyFault`, the `copy` chip's `failed`), as the invite link's copy fault
+   stands on its card.
+
+   REGISTERED under `reportProblem` (seam 505): the band `header`, the field
+   `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
+   `.time` with the copy control `facts.to.copy` and its fault
+   `facts.copyFault`, the line under them `note`, and `Send by email`
+   `commit`. The headline and the lead are the page's words, unnamed. */
+function ReportCopyGlyph({ node }) {
+  return (
+    <button
+      type="button"
+      aria-label="Copy the address"
+      onClick={() => {}}
+      data-node={node}
+      className="cg-state cg-focus cg-hit"
+      style={{
+        width: "32px",
+        height: "32px",
+        display: "grid",
+        placeItems: "center",
+        border: 0,
+        background: "none",
+        borderRadius: "var(--radius-full)",
+        color: "var(--text-secondary)",
+        padding: 0,
+        cursor: "pointer",
+        flex: "none",
+      }}
+    >
+      <Icon name="content_copy" size={18} />
+    </button>
+  );
+}
+
+function ReportProblemBody({ words, copyFailed }) {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" />
+      <PageHeader backHref="#" backLabel="Back" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
         <h1
           style={{
@@ -4147,24 +4241,31 @@ function ReportProblemBody({ words }) {
         </p>
 
         <div style={{ marginTop: 24 }}>
-          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} />
+          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} node="whatHappened" />
         </div>
 
-        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }}>
-          <FactRow label="To" value={REPORT_ADDRESS} />
-          <FactRow label="Version" value={RUNNING_VERSION} />
-          <FactRow label="Running on" value="Firefox on Ubuntu" />
-          <FactRow label="Time" value="01.10.2026, 14:32" last />
+        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
+          <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
+          {copyFailed && (
+            <div style={{ display: copyFailed }} data-node-chip="copy" data-node-key="failed">
+              <div data-node="copyFault">
+                <SigningPending row message="That didn't go through." onRetry={() => {}} />
+              </div>
+            </div>
+          )}
+          <FactRow label="Version" value={RUNNING_VERSION} node="version" />
+          <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
+          <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
         </div>
 
         <div style={{ marginTop: 12 }}>
-          <QuietNote>
+          <QuietNote node="note">
             That's all that goes with your words — no account, no key, nothing you've posted.
           </QuietNote>
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-          <Button style={{ width: "100%" }}>Send by email</Button>
+          <Button style={{ width: "100%" }} node="commit">Send by email</Button>
         </div>
       </div>
     </>
@@ -4202,7 +4303,7 @@ function ReportProblemBody({ words }) {
 const GIVING_AN_OPINION_HELP = "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.";
 const READING_HELP = "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.";
 
-function SettingsBody({ handleChip = false, keptChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
+function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
       <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -4342,32 +4443,12 @@ function SettingsBody({ handleChip = false, keptChip = false, formsChip = false,
             node="recovery"
           />
           <SettingsRow label="Your key" onOpen={() => {}} node="key" />
-          {keptPicks > 0 &&
-            (keptChip ? (
-              /* THE KEPT PICKS' BATCH AFTER CLOSE (round 41; jakob 2026-11-11,
-                 S4 (a)): Close on `KeptPicksSeal` leaves for this page while
-                 the batch goes on, its wait on each target's row; a batch
-                 that fails fails whole, and says so here — `That didn't
-                 sign.` in this row's second line with `Retry` in the trailing
-                 slot, which signs the whole batch again: the Handle row's
-                 failed form below. The failed state is a drawn copy; the rest
-                 row alone carries the name. */
-              <div>
-                <div style={{ display: "{{keptRestShown}}" }}>
-                  <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-                </div>
-                <div style={{ display: "{{keptFailedShown}}" }}>
-                  <SettingsRow
-                    label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`}
-                    status={<span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t sign.</span>}
-                    trailing={<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction>}
-                    inert
-                  />
-                </div>
-              </div>
-            ) : (
-              <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-            ))}
+          {/* THE KEPT PICKS' BATCH AFTER CLOSE: `KeptPicksSeal`'s Close
+              leaves for this page while the batch goes on, its wait the
+              closed ring on each target; while it signs this row is gone, and
+              a batch that fails is one row on `DidntSign` (jakob 2026-11-30,
+              16b + 22). */}
+          {keptPicks > 0 && <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />}
         </SettingsGroup>
 
         {/* WHAT CLEARING THIS DATA ERASES (jakob 2026-10-13, seams 164 and
@@ -5198,6 +5279,20 @@ function ScoreColumn({ children }) {
     <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 12, padding: "8px 16px 0" }}>
       {children}
     </div>
+  );
+}
+
+/* THE STEP'S OWN SENTENCE (jakob 2026-11-30, question 12: "two lines in
+   boxes is fine just not more"). Where a step stands alone — the one step's
+   note on `RankHop`, the records' line on `RankRecords` — it keeps the
+   giver's handle, wraps at its spaces with the handle one unit
+   (`nameInText`), and stops at two lines, cut at its end with "…". The step
+   rows on `RankPath` are one line and name no giver. */
+function TraceStepLine({ text }) {
+  return (
+    <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+      <NameInText text={text} />
+    </span>
   );
 }
 
@@ -6326,7 +6421,17 @@ const ApplicationGroup = ({ label, count, node, nodeKey }) => (
    320-12): the inviter's handle, in the title and the body alike, passes
    through `nameInText`, one unit that never stands on two lines, as
    `VouchAsk`'s title does. `handle` draws it
-   (`NamesLong` passes the longest legal one). */
+   (`NamesLong` passes the longest legal one).
+
+   EVERY INK ON THE OLIVE IS THE REGISTER'S, as on `TaskCard`, but scoped
+   per line rather than over the whole card: the vouch-back pad blooms
+   inside the card's box (`VouchBackPad`) on its own dialog ground and keeps
+   the page's inks, so a card-wide scope would turn the pad's words olive.
+   So each line the card draws on its ground carries `NOTICE_INKS` itself —
+   the title, body and hint the card's ink, the fault line in the row (a
+   failed `Got it`, `VouchBack`) and its `Retry` through the scope, and the
+   stance control's own row line through its `rowInks` — never the error
+   colour or `primary`. */
 function VouchBackCard({ body, actions, handle = "mira", node }) {
   return (
     <Card style={{ flex: "none", background: "var(--tertiary-container)", color: "var(--on-tertiary-container)" }} node={node}>
@@ -6566,14 +6671,7 @@ function KeptApprovalRow({ shown }) {
      go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
      where `Link copied` would have answered. The link stays whole on the
      card, readable by hand. */
-/* `closedFailed` draws a closing that failed after Close (round 43; jakob
-   2026-11-11, S5; backlog 190): `row` the single close's — @imke's row stands
-   as it was and the line under it reads `That didn't sign.` with `Retry`,
-   `FeedRemoveConfirm`'s `closedFailed` on this host; `group` the link's whole
-   closing — the same line under the group's label, where its `Close all`
-   stands, the batch failing whole as the kept picks' does on its one row
-   (`Settings`' `kept`). Both lines are drawn copies and carry no name. */
-function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFailed }) {
+function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
   return (
     <>
       <PageHeader title="Invites" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -6612,11 +6710,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
-          {closedFailed && (
-            <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6629,11 +6722,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
-          {closedFailed && (
-            <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6959,8 +7047,20 @@ function NewInviteSheet() {
    The frame's names are the `onboarding` prefix's (round 7): `skip`, `title`,
    `body`, `dots`, `next`, and `stage` for the illustration, whose labelled
    pieces its board names; every board this frame stands on that is not
-   registered renders them stripped. */
+   registered renders them stripped.
+
+   THE INTRO SHIPS AS DRAWN, SO IT DRAWS ONLY jakob's OWN PICTURES AND NO
+   PICTURE OF A PERSON (jakob 2026-11-30, question 27). The friend you follow
+   is `CoGra Dev` · `@cogra_dev`, the official account, whose face is the
+   purple flower (`intro-flower.jpg`); the post on card 1 is the lake, the
+   layered post on card 4 the workbench, the earrings and the cup (the
+   `intro-*.jpg` fixtures, re-encoded without metadata; `assets/photos/`
+   records where they come from). Everyone else on the cards wears their
+   monogram, and the reader's own face (`you`) is the reader's own picture,
+   their monogram where they have none — the board draws the sample
+   reader's. No other board takes these people or pictures. */
 const INTRO_STEPS = 5;
+const COGRA_DEV = { handle: "cogra_dev", displayName: "CoGra Dev", src: "intro-flower.jpg" };
 
 function IntroDots({ step }) {
   return (

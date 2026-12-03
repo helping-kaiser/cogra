@@ -1,5 +1,11 @@
 # ApplicantFeed · `spec:design:behavior-applicant-feed`
 
+ALWAYS feed.didntSign stands under the applicant's own cards, the last of the head cards, as on the member's feed, GIVEN the Didn't sign page holds at least one of the applicant's acts
+
+ALWAYS the registration's own handshake keeps its landing card and never becomes a row on DidntSign
+
+WHEN tap feed.didntSign.review -> DidntSign opens
+
 ALWAYS the feed reads from the view of the issuer of the invite link the applicant registered through
 
 ALWAYS the band reads Browsing from @mira's view. naming that issuer
@@ -34,7 +40,7 @@ WHEN the email is verified -> feed.verifyCard leaves AND the cards still owed st
 
 WHEN the key is attached -> feed.keyCard leaves AND the cards still owed stay
 
-WHEN the applicant's own key, on this device and not yet attached, fails to attach -> feed.keyCard reads Attach your key AND feed.keyCard.attachFault reads That didn't go through. with Retry at its end in the place of Create my key AND NEVER a fresh key is offered in its place AND NEVER the key is said to belong to another account
+WHEN the applicant's own key, on this device and not yet attached, fails to attach -> feed.keyCard reads Attach your key AND feed.keyCard.attachFault reads That didn't go through. with Retry at its end in the place of Create my key, in the card's own ink AND NEVER the line takes the error colour AND NEVER a fresh key is offered in its place AND NEVER the key is said to belong to another account
 
 WHEN tap the Retry of feed.keyCard.attachFault -> the same key is attached again AND feed.keyCard leaves once it is attached
 

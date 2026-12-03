@@ -176,6 +176,8 @@ export const FLOW_MARKERS = {
     { n: 3, find: ">Create my key</button>", tag: "button" },
     ...post({ author: 4, menu: 5, media: 6, more: 7, topic: 8, refs: 9, stance: 10, score: 11, comments: 12 }),
     ...nav(13),
+    // The door to DidntSign (round 71, the `didntSign` chip).
+    { n: 23, find: ">Review</button>", tag: "button" },
   ],
   ApplicantWaiting: [
     ...post({ author: 1, menu: 2, media: 3, more: 4, topic: 5, refs: 6, stance: 7, score: 8, comments: 9 }),
@@ -368,6 +370,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: 'aria-label="3 comments"', tag: "button" },
     { n: 10, find: 'aria-label="1 comment"', tag: "button" },
     ...nav(11),
+    // The door to DidntSign (round 71, the `didntSign` chip).
+    { n: 19, find: ">Review</button>", tag: "button" },
   ],
   /* The sheet's chips all share via 2, the topic chips included (the topic
      round): every chip in here stages in place, which is one act whatever it
@@ -913,9 +917,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // The `closedFailed` line under the card (round 41, S5): its Retry, the
-    // first in the markup (the failed dialog's Retry stands after the feed).
-    { n: 4, find: ">Retry</button>", tag: "button" },
+    // The `closedFailed` door card at the feed's head (round 71): its Review.
+    { n: 4, find: ">Review</button>", tag: "button" },
   ],
   FeedRemoved: [
     { n: 1, find: '<a href="/u/sol', tag: "a" },
@@ -1871,9 +1874,6 @@ Object.assign(FLOW_MARKERS, {
     // `all`: the `act` chip's tag and citation acts open their post (round 62).
     { n: 9, find: ">Removed by its author</span></span>", tag: "button", all: true },
     ...nav(10),
-    // The `change` chip's failed line under the head (round 41, S3): the next
-    // free number after the bell's 15.
-    { n: 16, find: ">Retry</button>", tag: "button" },
     // The landing's own post card (round 49): `ProfilePostsOwn`'s card controls.
     { n: 18, find: '<a href="/u/', tag: "a", all: true },
     { n: 19, find: 'aria-label="More on this post"', tag: "button", all: true },
@@ -2114,8 +2114,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 12, find: ">Password</span>", tag: "button", skip: 2 },
     { n: 13, find: ">Handle</span>", tag: "button" },
     { n: 13, find: ">That handle is taken.</span>", tag: "button" },
-    // Retry on a failed row — the handle change's, and the kept picks' batch
-    // (round 41, the `kept` chip): one control, the same signing asked again.
+    // Retry on a failed row — the handle change's: the same change asked again.
     { n: 29, find: ">Retry</button>", tag: "button", all: true },
     { n: 14, find: ">Email</span>", tag: "button" },
     { n: 14, find: ">Email</span>", tag: "button", skip: 3 },
@@ -2182,14 +2181,19 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
+    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control and, on
+    // the `copy` chip's `failed`, its Retry — the next free numbers.
+    { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
+    { n: 5, find: ">Retry</button>", tag: "button" },
   ],
   // The same page before a word (jakob 2026-10-01): the same three controls,
   // the commit live from an empty field (jakob 2026-10-05, D6) — so the same
-  // numbers.
+  // numbers, and the `To` row's copy control the same fourth.
   ReportProblemEmpty: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
+    { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
   ],
   // The hidden-accounts sheet over the settings page (the private-viewer-state
   // round). scanExempt like its two siblings, so only the sheet is numbered —
@@ -2766,6 +2770,9 @@ FLOW_MARKERS.ApplicantFeed.push({ n: 21, find: ">Wrong address?</button>", tag: 
 // Round 66: the `keyCard` chip's failed attach — `Retry` in `Create my key`'s
 // place, the next free number.
 FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button" });
+// Round 70: the `vouchCard` chip's failed `Got it` — `Retry` in `Got it`'s
+// place, the next free number.
+FLOW_MARKERS.VouchBack.push({ n: 21, find: ">Retry</button>", tag: "button" });
 Object.assign(FLOW_MARKERS, {
   ApplicantEmail: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -2958,6 +2965,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 19, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 23, find: ">Retry</button>", tag: "button", skip: 3 },
     { n: 23, find: ">Retry</button>", tag: "button", skip: 4 },
+    // The `fault` chip's `no-word-back` (round 71): Retry asks the server
+    // first, its own act, the next free number.
+    { n: 25, find: ">Retry</button>", tag: "button", skip: 5 },
     { n: 24, find: ">Undo</button>", tag: "button" },
     { n: 20, find: ">Remove it</button>", tag: "button" },
     // Round 51 act 2: the `upload` chip's `refused` row line, the same act.
@@ -3099,6 +3109,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: ">Walk it back</button>", tag: "button" },
     { n: 4, find: ">Cancel</button>", tag: "button" },
     { n: 5, find: ">Retry</button>", tag: "button" },
+    // The `moment` chip's `no-word-back` (round 71): its Retry asks first.
+    { n: 6, find: ">Retry</button>", tag: "button", skip: 1 },
   ],
   // The write rule's pad (2026-10-01): `PadFailed`'s first two numbers, then
   // the notice's own "?" and its way out where the commit row stood.
@@ -3713,7 +3725,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close them</button>", tag: "button" },
     { n: 2, find: ">Keep them</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   InvitesEmpty: [
     { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
@@ -3755,9 +3766,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close it</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // Round 43: the closing failed after Close (`answer`'s `closedFailed`),
-    // its row's Retry — `FeedRemoveConfirm`'s fourth.
-    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
 });
 
@@ -3818,6 +3826,13 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: ">Sign them</button>", tag: "button" },
     // The kept approval's door (the `approval` chip, jakob 2026-10-05, B7).
     { n: 4, find: ">Open Invites</button>", tag: "button" },
+  ],
+  // Everything that did not sign (round 71): every row's Retry is one
+  // control drawn per row, and so is a row's body where it opens something.
+  DidntSign: [
+    { n: 1, find: 'aria-label="Back"', tag: "a" },
+    { n: 2, find: ">Retry</button>", tag: "button", all: true },
+    { n: 3, find: "border:0;background:none;padding:0", tag: "button", all: true },
   ],
   // Its seal: `ProfileEditSeal`'s five controls, in the same order.
   KeptPicksSeal: [

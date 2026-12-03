@@ -7105,3 +7105,39 @@ written as numbers. The board cannot show the rule's result at 360 (16 px on 20)
 sidecar's fit rule (`TagPage.md`, `tagPage.name`: the largest whole pixel from 22 down that holds two
 lines, never below 12, leading round(size × 28 / 22)) is the law; the drawn numbers are a 390 sample.
 No change now.
+### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30**
+
+Round 70, item 1's sweep (the research's section A, row 3). On `Reel` the unsigned stance line draws
+`That didn't sign.` in `--text-failure` on the rail's plate, `rgba(0,0,0,0.6)` over the video
+(`Reel.jsx:159`; the reel is `data-theme="dark"`, so the ink is `#ff6b95`). Over a black frame it
+reads 7.79:1; over a white one the plate is `#666666` and it reads 2.13:1, under §10's 4.5:1. The plate's
+white text is checked against the lightest fixture photograph (readme §4); the error ink inside it is
+not. Not the olive register, so not changed in round 70. Two ways that pass, both drawing-level: a
+darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
+words and `Retry` saying the failure as on the olive cards.
+
+### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30**
+
+Round 70 (jakob 2026-11-30: "NO HUMAN USES LONG DASHES! ESPECIALLY NOT IN A POST TITLE"). The intro's
+titles carry none now, but `Low tide at six tomorrow — anyone walking the flats?` stands as `@tobias`'s
+sample post on other boards: `TOBIAS_POST` (`_shared.jsx`, the post every board drawing it shows), the
+list at `_shared.jsx`'s `{ kind: "post", … by: TOBIAS }` row and `RefsSheet`'s third reference. Each
+needs a new title without a dash, his to give or to bless; the product's own copy keeps its dashes.
+Round 71 found one more in a person's voice, a description: `SOL_POST`'s `Rubbings from three weekends
+at low tide — paper against the salt crust, …` (`_shared.jsx`, on every board drawing @sol's post), and
+the edit's field copy of it (`EditComposeBody`'s Description).
+
+### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 3 (jakob 2026-11-30, 16b + 22). A failure after a closed surface is a row on the
+`Didn't sign` page; a press-and-hold is not a closed surface, so its row line (`RowSigning`:
+`That didn't sign.` · `Retry` under the face) stays as ruled on 2026-09-30, the row being where the
+reader's finger is. Options: (a) the row line only, as drawn [the round's reading]; (b) the row line
+and also a row on the page, for a reader who scrolled away before the answer. His call.
+
+### 316 · Giving up a row on the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 1. The page draws no control that gives a row up: a row leaves when its act is taken,
+and the server expires an unfinished act by itself. Options:
+(a) no control, as drawn; (b) a row's own trailing `×` that drops it from this device at once, the
+kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.

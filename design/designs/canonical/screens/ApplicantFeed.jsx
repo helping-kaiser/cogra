@@ -40,14 +40,23 @@
    hasn't reached your application yet.` on the web, `…is in this app…` in
    the app — and `Create my key` gives way to the house line `That didn't go
    through.` with `Retry` at its end, the Invites copy fault's shape
-   (`SigningPending row`, `invites.link.copyFault`), named `attachFault`.
-   `create` is the card for a key not yet made. */
+   (`SigningPending row`, `invites.link.copyFault`), named `attachFault`. On
+   the olive the line and its `Retry` read in the card's own ink, never the
+   error colour (`TaskCard`'s `NOTICE_INKS`).
+   `create` is the card for a key not yet made.
+
+   THE `didntSign` CHIP: an applicant's acts can fail after Close too, so the
+   door to `DidntSign` stands here as on `Feed` — the last of the head cards,
+   under the applicant's own, on the feed card's ground (jakob 2026-11-30, 16b
+   + 22). The registration's own handshake keeps its landing card
+   (`ApplicantLanding`) and is never a row there. */
 export const NODE = "feed";
 export const PROPS = {
   wording: { editor: "enum", options: ["browser", "app"], default: "browser" },
   keyCard: { editor: "enum", options: ["create", "attach"], default: "create" },
+  didntSign: { editor: "enum", options: ["none", "one", "two"], default: "none" },
 };
-export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none"`;
+export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}`;
 
 export function Screen() {
   return (
@@ -110,6 +119,7 @@ export function Screen() {
             </div>
           </div>
         </TaskCard>
+        <DidntSignCard />
         <PostCard {...ADA_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline composeOpacity="var(--state-disabled)" node="bottomBar" />

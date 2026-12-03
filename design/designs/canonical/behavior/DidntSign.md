@@ -1,0 +1,45 @@
+# DidntSign · `spec:design:behavior-didnt-sign`
+
+ALWAYS a signed act whose surface was closed while it signed, and that did not go through, stands as one didntSign.unsigned row on this page and nowhere else, its wait having stood where the act lands
+
+ALWAYS didntSign.unsigned rows stand newest first
+
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Profile change, Removal or Closed application, the age in the house's ladder
+
+ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
+
+ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
+
+ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here
+
+ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
+
+WHEN tap didntSign.unsigned.retry -> the same signing is asked again AND NEVER a fresh signing is made AND NEVER anything else is signed
+
+WHEN the row's signing has not answered 200ms after didntSign.unsigned.retry -> didntSign.unsigned.state reads Signing… in the pending marker's quiet register AND didntSign.unsigned.retry goes until it answers
+
+WHEN the row's signing is taken -> the row leaves this page AND the act wears its ordinary wait where it lands AND the snackbar confirms as the act's own landing does AND NEVER a snackbar of the page's own is shown
+
+WHEN the row's signing does not go through again -> the row stays AND didntSign.unsigned.state reads That didn't sign. in the failure voice AND didntSign.unsigned.retry stands at the row's end again AND NEVER the snackbar carries the failure
+
+WHEN tap a post's didntSign.unsigned row outside its Retry -> the post's draft opens at its seal AND the row stays until its signing is taken
+
+ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
+
+ALWAYS the profile change's row reads One picture didn't upload. in didntSign.unsigned.state and carries no didntSign.unsigned.retry GIVEN the server refused a picture after its seal was closed
+
+WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
+
+WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target with the dialog it owes over it AND NEVER the pick is signed without the dialog
+
+ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's surface was closed after its approval got no word back
+
+WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
+
+ALWAYS no control gives a row up; a row leaves when its act is taken or when the server expires it
+
+WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
+
+WHEN press the header back -> the page closes to where it was opened from AND NEVER a row is signed AND NEVER a row is dropped
+
+ALWAYS the door to this page is the feed head's card, standing as long as a row is here

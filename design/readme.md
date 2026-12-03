@@ -273,7 +273,10 @@ designed, not derived by inversion.
   `tone="notice"`; jakob 2026-10-02, the olive split). A card that only
   says how things stand keeps the feed card's ground, so the olive always
   means "yours to do". Its filled button is `inverse`; it is never a
-  page's wash and never `error`.
+  page's wash and never `error`. A fault line inside an olive card (a
+  failed attach, a failed `Got it`) stands in the card's own ink, saying
+  its failure in words and `Retry`, never the error colour (jakob
+  2026-11-30).
 - Every `on`-pair meets WCAG AA (4.5:1), verified at generation.
 - **Material You dynamic colour is off.** The brand hue carries identity
   a wallpaper-derived palette would erase.
@@ -797,7 +800,13 @@ there so media layouts can be judged at real ratios, and it sets the
 register: the everyday-post register, warm and human, not brand
 stock. No grain filter, no duotone, no
 illustration style. **Still never invent imagery** — a tile with no
-source reserves its space and says what belongs there.
+source reserves its space and says what belongs there. **The intro
+ships as drawn, so it draws only jakob's own photographs and no
+picture of a person** (jakob 2026-11-30): the friend the reader follows
+is `CoGra Dev` · `@cogra_dev`, the official account, its face a purple
+flower; everyone else wears their monogram; the reader's own face is
+their own picture, their monogram where they have none
+(`assets/photos/README.md`; the `intro-*.jpg` fixtures).
 
 `MediaAttachment` carries the two rules the product settled on
 2026-08-26: **portrait caps at 4:5**, and **video autoplays muted with
@@ -8131,7 +8140,11 @@ jakob's rulings closing the day's rounds, executed in one lane.
      `ActorChip`). `PageHeader`, `SheetItem`, `OverflowMenu`'s popover
      (Material's 280dp maximum), `ContentRow` and `ProfileHeader`'s handle
      line carry it, and `SettingsRow`'s value, cut while its label keeps
-     its whole width (jakob 2026-11-23, E10). A TAG IS ONE LINE AT MOST
+     its whole width (jakob 2026-11-23, E10). The score trace's step row
+     (`RankPath`) is a case-2 line holding at most one name: a step
+     another person gave names no giver (`Published it`, `Tagged it
+     #saltmaps`), so the row is cut at its end with "…" and nothing else
+     gives way (jakob 2026-11-30). A TAG IS ONE LINE AT MOST
      everywhere but its own page (jakob 2026-11-23: "everywhere the tag is
      one-line at most"): a 128-character name is a case-2 line — the
      chronicle's aside, Explore's recent row, the filter sheet's `One tag`
@@ -8167,7 +8180,10 @@ jakob's rulings closing the day's rounds, executed in one lane.
      tokens — an email in a settings status, a pasted URL. `DialogSurface`,
      `Snackbar`, `TaskCard`, `BorrowedViewBand`, `QuotedRow`'s title,
      `SettingsRow`'s status, the pads' and the intro's lines carry it, and
-     `VouchBack`'s card (round 48), the withdrawn line (round 63). A screen reader hears the unit as ONE
+     `VouchBack`'s card (round 48), the withdrawn line (round 63). The
+     trace's one-step note and records line (`RankHop`, `RankRecords`) keep
+     the giver's handle and take two lines at most, cut at their end with
+     "…" past that (`TraceStepLine`; jakob 2026-11-30). A screen reader hears the unit as ONE
      string, the name and its punctuation with no space between: where a
      client draws the unit in parts, the parts are hidden from assistive
      tech and the whole string is spoken once in their place (round 48).
@@ -13162,6 +13178,116 @@ drawing.
   matches first and then what they reach.
 - **Filed**: `TagPage`'s middle sample name draws the fit rule's 390
   result as fixed numbers (backlog 312; impl seam 471.4).
+
+### Round 70, the olive card's fault ink, the intro's own pictures, `You're in.`, the trace's step rows, the report's copy control — 2026-11-30
+
+jakob's answers of 2026-11-30 (the returning list's A, 12, 16c, 27, 28d,
+and the confirmed read-back).
+
+- **The olive fault line takes the card's own ink** (A). The error red
+  read 3.40:1 light and 1.18:1 dark on `tertiary-container`; the card's
+  ink reads 4.57:1 in both. `TaskCard` scopes `--text-failure` with the
+  register's other inks (`NOTICE_INKS`), so `ApplicantFeed`'s
+  `attachFault` reads in it. The vouch card scopes per line, because the
+  vouch-back pad blooms inside its box and keeps the page's inks: its
+  fault line and `Retry` carry the scope, and `StanceControl`'s new
+  `rowInks` hands it to the face's own row line. `VouchBack` draws a
+  failed `Got it` as the `vouchCard` chip's `dismiss-failed`
+  (`feed.vouchCard.dismissFault`, in `Got it`'s seat). An error outline
+  around the card stays a later option, undrawn.
+- **The intro draws only jakob's own pictures and no picture of a
+  person** (27). Five fixtures re-encoded from pixels alone
+  (`intro-flower`, `-lake`, `-workbench`, `-earrings`, `-cup`;
+  `assets/photos/README.md`). `CoGra Dev` · `@cogra_dev`, the flower,
+  stands where `@ada` stood and authors card 4's `From the workbench`
+  (the workbench first, then the earrings and the cup, the order they
+  joined); card 1's post is `@tobias`'s `Up at the lake on Sunday, anyone
+  coming?` over the lake; card 5 draws `@mira` as her monogram. The
+  reader's own face is their own picture, their monogram where they have
+  none. `OnboardingSteps`, `OnboardingShape`, `OnboardingPublic` and
+  `OnboardingLayers` are registered on the frame's `onboarding` ids.
+- **`You're in.` opens the vouch card's body** (16c), on `VouchBack`,
+  `VouchBackPad` and `NamesLong`'s copy of the card.
+- **The trace's step rows name no giver** (12). A step another person
+  gave reads `Opinion of @tobias`, `Published it`, `Wrote it`, `Replied to
+  it`, `Cited it in "…"`, `Tagged it #…`, `How they feel about #…`; the
+  reader's own keep `Your` and `you`; under a borrowed view every step
+  takes the giver-less form. The row is one line, cut at its end. The
+  one step's note and the records' line keep the handle and stop at two
+  lines (`TraceStepLine`).
+- **The report's `To` row carries a copy control** (28d), always: the
+  invite link's glyph, `Copy the address`, answered by `Copied` in the
+  browser and Android's own clip confirmation in the app; a copy that
+  does not go through reads the house line under the row (`copy` chip,
+  `failed`). `ReportProblem` and `ReportProblemEmpty` are registered
+  under `reportProblem` (seam 505).
+- **Filed**: the reel's `That didn't sign.` over a bright frame (backlog
+  313); person-voice sample titles elsewhere that still carry a long dash
+  (backlog 314).
+
+### Round 71, one page for everything that did not sign, and no word back — 2026-11-30
+
+jakob's answers of 2026-11-30 (the returning list's 16b + 22, 18a + 20, 23
+and 26, and the confirmed read-back): one page holds everything that did
+not sign, a card at the feed's head is its door, no notification in the
+MVP; three states on every signing surface.
+
+- **`DidntSign`, the page** (patterns page, under `SigningAfterClose`: the
+  page is where every act family's after-Close failure goes, so it stands
+  with the pattern it completes). `KeptPicksReview`'s twin — its header,
+  its row (the staged row's shape) and its spacing. One row per act whose
+  surface was closed while it signed and that did not go through, newest
+  first: the mark of what it was about, what it was about, its kind and age
+  (`Post`, `Comment`, `Edit`, `Opinion`, `Profile change`, `Removal`,
+  `Closed application`), and its own `Retry` in the review's × slot, which
+  asks the same signing again. A post's row opens its draft; a reply and an
+  edit keep none. The kept picks' failed batch is one row, `4 kept picks`.
+  A picture the server refused after `Close` reads `One picture didn't
+  upload.` on the profile change's row, with no `Retry`, and opens Edit
+  profile. A pick whose dialog was never asked (26) is an opinion's row; its
+  `Retry` opens the pad with the dialog over it. A row's `Retry` waits as
+  `Signing…` on the row and fails again as `That didn't sign.` with
+  `Retry`; a taken row leaves, the act's own snackbar confirming; the page
+  empty reads `Nothing here yet.`. No control gives a row up (backlog 316).
+  The `rows` chip draws `several`, `one`, `kept`, `picture`, `retrying`,
+  `failed-again`, `no-word-back` and `empty`; registered under `didntSign`,
+  its rows keyed by place (`unsigned`).
+- **The door card** (`Feed`'s and `ApplicantFeed`'s `didntSign`): `1 thing
+  didn't sign.` / `2 things didn't sign.` with `Review`, last of the head
+  cards, no dismiss. It keeps the feed card's ground, as its sibling the
+  did-not-land card (`ComposeExpired`) does: it says how the reader's own
+  acts stand and nothing is owed, so the olive keeps its force for a step
+  the reader still owes (`TaskCard`'s register law).
+- **The failure lines after a closed surface are retired.** The feed head's
+  post line, the parent's comment line, the edited card's and the profile
+  head's line, the line under a face after a closed pad or dialog (and the
+  kept batch), the removal's, the closed application's and the Settings
+  kept row's: the wait ends, the place stands as it was, and the act is a
+  row on the page. `SigningAfterClose`'s `failed` draws the feed with the
+  door card for every act; `FeedRemoveConfirm`'s `closedFailed` draws the
+  card as it was under the door card; `RejectConfirm`'s and
+  `RejectAllConfirm`'s `closedFailed`, `Profile`'s `change` `failed` and
+  `Settings`' `kept` chip are gone, their states no longer the law. Every
+  wait stays; the kept batch's wait is the closed ring on each target (22.2,
+  B4's one vehicle), and the Settings row is gone while it signs and after
+  it fails. A press-and-hold keeps its row line, the row being where the
+  finger is (backlog 315); a failure on a surface still open, the handle
+  change's row line and the did-not-land cards are unchanged.
+- **No word back** (18a + 20). It did not work — an answered refusal or no
+  answer before the approval left — keeps its lines and `Retry`, the
+  content free to change; still working keeps its wait and slow line;
+  no word back on the approval reads `Can't reach the server — this may or
+  may not have gone through.` in the fault's place with `Retry`, which asks
+  the server what became of the attempt first. Until that is read the
+  surface stays locked as while it signs (`Close` for the way out, the fact
+  rows and fields shut, the knob still); `Close` leaves the act as a row on
+  the page. Drawn as `no-word-back` on `NetworkError` (`answer`),
+  `PadFailed` (`moment`, `StanceControl`'s `signing` `noWordBack`),
+  `RemoveConfirm` (`answer`) and `EditCompose` (`fault`).
+- **Found and fixed**: `KeptPicksSeal`'s docblock still sent its failure to
+  backlog 166 as waiting for jakob, closed since round 41.
+- **Filed**: the hold's line, row only or also the page (backlog 315);
+  giving a row up (backlog 316).
 ---
 
 ## 14. The canvases

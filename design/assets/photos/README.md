@@ -20,6 +20,16 @@ corpus, free to use); reproducible as
 | 09-landscape-4x3.jpg | 4:3 | 1600×1200 | tea and journal on a bed |
 | 10-square-1x1.jpg | 1:1 | 1200×1200 | hands holding grapes |
 
+**The intro's five pictures are jakob's own photographs**, given for the
+onboarding intro on 2026-11-30 and kept as fixtures only, in
+`designs/canonical/img/`: `intro-flower.jpg` (a purple flower, `@cogra_dev`'s
+face), `intro-lake.jpg` (a mountain lake), `intro-workbench.jpg`,
+`intro-earrings.jpg` and `intro-cup.jpg` (a coffee cup's ring of stains).
+Each was re-encoded from its pixels alone: cropped, converted to sRGB and
+saved fresh, with no EXIF, no colour profile, no thumbnail and no original
+file name. No original is in the repository, and the intro draws no other
+photograph.
+
 **The register they set:** food, people, animals, scenery — the
 everyday-post register, warm and human (`design.md` §1). Not brand stock,
 not illustration, no grain filter, no duotone.
