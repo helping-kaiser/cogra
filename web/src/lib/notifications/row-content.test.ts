@@ -22,7 +22,7 @@ function post(id: string, title: string | null, content = "Some words", attachme
     attachments,
     moderationStatus: "NORMAL" as const,
     sensitiveReason: null,
-    author: { id: "u1", handle: "ada" },
+    author: { id: "u1", handle: "ada", displayName: { status: "NORMAL" } },
   };
 }
 
@@ -196,12 +196,68 @@ describe("notificationRow", () => {
     expect(gone.deleted).toBe(true);
   });
 
-  // NT-G3(e): a removed subject reads its removal.
-  it("a_removed_subject_reads_removed_by_its_author", () => {
-    const removed = { ...post("p2", "x"), title: moderated(null, "REDACTED"), content: moderated(null, "REDACTED") };
-    expect(notificationRow(row("CITATION", { subject: removed } as Partial<Notification>)).second).toBe(
-      "Removed by its author",
-    );
+  // A removed post as the wire serves it: every payload field REDACTED,
+  // whoever removed it (an author's `removeContent`, an account deletion's
+  // sweep, a passed moderation verdict — the tombstone redacts alike); a
+  // moderated one may also carry its verdict's status.
+  function removedPost(moderationStatus: string, author: unknown) {
+    return {
+      ...post("p2", "Salt maps of the coast road"),
+      title: moderated(null, "REDACTED"),
+      description: moderated(null, "REDACTED"),
+      content: moderated(null, "REDACTED"),
+      moderationStatus,
+      author,
+    };
+  }
+  const mira = { id: "u3", handle: "mira", displayName: { status: "NORMAL" } };
+  const goneAuthor = { id: "u4", handle: "mira", displayName: { status: "REDACTED" } };
+  const removers = [
+    ["its author", "NORMAL"],
+    ["the account's deletion", "NORMAL"],
+    ["moderation", "ILLEGAL"],
+  ] as const;
+  const cases: [Notification["kind"], string, string][] = removers.flatMap(([by, status]) =>
+    (["MENTION", "CITATION"] as const).map((kind): [Notification["kind"], string, string] => [kind, by, status]),
+  );
+
+  // Notifications.md:23: `in @mira's removed post`, never the title; a
+  // pointer names no remover, so every remover reads the same.
+  it.each(cases)(
+    "a %s carried by a post removed by %s reads in @mira's removed post",
+    (kind, _by, status) => {
+      const got = notificationRow(row(kind, { subject: removedPost(status, mira) } as Partial<Notification>));
+      expect(got.second).toBe("in @mira's removed post");
+      expect(got.second).not.toContain("Salt maps");
+      expect(got.second).not.toContain("Removed by its author");
+    },
+  );
+
+  // Notifications.md:15: the piece went with its deleted account.
+  it.each(cases)(
+    "a %s carried by a deleted account's post removed by %s reads in a deleted account's removed post",
+    (kind, _by, status) => {
+      const got = notificationRow(row(kind, { subject: removedPost(status, goneAuthor) } as Partial<Notification>));
+      expect(got.second).toBe("in a deleted account's removed post");
+      expect(got.second).not.toContain("@mira");
+    },
+  );
+
+  // No law names a pointer without an author: the removal's words stand.
+  it("a removed post whose author does not resolve keeps the removal's words", () => {
+    const got = notificationRow(row("CITATION", { subject: removedPost("NORMAL", null) } as Partial<Notification>));
+    expect(got.second).toBe("Removed by its author");
+  });
+
+  // Outside this change (seam 548, 2b and 2c): the removed comment's lines
+  // keep what stands until design writes them.
+  it("a removed comment's lines keep what stands", () => {
+    const removedComment = { ...comment("c3", "x"), content: moderated(null, "REDACTED") };
+    for (const kind of ["MENTION", "CITATION", "COMMENT", "REPLY"] as const) {
+      expect(notificationRow(row(kind, { subject: removedComment } as Partial<Notification>)).second, kind).toBe(
+        "Removed by its author",
+      );
+    }
   });
 
   it("a_comment_row_lands_on_its_comment_in_the_thread", () => {
