@@ -8,8 +8,8 @@
 //   account's custody again), lock the custody set in ONE edit, clear the
 //   pending mark.
 // - END LOCAL SESSION (a session ended elsewhere, [EndLocalSession]): forget
-//   off → nothing; a lock held → lock (a backed key purged, the rest locked);
-//   no lock held → PR-61's residual. Never asks.
+//   off → nothing; a lock held → lock (the key with the rest, backed or not);
+//   no lock held → PR-61's residual. Never asks, never erases.
 // - UNLOCK (the sign-in's leg, [signIn]): release the secret with the fresh
 //   session's token and the password still in hand, put everything back —
 //   before the tokens are stored, so no signed-in screen reads a locked slot.
@@ -44,7 +44,7 @@ enum class LocalSessionEnd {
     /** Not a "don't remember" account: nothing changed. */
     KEPT,
 
-    /** The custody set is locked (key material purged first where a backup is known). */
+    /** The custody set is locked, the key with it. */
     LOCKED,
 
     /** No lock was held (PR-61's residual): everything stays, refused until the next sign-in. */

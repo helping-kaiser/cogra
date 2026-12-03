@@ -281,7 +281,6 @@ class FakeIdentityStore : IdentityStore {
  */
 class FakeLockCustodyStore : LockCustodyStore {
     val forget = mutableSetOf<String>()
-    val backed = mutableSetOf<String>()
     val custody = mutableMapOf<String, MutableMap<String, ByteArray>>()
     val held = mutableMapOf<String, HeldLock>()
     val lockIds = mutableMapOf<String, String>()
@@ -328,7 +327,6 @@ class FakeLockCustodyStore : LockCustodyStore {
         val secret = held[account]?.secret ?: return false
         if (account in locked) return false
         val slot = custodyOf(account)
-        if (account in backed) slot.keys.removeAll { it.startsWith(KEY_MATERIAL) }
         locked[account] = Pair(secret, slot.toMap())
         slot.clear()
         held.remove(account)
@@ -360,10 +358,6 @@ class FakeLockCustodyStore : LockCustodyStore {
         pending.remove(account)
     }
 
-    override suspend fun purgeBackedKeyMaterial(account: String) {
-        if (account in backed) custodyOf(account).keys.removeAll { it.startsWith(KEY_MATERIAL) }
-    }
-
     override suspend fun removeLeftoverDraft(account: String) {
         if (account in locked) custodyOf(account).keys.removeAll { it.startsWith(draftPrefix) }
     }
@@ -376,11 +370,6 @@ class FakeLockCustodyStore : LockCustodyStore {
     }
 
     override suspend fun lockSlots(): Set<String> = locked.keys + pending
-
-    companion object {
-        /** The key material's names in a fake set start with this. */
-        const val KEY_MATERIAL = "key"
-    }
 }
 
 /**
