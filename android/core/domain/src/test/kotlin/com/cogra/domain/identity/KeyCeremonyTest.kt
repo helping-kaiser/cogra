@@ -184,6 +184,138 @@ class KeyCeremonyTest {
         assertThat(account.uploaded).isNull()
     }
 
+    private fun approvedElsewhere(state: AccountState = AccountState.APPLICANT, attached: String? = "elsewhere") =
+        Outcome.Success(
+            ApplicationStatus(
+                accountState = state,
+                application = ApplicationView("ada", true, true, Instant.EPOCH, null),
+                stagedRegistration = null,
+                actorPubkey = attached,
+            ),
+        )
+
+    private fun publicOf(seed: ByteArray) = Base64.getEncoder().encodeToString(ActorKey.fromSeed(seed).publicKeyBytes())
+
+    /**
+     * RecoveryCode.md:37, :47 — approved meanwhile on a device that held no
+     * key: the never-attached new key leaves the slot, which is empty again.
+     */
+    @Test
+    fun anApprovalMeanwhileOnAKeylessDeviceLeavesTheSlotEmpty() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isNull()
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
+        // The member's way back: an empty slot holds no account key.
+        assertThat(identity.holdsAccountKey("elsewhere")).isFalse()
+    }
+
+    /**
+     * A refusal that is not the approval's (no answer, the application still
+     * open) keeps the new key, so the same press again lands — also on a
+     * device that held no key before.
+     */
+    @Test
+    fun aRefusedAttachNotApprovedKeepsTheKeyForThePressAgain() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "refused", null)))
+        onboarding.status = Outcome.Success(
+            ApplicationStatus(
+                AccountState.APPLICANT,
+                ApplicationView("ada", true, false, null, null),
+                null,
+                null,
+            ),
+        )
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_THROUGH)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+
+        onboarding.outcome = Outcome.Success(Unit)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+    }
+
+    /**
+     * Kill-point model: a failed press whose status read failed keeps the key
+     * (NOT_SENT); the approval lands before the press again; the press again
+     * reads the approval and empties the slot that was empty before.
+     */
+    @Test
+    fun anApprovalReadOnlyAtThePressAgainStillRollsBack() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+
+        onboarding.status = approvedElsewhere()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isNull()
+    }
+
+    /**
+     * An attach that landed with its answer lost, the approval after it: the
+     * account runs on the new key, so it is never rolled back — it stays and
+     * its backup uploads. Rolling back here would erase the account's only key.
+     */
+    @Test
+    fun aLandedAttachWhoseAnswerWasLostKeepsTheKeyEvenWhenApproved() = runTest {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = approvedElsewhere(attached = publicOf(backup.seed))
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(backup.code)))
+            .isEqualTo(backup.seed)
+        assertThat(identity.keyBacked).isTrue()
+    }
+
+    /** The same, on a device that held no key: the key stays, never emptied. */
+    @Test
+    fun aLandedAttachOnAKeylessDeviceIsNeverEmptied() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER, attached = publicOf(backup.seed))
+        account.failUpload = true
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(identity.pendingBlob).isEqualTo(backup.blob)
+    }
+
+    /** The roll-back touches only its own key: a slot rewritten meanwhile stands. */
+    @Test
+    fun theRollBackLeavesASlotThatNoLongerHoldsTheNewKey() = runTest {
+        val backup = ceremony.mintWithCode()
+        val restored = ActorKey.generate().seed()
+        val swapping = object : ThrowingOnboardingRepository() {
+            override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
+                identity.seed = restored
+                return Outcome.Failed(IOException("forbidden"))
+            }
+
+            override suspend fun applicationStatus(): Outcome<ApplicationStatus> = approvedElsewhere()
+        }
+        val racing = KeyCeremony(identity, swapping, account)
+        assertThat(racing.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(restored)
+    }
+
+    /** The husk reading: no key, the account's key, a key the account does not have. */
+    @Test
+    fun holdsAccountKeyComparesTheSlotWithTheAttachedKey() = runTest {
+        val own = ActorKey.generate().seed()
+        assertThat(identity.holdsAccountKey(publicOf(own))).isFalse()
+        identity.seed = own
+        assertThat(identity.holdsAccountKey(publicOf(own))).isTrue()
+        assertThat(identity.holdsAccountKey(null)).isTrue()
+        identity.seed = ActorKey.generate().seed()
+        assertThat(identity.holdsAccountKey(publicOf(own))).isFalse()
+    }
+
     /**
      * RecoveryCode.md:41, :43 — a refused upload (CHALLENGE_EXPIRED) reads
      * as its own answer, claims nothing, and the press again asks a fresh
