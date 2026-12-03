@@ -4954,8 +4954,11 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    What `Restore` draws, and what its two refused states draw — one body, so
    the three boards differ in the line the field wears and in nothing else.
    The heading stands alone over the field (jakob 2026-11-12). `value` seeds the field for a state
-   whose line answers something typed; `error` is the field's M3 error line. */
-function RestoreBody({ value = "", error }) {
+   whose line answers something typed; `error` is the field's M3 error line;
+   `lockRefused` a device lock the server would not issue (round 82, jakob
+   2026-12-03, question 38): the box ticked, the general too-many line above
+   the commit in `SignInLimited`'s voice. */
+function RestoreBody({ value = "", error, lockRefused = false }) {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" />
@@ -4976,8 +4979,14 @@ function RestoreBody({ value = "", error }) {
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <Checkbox label="Don't remember this account on this device" />
+          <Checkbox label="Don't remember this account on this device" checked={lockRefused} />
         </div>
+
+        {lockRefused && (
+          <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
+            Too many tries. Wait a little, then try again.
+          </p>
+        )}
 
         <div style={{ marginTop: 16 }}>
           <WaitingCommit id="restore" label="Restore the key" reason="Waiting for your recovery code" waiting={!value && !error} />

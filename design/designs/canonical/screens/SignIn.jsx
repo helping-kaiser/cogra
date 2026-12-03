@@ -19,7 +19,16 @@
    `email` and `password`, the commit `commit`. The remember
    box is `forget`, as Settings names the same words' row; the four ways round
    it are `forgot`, `invite`, `browse` and `apk`. */
+/* THE `lock` CHIP'S `refused` IS A DEVICE LOCK THE SERVER WOULD NOT ISSUE
+   (jakob 2026-12-03, question 38): only `Don't remember this account on this
+   device`, ticked, asks for a lock, so the box is ticked, the fields keep
+   what was typed, and `Too many tries. Wait a little, then try again.` stands
+   above `Sign in` in `SignInLimited`'s slot and voice, no `Retry`: trying
+   again cannot help within the hour. The form is drawn unnamed beside the
+   named one, so no path moves. */
 export const NODE = "signIn";
+export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
+export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "flex", refusedShown: this.props.lock === "refused" ? "flex" : "none"`;
 export function Screen() {
   return (
     <>
@@ -37,11 +46,20 @@ export function Screen() {
         >
           Sign in to CoGra
         </h1>
-        <div style={{ marginTop: 32, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ marginTop: 32, display: "{{issuedShown}}", flexDirection: "column", gap: 16 }}>
           <TextField id="signin-email" label="Email" type="email" autoComplete="username" value="" node="email" />
           <PasswordField id="signin-password" label="Password" autoComplete="current-password" value="" node="password" />
           <Checkbox label="Don't remember this account on this device" node="forget" />
           <WaitingCommit id="signin" label="Sign in" reason="Waiting for your email and password" node="commit" />
+        </div>
+        <div style={{ marginTop: 32, display: "{{refusedShown}}", flexDirection: "column", gap: 16 }}>
+          <TextField id="signin-email-lock" label="Email" type="email" autoComplete="username" value="sol@solferreira.art" />
+          <PasswordField id="signin-password-lock" label="Password" autoComplete="current-password" value="saltmarsh-tide" />
+          <Checkbox label="Don't remember this account on this device" checked />
+          <p role="alert" style={{ margin: 0, fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
+            Too many tries. Wait a little, then try again.
+          </p>
+          <WaitingCommit id="signin-lock" label="Sign in" waiting={false} />
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }}>
