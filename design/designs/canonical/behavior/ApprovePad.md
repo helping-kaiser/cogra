@@ -26,13 +26,15 @@ WHEN tap the pad field without dragging -> NEVER the pick moves
 
 WHEN drag on the pad field GIVEN this application's approval has not been taken -> the pick moves AND its face and pair follow AND the landing line reads what it would come to AND NEVER anything is staged
 
-WHEN tap Cancel -> the pad closes onto Invites AND nothing is signed AND the application is still waiting
+WHEN tap Cancel GIVEN no approval of this application was taken -> the pad closes onto Invites AND nothing is signed AND the application is still waiting
 
 WHEN press Set -> Cancel reads Close in the same place from the press itself, as PadFailed's pressed moment draws it AND Set reads Setting… beside it once 200ms pass without an answer, as PadFailed's setting moment draws it
 
 WHEN tap Close, press outside the pad, press the system's Back or press Escape GIVEN Set is waiting on its signing -> the pad closes AND the act goes on, its wait carried by the closed ring around the target's face, Signing… spoken from a visually hidden status and never drawn, as PadFailed's closed moment draws it AND NEVER a line stands under the face for the wait AND NEVER the act is cancelled
 
-WHEN press outside the pad, press the system's Back or press Escape -> the pad closes onto Invites AND nothing is signed AND the application is still waiting
+WHEN press outside the pad, press the system's Back or press Escape GIVEN no approval of this application was taken -> the pad closes onto Invites AND nothing is signed AND the application is still waiting
+
+WHEN tap Close, press outside the pad, press the system's Back or press Escape GIVEN the application's approval was taken and the vouch's signing behind it did not go through -> the pad closes onto Invites AND the vouch stands as a row on DidntSign, naming the applicant, its Retry signing that vouch at the approved pick AND the feed's head carries its door card AND NEVER the approval is asked again AND NEVER the vouch is cancelled
 
 WHEN tap Set -> Set refuses a second press until the signing answers AND the pad stays open AND NEVER Set dims
 

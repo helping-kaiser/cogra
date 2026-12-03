@@ -53,7 +53,8 @@
    stays drawn); `one` row; the `kept` batch; the refused `picture`; a row's
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
-   act closed on with `no-word-back`, its `Retry` asking the server first; and
+   act closed on with `no-word-back`, its `Retry` asking the server first; a
+   `vouch` left behind a taken approval (question 14, its kind a PROPOSAL); and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
@@ -64,13 +65,21 @@
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "vouch", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
 const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
+/* A VOUCH BEHIND A TAKEN APPROVAL (jakob 2026-12-03, question 14, "as rec";
+   `ApprovePad.md`): the approval was taken, its vouch did not sign, and the
+   pad was left, so the vouch stands here, the applicant's handle and
+   monogram as their application's row wears them, its `Retry` signing that
+   vouch at the approved pick. The kind `Opinion` is a PROPOSAL (round 83):
+   a vouch is an opinion toward the applicant, and the page's kinds need no
+   new word; the other option is a kind of its own, `Vouch`. */
+const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Opinion · now" };
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
@@ -178,6 +187,7 @@ export function Screen() {
         <DidntSignList value="retrying" hole="retryingShown" rows={[{ ...DIDNT_SIGN_POST, retry: false, state: { tone: "quiet", text: "Signing…" } }]} />
         <DidntSignList value="failed-again" hole="failedAgainShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "That didn't sign." } }]} />
         <DidntSignList value="no-word-back" hole="noWordBackShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } }]} />
+        <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />
         </div>
