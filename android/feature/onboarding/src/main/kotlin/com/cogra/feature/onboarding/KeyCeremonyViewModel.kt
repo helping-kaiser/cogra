@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.has
+import com.cogra.domain.identity.CeremonyBackup
 import com.cogra.domain.identity.KeyCeremony
 import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.signing.RegistrationFlow
@@ -78,12 +79,16 @@ class KeyCeremonyViewModel @Inject constructor(
         if (_state.value.confirming) return
         _state.update { it.copy(confirming = true, notSent = false) }
         viewModelScope.launch {
-            if (ceremony.confirmBackup(backup)) {
-                unconfirmed = null
-                _state.update { it.copy(confirming = false) }
-                finish()
-            } else {
-                _state.update { it.copy(confirming = false, notSent = true) }
+            when (ceremony.confirmBackup(backup)) {
+                // The approval came first (RecoveryCode.md:37): the ceremony
+                // ends with no fault line, and the feed's poll shows the
+                // member's key-elsewhere card.
+                CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE -> {
+                    unconfirmed = null
+                    _state.update { it.copy(confirming = false) }
+                    finish()
+                }
+                CeremonyBackup.NOT_SENT -> _state.update { it.copy(confirming = false, notSent = true) }
             }
         }
     }

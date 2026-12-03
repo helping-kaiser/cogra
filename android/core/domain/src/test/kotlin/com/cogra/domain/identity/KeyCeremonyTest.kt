@@ -7,6 +7,9 @@ import com.cogra.crypto.openKeyBackup
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.crypto.sha256Tagged
 import com.cogra.crypto.verify
+import com.cogra.domain.AccountState
+import com.cogra.domain.ApplicationStatus
+import com.cogra.domain.ApplicationView
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.repo.SessionRepository
@@ -29,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 import java.util.Base64
 
 private class StubAccount : ThrowingAccountRepository() {
@@ -61,11 +65,14 @@ private class StubAccount : ThrowingAccountRepository() {
 private class AttachRecorder : ThrowingOnboardingRepository() {
     val attached = mutableListOf<Pair<String, String>>()
     var outcome: Outcome<Unit> = Outcome.Success(Unit)
+    var status: Outcome<ApplicationStatus> = Outcome.Failed(IOException("offline"))
 
     override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
         attached += actorPubkeyBase64 to realizationAddress
         return outcome
     }
+
+    override suspend fun applicationStatus(): Outcome<ApplicationStatus> = status
 }
 
 class KeyCeremonyTest {
@@ -117,7 +124,7 @@ class KeyCeremonyTest {
     @Test
     fun theConfirmingPressKeepsAttachesAndUploads() = runTest {
         val backup = ceremony.mintWithCode()
-        assertThat(ceremony.confirmBackup(backup)).isTrue()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.seed).isEqualTo(backup.seed)
         val key = ActorKey.fromSeed(backup.seed)
         assertThat(onboarding.attached)
@@ -128,12 +135,12 @@ class KeyCeremonyTest {
         assertThat(identity.keyBacked).isTrue()
     }
 
-    /** RecoveryCode.md:39 — an attach that did not go through: nothing parked, nothing claimed; the press again works. */
+    /** RecoveryCode.md:39 — an attach without answer: nothing parked, nothing claimed; the press again works. */
     @Test
     fun aFailedAttachAtThePressParksNothingAndThePressAgainLands() = runTest {
         onboarding.outcome = Outcome.Failed(IOException("offline"))
         val backup = ceremony.mintWithCode()
-        assertThat(ceremony.confirmBackup(backup)).isFalse()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
         // The key is kept, so the poll's repair attach heals a death here.
         assertThat(identity.seed).isEqualTo(backup.seed)
         assertThat(identity.pendingBlob).isNull()
@@ -141,8 +148,33 @@ class KeyCeremonyTest {
         assertThat(identity.keyBacked).isFalse()
 
         onboarding.outcome = Outcome.Success(Unit)
-        assertThat(ceremony.confirmBackup(backup)).isTrue()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
+    }
+
+    /**
+     * RecoveryCode.md:37 — the attach refused because the application was
+     * approved meanwhile: the ceremony ends, the new key is never attached
+     * and its backup never uploads, and the slot's earlier key stands.
+     */
+    @Test
+    fun anApprovalMeanwhileEndsTheCeremonyWithNothingMade() = runTest {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = Outcome.Success(
+            ApplicationStatus(
+                accountState = AccountState.APPLICANT,
+                application = ApplicationView("ada", true, true, Instant.EPOCH, null),
+                stagedRegistration = null,
+                actorPubkey = "elsewhere",
+            ),
+        )
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(earlier)
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
     }
 
     /** RecoveryCode.md:39 — a lost upload: the typed-back blob stays parked, nothing claims a backup. */
@@ -150,12 +182,12 @@ class KeyCeremonyTest {
     fun aLostUploadAtThePressParksTheTypedBackBlobAndClaimsNothing() = runTest {
         account.failUpload = true
         val backup = ceremony.mintWithCode()
-        assertThat(ceremony.confirmBackup(backup)).isFalse()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
         assertThat(identity.pendingBlob).isEqualTo(backup.blob)
         assertThat(identity.keyBacked).isFalse()
 
         account.failUpload = false
-        assertThat(ceremony.confirmBackup(backup)).isTrue()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(account.uploaded).isEqualTo(backup.blob)
         assertThat(identity.keyBacked).isTrue()
     }
@@ -228,7 +260,7 @@ class KeyCeremonyTest {
         assertThat(identity.keyBacked).isFalse()
     }
 
-    /** RecoveryCode.md:35 — the press uploads a blob the new code opens, proven by the key; the landing marks it backed. */
+    /** RecoveryCode.md:35 — the press uploads a blob the new code opens; the landing marks it backed. */
     @Test
     fun theSettingsPressUploadsABlobTheNewCodeOpens() = runTest {
         identity.seed = ActorKey.generate().seed()
@@ -272,7 +304,7 @@ class KeyCeremonyTest {
             .isInstanceOf(Outcome.Failed::class.java)
     }
 
-    /** Road 6 (facts-63 A10): a Settings code's landing drops a parked ceremony blob, so the poll cannot lay it over. */
+    /** Road 6 (facts-63 A10): a Settings code's landing drops a parked ceremony blob the poll would lay over it. */
     @Test
     fun aSettingsCodeClearsTheParkedCeremonyBlob() = runTest {
         identity.seed = ActorKey.generate().seed()
@@ -547,7 +579,7 @@ class KeyCeremonyTest {
     fun theBackedFlagFollowsTheKeysBackup() = runTest {
         val backup = ceremony.mintWithCode()
         assertThat(identity.keyBacked).isFalse()
-        assertThat(ceremony.confirmBackup(backup)).isTrue()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
         // A fresh key has no backup until one uploads.
         ceremony.createActorKey()

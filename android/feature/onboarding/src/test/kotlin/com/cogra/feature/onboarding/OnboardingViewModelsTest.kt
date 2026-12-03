@@ -70,9 +70,11 @@ private class ScriptedOnboarding : ThrowingOnboardingRepository() {
     }
 
     // Terminal at once, so a kicked flow loop stops after one pass.
+    var status: Outcome<ApplicationStatus> = Outcome.Success(ApplicationStatus(AccountState.MEMBER, null, null, null))
+
     override suspend fun applicationStatus(): Outcome<ApplicationStatus> {
         statusPolls += 1
-        return Outcome.Success(ApplicationStatus(AccountState.MEMBER, null, null, null))
+        return status
     }
 }
 
@@ -572,6 +574,8 @@ class OnboardingViewModelsTest {
     @Test
     fun aFailedAttachAtThePressKeepsTheCodeAndThePressRetries() = runTest(dispatcher) {
         onboarding.attachOutcome = Outcome.Failed(IOException("offline"))
+        val terminal = onboarding.status
+        onboarding.status = Outcome.Failed(IOException("offline"))
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onAcceptBackup()
         dispatcher.scheduler.advanceUntilIdle()
@@ -583,10 +587,27 @@ class OnboardingViewModelsTest {
         assertThat(account.uploaded).isNull()
 
         onboarding.attachOutcome = Outcome.Success(Unit)
+        onboarding.status = terminal
         vm.onCodeSaved()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.done).isTrue()
         assertThat(account.uploaded).isNotNull()
+    }
+
+    /** RecoveryCode.md:37 — approved meanwhile: the ceremony ends, no fault line, nothing uploaded. */
+    @Test
+    fun anApprovalMeanwhileEndsTheCeremonyWithoutAFaultLine() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("forbidden"))
+        // The status reads the account past the application (the default: a member).
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onAcceptBackup()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(vm.state.value.notSent).isFalse()
+        assertThat(account.uploaded).isNull()
+        assertThat(identity.pendingBlob).isNull()
     }
 
     /** RecoveryCode.md:31 — a second press while the first runs is refused. */

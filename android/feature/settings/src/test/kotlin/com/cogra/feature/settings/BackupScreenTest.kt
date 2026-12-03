@@ -82,7 +82,10 @@ class BackupScreenTest {
     @Test
     fun aRunningPressRefusesASecondWithoutDimming() {
         var presses = 0
-        render(BackupUiState(actorPresent = true, newBackupCode = NEW_CODE, confirming = true), onSaved = { presses += 1 })
+        render(
+            BackupUiState(actorPresent = true, newBackupCode = NEW_CODE, confirming = true),
+            onSaved = { presses += 1 },
+        )
         compose.onNodeWithTag("recovery_code_typed_back").performTextInput(NEW_CODE)
         compose.onNodeWithTag("recovery_code_saved").assertIsEnabled().performClick()
         assertThat(presses).isEqualTo(0)

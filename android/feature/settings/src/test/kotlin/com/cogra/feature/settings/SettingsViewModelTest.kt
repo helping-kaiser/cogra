@@ -699,7 +699,11 @@ class SettingsViewModelTest {
 
         override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
 
-        override suspend fun uploadKeyBackup(blob: ByteArray, challenge: ByteArray, signature: ByteArray): Outcome<Unit> {
+        override suspend fun uploadKeyBackup(
+            blob: ByteArray,
+            challenge: ByteArray,
+            signature: ByteArray,
+        ): Outcome<Unit> {
             uploads += 1
             if (failUpload) return Outcome.Failed(IOException("upload lost"))
             uploaded = blob

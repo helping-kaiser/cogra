@@ -16,6 +16,7 @@ import com.cogra.crypto.RecoveryCodeLengthException
 import com.cogra.crypto.openKeyBackup
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.crypto.signUpload
+import com.cogra.domain.AccountState
 import com.cogra.domain.Outcome
 import com.cogra.domain.flatMap
 import com.cogra.domain.map
@@ -51,6 +52,8 @@ class UnconfirmedBackup internal constructor(
     internal val seed: ByteArray,
     internal val blob: ByteArray,
     val code: String,
+    /** The slot's key before the ceremony, put back if the ceremony must end unmade. */
+    internal val before: ByteArray? = null,
 ) {
     /** Never prints the code, the seed or the blob. */
     override fun toString(): String = "UnconfirmedBackup"
@@ -67,6 +70,18 @@ private suspend fun AccountRepository.uploadSigned(
     blob: ByteArray,
 ): Outcome<Unit> = keyBackupChallenge().flatMap { challenge ->
     uploadKeyBackup(blob, challenge, signUpload(ActorKey.fromSeed(seed), challenge, blob))
+}
+
+/** How the ceremony's confirming press ended (RecoveryCode.md:33, :37, :39). */
+enum class CeremonyBackup {
+    /** Kept, attached and uploaded: the backup is on the server. */
+    BACKED_UP,
+
+    /** Something did not go through; the code stays and the same press continues. */
+    NOT_SENT,
+
+    /** The application was approved meanwhile: the ceremony ends, nothing attached or uploaded. */
+    APPROVED_MEANWHILE,
 }
 
 /** The public outputs of the ceremony — what `attachActorKey` carries. */
@@ -122,10 +137,10 @@ class KeyCeremony @Inject constructor(
      * in memory only (KeyCeremony.md "no key exists until the typed-back
      * code confirms"). Declining the offer is simply not calling this.
      */
-    fun mintWithCode(): UnconfirmedBackup {
+    suspend fun mintWithCode(): UnconfirmedBackup {
         val key = ActorKey.generate()
         val code = RecoveryCode.generate()
-        return UnconfirmedBackup(key.seed(), sealKeyBackup(key.seed(), code), code.display())
+        return UnconfirmedBackup(key.seed(), sealKeyBackup(key.seed(), code), code.display(), identity.actorSeed())
     }
 
     /**
@@ -135,18 +150,34 @@ class KeyCeremony @Inject constructor(
      * key is re-attached, a parked blob of this typed-back code flushed.
      * The blob is parked only once the key is attached: a blob under a key
      * the account refused could otherwise be signed by a later restored
-     * key. True once the backup is on the server; false keeps everything
-     * for the same press again (:39).
+     * key.
      */
-    suspend fun confirmBackup(backup: UnconfirmedBackup): Boolean {
+    suspend fun confirmBackup(backup: UnconfirmedBackup): CeremonyBackup {
         if (identity.actorSeed()?.contentEquals(backup.seed) != true) {
             identity.clearPendingBackupBlob()
             identity.setKeyBacked(false)
             identity.saveActorSeed(backup.seed)
         }
-        if (attachActorKey() !is Outcome.Success) return false
+        if (attachActorKey() !is Outcome.Success) {
+            if (!approvedMeanwhile()) return CeremonyBackup.NOT_SENT
+            // The new key was never attached and goes; the slot holds the
+            // key that stood before the ceremony, if there was one.
+            backup.before?.let { identity.saveActorSeed(it) }
+            return CeremonyBackup.APPROVED_MEANWHILE
+        }
         identity.savePendingBackupBlob(backup.blob)
-        return uploadPendingBackup()
+        return if (uploadPendingBackup()) CeremonyBackup.BACKED_UP else CeremonyBackup.NOT_SENT
+    }
+
+    /**
+     * Whether a refused attach was the approval's doing: the server answers
+     * that refusal as a bare FORBIDDEN, which reads as a failed call here, so
+     * the status says which it was. An unread status is not proof — the
+     * same press again stays the answer.
+     */
+    private suspend fun approvedMeanwhile(): Boolean {
+        val status = (onboarding.applicationStatus() as? Outcome.Success)?.value ?: return false
+        return status.accountState == AccountState.MEMBER || status.application?.approvedAt != null
     }
 
     /**
