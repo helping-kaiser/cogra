@@ -108,15 +108,27 @@ export function createKeyCeremony(deps: {
   }
 
   /**
-   * Whether a refused attach was the approval's doing: the server answers it
-   * as a bare FORBIDDEN, so the status says which it was (Android's
-   * `KeyCeremony.approvedMeanwhile`). An unread status is not proof — the
-   * press keeps its fault line and stays the retry.
+   * What an attach that did not answer success left behind, read off ONE
+   * status (Android's `KeyCeremony`, PR #794), in this order:
+   *
+   * - `landed`: the account's attached key IS the new one (`actorPubkey`,
+   *   the server's padded STANDARD base64, the form `toBase64` writes). The
+   *   attach went through and its answer was lost; if an approval followed,
+   *   it bound this key. Checked FIRST: rolling back here would delete the
+   *   only copy of the key the account runs on.
+   * - `approved`: another key or none is attached and the application was
+   *   approved meanwhile (`MEMBER || approvedAt`) — the server's bare
+   *   FORBIDDEN. Only now is the new key rolled back.
+   * - `unknown`: an unread status, or neither — not proof of anything; the
+   *   press keeps its fault line and stays the retry.
    */
-  async function approvedMeanwhile(): Promise<boolean> {
+  async function attachStanding(newKey: string): Promise<"landed" | "approved" | "unknown"> {
     const status = await guard.run(() => fetchApplicationStatus(client));
-    if (status.kind !== "success") return false;
-    return status.value.accountState === "MEMBER" || status.value.application?.approvedAt != null;
+    if (status.kind !== "success") return "unknown";
+    const { accountState, actorPubkey, application } = status.value;
+    if (actorPubkey === newKey) return "landed";
+    if (accountState === "MEMBER" || application?.approvedAt != null) return "approved";
+    return "unknown";
   }
 
   return {
@@ -163,15 +175,21 @@ export function createKeyCeremony(deps: {
                 attachActorKey(client, identity.publicKeyBase64, identity.realizationAddress),
               );
               if (outcome.kind !== "success") {
-                if (!(await approvedMeanwhile())) return outcome;
-                // The new key was never attached and never will be: it goes,
-                // and the slot holds again exactly what stood before the
-                // press — the key, its parked blob and its handshakes, or
-                // nothing — so the feed decides key-elsewhere on that.
-                if (before !== null) await store.restoreKeyMaterial(before);
-                kept = null;
-                ended = true;
-                return { kind: "approvedMeanwhile" };
+                const standing = await attachStanding(identity.publicKeyBase64);
+                if (standing === "approved") {
+                  // The new key was never attached and never will be: it
+                  // goes, and the slot holds again exactly what stood before
+                  // the press — the key, its parked blob and its handshakes,
+                  // or nothing — so the feed decides key-elsewhere on that.
+                  if (before !== null) await store.restoreKeyMaterial(before);
+                  kept = null;
+                  ended = true;
+                  return { kind: "approvedMeanwhile" };
+                }
+                if (standing === "unknown") return outcome;
+                // "landed": the attach went through and only its answer was
+                // lost — on this press or an earlier one. The account runs on
+                // this key now: it stays, and its backup goes up.
               }
               attached = true;
             }

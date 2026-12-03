@@ -88,6 +88,9 @@ before the press — the earlier key with its parked blob and
 handshakes, or nothing — in one transaction, so a key the account
 never attached never stands as this browser's key
 ([RecoveryCode.md](../../design/designs/canonical/behavior/RecoveryCode.md)).
+The roll-back happens only when the status does not show the new
+key attached: an attach can land with its answer lost, and then the
+account runs on the new key, which stays and is backed up.
 
 Every IndexedDB identity record — key pair, retained seed,
 pending backup blob, per-write handshake material, UX flags, the

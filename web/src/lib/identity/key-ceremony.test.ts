@@ -5,7 +5,7 @@ import { IDBFactory } from "fake-indexeddb";
 
 import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AttachActorKeyMutationVariables } from "@/__generated__/graphql";
 import { ActorKey } from "@/lib/crypto/actor-key";
@@ -323,7 +323,8 @@ describe("key ceremony", () => {
       );
     }
 
-    function status(fields: { accountState: string; approvedAt: string | null }) {
+    /** The status the ceremony reads: another key attached unless `actorPubkey` says otherwise. */
+    function status(fields: { accountState: string; approvedAt: string | null; actorPubkey?: string | null }) {
       return gqlLink.query("ApplicationStatus", () =>
         HttpResponse.json({
           data: {
@@ -331,7 +332,7 @@ describe("key ceremony", () => {
               __typename: "User",
               id: "u1",
               accountState: fields.accountState,
-              actorPubkey: "b3RoZXI=",
+              actorPubkey: fields.actorPubkey === undefined ? "b3RoZXI=" : fields.actorPubkey,
               application: {
                 __typename: "Application",
                 id: "app-1",
@@ -368,6 +369,7 @@ describe("key ceremony", () => {
     it.each([
       ["approved", { accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z" }],
       ["landed as a member", { accountState: "MEMBER", approvedAt: null }],
+      ["approved with no key attached", { accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z", actorPubkey: null }],
     ])("%s: the empty slot is empty again, and nothing uploads", async (_, fields) => {
       const sent: string[] = [];
       server.use(attachForbidden(), status(fields), ...neverAfter(sent));
@@ -410,6 +412,131 @@ describe("key ceremony", () => {
       const prepared = await ceremony.prepareBackedKey();
       expect((await prepared.confirm()).kind).toBe("refused");
       expect(await store.actorSeed()).not.toBeNull();
+    });
+  });
+
+  // THE LOST ANSWER (PART 3; Android PR #794): an attach can land with its
+  // answer lost. If the status then shows the NEW key attached, the account
+  // runs on it — an approval since bound it — and rolling back would delete
+  // the only copy, unbacked, for good.
+  describe("an attach that landed with its answer lost", () => {
+    /** The attach lands server-side (the key it carried is recorded) and the answer never comes. */
+    function attachLandsAnswerLost(attached: string[]) {
+      return gqlLink.mutation("AttachActorKey", ({ variables }) => {
+        attached.push((variables as AttachActorKeyMutationVariables).input.actorPubkey);
+        return HttpResponse.error();
+      });
+    }
+
+    /** The status as the server writes it after that attach: its key, padded STANDARD base64. */
+    function statusShowing(attached: string[], fields: { accountState: string; approvedAt: string | null }) {
+      return gqlLink.query("ApplicationStatus", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              accountState: fields.accountState,
+              actorPubkey: attached.at(-1) ?? null,
+              application: {
+                __typename: "Application",
+                id: "app-1",
+                handle: "ada",
+                emailVerified: true,
+                keyAttached: attached.length > 0,
+                approvedAt: fields.approvedAt,
+                landedAt: null,
+                createdAt: "2026-12-01T00:00:00Z",
+              },
+              stagedWrites: { __typename: "StagedWriteConnection", edges: [] },
+            },
+          },
+        }),
+      );
+    }
+
+    function uploadsInto(uploads: { challenge: string; signature: string; blob: string }[]) {
+      return gqlLink.mutation("UploadKeyBackup", ({ variables }) => {
+        uploads.push((variables as { input: { challenge: string; signature: string; blob: string } }).input);
+        return HttpResponse.json({
+          data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
+        });
+      });
+    }
+
+    // The status's key and the attach's are compared as strings: the server
+    // writes STANDARD padded base64 (schema/types.rs `actor_pubkey`), and so
+    // does `toBase64` — pinned on a real key, not a stub string.
+    it("compares a real key in the server's base64 form", async () => {
+      const key = await ActorKey.generate();
+      const encoded = toBase64(key.publicKeyBytes());
+      expect(encoded).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+      expect(fromBase64(encoded)).toEqual(key.publicKeyBytes());
+    });
+
+    it.each([
+      ["approved", { accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z" }],
+      ["landed as a member", { accountState: "MEMBER", approvedAt: null }],
+    ])("%s since: the new key stays and its backup uploads (i)", async (_, fields) => {
+      const attached: string[] = [];
+      const uploads: { challenge: string; signature: string; blob: string }[] = [];
+      server.use(attachLandsAnswerLost(attached), statusShowing(attached, fields), challengeOk(), uploadsInto(uploads));
+      const restore = vi.spyOn(store, "restoreKeyMaterial");
+      const prepared = await ceremony.prepareBackedKey();
+
+      expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
+      const key = await store.actorKey();
+      expect(toBase64(key!.publicKeyBytes())).toBe(attached[0]);
+      expect(uploads).toHaveLength(1);
+      expect(await signedOver(uploads[0]!, key!.publicKeyBytes())).toBe(true);
+      expect(restore).not.toHaveBeenCalled();
+      expect(attached).toHaveLength(1);
+    });
+
+    it("over two presses — status unread, then FORBIDDEN and approved — the new key stays (ii)", async () => {
+      const attached: string[] = [];
+      let press = 0;
+      const uploads: { challenge: string; signature: string; blob: string }[] = [];
+      server.use(
+        gqlLink.mutation("AttachActorKey", ({ variables }) => {
+          press += 1;
+          if (press === 1) {
+            attached.push((variables as AttachActorKeyMutationVariables).input.actorPubkey);
+            return HttpResponse.error();
+          }
+          return HttpResponse.json({ data: null, errors: [{ message: "forbidden", extensions: { code: "FORBIDDEN" } }] });
+        }),
+        gqlLink.query("ApplicationStatus", () => (press === 1 ? HttpResponse.error() : undefined)),
+        statusShowing(attached, { accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z" }),
+        challengeOk(),
+        uploadsInto(uploads),
+      );
+      const restore = vi.spyOn(store, "restoreKeyMaterial");
+      const prepared = await ceremony.prepareBackedKey();
+
+      expect((await prepared.confirm()).kind).toBe("failed");
+      expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
+      const key = await store.actorKey();
+      expect(toBase64(key!.publicKeyBytes())).toBe(attached[0]);
+      expect(uploads).toHaveLength(1);
+      expect(restore).not.toHaveBeenCalled();
+    });
+
+    it("not approved, the status shows the new key: no second attach, the upload goes (iii)", async () => {
+      const attached: string[] = [];
+      const uploads: { challenge: string; signature: string; blob: string }[] = [];
+      server.use(
+        attachLandsAnswerLost(attached),
+        statusShowing(attached, { accountState: "APPLICANT", approvedAt: null }),
+        challengeOk(),
+        uploadsInto(uploads),
+      );
+      const prepared = await ceremony.prepareBackedKey();
+
+      expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
+      expect(attached).toHaveLength(1);
+      expect(uploads).toHaveLength(1);
+      expect(await store.actorSeed()).toBeNull();
     });
   });
 
