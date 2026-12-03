@@ -612,6 +612,8 @@ class OnboardingViewModelsTest {
         assertThat(vm.state.value.backedUp).isFalse()
         assertThat(account.uploaded).isNull()
         assertThat(identity.pendingBlob).isNull()
+        // The device held no key before: the never-attached one leaves the slot.
+        assertThat(identity.seed).isNull()
     }
 
     /** RecoveryCode.md:41 — the server refused the press: its own line, the code stays, nothing claimed. */

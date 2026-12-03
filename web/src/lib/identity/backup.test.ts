@@ -21,7 +21,7 @@ import {
   UPLOAD_PROOF_TAG,
 } from "@/lib/crypto/key-backup";
 import { createIdentityStore, type IdentityStore } from "./store";
-import { createBackupManager, type BackupManager } from "./backup";
+import { createBackupManager, type BackupManager, type BackupResult, type PreparedBackup } from "./backup";
 import { gqlLink, startMswServer } from "@/test/msw";
 
 const server = startMswServer();
@@ -87,6 +87,12 @@ function keyBackupHandler(blob: string | null) {
   );
 }
 
+/** The prepared code and blob a leg answers; any other answer fails the test. */
+function prepared(result: BackupResult): PreparedBackup {
+  if (result.kind !== "prepared") throw new Error(`expected a prepared backup, got ${result.kind}`);
+  return result.backup;
+}
+
 describe("backup manager", () => {
   let store: IdentityStore;
   let manager: BackupManager;
@@ -97,21 +103,53 @@ describe("backup manager", () => {
     manager = createBackupManager({ client: client(), guard: passThroughGuard, store });
   });
 
-  it("enable seals the retained seed, uploads, and wipes it", async () => {
+  // facts-63 road 3 (and road 1's first half): the code is the only copy, so
+  // nothing may leave or be wiped before it is typed back (RecoveryCode.md:35,
+  // :41; SettingsBackup.md:33-35).
+  it("enable uploads nothing and wipes nothing before the code is typed back", async () => {
     const seed = randomBytes(32);
     await store.saveActor(seed, true);
     const sink: UploadSink = { blob: null };
     server.use(challengeHandler(), uploadHandler(sink));
 
-    const result = await manager.enable();
-    expect(result.kind).toBe("created");
-    if (result.kind !== "created") return;
+    await manager.enable();
+
+    expect(sink.blob).toBeNull();
+    expect(await store.actorSeed()).toEqual(seed);
+  });
+
+  // facts-63 road 1 (W13/W14): the old code keeps working until the new one is
+  // confirmed (RecoveryCode.md:43, SettingsBackup.md:3, :33).
+  it("rekey leaves the old backup the server's until the typed-back press", async () => {
+    const seed = randomBytes(32);
+    const currentCode = RecoveryCode.generate();
+    await store.saveActor(seed, false);
+    const sink: UploadSink = { blob: null };
+    server.use(
+      challengeHandler(),
+      keyBackupHandler(toBase64(await sealKeyBackup(seed, currentCode))),
+      uploadHandler(sink),
+    );
+
+    await manager.rekey(currentCode.display());
+
+    expect(sink.blob).toBeNull();
+  });
+
+  it("enable seals the retained seed, uploads at the press, and wipes it", async () => {
+    const seed = randomBytes(32);
+    await store.saveActor(seed, true);
+    const sink: UploadSink = { blob: null };
+    server.use(challengeHandler(), uploadHandler(sink));
+
+    const backup = prepared(await manager.enable());
+    expect(await backup.upload()).toEqual({ kind: "uploaded" });
 
     // The uploaded blob opens under the returned code, back to the seed.
     expect(sink.blob).not.toBeNull();
     const opened = await openKeyBackup(
       fromBase64(sink.blob as string),
-      RecoveryCode.fromInput(result.code),
+      RecoveryCode.fromInput(backup.code),
     );
     expect(opened).toEqual(seed);
 
@@ -132,7 +170,10 @@ describe("backup manager", () => {
     await store.savePendingBackupBlob(randomBytes(64));
     server.use(challengeHandler(), uploadHandler({ blob: null }));
 
-    expect((await manager.enable()).kind).toBe("created");
+    const backup = prepared(await manager.enable());
+    // A parked ceremony blob is left alone until the upload is confirmed.
+    expect(await store.pendingBackupBlob()).not.toBeNull();
+    expect(await backup.upload()).toEqual({ kind: "uploaded" });
     expect(await store.pendingBackupBlob()).toBeNull();
   });
 
@@ -146,8 +187,73 @@ describe("backup manager", () => {
     await store.saveActor(seed, true);
     server.use(challengeHandler(), gqlLink.mutation("UploadKeyBackup", () => HttpResponse.error()));
 
-    expect((await manager.enable()).kind).toBe("failed");
+    expect((await prepared(await manager.enable()).upload()).kind).toBe("failed");
     expect(await store.actorSeed()).toEqual(seed);
+  });
+
+  // RecoveryCode.md:39: no answer keeps the code and everything needed to press
+  // again. The retry sends the SAME bytes under a fresh challenge, so an upload
+  // that landed with its answer lost is repeated, never replaced by another code.
+  it("a press after a lost answer re-sends the same sealed bytes", async () => {
+    const seed = randomBytes(32);
+    await store.saveActor(seed, true);
+    const sent: string[] = [];
+    let answer = false;
+    server.use(
+      challengeHandler(),
+      gqlLink.mutation("UploadKeyBackup", ({ variables }) => {
+        sent.push((variables as { input: { blob: string } }).input.blob);
+        if (!answer) return HttpResponse.error();
+        return HttpResponse.json({
+          data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
+        });
+      }),
+    );
+
+    const backup = prepared(await manager.enable());
+    expect((await backup.upload()).kind).toBe("failed");
+    expect(await store.actorSeed()).toEqual(seed);
+    answer = true;
+    expect(await backup.upload()).toEqual({ kind: "uploaded" });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
+    expect(await store.actorSeed()).toBeNull();
+  });
+
+  // Every await between "code made" and "upload confirmed", interrupted: the
+  // tab dies while that call is out. Nothing local is wiped at any of them.
+  it.each([
+    ["the challenge", "CreateKeyBackupChallenge"],
+    ["the upload", "UploadKeyBackup"],
+  ])("a tab closed while %s is out leaves the seed in place", async (_, operation) => {
+    const seed = randomBytes(32);
+    await store.saveActor(seed, true);
+    await store.savePendingBackupBlob(randomBytes(64));
+    // The first matching handler answers: the one that never does goes first.
+    server.use(
+      gqlLink.mutation(operation, () => new Promise<never>(() => {})),
+      challengeHandler(),
+      uploadHandler({ blob: null }),
+    );
+
+    const backup = prepared(await manager.enable());
+    void backup.upload();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(await store.actorSeed()).toEqual(seed);
+    expect(await store.pendingBackupBlob()).not.toBeNull();
+  });
+
+  it("refuses to upload once this browser's key changed under the shown code", async () => {
+    await store.saveActor(randomBytes(32), true);
+    const sink: UploadSink = { blob: null };
+    server.use(challengeHandler(), uploadHandler(sink));
+
+    const backup = prepared(await manager.enable());
+    await store.saveActor(randomBytes(32), true);
+
+    expect((await backup.upload()).kind).toBe("failed");
+    expect(sink.blob).toBeNull();
   });
 
   it("rekey re-seals under a fresh code without persisting the seed", async () => {
@@ -158,14 +264,14 @@ describe("backup manager", () => {
     const sink: UploadSink = { blob: null };
     server.use(challengeHandler(), keyBackupHandler(currentBlob), uploadHandler(sink));
 
-    const result = await manager.rekey(currentCode.display());
-    expect(result.kind).toBe("created");
-    if (result.kind !== "created") return;
+    const backup = prepared(await manager.rekey(currentCode.display()));
+    expect(sink.blob).toBeNull();
+    expect(await backup.upload()).toEqual({ kind: "uploaded" });
 
-    expect(result.code).not.toBe(currentCode.display());
+    expect(backup.code).not.toBe(currentCode.display());
     const opened = await openKeyBackup(
       fromBase64(sink.blob as string),
-      RecoveryCode.fromInput(result.code),
+      RecoveryCode.fromInput(backup.code),
     );
     expect(opened).toEqual(seed);
     // The old code no longer opens the replacement blob.
@@ -215,7 +321,7 @@ describe("backup manager", () => {
       ),
     );
 
-    expect((await manager.enable()).kind).toBe("refused");
+    expect((await prepared(await manager.enable()).upload()).kind).toBe("refused");
     expect(await store.actorSeed()).toEqual(seed);
   });
 
@@ -315,7 +421,7 @@ describe("backup manager", () => {
         }),
       ),
     );
-    const result = await manager.rekey(currentCode.display());
-    expect(result.kind).toBe("refused");
+    const backup = prepared(await manager.rekey(currentCode.display()));
+    expect((await backup.upload()).kind).toBe("refused");
   });
 });

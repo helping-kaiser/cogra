@@ -108,7 +108,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 import { SignOutConfirm } from "./sign-out-confirm";
-import { signOutKeepingLocked } from "./sign-out-locked";
+import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -246,6 +246,8 @@ export function SettingsView({
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
+  const [lockFault, setLockFault] = useState<LockFault | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
@@ -504,6 +506,7 @@ export function SettingsView({
     const path = signOutPath({ forget, key, backed });
     if (path === "ask") {
       setSigningOut(false);
+      setLockFault(null);
       setConfirmOpen(true);
       return;
     }
@@ -515,11 +518,12 @@ export function SettingsView({
    * session ends, and the key, the draft and any kept picks stay here sealed
    * until this account signs in here again — `sign-out-locked.ts`. The seen
    * record is never part of a lock and goes, as on the remote path (PR-69).
-   * With no lock to seal under, nothing is touched and the reader stays, told
-   * that it didn't send.
+   * With no lock to seal under, nothing is touched and the reader stays, the
+   * dialog up with the fault's line in it (NetworkError.md:67-69) — never
+   * on the snackbar.
    */
   const onKeepLocked = async () => {
-    setConfirmOpen(false);
+    if (signingOut) return;
     const accountId = tokens.activeAccountId();
     if (accountId === null) return;
     setSigningOut(true);
@@ -529,12 +533,12 @@ export function SettingsView({
       revoke: () => guard.run(() => revokeSession(client, null)),
       clearTokens: () => tokens.clear(),
     });
-    if (outcome === "stayed") {
+    if (outcome.kind === "stayed") {
       setSigningOut(false);
-      setSnackbar(NO_ANSWER);
-      signOutRow.current?.focus();
+      setLockFault(outcome.fault);
       return;
     }
+    setConfirmOpen(false);
     forgetRecents(accountId);
     try {
       await forgetSeenRecord(accountId);
@@ -1020,6 +1024,8 @@ export function SettingsView({
             router.push("/settings/backup");
           }}
           onLock={() => void onKeepLocked()}
+          busy={signingOut}
+          fault={lockFault}
           onErase={() => {
             setConfirmOpen(false);
             void endSession(true);

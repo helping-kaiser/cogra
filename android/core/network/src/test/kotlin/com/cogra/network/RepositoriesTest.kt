@@ -192,6 +192,21 @@ class RepositoriesTest {
         assertThat(status.stagedRegistration?.state).isEqualTo(WriteState.AWAITING_PRE_SIGN)
     }
 
+    /** The viewer read carries the attached key the husk check compares the slot with. */
+    @Test
+    fun meCarriesTheAttachedKey() = runTest {
+        val account = AccountRepositoryImpl(client, guard())
+        tokenStore.save(AuthTokens("a", "r", "u1"))
+        enqueue(
+            """{"data":{"me":{"__typename":"User","id":"u1","handle":"joiner",
+               "displayName":{"__typename":"ModeratedText","value":null},"accountState":"MEMBER",
+               "hasReciprocated":true,"vouchBackDismissed":false,"actorPubkey":"attached-key",
+               "invitedBy":null,"preferences":null}}}""",
+        )
+        assertThat((account.me() as Outcome.Success).value?.actorPubkey).isEqualTo("attached-key")
+        assertThat(server.takeRequest().body.readUtf8()).contains("actorPubkey")
+    }
+
     @Test
     fun applicationStatusWithoutAViewerRefuses() = runTest {
         val onboarding = OnboardingRepositoryImpl(client, guard())

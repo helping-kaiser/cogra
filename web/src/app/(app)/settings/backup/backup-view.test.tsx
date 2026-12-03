@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { BackupManager } from "@/lib/identity/backup";
+import type { BackupManager, PreparedBackup } from "@/lib/identity/backup";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { renderWithProviders } from "@/test/providers";
@@ -14,10 +14,14 @@ vi.mock("next/navigation", () => ({
 
 const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";
 
+function preparedBackup(upload: PreparedBackup["upload"] = vi.fn(() => Promise.resolve({ kind: "uploaded" as const }))) {
+  return { kind: "prepared" as const, backup: { code: CODE, upload } };
+}
+
 function fakeBackup(overrides: Partial<BackupManager> = {}): BackupManager {
   return {
-    enable: vi.fn(() => Promise.resolve({ kind: "created" as const, code: CODE })),
-    rekey: vi.fn(() => Promise.resolve({ kind: "created" as const, code: CODE })),
+    enable: vi.fn(() => Promise.resolve(preparedBackup())),
+    rekey: vi.fn(() => Promise.resolve(preparedBackup())),
     revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" as const })),
     revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noSeed" as const })),
     ...overrides,
@@ -54,6 +58,48 @@ describe("the recovery-code screens", () => {
     );
     // SettingsBackupNone.md: settings returns with the backed-up snackbar.
     expect(push).toHaveBeenCalledWith("/settings?done=backup");
+  });
+
+  // SettingsBackup.md:31-35, RecoveryCode.md:35: the backup uploads at the
+  // typed-back press, not when the code is made — leaving before it changes
+  // nothing.
+  it("uploads only at the typed-back press", async () => {
+    const upload = vi.fn(() => Promise.resolve({ kind: "uploaded" as const }));
+    renderBackup({
+      keyOnDevice: true,
+      backup: fakeBackup({ rekey: vi.fn(() => Promise.resolve(preparedBackup(upload))) }),
+    });
+    fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    await screen.findByTestId("settings_backup_code");
+    expect(upload).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId("settings_backup_code_typed_back"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=backup"));
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  // RecoveryCode.md:39: no answer keeps the code on screen with the retry.
+  it.each([
+    ["no answer", { kind: "failed" as const, cause: new Error("net") }],
+    ["a refusal", { kind: "refused" as const, errors: [] }],
+  ])("keeps the code and the retry after %s at the press", async (_, answer) => {
+    push.mockClear();
+    const upload = vi.fn(() => Promise.resolve(answer));
+    renderBackup({
+      seed: new Uint8Array(32),
+      keyOnDevice: true,
+      backup: fakeBackup({ enable: vi.fn(() => Promise.resolve(preparedBackup(upload))) }),
+    });
+    fireEvent.click(await screen.findByTestId("settings_backup_create"));
+    fireEvent.change(await screen.findByTestId("settings_backup_code_typed_back"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
+    expect(await screen.findByTestId("settings_backup_code_fault")).toHaveTextContent(
+      "That didn't send. Try again.",
+    );
+    expect(screen.getByTestId("settings_backup_code")).toHaveTextContent(CODE);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("asks for the current code once the seed is wiped", async () => {
