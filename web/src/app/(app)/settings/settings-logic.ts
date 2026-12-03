@@ -4,6 +4,7 @@
 
 import type { SessionView, SettingsAccount } from "@/lib/api/settings-api";
 import { CANCELED } from "@/lib/deletion/deletion-copy";
+import type { KeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { ladderAge } from "@/lib/ui/timestamp";
 
 /** Where the Email row opens. */
@@ -39,21 +40,24 @@ export type SignOutPath = "plain" | "purge" | "ask";
  * the key, the draft and any kept picks — without asking when this browser
  * does not hold the only copy of an unbacked key, and asking first when it
  * does. A backup this browser cannot confirm counts as none: asking costs one
- * dialog, and not asking can erase the only copy (sign-out-custody §8).
+ * dialog, and not asking can erase the only copy (sign-out-custody §8). The
+ * same holds for the key itself: only a check that answered "no key here"
+ * clears without asking — one still resolving, or one custody could not
+ * answer, asks.
  */
 export function signOutPath({
   forget,
-  keyHere,
+  key,
   backed,
 }: {
   forget: boolean;
-  /** The account's key sits in this browser. */
-  keyHere: boolean;
+  /** Whether the account's key sits in this browser, as the check answered. */
+  key: KeyOnDevice;
   /** A backup is positively known; false when absent OR unknown. */
   backed: boolean;
 }): SignOutPath {
   if (!forget) return "plain";
-  if (!keyHere || backed) return "purge";
+  if (key === "absent" || (key === "present" && backed)) return "purge";
   return "ask";
 }
 
