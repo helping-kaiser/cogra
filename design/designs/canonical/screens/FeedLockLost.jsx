@@ -1,11 +1,14 @@
 /* WHAT WAS LOCKED HERE IS GONE — a lock the server can no longer open (jakob
-   2026-11-30, 16a: "yes the words are fine"; auth.md, *A lock the server can
-   no longer open completes the sign-in*).
+   2026-11-30, 16a: "yes the words are fine"; auth.md, Device lock, *A locked
+   set that can no longer open completes the sign-in*).
 
-   WHAT HAPPENED. An account that ticked "don't remember me" was signed out
-   from another device; what this device held for it was locked, and the
-   lock's release now answers that it is gone. The sign-in completes, the
-   dead ciphertext is deleted, and the account is told so once, here.
+   WHAT HAPPENED. An account that ticked "don't remember me" had what this
+   device held for it locked — by a session ended from elsewhere, or by its
+   own `Sign out, keep them locked` — and the lock's release now answers that
+   it is gone. The sign-in completes, the dead ciphertext is deleted, and the
+   account is told so once, here. A session ended from elsewhere never erases
+   a key (jakob 2026-12-03, "1. as rec."; auth.md, Sign-out): a key is lost
+   here only with a lock that can no longer open.
 
    A NEW BOARD, NOT A CHIP OF THE SECURITY NOTICE. It is the same vehicle —
    `FeedSecurityNotice`'s olive `TaskCard` at the feed's head, standing until
@@ -18,10 +21,13 @@
    TWO BODIES, BY THE RECOVERY CODE (the `code` chip). An account with no code
    held its only key here, so the key went with the lock: `Your key is gone
    for good`, with the key, the draft and the kept opinions named as gone, in
-   the erase dialog's own words. An account with a code had its key purged at
-   sign-out, so only its draft and kept opinions were locked: `What you kept
-   here is gone`, and the key card under it (`KeyElsewhere`'s, unwired here)
-   keeps saying how to restore. `Got it` is the card's one control, outlined
+   the erase dialog's own words. An account with a code: `What you kept here
+   is gone`, and the key card under it (`KeyElsewhere`'s, unwired here) keeps
+   saying how to restore. In the app its key was locked with the rest and went
+   with the lock. A browser never locks a backed key (it holds no bytes to
+   seal): it stays in place, refused until the account signs in here again,
+   so a dead lock there leaves the key — and auth.md tells only an account
+   left with no key (round 83 part d: a contradiction listed for jakob). `Got it` is the card's one control, outlined
    as on the security notice: nothing else can be offered.
 
    THE STANDING CARD FOR AN ACCOUNT THAT CAN NEVER SIGN AGAIN (no code, the
