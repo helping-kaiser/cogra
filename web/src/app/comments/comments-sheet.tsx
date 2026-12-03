@@ -92,6 +92,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { RowLine } from "@/lib/ui/row-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSavedWrites } from "@/lib/saved/provider";
@@ -1034,6 +1035,11 @@ export function CommentsSheet({
               testId={`comment-${comment.id}-row-line`}
             />
           )}
+          {/* THE OWN COMMENT'S REMOVAL, ITS DIALOG CLOSED
+              (CommentRemoveConfirm.md:23-29): the comment's own row in the
+              thread, under its words — `Removing…` while it is out, `That
+              didn't go through.` with `Retry` if it did not go through. */}
+          <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
         </Card>
         {replies.length > 0 && (
           <ul className="flex flex-col gap-3">
