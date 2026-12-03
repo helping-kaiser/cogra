@@ -58,6 +58,8 @@ import { useNameFit } from "@/lib/ui/name-fit";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
 import { useScrollHost } from "@/lib/ui/scroll-host";
+import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
+import { useOriginPlace } from "@/lib/reel/origin-memory";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { ShareButton } from "@/lib/ui/share-button";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -83,8 +85,17 @@ export const TAG_EMPTY = "Nothing carries this tag right now.";
 
 export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
   const client = useApolloClient();
-  const [hashtag, setHashtag] = useState<HashtagDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const host = useScrollHost();
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+  const reader = phase === "signedIn" ? account : null;
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the page as
+  // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
+  // — this tag's page, opened from the same origin.
+  const origin = useOriginPlace<HashtagDetail>(`tag:${name}:${from ?? ""}`, reader, host);
+  const returned = origin.returned;
+  const [hashtag, setHashtag] = useState<HashtagDetail | null>(returned);
+  const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
   // copied link and every aftermath of a card's menu — a hide's Undo, a save.
@@ -96,10 +107,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   // THE FEED'S FILTER, AS THE FEED OPENS WITH IT: the one committed in the
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
-  const phase = useAuthPhase();
-  const account = useActiveAccountId();
-  const reader = phase === "signedIn" ? account : null;
-
   const refresh = useCallback(() => {
     let cancelled = false;
     void fetchHashtagDetail(client, name).then((outcome) => {
@@ -130,12 +137,18 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     };
   }, [client, name, reader]);
 
-  useEffect(() => refresh(), [refresh]);
+  // A RETURN FROM THE STREAM READS NOTHING: its list is the one left, for as
+  // long as the page is this tag's for this reader.
+  const restoredFor = useRef(returned === null ? null : `${name}\n${reader}`);
+  useEffect(() => {
+    if (restoredFor.current === `${name}\n${reader}`) return;
+    restoredFor.current = null;
+    return refresh();
+  }, [refresh, name, reader]);
 
   // A POST OR COMMENT CARD WHOLLY ON SCREEN JOINS HISTORY (History.md:5) —
   // the card's own node, never its author or the topic. The topic's own
   // header is a page rendering, not tracked in H1 (`seen-tracker.ts`).
-  const host = useScrollHost();
   const listRef = useRef<HTMLUListElement>(null);
   const seenIds = useMemo(
     () =>
@@ -251,6 +264,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // origin it was opened with; its bar lights the root this page stands in
   // (`streamBack`, `streamOriginToken`).
   const openTagStream = (startId: string) => {
+    origin.hold(hashtag);
     openStream({
       origin: { kind: "tag", name, from },
       rows: hashtag.taggedContent.flatMap(({ node }) => (node.__typename === "Post" ? [node] : [])),
@@ -349,7 +363,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             );
             if (node.__typename === "Post") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <PostCard
@@ -382,7 +396,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             }
             if (node.__typename === "Comment") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <CommentFeedCard
