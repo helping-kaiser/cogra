@@ -1575,7 +1575,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           chronicle={
             <ChronicleList node="chronicle">
               <ChronicleRows load={load}>
-                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road, rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
+                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road" onOpen={() => {}} node="act" nodeKey="1" />
                 <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real. I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
                 {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
                 <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
@@ -1637,7 +1637,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           posts={<PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />}
           chronicle={
             <ChronicleList node="chronicle"><ChronicleRows load={load}>
-              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home, the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
+              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home" onOpen={() => {}} node="act" nodeKey="1" />
               <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep. This is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
                 <>
