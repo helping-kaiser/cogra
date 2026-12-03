@@ -738,6 +738,13 @@ sealed interface ReferenceTargetView {
          * (RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:17-21).
          */
         val removed: Boolean = false,
+        /**
+         * Who removed it, where [removed]: the reference row reads a passed
+         * proposal's removal in the platform's line by it (seam 546); the
+         * staged and picked rows keep `Removed by its author` for every
+         * agent until jakob answers (design backlog 352).
+         */
+        val removedBy: RemovalAgent? = null,
     ) : ReferenceTargetView
 }
 

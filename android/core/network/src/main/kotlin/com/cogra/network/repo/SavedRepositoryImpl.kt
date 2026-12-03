@@ -108,13 +108,17 @@ internal fun CommentHeadFields.toTarget(): CommentTarget? {
                 title.status == FieldStatus.REDACTED ||
                 content.status == FieldStatus.REDACTED ||
                 post.attachments.any { it.status.rawValue == REDACTED },
+            removedBy = post.removal?.by?.toDomain(),
         )
     }
     onComment?.let { comment ->
+        val content = ModeratedField(comment.content.value, comment.content.status.toDomain())
         return CommentTarget.Comment(
             id = comment.id,
-            content = ModeratedField(comment.content.value, comment.content.status.toDomain()),
+            content = content,
             authorHandle = comment.author?.handle,
+            removed = comment.removal != null || content.status == FieldStatus.REDACTED,
+            removedBy = comment.removal?.by?.toDomain(),
         )
     }
     return null

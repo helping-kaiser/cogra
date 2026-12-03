@@ -404,12 +404,14 @@ internal fun ReferenceTargetFields.toDomain(): ReferenceTargetView? {
             authorHandle = post.author?.handle,
             authorDisplayName = post.author?.displayName?.value,
             removed = post.removal != null,
+            removedBy = post.removal?.by?.toDomain(),
         )
         comment != null -> ReferenceTargetView.Content(
             kind = ReferenceContentKind.COMMENT,
             id = comment.id,
             title = null,
             removed = comment.removal != null,
+            removedBy = comment.removal?.by?.toDomain(),
             snippet = comment.content.value.takeIf { comment.removal == null },
             authorHandle = comment.author?.handle,
             authorDisplayName = comment.author?.displayName?.value,
