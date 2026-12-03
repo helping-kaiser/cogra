@@ -13778,6 +13778,37 @@ row that leaves. Only words that already stand.
   brief.
 - **Registry:** 8 paths added, none gone.
 
+### Round 83, jakob's answers of the evening of 2026-12-03 — 2026-12-03
+
+His answers of ~17:17, ~17:43 and ~17:52 as law, and the small states
+whose words are his.
+
+- **Law:** round 82's three proposals blessed; the recovery code's two
+  rules, an attach without a landed backup standing as `I accept the
+  risk` and "backed up" only once the code was typed back and the upload
+  landed (63); one snackbar for an application that isn't waiting
+  anymore, a deleted applicant's row leaving the queue (65, decision D);
+  the edit opened elsewhere, on `EditCompose` and pointed at from the
+  other edits (45); a refused copy shows no `Copied`, and on Android 13
+  and later the system's own confirmation answers a copy (12, 13); the
+  failed vouch behind a taken approval becomes a `Didn't sign` row (14);
+  the tag card's count keeps removed things (16, 79); the stamps on 15,
+  17 and 8 / 70; `SignOutConfirm`'s failure lines and `SettingsBackup`'s
+  replace press scoped to the browser.
+- **Drawn:** `Invites`' `afterPad` (`not-waiting`, `deleted-asker`),
+  `EditCompose`'s `opened` = `elsewhere`, and `ProfileOther`'s older post
+  under a title of its own.
+- **PROPOSALS:** the vouch row's kind `Opinion` (`DidntSign`'s `rows` =
+  `vouch`); the tag page's quiet line `2 removed things aren't shown.` and
+  its `?`, `Removed things` (`TagPage`'s `leftOut`).
+- **Retired, still drawn until round 84:** `Invites`' `asker` = `deleted`
+  and `ReportProblem`'s `copy` = `failed`; their registry paths leave
+  with them.
+- **Waiting** for the implementation loop's wording: decision A (the
+  delete row's lock) and the cure's part 1 (a session ended elsewhere
+  never erases a key). Question 11 is options only (backlog 367).
+- **Registry:** 7 paths added, none gone.
+
 
 ## 14. The canvases
 
