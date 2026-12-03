@@ -38,6 +38,8 @@ function deletionHandler(deletionPath: string, accountDeletion: unknown = null) 
 const server = startMswServer();
 
 const DAY_MS = 86_400_000;
+/** A profile change watched and its did-not-land notice standing (`profile-change-fate.ts`). */
+const PROFILE_FATE = JSON.stringify({ watching: [["w-1"]], expired: true });
 
 type Session = {
   id: string;
@@ -908,6 +910,7 @@ describe("signing out", () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings();
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", PROFILE_FATE);
     window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
@@ -927,13 +930,17 @@ describe("signing out", () => {
     expect(forgetSeenRecord).not.toHaveBeenCalled();
     // a_remembered_sign_out_keeps_a_pending_security_notice
     expect(window.localStorage.getItem("cogra.securityNotice.acct-1")).toBe("2026-08-10T09:30:00Z");
+    // ...and the profile change's watch and notice (`profile-change-fate.ts`).
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBe(PROFILE_FATE);
   });
 
   it("sign_out_forgotten_with_a_backup_clears_without_asking", async () => {
     server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
+    window.localStorage.setItem("cogra.profileChangeFate.acct-1", PROFILE_FATE);
     window.localStorage.setItem("cogra.securityNotice.acct-2", "2026-08-11T00:00:00Z");
+    window.localStorage.setItem("cogra.profileChangeFate.acct-2", PROFILE_FATE);
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
@@ -949,6 +956,9 @@ describe("signing out", () => {
     // (auth.md "Sign-out": device-local flags are purged).
     expect(window.localStorage.getItem("cogra.securityNotice.acct-1")).toBeNull();
     expect(window.localStorage.getItem("cogra.securityNotice.acct-2")).toBe("2026-08-11T00:00:00Z");
+    // The profile change's watch and notice go the same way, and no other account's.
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-2")).toBe(PROFILE_FATE);
     expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     expect(await identity.actorKey()).toBeNull();
     expect(drafts.clear).toHaveBeenCalled();

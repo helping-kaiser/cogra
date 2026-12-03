@@ -18,6 +18,8 @@ ALWAYS a tag card's glimpse line reads the newest thing's author, then how many 
 
 ALWAYS the glimpse's how-many-more counts the things carrying the tag beside the newest one
 
+ALWAYS a tag card's glimpse names the newest thing carrying the tag that still stands, stepping past a removed one, and never names a removed thing GIVEN the newest thing carrying it was removed
+
 ALWAYS a tag card's glimpse leads with the newest thing's cover GIVEN the newest is a picture post
 
 ALWAYS a tag card's face is the reader's own Affinity GIVEN the reader holds the topic
