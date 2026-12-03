@@ -158,6 +158,8 @@ WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profi
 
 WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the reader's own profile opens in the stream's stack, on its posts tab, AND its back arrow reads Back to the stream
 
+ALWAYS the reader's own profile opened from the stream wears the header another person's profile has, the back arrow and the handle, the band with its gear, chats and bell gone, and keeps the reader's own row of Edit profile, Invites and ⋮
+
 WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
 
 WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -> the stream closes on the feed it narrowed
