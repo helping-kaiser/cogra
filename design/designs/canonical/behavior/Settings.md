@@ -200,6 +200,10 @@ ALWAYS the deletion group carries no footnote
 
 ALWAYS the Delete account row's state reads User.deletionPath, the one value the server computes, and never the application's fields
 
+ALWAYS User.deletionPath reads LOCKED GIVEN the applicant's Registration was sent and has not landed
+
+ALWAYS User.deletionPath reads IMMEDIATE GIVEN the applicant's Registration was never sent, whether or not an approval funded the address
+
 WHEN tap Delete account GIVEN User.deletionPath reads IMMEDIATE or BY_LINK and no deletion is in its grace -> the deletion's request screen opens AND NEVER anything is deleted from the row
 
 ALWAYS Delete account wears the locked look, visibly inactive at the disabled opacity and still tappable GIVEN User.deletionPath reads LOCKED
