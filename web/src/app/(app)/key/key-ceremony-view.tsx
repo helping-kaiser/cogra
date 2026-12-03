@@ -183,7 +183,10 @@ export function KeyCeremonyView() {
               testId="backup_code"
               code={recoveryCode}
               explainer="Write this code down and keep it somewhere safe. It is shown only this once — CoGra cannot recover it for you."
-              onConfirmed={finish}
+              onConfirmed={async () => {
+                finish();
+                return true;
+              }}
             />
           </Card>
         </>
