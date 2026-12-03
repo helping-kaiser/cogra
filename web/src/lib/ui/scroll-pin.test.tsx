@@ -263,7 +263,7 @@ describe("on a cold load, where the shell and the surface mount in one commit", 
     }, [host]);
     return null;
   }
-  /** The shell as `shell.tsx` builds it: the scroller is a ref on its own element. */
+  /** The shell as shell.tsx builds it: the scroller is a ref on its own element. */
   function Shell({ leaving = false, record }: { leaving?: boolean; record: (place: ScrollPlace) => void }) {
     const scroller = useRef<HTMLDivElement>(null);
     return (
