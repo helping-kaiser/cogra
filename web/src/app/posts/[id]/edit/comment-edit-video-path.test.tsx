@@ -175,6 +175,7 @@ function comment(attachments: Record<string, unknown>[] = []): CommentView {
     sensitiveReason: null,
     topics: [],
     referenceCount: 0,
+    landing: { __typename: "Landing", state: "LANDED" },
     license: { __typename: "License", attribution: 0, provenance: 0 },
   } as unknown as CommentView;
 }

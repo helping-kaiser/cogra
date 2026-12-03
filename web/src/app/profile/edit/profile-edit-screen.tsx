@@ -66,10 +66,13 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
-import { outcomeOf, PROFILE_SIGNED } from "@/lib/profile/profile-change";
+import { outcomeOf, PROFILE_SIGNED, useProfileChange } from "@/lib/profile/profile-change";
+import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import type { SignedProfileChange, SignedProfileFields } from "@/lib/profile/signed-profile";
 import { AvatarCrop } from "./avatar-crop";
-import { ActsFooter } from "@/lib/ui2/compose/edit-acts";
+import { ActsFooter, SettlingLine } from "@/lib/ui2/compose/edit-acts";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { anythingStaged, changeSummary, NOTHING_STAGED, type StagedFields } from "./change-summary";
 import { ProfileEditSeal } from "./profile-edit-seal";
@@ -95,13 +98,31 @@ type Sealing = {
   readonly signed: SignedProfileChange;
 };
 
-export function ProfileEditScreen({ store = identityStore }: { store?: IdentityStore }) {
+export function ProfileEditScreen({
+  store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
+}: {
+  store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
+}) {
   const phase = useAuthPhase();
   const router = useRouter();
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
+  // THE HOLD (ProfileEdit.md:95-99): one profile or picture change is in
+  // flight at a time. The profile reads PENDING while the last change is
+  // unlanded (`User.landing`); a change this tab is still signing holds it
+  // too. An applicant's profile reads PENDING until their Registration lands,
+  // which is no change of theirs, so only a member's open read holds.
+  const applicant = useReaderIsApplicant();
+  const changeSigning = useProfileChange()?.kind === "signing";
+  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
+  const holdSettling = settling.hold;
+  const settlingHeld = settling.held || changeSigning;
   // Which fields hold a staged change: a field typed in is staged, even when
   // typed back (ProfileEdit.md:39 — the staged change, never the bytes).
   const [staged, setStaged] = useState<StagedFields>(NOTHING_STAGED);
@@ -158,6 +179,23 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
     };
   }, [client, guard, phase]);
 
+  // The edit's own read of where the profile stands, as it opens and again
+  // once a change this tab was signing has answered: a taken change is
+  // unlanded from then on. A read without an answer holds nothing — the
+  // server's refusal at `input` still holds the edit at the press.
+  useEffect(() => {
+    if (phase !== "signedIn" || applicant || changeSigning) return;
+    let cancelled = false;
+    void guard
+      .run(() => fetchMyProfileStanding(client))
+      .then((outcome) => {
+        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, guard, phase, applicant, changeSigning, holdSettling]);
+
   if (phase !== "signedIn") return null;
 
   /**
@@ -183,7 +221,7 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
     event.preventDefault();
     // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
     // anything is signed (Save is inert; an Enter in a field lands here too).
-    if (submitting || !anythingStaged(staged, avatar)) return;
+    if (settlingHeld || submitting || !anythingStaged(staged, avatar)) return;
     setSubmitting(true);
     setRefusedMessage(null);
     setNameReserved(null);
@@ -207,6 +245,23 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
       avatar: uploaded[0].selection,
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
+    if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:85, Profile.md:105): a
+      // refusal at `input` holds the edit where the profile reads unlanded,
+      // never the bug notice. The same code also refuses an update that
+      // changes nothing; a landed profile says that is what this was.
+      const reading = readingOf(await readStanding());
+      if (reading === "settling") {
+        setSubmitting(false);
+        holdSettling();
+        return;
+      }
+      if (reading === "unread") {
+        setSubmitting(false);
+        setTransportFailed(true);
+        return;
+      }
+    }
     if (prepared.kind === "refused") {
       setSubmitting(false);
       if (prepared.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
@@ -390,13 +445,21 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
             )}
             {transportFailed && displayName !== "" && <TransportError testId="profile-edit-submit-transport" />}
           </div>
-          {atRest && <ActsFooter count={0} onOpen={() => {}} testId="profile-edit-acts" node={part(NODE, "acts")} />}
+          {/* THE HOLD (ProfileEdit.md:95-99; the board's `state: settling`):
+              the line on Save, where Nothing to sign yet stands, and Save
+              visible and inert until the last change lands. */}
+          {settlingHeld ? (
+            <SettlingLine node={part(NODE, "settling")} />
+          ) : (
+            atRest && <ActsFooter count={0} onOpen={() => {}} testId="profile-edit-acts" node={part(NODE, "acts")} />
+          )}
           <PillButton
             testId="profile-edit-save"
             node={part(NODE, "save")}
             type="submit"
             full
             disabled={
+              settlingHeld ||
               atRest ||
               submitting ||
               displayNameTooLong !== null ||
