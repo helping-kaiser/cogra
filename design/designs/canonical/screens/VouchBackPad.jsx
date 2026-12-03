@@ -41,7 +41,7 @@ export function Screen() {
       <FeedList>
         <div style={{ display: "{{restShown}}" }}>
         <VouchBackCard
-          body="Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
+          body="You're in. Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
           node="vouchCard"
           actions={
             <>
@@ -56,6 +56,7 @@ export function Screen() {
                 helpLabel="Your vouch back"
                 help={YOUR_VOUCH_BACK_HELP}
                 lineFaceInk="var(--on-tertiary-container)"
+                rowInks={NOTICE_INKS}
                 defaultOpen
                 defaultPick={{ pDirected: 0.1, pInterest: 0.1 }}
                 padInset={80}
@@ -72,7 +73,7 @@ export function Screen() {
         </div>
         <div style={{ display: "{{helpShown}}" }}>
         <VouchBackCard
-          body="Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
+          body="You're in. Vouch back to open the way from your side — your opinion toward @mira, and your feed grows from it."
          
           actions={
             <>
@@ -87,6 +88,7 @@ export function Screen() {
                 helpLabel="Your vouch back"
                 help={YOUR_VOUCH_BACK_HELP}
                 lineFaceInk="var(--on-tertiary-container)"
+                rowInks={NOTICE_INKS}
                 defaultOpen
                 defaultExplaining="help"
                 defaultPick={{ pDirected: 0.1, pInterest: 0.1 }}

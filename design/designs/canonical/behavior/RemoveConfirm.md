@@ -12,7 +12,7 @@ WHEN the removal is taken -> the post stands as its mark, Removed by its author 
 
 WHEN the removal does not go through GIVEN no answer reaches the device -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't send. Try again. AND postDetail.dialog.remove reads Retry AND the post is not removed
 
-WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't go through. Try again. AND postDetail.dialog.remove reads Retry AND the post is not removed
+WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN or a BAD_INPUT naming no field -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't go through. Try again. AND postDetail.dialog.remove reads Retry AND the post is not removed
 
 WHEN press postDetail.dialog.keep GIVEN postDetail.dialog.remove was not pressed -> postDetail.dialog closes AND nothing is removed
 
@@ -24,4 +24,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN pos
 
 WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -> the line goes AND the post stands as its mark, Removed by its author
 
-WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post's own row on its detail, under its words stands as it was AND says That didn't sign. in the failure voice followed by Retry, which asks the same act again, AND NEVER the snackbar carries the failure
+WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
+
+WHEN tap Retry under the post's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer

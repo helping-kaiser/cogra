@@ -18,7 +18,7 @@ export function Screen() {
     <>
       <CograBand trailing={<FeedFilter value={{ ...FEED_FILTER_DEFAULT, kinds: FEED_KINDS.map((kind) => kind.value) }} node="filterTrigger" />} node="band" />
       <FeedList>
-        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall — honey from the headland hives." score="11.70" node="profileCard" />
+        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall. Honey from the headland hives." score="11.70" node="profileCard" />
         <PostCard {...SOL_POST} bundle={mkBundle(0.3, 0.45)} node="card" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />

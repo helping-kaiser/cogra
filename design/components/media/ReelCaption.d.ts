@@ -17,6 +17,15 @@ export interface ReelCaptionProps {
   bottom?: number;
   onMore?: () => void;
   /**
+   * `More` has opened the words: the description unclamped, rising from the
+   * caption's foot in its own column, at most half the stage tall and
+   * scrolling inside past that, the opener reading `Less` (the card's fold
+   * word). A board whose chip draws both faces passes its chip's holes, an
+   * object of `display`, `clamp`, `overflow`, `maxHeight`, `label` and
+   * `expanded` strings.
+   */
+  unfolded?: boolean | Record<"display" | "clamp" | "overflow" | "maxHeight" | "label" | "expanded", string>;
+  /**
    * The post is sensitive and unrevealed: the description blurs in place behind
    * the `text` veil while the handle and title stay readable. The reveal is the
    * post's one `SensitiveScope`, so wrap the stream's clip and caption in it.

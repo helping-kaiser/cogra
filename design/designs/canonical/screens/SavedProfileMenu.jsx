@@ -15,7 +15,7 @@ export function Screen() {
   return (
     <>
       <SavedTop>
-        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall — honey from the headland hives." score="11.70" node="profileCard" />
+        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall. Honey from the headland hives." score="11.70" node="profileCard" />
         <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} node="card" />
       </SavedTop>
       <CardMenuSheet items={keptMenu(FEED_PROFILE_MENU("mira"))} ariaLabel="Profile actions" />

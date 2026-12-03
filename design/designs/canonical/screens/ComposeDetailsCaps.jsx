@@ -11,9 +11,9 @@
    being warned, the other is being refused, and nothing about the stage else
    has changed.
 
-   THE FIXTURES ARE THE LENGTHS THEY CLAIM. The title is 94 scalar values of a
-   hundred, which is inside the window of 20, so the count says `6 left`; the
-   description is 507 of five hundred and says `7 over`. Both readings are
+   THE FIXTURES ARE THE LENGTHS THEY CLAIM. The title is 93 scalar values of a
+   hundred, which is inside the window of 20, so the count says `7 left`; the
+   description is 506 of five hundred and says `6 over`. Both readings are
    computed from the text drawn, not spelled onto the board — a board that
    asserted a count its own fixture contradicted would be the first place the
    implementation copied a lie from.
@@ -25,10 +25,10 @@
    THE REFUSAL IS THIS SURFACE'S OWN SENTENCE, not the atom's. Each field words
    its own error (copy-voice, *Field errors*); the count beside it is the only
    part the component writes. */
-const TITLE = "Salt maps of the coast road — three weekends of rubbings taken at the lowest tides of the year";
+const TITLE = "Salt maps of the coast road, three weekends of rubbings taken at the lowest tides of the year";
 
 const DESCRIPTION =
-  "Rubbings from three weekends at low tide, paper laid straight onto the salt crust and worked with the flat of a wax stick until the ridges came through. The third headland gives the finest lines — the crust there dries in plates rather than grains, and a plate holds an edge the way a leaf does. Nothing here is traced, redrawn or corrected afterwards; what the paper took is what the tide had left that morning, including the places where the wind lifted a corner and the line runs out into nothing at all.";
+  "Rubbings from three weekends at low tide, paper laid straight onto the salt crust and worked with the flat of a wax stick until the ridges came through. The third headland gives the finest lines. The crust there dries in plates rather than grains, and a plate holds an edge the way a leaf does. Nothing here is traced, redrawn or corrected afterwards; what the paper took is what the tide had left that morning, including the places where the wind lifted a corner and the line runs out into nothing at all.";
 
 export function Screen() {
   return (

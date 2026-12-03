@@ -1,10 +1,16 @@
 /* THE STREAM, ON A SENSITIVE CLIP (jakob 2026-09-30, the fifteen-first ruling
    round, #14): a veiled reel is full screen and looks exactly like any other
-   reel in the stream — the same clip edge to edge, the same rail, caption and
-   bottom bar — but it is blurred and does not play. Reached the way `Reel` is,
-   when the clip on the stage is sensitive and unrevealed: the state the record
-   brings, not a different tap or swipe. Like `Reel`'s, its black ends below
-   the system status bar and never paints that strip (seam 117).
+   reel in the stream — the same clip whole at its own shape on the black, the
+   same rail, caption and bottom bar in the app's theme — but it is blurred and
+   does not play. Reached the way `Reel` is, when the clip on the stage is
+   sensitive and unrevealed: the state the record brings, not a different tap
+   or swipe. Like `Reel`'s, its black ends at the bar's top edge, and the
+   system's strip above shows the stream's dark ground (seam 169, PR-56).
+
+   A VERDICT THAT ARRIVES WHILE THE CLIP STANDS ON THE STAGE (jakob
+   2026-11-30, 29.5) drops this veil over it at once and the clip stops, the
+   source line naming the platform's verdict; a reveal the reader already
+   made this session still holds.
 
    THE VEIL IS THE STANDARD ONE, UNCHANGED. `SensitiveVeil`'s media face lies
    over the whole clip — the mark, whose mark it is, and the reason — and the
@@ -17,7 +23,8 @@
    disc and the seek line — the stream's rung of the control ladder — go with
    it, as the transport goes on `PostDetailVideoSensitive`. The rail stays
    live: the acts on a post never waited on its veil. The caption keeps
-   `Reel`'s place, 66px above the bar, so an unveil moves nothing.
+   `Reel`'s place, its foot 65px above the bar's edge, so an unveil moves
+   nothing.
 
    THE REVEAL IS SESSION-SCOPED (readme §13, the veil's scope): it survives
    every move inside the app and returns on a full app close or another hard
@@ -40,8 +47,8 @@ const SENSITIVE_MIRA_CLIP = { reason: "One rubbing includes a dead seabird." };
 
 export function Screen() {
   return (
-    <div data-theme="dark" style={{ position: "absolute", inset: 0, background: "#000", overflow: "hidden" }}>
-      <SensitiveScope>
+    <SensitiveScope>
+      <ReelFrame bar={<BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />}>
         <div style={{ position: "absolute", inset: 0, display: "grid" }} data-node="stage">
           {/* The face's words keep clear of the rail the way the caption does
               (its right edge at 76px), on both sides so the face stays centred. */}
@@ -49,7 +56,7 @@ export function Screen() {
             <img
               src="clip-lakeside.jpg"
               alt="A man standing at the edge of a lake as the light drops."
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+              style={REEL_CLIP_FIT}
             />
           </SensitiveVeil>
         </div>
@@ -60,11 +67,7 @@ export function Screen() {
           style={{ position: "absolute", left: 0, right: 0, top: 0, height: 140, background: "linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0))", pointerEvents: "none" }}
           data-node="washTop"
         />
-        <div
-          aria-hidden="true"
-          style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 260, background: "linear-gradient(to top, rgba(0,0,0,0.62), rgba(0,0,0,0))", pointerEvents: "none" }}
-          data-node="washBottom"
-        />
+        <div aria-hidden="true" style={{ ...REEL_WASH_BOTTOM, pointerEvents: "none" }} data-node="washBottom" />
 
         <MediaDisc label="Back to feed" glyph="arrow_back" corner="top-left" onClick={() => {}} node="backDisc" />
 
@@ -73,21 +76,17 @@ export function Screen() {
           author={{ handle: MIRA.handle, displayName: MIRA.displayName, src: "inviter.jpg" }}
           score={MIRA_CLIP_POST.score}
           comments={MIRA_CLIP_POST.comments}
-          bottom={BAND_HEIGHT + 96}
+          bottom={REEL_RAIL_FOOT}
         />
         <ReelCaption
           node="caption"
           handle={MIRA.handle}
           title={MIRA_CLIP_POST.title}
           description={MIRA_CLIP_POST.description}
-          bottom={BAND_HEIGHT + 66}
+          bottom={REEL_CAPTION_FOOT}
           sensitive
         />
-
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 4 }}>
-          <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
-        </div>
-      </SensitiveScope>
-    </div>
+      </ReelFrame>
+    </SensitiveScope>
   );
 }

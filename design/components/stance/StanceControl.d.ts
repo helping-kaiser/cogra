@@ -54,6 +54,13 @@ export interface StanceControlProps {
    *  read on, the vouch card's (`var(--on-tertiary-container)`). A set stance
    *  still shows its own emoji face. */
   lineFaceInk?: string;
+  /** The host ground's inks for the row's own lines (a hold that did not
+   *  sign, the write rule's refusal, a comfort that failed): custom
+   *  properties scoped to those lines alone, never the pad, which keeps the
+   *  page's inks on its own dialog ground. The vouch card passes the olive
+   *  register's set (`--text-failure`, `--primary`, … as
+   *  `on-tertiary-container`), so the line reads in the card's ink. */
+  rowInks?: Record<string, string>;
   /**
    * The pad's "?" accessible name (jakob's ruling A7) — the name of the
    * dialog it belongs to, not a generic one, on a board that draws a named
@@ -130,9 +137,14 @@ export interface StanceControlProps {
    * `"comfortFailed"` is not a signing: a read-side comfort (save, unsave,
    * hide, undo, unhide) that failed has reverted, and the row says `That
    * didn't go through.` with `Retry`, the hold's vehicle. Row only.
+   * `"noWordBack"` is Set's approval left with no word back, so the act may
+   * or may not be taken: pad open, the line `Can't reach the server — this
+   * may or may not have gone through.` above the commit row, an outlined
+   * `Retry` in Set's slot that asks the server first, and the way out
+   * reading `Close`, the pad locked as while it signs. Pad only.
    * Off by default.
    */
-  signing?: "pressed" | "busy" | "held" | "failed" | "writeRule" | "keyAbsent" | "comfortFailed";
+  signing?: "pressed" | "busy" | "held" | "failed" | "noWordBack" | "writeRule" | "keyAbsent" | "comfortFailed";
   /** The hold mid-way, for a board: the ring that fills around the face over the 500ms hold, drawn standing at this 0–1 fill. Absent, the ring is the press's own and fills live. */
   holdProgress?: number;
   /** The pad's knob under the finger, for a board: `StancePad`'s pressed layer (a 40px disc at 10 %) drawn around the knob. Absent, the layer is the drag's own. */
