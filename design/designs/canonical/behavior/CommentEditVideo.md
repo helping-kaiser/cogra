@@ -110,8 +110,12 @@ ALWAYS the header's arrow and X are the edit's way back GIVEN commentEdit.fault 
 
 ALWAYS one edit of a comment is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
 
-WHEN the edit opens GIVEN the last edit of this comment has not landed, or the comment itself has not landed since it was signed, the latter a proposal of round 77 for jakob -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on CommentEdit's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
+WHEN the edit opens GIVEN the last edit of this comment has not landed, or the comment itself has not landed since it was signed -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on CommentEdit's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
 
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the comment or its last edit has not landed -> the edit holds as CommentEdit's does, commentEdit.settling.line in the footer's place AND everything the reader chose stays as it was AND NEVER Retry appears AND NEVER the bug notice answers
 
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id because the comment was removed while the edit stood open -> the edit closes as CommentEdit's does, onto the post's page with the removal mark AND NEVER anything is signed AND NEVER Retry appears
+
 WHEN the last edit lands GIVEN the edit stands open -> commentEdit.settling goes AND Sign the edit answers as the batch says
+
+WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> commentEdit.settling goes AND Sign the edit answers as the batch says
