@@ -2117,3 +2117,38 @@ describe("the chronicle's still-settling posts and comments", () => {
     expect(reads).toHaveLength(1);
   });
 });
+
+// BN-EDIT-SETTLING, Profile.md:103-105: one profile or picture change is in
+// flight at a time — while it signs, Edit profile and the badge never open.
+describe("ProfileScreen — one change in flight (Profile.md:103-105)", () => {
+  it("never opens the profile edit or the picture's flow while a change signs", async () => {
+    server.use(
+      meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
+    const edit = await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
+    // A change signing for the tab's account, its seal closed.
+    let answer!: (outcome: ProfileChangeOutcome) => void;
+    act(() => {
+      void signProfileChange(() => new Promise((resolve) => (answer = resolve)));
+      closeProfileChangeSeal();
+    });
+    const badge = screen.getByTestId(byNode("profile.identity.changeBadge"));
+    const input = screen.getByTestId("profile-change-badge-input") as HTMLInputElement;
+    const opened = vi.spyOn(input, "click");
+
+    // The board draws both unchanged; the tap answers nothing.
+    expect(edit).toHaveAttribute("aria-disabled", "true");
+    expect(fireEvent.click(edit)).toBe(false);
+    fireEvent.click(badge);
+    expect(opened).not.toHaveBeenCalled();
+
+    // The change answered: both open again.
+    await act(async () => answer({ kind: "taken" }));
+    expect(edit).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(badge);
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+});

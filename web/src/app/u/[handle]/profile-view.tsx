@@ -396,6 +396,10 @@ export function ProfileScreen({
   // The own avatar's change badge opens the picker, then the picture's crop
   // and its own seal (Profile.md:47).
   const picturePick = usePicturePick();
+  // ONE PROFILE OR PICTURE CHANGE IN FLIGHT (Profile.md:103-105): while a
+  // change signs, Edit profile and the badge never open — the board draws
+  // them unchanged, so the tap answers nothing rather than dimming them.
+  const changeSigning = useProfileChange()?.kind === "signing";
   const landedSeen = useRef(landed);
   useEffect(() => {
     if (landed === landedSeen.current || handle !== null) return;
@@ -679,7 +683,13 @@ export function ProfileScreen({
               // this profile did and returns to it as it was opened.
               figuresHref={(direction) => opinionsHref(handle, direction, openedFrom)}
               own={own}
-              onAvatarChange={own ? picturePick.open : undefined}
+              onAvatarChange={
+                own
+                  ? () => {
+                      if (!changeSigning) picturePick.open();
+                    }
+                  : undefined
+              }
               // The handle repeats only where the bar does not carry it: the
               // own root's band carries none.
               showHandle={handle === null}
@@ -689,6 +699,10 @@ export function ProfileScreen({
                   <Link
                     href="/profile/edit"
                     data-testid="profile.identity.actionRow.edit"
+                    aria-disabled={changeSigning || undefined}
+                    onClick={(event) => {
+                      if (changeSigning) event.preventDefault();
+                    }}
                     className={`${buttonClassName({ variant: "outline", size: "sm" })} min-w-0 flex-1`}
                   >
                     Edit profile
