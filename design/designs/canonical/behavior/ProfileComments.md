@@ -91,3 +91,5 @@ ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the profile
 WHEN pull down GIVEN the comments view stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
+
+ALWAYS profile.comments.commentCard.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.comments.commentCard.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the comment was removed under the platform's rules

@@ -244,6 +244,59 @@ describe("backup manager", () => {
     expect(await store.pendingBackupBlob()).not.toBeNull();
   });
 
+  // RecoveryCode.md:41-45: the refusal comes back with its code, and the next
+  // press asks a fresh challenge and signs the same bytes over it.
+  it.each(["CHALLENGE_EXPIRED", "SIGNATURE_INVALID"] as const)(
+    "after an upload answered %s the next press asks a fresh challenge and signs over it",
+    async (code) => {
+      const seed = randomBytes(32);
+      await store.saveActor(seed, true);
+      let n = 0;
+      const sent: UploadSink[] = [];
+      server.use(
+        gqlLink.mutation("CreateKeyBackupChallenge", () => {
+          n += 1;
+          return HttpResponse.json({
+            data: {
+              createKeyBackupChallenge: {
+                __typename: "KeyBackupChallengePayload",
+                challenge: toBase64(new Uint8Array(32).fill(n)),
+                userErrors: [],
+              },
+            },
+          });
+        }),
+        gqlLink.mutation("UploadKeyBackup", ({ variables }) => {
+          const input = (variables as { input: { blob: string; challenge: string; signature: string } }).input;
+          sent.push({ ...input });
+          return HttpResponse.json({
+            data: {
+              uploadKeyBackup:
+                sent.length === 1
+                  ? {
+                      __typename: "UploadKeyBackupPayload",
+                      ok: null,
+                      userErrors: [{ __typename: "UserError", message: "no", code, field: null }],
+                    }
+                  : { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] },
+            },
+          });
+        }),
+      );
+
+      const backup = prepared(await manager.enable());
+      const first = await backup.upload();
+      expect(first.kind === "refused" && first.errors[0]?.code).toBe(code);
+      expect(await store.actorSeed()).toEqual(seed);
+
+      expect(await backup.upload()).toEqual({ kind: "uploaded" });
+      expect(sent[1]?.challenge).not.toBe(sent[0]?.challenge);
+      expect(sent[1]?.blob).toBe(sent[0]?.blob);
+      const key = await store.actorKey();
+      expect(await proofVerifies(sent[1]!, key!.publicKeyBytes())).toBe(true);
+    },
+  );
+
   it("refuses to upload once this browser's key changed under the shown code", async () => {
     await store.saveActor(randomBytes(32), true);
     const sink: UploadSink = { blob: null };

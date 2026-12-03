@@ -48,7 +48,8 @@ function commentSubject(id: string, words: string) {
     attachments: [],
     moderationStatus: "NORMAL",
     sensitiveReason: null,
-    author: { __typename: "User", id: "u-ada", handle: "ada" },
+    removal: null,
+    author: { __typename: "User", id: "u-ada", handle: "ada", displayName: moderated("Ada Okonkwo") },
     post: {
       __typename: "Post",
       id: "p1",
@@ -162,6 +163,33 @@ describe("NotificationsScreen", () => {
     expect(within(rows()[1]!).queryByTestId("notifications.list.notification.second")).not.toBeInTheDocument();
     expect(within(rows()[1]!).getByRole("img", { name: /0\.40/ })).toBeInTheDocument();
     expect(rows()[1]!.textContent).not.toMatch(/\d\.\d/);
+  });
+
+  // Notifications.md:11, :21, :25, :29 (round 82): the vouch sentence, a
+  // removed reply's mark by its remover, a citation's carrying comment by its
+  // words and, once removed, by its author.
+  it("the_round_82_rows_read_their_drawn_words", async () => {
+    const removed = (by: string) => ({
+      ...commentSubject("c2", "gone"),
+      content: moderated(null, "REDACTED"),
+      removal: { __typename: "Removal", at: at(3), by },
+    });
+    serve([
+      row("n1", "REPLY", 1, { actor: actor("tobias", "Tobias Lindqvist"), subject: removed("MODERATION") }),
+      row("n2", "CITATION", 2, { subject: commentSubject("c3", "The glovebox is the whole trick.") }),
+      row("n3", "MENTION", 3, { subject: { ...removed("AUTHOR"), id: "c4" } }),
+      row("n4", "INVITE_LANDED", 4, { actor: actor("juno", "Juno Baptiste") }),
+    ]);
+    renderWithProviders(<NotificationsScreen from="feed" />, { store: signedIn() });
+    await screen.findAllByTestId("notifications.list.notification");
+    const second = (index: number) =>
+      within(rows()[index]!).getByTestId("notifications.list.notification.second").textContent;
+    expect(second(0)).toBe("Removed under the platform's rules");
+    expect(second(1)).toBe("The glovebox is the whole trick.");
+    expect(second(2)).toBe("in @ada's removed comment");
+    expect(within(rows()[3]!).getByTestId("notifications.list.notification.title")).toHaveTextContent(
+      "@juno landed through your vouch",
+    );
   });
 
   it("an_unopened_row_wears_the_dot_spoken_new", async () => {

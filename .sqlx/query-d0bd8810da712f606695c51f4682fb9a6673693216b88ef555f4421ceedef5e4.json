@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.account_state = 'member' AS \"member!\",\n                  EXISTS(SELECT 1 FROM auth_account_deletions d\n                         WHERE d.user_id = c.actor_id AND d.executed_at IS NOT NULL)\n                      AS \"deleted!\"\n           FROM user_credentials c WHERE c.actor_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "deleted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "d0bd8810da712f606695c51f4682fb9a6673693216b88ef555f4421ceedef5e4"
+}

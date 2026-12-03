@@ -8,7 +8,7 @@
 
    TEN KINDS, EACH DRAWN ONCE: a comment on your post, a reply to your
    comment, an opinion on your profile, a mention, an applicant ready for your
-   approval, a citation, someone landing through your invite, your own
+   approval, a citation, someone landing through your vouch, your own
    application approved, your own application closed, and an opinion on your
    profile walked back. Opinions on your
    CONTENT are deliberately absent (jakob): a post collects those continuously,
@@ -49,10 +49,18 @@
    `in @mira's removed post` — the piece named by kind and author, never by
    its title, as every pointer names it. The row still opens the post, its
    mark there. THE `actor` CHIP DRAWS A DELETED ACTOR (round 62; jakob
-   2026-11-23, B4 (a)): see `Notification` below. */
+   2026-11-23, B4 (a)): see `Notification` below.
+   THE `piece` CHIP'S ROUND 82 VALUES (jakob 2026-12-03, questions 46 and
+   78): `comment` is the citation carried by @ada's comment, its second line
+   the comment's first words; `comment-removed` that comment removed since,
+   `in @ada's removed comment`, never its words; `cited-comment` a citation
+   of the reader's comment, `@ada cited your comment`; `answers-removed` the
+   comment's and the reply's rows whose words were removed since, the removal
+   mark's first line by who removed it: `Removed by its author` on @ada's
+   comment, `Removed under the platform's rules` on @tobias's reply. */
 export const NODE = "notifications";
-export const PROPS = { piece: { editor: "enum", options: ["live", "removed"], default: "live" }, load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" }, actor: { editor: "enum", options: ["live", "deleted"], default: "live" } };
-export const VALS = `headShown: this.props.load === "loaded" ? "flex" : "none", footShown: this.props.load === "loaded" || this.props.load === "more" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", pieceLine: this.props.piece === "removed" ? "in @mira's removed post" : "in Salt maps of the coast road", pieceLineGone: this.props.piece === "removed" ? "in a deleted account's removed post" : "in Salt maps of the coast road", actorLive: this.props.actor === "deleted" ? "none" : "contents", actorGone: this.props.actor === "deleted" ? "contents" : "none"`;
+export const PROPS = { piece: { editor: "enum", options: ["live", "removed", "comment", "comment-removed", "cited-comment", "answers-removed"], default: "live" }, load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" }, actor: { editor: "enum", options: ["live", "deleted"], default: "live" } };
+export const VALS = `headShown: this.props.load === "loaded" ? "flex" : "none", footShown: this.props.load === "loaded" || this.props.load === "more" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", pieceLine: this.props.piece === "removed" ? "in @mira's removed post" : "in Salt maps of the coast road", pieceLineGone: this.props.piece === "removed" ? "in a deleted account's removed post" : "in Salt maps of the coast road", commentLine: this.props.piece === "answers-removed" ? "Removed by its author" : "The third headland light is real. I have a print from 2019 that almost catches it.", replyLine: this.props.piece === "answers-removed" ? "Removed under the platform's rules" : "Crust held all the way past the slipway today.", citeAct: this.props.piece === "cited-comment" ? "cited your comment" : "cited your post", citeLine: this.props.piece === "comment" ? "The glovebox is the whole trick. Mine lives in the door pocket." : this.props.piece === "comment-removed" ? "in @ada's removed comment" : "in Sunday at the tide market", citeLineGone: this.props.piece === "comment" || this.props.piece === "comment-removed" ? "in a deleted account's removed comment" : "in Sunday at the tide market", actorLive: this.props.actor === "deleted" ? "none" : "contents", actorGone: this.props.actor === "deleted" ? "contents" : "none"`;
 /* A DELETED ACTOR'S ROW (round 62; jakob 2026-11-23, B4 (a)) is the `actor`
    chip's `deleted`: every kind's sentence opens `A deleted account` in the
    actor's place, the rest of it as it stands, and the empty disc stands in the
@@ -95,7 +103,7 @@ export function Screen() {
           name="Ada Okonkwo"
           actor="@ada"
           act="commented on your post"
-          second="The third headland light is real. I have a print from 2019 that almost catches it."
+          second="{{commentLine}}"
           trailing="35m"
           nodeKey="1"
         />
@@ -104,7 +112,7 @@ export function Screen() {
           name="Tobias Lindqvist"
           actor="@tobias"
           act="replied to your comment"
-          second="Crust held all the way past the slipway today."
+          second="{{replyLine}}"
           trailing="2h"
           nodeKey="2"
         />
@@ -157,15 +165,16 @@ export function Screen() {
         <Notification
           name="Ada Okonkwo"
           actor="@ada"
-          act="cited your post"
-          second="in Sunday at the tide market"
+          act="{{citeAct}}"
+          second="{{citeLine}}"
+          goneSecond="{{citeLineGone}}"
           trailing="3d"
           nodeKey="6"
         />
         <Notification
           name="Juno Baptiste"
           actor="@juno"
-          act="landed through your invite"
+          act="landed through your vouch"
           trailing="9d"
           nodeKey="7"
         />

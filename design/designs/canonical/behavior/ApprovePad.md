@@ -65,3 +65,5 @@ ALWAYS the pad holds the approved pick, the field not moving and the pick not ch
 WHEN drag on the pad field GIVEN the application's approval was taken and the vouch's signing behind it did not go through -> NEVER the pick moves
 
 WHEN tap Retry GIVEN the application's approval was taken and the vouch's signing behind it did not go through -> that vouch is signed, at the approved pick AND NEVER the approval is asked again AND NEVER another pick is signed
+
+ALWAYS the pad's key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as PadKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep it pending, restore later, GIVEN the account can never sign again

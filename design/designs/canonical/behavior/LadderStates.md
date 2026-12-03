@@ -18,9 +18,9 @@ ALWAYS a removed post's card keeps its skeleton: the author, the timestamp, the 
 
 ALWAYS every authored field of a removed post goes at once, and the mark stands in their place
 
-ALWAYS the author's mark reads Removed by its author and nothing under it GIVEN the author removed the post
+ALWAYS the author's mark reads Removed by its author, only the removal's date under it, GIVEN the author removed the post
 
-ALWAYS the platform's mark reads Removed under the platform's rules over A passed proposal removed it. The decision is public. GIVEN a passed proposal removed the post
+ALWAYS the platform's mark reads Removed under the platform's rules over A passed proposal removed it. The decision is public. and the removal's date under that, as the author's mark carries it, GIVEN a passed proposal removed the post
 
 ALWAYS the author's mark and the platform's mark never read alike
 

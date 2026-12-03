@@ -37,7 +37,10 @@
    the comments count, the share and the ⋮, the reader's post menu whole
    (`ProfilePostsRemovedMenu` draws it open). The tab draws it as
    `ProfileComments` draws its removed comment, the card keyed by its id in
-   every copy.
+   every copy. `moderated` is the same post removed under the platform's
+   rules: the platform's mark with its date under the sentence, as the
+   author's mark has it (jakob 2026-12-03, question 75 (a)), the card
+   otherwise as `removed` draws it.
 
    THE FIRST PAGE'S OTHER MOMENTS (round 45; jakob 2026-11-12, the re-ask's
    fourteenth and fifteenth) are the `load` chip, `ProfileTabFirstPage`'s:
@@ -49,10 +52,10 @@
    the row, as `Notifications`' `more` hides its earlier rows. */
 export const NODE = "profile";
 export const PROPS = {
-  posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed"], default: "some" },
+  posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed", "moderated"], default: "some" },
   load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
 };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.posts !== "none" ? "flex" : "none", noneShown: this.props.load === "loaded" && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
+export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.posts !== "none" ? "flex" : "none", noneShown: this.props.load === "loaded" && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" || this.props.posts === "moderated" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", secondModerated: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
 const ADA_SECOND_POST = {
   id: "a2b9d4e1-6c3f-4f7a-8e5d-0b1c2d3e4f5a",
   author: ADA,
@@ -113,6 +116,9 @@ export function Screen() {
                 comments and the share kept, the ⋮ the reader's whole. */}
             <div style={{ display: "{{secondRemoved}}" }} data-node-chip="posts" data-node-key="removed">
               <PostCard id={ADA_SECOND_POST.id} author={ADA} timestamp={ADA_SECOND_POST.timestamp} redacted={{ reason: "author", when: "2h" }} score={ADA_SECOND_POST.score} comments={ADA_SECOND_POST.comments} menuItems={ADA_SECOND_POST.menuItems} node="card" />
+            </div>
+            <div style={{ display: "{{secondModerated}}" }} data-node-chip="posts" data-node-key="moderated">
+              <PostCard id={ADA_SECOND_POST.id} author={ADA} timestamp={ADA_SECOND_POST.timestamp} redacted={{ reason: "illegal", when: "2h" }} score={ADA_SECOND_POST.score} comments={ADA_SECOND_POST.comments} menuItems={ADA_SECOND_POST.menuItems} node="card" />
             </div>
             <ProfileTabNextPage />
           </div>

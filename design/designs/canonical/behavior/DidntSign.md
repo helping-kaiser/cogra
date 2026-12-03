@@ -4,7 +4,7 @@ ALWAYS a signed act whose surface was closed while it signed, and that did not g
 
 ALWAYS didntSign.unsigned rows stand newest first
 
-ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Profile change or Closed application, the age in the house's ladder
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion or Profile change, the age in the house's ladder
 
 ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
 

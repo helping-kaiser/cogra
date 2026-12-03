@@ -138,6 +138,12 @@ function taggedComment(id: string, over: Record<string, unknown> = {}): Record<s
 }
 
 const REMOVED = { __typename: "Removal", at: "2026-11-18T10:00:00Z", by: "AUTHOR" };
+/** A passed proposal's removal (`RemovalAgent.MODERATION`), two hours ago as the board's `2h`. */
+const moderatedRemoval = () => ({
+  __typename: "Removal",
+  at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+  by: "MODERATION",
+});
 
 function hashtagDetail(name: string, taggedContent: unknown[] = []) {
   return {
@@ -1187,6 +1193,78 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     expect(screen.getByTestId(byNode("tagPage.claim", "c1"))).toBeInTheDocument();
   });
 
+  // TagPage.md:111 + LadderStates.md:21-25 (round 82, question 75): a row a
+  // passed proposal removed stands as the author's removal does, its mark the
+  // platform's — the line, the detail sentence, the removal's date under it —
+  // and never reads like the author's, which carries its date alone.
+  const moderatedPost = () => ({
+    ...postNode("p3", "Taken"),
+    title: moderated(null, "REDACTED"),
+    content: moderated(null, "REDACTED"),
+    removal: moderatedRemoval(),
+  });
+  const moderatedComment = () =>
+    taggedComment("c2", { content: moderated(null, "REDACTED"), removal: moderatedRemoval() });
+
+  it("with_removed_on_a_tagged_post_removed_under_the_platforms_rules_wears_the_platforms_mark_detail_and_date", async () => {
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    serve("rust", [row(moderatedPost()), row(removedPost())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const mark = await screen.findByTestId(byNode("tagPage.card.removalMark", "p3"));
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.line", "p3"))).toHaveTextContent(
+      /^Removed under the platform's rules$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.detail", "p3"))).toHaveTextContent(
+      /^A passed proposal removed it\. The decision is public\.$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.when", "p3"))).toHaveTextContent(/^2h$/);
+    // Line, detail, then the date under them (LadderStates.md:23).
+    expect([...mark.children].map((part) => part.getAttribute("data-testid"))).toEqual([
+      "tagPage.card.removalMark.line",
+      "tagPage.card.removalMark.detail",
+      "tagPage.card.removalMark.when",
+    ]);
+    expect(screen.getByTestId(byNode("tagPage.card", "p3"))).not.toHaveTextContent("Taken");
+    expect(screen.getByTestId(byNode("tagPage.claim", "p3"))).toBeInTheDocument();
+    // The author's mark beside it never reads alike: no detail sentence.
+    expect(screen.getByTestId(byNode("tagPage.card.removalMark.line", "p1"))).toHaveTextContent(/^Removed by its author$/);
+    expect(screen.queryByTestId(byNode("tagPage.card.removalMark.detail", "p1"))).toBeNull();
+  });
+
+  it("with_removed_on_a_tagged_comment_removed_under_the_platforms_rules_wears_the_platforms_mark_detail_and_date", async () => {
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    serve("rust", [row(moderatedComment()), row(removedComment())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const comment = await screen.findByTestId(byNode("tagPage.commentCard", "c2"));
+    const mark = within(comment).getByTestId(byNode("tagPage.commentCard.removalMark", "c2"));
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.line", "c2"))).toHaveTextContent(
+      /^Removed under the platform's rules$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.detail", "c2"))).toHaveTextContent(
+      /^A passed proposal removed it\. The decision is public\.$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.when", "c2"))).toHaveTextContent(/^2h$/);
+    expect([...mark.children].map((part) => part.getAttribute("data-testid"))).toEqual([
+      "tagPage.commentCard.removalMark.line",
+      "tagPage.commentCard.removalMark.detail",
+      "tagPage.commentCard.removalMark.when",
+    ]);
+    // In the words' place, its author and its pointer kept (TagPage.md:57).
+    expect(comment).not.toHaveTextContent("nice crate");
+    expect(within(comment).getByTestId(byNode("tagPage.commentCard.authorChip", "c2"))).toHaveTextContent("@bob");
+    expect(within(comment).getByTestId(byNode("tagPage.commentCard.target", "c2"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("tagPage.claim", "c2"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("tagPage.commentCard.removalMark.detail", "c1"))).toBeNull();
+  });
+
+  it("with_removed_off_a_row_removed_under_the_platforms_rules_is_not_listed", async () => {
+    serve("rust", [row(moderatedPost()), row(postNode("p2", "More Rust")), row(moderatedComment())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(postCards()).toEqual(["p2"]);
+    expect(screen.queryByTestId("tagPage.commentCard")).toBeNull();
+  });
+
   it("the_readers_saved_default_with_removed_on_admits_it_where_no_filter_is_committed", async () => {
     // The feed opens with the saved default where none is committed
     // (SettingsReading.md:33), so the tag page reads the same.
@@ -1286,6 +1364,12 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     row({ ...textPost(), content: moderated(null, "REDACTED"), removal: REMOVED }, 0.1, 1, true),
     row(taggedComment("c1", { content: moderated(null, "REDACTED"), removal: REMOVED }), 0.4, 0.9),
   ];
+  // The `post` and `comment` chips' `moderated` (round 82, question 75): the
+  // same rows removed under the platform's rules, the mark's detail line drawn.
+  const moderatedRows = () => [
+    row({ ...textPost(), content: moderated(null, "REDACTED"), removal: moderatedRemoval() }, 0.1, 1, true),
+    row(taggedComment("c1", { content: moderated(null, "REDACTED"), removal: moderatedRemoval() }), 0.4, 0.9),
+  ];
   // The `comment` chip's `pictures` and `clip` (round 62, seam 403.1): @ada's
   // tagged comment carrying the thread's two pictures, and its clip.
   const clip = () => ({
@@ -1336,6 +1420,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     const live = await census(liveRows());
     const media = await census(mediaRows());
     const removed = await census(removedRows(), true);
+    const platform = await census(moderatedRows(), true);
     // The `name` chip's `long` (round 63): a name the header's line cuts, so
     // the full-name heading stands — measured against stand-in widths.
     const lines = fakeLineLayout(332);
@@ -1344,7 +1429,8 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     );
     expect(longName.has("tagPage.name")).toBe(true);
     const missing = registered("TagPage").filter(
-      (path) => !live.has(path) && !media.has(path) && !removed.has(path) && !longName.has(path),
+      (path) =>
+        !live.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
     );
     expect(missing).toEqual([]);
   });
