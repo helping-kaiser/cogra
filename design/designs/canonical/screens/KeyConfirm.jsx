@@ -11,7 +11,14 @@
 
    THE PLATFORM NOUN IS THE `wording` CHIP (jakob 2026-10-05, E13), as on
    `KeyElsewhere` and `Restore`: the pledge says `on this browser` or `in this app`. The app renderings are blessed
-   (jakob 2026-10-05; copy-voice, *The collected rulings' entry lines*). */
+   (jakob 2026-10-05; copy-voice, *The collected rulings' entry lines*).
+
+   REGISTERED under the `keyCeremony` prefix (round 83, part c; seam 564,
+   6): a dialog belongs to the surface it is raised over (`SignOutConfirm`'s
+   rule), so it is `dialog`, with its `title` and `body`, and its two
+   answers `cancel` and `show`. The ceremony drawn beneath stays unnamed: it
+   is wired on `KeyCeremony`. */
+export const NODE = "keyCeremony";
 export const PROPS = { wording: { editor: "enum", options: ["browser", "app"], default: "browser" } };
 export const VALS = KEY_PLEDGE_VALS;
 
@@ -20,13 +27,14 @@ export function Screen() {
     <>
       <KeyPledge />
       <DialogSurface
+        node="dialog"
         onScrimPress={() => {}}
         title="Ready to record your code?"
         body="The next screen shows your recovery code — 26 characters, shown once, meant only for your eyes. Have somewhere safe ready to keep it, and you stay on that screen until the code is confirmed."
         actions={
           <>
-            <Button variant="text">Cancel</Button>
-            <Button>Show my code</Button>
+            <Button variant="text" node="cancel">Cancel</Button>
+            <Button node="show">Show my code</Button>
           </>
         }
       />
