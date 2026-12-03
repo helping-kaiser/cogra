@@ -1,12 +1,17 @@
 package com.cogra.feature.content
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.cogra.domain.Outcome
@@ -118,10 +123,25 @@ class RefsSheetFinalHeightTest {
     }
 
     @Test
+    fun aRowPaintsNoKindLineAndSpeaksTheKind() {
+        reads.answer = Outcome.Success(claims(1))
+        sheet(count = 1)
+        compose.onNodeWithTag("p_refs_reference_l1-p1")
+            .assert(heardAsKind("Post"))
+        compose.onNodeWithText("Post", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Tag", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun theRowsTakeThePlacesHeightOneTouchRowEach() {
         reads.answer = Outcome.Success(claims(2))
         sheet(count = 2)
         compose.onNodeWithTag("p_refs_reference_l1-p1").assertHeightIsEqualTo(48.dp)
         compose.onNodeWithTag("p_refs_reference_l1-p2").assertHeightIsEqualTo(48.dp)
     }
+}
+
+/** The row's one spoken reading names [kind] between its name and its pair. */
+private fun heardAsKind(kind: String) = SemanticsMatcher("heard as a $kind") { node ->
+    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { ", $kind, " in it }
 }

@@ -394,7 +394,6 @@ private fun TagRow(
     NodeRow(
         mark = { Tile { Text("#", style = MaterialTheme.typography.titleMedium) } },
         title = name,
-        kind = stringResource(R.string.content_refs_kind_tag),
         emoji = anchor.emoji,
         exact = point.pair(),
         pending = claim.pending,
@@ -443,7 +442,6 @@ private fun ReferenceRow(
         // RefsSheet.md:11: a removed target's mark stands in the name's place in
         // the system's voice, and the row opens nothing ([referenceRoute]).
         quiet = (target as? ReferenceTargetView.Content)?.removed == true,
-        kind = stringResource(referenceKind(target)),
         emoji = bundleReadout(point).emoji,
         exact = point.pair(),
         pending = claim.pending,
@@ -497,8 +495,10 @@ private fun Tile(content: @Composable () -> Unit) {
 }
 
 /**
- * One row: the mark, the name over the kind, and the pair at the right edge
- * with the settling mark stacked under it.
+ * One row: the mark, the name on one line, and the pair at the right edge
+ * with the settling mark stacked under it. The board draws no kind line
+ * (`screens/RefsSheet.jsx` passes no `sub`): the mark says the kind, and the
+ * kind's word is heard in [reading], never painted.
  *
  * The row speaks as ONE thing. A face's own accessible name is "slightly
  * smiling face" and an object's is "magnifying glass" — neither says anything
@@ -509,7 +509,6 @@ private fun Tile(content: @Composable () -> Unit) {
 private fun NodeRow(
     mark: @Composable () -> Unit,
     title: String,
-    kind: String,
     emoji: String,
     exact: String,
     pending: Boolean,
@@ -533,21 +532,14 @@ private fun NodeRow(
             .testTag(testTag),
     ) {
         mark()
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = quietIf(quiet),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("${testTag}_name"),
-            )
-            Text(
-                text = kind,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = quietIf(quiet),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).testTag("${testTag}_name"),
+        )
         Column(horizontalAlignment = Alignment.End) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

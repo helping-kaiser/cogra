@@ -64,12 +64,12 @@
     </plurals>
     <!-- THE TAGS-AND-REFERENCES SHEET (RefsSheet.jsx): what the counts
          open. Two groups, and one row per signed act — the leading mark
-         says the kind without a word beside it, so the kind is the row's
-         own second line and the pair rides its right edge. -->
+         says the kind without a word beside it; the kind is heard in the
+         row's spoken reading, never painted, and the pair rides its
+         right edge. -->
     <string name="content_refs_sheet_title">Tags &amp; references</string>
     <string name="content_refs_section_tags">Tags</string>
     <string name="content_refs_section_references">References</string>
-    <string name="content_refs_kind_tag">Tag</string>
     <!-- A citation at a person is a MENTION: the target's class is the
          whole distinction between quoting, embedding and mentioning. -->
     <string name="content_refs_kind_mention">Mention</string>
