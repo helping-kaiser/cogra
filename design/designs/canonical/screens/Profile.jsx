@@ -53,7 +53,8 @@
    own face on the stream's rail, in the stream's stack, wearing another
    person's profile's header — `Back to the stream` and `@sol` — the band
    gone, your own row kept, the stack's bar with Feed lit, on Posts
-   (`ProfileOwnBody`). `ProfileOther`'s `from` chip draws another person's
+   (`ProfileOwnBody`); titled @sol, the head repeats no handle, as every
+   drill-in titled @handle (`ProfileHeader`'s showHandle, jakob 2026-09-01). `ProfileOther`'s `from` chip draws another person's
    profile from the stream.
 
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), the
@@ -68,7 +69,7 @@ export const PROPS = {
   ...CHRONICLE_LOAD_CHIP,
   from: { editor: "enum", options: ["tab", "stream"], default: "tab" },
 };
-export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", bandShown: this.props.from === "stream" ? "none" : "contents", streamHeaderShown: this.props.from === "stream" ? "contents" : "none", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
+export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", bandShown: this.props.from === "stream" ? "none" : "contents", streamHeaderShown: this.props.from === "stream" ? "contents" : "none", ownHandleShown: this.props.from === "stream" ? "none" : "block", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
 const HEAD_LINE = { padding: "var(--space-2) var(--space-4) var(--space-3)" };
 export function Screen() {
   return (

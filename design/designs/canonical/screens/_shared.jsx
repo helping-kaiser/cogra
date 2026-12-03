@@ -1577,6 +1577,9 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
             stancesOn={5}
             stancesTaken={5}
             own
+            /* Titled @sol from the stream, the head repeats no handle, as
+               every drill-in titled @handle (`ProfileHeader`'s showHandle). */
+            handleDisplay={from ? "{{ownHandleShown}}" : undefined}
             /* AN APPLICATION IS WAITING (the invites round). @rafa's proofs
                are both in and nobody but Sol can act on it, so the row that
                opens the queue wears the bell's dot. It is the one way the
