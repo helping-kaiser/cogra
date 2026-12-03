@@ -202,6 +202,38 @@ describe("ChangeHandle", () => {
     expect(screen.getByTestId("changeHandle.dialog")).toBeInTheDocument();
   });
 
+  // ChangeHandleConfirm.md:41 — INTERNAL, FORBIDDEN (either tier) or a BAD_INPUT naming no field.
+  it.each([
+    ["an errors-array INTERNAL", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] })],
+    ["an errors-array FORBIDDEN", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "FORBIDDEN" } }] })],
+    ["an errors-array BAD_INPUT", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code: "BAD_INPUT" } }] })],
+    [
+      "a userErrors BAD_INPUT naming no field",
+      () =>
+        HttpResponse.json({
+          data: {
+            changeHandle: {
+              __typename: "ChangeHandlePayload",
+              user: null,
+              userErrors: [{ __typename: "UserError", message: "x", code: "BAD_INPUT", field: null }],
+            },
+          },
+        }),
+    ],
+  ])("change_it_answered_with_%s_reads_retry_with_the_not_through_line", async (_, reply) => {
+    server.use(gqlLink.mutation("ChangeHandle", reply));
+    renderPage();
+    type("solferreira");
+    press();
+    fireEvent.click(screen.getByTestId("changeHandle.dialog.change"));
+    expect(await screen.findByTestId("changeHandle-dialog-fault")).toHaveTextContent(
+      "That didn't go through. Try again.",
+    );
+    expect(screen.getByTestId("changeHandle.dialog.change")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("changeHandle.dialog")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("keep_it_closes_onto_the_form_with_the_handle_still_typed", async () => {
     renderPage();
     type("solferreira");
