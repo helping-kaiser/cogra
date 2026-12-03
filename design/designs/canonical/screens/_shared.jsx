@@ -5866,6 +5866,11 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
     );
   const tobiasLive = <PostCard attach {...TOBIAS_POST} bundle={mkBundle(0.1, 0.1)} stanceVantageHoles={tobiasHoles} node={card} />;
   const tobiasRemoved = <PostCard attach id={TOBIAS_POST.id} author={TOBIAS} timestamp={TOBIAS_POST.timestamp} redacted={{ reason: "author", when: "now" }} score={TOBIAS_POST.score} comments={TOBIAS_POST.comments} bundle={mkBundle(0.1, 0.1)} menuItems={TOBIAS_POST.menuItems} node={card} />;
+  /* Removed under the platform's rules (`moderated`, jakob 2026-12-03,
+     question 75 (a)): the platform's mark with its date under the sentence,
+     the card otherwise as the author's removal draws it. */
+  const tobiasModerated = <PostCard attach id={TOBIAS_POST.id} author={TOBIAS} timestamp={TOBIAS_POST.timestamp} redacted={{ reason: "illegal", when: "2h" }} score={TOBIAS_POST.score} comments={TOBIAS_POST.comments} bundle={mkBundle(0.1, 0.1)} menuItems={TOBIAS_POST.menuItems} node={card} />;
+  const adaModerated = <CommentCard attach id={ADA_TAGGED_COMMENT_ID} author={ADA} timestamp="4d" redacted={{ reason: "illegal", when: "2h" }} bundle={mkBundle(0.1, 0.1)} stanceVantageHoles={adaHoles} target={solTarget} onOpenTarget={() => {}} menuItems={readerCommentCardMenu("ada")} node={commentCard} />;
   const commentId = ownComment ? SOL_OWN_COMMENT.id : ADA_TAGGED_COMMENT_ID;
   const stanceRow = (
     <>
@@ -5880,6 +5885,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             <>
               <div style={{ display: "{{postLive}}" }} {...copy("post", "live")}>{tobiasLive}</div>
               <div style={{ display: "{{postRemoved}}" }} {...copy("post", "removed")}>{tobiasRemoved}</div>
+              <div style={{ display: "{{postModerated}}" }} {...copy("post", "moderated")}>{tobiasModerated}</div>
             </>
           ) : tobiasLive}
         </TaggedRow>
@@ -5897,6 +5903,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             <>
               <div style={{ display: "{{commentLive}}" }} {...copy("comment", "live")}>{adaLive}</div>
               <div style={{ display: "{{commentRemoved}}" }} {...copy("comment", "removed")}>{adaRemoved}</div>
+              <div style={{ display: "{{commentModerated}}" }} {...copy("comment", "moderated")}>{adaModerated}</div>
               <div style={{ display: "{{commentPictures}}" }} {...copy("comment", "pictures")}>{adaPictures}</div>
               <div style={{ display: "{{commentClip}}" }} {...copy("comment", "clip")}>{adaClip}</div>
             </>

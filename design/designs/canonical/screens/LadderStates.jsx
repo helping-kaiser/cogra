@@ -44,8 +44,10 @@ export function Screen() {
             its terms still bind every use made, and Report stays, for a comment
             section or a removal the operators should look at.
             `FeedRemovedMenu` draws it open. */}
-        <PostCard author={ADA} timestamp="7d" redacted={{ reason: "author" }} score="15.20" comments={3} menuItems={readerCardMenu("ada")} />
-        <PostCard author={TOBIAS} timestamp="14d" redacted={{ reason: "illegal" }} score="4.70" comments={1} menuItems={readerCardMenu("tobias")} />
+        {/* Each mark carries its removal's date under its sentence, the
+            platform's as the author's (jakob 2026-12-03, question 75 (a)). */}
+        <PostCard author={ADA} timestamp="7d" redacted={{ reason: "author", when: "2d" }} score="15.20" comments={3} menuItems={readerCardMenu("ada")} />
+        <PostCard author={TOBIAS} timestamp="14d" redacted={{ reason: "illegal", when: "3d" }} score="4.70" comments={1} menuItems={readerCardMenu("tobias")} />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

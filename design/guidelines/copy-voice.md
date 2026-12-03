@@ -4036,7 +4036,9 @@ those rows grow for a consequence line (jakob 2026-12-03, question 74
 (a); drawn in round 83). On a card the platform's mark carries the
 removal's date under its sentence, as the author's mark does, and a
 moderated post's menu for its own author is the own removed menu
-(question 75 (a)).
+(question 75 (a)); drawn on `LadderStates` and as the `moderated` value
+of `ProfilePosts`, `ProfileComments`, their own twins and `TagPage`
+(round 82).
 
 **An untitled post** (jakob 2026-10-06): a words post is represented by
 its first line, the content itself, so a comment's head row shows its
