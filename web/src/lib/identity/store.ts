@@ -129,6 +129,14 @@ export type UnlockedCustody = {
 
 export type { HandshakeRecord };
 
+/** One account's key material, opaque to everyone but this store. */
+export type KeyMaterial = {
+  readonly account: string;
+  readonly actor: unknown;
+  readonly blob: unknown;
+  readonly handshakes: readonly (readonly [IDBValidKey, unknown])[];
+};
+
 export type IdentityStore = {
   /** The account's custody key, or null before the ceremony ran on this device. */
   actorKey(): Promise<ActorKey | null>;
@@ -142,6 +150,19 @@ export type IdentityStore = {
   saveActor(seed: Uint8Array, retainSeed: boolean): Promise<ActorKey>;
   /** Wipes the raw seed once a backup blob is uploaded; custody is the CryptoKey alone. */
   clearActorSeed(): Promise<void>;
+  /**
+   * The active account's key material as it stands — actor record, parked
+   * blob, handshakes — read in one transaction, for `restoreKeyMaterial`.
+   * Held in memory only, by the ceremony that may have to undo its keep.
+   */
+  keyMaterial(): Promise<KeyMaterial>;
+  /**
+   * Puts the key material back exactly as `keyMaterial` read it, in one
+   * transaction: what was absent is removed, what stood is written back
+   * (RecoveryCode.md:37 — a key kept at the press but never attached must not
+   * stand where the one before it stood).
+   */
+  restoreKeyMaterial(material: KeyMaterial): Promise<void>;
   savePendingBackupBlob(blob: Uint8Array): Promise<void>;
   pendingBackupBlob(): Promise<Uint8Array | null>;
   clearPendingBackupBlob(): Promise<void>;
@@ -593,6 +614,41 @@ export function createIdentityStore(deps: {
       await updateRecord<ActorRecord>(ACTOR, account, (record) =>
         record === null || record.seed === null ? null : { ...record, seed: null },
       );
+    },
+
+    async keyMaterial() {
+      const account = await forWrite();
+      const tx = (await db()).transaction([ACTOR, BACKUP, HANDSHAKE], "readonly");
+      const prefix = account + KEY_SEPARATOR;
+      const range = IDBKeyRange.bound(prefix, prefix + "￿");
+      const handshakes = tx.objectStore(HANDSHAKE);
+      const [actor, blob, keys, values] = await Promise.all([
+        asPromise(tx.objectStore(ACTOR).get(account)),
+        asPromise(tx.objectStore(BACKUP).get(account)),
+        asPromise(handshakes.getAllKeys(range)),
+        asPromise(handshakes.getAll(range)),
+      ]);
+      return { account, actor, blob, handshakes: keys.map((key, i) => [key, values[i]] as const) };
+    },
+
+    async restoreKeyMaterial(material) {
+      const account = await forWrite();
+      // Another account signed in meanwhile: its slot was never touched by the
+      // keep this undoes, and the material is not its to receive.
+      if (account !== material.account) return;
+      const tx = (await db()).transaction([ACTOR, BACKUP, HANDSHAKE], "readwrite");
+      const landed = committed(tx);
+      const put = (store: string, value: unknown) => {
+        if (value === undefined) tx.objectStore(store).delete(account);
+        else tx.objectStore(store).put(value, account);
+      };
+      put(ACTOR, material.actor);
+      put(BACKUP, material.blob);
+      const handshakes = tx.objectStore(HANDSHAKE);
+      const prefix = account + KEY_SEPARATOR;
+      handshakes.delete(IDBKeyRange.bound(prefix, prefix + "￿"));
+      for (const [key, value] of material.handshakes) handshakes.put(value, key);
+      await landed;
     },
 
     async savePendingBackupBlob(blob) {

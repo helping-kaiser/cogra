@@ -8,7 +8,7 @@ ALWAYS a row notifies only an act someone else made that reached something of th
 
 ALWAYS an opinion on the reader's content never notifies, and only an opinion on the reader's profile does
 
-ALWAYS the rows read @ada commented on your post, @tobias replied to your comment, @sol gave an opinion on you, @mira mentioned you, @ada cited your post, @rafa is ready for your approval, @juno landed through your invite, @mira approved your application, @kel closed your application and @sol walked back their opinion on you, one sentence per kind
+ALWAYS the rows read @ada commented on your post, @tobias replied to your comment, @sol gave an opinion on you, @mira mentioned you, @ada cited your post, @rafa is ready for your approval, @juno landed through your vouch, @mira approved your application, @kel closed your application and @sol walked back their opinion on you, one sentence per kind
 
 ALWAYS a row's sentence opens A deleted account in the actor's place, the rest of the sentence as it stands, as A deleted account cited your post, and the empty disc stands in the picture's place, a face staying as it is, GIVEN the actor's account was since deleted
 
@@ -58,7 +58,7 @@ WHEN tap the opinion row -> the profile of the person who gave it opens AND its 
 
 WHEN tap the withdrawal row -> the profile of the person who walked it back opens AND its back arrow reads Back to Notifications
 
-WHEN tap a landed-through-your-invite row -> the new member's profile opens AND its back arrow reads Back to Notifications
+WHEN tap a landed-through-your-vouch row -> the new member's profile opens AND its back arrow reads Back to Notifications
 
 WHEN tap an application-approved row -> the approver's profile opens AND its back arrow reads Back to Notifications
 

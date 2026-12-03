@@ -18,7 +18,10 @@
    profiles (a), no toggle) — the `comments` chip's `removed`: @sol's comment
    as its mark, drawn as `ProfileCommentsRemovedMenuOwn` draws it, its ⋮ your
    own removed comment's rows; the card keyed by its id in both copies, as on
-   `ProfileComments`.
+   `ProfileComments`. `moderated` is the same comment removed under the
+   platform's rules: the platform's mark with its date under it, its ⋮ your
+   own removed comment's rows all the same (jakob 2026-12-03, question 75
+   (a)).
 
    YOUR COMMENT STILL SETTLING STANDS IN THE LIST (round 61; jakob
    2026-11-19, B2 (a)) — the `comments` chip's `settling`, `ProfileComments`'
@@ -33,10 +36,10 @@
    `ProfileCommentsMenuOwn`. */
 export const NODE = "profile";
 export const PROPS = {
-  comments: { editor: "enum", options: ["some", "none", "removed", "settling", "settling-two"], default: "some" },
+  comments: { editor: "enum", options: ["some", "none", "removed", "moderated", "settling", "settling-two"], default: "some" },
   load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
 };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.comments !== "none" ? "contents" : "none", noneShown: this.props.load === "loaded" && this.props.comments === "none" ? "block" : "none", liveShown: this.props.comments === "removed" || this.props.comments === "settling" || this.props.comments === "settling-two" ? "none" : "contents", removedShown: this.props.comments === "removed" ? "contents" : "none", settlingShown: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.comments === "settling-two" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
+export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.comments !== "none" ? "contents" : "none", noneShown: this.props.load === "loaded" && this.props.comments === "none" ? "block" : "none", liveShown: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "settling" || this.props.comments === "settling-two" ? "none" : "contents", removedShown: this.props.comments === "removed" ? "contents" : "none", moderatedShown: this.props.comments === "moderated" ? "contents" : "none", settlingShown: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.comments === "settling-two" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
 export function Screen() {
   return (
     <ProfileTabTop own tab="comments">
@@ -93,6 +96,19 @@ export function Screen() {
           author={SOL}
           timestamp={SOL_OWN_COMMENT.timestamp}
           redacted={{ reason: "author", when: "now" }}
+          onReply={() => {}}
+          target={`“${MIRA_GALLERY_POST.title}” — @mira`}
+          onOpenTarget={() => {}}
+          menuItems={OWN_REMOVED_COMMENT_CARD_MENU}
+          node="commentCard"
+          id={SOL_OWN_COMMENT.id}
+        />
+      </div>
+      <div style={{ display: "{{moderatedShown}}" }} data-node-chip="comments" data-node-key="moderated">
+        <CommentCard
+          author={SOL}
+          timestamp={SOL_OWN_COMMENT.timestamp}
+          redacted={{ reason: "illegal", when: "2h" }}
           onReply={() => {}}
           target={`“${MIRA_GALLERY_POST.title}” — @mira`}
           onOpenTarget={() => {}}

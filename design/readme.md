@@ -13747,7 +13747,36 @@ no state, chip value or registry path is added, renamed or removed.
 - **Backlog:** 21 items closed, 15 ruled, 3 narrowed, 1 set after the MVP;
   356–366 filed.
 - **Registry** unchanged; every board renders byte-identical.
----
+
+### Round 82, jakob's answers of 2026-12-03 drawn — 2026-12-03
+
+Round 81's law on the boards: new chip values, changed sample strings, a
+row that leaves. Only words that already stand.
+
+- **Drawn:** the closing's failed line on `RejectConfirm` and
+  `RejectAllConfirm` (`answer`'s `closedFailed`), and `DidntSign` without
+  the `Closed application` row and kind (25); the crop's held `Next` (14,
+  `AvatarCrop`'s `last`); the "too many" line on the report sheets (37,
+  `answer`'s `limited`), on sign-in and restore (38, `lock`'s `refused`)
+  and on the verification landing (59, `link`'s `limited`); a session's
+  failed `Revoke`, the unveil switch's failed write and an applicant's
+  locked deletion on `Settings` (60, 66, 61); `Notifications`' vouch, a
+  comment's own piece, a cited comment and the removed comments (46, 47,
+  78); the plain title on `Published a post` (29); `plain letters (a–z)`
+  (40); the Reel's failed hold in the plate's white, 5.7:1 over a white
+  frame and 21:1 over black (32); the removal's date under every card
+  mark, and the `moderated` value on `ProfilePosts`, `ProfileComments`,
+  their own twins and `TagPage` (75).
+- **PROPOSALS:** the form of the dead-key door on the pad and the seal
+  (13: `PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs`'s `gone`, the
+  standing card's words in the notice, no way to restore; the other doors
+  point to them); the refused device lock's place on `Settings` (38,
+  `lock`'s `refused`); the verification landing's no-answer words (59,
+  `link`'s `fault`, backlog 366).
+- **Not drawn:** the tag card's glimpse (79), left out of this round's
+  brief.
+- **Registry:** 8 paths added, none gone.
+
 
 ## 14. The canvases
 

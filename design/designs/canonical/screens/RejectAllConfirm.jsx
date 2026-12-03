@@ -35,11 +35,15 @@
    2026-11-11: the reject dialogs take the same Close while they sign): past
    200ms `Close them` reads `Closing them…`, and `Keep them` reads `Close` from the
    press itself; it, the scrim, Back and Escape close the dialog and the
-   closing goes on, its wait on the application's own row on Invites. If it
-   does not go through, the group stands as it was and the closing is ONE
-   row on `DidntSign`, whose `Retry` asks the whole closing again — the batch
-   fails whole and says so once, as the kept picks' batch does (jakob
-   2026-11-30, 16b + 22). The copy is drawn unnamed, so no path moves.
+   closing goes on, its wait on the application's own row on Invites. The
+   copy is drawn unnamed, so no path moves.
+   THE `answer` CHIP'S `closedFailed` IS THAT CLOSING FAILING AFTER CLOSE
+   (jakob 2026-12-03, question 25: a closing signs nothing, so it is never a
+   `DidntSign` row): the dialog is gone, the group stands as it was, and one
+   line under its label, where its `Close all` stands, reads `That didn't go
+   through.` in the failure voice with `Retry`, which asks the whole closing
+   again: the batch fails whole and says so once. The line is a drawn copy
+   and carries no name.
 
    THE `count` CHIP DRAWS THE PAIR (round 48, seam 323-4): `two` is the
    smallest the dialog meets, and two is a pair — the law's `Both leave your
@@ -47,14 +51,14 @@
    keeping its digits (copy-voice, *The count is the sentence's*). */
 export const NODE = "invites";
 export const PROPS = {
-  answer: { editor: "enum", options: ["asking", "closing"], default: "asking" },
+  answer: { editor: "enum", options: ["asking", "closing", "closedFailed"], default: "asking" },
   count: { editor: "enum", options: ["four", "two"], default: "four" },
 };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", closingShown: this.props.answer === "closing" ? "block" : "none", title: this.props.count === "two" ? "Close all 2 applications from this link?" : "Close all 4 applications from this link?", first: this.props.count === "two" ? "Both leave your list and both people are told. Their accounts stay as they are." : "All four leave your list and all four people are told. Their accounts stay as they are.", second: this.props.count === "two" ? "Any member can still vouch either of them in, and each gets a link to ask with." : "Any member can still vouch any of them in, and each gets a link to ask with."`;
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", closingShown: this.props.answer === "closing" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none", title: this.props.count === "two" ? "Close all 2 applications from this link?" : "Close all 4 applications from this link?", first: this.props.count === "two" ? "Both leave your list and both people are told. Their accounts stay as they are." : "All four leave your list and all four people are told. Their accounts stay as they are.", second: this.props.count === "two" ? "Any member can still vouch either of them in, and each gets a link to ask with." : "Any member can still vouch any of them in, and each gets a link to ask with."`;
 export function Screen() {
   return (
     <>
-      <InvitesBody />
+      <InvitesBody closedFailed={{ row: "none", group: "{{closedFailedShown}}" }} />
 
       <div style={{ display: "{{askingShown}}" }}>
         <DialogSurface
