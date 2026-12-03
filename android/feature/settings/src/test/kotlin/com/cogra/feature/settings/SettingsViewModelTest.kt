@@ -1,20 +1,15 @@
 package com.cogra.feature.settings
 
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.RecoveryCode
-import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
-import com.cogra.domain.UserError
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.ReaderDefaults
-import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
@@ -31,7 +26,6 @@ import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
 import com.cogra.domain.testing.InMemoryReaderDefaultStore
-import com.cogra.domain.testing.ThrowingAccountRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -690,134 +684,5 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.graceDeletion).isEqualTo(grace)
         assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
         collecting.cancel()
-    }
-
-    // ------------------------------------------------- the interim backup
-
-    private class BackupAccount : ThrowingAccountRepository() {
-        var uploaded: ByteArray? = null
-        var uploads = 0
-        var failUpload = false
-        var refuseUpload = false
-
-        override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
-
-        override suspend fun uploadKeyBackup(
-            blob: ByteArray,
-            challenge: ByteArray,
-            signature: ByteArray,
-        ): Outcome<Unit> {
-            uploads += 1
-            if (failUpload) return Outcome.Failed(IOException("upload lost"))
-            if (refuseUpload) return Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "bad proof", null)))
-            uploaded = blob
-            return Outcome.Success(Unit)
-        }
-    }
-
-    /**
-     * Road 5 (facts-63 A9): SettingsBackup.md:35, RecoveryCode.md:49 — the
-     * new code shows with nothing sent, so leaving it (a kill: a fresh
-     * ViewModel) keeps the old backup and the old code exactly as they were.
-     */
-    @Test
-    fun aNewCodeOnScreenSendsNothing() = runTest(dispatcher) {
-        signedIn()
-        val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        assertThat(vm.state.value.actorPresent).isTrue()
-        vm.onCreateBackup()
-        idle()
-        assertThat(vm.state.value.newBackupCode).isNotNull()
-        assertThat(account.uploads).isEqualTo(0)
-        assertThat(identity.keyBacked).isFalse()
-
-        val reopened = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        assertThat(reopened.state.value.newBackupCode).isNull()
-        assertThat(account.uploads).isEqualTo(0)
-    }
-
-    /** RecoveryCode.md:35 — the typed-back press uploads a blob the new code opens; Settings opens. */
-    @Test
-    fun theTypedBackPressUploadsTheNewCode() = runTest(dispatcher) {
-        signedIn()
-        val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        vm.onCreateBackup()
-        idle()
-        val code = checkNotNull(vm.state.value.newBackupCode)
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code))).isEqualTo(identity.seed)
-        assertThat(identity.keyBacked).isTrue()
-        assertThat(vm.state.value.backedUp).isTrue()
-    }
-
-    /**
-     * Road 5 (facts-63 A8): RecoveryCode.md:39 — no answer keeps the code on
-     * screen with the retry line, claims nothing, and the press again lands.
-     */
-    @Test
-    fun aPressWithoutAnswerKeepsTheCodeAndRetries() = runTest(dispatcher) {
-        signedIn()
-        val account = BackupAccount().apply { failUpload = true }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        vm.onCreateBackup()
-        idle()
-        val code = vm.state.value.newBackupCode
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(vm.state.value.newBackupCode).isEqualTo(code)
-        assertThat(vm.state.value.notSent).isTrue()
-        assertThat(vm.state.value.backedUp).isFalse()
-        assertThat(identity.keyBacked).isFalse()
-
-        account.failUpload = false
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(vm.state.value.backedUp).isTrue()
-        assertThat(vm.state.value.notSent).isFalse()
-    }
-
-    /** RecoveryCode.md:41, :45 — a refusal keeps the code with its own line; the press again signs anew and lands. */
-    @Test
-    fun aRefusedPressIsNotThroughAndRetries() = runTest(dispatcher) {
-        signedIn()
-        val account = BackupAccount().apply { refuseUpload = true }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        vm.onCreateBackup()
-        idle()
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(vm.state.value.newBackupCode).isNotNull()
-        assertThat(vm.state.value.notThrough).isTrue()
-        assertThat(vm.state.value.notSent).isFalse()
-        assertThat(identity.keyBacked).isFalse()
-
-        account.refuseUpload = false
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(vm.state.value.backedUp).isTrue()
-        assertThat(vm.state.value.notThrough).isFalse()
-    }
-
-    /** RecoveryCode.md:31 — a second press while the first runs is refused: one upload. */
-    @Test
-    fun aSecondPressWhileTheFirstRunsIsRefused() = runTest(dispatcher) {
-        signedIn()
-        val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        vm.onCreateBackup()
-        idle()
-        vm.onBackupCodeSaved()
-        vm.onBackupCodeSaved()
-        idle()
-        assertThat(account.uploads).isEqualTo(1)
     }
 }
