@@ -347,6 +347,16 @@ export function failedClipRowLineOf(gallery: EditGallery): string | null {
   return clip.upload.retryable ? VIDEO_ROW_FAILED : clip.upload.message;
 }
 
+/**
+ * Whether nothing that failed can be retried — a refusal, or a clip whose
+ * re-encode failed — so the gate keeps the fact alone, no wait and no Retry
+ * (CommentEditVideo.md:101, :71; CommentEdit.md:103).
+ */
+export function failureRefused(gallery: EditGallery): boolean {
+  const failed = editUploads(gallery).filter((asset) => asset.upload.kind === "failed");
+  return failed.length > 0 && failed.every((asset) => asset.upload.kind === "failed" && !asset.upload.retryable);
+}
+
 /** Whether a retry could help what failed — a refusal of the bytes offers Remove it alone. */
 export function failureRetryable(gallery: EditGallery): boolean {
   return editUploads(gallery).every((asset) => asset.upload.kind !== "failed" || asset.upload.retryable);
