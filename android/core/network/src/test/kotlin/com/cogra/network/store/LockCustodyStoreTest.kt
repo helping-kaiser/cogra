@@ -6,13 +6,16 @@
 // The two ruled branches of seam 179 item 3 are pinned by name:
 // - PR-61: `a_remote_end_without_a_held_lock_keeps_everything_and_never_destroys_it`
 //   (the residual) and `a_forget_on_sign_in_is_not_ready_until_a_lock_is_held`;
-// - PR-62: `a_dead_lock_completes_the_sign_in_deletes_the_ciphertext_and_reports_it_once`.
+// - PR-62: `a_dead_lock_completes_the_sign_in_deletes_the_ciphertext_and_reports_it_once`,
+//   and its limit (facts-key A1): `a_keystore_fault_at_unlock_deletes_nothing_and_a_later_unlock_opens`.
 
 package com.cogra.network.store
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.cogra.crypto.ActorKey
 import com.cogra.crypto.Family
 import com.cogra.crypto.NodeId
@@ -35,6 +38,8 @@ import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.store.HeldLock
+import com.cogra.domain.store.LockOpening
+import com.cogra.domain.store.StoredLockId
 import com.cogra.domain.testing.FakeDeviceLockRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -43,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -50,19 +56,29 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.time.Instant
+import java.util.Base64
 
 private const val A = "11111111-1111-4111-8111-111111111111"
 private const val B = "22222222-2222-4222-8222-222222222222"
 private const val PASSWORD = "correct horse battery"
 
-/** Invertible and visibly not a no-op, as `StoresTest`'s. */
+/**
+ * Invertible and visibly not a no-op, as `StoresTest`'s — and failing as
+ * Tink's `Aead.decrypt` does (GeneralSecurityException) for bytes it did not
+ * seal, and for everything while [failing] (a Keystore fault).
+ */
 private class MarkingCipher : StoreCipher {
+    var failing = false
+
     override fun seal(plaintext: ByteArray): ByteArray =
         byteArrayOf(0x5A) + plaintext.map { (it.toInt() xor 0x55).toByte() }.toByteArray()
 
     override fun open(sealed: ByteArray): ByteArray {
-        check(sealed[0] == 0x5A.toByte()) { "not sealed by this cipher" }
+        if (failing) throw GeneralSecurityException("keystore unavailable")
+        if (sealed[0] != 0x5A.toByte()) throw GeneralSecurityException("not sealed by this cipher")
         return sealed.drop(1).map { (it.toInt() xor 0x55).toByte() }.toByteArray()
     }
 }
@@ -115,14 +131,20 @@ private class HeldBackIssue(private val inner: FakeDeviceLockRepository) : Devic
     }
 }
 
-/** A store whose next transaction can be held back before it reads anything. */
+/**
+ * A store whose next transaction can be held back before it reads anything,
+ * and whose disk can fail (`updateData` throws IOException, as DataStore
+ * documents for a read or write fault).
+ */
 private class HeldBackEdit(private val inner: DataStore<Preferences>) : DataStore<Preferences> {
     val hold = HeldBack()
+    var diskFails = false
 
     override val data: Flow<Preferences> get() = inner.data
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
         hold.pass()
+        if (diskFails) throw IOException("disk read failed")
         return inner.updateData(transform)
     }
 }
@@ -144,7 +166,8 @@ class LockCustodyStoreTest {
             PreferenceDataStoreFactory.create(scope = scope) { File(tmp.newFolder(), "test.preferences_pb") },
         )
         val edits = HeldBackEdit(counter)
-        val encrypted = EncryptedStore(edits, MarkingCipher())
+        val cipher = MarkingCipher()
+        val encrypted = EncryptedStore(edits, cipher)
         val tokens = TokenStoreImpl(encrypted)
         val identity = IdentityStoreImpl(encrypted, tokens)
         val custody = LockCustodyStoreImpl(encrypted)
@@ -324,7 +347,7 @@ class LockCustodyStoreTest {
         // The unlock is one edit too.
         val secret = w.server.rows.getValue(w.custody.lockId(A)!!).second
         w.counter.edits = 0
-        assertThat(w.custody.unlock(A, secret)).isTrue()
+        assertThat(w.custody.unlock(A, secret)).isEqualTo(LockOpening.OPENED)
         assertThat(w.counter.edits).isEqualTo(1)
     }
 
@@ -391,7 +414,7 @@ class LockCustodyStoreTest {
                 put(name.replace("locked:$A:", "locked:$B:"), get(name)!!)
             }
         }
-        assertThat(w.custody.unlock(B, secret)).isFalse()
+        assertThat(w.custody.unlock(B, secret)).isEqualTo(LockOpening.WILL_NOT_OPEN)
         assertThat(w.encrypted.names("locked:$B:")).isNotEmpty()
     }
 
@@ -620,6 +643,90 @@ class LockCustodyStoreTest {
         assertThat(w.custody.heldLock(A)?.id).isNotEqualTo(id)
         // Once: the set is gone, so a later sign-in has nothing to report.
         assertThat(w.engine.signIn(A, PASSWORD, "token-$A", true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+    }
+
+    @Test
+    fun `a_set_that_refuses_the_servers_own_secret_is_dead_deleted_and_reported_once`() = runTest {
+        // The proof the store can give: every record read whole, and the
+        // released secret is not the one it was locked under (GCM tag refuses).
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.engine.lock(A)
+        w.server.rows[id] = A to ByteArray(32) { 0x42 }
+        assertThat(w.engine.signIn(A, PASSWORD, "token-$A", true)).isEqualTo(SignInLeg(ready = true, lockLost = true))
+        assertThat(w.encrypted.names("locked:$A:")).isEmpty()
+    }
+
+    // ------------------------------- a store that cannot read its set (A1)
+
+    @Test
+    fun `a_keystore_fault_at_unlock_deletes_nothing_and_a_later_unlock_opens`() = runTest {
+        val w = World()
+        val seed = w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.engine.lock(A)
+        val locked = w.encrypted.names("locked:$A:")
+        w.cipher.failing = true
+        assertThat(w.engine.signIn(A, PASSWORD, "token-$A", true)).isEqualTo(SignInLeg(ready = false, lockLost = false))
+        // Nothing deleted: the set, its id and the server's row are all still there.
+        assertThat(w.encrypted.names("locked:$A:")).isEqualTo(locked)
+        assertThat(w.encrypted.names("acct:$A:device_lock_id")).isNotEmpty()
+        assertThat(w.server.rows).containsKey(id)
+
+        w.cipher.failing = false
+        assertThat(w.signInAgain(A, forget = true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
+        assertThat(w.drafts.draft()?.body).isEqualTo("half a thought")
+    }
+
+    @Test
+    fun `one_locked_record_the_store_cannot_open_is_unreadable_not_dead`() = runTest {
+        val w = World()
+        val seed = w.forgetAccount(A)
+        val secret = w.server.rows.getValue(w.custody.lockId(A)!!).second
+        w.engine.lock(A)
+        // The outer layer refuses the seed's record alone (a value the store
+        // holds but its cipher will not open); the id still reads.
+        val name = stringPreferencesKey("locked:$A:acct:$A:actor_seed")
+        val sealed = w.counter.data.first()[name]!!
+        w.counter.edit { it[name] = Base64.getEncoder().encodeToString(byteArrayOf(0x00, 0x01)) }
+        assertThat(w.custody.unlock(A, secret)).isEqualTo(LockOpening.UNREADABLE)
+        assertThat(w.engine.signIn(A, PASSWORD, "token-$A", true)).isEqualTo(SignInLeg(ready = false, lockLost = false))
+        assertThat(w.custody.isLocked(A)).isTrue()
+
+        // The fault passes: the very same set opens whole.
+        w.counter.edit { it[name] = sealed }
+        assertThat(w.signInAgain(A, forget = true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
+    }
+
+    @Test
+    fun `a_disk_fault_at_unlock_is_unreadable_and_changes_nothing`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val secret = w.server.rows.getValue(w.custody.lockId(A)!!).second
+        w.engine.lock(A)
+        val locked = w.encrypted.names("locked:$A:")
+        w.edits.diskFails = true
+        assertThat(w.custody.unlock(A, secret)).isEqualTo(LockOpening.UNREADABLE)
+        w.edits.diskFails = false
+        assertThat(w.encrypted.names("locked:$A:")).isEqualTo(locked)
+        assertThat(w.custody.unlock(A, secret)).isEqualTo(LockOpening.OPENED)
+    }
+
+    @Test
+    fun `an_unreadable_lock_id_is_not_an_absent_one`() = runTest {
+        val w = World()
+        w.forgetAccount(A)
+        val id = w.custody.lockId(A)!!
+        w.engine.lock(A)
+        w.cipher.failing = true
+        assertThat(w.custody.readLockId(A)).isEqualTo(StoredLockId.Unreadable)
+        w.cipher.failing = false
+        assertThat(w.custody.readLockId(A)).isEqualTo(StoredLockId.Present(id))
+        w.encrypted.remove("acct:$A:device_lock_id")
+        assertThat(w.custody.readLockId(A)).isEqualTo(StoredLockId.Absent)
     }
 
     @Test

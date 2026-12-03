@@ -118,7 +118,9 @@ import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
 import com.cogra.domain.store.LockHold
+import com.cogra.domain.store.LockOpening
 import com.cogra.domain.store.StorageHealth
+import com.cogra.domain.store.StoredLockId
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -335,12 +337,21 @@ class FakeLockCustodyStore : LockCustodyStore {
 
     override suspend fun isLocked(account: String): Boolean = account in locked
 
-    override suspend fun unlock(account: String, secret: ByteArray): Boolean {
-        val (lockedWith, slot) = locked[account] ?: return false
-        if (!lockedWith.contentEquals(secret)) return false
+    /** While true, the store cannot read its own values (a Keystore or disk fault). */
+    var unreadable = false
+
+    override suspend fun readLockId(account: String): StoredLockId = when {
+        unreadable && account in lockIds -> StoredLockId.Unreadable
+        else -> lockIds[account]?.let { StoredLockId.Present(it) } ?: StoredLockId.Absent
+    }
+
+    override suspend fun unlock(account: String, secret: ByteArray): LockOpening {
+        val (lockedWith, slot) = locked[account] ?: return LockOpening.OPENED
+        if (unreadable) return LockOpening.UNREADABLE
+        if (!lockedWith.contentEquals(secret)) return LockOpening.WILL_NOT_OPEN
         custodyOf(account).putAll(slot)
         locked.remove(account)
-        return true
+        return LockOpening.OPENED
     }
 
     override suspend fun deleteDeadLockedSet(account: String) {
