@@ -1331,44 +1331,104 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
   });
 
-  // EVERY WAY THE LOCK CAN FAIL. With no lock to seal under — offline, the
-  // server refusing a row (the cap of 32), no answer, a slot already locked —
-  // the engine answers `failed` and nothing can be sealed: the reader stays
-  // signed in, nothing is touched, and the network error says it didn't send.
+  // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
+  // :77). With no lock to seal under, nothing can be sealed: the reader stays
+  // signed in, nothing is touched, the dialog stays up with its pair, the
+  // fault's line stands in it and the answer reads Retry — never the
+  // snackbar. The engine's hold answers `failed` for no answer, a refusal
+  // and the server's limit alike (`device-lock.ts:262-263`), read as no
+  // answer; a throw is a refusal the device made itself (NetworkError.md:7).
   it.each([
-    ["answers failed (offline, refused, no answer)", async () => "failed" as const],
+    ["answers failed", async () => "failed" as const, "That didn't send. Try again."],
     [
       "throws",
       async (): Promise<"held" | "failed"> => {
         throw new Error("storage blocked");
       },
+      "That didn't go through. Try again.",
     ],
-  ])("with no lock held, when obtaining one %s, the reader stays and nothing is touched", async (_name, held) => {
+  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line) => {
     const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementation(held);
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    r.deviceLock.ensureHeld.mockImplementationOnce(held);
+    const answer = screen.getByTestId("settings.dialog.lock");
+    answer.focus();
+    fireEvent.click(answer);
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(line);
+    expect(screen.getByTestId("settings.dialog.line")).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    expect(answer).toHaveTextContent("Retry");
+    // Focus stays on the pressed answer, now Retry; the pair stays usable.
+    expect(document.activeElement).toBe(answer);
+    expect(screen.getByTestId("settings.dialog.recovery")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
     expect(r.tokens.accessToken()).toBe("access-1");
     expect(r.deviceLock.lock).not.toHaveBeenCalled();
     expect(r.steps).not.toContain("revoke");
     await nothingErased(r);
     expect(r.forgetSeenRecord).not.toHaveBeenCalled();
-    const row = screen.getByTestId("settings.leaving.leave");
-    await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(row).not.toHaveAttribute("aria-busy");
+    // Retry asks again; this time the lock is had and the session ends.
+    fireEvent.click(answer);
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.deviceLock.lock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
   });
 
-  it("a LOCK that fails before the tokens go leaves the reader here, told, with nothing touched", async () => {
+  it("a LOCK that fails before the tokens go reads as a refusal in the dialog, nothing touched, Retry retries", async () => {
     const r = await openDialog();
-    r.deviceLock.lock.mockImplementation(async () => {
+    r.deviceLock.lock.mockImplementationOnce(async () => {
       throw new Error("storage blocked");
     });
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Retry");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
     expect(r.tokens.accessToken()).toBe("access-1");
     await nothingErased(r);
     expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  it("while the lock runs the dialog holds: no answer takes a press, the scrim and Escape wait", async () => {
+    const r = await openDialog();
+    let finish: (held: "held" | "failed") => void = () => {};
+    r.deviceLock.ensureHeld.mockImplementationOnce(
+      () =>
+        new Promise<"held" | "failed">((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    const dialog = screen.getByTestId("settings.dialog");
+    await waitFor(() => expect(screen.getByTestId("settings.dialog.erase")).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    fireEvent.click(screen.getByTestId("settings.dialog.recovery"));
+    fireEvent.click(dialog);
+    act(() => {
+      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(r.drafts.clear).not.toHaveBeenCalled();
+    await act(async () => finish("failed"));
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("a fault line is gone when the dialog is raised again", async () => {
+    const r = await openDialog();
+    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await screen.findByTestId("settings.dialog.line");
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    await screen.findByTestId("settings.dialog");
+    expect(screen.queryByTestId("settings.dialog.line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(r.tokens.accessToken()).toBe("access-1");
   });
 
   it("a LOCK that fails past the tokens has signed out; the page erases nothing (the next start finishes the lock)", async () => {
