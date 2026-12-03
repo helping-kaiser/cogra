@@ -64,4 +64,4 @@ WHEN press outside the pad or press the system's Back GIVEN the account can neve
 
 ALWAYS the alternates carry the same notice in their key notice's place, with no Sign it, no Restore the key and no Keep it pending, restore later, GIVEN the account can never sign again
 
-ALWAYS the feed beneath carries FeedLockLost's standing card in the key card's place GIVEN the account can never sign again
+ALWAYS the feed beneath carries FeedLockLost's standing card in feed.keyCard's place GIVEN the account can never sign again
