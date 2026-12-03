@@ -6,6 +6,8 @@ ALWAYS no header labels the stream
 
 ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
 
+ALWAYS a clip whose shape the post does not state streams like any other, shown whole at the shape the player reports, and never stays out of the stream for it
+
 ALWAYS the clip stands as wide as reel.stage with the stream's black above and below it, GIVEN the clip is less tall for its width than the stage, as a square or a 4:5 clip is, or a portrait clip on a screen taller than its shape
 
 ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
@@ -20,7 +22,9 @@ ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar ever
 
 ALWAYS reel.stage and the stream's black end at reel.bottomBar's top edge, the bar's own hairline meeting the black
 
-ALWAYS the stream wears reel.soundDisc and reel.seekLine, and never a pause or the full transport
+ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never a pause or the full transport
+
+ALWAYS reel.seekLine stands nowhere while the first picture loads or while a clip cannot load, its cover or the black standing alone, there being nothing to seek yet
 
 ALWAYS reel.seekLine rides directly above reel.bottomBar, never on the screen's bottom edge
 
@@ -114,6 +118,8 @@ ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or n
 
 ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
 
+WHEN the stream comes back from a post's page GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
+
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
 WHEN drag reel.seekLine -> the clip moves under the finger
@@ -144,7 +150,7 @@ WHEN tap reel.rail.stance.anchor GIVEN the reader is signed out -> the join prom
 
 ALWAYS reel.rail.stance.anchor.face stands hollow in the locked look, GIVEN the reader is an applicant
 
-WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> the face answers You can give your opinion once you're in. in place AND NEVER the pad opens
+WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> reel.snackbar reads You can give your opinion once you're in., as on the applicant's feed AND NEVER the pad opens AND NEVER a line stands beside the face
 
 ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applicant
 
