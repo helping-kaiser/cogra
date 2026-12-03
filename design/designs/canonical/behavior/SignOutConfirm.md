@@ -18,6 +18,8 @@ WHEN a recovery code has been made GIVEN the dialog was answered with Make a rec
 
 WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft and any picks kept pending stay on this device, sealed until this account signs in on this device again, online, with its current credentials AND the sign-in screen opens AND NEVER anything is erased
 
+ALWAYS the words typed into Report a problem, the input mode and the security notice's seen mark stay on this device as they were, unsealed, after Sign out, keep them locked
+
 WHEN tap Erase them and sign out -> the session ends AND the key, the draft and any picks kept pending are erased from this device for good AND the sign-in screen opens
 
 WHEN tap Sign out, keep them locked or Erase them and sign out GIVEN no answer reaches the device -> the dialog stays up with its three answers AND the line That didn't send. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends

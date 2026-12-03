@@ -7535,7 +7535,7 @@ writes the blob). Options: (a) the answered-refusal line in place [lean]; (b) th
 jakob.
 Closed by jakob 2026-12-03, question 62 (a): it reads as a refusal that names no field (`RecoveryCode.md`, copy-voice, round 81).
 
-### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
+### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, found on item 3. From the ceremony, `I've written it down` attaches the key and then uploads the
 backup, and the upload needs the attached key (`uploadKeyBackup` refuses an account with no key). A refused
@@ -7544,6 +7544,7 @@ or unanswered upload followed by a closed tab leaves the key attached with no ba
 `I accept the risk` (`KeyDecline`): key made, no backup yet [lean]; (b) the code screen comes back with a
 fresh code; (c) the implementation side's word first on undoing the attach. For jakob.
 Narrowed by jakob 2026-12-03, question 63: "get some research by impl in"; his requirement, extracted: "we need to make sure that users never have their account made un-usable because they started code creation and then the internet or server droppe for a while and now they are stuck." Impl's facts are in (seam 552, C1); the answer waits for his evening with them.
+Closed by jakob 2026-12-03 (~17:17), questions 4 and 5 ("as rec", "jep"): option (a), and an account reads as backed up only once this device saw the code typed back and the upload land (`RecoveryCode.md`, `KeyCeremony.md`, `SettingsBackup.md`, round 83).
 
 ### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7554,7 +7555,7 @@ answered-refusal line (round 78). Options: (a) the read's no-answer line for bot
 read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
 Closed by jakob 2026-12-03, question 64 (a): a read's two answers read alike (copy-voice, `ResetNew.md`, round 81).
 
-### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
+### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 79, item 4, a PROPOSAL not drawn (audit B9; seam 537, point 10). `approveApplicants` refuses
 `BAD_INPUT` pinned to the entry (`approvals.<i>.application`): already approved, already rejected, the
@@ -7571,6 +7572,7 @@ jakob's for the rest [lean: the ask path's ruled shape]; (b) the row leaves the 
 onto Invites, the queue read again, silent or with a snackbar in new words; (c) a line in the pad in
 place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
 Narrowed by jakob 2026-12-03, question 65 (a): Set closes the pad and each case answers in its own words, never a resend (`ApprovePad.md`, copy-voice, round 81). Open: the words for approved or closed elsewhere and for can no longer be approved, drafts for him to bless.
+Closed by jakob 2026-12-03 (~17:17), "9. as rec": one snackbar for every case without words, `@rafa's application isn't waiting anymore.` (`ApprovePad.md`, copy-voice; drawn on `Invites`' `afterPad`, round 83).
 
 ### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7738,21 +7740,23 @@ Waits for: round 83's drawing (two lines under a face), then his look. Not law y
 jakob 2026-12-03, question 44 (a): a text that covers both causes (a limit, an account that cannot pay).
 Waits for: new words drafted for him to bless.
 
-### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03**
+### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
 jakob 2026-12-03, question 45 (a): the open screen says so in a line of its own and keeps the text for
 copying. Waits for: the line's words, drafted for him to bless; then round 82 draws it on `Edit post` and
 `Edit comment`.
+Closed by jakob 2026-12-03 (~17:17), "10. as rec": `This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.` (the five edits' sidecars, copy-voice; drawn on `EditCompose`'s `opened`, round 83).
 
-### 363 · An application whose asker deleted their account · *design + contract* · **filed 2026-12-03**
+### 363 · An application whose asker deleted their account · *design + contract* · **filed 2026-12-03** · **closed 2026-12-03**
 
 jakob 2026-12-03, question 56, asked back: whether an applicant is already a full L1 actor; "if the
 account was only existing on l2 in this phase then nothing point at it". Impl's fact (seam 552, C3): while
 the application waits, account, key and address exist on L2 only. The recommendation put to him (seam 553):
 the row leaves the queue and the server refuses the approval; an open pad answers as 345's "can no longer
 be approved" case. Waits for: his word.
+Closed 2026-12-03: decision D, left by jakob to the implementation loop ("we do whatever is easiest for impl here"), which chose the row leaving the queue and the approval refused (seam 566); an open pad answers `That application isn't waiting anymore.` (`Invites.md`, `ApprovePad.md`, round 83). `Invites`' `asker` = `deleted` and `invites.redactedApplication` leave in round 84's breaking change.
 
-### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03**
+### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03** · **narrowed 2026-12-03**
 
 jakob 2026-12-03, question 70: "i think we should/must keep times of when things were deleted. even for
 legal reason this might be necessary. and i like to be able to show it.." `ProfileDeleted`'s rule keeps
@@ -7760,6 +7764,7 @@ legal reason this might be necessary. and i like to be able to show it.." `Profi
 (`Removal.at`); a member's deletion time is stored and served nowhere (no contract field, `User.removal`,
 the husk's shape); an applicant deleted before funding keeps no time. Waits for: impl, after the MVP; the
 applicant's case is his legal call.
+Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 writes don't need anything stored (legally)" (`DeleteAccount.md`, round 83). The item is the member's deletion time alone, after the MVP.
 
 ### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03**
 
