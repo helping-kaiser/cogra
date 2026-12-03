@@ -355,6 +355,7 @@ class AccountRepositoryImpl @Inject constructor(private val client: ApolloClient
                     },
                     vouchBackDismissed = me.vouchBackDismissed,
                     contentFilteringSeverityLevel = me.preferences?.contentFilteringSeverityLevel,
+                    actorPubkey = me.actorPubkey,
                 ),
             )
         }

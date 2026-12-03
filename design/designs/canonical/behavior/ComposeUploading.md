@@ -24,6 +24,8 @@ WHEN typing in the title or the description GIVEN an upload is running -> NEVER 
 
 ALWAYS an upload has landed only once the server reports its file ready, so a file the server re-encodes after its bytes arrive reads as still uploading until then, its thumbnail keeping its ring
 
+ALWAYS a clip whose re-encode failed reads as a file the server refused, That video didn't upload. with Remove it alone where its row or stage stands and The video didn't upload. on a seal's gate, and never Retry
+
 WHEN press Next GIVEN an upload is still running -> the seal opens gated on the uploads
 
 WHEN press Next GIVEN every upload has landed -> the seal opens ungated

@@ -74,6 +74,8 @@ WHEN press Sign the edit again GIVEN the count line stands under the acts footer
 
 ALWAYS an upload has landed only once the server reports its file ready, so a file the server re-encodes after its bytes arrive reads as still uploading until then, its thumbnail keeping its ring and the gate line counting it among the uploads still running
 
+ALWAYS a clip whose re-encode failed reads as a file the server refused, That video didn't upload. with Remove it alone where its row or stage stands and The video didn't upload. on a seal's gate, and never Retry
+
 WHEN the last upload lands GIVEN Sign the edit was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN Sign the edit was pressed while the uploads ran -> the held press drops AND the gate line takes its fault reading AND Sign the edit reads Sign the edit again AND the header X is named as at rest again AND NEVER anything is signed
@@ -116,8 +118,12 @@ ALWAYS the header's arrow and X are the edit's way back GIVEN postEdit.fault sta
 
 ALWAYS one edit of a post is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
 
-WHEN the edit opens GIVEN the last edit of this post has not landed, or the post itself has not landed since it was signed, the latter a proposal of round 77 for jakob -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on EditCompose's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
+WHEN the edit opens GIVEN the last edit of this post has not landed, or the post itself has not landed since it was signed -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on EditCompose's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
 
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as EditCompose's does, postEdit.settling.line in the footer's place AND everything the reader chose stays as it was AND NEVER Retry appears AND NEVER the bug notice answers
 
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id because the post was removed while the edit stood open -> the edit closes as EditCompose's does, onto the post's page with the removal mark AND NEVER anything is signed AND NEVER Retry appears
+
 WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
+
+WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says

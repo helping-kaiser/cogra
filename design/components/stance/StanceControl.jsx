@@ -193,6 +193,13 @@ const KEY_ABSENT_LINES = [
   "Signing needs your key, which isn't in this browser — the write waits as pending.",
   "Restore the key with your recovery code to finish.",
 ];
+/* AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob 2026-12-03, question 13 (a);
+   `FeedLockLost`): the pad's notice says the standing card's own title and
+   sentences, with no `?` (its `Your key` text promises a restore) and no
+   control in it. PROPOSAL, round 82: the card's words in the key notice's
+   panel. */
+const KEY_GONE_TITLE = "This account can't sign anymore";
+const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
 /* The hold's spoken wait (round 51): the standard visually-hidden pattern,
@@ -408,7 +415,10 @@ export function StanceControl({
      is that shape itself: the signing key is not on this device, and the
      notice says so over `Restore the key`, with `Keep it pending, restore
      later` under it — in the pad here, in the alternates by their own
-     `keyAbsent` (seam 248). `"comfortFailed"` is a read-side comfort's
+     `keyAbsent` (seam 248). `"keyGone"` (round 82, PROPOSAL) is the pad of
+     an account that can never sign again: the same place, the standing
+     card's words (`FeedLockLost`), and nothing to press in it, in the pad
+     only. `"comfortFailed"` is a read-side comfort's
      revert (the failure pack), row only: the hold's vehicle, `That didn't go
      through.` with Retry. Additive — absent, the control renders exactly as
      before. */
@@ -965,7 +975,7 @@ export function StanceControl({
               <>
                 <StancePad value={pick} onChange={setPick} fieldRef={fieldRef} axes={axes} held={knobHeld} node={node && "field"} />
                 {padNote}
-                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && (
+                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
                   <StanceLandingLine landing={landing} names={axes} onExplainZero={() => setExplaining("zero")} borrowed={borrowed} node={node && "landing"} />
                 )}
               </>
@@ -1019,9 +1029,20 @@ export function StanceControl({
                 </button>
               </>
             )}
+            {/* THE KEY IS GONE FOR GOOD (round 82, PROPOSAL; jakob 2026-12-03,
+                question 13 (a)): the key notice's place says the standing
+                card's words, and nothing else stands — no Restore the key, no
+                Keep it pending, restore later, no "?". The pick can still be
+                made and read; a press outside or Back closes the pad, as it
+                drops any pick. */}
+            {padSigning === "keyGone" && (
+              <NoticePanel title={KEY_GONE_TITLE}>
+                <NoticeLine>{KEY_GONE_LINE}</NoticeLine>
+              </NoticePanel>
+            )}
             {padSigning === "failed" && <TransportError message="That didn't send. Try again." />}
             {padNoWord && <TransportError message="Can't reach the server — this may or may not have gone through." />}
-            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && (
+            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
               {!firstConnection && (bundle.records > 0 || bundle.severed === true) && (
                 <button

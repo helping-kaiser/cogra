@@ -23,8 +23,24 @@
    draft that waited on the key goes on to be signed. Picks kept pending do
    not sign on their own: with any waiting, success opens the kept picks'
    review (`KeptPicksReview`) under the same snackbar, and they sign together
-   from its seal, one batch the reader has looked over. */
+   from its seal, one batch the reader has looked over.
+
+   THE `lock` CHIP'S `refused` IS A DEVICE LOCK THE SERVER WOULD NOT ISSUE
+   (jakob 2026-12-03, question 38): the box ticked, the code kept as typed,
+   and `Too many tries. Wait a little, then try again.` above `Restore the
+   key` in `SignInLimited`'s voice, no `Retry`. */
+export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
+export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "contents", refusedShown: this.props.lock === "refused" ? "contents" : "none"`;
 
 export function Screen() {
-  return <RestoreBody />;
+  return (
+    <>
+      <div style={{ display: "{{issuedShown}}" }}>
+        <RestoreBody />
+      </div>
+      <div style={{ display: "{{refusedShown}}" }}>
+        <RestoreBody value="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" lockRefused />
+      </div>
+    </>
+  );
 }

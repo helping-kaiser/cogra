@@ -12,7 +12,7 @@ ALWAYS nothing is signed GIVEN the signing did not work
 
 ALWAYS the failure is never carried on the snackbar
 
-WHEN drag on the pad field GIVEN the signing did not work -> the pick moves AND the landing line follows it AND Retry will sign the pick the pad shows
+WHEN drag on the pad field GIVEN the signing did not work, and no application's approval was taken behind it -> the pick moves AND the landing line follows it AND Retry will sign the pick the pad shows
 
 WHEN press Retry -> Retry refuses a second press until the signing answers AND the pad stays open AND NEVER Retry dims
 

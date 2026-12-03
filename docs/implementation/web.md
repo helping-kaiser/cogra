@@ -321,10 +321,12 @@ while it runs). The web loop mirrors Android's `RegistrationFlow`
 semantics — the cadence is an implementation choice, mirrored for
 parity, not doc-fixed:
 
-- One pass: poll the viewer status → flush a parked backup blob
-  unconditionally → branch (member / sign the staged Registration
-  / landing awaited / the applicant cards, with a silent
-  repair-attach when the server lost the key proof).
+- One pass: poll the viewer status → branch (member / sign the
+  staged Registration / landing awaited / the applicant cards,
+  with a silent repair-attach when the server lost the key
+  proof). The loop never uploads a backup: only the recovery-code
+  screen's typed-back press does
+  ([RecoveryCode.md](../../design/designs/canonical/behavior/RecoveryCode.md)).
 - Cadence: 3 s while the wait is on a machine (landing, a
   transport retry), 30 s while it is on a human (verification,
   approval). `ensureAdvancing()` starts the loop

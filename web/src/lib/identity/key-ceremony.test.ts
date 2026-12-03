@@ -8,6 +8,7 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { AttachActorKeyMutationVariables } from "@/__generated__/graphql";
+import { ActorKey } from "@/lib/crypto/actor-key";
 import { fromBase64, toBase64 } from "@/lib/crypto/bytes";
 import { addressOf } from "@/lib/crypto/hashing";
 import { openKeyBackup, RecoveryCode } from "@/lib/crypto/key-backup";
@@ -120,59 +121,121 @@ describe("key ceremony", () => {
     await expect(ceremony.attachActorKey()).rejects.toThrow("no actor key");
   });
 
-  it("parks a blob the recovery code opens over the seed", async () => {
-    await ceremony.createActorKey();
-    const seed = await store.actorSeed();
-    const display = await ceremony.createPendingBackup();
-    expect(display).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{6}$/);
-    const blob = await store.pendingBackupBlob();
-    expect(blob).not.toBeNull();
-    const opened = await openKeyBackup(blob ?? new Uint8Array(), RecoveryCode.fromInput(display));
-    expect(opened).toEqual(seed);
-  });
-
-  it("upload success clears the parked blob and wipes the seed", async () => {
-    server.use(attachOk(), challengeOk(), uploadOk());
-    await ceremony.createActorKey();
-    await ceremony.createPendingBackup();
-    expect(await ceremony.uploadPendingBackup()).toBe(true);
-    expect(await store.pendingBackupBlob()).toBeNull();
+  // KeyCeremony.md:17, RecoveryCode.md:41: the accepted offer writes nothing
+  // until the typed-back press.
+  it("prepares a code over an unwritten key: nothing is kept, parked or sent", async () => {
+    let calls = 0;
+    server.events.on("request:start", () => {
+      calls += 1;
+    });
+    const prepared = await ceremony.prepareBackedKey();
+    server.events.removeAllListeners();
+    expect(prepared.code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{6}$/);
+    expect(await store.actorKey()).toBeNull();
     expect(await store.actorSeed()).toBeNull();
-    expect(await store.actorKey()).not.toBeNull();
+    expect(await store.pendingBackupBlob()).toBeNull();
+    expect(calls).toBe(0);
   });
 
-  it("a failed upload keeps the blob parked and the seed intact", async () => {
-    server.use(challengeOk(), gqlLink.mutation("UploadKeyBackup", () => HttpResponse.error()));
-    await ceremony.createActorKey();
-    await ceremony.createPendingBackup();
-    expect(await ceremony.uploadPendingBackup()).toBe(false);
-    expect(await store.pendingBackupBlob()).not.toBeNull();
-    expect(await store.actorSeed()).not.toBeNull();
-  });
-
-  it("upload with nothing parked is trivially done", async () => {
-    expect(await ceremony.uploadPendingBackup()).toBe(true);
-  });
-
-  it("a refused challenge keeps the blob parked", async () => {
+  it("the press keeps, attaches and uploads a blob the code opens, then wipes the seed", async () => {
+    let attachedKey: string | null = null;
+    let uploaded: string | null = null;
     server.use(
-      gqlLink.mutation("CreateKeyBackupChallenge", () => HttpResponse.error()),
+      gqlLink.mutation("AttachActorKey", ({ variables }) => {
+        attachedKey = (variables as AttachActorKeyMutationVariables).input.actorPubkey;
+        return HttpResponse.json({
+          data: {
+            attachActorKey: {
+              __typename: "AttachActorKeyPayload",
+              user: { __typename: "User", id: "u1" },
+              userErrors: [],
+            },
+          },
+        });
+      }),
+      challengeOk(),
+      gqlLink.mutation("UploadKeyBackup", ({ variables }) => {
+        uploaded = (variables as { input: { blob: string } }).input.blob;
+        return HttpResponse.json({
+          data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
+        });
+      }),
     );
-    await ceremony.createActorKey();
-    await ceremony.createPendingBackup();
-    expect(await ceremony.uploadPendingBackup()).toBe(false);
-    expect(await store.pendingBackupBlob()).not.toBeNull();
-    expect(await store.actorSeed()).not.toBeNull();
+    const prepared = await ceremony.prepareBackedKey();
+    expect(await prepared.confirm()).toBe(true);
+
+    const key = await store.actorKey();
+    expect(key).not.toBeNull();
+    expect(attachedKey).toBe(toBase64(key!.publicKeyBytes()));
+    const seed = await openKeyBackup(fromBase64(uploaded!), RecoveryCode.fromInput(prepared.code));
+    expect(toBase64((await ActorKey.fromSeed(seed)).publicKeyBytes())).toBe(attachedKey);
+    expect(await store.actorSeed()).toBeNull();
+    expect(await store.pendingBackupBlob()).toBeNull();
   });
 
-  it("minting a replacement key drops a blob parked under the old one", async () => {
-    await ceremony.createActorKey();
-    await ceremony.createPendingBackup();
-    expect(await store.pendingBackupBlob()).not.toBeNull();
+  // Every await between "code made" and "upload confirmed", the tab dying
+  // while it is out: nothing is wiped, nothing is parked for the poll, and
+  // whatever was kept keeps its seed — the account stands unbacked, never
+  // behind a backup no code opens.
+  it.each([
+    ["the attach", "AttachActorKey"],
+    ["the challenge", "CreateKeyBackupChallenge"],
+    ["the upload", "UploadKeyBackup"],
+  ])("a tab closed while %s is out wipes nothing and parks nothing", async (_, operation) => {
+    server.use(
+      gqlLink.mutation(operation, () => new Promise<never>(() => {})),
+      attachOk(),
+      challengeOk(),
+      uploadOk(),
+    );
+    const prepared = await ceremony.prepareBackedKey();
+    void prepared.confirm();
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
+    expect(await store.actorKey()).not.toBeNull();
+    expect(await store.actorSeed()).not.toBeNull();
+    expect(await store.pendingBackupBlob()).toBeNull();
+  });
+
+  it.each([
+    ["the attach fails", "AttachActorKey"],
+    ["the challenge fails", "CreateKeyBackupChallenge"],
+    ["the upload fails", "UploadKeyBackup"],
+  ])("when %s the press answers false, keeps the seed, and a retry goes through", async (_, operation) => {
+    let fail = true;
+    let attaches = 0;
+    server.use(
+      gqlLink.mutation(operation, () => (fail ? HttpResponse.error() : undefined)),
+      gqlLink.mutation("AttachActorKey", () => {
+        attaches += 1;
+        return undefined;
+      }),
+      attachOk(),
+      challengeOk(),
+      uploadOk(),
+    );
+    const prepared = await ceremony.prepareBackedKey();
+    expect(await prepared.confirm()).toBe(false);
+    expect(await store.actorSeed()).not.toBeNull();
+
+    fail = false;
+    expect(await prepared.confirm()).toBe(true);
+    expect(await store.actorSeed()).toBeNull();
+    // An attach that went through is not sent twice.
+    expect(attaches).toBe(1);
+  });
+
+  it("keeping the key at the press drops a blob parked under an older one", async () => {
+    await ceremony.createActorKey();
+    await store.savePendingBackupBlob(new Uint8Array(64).fill(1));
+    server.use(gqlLink.mutation("AttachActorKey", () => new Promise<never>(() => {})));
+
+    const prepared = await ceremony.prepareBackedKey();
+    expect(await store.pendingBackupBlob()).not.toBeNull();
+    void prepared.confirm();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     // Pre-approval the attached key is replaceable; the parked blob's
     // proof would never verify against the new key.
-    await ceremony.createActorKey();
     expect(await store.pendingBackupBlob()).toBeNull();
   });
 

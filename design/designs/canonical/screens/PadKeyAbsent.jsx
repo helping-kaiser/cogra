@@ -80,11 +80,24 @@
      account's current credentials (jakob, confirmed by the implementation
      side's security check). An invalidation ends the session; it is not a
      remote wipe. */
+/* THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
+   2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
+   form): no recovery code and its only key lost. The pad opens and the pick
+   is made as here, and the key notice's place says the standing card's own
+   title and two sentences in the same panel, with no "?" (its `Your key`
+   text promises a restore), no `Restore the key` and no `Keep it pending,
+   restore later`: nothing waits for a key that never comes. Outside or Back
+   closes the pad, as it drops any pick. The feed beneath carries the
+   standing card in the key card's place, `FeedLockLost`'s. The copy is drawn
+   unnamed, so no path moves; this is the generic door, and every other
+   signing door's sidecar points here or at `ComposeKeyAbsent`'s. */
 export const NODE = "feed";
+export const PROPS = { keyIs: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
+export const VALS = `absentShown: this.props.keyIs === "gone" ? "none" : "contents", goneShown: this.props.keyIs === "gone" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
-      <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
+      <div style={{ display: "{{absentShown}}" }}>      <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
         <TaskCard
           tone="notice"
@@ -102,6 +115,23 @@ export function Screen() {
 
       {/* The wash over the shell; the parked pad above it stays sharp. */}
       <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "var(--scrim-dialog)" }} />
+      </div>
+      <div style={{ display: "{{goneShown}}" }}>
+        <CograBand trailing={<FeedFilter />} />
+        <FeedList>
+          <TaskCard
+            title="This account can't sign anymore"
+            body="Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account."
+          >
+            <Button variant="outline" selfStart>
+              Delete account
+            </Button>
+          </TaskCard>
+          <PostCard {...ADA_POST} stanceOpen stancePadInset={80} stanceDefaultPick={{ pDirected: 0.1, pInterest: 0.1 }} stanceSigning="keyGone" />
+        </FeedList>
+        <BottomNav active="feed" slots={ALL_SLOTS} inline />
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "var(--scrim-dialog)" }} />
+      </div>
     </>
   );
 }

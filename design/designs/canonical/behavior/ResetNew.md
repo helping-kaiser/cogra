@@ -8,6 +8,8 @@ WHEN the check has not answered 200ms after the link opened -> reset.loading rea
 
 WHEN the check gets no answer -> reset.fault reads Can't reach the server — this link can't be checked right now. over reset.fault.retry, outlined and reading Retry, in the form's place AND NEVER the form stands
 
+WHEN the check is answered with a fault, INTERNAL -> reset.fault reads the same Can't reach the server — this link can't be checked right now. over reset.fault.retry, a read's two answers reading alike AND NEVER the form stands
+
 WHEN the check is refused by its budget -> reset.fault reads Too many tries. Wait a little, then try again. over the same reset.fault.retry AND NEVER the form stands
 
 WHEN tap reset.fault.retry -> the same link is checked again AND the screen answers as the check does, the form when the link is live and ResetExpired when it is spent
