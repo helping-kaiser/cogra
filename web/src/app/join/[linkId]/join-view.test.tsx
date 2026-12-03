@@ -674,6 +674,22 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.commit.action")).toBeEnabled();
     });
 
+    // Join.md:85 — INTERNAL or a BAD_INPUT naming no field rides the errors
+    // array: answered, never the no-answer line.
+    it.each(["INTERNAL", "BAD_INPUT"])("an_errors_array_%s_says_the_not_through_line", async (code) => {
+      server.use(
+        usableCheck,
+        gqlLink.mutation("Register", () => HttpResponse.json({ errors: [{ message: "x", extensions: { code } }] })),
+      );
+      renderWithProviders(<JoinView linkId={ID} />);
+      await screen.findByTestId("join.handle.input");
+      fillForm();
+      fireEvent.click(screen.getByTestId("join.commit.action"));
+      expect(await screen.findByTestId("apply_error")).toHaveTextContent("That didn't go through. Try again.");
+      expect(screen.getByTestId("join.handle.input")).toHaveValue("ada");
+      expect(screen.getByTestId("join.commit.action")).toBeEnabled();
+    });
+
     it("a_link_spent_while_the_form_stood_reads_join_invalid", async () => {
       server.use(usableCheck, refusal("INVITE_UNUSABLE", null));
       renderWithProviders(<JoinView linkId={ID} />);
