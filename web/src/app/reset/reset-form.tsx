@@ -25,6 +25,7 @@ import { checkPasswordResetLink, confirmPasswordReset, requestPasswordReset } fr
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { buttonClassName } from "@/lib/ui/button";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { QuietNote } from "@/lib/ui2/quiet-note";
@@ -123,7 +124,9 @@ function ResetRequest() {
         setFault(hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : NOT_THROUGH);
         return;
       case "failed":
-        setFault(NO_ANSWER);
+        // An INTERNAL rides the errors array: answered (Reset.md:21), never
+        // the no-answer line (Reset.md:19).
+        setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
         return;
     }
   };
@@ -215,7 +218,8 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
     if (hasCode(outcome, "RESET_TOKEN_INVALID")) onExpired();
     else if (hasCode(outcome, "WEAK_PASSWORD")) setLine({ kind: "breach", text: BREACHED });
     else if (hasCode(outcome, "RATE_LIMITED")) setFault(RATE_LIMITED_LINE);
-    else setFault(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    // ResetNew.md:43 / :45 — an answered fault on the errors array is not "no answer".
+    else setFault(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
   };
 
   return (

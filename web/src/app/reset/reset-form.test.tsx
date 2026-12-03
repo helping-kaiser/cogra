@@ -91,6 +91,10 @@ const rateLimited = (operation: string) =>
     HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] }),
   );
 
+/** An answered fault on the errors array — INTERNAL, or a BAD_INPUT (which names no field on that tier). */
+const answeredFault = (operation: string, code: "INTERNAL" | "BAD_INPUT") =>
+  gqlLink.mutation(operation, () => HttpResponse.json({ errors: [{ message: "fault", extensions: { code } }] }));
+
 const SIGN_IN_ONLY =
   "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, with your recovery code.";
 
@@ -183,6 +187,19 @@ describe("the reset request (Reset)", () => {
     expect(screen.getByTestId("reset.email.input")).toHaveValue("a@b.c");
     expect(screen.queryByTestId("reset_requested")).not.toBeInTheDocument();
   });
+
+  // Reset.md:21 — an answered INTERNAL or fieldless BAD_INPUT is not "no answer".
+  it.each(["INTERNAL", "BAD_INPUT"] as const)(
+    "an_answered_%s_keeps_the_field_and_says_the_not_through_line",
+    async (code) => {
+      server.use(answeredFault("RequestPasswordReset", code));
+      renderWithProviders(<ResetForm />);
+      requestFor();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+      expect(screen.getByTestId("reset.email.input")).toHaveValue("a@b.c");
+      expect(screen.queryByTestId("reset_requested")).not.toBeInTheDocument();
+    },
+  );
 
   it("renders a rate-limited request as a backoff — no sent-email claim, no connectivity copy", async () => {
     server.use(rateLimited("RequestPasswordReset"));
@@ -355,6 +372,20 @@ describe("the new password (ResetNew)", () => {
     expect(newInput("password")).toHaveValue("long enough password");
     expect(newInput("confirm")).toHaveValue("long enough password");
   });
+
+  // ResetNew.md:45 — an answered INTERNAL or fieldless BAD_INPUT is not "no answer".
+  it.each(["INTERNAL", "BAD_INPUT"] as const)(
+    "an_answered_%s_keeps_the_fields_and_says_the_not_through_line",
+    async (code) => {
+      server.use(answeredFault("ConfirmPasswordReset", code));
+      await renderNew();
+      fillConfirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+      expect(newInput("password")).toHaveValue("long enough password");
+      expect(newInput("confirm")).toHaveValue("long enough password");
+      expect(nav.replace).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // ResetExpired.jsx / ResetExpired.md

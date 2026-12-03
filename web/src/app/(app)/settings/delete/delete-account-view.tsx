@@ -29,6 +29,7 @@ import { NO_ANSWER, SWEEP_HINT, SWEEP_LABEL } from "@/lib/deletion/deletion-copy
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -53,7 +54,8 @@ export function mailRoute(includeContent: boolean): string {
  * drawn line, the commit staying and nothing mailed (DeleteAccount.md:23).
  */
 function faultOf(outcome: Outcome<unknown>): string {
-  if (outcome.kind === "failed") return NO_ANSWER;
+  // DeleteAccount.md:21-23, :37-39 — an INTERNAL on the errors array was answered.
+  if (outcome.kind === "failed") return answeredFaultLine(outcome.cause) ?? NO_ANSWER;
   return hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : NOT_THROUGH;
 }
 
