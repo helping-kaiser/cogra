@@ -2595,11 +2595,13 @@ Object.assign(FLOW_MARKERS, {
   ],
   SignIn: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
-    { n: 2, find: 'data-field="Email"', tag: "div" },
-    { n: 3, find: 'data-field="Password"', tag: "div" },
-    { n: 4, find: 'aria-label="Show password"', tag: "button" },
-    { n: 5, find: "Don&#x27;t remember this account on this device", tag: "label" },
-    { n: 6, find: ">Sign in</button>", tag: "button" },
+    { n: 2, find: 'data-field="Email"', tag: "div", all: true },
+    { n: 3, find: 'data-field="Password"', tag: "div", all: true },
+    { n: 4, find: 'aria-label="Show password"', tag: "button", all: true },
+    { n: 5, find: "Don&#x27;t remember this account on this device", tag: "label", all: true },
+    // Round 82: the `lock` chip's refused form is the same form drawn again,
+    // so its controls take the same numbers.
+    { n: 6, find: ">Sign in</button>", tag: "button", all: true },
     { n: 7, find: ">Forgot password?</button>", tag: "button" },
     { n: 8, find: ">New here? Enter your invite</button>", tag: "button" },
     { n: 9, find: ">Just looking? Browse the feed", tag: "button" },
@@ -2620,10 +2622,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 10, find: ">On Android? Download the app (APK)</button>", tag: "button" },
   ],
   Restore: [
-    { n: 1, find: 'aria-label="Back"', tag: "a" },
-    { n: 2, find: 'data-field="Recovery code"', tag: "div" },
-    { n: 3, find: "Don&#x27;t remember this account on this device", tag: "label" },
-    { n: 4, find: ">Restore the key</button>", tag: "button" },
+    { n: 1, find: 'aria-label="Back"', tag: "a", all: true },
+    { n: 2, find: 'data-field="Recovery code"', tag: "div", all: true },
+    { n: 3, find: "Don&#x27;t remember this account on this device", tag: "label", all: true },
+    { n: 4, find: ">Restore the key</button>", tag: "button", all: true },
   ],
   RecoveryCode: [
     { n: 1, find: ">Copy</button>", tag: "button" },
@@ -2755,9 +2757,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Go back</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
-  Verified: [{ n: 1, find: ">Back to CoGra</button>", tag: "button" }],
+  // Round 82: the link check's Retry (the `link` chip), `ResetNew`'s.
+  Verified: [{ n: 1, find: ">Back to CoGra</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
   // Neither draws a back arrow: a mail link has no previous screen of ours.
-  VerifiedApp: [{ n: 1, find: ">Go to the feed</button>", tag: "button" }],
+  VerifiedApp: [{ n: 1, find: ">Go to the feed</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
   AppCrash: [{ n: 1, find: ">Reload</button>", tag: "button" }],
   VerifyExpired: [
     { n: 1, find: ">Resend the link</button>", tag: "button" },
@@ -3229,10 +3232,12 @@ Object.assign(FLOW_MARKERS, {
     // door, its sentence opening `A deleted account`.
     { n: 5, find: "> mentioned you</span>", tag: "button" },
     { n: 5, find: ">A deleted account mentioned you</span>", tag: "button" },
-    { n: 6, find: "> cited your post</span>", tag: "button" },
-    { n: 6, find: ">A deleted account cited your post</span>", tag: "button" },
-    { n: 7, find: "> landed through your invite</span>", tag: "button" },
-    { n: 7, find: ">A deleted account landed through your invite</span>", tag: "button" },
+    // Round 82: the citation's verb is the `piece` chip's (`cited your
+    // comment`), so the row is found by its hole.
+    { n: 6, find: "> {{citeAct}}</span>", tag: "button" },
+    { n: 6, find: ">A deleted account {{citeAct}}</span>", tag: "button" },
+    { n: 7, find: "> landed through your vouch</span>", tag: "button" },
+    { n: 7, find: ">A deleted account landed through your vouch</span>", tag: "button" },
     { n: 8, find: "> approved your application</span>", tag: "button" },
     { n: 8, find: ">A deleted account approved your application</span>", tag: "button" },
     ...nav(9),
