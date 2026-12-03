@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 
 /** The interim backup's code screen against RecoveryCode.md and SettingsBackup.md. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -30,6 +31,7 @@ class BackupViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val identity = FakeIdentityStore().apply { seed = ActorKey.generate().seed() }
     private val tokens = FakeTokenStore()
+    private val settings = ScriptedSettings()
 
     @Before
     fun setUp() {
@@ -75,7 +77,7 @@ class BackupViewModelTest {
     fun aNewCodeOnScreenSendsNothing() = runTest(dispatcher) {
         signedIn()
         val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         assertThat(vm.state.value.actorPresent).isTrue()
         vm.onCreateBackup()
@@ -84,7 +86,7 @@ class BackupViewModelTest {
         assertThat(account.uploads).isEqualTo(0)
         assertThat(identity.keyBacked).isFalse()
 
-        val reopened = BackupViewModel(BackupManager(identity, account), identity)
+        val reopened = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         assertThat(reopened.state.value.newBackupCode).isNull()
         assertThat(account.uploads).isEqualTo(0)
@@ -95,7 +97,7 @@ class BackupViewModelTest {
     fun theTypedBackPressUploadsTheNewCode() = runTest(dispatcher) {
         signedIn()
         val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         vm.onCreateBackup()
         idle()
@@ -115,7 +117,7 @@ class BackupViewModelTest {
     fun aPressWithoutAnswerKeepsTheCodeAndRetries() = runTest(dispatcher) {
         signedIn()
         val account = BackupAccount().apply { failUpload = true }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         vm.onCreateBackup()
         idle()
@@ -139,7 +141,7 @@ class BackupViewModelTest {
     fun aRefusedPressIsNotThroughAndRetries() = runTest(dispatcher) {
         signedIn()
         val account = BackupAccount().apply { refuseUpload = true }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         vm.onCreateBackup()
         idle()
@@ -162,7 +164,7 @@ class BackupViewModelTest {
     fun aSecondPressWhileTheFirstRunsIsRefused() = runTest(dispatcher) {
         signedIn()
         val account = BackupAccount()
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
+        val vm = BackupViewModel(BackupManager(identity, account), identity, settings)
         idle()
         vm.onCreateBackup()
         idle()
@@ -170,5 +172,43 @@ class BackupViewModelTest {
         vm.onBackupCodeSaved()
         idle()
         assertThat(account.uploads).isEqualTo(1)
+    }
+
+    /** SettingsBackup's body names the current code's day: the account read carries it. */
+    @Test
+    fun theReplaceScreenReadsWhenTheCurrentCodeWasMade() = runTest(dispatcher) {
+        signedIn()
+        val vm = BackupViewModel(BackupManager(identity, BackupAccount()), identity, settings)
+        assertThat(vm.state.value.loaded).isFalse()
+        idle()
+        assertThat(vm.state.value.loaded).isTrue()
+        assertThat(vm.state.value.backupMadeAt).isEqualTo(Instant.parse("2026-08-12T09:00:00Z"))
+        assertThat(vm.state.value.replacing).isTrue()
+    }
+
+    /** No code made, or an account read that failed: the interim offer, which claims no code. */
+    @Test
+    fun noKnownCodeIsNoReplaceScreen() = runTest(dispatcher) {
+        signedIn()
+        settings.read = Outcome.Success(account(keyBackupCreatedAt = null))
+        val none = BackupViewModel(BackupManager(identity, BackupAccount()), identity, settings)
+        idle()
+        assertThat(none.state.value.replacing).isFalse()
+
+        settings.read = Outcome.Failed(IOException("offline"))
+        val unread = BackupViewModel(BackupManager(identity, BackupAccount()), identity, settings)
+        idle()
+        assertThat(unread.state.value.loaded).isTrue()
+        assertThat(unread.state.value.replacing).isFalse()
+    }
+
+    /** No key on this device: never the replace screen, whatever the account holds. */
+    @Test
+    fun noKeyHereIsNoReplaceScreen() = runTest(dispatcher) {
+        signedIn()
+        identity.seed = null
+        val vm = BackupViewModel(BackupManager(identity, BackupAccount()), identity, settings)
+        idle()
+        assertThat(vm.state.value.replacing).isFalse()
     }
 }

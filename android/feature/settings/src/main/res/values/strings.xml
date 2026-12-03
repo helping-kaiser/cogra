@@ -315,6 +315,12 @@
     <string name="settings_backup_body">Create or replace your recovery code. A new code re-encrypts your key and replaces the old backup — recovery always uses the newest one.</string>
     <string name="settings_backup_no_actor">Your actor key isn\'t on this phone, so there\'s nothing to back up. Restore it first from the home screen.</string>
     <string name="settings_backup_create">Create a new recovery code</string>
+    <!-- The replace screen (SettingsBackup.jsx, `SettingsBackupBody` with
+         `app`; SettingsBackup.md:3, :27): the board's words byte-exact. -->
+    <string name="settings_backup_replace_title">A new recovery code</string>
+    <string name="settings_backup_replace_body">A new code replaces the old backup. Your current code was made on %1$s.</string>
+    <string name="settings_backup_replace_note">The new code is shown once and never stored. Have somewhere to write it down before you go on — the old code keeps working until the new one is confirmed.</string>
+    <string name="settings_backup_replace_creating">Creating a new recovery code…</string>
     <!-- RecoveryCode.md:35: Settings opens with this once the new backup landed. -->
     <string name="settings_backup_backed_up">Your key is backed up with the new code.</string>
     <string name="settings_backup_code_explainer">Write this code down somewhere safe. It is shown only this once; any older code stops working.</string>
