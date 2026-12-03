@@ -12,7 +12,7 @@ ALWAYS the rows read @ada commented on your post, @tobias replied to your commen
 
 ALWAYS a row's sentence opens A deleted account in the actor's place, the rest of the sentence as it stands, as A deleted account cited your post, and the empty disc stands in the picture's place, a face staying as it is, GIVEN the actor's account was since deleted
 
-ALWAYS a mention's and a citation's second line reads in a deleted account's removed post GIVEN the piece was a deleted account's and its content went with the account
+ALWAYS a mention's and a citation's second line reads in a deleted account's removed post, whoever removed it, its content going with the account or removed before GIVEN the piece was removed and its author's account is gone today
 
 ALWAYS an opinion on the reader's profile walked back to nothing notifies as its own row, @sol walked back their opinion on you, and the row the opinion left stands as it was
 
@@ -20,7 +20,7 @@ ALWAYS a comment's and a reply's row carries the words that arrived as its secon
 
 ALWAYS a mention's and a citation's row reads in with the title of the piece that carries it as its second line
 
-ALWAYS a mention's and a citation's second line reads in, then the piece's author's handle, then 's removed post, as in @mira's removed post, and never the title GIVEN the piece was removed
+ALWAYS a mention's and a citation's second line reads in, then the piece's author's handle, then 's removed post, as in @mira's removed post, and never the title, whoever removed it GIVEN the piece was removed and its author's account still stands
 
 ALWAYS the opinion row wears the opinion's face where a picture would go, with no digits in either reading mode, and carries no second line
 

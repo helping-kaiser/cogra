@@ -3576,8 +3576,10 @@ B4 (a); *new 2026-11-23*): the fragment capitalised at the sentence's head
 in the actor's place, the rest of each sentence as it stands, the empty
 disc in the picture's place and a face kept — `A deleted account cited
 your post`, and the same for every kind (`Notifications`' `actor` chip). A
-mention's piece that went with the account reads `in a deleted account's
-removed post` (*Naming a removed or deleted thing*).
+mention's or citation's removed piece whose author's account is gone today
+reads `in a deleted account's removed post`, whoever removed it (*Naming a
+removed or deleted thing*: the author's part follows the author's state
+today, not the remover).
 
 **The second line is what arrived, or where it is.** The comment's and
 the reply's own words for the two that carry words; `in <title>` for the
