@@ -48,7 +48,7 @@ import { forgetSeen } from "@/lib/history/seen-sync";
 import { forgetRecents } from "@/lib/search/recents";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
-import { useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
@@ -481,7 +481,18 @@ export function SettingsView({
 
   const onSignOut = async () => {
     if (signingOut) return;
-    const keyHere = keyOnDevice === "present";
+    // A tap before the key check answered waits for the answer, the row busy
+    // as any slow sign-out (Settings.md:187): "not known yet" must never read
+    // as "no key here", or an unbacked key goes without the dialog.
+    let key = keyOnDevice;
+    if (forget && key === "resolving") {
+      setSigningOut(true);
+      key = await store.actorKey().then(
+        (found): KeyOnDevice => (found === null ? "absent" : "present"),
+        (): KeyOnDevice => "unavailable",
+      );
+    }
+    const keyHere = key === "present";
     // A backup is positively known from the account's own read; without the
     // read, an absent retained seed still proves the upload happened
     // (`store.ts`), and anything else is unknown — which asks.
@@ -489,8 +500,9 @@ export function SettingsView({
     if (account === null && keyHere) {
       backed = await store.actorSeed().then((seed) => seed === null, () => false);
     }
-    const path = signOutPath({ forget, keyHere, backed });
+    const path = signOutPath({ forget, key, backed });
     if (path === "ask") {
+      setSigningOut(false);
       setConfirmOpen(true);
       return;
     }
