@@ -4224,8 +4224,13 @@ master itself recorded as unruled:
   the bug notice (`ProfileEdit`'s `settling`; *blessed (jakob 2026-11-30,
   21)*). The same line, in the footer's place over `Sign the edit` inert,
   on the edit of a post or a comment whose last edit has not landed
-  (`EditCompose`'s and `CommentEdit`'s `last` chip, round 77); on one whose
-  post or comment has itself never landed it is a proposal.
+  (`EditCompose`'s and `CommentEdit`'s `last` chip, round 77), and on one
+  whose post or comment has itself never landed (*blessed (jakob
+  2026-12-03, question 48)*). The crop's `Next` carries it too while a
+  profile or picture change settles, inert (jakob 2026-12-03, question
+  14; `AvatarCrop`, drawn in round 82). The hold lifts when the last change
+  lands or when its did-not-land card arrives, and a change staged during
+  it is kept (questions 52 and 53).
 
 ## Invites
 
