@@ -1111,8 +1111,8 @@ describe("signing out", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(tokens.accessToken()).toBe("access-1");
     expect(await keyKept()).toBe(true);
+    expect(tokens.accessToken()).toBe("access-1");
     expect(drafts.clear).not.toHaveBeenCalled();
     expect(seals.forget).not.toHaveBeenCalled();
     expect(forgetSeenRecord).not.toHaveBeenCalled();
@@ -1124,52 +1124,71 @@ describe("signing out", () => {
     expect(await keyKept()).toBe(true);
   });
 
-  type KeyState = "resolving" | "unavailable" | "backed" | "unbacked" | "no key";
+  /** Each key-check state as the fakes script it: the check, the key in custody, the account's backup. */
+  const KEY_STATES = {
+    resolving: { keyCheck: "held", keyHere: true, backed: false },
+    "resolving, then backed": { keyCheck: "held", keyHere: true, backed: true },
+    "resolving, then no key": { keyCheck: "held", keyHere: false, backed: false },
+    unavailable: { keyCheck: "unavailable", keyHere: true, backed: false },
+    "unavailable, backup known": { keyCheck: "unavailable", keyHere: true, backed: true },
+    backed: { keyCheck: "settled", keyHere: true, backed: true },
+    unbacked: { keyCheck: "settled", keyHere: true, backed: false },
+    "no key": { keyCheck: "settled", keyHere: false, backed: false },
+  } as const satisfies Record<string, { keyCheck: KeyCheck; keyHere: boolean; backed: boolean }>;
+  type KeyState = keyof typeof KEY_STATES;
   type Path = "plain" | "purge" | "ask";
 
   /** The state table: {remember on/off} × {the key check's answer} → the path that runs. */
   const TABLE: ReadonlyArray<[remember: boolean, key: KeyState, path: Path]> = [
     [true, "resolving", "plain"],
     [true, "unavailable", "plain"],
+    [true, "unavailable, backup known", "plain"],
     [true, "backed", "plain"],
     [true, "unbacked", "plain"],
     [true, "no key", "plain"],
-    // `resolving` settles on an unbacked key: the tap waits, then asks.
+    // A resolving check makes the tap wait; the answer then decides as always.
     [false, "resolving", "ask"],
+    [false, "resolving, then backed", "purge"],
+    [false, "resolving, then no key", "purge"],
     [false, "unavailable", "ask"],
+    // Custody that cannot answer is treated as an unbacked key: the dialog asks.
+    [false, "unavailable, backup known", "ask"],
     [false, "backed", "purge"],
     [false, "unbacked", "ask"],
     [false, "no key", "purge"],
   ];
 
-  it.each(TABLE)("remember %s, key check %s → %s", async (remember, key, path) => {
+  it.each(TABLE)("remembered: %s, key check %s → %s", async (remember, key, path) => {
+    const state = KEY_STATES[key];
     server.use(
-      accountHandler({ keyBackupCreatedAt: key === "backed" ? "2026-08-12T10:00:00Z" : null }),
+      accountHandler({ keyBackupCreatedAt: state.backed ? "2026-08-12T10:00:00Z" : null }),
       okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
     );
-    const keyHere = key !== "no key";
+    const keyHere = state.keyHere;
     const { tokens, keyKept, releaseKeyCheck } = renderSettings({
       ephemeral: !remember,
       keyOnDevice: keyHere,
-      keyCheck: key === "resolving" ? "held" : key === "unavailable" ? "unavailable" : "settled",
+      keyCheck: state.keyCheck,
     });
     await screen.findByTestId("settings.backup.recovery.status");
     await waitFor(() =>
       expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", String(!remember)),
     );
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
-    if (key === "resolving" && !remember) {
+    if (state.keyCheck === "held" && !remember) {
+      // While the check is out, nothing ends and nothing is cleared.
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
+      expect(await keyKept()).toBe(keyHere);
       expect(tokens.accessToken()).toBe("access-1");
-      expect(await keyKept()).toBe(true);
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
       await releaseKeyCheck();
     }
     if (path === "ask") {
       expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
-      expect(tokens.accessToken()).toBe("access-1");
       expect(await keyKept()).toBe(true);
+      expect(tokens.accessToken()).toBe("access-1");
     } else {
       await waitFor(() => expect(tokens.accessToken()).toBeNull());
       expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
