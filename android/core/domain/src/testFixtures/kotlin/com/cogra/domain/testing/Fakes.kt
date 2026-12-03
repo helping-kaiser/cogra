@@ -118,7 +118,9 @@ import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
 import com.cogra.domain.store.LockHold
+import com.cogra.domain.store.LockOpening
 import com.cogra.domain.store.StorageHealth
+import com.cogra.domain.store.StoredLockId
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -279,7 +281,6 @@ class FakeIdentityStore : IdentityStore {
  */
 class FakeLockCustodyStore : LockCustodyStore {
     val forget = mutableSetOf<String>()
-    val backed = mutableSetOf<String>()
     val custody = mutableMapOf<String, MutableMap<String, ByteArray>>()
     val held = mutableMapOf<String, HeldLock>()
     val lockIds = mutableMapOf<String, String>()
@@ -326,7 +327,6 @@ class FakeLockCustodyStore : LockCustodyStore {
         val secret = held[account]?.secret ?: return false
         if (account in locked) return false
         val slot = custodyOf(account)
-        if (account in backed) slot.keys.removeAll { it.startsWith(KEY_MATERIAL) }
         locked[account] = Pair(secret, slot.toMap())
         slot.clear()
         held.remove(account)
@@ -335,22 +335,27 @@ class FakeLockCustodyStore : LockCustodyStore {
 
     override suspend fun isLocked(account: String): Boolean = account in locked
 
-    override suspend fun unlock(account: String, secret: ByteArray): Boolean {
-        val (lockedWith, slot) = locked[account] ?: return false
-        if (!lockedWith.contentEquals(secret)) return false
+    /** While true, the store cannot read its own values (a Keystore or disk fault). */
+    var unreadable = false
+
+    override suspend fun readLockId(account: String): StoredLockId = when {
+        unreadable && account in lockIds -> StoredLockId.Unreadable
+        else -> lockIds[account]?.let { StoredLockId.Present(it) } ?: StoredLockId.Absent
+    }
+
+    override suspend fun unlock(account: String, secret: ByteArray): LockOpening {
+        val (lockedWith, slot) = locked[account] ?: return LockOpening.OPENED
+        if (unreadable) return LockOpening.UNREADABLE
+        if (!lockedWith.contentEquals(secret)) return LockOpening.WILL_NOT_OPEN
         custodyOf(account).putAll(slot)
         locked.remove(account)
-        return true
+        return LockOpening.OPENED
     }
 
     override suspend fun deleteDeadLockedSet(account: String) {
         locked.remove(account)
         lockIds.remove(account)
         pending.remove(account)
-    }
-
-    override suspend fun purgeBackedKeyMaterial(account: String) {
-        if (account in backed) custodyOf(account).keys.removeAll { it.startsWith(KEY_MATERIAL) }
     }
 
     override suspend fun removeLeftoverDraft(account: String) {
@@ -365,11 +370,6 @@ class FakeLockCustodyStore : LockCustodyStore {
     }
 
     override suspend fun lockSlots(): Set<String> = locked.keys + pending
-
-    companion object {
-        /** The key material's names in a fake set start with this. */
-        const val KEY_MATERIAL = "key"
-    }
 }
 
 /**

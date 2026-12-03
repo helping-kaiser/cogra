@@ -82,8 +82,10 @@ import {
   coverChosen,
   describedCount,
   editUploads,
+  failedClipRowLineOf,
   failedLineOf,
   failedUploadLine,
+  failureRefused,
   failureRetryable,
   pictureAltText,
   pictureId,
@@ -548,11 +550,11 @@ export function CommentEditView({
                       />
                     </div>
                     {clipUpload?.kind === "failed" && (
-                      // The family's clip line with its two ways out; a refusal
-                      // of the bytes offers Remove it alone — a retry cannot
-                      // make a clip smaller (UploadErrorLine).
+                      // That video didn't upload. with its two ways out; a
+                      // refusal of the bytes — a failed re-encode among them —
+                      // offers Remove it alone (CommentEditVideo.md:19, :71, :103).
                       <UploadErrorLine
-                        message={failedLineOf(gallery)}
+                        message={failedClipRowLineOf(gallery) ?? failedLineOf(gallery)}
                         onRetry={clipUpload.retryable ? onRetryUploads : undefined}
                         onRemove={() => onRemovePicture(pictureId(clip))}
                         testId="comment-edit-clip-error"
@@ -847,6 +849,8 @@ export function CommentEditView({
                 done={0}
                 total={0}
                 failed
+                // Nothing retryable: the fact alone, no wait, no Retry (CommentEditVideo.md:101).
+                refused={failureRefused(gallery)}
                 failedCount={faulted}
                 message={failedLineOf(gallery)}
                 onRetry={retryable ? onRetryUploads : undefined}

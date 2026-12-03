@@ -693,6 +693,26 @@ class KeyCeremonyTest {
         assertThat(identity.custodyPurges).isEqualTo(1)
     }
 
+    /**
+     * The person's own sign-out on this phone is unchanged by the remote rule
+     * (jakob 2026-12-03): a ticked box erases a backed key, and nothing locks.
+     */
+    @Test
+    fun theOwnSignOutStillErasesABackedKeyAndLocksNothing() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        locks.sessionAccount = "u1"
+        identity.seed = ActorKey.generate().seed()
+        identity.keyBacked = true
+        identity.forgetOnSignOut = true
+        custody.forget += "u1"
+        custody.holdLock("u1", com.cogra.domain.store.HeldLock("lock-1", ByteArray(32)))
+        signOutOf(offlineSessions(), tokens, FakeDeviceData()).signOut()
+        assertThat(identity.seed).isNull()
+        assertThat(identity.custodyPurges).isEqualTo(1)
+        assertThat(custody.isLocked("u1")).isFalse()
+        assertThat(custody.lockId("u1")).isNull()
+    }
+
     @Test
     fun aForgottenSignOutDiscardsTheLockBeforeItPurges() = runTest {
         val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }

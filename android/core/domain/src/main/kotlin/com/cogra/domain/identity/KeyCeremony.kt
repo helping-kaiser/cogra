@@ -120,8 +120,7 @@ class KeyCeremony @Inject constructor(
     suspend fun createActorKey(): ActorPublicIdentity {
         val key = ActorKey.generate()
         identity.saveActorSeed(key.seed())
-        // A fresh key has no backup until one uploads (the device lock reads
-        // this flag as "backup positively known", sign-out-custody §3.2).
+        // A fresh key has no backup until one uploads.
         identity.setKeyBacked(false)
         // A blob parked under the superseded key would never upload:
         // its proof verifies against the key the account now has.
@@ -356,17 +355,18 @@ class ActorRestorer @Inject constructor(
 /**
  * The local half of a session ended from ELSEWHERE — the refresh
  * machinery's token clear (`REFRESH_TOKEN_INVALID`: sign out everywhere
- * else, a password changed or reset, a reused token caught). It never
- * asks, and it never purges an only copy (sign-out-custody §3.2, §3.6;
- * SignOutConfirm.md:23):
+ * else, a password changed or reset, a reused token caught, a session
+ * revoked or expired). It never asks, and it never erases a key, backed or
+ * not (jakob 2026-12-03; sign-out-custody §3.2, §3.6; SignOutConfirm.md:23).
+ * Whether a backup exists decides nothing here — the device's `backed` flag
+ * can be stale, and a person may no longer hold the code:
  * - a remembered account: the tokens go, nothing else;
  * - a "don't remember" account holding its device lock: the custody set
  *   is LOCKED — the key, the draft and its sealed copies, unusable until
- *   this account signs in here again, online, with its current password
- *   (a backed key is purged instead, as it survives in its backup);
+ *   this account signs in here again, online, with its current password;
  * - a "don't remember" account that never obtained its lock (PR-61's
  *   residual): the material is KEPT, refused by the app until the next
- *   sign-in — NEVER destroyed. A backed key is still purged.
+ *   sign-in — NEVER destroyed.
  * Either "don't remember" branch also drops the account's seen record: a
  * cache of the server's view log, never part of the lock set (PR-69).
  *
@@ -387,7 +387,6 @@ class EndLocalSession @Inject constructor(
             LocalSessionEnd.LOCKED
         } else {
             tokens.clear()
-            custody.purgeBackedKeyMaterial(account)
             LocalSessionEnd.REFUSED
         }
         // The seen record is never locked: a forget-on end drops it either

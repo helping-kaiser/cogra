@@ -93,6 +93,39 @@ describe("CollapsingTop", () => {
     expectShown(false);
   });
 
+  // `still` (Explore at rest): the region stands in the flow, unpinned, and no
+  // scroll hides it; switched live, it collapses as any other — and going
+  // still again shows it whole, with its children never remounted.
+  it("a still region neither pins nor hides, and collapses once it is live", async () => {
+    const { rerender } = render(
+      <CollapsingTop still>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    stubLayout(0);
+    const field = screen.getByLabelText("field");
+    expect(screen.getByTestId("collapsing-top").className).not.toContain("sticky");
+    await scrollTo(600);
+    expectShown(true);
+
+    rerender(
+      <CollapsingTop still={false}>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    expect(screen.getByTestId("collapsing-top").className).toContain("sticky");
+    await scrollTo(1200);
+    expectShown(false);
+
+    rerender(
+      <CollapsingTop still>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    expectShown(true);
+    expect(screen.getByLabelText("field")).toBe(field);
+  });
+
   it("starts shown by default, and when the caller says the landing is the top", () => {
     render(
       <CollapsingTop initiallyHidden={false}>
