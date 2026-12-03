@@ -13823,6 +13823,30 @@ line wraps under the face, on the rail its one-line plate runs past the
 screen's edge. The placeholder text is a drawing aid, replaced before
 release. Copy-voice's `TagPage` chip is named `leftOut`.
 
+**Part c**, what the implementation loop found undrawn or unregistered
+(seam 564, 566), no new words. *Registered:* `ComposeExpired` under the
+feed's names (`feed.didntLand`, its `dismiss` and `openDraft`),
+`KeyConfirm`'s dialog (`keyCeremony.dialog`, `cancel`, `show`), and
+`CommentEdit`'s held `Sign the edit` (`commentEdit.sign` under `last` =
+`settling`); each render pixel-identical. *Drawn* from words the law had:
+`ReportProblem`'s `Copied` (`copy` = `copied`); `SignOutConfirm`'s three
+failure lines (`answer` = `failed`, `refused`, `limited`); the recovery
+code's answers (`RecoveryCode`'s `state`: `Code copied`, the refused copy's
+line, the press's two faults, the back snackbar; the master's `copied` and
+`fault`); `FeedRemoveConfirm`'s `Removing…` under the card (`answer` =
+`closedRemoving`, in the round-74 proposal's place). *Answered from the
+law:* `NetworkError.md:5` and `:35` cover the forms silent on `INTERNAL`,
+and five sidecars now say so (`ChangeEmailConfirm`, `DeleteAccountMail`,
+`DeleteAccountConfirmed`, `VerifyExpired`, `YourKeyGate`; `YourKey` asks no
+server); an answered first read is question 64 (a)'s; the trace's step rows
+were already drawn. *Listed* for jakob: the reads with content on screen,
+the trace's notes, the sign-out dialog's wait, the did-not-land order and
+batch, the edit hold, the removal closed on beyond the feed, the deletion
+link's `INTERNAL` (backlog 368-374), with one contradiction quoted, the
+withdrawn lines while an edit is held. `EditCompose`'s held `Sign the edit`
+stays unnamed: naming it changes a registered key rule, round 84's to do.
+*Registry:* 17 paths added, none gone.
+
 
 ## 14. The canvases
 
