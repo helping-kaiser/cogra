@@ -81,6 +81,7 @@ export function fakeIdentityStore(initial: {
     dropLock: () => Promise.resolve(),
     setLockPending: () => Promise.resolve(),
     isLockPending: () => Promise.resolve(false),
+    pendingLockPurgesKey: () => Promise.resolve(false),
     custodyOf: () =>
       Promise.resolve({
         seed,
@@ -89,7 +90,6 @@ export function fakeIdentityStore(initial: {
         handshakes: [],
       }),
     commitLock: () => Promise.resolve(false),
-    purgeBackedKeyMaterial: () => Promise.resolve(),
     lockedSet: () => Promise.resolve(null),
     commitUnlock: () => Promise.resolve(),
     deleteDeadLockedSet: () => Promise.resolve(),
