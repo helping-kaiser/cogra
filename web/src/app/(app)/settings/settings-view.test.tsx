@@ -12,6 +12,7 @@ import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import type { IdentityStore } from "@/lib/identity/store";
+import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -139,8 +140,14 @@ function renderSettings({
   // The device lock's two settings-side calls (sign-out-custody §3.4-§3.5);
   // the engine itself is covered by `device-lock.test.ts`.
   const deviceLock = {
-    ensureHeld: vi.fn(async () => "held" as const),
+    ensureHeld: vi.fn<(account: string) => Promise<"held" | "failed">>(async () => "held"),
     discard: vi.fn(async () => {}),
+    // LOCK as the engine runs it: the tokens go first (its step 2), then the
+    // set is sealed — the sealing itself is `device-lock.test.ts`'s.
+    lock: vi.fn<(account: string, clearTokens: () => void) => Promise<boolean>>(async (_account, clear) => {
+      clear();
+      return true;
+    }),
   };
   const rendered = renderWithProviders(
     <AccountDeletionProvider>
@@ -975,8 +982,20 @@ describe("signing out", () => {
     );
     expect(within(dialog).getByTestId("settings.dialog.recovery")).toHaveTextContent("Make a recovery code");
     expect(within(dialog).getByTestId("settings.dialog.erase")).toHaveTextContent("Erase them and sign out");
-    // The lock answer waits for the device lock (sign-out custody packet).
-    expect(within(dialog).queryByTestId("settings.dialog.lock")).not.toBeInTheDocument();
+    // SignOutConfirm.md:11 and the board's order: the filled answer leads,
+    // `Sign out, keep them locked` and `Erase them and sign out` are quiet.
+    expect(within(dialog).getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(within(dialog).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual([
+      "settings.dialog.recovery",
+      "settings.dialog.lock",
+      "settings.dialog.erase",
+    ]);
+    expect(within(dialog).getByTestId("settings.dialog.recovery").className).toBe(
+      buttonClassName({ variant: "primary" }),
+    );
+    for (const quiet of ["settings.dialog.lock", "settings.dialog.erase"]) {
+      expect(within(dialog).getByTestId(quiet).className).toBe(buttonClassName({ variant: "text" }));
+    }
     expect(document.activeElement).toBe(within(dialog).getByTestId("settings.dialog.title"));
   });
 
@@ -1217,6 +1236,170 @@ describe("signing out", () => {
     // The dialog's answer is the row's again: not busy, reading Sign out.
     await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
     expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Sign out");
+  });
+});
+
+describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
+  /** The dialog open for the only copy of an unbacked key; `steps` records the calls in order. */
+  async function openDialog(revoke: "ok" | "offline" = "ok") {
+    const steps: string[] = [];
+    server.use(
+      accountHandler({ keyBackupCreatedAt: null }),
+      gqlLink.mutation("RevokeSession", () => {
+        steps.push("revoke");
+        return revoke === "offline"
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              data: {
+                revokeSession: {
+                  __typename: "RevokeSessionPayload",
+                  session: { __typename: "Session", id: "s1" },
+                  userErrors: [],
+                },
+              },
+            });
+      }),
+    );
+    const rendered = renderSettings({ ephemeral: true });
+    const { deviceLock } = rendered;
+    const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
+    deviceLock.ensureHeld.mockImplementation(async (account) => {
+      steps.push("ensureHeld");
+      return ensureHeld(account);
+    });
+    const lock = deviceLock.lock.getMockImplementation()!;
+    deviceLock.lock.mockImplementation(async (account, clear) => {
+      steps.push("lock");
+      return lock(account, clear);
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    await screen.findByTestId("settings.dialog");
+    return { ...rendered, steps };
+  }
+
+  /** Nothing of the custody set was cleared by the page: no purge, no draft or seal cleared, no lock discarded. */
+  async function nothingErased(r: Awaited<ReturnType<typeof openDialog>>) {
+    expect(await r.keyKept()).toBe(true);
+    expect(r.drafts.clear).not.toHaveBeenCalled();
+    expect(r.seals.forget).not.toHaveBeenCalled();
+    expect(r.deviceLock.discard).not.toHaveBeenCalled();
+    expect(r.erase).not.toHaveBeenCalled();
+  }
+
+  it("ends the session and seals the set: the lock held, the session revoked, then LOCK", async () => {
+    const r = await openDialog();
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    // Revoked while a token still names the session; the engine's LOCK clears it.
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.deviceLock.lock).toHaveBeenCalledWith("acct-1", expect.any(Function));
+    // NEVER erased: the page clears nothing of the set — the engine seals it.
+    await nothingErased(r);
+    // The seen record is never locked; it goes, as on the remote path (PR-69).
+    await waitFor(() => expect(r.forgetSeenRecord).toHaveBeenCalledWith("acct-1"));
+  });
+
+  it("an unreachable server never stops it: the lock still seals and the session ends here", async () => {
+    const r = await openDialog("offline");
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    await nothingErased(r);
+  });
+
+  it("reads Signing out… on its row while it runs (Settings.md:187)", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.lock.mockImplementation(
+      (_account, clear) =>
+        new Promise<boolean>((resolve) => {
+          finish = () => {
+            clear();
+            resolve(true);
+          };
+        }),
+    );
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Signing out…"),
+    );
+    expect(screen.getByTestId("settings.leaving.leave")).toHaveAttribute("aria-busy", "true");
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  // EVERY WAY THE LOCK CAN FAIL. With no lock to seal under — offline, the
+  // server refusing a row (the cap of 32), no answer, a slot already locked —
+  // the engine answers `failed` and nothing can be sealed: the reader stays
+  // signed in, nothing is touched, and the network error says it didn't send.
+  it.each([
+    ["answers failed (offline, refused, no answer)", async () => "failed" as const],
+    [
+      "throws",
+      async (): Promise<"held" | "failed"> => {
+        throw new Error("storage blocked");
+      },
+    ],
+  ])("with no lock held, when obtaining one %s, the reader stays and nothing is touched", async (_name, held) => {
+    const r = await openDialog();
+    r.deviceLock.ensureHeld.mockImplementation(held);
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.steps).not.toContain("revoke");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+    const row = screen.getByTestId("settings.leaving.leave");
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row).not.toHaveAttribute("aria-busy");
+  });
+
+  it("a LOCK that fails before the tokens go leaves the reader here, told, with nothing touched", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementation(async () => {
+      throw new Error("storage blocked");
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
+    expect(r.tokens.accessToken()).toBe("access-1");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+  });
+
+  it("a LOCK that fails past the tokens has signed out; the page erases nothing (the next start finishes the lock)", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementation(async (_account, clear) => {
+      clear();
+      throw new Error("storage blocked");
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    await nothingErased(r);
+  });
+
+  it("a LOCK that finds no lock any more (another tab turned the switch off) signs out and erases nothing", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementation(async (_account, clear) => {
+      clear();
+      return false;
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    await nothingErased(r);
+  });
+
+  it("the other two answers are untouched by the third", async () => {
+    const r = await openDialog();
+    fireEvent.click(screen.getByTestId("settings.dialog.recovery"));
+    expect(push).toHaveBeenCalledWith("/settings/backup");
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
   });
 });
 

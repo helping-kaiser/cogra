@@ -5,11 +5,9 @@
 // don't-remember switch is on and this browser holds the only copy of an
 // unbacked key: before anything is cleared, the reader is asked.
 //
-// `Make a recovery code` is the filled answer and leads; `Erase them and sign
-// out` is quiet. THE THIRD ANSWER IS HELD — `Sign out, keep them locked`
-// (`settings.dialog.lock`) needs the device lock the sign-out custody packet
-// builds (the key sealed behind an online re-authentication); shipping its
-// label before the lock exists would promise something nothing keeps.
+// `Make a recovery code` is the filled answer and leads; `Sign out, keep them
+// locked` and `Erase them and sign out` are the quiet ones (SignOutConfirm.md:11),
+// in the board's order.
 //
 // The scrim and system Back close it, still signed in, with focus back on
 // the Sign out row (the caller's).
@@ -22,10 +20,12 @@ const DIALOG: DataNode = { path: "settings.dialog" };
 
 export function SignOutConfirm({
   onMakeCode,
+  onLock,
   onErase,
   onDismiss,
 }: {
   onMakeCode: () => void;
+  onLock: () => void;
   onErase: () => void;
   onDismiss: () => void;
 }) {
@@ -46,6 +46,14 @@ export function SignOutConfirm({
             {...testAttributes(part(DIALOG, "recovery"))}
           >
             Make a recovery code
+          </button>
+          <button
+            type="button"
+            onClick={onLock}
+            className={buttonClassName({ variant: "text" })}
+            {...testAttributes(part(DIALOG, "lock"))}
+          >
+            Sign out, keep them locked
           </button>
           <button
             type="button"
