@@ -20,6 +20,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.os.Build
 import android.os.PersistableBundle
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,8 +58,15 @@ import kotlinx.coroutines.launch
  * [diverged] decides when a still-incomplete answer has already gone
  * wrong.
  *
+ * While [confirming], `I've written it down` refuses a second press
+ * without dimming (RecoveryCode.md:31); [notSent] stands the line `That
+ * didn't send. Try again.` above it, and the button stays, the retry (:39);
+ * [notThrough] does the same with `That didn't go through. Try again.` for
+ * a server that answered with a refusal (:41).
+ *
  * Test tags: `recovery_code`, `recovery_code_copy`,
  * `recovery_code_copied`, `recovery_code_typed_back`,
+ * `recovery_code_not_sent`, `recovery_code_not_through`,
  * `recovery_code_saved`.
  */
 @Composable
@@ -68,6 +77,9 @@ fun RecoveryCodeConfirm(
     diverged: (String) -> Boolean,
     onConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
+    confirming: Boolean = false,
+    notSent: Boolean = false,
+    notThrough: Boolean = false,
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -129,8 +141,10 @@ fun RecoveryCodeConfirm(
             // to being right (design/components/forms/RecoveryCode.jsx).
             diverged = diverged(typedBack),
         )
+        if (notSent) ErrorLine(R.string.recovery_code_not_sent, testTag = "recovery_code_not_sent")
+        if (notThrough) ErrorLine(R.string.recovery_code_not_through, testTag = "recovery_code_not_through")
         Button(
-            onClick = onConfirmed,
+            onClick = { if (!confirming) onConfirmed() },
             enabled = matches(typedBack),
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,6 +153,18 @@ fun RecoveryCodeConfirm(
             Text(stringResource(R.string.recovery_code_saved))
         }
     }
+}
+
+/**
+ * The code screen's Back while the code shows: answered, never swallowed
+ * silently — the snackbar `Type the code back to finish`, and the screen
+ * stays (RecoveryCode.md:11, :13). Call it only while the code is shown.
+ */
+@Composable
+fun RecoveryCodeBackRefusal(snackbar: SnackbarHostState) {
+    val scope = rememberCoroutineScope()
+    val words = stringResource(R.string.recovery_code_back_refused)
+    BackHandler { scope.launch { snackbar.showSnackbar(words) } }
 }
 
 /** The code's wider tracking (`RecoveryCode.jsx` `letterSpacing: 0.05em`). */
