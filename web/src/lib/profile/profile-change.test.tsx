@@ -202,3 +202,47 @@ it("reads a device's own refusal of the bytes as not through", () => {
     line: NOT_THROUGH_LINE,
   });
 });
+
+// ProfileEdit.md:101: a taken change can still expire, so the writes still
+// relaying are kept for the signing account and the feed asks after them.
+describe("a taken change's writes still open", () => {
+  const signInAs = (accountId: string) =>
+    tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    signInAs("a");
+  });
+
+  it("names the relaying writes, never a landed or carried one", () => {
+    expect(
+      outcomeOf([
+        { kind: "done", id: "w-relay", state: "RELAYING" },
+        { kind: "done", id: "w-landed", state: "LANDED" },
+        { kind: "carried", id: "w-carried" },
+      ]),
+    ).toEqual({ kind: "taken", unlanded: ["w-relay"] });
+    expect(outcomeOf([{ kind: "done", id: "w-landed", state: "LANDED" }])).toEqual({ kind: "taken" });
+  });
+
+  it("keeps them for the signing account, seal open or closed", async () => {
+    await act(async () => {
+      await signProfileChange(async () => ({ kind: "taken", unlanded: ["w-1"] }));
+    });
+    const kept = () => JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.a") ?? "{}").watching;
+    expect(kept()).toEqual([["w-1"]]);
+
+    const closed = deferred();
+    act(() => void signProfileChange(() => closed.promise));
+    act(() => closeProfileChangeSeal());
+    await act(async () => closed.answer({ kind: "taken", unlanded: ["w-2"] }));
+    expect(kept()).toEqual([["w-1"], ["w-2"]]);
+  });
+
+  it("keeps nothing for a change that did not go through", async () => {
+    await act(async () => {
+      await signProfileChange(async () => ({ kind: "offline" }));
+    });
+    expect(window.localStorage.getItem("cogra.profileChangeFate.a")).toBeNull();
+  });
+});
