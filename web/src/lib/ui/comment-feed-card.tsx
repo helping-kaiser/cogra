@@ -199,6 +199,23 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   const handle = target.author?.handle ?? null;
   const by = handle === null ? "" : `@${handle}`;
   if (target.__typename === "Comment") {
+    // A removed comment keeps its row: its author's handle over the removal
+    // mark's line where its words were, the tile empty, never its words
+    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
+    // line, seam 546).
+    if (
+      (target.removal !== null && target.removal !== undefined) ||
+      target.content?.status === "REDACTED"
+    ) {
+      return {
+        kind: "comment",
+        title: by,
+        sub: REMOVED_LINE[removalReason(target)],
+        cover: null,
+        removed: true,
+        label: handle === null ? "a removed comment" : `@${handle}'s removed comment`,
+      };
+    }
     return {
       kind: "comment",
       title: by,
@@ -746,7 +763,9 @@ export function CommentFeedCard({
                 // targetDetail.removed ? 400 : …`), the register `Deleted
                 // account` takes.
                 className={`truncate ${
-                  head.removed
+                  // A removed comment's title stays its author's handle; the
+                  // mark is its second line, already in the quiet ink.
+                  head.removed && head.kind === "post"
                     ? "text-label-large [font-weight:400] text-on-surface-variant"
                     : "text-label-large"
                 }`}

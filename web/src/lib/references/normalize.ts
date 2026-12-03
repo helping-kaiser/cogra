@@ -151,7 +151,7 @@ export function targetView(
   targetId: string,
 ): ReferenceTargetView {
   if ((node.__typename === "Post" || node.__typename === "Comment") && node.removal) {
-    return removedTargetView(node.__typename);
+    return removedTargetView(node.__typename, node.removal.by);
   }
   switch (node.__typename) {
     case "User": {
@@ -190,15 +190,15 @@ export function targetView(
 }
 
 /**
- * A cited post or comment since removed — by its author, or with its
- * account's content sweep (`RemovalAgent` AUTHOR and ACCOUNT read alike).
- * The citation stands, so its row keeps its place, its kind and its pair,
- * and the removal mark stands where the name stood: the label carries the
- * mark and never the removed name (RefPairEdit.md:21), and the row opens
- * nothing, because the name was the page's address (RefsSheet.md:11).
+ * A cited post or comment since removed. The citation stands, so its row
+ * keeps its place, its kind and its pair, and the removal mark stands where
+ * the name stood: the label carries the mark and never the removed name
+ * (RefPairEdit.md:21), and the row opens nothing, because the name was the
+ * page's address (RefsSheet.md:11). `removedBy` keeps the agent: the
+ * reference row reads a moderation verdict's own line by it (seam 546).
  */
-function removedTargetView(kind: "Post" | "Comment"): ReferenceTargetView {
-  return { kind, label: REMOVED_BY_AUTHOR, href: null, removed: true };
+function removedTargetView(kind: "Post" | "Comment", by: string): ReferenceTargetView {
+  return { kind, label: REMOVED_BY_AUTHOR, href: null, removed: true, removedBy: by };
 }
 
 /**
