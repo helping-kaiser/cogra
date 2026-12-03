@@ -105,7 +105,7 @@ filter's `Chip` — same pill, told apart by what they do. The `#` is part
 of the word, not an icon.
 
 ### 17 · Prototype screens consume the master components · *system* ·
-**first pass built (2026-08-28)**
+**first pass built (2026-08-28)** · **closed 2026-09-04**
 `_build/render-screens.mjs`: every `designs/canonical/screens/*.jsx`
 is a screen definition composed from the REAL components, rendered
 against the live `_ds_bundle.js` and written out as its `.dc.html`
@@ -194,7 +194,7 @@ Item 4 built `FeedFilter` (kinds, forms, Ranked/Newest order, the
 trigger reading the view in words) — and no canonical feed board
 ever drew the trigger; it slipped while compose had the focus.
 
-### 10 · Sensitive veil treatment · *system* · **ruled 2026-09-22**
+### 10 · Sensitive veil treatment · *system* · **ruled 2026-09-22** · **closed 2026-09-22**
 Granularity is settled (blur only what is marked, reveal per post),
 and the compose session (item 6) settled more: the author's self-mark
 veils body + description with the title readable, and the veil's face
@@ -206,6 +206,9 @@ feed to profile and back to feed leaves it revealed — and returns on a
 full app close or another hard reset of the media. The reader's 0–10
 severity setting is read as a **single show-sensitive threshold**; the
 gradient across it is post-MVP. No `error` colouring, no warning glyph.
+
+Closed by the veil's-scope round (2026-09-22, readme §13 *The veil's scope*): the two questions this
+item carried are answered there, and §9 holds the standing rules.
 
 ### 11 · Money & CGT figures · *system* · **built**
 `components/core/MoneyFigure.jsx` (`MoneyFigure`, `CgtMark`,
@@ -301,7 +304,7 @@ comment rows confused): one unified Comments section — the
 thread row + the reply-composer row, each with its own note; no
 board deleted (none were duplicates — distinct states).
 
-### 13 · Post Score drill-down · *design* · **drawn 2026-09-12**
+### 13 · Post Score drill-down · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 Four screens — FeedEntry → RankPath → RankHop → raw records — each
 carrying a small cover of the post it came from. The register is graph,
 paths, connections; never statistics, never a chart. Its five parts
@@ -311,6 +314,9 @@ belong to the design. Rebuild them there. Level one shows the strongest
 handful with a quiet row past it, and a post whose paths all moved long
 ago reads a quiet line (`FeedEntryMoved`) — readme §13, *The
 score-and-opinions round*.
+
+Closed by the score-and-opinions round (readme §13 *The score-and-opinions round*): all four screens
+are drawn, and jakob ruled every input before the round opened.
 
 ### 14 · Marketplace · *design* · **post-MVP**
 CoGra v1.0.0 serves no items or offers (readme §13, *The v1.0.0 scope cut*).
@@ -344,7 +350,7 @@ tap needed somewhere to land, and this affordance sits inside a card
 that can answer in place. When the Sky is drawn, the heading returns to
 `The Sky`, the CTA comes back, and the edge is written again.
 
-### 20 · Settings — the whole surface · *design* · **drawn 2026-09-09**
+### 20 · Settings — the whole surface · *design* · **drawn 2026-09-09** · **closed 2026-09-10**
 Three shipped "?" texts promised it: "Your default lives in
 settings" (the license, and now the filter), and "Swap the input in
 settings" (the stance pads). Two boards reached it as a gap
@@ -443,7 +449,7 @@ every line below:
     and the theme, being genuinely per-device rather than per-account,
     is the one that should not be.
 
-### 22 · Canvas flows + pages · *process*
+### 22 · Canvas flows + pages · *process* · **closed 2026-09-01**
 The canonical canvas has outgrown one flat plane (77+ boards):
 connections live only in heads, and gaps hide. Agreed with jakob
 2026-08-31, shaped as data first, pictures generated: (1) a
@@ -491,7 +497,7 @@ failed, and drift from the blessed witness fails until `--rebless`.
 Readme §13 *The user-flow layer* records the shape. Seven seed flows
 are declared; authoring the full set is item 28.
 
-### 23 · Close the gaps — in roadmap order · *design*
+### 23 · Close the gaps — in roadmap order · *design* · **narrowed 2026-10-16**
 
 Jakob's directive (2026-09-01): knock out all 125 flow gaps and the
 missing screens **in the order the development needs them**, keyed to
@@ -807,7 +813,7 @@ acts sheet, the wizard's ways-out header with the forward action at
 the bottom, and the veil as one state rather than a reader-tuned
 scale.
 
-### 24 · Wizard ergonomics catch-up in the apps · *implementation*
+### 24 · Wizard ergonomics catch-up in the apps · *implementation* · **closed 2026-12-02**
 
 Jakob's hand test (2026-09-01) found two wizard faults, ruled and
 fixed on the canonical boards the same day: the crop viewport was
@@ -848,6 +854,9 @@ and applicant gaps renamed to carry their rulings. New overdue
 surfaces the round exposed as gaps: the settings screen, the invites
 screen, the profile menus. Next: round 2, the pattern boards
 (guest-gate, network-error, key-absent).
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+both apps keep the forward action at the bottom and the ways out in the header, and crop full-bleed.
 
 ### 28 · Author the full user-flow set · *design* · **round closed**
 
@@ -1005,7 +1014,7 @@ components among them. Decide once what those become (a `design/readme.md`
 section reference, or nothing) and sweep them in one pass; a dangling
 citation is worse than the duplicate doc it replaces.
 
-### 30 · The app pads lag the boards' pick readout · *implementation*
+### 30 · The app pads lag the boards' pick readout · *implementation* · **closed 2026-12-02**
 
 Both apps still draw the anchor's WORDS beside its face on the open
 pad — Android stacks face, words and pair centred
@@ -1022,6 +1031,9 @@ line, with the standing above it and the landing below — each of the
 three labelled above its own value so the eye can compare them without
 reading. Neither app draws the label. Catch both up, and keep the
 spoken line naming the anchor and both axes.
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+both apps draw `Your pick` over the face and the pair, the anchor's words kept on the spoken line.
 
 ### 31 · Comment video and the media error states · *design + system* · **built**
 
@@ -1200,7 +1212,7 @@ blessed refusal wording; both refuse an animated GIF with words;
 both give a failed clip upload Retry. The cover-pointer move is a
 schema change both apps and the backend follow.
 
-### 33 · Video playback and the rest of the clip's life · *design* · **round B built**
+### 33 · Video playback and the rest of the clip's life · *design* · **round B built** · **closed 2026-09-03**
 
 Filed by the feature loop 2026-09-02, from the android lane's 1:1
 audit against the item-31 boards. What the video slice built to
@@ -1299,7 +1311,7 @@ had left open and fixed what the canvas showed:
   the round's PR for the root cause (a flex-sized stage with a
   percentage max-height that never resolved).
 
-### 34 · The change-history surface · *design* · **ruled**
+### 34 · The change-history surface · *design* · **ruled** · **closed 2026-09-22**
 
 Filed by the video conform round 2026-09-03, from jakob's ruling
 that **everything versioned shows its change history to the user**.
@@ -1342,7 +1354,7 @@ The chat container's own chronicle is drawn: the chat details round's
 `CommentHistoryOwn` (post-MVP), and a removed comment in its thread in
 `CommentRemoved` (readme §13, *The comment-removal round*).
 
-### 35 · Video playback — decisions the transition fix surfaced · *design* · **ruled**
+### 35 · Video playback — decisions the transition fix surfaced · *design* · **ruled** · **closed 2026-09-08**
 
 Filed by the feature loop 2026-09-03, from the on-device transition
 fix (PR #615), which made the feed↔detail handover clean without
@@ -1368,7 +1380,7 @@ for the feature session, not design work still owed:
    as a picture is the card saying something untrue to the one reader
    who cannot see the difference.
 
-### 36 · A display name is optional · *design* · **ruled**
+### 36 · A display name is optional · *design* · **ruled** · **closed 2026-09-10**
 
 Ruled by jakob 2026-09-08, against the input-error round's premise
 that a profile must carry a written name. Account creation never asks
@@ -1397,7 +1409,7 @@ person's profile, and a Collective with none written is presented by its
 handle. Point 1's breaking schema change carries the field (ruled
 2026-09-10).
 
-### 37 · The edit batch's mechanics are the implementation's call · *implementation*
+### 37 · The edit batch's mechanics are the implementation's call · *implementation* · **closed 2026-09-08**
 
 Ruled by jakob 2026-09-08. A new tag or citation is **not an edit in
 the mechanical sense** — the records are separate gestures, and
@@ -1432,7 +1444,7 @@ layout unoptimized until this round runs. What parked into it:
 
 Nothing desktop-specific is built before this round.
 
-### 39 · The UI conformance audit's undrawn states · *design* · **the states are drawn**
+### 39 · The UI conformance audit's undrawn states · *design* · **the states are drawn** · **closed 2026-09-09**
 
 The 2026-09-08 audit found states both apps reach and no board draws;
 where the design was silent both apps invented an answer, and the two
@@ -1459,7 +1471,7 @@ verbatim, and the word **token** leaves the reset and verify flows when
 they do. The desktop questions — the fullscreen viewer and the desktop
 card idiom — are parked to item 38 by jakob's scope ruling.
 
-### 40 · The field flow badge is invisible, and the gate likes it that way · *build* · **ruled**
+### 40 · The field flow badge is invisible, and the gate likes it that way · *build* · **ruled** · **closed 2026-09-10**
 
 `check-flows` verifies `data-flow` on the `<input>` opening tag itself,
 but `::after` generates no box on a replaced element, so every field
@@ -1468,7 +1480,7 @@ and its fields since. **The badge moves to the field's wrapper**, where
 it paints, and the gate accepts it there (ruled 2026-09-10): a marker
 nobody can see verifies its own presence and nothing else.
 
-### 41 · The recovery code's two loose ends · *design* · **ruled**
+### 41 · The recovery code's two loose ends · *design* · **ruled** · **closed 2026-09-09**
 
 Filed by the W0 conform lane 2026-09-09 (questions 29 and 30 of the
 conformance audit's design-session list). Both sit on the recovery
@@ -1526,7 +1538,7 @@ code; neither blocked the fixes that shipped.
    button stops being live before the code matches, and Android's
    line waits for divergence instead of firing on any partial.
 
-### 42 · The sensitive sheet's line is post-shaped · *design* · **ruled**
+### 42 · The sensitive sheet's line is post-shaped · *design* · **ruled** · **closed 2026-09-09**
 
 Filed by the w0-web lane 2026-09-09. Item 25.2's Mark row is now on
 the comment editor, and it opens the same ComposeSensitive sheet the
@@ -1544,7 +1556,7 @@ description is words. The "?" behind the sheet caught up with the
 settings round (jakob's re-bless, same day): its paragraph now reads
 *the words* too, and the mark is explained one way again.
 
-### 43 · What the shell round could not finish · *design* · **ruled**
+### 43 · What the shell round could not finish · *design* · **ruled** · **closed 2026-09-10**
 
 Filed by the w1-web conform lane 2026-09-09. Three stops, each a
 question the boards leave open; none blocked the rest of the shell.
@@ -1644,7 +1656,7 @@ geometry so the swap moves no pixel. The sheet took the swap — its
 docblock names the master — and the 2026-09-24 gardening pass closed
 the stale status.
 
-### 45 · What the post-card round could not finish · *design*
+### 45 · What the post-card round could not finish · *design* · **closed 2026-09-09**
 
 Filed by the W1/W2 conform lanes 2026-09-09. Three questions; none
 blocked the card that shipped.
@@ -1685,7 +1697,7 @@ blocked the card that shipped.
    the bar the top region already collapses — never a second
    collapsing block — with the re-clamp trap spelled out.
 
-### 46 · What the tag round left standing · *design + system*
+### 46 · What the tag round left standing · *design + system* · **closed 2026-09-15**
 
 Filed by the tag round 2026-09-09. Five things it surfaced and did not
 settle, each named where it was found rather than folded into the round.
@@ -1717,7 +1729,7 @@ settle, each named where it was found rather than folded into the round.
    on `TagPage`, `TagPageEmpty` and `TagPageHeld` (items 78 and 90);
    topic follow ships whole in v1.0.0 (readme §13, *The v1.0.0 scope cut*).
 
-### 47 · The bottom bar's re-tap ladder · *design* · **ruled + recorded**
+### 47 · The bottom bar's re-tap ladder · *design* · **ruled + recorded** · **closed 2026-09-10**
 
 Ruled by jakob 2026-09-10 and recorded the same day: readme §13 (*The
 bottom bar's re-tap ladder*) carries the ruling, `BottomNav`'s master
@@ -1887,7 +1899,7 @@ not need the pad roundtrip. A composer's × unstages on the spot as
 ever; the graph's edit-board × edges already read "the tag leaves the
 edit", which covers both doors honestly.
 
-### 51 · The length caps and pulls the f2 lanes filed · *status: ruled same day*
+### 51 · The length caps and pulls the f2 lanes filed · *status: ruled same day* · **narrowed 2026-12-02**
 
 Filed by the f2-droid lane 2026-09-10 as a pull-to-refresh + pad-inset
 prompt, renumbered here because the design side's items 47–49 landed
@@ -1899,7 +1911,13 @@ lane's filing: the post veil face's remaining divergences, `HelpDot`'s
 geometry drifting from its board while its KDoc claims conformance,
 item 30, and four surfaces still using spinners as loading states —
 each named in PR #667's body.
-### 52 · The length caps have no affordance · *design* · **drawn 2026-09-11**
+
+Narrowed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+item 30 is closed, the web's loading states conform and its veil face as far as impl's tracking names
+it, and PR #667 is a number from before
+the repository swap. What stays: Android's loading spinners (its A-LOADING-LADDER remainder),
+`HelpDot`'s geometry, which needs a measure, and Android's veil face, which no reading settles.
+### 52 · The length caps have no affordance · *design* · **drawn 2026-09-11** · **closed 2026-09-11**
 
 Filed by the caps lane 2026-09-10 (renumbered at integration, finally 52), which enforced the title cap (100
 characters, jakob's ruling) end to end and found no drawn way to say so.
@@ -1973,7 +1991,11 @@ second-line examples (`Changed 3 weeks ago`, `Last created
 examples predate it and need jakob's word on whether settings
 prose follows the ladder like everything else.
 
-### 53 · Geek mode — glyph-first signal numbers · *design* · **drawn 2026-09-11**
+Closed by the caps-affordance round (2026-09-11, readme §13 *The caps-affordance round*): the late
+counter and the field's one error state are drawn; the specimens named above no longer carry the
+stale menus or ages (`settings.card.html` reads `Last created 12.08.2026`).
+
+### 53 · Geek mode — glyph-first signal numbers · *design* · **drawn 2026-09-11** · **closed 2026-09-11**
 
 A friend's proposal, jakob adopted it scoped (the full record:
 dev-state `cogra/tmp_dev/2026-09-11-geek-mode-rulings.md`). Runs as
@@ -2071,7 +2093,7 @@ batch could not settle:
    screens. A check in the design gate that validates those literals
    against the format contract would close the rest.
 
-### 55 · The opinions-on-content list · *design* · **drawn 2026-09-12**
+### 55 · The opinions-on-content list · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 
 jakob, 2026-09-11 (the MVP design-queue rulings): the profile's
 "opinions on you" needs its content mirror — who holds opinions on
@@ -2082,6 +2104,9 @@ remainders, beside the item-13 drill-down). Entry point awaiting
 jakob's word — recommended: a bottom sheet from a row on the detail
 (the tags-&-references sheet's pattern) plus the comment ⋮ menu.
 Contract implication: a per-node opinion-holders query, ungated.
+
+Closed by the score-and-opinions round (readme §13 *The score-and-opinions round*): the list is
+drawn, its entry a bottom sheet from a row on the detail plus the comment's ⋮, as jakob ruled.
 
 ### 56 · The design linter walks the build's node_modules · *tooling* · **done 2026-09-14**
 
@@ -2123,7 +2148,7 @@ history paragraph deleted and FeedFilter's docblock rewritten to
 current state; the frozen boards' ages onto the ladder, `1w` → `7d`
 included). Leftovers filed as item 72.
 
-### 58 · The vouch-back ceremony · *design* · **drawn 2026-09-12**
+### 58 · The vouch-back ceremony · *design* · **drawn 2026-09-12** · **closed 2026-09-12**
 
 jakob, 2026-09-11 (the second ruling round): once a landed member
 vouches back, the moment deserves a ceremonial ending — "some
@@ -2133,7 +2158,10 @@ approved kind already notifies the vouch-in); this is the crown of
 the entry flow, a dedicated surface after reciprocation. Runs as its
 own standalone mini-round after round 4 of the MVP queue.
 
-### 59 · The minus sign disagrees with its own guideline · *system* · **ruled**
+Closed by the vouch-back ceremony round (readme §13 *The vouch-back ceremony*): one board,
+`VouchedIn`, between the signed vouch-back and the feed.
+
+### 59 · The minus sign disagrees with its own guideline · *system* · **ruled** · **closed 2026-09-12**
 
 Found by the score-and-opinions round: readme §3 writes negative pairs
 with U+2212 MINUS (`−0.90 / +0.30`), but `formatDimension`'s
@@ -2142,6 +2170,9 @@ paints `-0.20 / +0.10`. System-wide and pre-existing; changing the
 formatter moves every board with a negative pair, so it is its own
 pass — rule which character wins, then conform formatter or guideline
 and re-render.
+
+Closed by the close-out round (2026-09-12, readme §13 *The close-out round*): U+2212 wins, and
+`formatDimension` swaps the sign part for it (`StanceReadout.jsx`).
 
 ### 60 · The gate should catch a truncating filter summary · *tooling* · **closed 2026-09-14**
 
@@ -2211,7 +2242,7 @@ byte-identical. `designs/search/screens/FieldFirstSearch.jsx` keeps its
 literal "All kinds · ranked · showing seen": frozen ideation, noted as
 unconformed rather than conformed.
 
-### 65 · ComposePad's face claims a derivation that doesn't answer · *design* · **drawn 2026-09-14**
+### 65 · ComposePad's face claims a derivation that doesn't answer · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 Found by `check-readouts`: the board explained its 🙂 face as "nearest
 anchor at +0.30", a derivation a one-axis pick cannot make —
@@ -2221,7 +2252,7 @@ ruling: the ruled six become `VALENCE_SIX` and `nearestValenceAnchor`
 in `StanceReadout.jsx`, the pad re-draws at its +0.10 default reading
 🙂, and the gate checks the face against the table.
 
-### 61 · The sky's dark points read backwards · *design* · **drawn 2026-09-14**
+### 61 · The sky's dark points read backwards · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 Found by the ceremony round: dark `secondaryContainer` is `#743918`,
 which sinks into the near-black ground — on the Explore hero's
@@ -2232,7 +2263,7 @@ ceremony's own fix rather than a token change: `SkyField`'s two
 field on `outline` (far) / `primaryContainer` (near) plus `primary`,
 the three values `VouchedIn` already proved on both grounds.
 
-### 62 · The canvas sits at the editor's file ceiling · *tooling* · **strategy ruled**
+### 62 · The canvas sits at the editor's file ceiling · *tooling* · **strategy ruled** · **closed 2026-09-14**
 
 The published canvas editor loads at most 200 files; the tree now
 holds exactly 200 (188 artboards + 10 images + canvas.json + Theme).
@@ -2269,6 +2300,9 @@ frames are four distinct foods under one crop shape, the two faces sit
 side by side on the weighted-accounts list, and `clip-lakeside` is the
 9:16 crop case the stream and viewer show whole.
 
+Closed by item 69 (the canvas split by domain, done 2026-09-14): the 200-file cap is per canvas, and
+per-canvas image budgets end this item's squeeze.
+
 ### 63 · The pair formatter floats with the runtime locale · *system* · **done 2026-09-24**
 
 Found by the close-out round: `formatDimension` and `formatUnsigned`
@@ -2300,7 +2334,7 @@ alone:
   face reads soft there. A higher-resolution source for the same
   face would fix it — one file swap, no reference changes.
 
-### 67 · The viewer's dots get a window · *design* · **drawn 2026-09-14**
+### 67 · The viewer's dots get a window · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 jakob, via the implementation loop: the fullscreen viewer's position
 marker is n-of-m dots with a MAX dot count, Instagram-style — a
@@ -2339,7 +2373,7 @@ viewer's scrim, where a 6px dot has an unknown photograph behind it.
 The specimen draws both tones at m=4, 7 and 10, since no board carries a
 set past seven.
 
-### 68 · The chats icon needs its coming-soon screen · *design* · **drawn 2026-09-14**
+### 68 · The chats icon needs its coming-soon screen · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 jakob, via the implementation loop: chats moved to would-like #3, but
 the band law is unchanged — the trailing-cluster chats icon STAYS on
@@ -2398,7 +2432,7 @@ grouping mapped onto the real page ids: comments ride with feed,
 patterns with the maps. Canvas titles say "and" — the editor refuses
 `&` in a title, and the stage now gates that.
 
-### 70 · The seal's References row only draws one citation · *design* · **drawn 2026-09-14**
+### 70 · The seal's References row only draws one citation · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 Surfaced by implementation's W4 seal lane (PR #706, 2026-09-14): the
 seal's References act row (`_shared.jsx`) draws exactly one staged
@@ -2553,7 +2587,7 @@ bundle exposes components and constants to screens, never a card's
 helpers, so the rule is tied by the docblocks rather than by an import.
 Nothing is drawn differently.
 
-### 74 · The onboarding intro amends the per-control rule · *design* · **done for now 2026-09-24**
+### 74 · The onboarding intro amends the per-control rule · *design* · **done for now 2026-09-24** · **closed 2026-09-24**
 
 jakob's ruling (2026-09-14) amends §13's per-control rule
 (design/readme.md §13, "First-time onboarding is per-control, never a
@@ -2602,7 +2636,7 @@ iterations are per-feature onboardings shown on a feature's first
 open, the pattern the wallet's first-touch onboarding already set —
 a future round, not this item.
 
-### 75 · The keyboard's own mechanism · *design* · **ruled + recorded**
+### 75 · The keyboard's own mechanism · *design* · **ruled + recorded** · **closed 2026-09-14**
 
 The design system said nothing about the on-screen keyboard — a census
 gap surfaced 2026-09-14. Ruled by jakob the same day: readme §13 (*The
@@ -2614,7 +2648,7 @@ the web) rather than anything new to specimen. The design work is
 done; what is left is conformance where a surface still reimplements
 its own avoidance.
 
-### 76 · The feed's scroll-to-top pill · *design* · **drawn 2026-09-14**
+### 76 · The feed's scroll-to-top pill · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 The re-tap ladder's third rung — at a scrolled root, the tab's own slot
 goes to the top, animated — is a gesture nobody is told about. Ruled by
@@ -2646,7 +2680,7 @@ drawn from its first card is a feed at rest whatever else is on it, so
 the list is pulled up and both cards are cut. `Back to top` is recorded
 in copy-voice; the ladder's rung 3 in readme §13 now names the pill.
 
-### 77 · The severance confirm had no board · *design* · **drawn 2026-09-14**
+### 77 · The severance confirm had no board · *design* · **drawn 2026-09-14** · **closed 2026-09-14**
 
 `SeveranceConfirm` has been a component and a card since the stance
 work, and no canonical board ever raised it: the one act in this product
@@ -2692,7 +2726,7 @@ its own drawing could not reach.
 parked edge clears a bottom bar, are facts about the screen the card
 stands on. Nothing about the pad's appearance is decided by them.
 
-### 78 · The Affinity pad is never drawn · *design* · **drawn 2026-09-15**
+### 78 · The Affinity pad is never drawn · *design* · **drawn 2026-09-15** · **closed 2026-09-15**
 
 Filed by the topic round 2026-09-14. The round gave the Affinity family
 words of its own and the mechanism to carry them (`StanceControl`'s
@@ -2717,7 +2751,7 @@ pad. The frame is the phone's 844 rather than the tag page's own 1344 —
 what this board records is a parked pad, and parking is a fact about the
 bottom edge of a screen.
 
-### 79 · The Affinity pad's axis NAMES are still the opinion's · *design* · **ruled + recorded**
+### 79 · The Affinity pad's axis NAMES are still the opinion's · *design* · **ruled + recorded** · **closed 2026-09-15**
 
 Filed by the topic round 2026-09-14, and named in the round's own
 copy-voice entry. The poles travelled with the record family and the two
@@ -2746,7 +2780,7 @@ can name an axis one way while its neighbour names it another. Recorded
 in copy-voice and readme §13; drawn on `TagPageHeldPad` (item 78),
 which is the first board where any of the six words render.
 
-### 80 · `readme.md` §3 says the stance parameters have two labels and nothing else · *design* · **ruled + recorded**
+### 80 · `readme.md` §3 says the stance parameters have two labels and nothing else · *design* · **ruled + recorded** · **closed 2026-09-15**
 
 Surfaced by the topic round 2026-09-14 while giving the Affinity family
 its pole words. §3 reads: "The two stance parameters are labelled **For
@@ -2771,7 +2805,7 @@ the same clause with the three families' words beside it, the long
 version's job. Both borrow the citation round's own formulation — the
 control owns the geometry, the record family owns the words.
 
-### 81 · A guest on a tag page has no ruled outcome · *design* · **ruled + wired**
+### 81 · A guest on a tag page has no ruled outcome · *design* · **ruled + wired** · **closed 2026-09-15**
 
 Surfaced by the topic round 2026-09-14. `TagPage`'s three stance faces
 (two posts, a comment) carry no guest outcome in `graph.json`, and the
@@ -2810,7 +2844,7 @@ topic stance row and with it the face, the accessible path and the same
 else in the ruling moved: `TagPageHeld` still wires no gate, for the
 reason given.
 
-### 82 · A tag page reached from Your tags goes back to the wrong place · *design* · **ruled + wired**
+### 82 · A tag page reached from Your tags goes back to the wrong place · *design* · **ruled + wired** · **closed 2026-09-15**
 
 Surfaced by the topic round 2026-09-14. The tag round ruled the page a
 subpage of search, so its arrow is a LINK back to Explore rather than
@@ -2833,7 +2867,7 @@ terminal, the same one every other returning arrow uses. The boards keep
 drawing `Back to Explore`, because a board draws one state and the cold
 entry's is the one that stands without a route behind it.
 
-### 83 · The viewer grammar's two unrecorded rulings · *design* · **ruled + recorded**
+### 83 · The viewer grammar's two unrecorded rulings · *design* · **ruled + recorded** · **closed 2026-09-15**
 
 Filed 2026-09-15, after the census fabric closed with both rulings
 living only in its working log. The topic round's ruling 9
@@ -2925,7 +2959,7 @@ docblock, its `.d.ts` and the People card state the accuracy argument;
 `BottomNav`, the §7 Explore reasoning and the connection-count
 reasoning no longer cite a ban as their justification.
 
-### 89 · Whose view does a turned-down applicant borrow · *design* · **narrowed 2026-09-15**
+### 89 · Whose view does a turned-down applicant borrow · *design* · **narrowed 2026-09-15** · **closed 2026-09-15**
 
 Surfaced by the invites round's reject extension 2026-09-15, and
 answered provisionally on the board because a board cannot decline to
@@ -2968,7 +3002,10 @@ vouch-back surface shows once a vouch does exist. That is the same
 question in its own right, and it cannot be answered while the ruling
 and the spec disagree about which edge fixes the inviter.
 
-### 90 · The empty tag page's missing stance row has no recorded reason · *design* · **ruled + drawn 2026-09-15**
+Closed by item 92 (ruled and swept 2026-09-15): the remainder this item handed over is answered
+there, every surface naming the approver and never the role "inviter".
+
+### 90 · The empty tag page's missing stance row has no recorded reason · *design* · **ruled + drawn 2026-09-15** · **closed 2026-09-15**
 
 Surfaced 2026-09-15 while tightening `TagPageEmpty`'s rationale, which
 had been justifying the absence with "same as the populated page" — a
@@ -3048,7 +3085,7 @@ accessible name changes with it, copy-voice's entry carries the rule and
 the reason, and the sweep found no third spelling anywhere in the tree —
 both apps had already shipped the drawn one.
 
-### 92 · The vouch-in ruling and the primitive spec name different people · *design* · **ruled + swept 2026-09-15**
+### 92 · The vouch-in ruling and the primitive spec name different people · *design* · **ruled + swept 2026-09-15** · **closed 2026-09-15**
 
 Raised 2026-09-15, while applying the ruling that the vouch-back mask
 names the person whose vouch is in play. The ruling was relayed as "the
@@ -3147,7 +3184,7 @@ the prefill's "the inviter's eventual Opinion" — that last one the
 ISSUER's, which is the word it wanted. `Notifications`' two docblocks
 took the same correction.
 
-### 95 · The compose flow has no staged-tags sheet · *design* · **drawn 2026-09-17**
+### 95 · The compose flow has no staged-tags sheet · *design* · **drawn 2026-09-17** · **closed 2026-09-17**
 
 Surfaced by the tags-overflow round 2026-09-15. The seal's tags row now
 folds into a counting door the way the References row does, but the two
@@ -3176,7 +3213,7 @@ sheet over the inert seal at the same seven tags it lists.
 `ComposeSealTagged/9` now opens it instead of walking back to the details
 stage, and its kind changed from `back` to `advance` with it.
 
-### 96 · The system folds a tag list two different ways · *design* · **ruled 2026-09-17**
+### 96 · The system folds a tag list two different ways · *design* · **ruled 2026-09-17** · **closed 2026-09-17**
 
 Surfaced by the same round. `TopicsLine`, on the reader's side, folds a
 tag list PARTIALLY: it keeps the chips that fit and appends the
@@ -3202,7 +3239,7 @@ other is being checked; a single fold would serve one of them badly.
 Recorded in `TopicsLine.prompt.md`, `ActsCard.prompt.md` and the seal's
 tags-row docblock (`_shared.jsx`).
 
-### 97 · Both apps lag the draft offer's new shape · *implementation* · **open**
+### 97 · Both apps lag the draft offer's new shape · *implementation* · **closed 2026-12-02**
 
 Filed by the re-review 2026-09-15, when jakob ruled the compose entry's
 existing-draft state: "yes web everywhere... maybe we should make the
@@ -3233,7 +3270,11 @@ dialog anatomy already shared with `DiscardConfirm`. Web's own
 Nothing here is a design question; the boards are the contract and this
 is conformance work.
 
-### 85 · The signed reply's landing state is promised and undrawn · *design* · **drawn 2026-09-17**
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+Android's pick stage goes out of reach under the shield, and both apps ring the draft card and raise
+`ComposeDraftDiscard` from the shield.
+
+### 85 · The signed reply's landing state is promised and undrawn · *design* · **drawn 2026-09-17** · **closed 2026-09-22**
 
 Filed 2026-09-15 with the reply-return ruling (readme, *the
 detail-fold and reply-return rulings*). The flow's end case promises
@@ -3257,7 +3298,7 @@ shares this anatomy and is owed no second board, so the two edit-sign
 edges (`CommentEdit/12`, `CommentEditVideo/12`) land here too — repointed
 2026-09-22 on jakob's ruling, which closes the item.
 
-### 98 · Which headers collapse, and which pin · *design* · **ruled 2026-09-17**
+### 98 · Which headers collapse, and which pin · *design* · **ruled 2026-09-17** · **closed 2026-09-17**
 
 Filed 2026-09-15 by the detail-actions lane, after jakob's hand test:
 the post detail's header hiding on scroll "is not a behavior shared for
@@ -3287,8 +3328,9 @@ dwells in and scrolls for content gives its top to the content; a
 surface they pass through to finish something keeps its top, because
 the way back and the content's acts must not leave mid-task. Collapse:
 feed, search results, topic page, profile, saved, notifications,
-history, invites list. Pin: post detail, every compose and edit stage,
-settings, the ceremonies, chats, About. On web **pinned means
+history, invites list, the chats list (the chats round, 2026-09-23).
+Pin: post detail, every compose and edit stage, settings, the
+ceremonies, a chat's thread, About. On web **pinned means
 `position: sticky`**, and the collapsing surfaces adopt `CollapsingTop`
 there too — settings and compose therefore FLIP to pinned, and the
 detail is pinned on both. The table lives in readme §4 beside the fixed
@@ -3299,7 +3341,7 @@ capability is equal (jakob 2026-09-17, caveated the same day — genuine
 capability gaps are presented differently, per case). Both apps owe the
 conform pass.
 
-### 99 · The Sensitive row's marked state is undrawn · *design* · **ruled 2026-09-17**
+### 99 · The Sensitive row's marked state is undrawn · *design* · **ruled 2026-09-17** · **closed 2026-09-17**
 
 Filed 2026-09-15 by the detail-actions lane, which built the row on both
 edit surfaces. All eleven `Sensitive` `FactRow`s in the tree read
@@ -3321,7 +3363,7 @@ readings side by side; recorded in `FactRow.prompt.md`. No board spent
 and no board fixture changed — the eleven at-rest rows in the tree are
 the at-rest state and stay as they are.
 
-### 100 · Three menu contradictions the code has to choose between · *design* · **ruled 2026-09-17**
+### 100 · Three menu contradictions the code has to choose between · *design* · **ruled 2026-09-17** · **closed 2026-09-22**
 
 Filed 2026-09-15 by the detail-actions lane's row-by-row audit.
 
@@ -3360,7 +3402,7 @@ phone this system draws for, not because 320 is the threshold. jakob's
 register for the whole width: small phones are rare but real,
 everything must WORK on them, masterful is not yet owed.
 
-### 101 · The over-cap Done on the two closing sheets · *design* · **ruled 2026-09-17**
+### 101 · The over-cap Done on the two closing sheets · *design* · **ruled 2026-09-17** · **closed 2026-09-17**
 
 Filed by the design round on the implementation session's report (HT-FIELDS,
 PR #784), which gated `Done` on both Done-closing sheets — `DescribeSheet`
@@ -3383,7 +3425,7 @@ a reader hunting for the way out of a sheet they cannot leave.
 Recorded 2026-09-17 in `DescribeSheet.prompt.md` and `ComposeSensitive.jsx`'s
 docblock. No board spent, no fixture changed.
 
-### 102 · Push notifications — the post-MVP round · *design* · **ruled 2026-09-22**
+### 102 · Push notifications — the post-MVP round · *design* · **ruled 2026-09-22** · **closed 2026-09-22**
 
 The first round drawn in `designs/postmvp/`. Push is named but not built
 in `docs/implementation/notifications.md`: it is the *delivery* of a row
@@ -3439,7 +3481,7 @@ This also files the per-kind muting that readme §13, *The notifications
 round* left as *filed post-MVP* — it is this item, and the nine rows are
 it.
 
-### 103 · The veiled clip's playback state is undrawn · *design* · **ruled + recorded 2026-09-24**
+### 103 · The veiled clip's playback state is undrawn · *design* · **ruled + recorded 2026-09-24** · **closed 2026-09-24**
 
 Filed by the implementation session 2026-09-23, surfaced by their
 feed-video preload work (pre-existing behavior their V3 lane made
@@ -3464,7 +3506,7 @@ unveil instant. Recorded in readme §13 (the stage-law bullet) and
 the `MediaAttachment` docblock; the gating is the implementation
 session's, relayed as a contract.
 
-### 104 · The vertical pick caption promises a step that never comes · *design* · **ruled + recorded 2026-09-24**
+### 104 · The vertical pick caption promises a step that never comes · *design* · **ruled + recorded 2026-09-24** · **closed 2026-09-24**
 
 Surfaced by the implementation session's Android stored-frame work
 (the filing PR, #845, was closed unmerged, so the item lands here
@@ -3483,7 +3525,7 @@ the `ComposePickVideo` docblock, and the `PickTray` contract; the
 drawn board is the landscape case and stands. The client caption
 swap is the implementation session's, relayed as a contract.
 
-### 105 · Search results the index cannot serve · *design + docs* · **ruled + recorded 2026-09-24**
+### 105 · Search results the index cannot serve · *design + docs* · **ruled + recorded 2026-09-24** · **closed 2026-10-02**
 
 Found by the chats integration lane 2026-09-24: canonical
 `ExploreSearch` draws a chat-message result row and a comment
@@ -3509,7 +3551,7 @@ blessing).
 Drawn 2026-10-02: the line, blessed, stands on `ExploreUnscoped`
 (readme §13, *Pass C's rulings*).
 
-### 106 · Which frame the preview face means · *design* · **ruled + recorded 2026-09-24**
+### 106 · Which frame the preview face means · *design* · **ruled + recorded 2026-09-24** · **closed 2026-09-24**
 
 Flagged by the implementation session 2026-09-24, building the
 frame-0 ruling on web: the STORED silent still is now strictly
@@ -3534,7 +3576,7 @@ still. Recorded in readme §13 (the stored first frame) and the
 `MediaAttachment` docblock; the web change is the implementation
 session's, relayed as a contract.
 
-### 107 · The v1.0.0 audit's scope cut — the application queue · *design + system* · **verdicts ruled 2026-09-25, application in progress**
+### 107 · The v1.0.0 audit's scope cut — the application queue · *design + system* · **verdicts ruled 2026-09-25, application in progress** · **closed 2026-10-01**
 
 The v1.0.0 audit (2026-09-24, seven lanes over all 218 canonical
 boards plus the docs and an external UX rubric; trail in dev-state
@@ -3593,6 +3635,10 @@ The application queue, in order:
 The audit's master findings (325 entries, 15 clusters) queue behind
 this item's work as their own review rounds with jakob.
 
+Closed by the application queue itself (2026-10-01): every step above is marked landed, drawn or
+done, the last being the applicant mechanism round (item 108, closed 2026-10-01). The audit's master
+findings are their own rounds, not this item.
+
 ### 108 · The applicant mechanism's corrections · *design + docs* · **closed 2026-10-01**
 
 The scope cut kept once-each staging (item 107; readme §13 carries
@@ -3636,7 +3682,7 @@ sections against copy-voice would end the drift class for good.
    pipeline beside `check-behavior`, the behavior sidecars' grammar
    lint.
 
-### 110 · The already-published marker has no board · *design* · **filed 2026-09-30** · **deprioritized 2026-09-30** · **drawn 2026-10-06**
+### 110 · The already-published marker has no board · *design* · **filed 2026-09-30** · **deprioritized 2026-09-30** · **drawn 2026-10-06** · **closed 2026-10-06**
 
 **Drawn 2026-10-06** (the check round's Q4: one board) as
 `ComposeDetailsReused` (canvas "Compose · details, media already
@@ -3936,7 +3982,7 @@ rulings and left these calls for his eye. Every one is settled:
   `Nothing carries this tag right now.` and the trace's kind-neutral
   `then what reached you`.
 
-### 121 · What the pads and edits round left open · *design + contract* · **filed 2026-10-01**
+### 121 · What the pads and edits round left open · *design + contract* · **filed 2026-10-01** · **narrowed 2026-12-02**
 
 The pads and edits round (readme §13, *The pads and the edit's
 withdrawals*) executed jakob's D1–D3 and left these for his eye:
@@ -3983,6 +4029,11 @@ Recorded in readme §13, *The kept picks and the pads, ruled*.
   prepare), and what the seal says if it does; and the batch's
   all-or-none, which api-spec's edit docstring promises and its
   cross-record section denies (audit K5.4).
+  Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+  `tmp_dev/2026-12-02-census-532/census-532.md`): the count half is
+  closed — the prepared `writes` are the truth and the seal re-states a
+  count that differs (`EditCompose.md`, both apps). The all-or-none waits
+  for jakob's words on the L1 team's answer (Q57).
 ### 122 · What the entry funnel round left for rulings · *design* · **filed 2026-10-01** · **narrowed 2026-10-02**
 
 The entry funnel round (readme §13, *The entry funnel round*) executed
@@ -4063,7 +4114,7 @@ survives a glance away, still once per release, never forcing an update
 and never nagging. Whatever the vehicle, its action is `Update now` onto
 the download (readme §13, *The filter-and-olive round*); the snackbar
 carries it today, and this item stays open for the vehicle itself.
-### 124 · What the navigation-and-sheets round left for rulings · *design* · **filed 2026-10-01**
+### 124 · What the navigation-and-sheets round left for rulings · *design* · **filed 2026-10-01** · **narrowed 2026-10-06**
 
 The navigation-and-sheets round (readme §13) executed jakob's two laws
 and the K11 recommendations, and left these for his eye:
@@ -4173,7 +4224,7 @@ executed jakob's rulings and left these for his eye:
   round's wordings): the verify card's seven-day line, `JoinInvalid`'s
   paragraph and `VouchAskInvalid`'s paragraph.
 
-### 128 · What the applicant fix round left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-02**
+### 128 · What the applicant fix round left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-02** · **closed 2026-12-02**
 
 The applicant fix round (readme §13) executed jakob's morning rulings on
 the applicant pages and the vouch pair, and left these for his eye. His
@@ -4212,6 +4263,10 @@ evening ruling closed all but the seam's half of the for-good dismissal
   the fix round's wordings): `Browsing from @mira's view — your first
   opinion starts your own.`, `See @noor's profile`, `Your post waits — it
   arrives when someone vouches you in.`
+
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+the for-good dismissal is account state on the wire (`dismissVouchBack`, `User.vouchBackDismissed`),
+read by both apps.
 
 ### 129 · What the filter-and-olive round left for rulings · *design* · **filed 2026-10-02** · **closed 2026-10-02**
 
@@ -4342,7 +4397,7 @@ come back together:
 - **The beyond-this-app face.** How the reading surfaces show a target
   that lives outside CoGra.
 
-### 134 · What the comment edit's withdrawals left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05**
+### 134 · What the comment edit's withdrawals left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05** · **closed 2026-12-02**
 
 The comment edit's round (readme §13, *The comment edit's withdrawals*)
 drew backlog 126 and left these for jakob's eye:
@@ -4366,7 +4421,10 @@ drew backlog 126 and left these for jakob's eye:
   take the one additive record `RefPairEdit` stages. api-spec has to
   serve both for a comment's citations as it does for a post's.
 
-### 135 · What the applicant remainder left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05**
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+`Comment.references` serves `withdrawalCost`, and both apps stage a comment's withdrawals.
+
+### 135 · What the applicant remainder left for rulings · *design + contract* · **filed 2026-10-02** · **ruled 2026-10-05** · **closed 2026-12-02**
 
 The applicant remainder (readme §13) executed jakob's six rulings and
 left these for his eye:
@@ -4391,7 +4449,10 @@ left these for his eye:
   dismissal is account state (auth.md), so the line follows when the seam
   (048) lands it.
 
-### 136 · What the 134 and 135 residue left for rulings · *design + contract* · **filed 2026-10-05** · **ruled 2026-10-05**
+Closed by the implementation loop's census (seam 537 A, `tmp_dev/2026-12-02-census-532/census-532.md`):
+roadmap.md's line names the dismissal memory as account state, `User.vouchBackDismissed`.
+
+### 136 · What the 134 and 135 residue left for rulings · *design + contract* · **filed 2026-10-05** · **ruled 2026-10-05** · **narrowed 2026-12-02**
 
 The residue round (readme §13, *The 134 and 135 residue*) executed
 jakob's seven rulings and left these for his eye. The design bullets are
@@ -4424,6 +4485,11 @@ closed (jakob 2026-10-05, "1-5 all as recommended"; the rulings digest
   waits for its uploads, holding the press client-side; a standing
   citation's `ReferenceClaim` has to say its target was removed and
   carry the removal mark, as a kept pick's target does.
+  Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+  `tmp_dev/2026-12-02-census-532/census-532.md`): both apps hold Sign
+  for the uploads. The removed target's mark needs no contract change
+  (`ReferenceClaim.target` resolves to a Post or Comment carrying
+  `removal`); both apps still owe selecting and drawing it.
 
 ### 13X-passc-entry-b · What the applicant and vouch sidecars left for rulings · *design + docs* · **filed 2026-10-05** · **closed 2026-10-05**
 
@@ -4824,7 +4890,7 @@ each with the lane's recommendation in the round's report:
   second deletion request supersedes the first, and the handle's taken
   answer arrives after the dialog's `Change it`.
 
-### 13X-close-bite · What the close bite left open · *design* · **filed 2026-10-05**
+### 13X-close-bite · What the close bite left open · *design* · **filed 2026-10-05** · **narrowed 2026-11-12**
 
 The close bite (readme §13) executed the fabric's last ruling and left
 these for jakob's eye, each with the lane's recommendation in its report:
@@ -4867,7 +4933,7 @@ mails across the tree. No lane redraws a fixture ahead of it.
   sol@ferreira.studio.` The words are blessed; the address settles in
   this pass.
 
-### 13X-exec-night · What the night-rulings execution left open · *design + contract* · **filed 2026-10-06**
+### 13X-exec-night · What the night-rulings execution left open · *design + contract* · **filed 2026-10-06** · **narrowed 2026-11-23**
 
 The night rulings executed (readme §13) left these for jakob's eye:
 
@@ -4922,7 +4988,7 @@ it).
 - **Until ruled,** the role stays generated and unspent; no lane spends
   it to give it a home.
 
-### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13**
+### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13** · **narrowed 2026-10-14**
 
 Round 9 (readme §13) wrote the vantage law and moved the vouch card's
 act onto the stance face. These are the drawing-level calls it could not
@@ -4973,7 +5039,7 @@ make alone:
   Whose read a guest's tag page or profile shows is two readings until
   ruled.
 
-### 140 · What the own-stance round left for jakob · *design + contract* · **filed 2026-10-16**
+### 140 · What the own-stance round left for jakob · *design + contract* · **filed 2026-10-16** · **narrowed 2026-10-16**
 
 Round 13 (readme §13) drew jakob's own-stance rulings: the full pad on
 one's own post, the post edits' opinion row inert at (0, 0), and the
@@ -5014,7 +5080,7 @@ make alone:
 - ~~**The pad help's draft.**~~ Superseded by round 15's draft (item
   142).
 
-### 141 · What the search-law round left for jakob · *design + contract* · **filed 2026-10-16**
+### 141 · What the search-law round left for jakob · *design + contract* · **filed 2026-10-16** · **narrowed 2026-11-11**
 
 Round 14 (readme §13) drew the unified search law and the sectioned
 results, people first, capped at three. These are the calls it could
@@ -5070,7 +5136,7 @@ not make alone:
   follows them. Start with # to find tags and what carries them." The
   blessed text stands until he rules.
 
-### 142 · What the census revert left for jakob · *design + contract + docs* · **filed 2026-10-16**
+### 142 · What the census revert left for jakob · *design + contract + docs* · **filed 2026-10-16** · **narrowed 2026-10-16**
 
 Round 15 (readme §13) drew PR-101: the authoring pad one axis again
 (`AttachmentPad`), the face stance an Opinion of its own. jakob ruled
@@ -5240,7 +5306,7 @@ it on its own.`
   the clip; `CommentEditVideo`'s `clip` setting draws a clip picked in the
   edit. The post's edit keeps the staged refusal.
 
-### 149 · What round 27's registrations left undrawn · *system* · **filed 2026-10-29**
+### 149 · What round 27's registrations left undrawn · *system* · **filed 2026-10-29** · **narrowed 2026-11-11**
 
 Round 27 (seam 252, items 1 and 5) registered what the asks named and
 stopped there. Two families stay unregistered until a board draws them:
@@ -5344,7 +5410,7 @@ person rows (`invites.application`, `profileStances.list.row`,
 the lowercase UUID the wire carries; everything inside a card follows its
 key. No path moved.
 
-### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11**
+### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11** · **narrowed 2026-12-02**
 
 Round 33. `redactedAccount`, `redactedApplication`, `redactedRow` and
 `redactedOpinion` key by the deleted person's actor id, and each rule ends
@@ -5355,6 +5421,11 @@ the live rows' say "id". A rule is reworded only in a named breaking change
 (readme's registry law): for jakob and impl, whether to reword the four in
 the next one, and whether "actor id" and the person's id are one wire field
 (both clients mint the live rows from `User.id`, seam 263).
+
+Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
+`tmp_dev/2026-12-02-census-532/census-532.md`): seam 274 answers that they are one wire field, and no
+client change follows a reword. What stays is the reword itself, design's, in the next named breaking
+change of the registry (with item 130's frame key).
 
 ### 155 · After Close: where a seal's, an edit's and the handle change's act shows · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -5421,7 +5492,7 @@ thing's or the application's own row (`Removing…`, `Closing it…`), drawn on
 each dialog's `removing` or `closing` setting. The failure's words on that
 row are 167.
 
-### 157 · The feed's failed re-query has no drawing · *design* · **filed 2026-11-11**
+### 157 · The feed's failed re-query has no drawing · *design* · **filed 2026-11-11** · **closed 2026-11-30**
 
 Round 35 (T8, seam 256-B-14). `FeedSheet.md` rules that Done keeps the
 filter that was set when the new ranking fails, and the feed shows the
@@ -5430,6 +5501,10 @@ drawn faults are a next page's (`ProfileMoreFailed`, Notifications'
 `Couldn't load more`) and a whole profile's (`ProfileUnreachable`). For
 jakob: the feed's failed read, drawn once — its line and where the band and
 the filter trigger stand over it.
+Closed by round 72 (jakob 2026-11-30, 16e): `Feed`'s `load` chip draws the
+failed first read under the standing band and trigger, `Can't reach the
+server — the feed can't load right now.` over an outlined `Retry`, and the
+failed refresh above the first post.
 
 ### 158 · One more gendered pronoun on a drawn line · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -5557,7 +5632,7 @@ Closed by round 41 (jakob 2026-11-11, S5 "as rec"): `That didn't sign.` with
 application's row is law only (backlog 190). `Close` beside `Closing it…`
 stays as drawn.
 
-### 170 · Invites with nothing but the people you let in · *design* · **filed 2026-11-11**
+### 170 · Invites with nothing but the people you let in · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
 Round 38 (jakob's J3). `InvitesEmpty`, the teaching state, stands when no
 application waits and no link is live (`Invites.md`: "the empty Invites
@@ -5599,7 +5674,7 @@ it"): the line is gone; `Change password` simply stays disabled until the
 three fields hold something. The registered `changePassword.commit.reason`
 is deleted with it, a named breaking change for impl.
 
-### 173 · Names and handles outside the actor chip: no rule yet · *design* · **filed 2026-11-11**
+### 173 · Names and handles outside the actor chip: no rule yet · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
 Round 38, jakob's question with J1 ("whats our general rule for long handles
 /names"). The rule stands only for the chip and its rows (`ActorChip`: never
@@ -5628,7 +5703,7 @@ cases (readme §13, *A long name or handle takes one of three cases*), the
 masters carry them and `NamesLong` draws them; what stays open on boards
 this round did not touch is backlog 183.
 
-### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11**
+### 174 · People you let in: a long list, a hidden person · *design* · **filed 2026-11-11** · **narrowed 2026-11-11**
 
 Round 38. The section lists every person the reader ever vouched in, newest
 first, with no cap and no paging; and nothing says whether a person the
@@ -5686,7 +5761,7 @@ counts among the three. Closed by round 43 (jakob 2026-11-12, the re-ask's
 10 (a)): the first three rows, `Show all` under the third, the kept approval
 above the cap and not one of the three (`Invites`' `applications` chip).
 
-### 181 · Which lists page and which cap · *design* · **filed 2026-11-11**
+### 181 · Which lists page and which cap · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
 Round 40 (jakob: "all lists should not be uncapped in default state"). The
 rule is written once (readme §13, beside the search sections' cap) and drawn
@@ -5742,7 +5817,7 @@ heading (the inviter's name a unit), `ChangeHandleBody`'s line, and
 no new width is chosen. Measured at `@maximiliana_featherstone_haugh` and
 the widest legal handle (round 43's record).
 
-### 184 · Invites with only let-in people: a line for "nothing waiting" · *design* · **filed 2026-11-11**
+### 184 · Invites with only let-in people: a line for "nothing waiting" · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
 Round 40 (jakob: "something has happened there is just nothing new waiting
 for you"). The page draws `New invite` and People you let in with no line
@@ -6790,7 +6865,7 @@ Closed by round 61 (jakob 2026-11-19, told, "all fine" — (a)): copy-voice *A c
 upload* and *Faults by code* (`RATE_LIMITED`) name the upload on the fault side, its line with
 `Retry`; no new words.
 
-### 293 · A chronicle aside that names a deleted account without `on` · *design* · **filed 2026-11-19**
+### 293 · A chronicle aside that names a deleted account without `on` · *design* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61. The blessed table gives `on a deleted account` for an opinion's (and so a walk-back's)
 aside. Two chronicle verbs carry the bare handle as their aside, with no `on`: `Mentioned`
@@ -6805,7 +6880,7 @@ Closed by round 62 (jakob 2026-11-23, B3 = (a)): `Mentioned` `a deleted account`
 deleted account` (copy-voice *Naming a removed or deleted thing* and *The chronicle's verbs*;
 `ProfileOther.md`), drawn on `ProfileOther`'s `aside` chip, the mention wearing the reserved disc.
 
-### 294 · A deleted account's notifications · *design* · **filed 2026-11-19**
+### 294 · A deleted account's notifications · *design* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61 (backlog 286's last: "an actor, not a pointer"). Every notification is a sentence with
 the actor's handle as its subject (`Notifications.md`); once the actor's account is deleted the
@@ -6821,7 +6896,7 @@ the actor's place, the rest as it stands, the empty disc in the picture's place 
 swept piece reads `in a deleted account's removed post` (`Notifications.md`, copy-voice; drawn as
 `Notifications`' `actor` chip).
 
-### 295 · A comment's references sheet has no board · *system* · **filed 2026-11-19**
+### 295 · A comment's references sheet has no board · *system* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61 (impl seam 380: "a comment's tags line and its refs sheet"). The comment's tags line is
 registered (`…commentCard.tagsLine`, `.tag`, `.counts`); its count opens the tags-and-references
@@ -6837,7 +6912,7 @@ Closed by round 62 (jakob 2026-11-23, B5 = (a)): `RefsSheet` registers under `po
 `CommentRefsSheet` draws the comment's sheet over the thread under the same paths; the thread's
 reference counts lead to it.
 
-### 296 · Where a tag's or a citation's chronicle act opens · *design* · **filed 2026-11-19**
+### 296 · Where a tag's or a citation's chronicle act opens · *design* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61. copy-voice *The chronicle's verbs* gives a tag's and a citation's acts their words and
 discs, and no sidecar says where their card opens; `Profile`'s `act` chip draws them, removed
@@ -6850,7 +6925,7 @@ opens the tagged or cited post's detail, its mark there once removed (`Profile.m
 `ProfileOther.md`, `ProfileDeleted.md`, `ProfileOtherHeld.md`); `Profile`'s `act` chip draws both
 cards as doors. A comment's (`Tagged a comment`, `Cited a comment`) is backlog 300.
 
-### 297 · A pending act's place when it is not the newest · *design* · **filed 2026-11-19**
+### 297 · A pending act's place when it is not the newest · *design* · **filed 2026-11-19** · **closed 2026-11-23**
 
 Round 61. The chronicle is newest first and a pending act wears the age `now`; the drawings settle
 the newest act (`Profile`, `ProfileOther` `chronicle` = `settling`), so the order holds. The Posts
@@ -6867,7 +6942,7 @@ reply branch, taking its place in the order when it lands (`ProfilePosts.md`, `P
 `api-spec.md:226-232`). The four tabs' `settling` draws it at the head, `settling-two` two of them
 (`now`, then `3m`). The Everything tab's settling rows stand as they were (backlog 298).
 
-### 298 · The Everything tab's settling rows against the landed-only chronicle · *design* · **filed 2026-11-23**
+### 298 · The Everything tab's settling rows against the landed-only chronicle · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 62. Two passages disagree. The design, round 61 (jakob 2026-11-19, B2 (a)): a still-settling
 act shows on every tab of every profile — `Profile.md:31`, `ProfileOther.md:27` ("a chronicle card
@@ -6883,7 +6958,7 @@ sentence): the Everything tab shows a person's still-settling posts and comments
 newness, and every other act once landed (`Profile.md`, `ProfileOther.md`); the drawn settling act is
 a published post, so nothing is redrawn.
 
-### 299 · A long tag outside lists — the places held for jakob · *design* · **filed 2026-11-23**
+### 299 · A long tag outside lists — the places held for jakob · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 62 built the list places (the chronicle aside, Explore's recent row, the seal's Tags row, the
 filter sheet's `One tag` chip). The census (`tmp_dev/2026-11-23-design-round62/census-long-tags.md`)
@@ -6906,7 +6981,7 @@ the composer's pills and their tags sheet (`TopicRemovable`), the tag pad's titl
 the withdrawn line, the pad's sentences, the trace's topic block). Measured at 360 px with both
 128-character names. O5 (the live search field) is not a list and stays as drawn.
 
-### 300 · Where a comment's tag or citation chronicle act opens · *design* · **filed 2026-11-23**
+### 300 · Where a comment's tag or citation chronicle act opens · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 62. jakob's B2 (a) opens the tagged or cited POST from its chronicle act; copy-voice also
 names `Tagged a comment` and `Cited a comment` (*The chronicle's verbs*), and backlog 296's option
@@ -6917,7 +6992,7 @@ Closed by round 63 (jakob 2026-11-23, B2 = (a)): `Tagged a comment` / `Cited a c
 comment in its thread, landed on (`Profile.md`, `ProfileOther.md`, `ProfileDeleted.md`,
 `ProfileOtherHeld.md`). No board draws a comment's act.
 
-### 301 · A long settings value on a board · *design* · **filed 2026-11-23**
+### 301 · A long settings value on a board · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 62. `SettingsRow`'s value now ends in "…" with its label whole (jakob 2026-11-23, E10),
 measured with an injected 68-character address at 360 px (value 195 px wide, cut; label 35 px,
@@ -6928,7 +7003,7 @@ measurement stands as the proof.
 Closed by round 63 (jakob 2026-11-23, B5 = (b)): the measurement stands as the proof; no board draws
 a long value.
 
-### 302 · Two settling cases impl kept: a hidden account's own profile, a settling post removed before it lands · *design* · **filed 2026-11-23**
+### 302 · Two settling cases impl kept: a hidden account's own profile, a settling post removed before it lands · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 63 (impl seam 412). Impl lists, as today: (1) a hidden account's still-settling entry on its own
 profile; (2) a still-settling post removed before it lands, listed with both marks. What the tree says:
@@ -6950,7 +7025,7 @@ place for it; "under the age" above was the lane's gloss, not the master's), its
 `settling-removed`. (1), the hidden account's own profile, needs nothing: the list rules carry no
 exception.
 
-### 303 · Where a failed attach of the applicant's own key stands · *design* · **filed 2026-11-23**
+### 303 · Where a failed attach of the applicant's own key stands · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 63, item 7 (jakob 2026-11-23, point 5 (a)): the law is written (`ApplicantFeed.md` — the house
 line `That didn't go through.` with `Retry`, never a fresh key, never "another account"), and the
@@ -6968,7 +7043,7 @@ Closed by round 66 as (b) (jakob 2026-11-23, "Attach i guess and body is fine"):
 It hasn't reached your application yet.` (the app: `…is in this app…`), and `Create my key` gives way
 to `That didn't go through.` with `Retry`, `feed.keyCard.attachFault`.
 
-### 304 · Which handle the bare feed's borrowed view speaks · *design* · **filed 2026-11-23**
+### 304 · Which handle the bare feed's borrowed view speaks · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 63, item 4. The genesis moderator's view is `@genesismod` on `TagPage` and `ProfileOther`
 (`GUEST_VANTAGE`, stance-control *A guest's view*), but `FeedBare`'s band names `@noa` (Noa
@@ -6983,7 +7058,7 @@ now name it (`GUEST_VANTAGE`; the band's display name the tree's `Genesis Modera
 the wide anchor cuts `@genesis…'s opinion` (390 px) and `@ge…'s opinion` (360 px), as it cut the
 old handle; on a tag page it stands whole (158 px). `Main` stays the issuer's view.
 
-### 305 · A comment's media on History and Saved — the registry's one-chip rule · *design* · **filed 2026-11-23**
+### 305 · A comment's media on History and Saved — the registry's one-chip rule · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 64, item 5 (impl seam 424). `profile.comments.commentCard.media…` is registered (`ProfileComments`
 chip `comments` = `pictures` / `clip`); `history` and `saved` are not. Their one comment card, @tobias's
@@ -7002,7 +7077,7 @@ Closed by round 65, as (b) inside ruling 39: the `comment` chip on `History` and
 copies standing only at `none`, and registers `commentCard.media`, `.media.dots`, `.media.frame`
 (`<id>/1`, `<id>/2`) and `.media.frame.soundDisc` (`<id>/1`) under `history` and `saved`.
 
-### 306 · The feed score @ada's media comment wears on History and Saved · *design* · **filed 2026-11-23**
+### 306 · The feed score @ada's media comment wears on History and Saved · *design* · **filed 2026-11-23** · **closed 2026-11-23**
 
 Round 65, item 1 (backlog 305 (b), seam 424). On `History` and `Saved` the comment is the feed's own
 card (`CommentFeedCard`), and its row reads the opinion, then the score (`History.md`: "the figure the
@@ -7017,7 +7092,7 @@ board's other states keep every pixel.
 Closed by round 65 as (a), a sample fixture: the comment wears the place's figure, `12.40`, on both
 boards (`CommentMediaCopies`).
 
-### 307 · The pixel harness renders a board two ways under load · *system* · **filed 2026-11-23**
+### 307 · The pixel harness renders a board two ways under load · *system* · **filed 2026-11-23** · **closed 2026-11-24**
 
 Round 65, item 2. Round 64's unexplained differences are the harness, not the boards: one render in
 fifteen to twenty, with four renders running at once, comes out a few pixels off on BOTH trees
@@ -7045,7 +7120,7 @@ the page's base is the tree's `img/`; an unknown chip or a bad value stops the r
 renders (the default state is `geek=off` or `""`). Under eight proofs at once, 3 of 60
 `SeveranceConfirm` comparisons wobbled once and all matched on the second render.
 
-### 308 · How the CoGra mark sits in a 24–40 px avatar disc · *design* · **filed 2026-11-23**
+### 308 · How the CoGra mark sits in a 24–40 px avatar disc · *design* · **filed 2026-11-23** · **closed 2026-11-24**
 
 Round 66, item 3 (jakob 2026-11-23, "logo split ofcourse"). The rule is written (readme §4,
 *Imagery*: the three `system` accounts wear the mark; a person's account its own picture), but the
@@ -7066,7 +7141,7 @@ is `icon.svg` filling the disc, clipped round, at every size and in both themes 
 *Imagery*; `MonogramAvatar`'s `mark`, the tile copied verbatim). `FeedBare`'s band draws
 `@genesis_mod` so at 24 px in place of the monogram `G`.
 
-### 309 · The references sheet when its read fails · *design* · **filed 2026-11-24**
+### 309 · The references sheet when its read fails · *design* · **filed 2026-11-24** · **closed 2026-11-30**
 
 Round 67, item 5 (impl seam 451.1). Impl builds the failed read of `RefsSheet` and `CommentRefsSheet`
 as "the thread sheet's house line" over an outline `Retry` in the rows' place, but the tree draws no
@@ -7079,6 +7154,8 @@ shape over `TransportError`'s default line `Can't reach the server. Check your c
 again.` (existing words, but beside `Retry` it says try again twice); (c) draw the thread sheet's
 own failed read first (`… comments can't load right now.`, an existing line) and the references
 sheet as its twin. Recommendation (a).
+Closed by round 72 (jakob 2026-11-30, 9: `references`): (a), drawn as both sheets' `load` chip
+`failed`, `postDetail.refsSheet.fault` and its `retry`, the sheet at its final height (6).
 
 ### 310 · The posts tabs' next page that does not arrive · *design* · **filed 2026-11-25** · **closed 2026-11-25**
 
@@ -7088,7 +7165,7 @@ Round 68, item 2 and addendum 1 (impl seam 463.3). Drawn on all four card tabs a
 the head and the tab row standing: `ProfilePosts` hides its first post and keeps the second;
 `ProfilePostsOwn` hides the gallery post and keeps the board's shortest sample, `SOL_SECOND_POST`
 landed.
-### 311 · The Everything tab's next page that does not arrive — registered · *design* · **filed 2026-11-25**
+### 311 · The Everything tab's next page that does not arrive — registered · *design* · **filed 2026-11-25** · **narrowed 2026-11-30**
 
 Round 68, item 2. The chronicle's failed next page is drawn only on `ProfileMoreFailed`, a board of its
 own that registers nothing (pattern-exemplar exempt); `Profile` and `ProfileOther` carry no `load`
@@ -7096,6 +7173,8 @@ chip, and `profile.chronicle` has no `moreFault`. The comments tabs' `more` (rou
 copy: a `load` chip on both boards with `more`, the row at the chronicle's foot through
 `ProfileOwnBody`'s `tail` (`ProfileOtherBody` has no such slot yet), keyed `more` under `profile.chronicle`. Held for the word that it is wanted;
 the first page's fault needs a noun from jakob (462.1).
+Round 72 drew the first page (jakob 2026-11-30, 10: `this activity`) as `Profile`'s and
+`ProfileOther`'s `load` chip, `profile.chronicle.loading` and `.moreFault`; the next page stays open.
 ### 312 · `TagPage`'s middle sample name draws the fit rule's 390 result as fixed numbers · *system* · **filed 2026-11-25**
 
 Round 69, item 5 (impl seam 471.4). The `name` chip's `middle` draws the heading at `17px` on `22px`
@@ -7116,10 +7195,449 @@ not. Not the olive register, so not changed in round 70. Two ways that pass, bot
 darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
 words and `Retry` saying the failure as on the olive cards.
 
-### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30**
+### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
 Round 70 (jakob 2026-11-30: "NO HUMAN USES LONG DASHES! ESPECIALLY NOT IN A POST TITLE"). The intro's
 titles carry none now, but `Low tide at six tomorrow — anyone walking the flats?` stands as `@tobias`'s
 sample post on other boards: `TOBIAS_POST` (`_shared.jsx`, the post every board drawing it shows), the
 list at `_shared.jsx`'s `{ kind: "post", … by: TOBIAS }` row and `RefsSheet`'s third reference. Each
 needs a new title without a dash, his to give or to bless; the product's own copy keeps its dashes.
+Round 71 found one more in a person's voice, a description: `SOL_POST`'s `Rubbings from three weekends
+at low tide — paper against the salt crust, …` (`_shared.jsx`, on every board drawing @sol's post), and
+the edit's field copy of it (`EditComposeBody`'s Description).
+Closed by round 75: every sample text in a person's voice on the canonical boards, the masters and
+their examples is written without one (`Low tide at six tomorrow, anyone walking the flats?`, his
+own; @sol's description `…at low tide. Paper against the salt crust, …`), each a proposal for him to
+bless; the post-MVP tree's go to 334.
+
+### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 3 (jakob 2026-11-30, 16b + 22). A failure after a closed surface is a row on the
+`Didn't sign` page; a press-and-hold is not a closed surface, so its row line (`RowSigning`:
+`That didn't sign.` · `Retry` under the face) stays as ruled on 2026-09-30, the row being where the
+reader's finger is. Options: (a) the row line only, as drawn [the round's reading]; (b) the row line
+and also a row on the page, for a reader who scrolled away before the answer. His call.
+
+### 316 · Giving up a row on the `Didn't sign` page · *design* · **filed 2026-11-30**
+
+Round 71, item 1. The page draws no control that gives a row up: a row leaves when its act is taken,
+and the server expires an unfinished act by itself. Options:
+(a) no control, as drawn; (b) a row's own trailing `×` that drops it from this device at once, the
+kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
+
+### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30**
+
+Round 72, item 1 (jakob 2026-11-30, 16a). An account with no recovery code whose lock was lost has no
+key anywhere; `FeedLockLost`'s standing card says so. Ruled: every signing door answers as the
+key-absent doors do, pointing at that card instead of Restore. Written as law (the notice opens,
+nothing is staged or signed, no `Restore the key`). Not written: the words, because every door's
+no-backup words become untrue for this account — `PadKeyAbsent` and its alternates (`Signing needs
+your key, which isn't in this browser — the write waits as pending.`, the no-backup sentence's `Make a
+recovery code on the device that holds it`, and `Keep it pending, restore later`); `ComposeKeyAbsent`
+(`Keep the draft, restore later`); `ReplyKeyAbsent` (`… restore the key before you write.`, or the
+no-backup sentence); `ReplySealKeyAbsent` (`… restore the key to sign this one.`); the vouch pads' key
+notices; `SettingsBackupKeyAbsent` and `YourKeyAbsent` (the no-backup sentence). Options: (a) each
+door's notice carries the standing card's own two sentences in place of its line, with no keep-pending
+or keep-the-draft answer (no new words; a kept pick or draft could only wait for a key that never
+comes); (b) one new line per door pointing at the card on the feed; (c) (a) with the keep-the-draft
+answers kept. Recommendation (a). His call.
+
+### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30**
+
+Round 72, item 5 (jakob 2026-11-30, 21). Ruled: one change in flight; Edit profile's Save inert under
+`Your last change is still settling.`; Edit profile and the badge do not open while the head reads
+`Signing…`. Once the change is taken and not landed the head no longer reads `Signing…`, so the badge
+opens the crop, whose `Next` leads to `AvatarSeal` and a commit the server refuses. Options: (a) the
+crop's `Next` visible and inert with the same line, `ProfileEdit`'s twin; (b) `Sign the change` inert on
+the seal with the line where the gate line stands; (c) the badge stays shut until the change lands.
+Recommendation (a). Undrawn; the law says only that the bug notice never answers.
+
+### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30** · **closed 2026-11-30**
+
+Round 72, item 1. The standing card's ruled body says the account `can still … remove what you posted`
+without a key. `api-spec.md`'s `RemoveContentInput` carries no signature, but the tree treats a
+removal as signed: `DidntSign`'s kinds include `Removal`, and `RemoveConfirm` lists
+`SIGNATURE_INVALID` among its answers. If a removal signs, the card promises what the account cannot
+do. For impl to confirm; the words stand as ruled.
+Closed by round 74 (impl seam 520, facts-518: `removeContent` takes a session and authorship, signs
+nothing, and answers NOT_FOUND, FORBIDDEN, BAD_INPUT or an internal fault): the card's promise holds.
+The tree's signed removal is corrected as a proposal for jakob (his question 20): `SIGNATURE_INVALID`
+leaves the three remove dialogs, `Removal` leaves `DidntSign`, a removal failing after `Close` reads
+`That didn't go through.` with `Retry` under its card, and the no-word-back state moves to
+`SeveranceConfirm`.
+
+### 320 · The sign-out's custody clause against a lost lock · *design* · **filed 2026-11-30**
+
+Round 72, item 1. `SignOutConfirm`'s blessed body promises the key, the draft and the kept opinions
+stay `locked until you sign in again`. `FeedLockLost` is the case where that lock can no longer be
+opened, so the promise holds only while the server can open it. Options: (a) keep the clause, the lost
+lock being rare and told when it happens; (b) a softer clause. His call; nothing changed.
+
+### 321 · A blurred backdrop beside a clip that does not fill the stage · *design* · **post-MVP**
+
+Round 73, item 1 (jakob 2026-11-30, 29.1). A clip on the stream stands whole at its own shape, and the
+stage around it is the stream's black. jakob's idea for later: in place of the black, a blur that
+answers the clip, as the large video apps draw beside short content. Not drawn; the MVP keeps the
+black.
+
+### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30**
+
+Round 73, item 1. `Reel`'s `shape` chip draws `portrait` (the lakeside, 720 × 1280) and `square` (the
+grapes clip's frame, 640 × 640). The tree's sample clips are those two and the canoe (landscape, not
+on the stream), so a 4:5 clip has no picture of its own and `four-five` is not drawn. The one 4:5
+picture in `designs/canonical/img/` is `comment-camera.jpg` (512 × 640), the comment clip's poster,
+which its fixture declares square. Options: (a) draw `four-five` on `comment-camera.jpg` as a post's
+clip; (b) a new 4:5 picture from `assets/photos/` (`05-portrait-4x5.jpg`), the Compose and media canvas
+holding 86 of its 200 files; (c) leave it undrawn, the square showing the same fit. Recommendation (a), no new
+file. His call.
+
+### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30**
+
+Round 73, item 7. The reader's own avatar on the rail opens their own profile in the stream's stack,
+on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
+only as the tab's root; the drilled-in own profile with a back arrow is undrawn. A drawing item; the
+`graph.json` edge names `Profile` and says so.
+Round 77, a STOP: the rules decide the arrival (Posts lit, `Profile.md:25`), the arrow's words and
+the lit bar slot (the originating root stays lit, §13), not the head. `Profile` wears the own band
+(the gear, chats and the bell) and no back arrow; `ProfileOther` wears a `PageHeader`, the arrow and
+the handle as its title, the band law giving a detail surface's bar only the way back. Options: (a)
+`ProfileOther`'s head, `@sol` as the title, the band gone, the own actions row (Edit profile,
+Invites, ⋮) kept [lean: the band law]; (b) the own band kept whole, the back arrow added before the
+wordmark; (c) the arrow in the wordmark's place, the gear kept as the band's trailing control. For
+jakob.
+
+### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30**
+
+Round 73, item 4. `Undo` puts the hidden person's clips back in their places and leaves the screen on
+the clip it shows (jakob 2026-11-30, 29.4). On `ReelMenu`'s `emptied` the screen shows no clip, so
+the ruling does not say which clip takes the screen. Options: (a) the clip the hide was made from,
+its place in the list held [lean]; (b) the list's first clip. Law and edge say only that the clips
+come back.
+
+### 325 · The unfolded caption's scroll cannot be drawn at 1× · *design* · **filed 2026-11-30**
+
+Round 73, item 6. A caption scrolls inside itself past half the stage (jakob 2026-11-30, 29.6). A
+description is at most 500 characters (`ComposeDetailsCaps`), about eleven lines in the caption's
+298px at 1×, so the unfolded caption reaches about 230px of the stage's 389 and never scrolls on a
+board. It scrolls only at a larger text scale, which is after the MVP. `Reel`'s `caption` chip draws
+`unfolded` only; the scroll is law. Options: (a) leave it law [lean]; (b) a board at a larger text
+scale once large text is drawn.
+
+### 326 · The viewer's status-strip sentences against PR-56 · *design* · **filed 2026-11-30** · **closed 2026-11-30**
+
+Round 73, item 3's sweep. `ViewerVideo.md:5`, `ViewerPicture.md:5` and `ViewerLandscape.md:11` still
+read the 2026-10-09 wording ("the system status bar stays the system's, its strip never painted black
+or any colour by the viewer") that PR-56 replaced for the stream (seam 169, seam 512). Whether the
+viewer's strip shows its black ground with light icons the way the stream's shows its dark ground is
+for impl to confirm; the stream's sentences are rewritten, the viewer's are not.
+Closed by round 74 (seam 512: PR-56 and seam 169 hold, the strip showing the ground of the surface
+under it): the three sidecars, `MediaViewer`'s docblock and prompt, the three viewer boards' docblocks
+and the readme's two sentences read the strip as the viewer's black ground with light icons, no paint
+of the viewer's own.
+
+### 327 · The system's navigation strip below the stream's bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
+
+Round 73, item 3. Seam 512 asked what the system's own navigation strip (the gesture pill's band,
+below the shell's bar) wears on the stream under a light app theme, building the stream's dark
+ground with a light pill. That question assumed the bar was dark and the stage ran behind it; now the
+bar wears the app's theme and the stage ends at its top edge (jakob 2026-11-30, 29.3), so by the
+same rule (the strip shows the surface under it) the strip shows the bar's ground in the app's
+theme. For the orchestrator to answer impl.
+
+Closed by the orchestrator's answer to impl (2026-11-30, seam 513 and 523): the shell's bar wears
+the app's theme on the stream, so the system's strip shows that bar's ground, as this item reads.
+
+### 328 · The applicant's locked stance face on the stream's rail · *design* · **filed 2026-11-30**
+
+Round 73, item 7. An applicant's stance face on the rail takes the applicant's lock with its existing
+line, `You can give your opinion once you're in.` (`Reel.md`, `staged-surfaces.md`). The lock's look
+over media — the rail's white face at the locked opacity — is undrawn; no Reel board draws an
+applicant. A drawing item.
+Round 77, a STOP: the face's look is decided (hollow, at the disabled opacity, `Reel.md:145`; the
+bar's `New post` at it too, `ApplicantFeed`'s bar), not where the line answers. `Reel.md:147` says
+`in place`; an applicant's face on the feed answers in a snackbar (`ApplicantFeed.md:73`), while the
+rail's own in-place line is the plate beside the face (`rail.stanceLine`, a hold's row line).
+Options: (a) the snackbar at its house place on the stream, as `Link copied` stands [lean: one
+face, one answer wherever it stands]; (b) the plate beside the face. For jakob.
+
+### 329 · A clip whose shape is not stated, and the stream · *design* · **filed 2026-11-30**
+
+Round 74, item 6 (impl seam 522.1). `Reel.md:3` carries every clip at least as tall as it is wide and
+keeps a clip wider than tall out of the stream; it says nothing of a clip whose shape the post does
+not state (`MediaOptions.aspectRatio` is nullable, `docs/implementation/api-spec.md:1214-1215`).
+Android streams it as a square; the web refuses it. Options: (a) it streams, shown whole at whatever
+shape the player reports, as every clip on the stage is [lean: the stage never crops, so nothing is
+lost]; (b) it stays out of the stream and its card opens the post; (c) it streams once the player has
+reported its shape, and stays out before. For jakob.
+
+### 330 · A clip the reader started, back on the stream from its detail, under suppressed autoplay · *design* · **filed 2026-11-30**
+
+Round 74, item 6 (impl seam 522.6). `FeedCover.md:25` says no clip starts on its own under suppressed
+autoplay, and `Reel.md:115` carries the clip's position both ways; nothing says whether a clip the
+reader started by its play disc, carried still playing into the detail by the squish, arrives back on
+the stream playing. Android reads the suppression again and the clip arrives paused. Options: (a)
+paused on the frame it reached, wearing its play disc, as `Feed.md:63` brings a reader-started clip
+back from a sheet [lean]; (b) it plays on, the reader having started it. For jakob.
+
+### 331 · The approval pad's law against the lock and a staged approval · *design* · **filed 2026-11-30**
+
+Round 74, item 5, a STOP. `ApprovePad.md:27` lets a drag move the pick with no GIVEN, and `:35` closes
+the pad on a press outside with nothing signed, though `:33` (Set waiting) and the lock of no word back
+(`NetworkError.md:9`, `PadFailed.md:55`) hold the field still and let the act go on. Behind it: an
+approval fixes its Opinion's values as part of the act (`docs/implementation/auth.md:515-517`), and
+an already-approved application refuses a second approval with BAD_INPUT, the values committing at
+approval (`api-spec.md:5628-5630`, `:5635-5636`), while
+`PadFailed.md:15`, reached through `ApprovePad.md:5`, has Retry sign the pick the pad shows. Options:
+(a) after a fault that follows a staged approval the field holds the approved pick and Retry signs the
+staged vouch (the app's build); (b) the pad stays free and Retry asks the approval again with the new
+pick (needs the server to take a second approval); (c) as today. For jakob.
+
+### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30**
+
+Round 74, item 1's check, a STOP. `rejectApplication` and `rejectLinkApplications` return their own
+payloads, not `PreparePayload` (`docs/implementation/api-spec.md:6193-6194`, `:5642-5661`): by the
+two mutation classes (`:3462-3467`) closing is an ordinary L2 operation that signs nothing, as a
+removal is. `DidntSign` carries `Closed application` as a kind, and `RejectConfirm.md` and
+`RejectAllConfirm.md` send a closing that fails after `Close` there. Options: (a) as the removal's
+proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and no row on the page;
+(b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
+jakob, with question 20.
+
+### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
+
+Round 74, item 1. `FeedRemoveConfirm`'s `closedFailed` draws the line in round 41's place, under @sol's
+card (card foot at y 758, the line from about 766), and the bottom bar starts at y 779 on the 390 × 844
+board, so most of the line stands behind the bar. Round 41's drawing had the same geometry. Options:
+(a) the board scrolls the feed so the card's foot and its line stand above the bar, as the feed's
+scrolled boards do [lean]; (b) leave it, the sidecar carrying the line. A drawing item.
+Closed by round 74's addendum: (a), `closedFailed` alone draws the feed scrolled 96px (`FeedScrolled`'s
+way), so the line stands whole above the bar; no other value moves. `RemoveConfirm` and
+`CommentRemoveConfirm` draw no after-Close state.
+
+### 334 · Long dashes in a person's voice on the post-MVP boards and the core-loop prototype · *design* · **filed 2026-11-30**
+
+Round 75 swept the canonical boards only; the post-MVP tree shares no fixture with them and was
+reported, not changed. Its person-voice strings still carry `—`: the chat lines (`Low tide's at six
+tomorrow — anyone walking the flats?`, `I'll bring the spare boots — tell me your size.`,
+`Forty-two — thank you!` and about a dozen more), join requests and invitations, the salt-maps
+versions (`SALT_MAPS_CURRENT`, `SALT_MAPS_EARLIER`, `SALT_MAPS_PICTURE`), the comment versions and
+chat previews of `The third headland light is real — …`, @mira's bio versions and `SALT_PRINTS`'s
+description; and one post in `designs/core-loop/data.jsx` (`… Leaving both up — the second one says
+it better …`). The same sweep, the same rule (a comma or a full stop, the product's copy untouched);
+the product's own lines there (`A group chat — invite only.`, the encrypted notices) stay. A lane item, no ruling needed beyond 314's.
+
+### 335 · An edit refused because its post or comment was removed while it stood open · *design* · **filed 2026-12-02**
+
+Round 77, item 1. `BAD_INPUT` at `id` answers two causes on an edit's prepare: an edit already in
+flight, and content removed (`api-spec.md`'s `PreparePostEditInput` and `PrepareCommentEditInput`,
+"at prepare, and again at the pre-sign leg for an edit prepared while the removal ran";
+`crates/api/src/content.rs`, `removed content takes no edit`). Round 77 gives the first its answer,
+the hold, and scopes it to the edit's own read. The second has none: no sidecar says what the edit
+reads when its post or comment was removed from another device while it stood open, so it falls to no
+named answer, and the bug notice would be wrong (nothing broke). Options: (a) the edit closes onto the
+post's page, its removal mark standing, as a removal shows its mark at once elsewhere (round 73,
+29.5) [lean]; (b) the answered-refusal line `That didn't go through. Try again.`, whose `Retry` can
+never clear; (c) a line of its own (new words). For jakob.
+
+### 336 · The held edit or profile change when the last one never lands · *design* · **filed 2026-12-02**
+
+Round 77, item 1. `ProfileEdit.md:99` and the five edits' law lift the hold only when the last change
+lands. A change that never lands brings its did-not-land card (`ComposeExpired`), nothing is in
+flight any more and the server takes a new change (the settling-acts audit, rows A5 and A13), but no
+rule lifts the line on an edit standing open. Options: (a) the line goes and the commit answers when
+the did-not-land card arrives [lean]; (b) the line stands until the edit is next opened. For jakob;
+it touches the profile's ruled family as much as the edits'.
+
+### 337 · A change staged while the hold stands: the profile's two rules · *design* · **filed 2026-12-02**
+
+Round 77, item 1, a contradiction found in `ProfileEdit.md`. `:47` makes `Save` answer once a field
+stages the first change; `:95` and `:99` keep `Save` inert under `Your last change is still settling.`
+until the last change lands, staged or not. The edits' law, mirrored in round 77, follows `:99`: the
+line holds the footer's place until the landing, the count returning with it, and only the opening
+(nothing staged) is drawn. Options: (a) the hold wins until the landing, `:47` read as the rest state's
+rule [lean, the ruling's "one change in flight"]; (b) staging lifts the hold and the server's refusal
+at the commit answers instead. For jakob; nothing changed on the profile.
+
+### 338 · Sign-in's per-IP limit and its backoff send one answer, and copy-voice gives them two lines · *design* · **filed 2026-12-02**
+
+Round 78, item 2 (audit C6). `logIn` is guarded by a per-IP window, then the per-email backoff
+(`schema.graphql` on `logIn`). Both refuse as `RATE_LIMITED` with no field and no time, so the client cannot
+tell them apart (seam 537, point 14). `copy-voice.md`'s `RATE_LIMITED` entry gives the backoff the drawn
+`Too many tries in a row. Wait a moment, then try again.` and "every other visible one" `Too many tries. Wait
+a little, then try again.`. Options: (a) both read the drawn line [lean]; (b) both read the general line,
+and `SignInLimited` changes; (c) the contract separates them. For jakob; it pairs with audit C4 ("a moment"
+for a backoff capped at 15 minutes).
+
+### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02**
+
+Round 78, item 2 (audit B6). `verifyEmail` spends the per-IP token-confirm budget (`auth.md`, *Rate
+limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token confirms"). `Verified` and
+`VerifiedApp` draw only success: there is no fault slot, and no no-answer line either. Options: (a)
+`ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
+under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
+
+### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02**
+
+Round 78, item 1 (audit B7). `Settings.md`'s `Revoke` and `Sign out everywhere else` say "the network error
+answers" and name no place; an answered refusal (INTERNAL) has neither words nor place. Options: (a) the
+card form of `Invites`' `Revoke`, `That didn't go through.` with `Retry` at the row's end [lean]; (b) the
+snackbar `That didn't send. Try again.`; (c) the in-place line above the group. For jakob.
+
+### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02**
+
+Round 78, item 4 (audit B15). `deleteApplicantAccount` answers FORBIDDEN for an applicant whose address
+approval funded, re-checked under the account lock (`schema.graphql`); `DeleteAccount.md` has success,
+no answer and INTERNAL only. The key attach's race (`KeyDecline.md:21`, `RecoveryCode.md:37`) closes onto
+the member's key-elsewhere card, words that do not fit here. Options: (a) Settings returns, the row in its
+`LOCKED` look, the snackbar `You can delete your account once your registration lands.` (`Settings.md`)
+[lean]; (b) the in-place FORBIDDEN line, whose `Retry` cannot clear; (c) new words. For jakob.
+
+### 342 · The key backup's oversize refusal is pinned to a field the screen lacks · *design* · **filed 2026-12-02**
+
+Round 78, item 3 (audit B8). `uploadKeyBackup` refuses a blob past 4 KiB as `BAD_INPUT` at `blob`
+(`api-spec.md`; `mutation.rs`). Copy-voice's `BAD_INPUT` entry reads a field's refusal on that field and a
+no-field one in place; nothing covers a field the screen does not show. A bug of ours only (the client
+writes the blob). Options: (a) the answered-refusal line in place [lean]; (b) the bug notice's panel. For
+jakob.
+
+### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02**
+
+Round 78, found on item 3. From the ceremony, `I've written it down` attaches the key and then uploads the
+backup, and the upload needs the attached key (`uploadKeyBackup` refuses an account with no key). A refused
+or unanswered upload followed by a closed tab leaves the key attached with no backup, while
+`RecoveryCode.md` says "nothing this screen would make exists". Options: (a) the next open stands as after
+`I accept the risk` (`KeyDecline`): key made, no backup yet [lean]; (b) the code screen comes back with a
+fresh code; (c) the implementation side's word first on undoing the attach. For jakob.
+
+### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02**
+
+Round 78, found on item 1. Copy-voice's read faults (*No answer at all*, "A read with nothing loaded") cover
+no answer only. A read the server answers `INTERNAL`, such as `ResetNew`'s link check or a surface's first
+load, falls to no line. The forms that read at their press (`Restore`, `InviteEntry`) now take the form's
+answered-refusal line (round 78). Options: (a) the read's no-answer line for both, as a card's two answers
+read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
+
+### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02**
+
+Round 79, item 4, a PROPOSAL not drawn (audit B9; seam 537, point 10). `approveApplicants` refuses
+`BAD_INPUT` pinned to the entry (`approvals.<i>.application`): already approved, already rejected, the
+applicant already landed, unknown or another member's queue, no longer approvable, email not verified,
+no key attached (`facts-533.md` §10). `ApprovePad.md` reads only a `BAD_INPUT` naming no field; both apps
+show `That didn't send. Try again.` with a `Retry` that re-sends the refused approval. The ask pad's
+branch (`VouchAskPad.md:27`) opens `VouchAskUnusable`, whose words cover one case alone, `@noor is
+already in` · `See @noor's profile`, on a page whose back arrow returns where a link opened. The
+not-registered cases have words on Invites: the row's `Not fully registered yet` and the snackbar
+`@imke has to finish registering before you can approve`. Approved or closed elsewhere, unknown and no
+longer approvable have none. Options: (a) the mirrored branch: Set closes the pad and the case answers in
+its own words, the landed case on `VouchAskUnusable`, the not-registered case as its row does, words of
+jakob's for the rest [lean: the ask path's ruled shape]; (b) the row leaves the queue and the pad closes
+onto Invites, the queue read again, silent or with a snackbar in new words; (c) a line in the pad in
+place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
+
+### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02**
+
+Round 79, item 2, not written (audit C7; seam 537, point 13). The switch writes `setPreferences`. The
+comforts' rule (copy-voice, *A read-side comfort that fails*) names save, unsave, hide, undo, unhide and
+the default license, never a switch, and its reading is the row's `That didn't go through.` with
+`Retry`, where `Settings.md` gives the switch no second line, on or off. Both apps put the switch back and
+show the snackbar `That didn't send. Try again.`, also for an answered fault, against
+`NetworkError.md`'s "a failure is never carried on the snackbar". Options: (a) the comforts' rule takes
+the switch: it goes back and the row's second line reads `That didn't go through.` with `Retry` while
+the failure stands [lean: one rule for every read-side comfort]; (b) the switch goes back and the
+snackbar carries no answer and an answered fault, as both apps do; (c) the switch goes back silently.
+For jakob.
+
+### 347 · A clip the server could not re-encode: the fault or the refusal · *design* · **filed 2026-12-02**
+
+Round 79, item 1 (audit A4; seam 537, point 9). A clip the server re-encodes reads as still uploading
+(round 79). When the re-encode ends `FAILED` (`failureReason`; "Uploading the file again is a fresh
+attempt", `schema.graphql`), both apps show the server's reason with `Remove` alone. Copy-voice's refusal
+(*A picture the server refuses at upload*) rests on "retrying cannot change the answer" for a file
+refused at its upload, and the contract says a second upload is a fresh attempt, so the rule's words do
+not settle it. Options: (a) the refusal, `That video didn't upload.` with `Remove it` alone, the gate's
+`The video didn't upload.` [lean: the reasons (too long, no encoder, gave up) rarely change, and both
+apps draw it]; (b) the fault, `That video didn't upload.` with `Retry`, a fresh upload, and `Remove it`;
+(c) by reason, which needs a code on the wire. The reason's own words on screen are the implementation
+side's. For jakob.
+
+### 348 · Three choices stay on this device and the page says so for one · *design* · **filed 2026-12-02**
+
+Round 79, found on item 2. Copy-voice (*Where a setting lives is said only when it is this device*):
+"one that stays on this device says so where it is set", Reading's `Both choices stay on this device.`
+being that line. `Settings.md` keeps three more choices on this device, the theme, the input (`The pad`,
+`Sliders`, `Typed values`) and `Confirm multi-action submits` (round 79), and nothing on the page says so
+for them. Options: (a) each group says so in its "?" or footnote, new words; (b) the rule reads as
+Reading's alone, the theme being a platform convention; (c) as drawn. For jakob.
+
+### 349 · Where a still-settling post stands on the chronicle: "lead" or "by newness" · *design* · **filed 2026-12-02**
+
+Round 79, item 5, inspected, not resolved (seam 537 A). `api-spec.md` (`User.chronicle`): the posts and
+comments a person signed that are still settling "lead it"; `schema.graphql`: "ahead of them".
+`Profile.md:31`, `ProfileOther.md:27`: "in its place by newness among the landed ones". jakob's
+2026-11-23 point 6 accepted the recommendation "at its head" and added "ride the lists in their normal
+position … very high at the top if not the first ones". Under the docs' clock (landed entries in landing
+order, pending ones above every epoch) both sentences put a settling act first; they part only if
+newness is read by signing time, where an act signed later and landed first would stand above it. The
+Posts and Comments tabs' law says "at the head of the list, above every landed one". Options: (a) the
+docs' reading: the chronicle's sentence says the head as the tabs' do [lean: his accepted words]; (b)
+signing time, and the docs change. Neither side is changed. For jakob.
+
+### 350 · The Reel's seek line while the first frame loads · *design* · **filed 2026-12-02**
+
+Round 80, item 6 (seam 544, point 4; seam 545, point 4). `Reel.md:23`: "ALWAYS the stream wears
+reel.soundDisc and reel.seekLine"; the board's `state` chip draws no seek line on `loading` (round 73,
+jakob 2026-11-30, 29.2), nor on `unloaded` and `unloaded-bare` (`Reel.jsx`, `seekShown`). No ruling
+covers the wait. Android keeps the line on the loading face. Options: (a) no line before there is a clip
+to seek, and the sentence names the waits as its exception [lean: the board as drawn, nothing to seek];
+(b) the line shown empty on the waits, and the board draws it. Nothing changed. For jakob.
+
+### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02**
+
+Round 80, item 6 (seam 544, point 7; seam 545, point 7). The switch is all that exists: `Settings.md:39`
+(it flips, no dialog asks), `:41` (it stays on this device), copy-voice's *The multi-action switch*, and
+one clause in `docs/implementation/roadmap.md:105`. No sidecar reads it, no board draws a confirmation,
+no flow names one, and the web's `MultiActionConfirm` is mounted nowhere. Options: (a) name the flows it
+governs and draw the confirmation, new words; (b) retire the switch, every signing of several acts
+already passing a seal that lists what is signed. What Android does with it is asked of the
+implementation loop (seam 545). Nothing changed. For jakob.
+
+### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02**
+
+Round 80, item 1. A target a passed proposal removed wears `Removed under the platform's rules`
+(copy-voice, *Two removal marks, never interchangeable*). In `StagedReference`'s row (`EditCompose`,
+`CommentEdit`, `KeptPicksReview`) and the seal's acts card (`KeptPicksSeal`) the line ellipsizes at the
+board's width (`Removed under the platform's …`, measured round 80), though copy-voice's kept-picks list
+already names it for the pick's row. Options: (a) the line wraps to a second line in these rows, the
+row growing [lean: the mark is never cut, and the rows already grow for a consequence line]; (b) the cut
+stands, the full line spoken; (c) a shorter line for one-line places, new words. Not drawn. For jakob.
+
+### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02**
+
+Round 80, item 1. The card's whole mark has its moderated reading (`LadderStates.md:23`, drawn without a
+date). The tabs' law gives the author's mark "the removal's date" (`ProfilePosts.md:9`,
+`ProfileComments.md:19`); no law says whether the platform's mark carries one. And a moderated post's
+menu for its own author is unwritten (`FeedRemovedMenuOwn.md:5` is the author's removal; the reader's
+menu is ruled the same whichever removed it, `FeedRemovedMenu.md`). Options: (a) the date under the
+sentence, and the author's menu as the own removed menu [lean: copy-voice's "the removal mark's when" is
+the redaction's moment for any mark, and nothing in that menu depends on who removed it]; (b) no date on
+the platform's mark; (c) the author's menu adds a way to the proposal. Not drawn on the tabs. For jakob.
+
+### 354 · The bottom bar: 64px with its hairline, or under it · *design* · **filed 2026-12-02**
+
+Round 80, item 5, inspected, not changed. The readme (§4, *Spacing and layout*; *Type*) says the bar is
+64px with a hairline top; `BottomNav.jsx` sets `minHeight: var(--bottom-bar-height)` (64px,
+`tokens/spacing.css`) and a 1px `borderTop` with no box-sizing rule, so every board draws 65; the web
+builds 64 with the hairline inside. Options: (a) the sentence follows the boards, "64px under a 1px
+hairline", and the web adds the pixel [lean: no board moves, and the 64 is the slots' height]; (b) the
+master takes the hairline inside and every board with a bar moves by a pixel. For jakob.
+
+### 355 · Explore's collapsing top while searching, and which screens are "the ceremonies" · *design* · **filed 2026-12-02**
+
+Round 80, item 3. The collapse / pin table (readme §4) puts search results under Collapses; on
+`ExploreSearch` the top is the search field and the trigger row (`SearchTriggerRow`), and no sidecar
+names what collapses. Options: (a) the field and the trigger row collapse together and return on the
+way up, as History's search top does [lean: the table's words]; (b) the field pins while a query
+stands. "The ceremonies" under Pins are named nowhere as a list; the entry flow's record names invite
+entry, the vouch screen, the key ceremony, recovery code, sign-in and restore, and `VouchedIn` is the
+vouch-back ceremony. Options: (a) those, `KeyCeremonyUnsupported` as the key ceremony's face [lean]; (b)
+a list drawn up anew. For jakob.

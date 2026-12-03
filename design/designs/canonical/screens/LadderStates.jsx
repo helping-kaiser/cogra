@@ -17,7 +17,7 @@ const VEILED = (sensitive) => (
   <PostCard
     author={SOL}
     title="Salt maps of the coast road"
-    description="Rubbings from three weekends at low tide — paper against the salt crust."
+    description="Rubbings from three weekends at low tide. Paper against the salt crust."
     timestamp="3d"
     media={[{ src: "post-photo.jpg", ratio: "wide", fit: "cover" }]}
     sensitive={sensitive}

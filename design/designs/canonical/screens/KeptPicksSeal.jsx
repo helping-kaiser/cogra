@@ -59,10 +59,11 @@
    batch is done: past 200ms it reads `Signing the picks…` over Back, which
    reads `Close` from the press itself; it, the arrow and the X leave for
    where the review was opened from, and the batch goes on as a whole. Its
-   wait is each target's row, `Signing…` under the face; landed, the
-   snackbar counts it and each anchor wears `Still settling`. Its failure is
-   all-or-nothing and has no drawn place once the review is closed — every
-   pick stays kept, and where that is said waits for jakob (backlog 166).
+   wait is the closed ring around each target's face, `Signing…` spoken only,
+   no line (jakob 2026-11-30, 22.2: one vehicle); landed, the snackbar counts
+   it and each anchor wears `Still settling`. Its failure is all-or-nothing:
+   every pick stays kept and the batch is one row on `DidntSign`, `4 kept
+   picks`, whose `Retry` signs the whole batch again.
    The signing foot is drawn beside the rest one and carries no
    names, so the foot's paths stay one each. */
 export const NODE = "keptPicksSeal";

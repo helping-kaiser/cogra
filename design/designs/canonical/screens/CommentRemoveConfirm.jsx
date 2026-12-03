@@ -26,7 +26,10 @@
    2026-11-11): past 200ms `Remove` reads `Removing…`, and `Keep it` reads
    `Close` from the press itself; it, the scrim, Back and Escape close the
    dialog and the removal goes on, its wait and its answer on the removed
-   thing's own row. The copy is drawn unnamed, so no path moves. */
+   thing's own row: a removal signs nothing, so its failure is the line
+   under the comment's words, `That didn't go through.` with `Retry`, and no
+   row on `DidntSign` (round 74, *proposed*). The copy is drawn unnamed, so
+   no path moves. */
 export const NODE = "postDetail";
 export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing"], default: "asking" } };
 export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none"`;

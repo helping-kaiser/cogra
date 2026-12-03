@@ -25,3 +25,11 @@ WHEN tap the scrim -> the dialog closes onto settings AND the reader is still si
 WHEN press system Back GIVEN the dialog is open -> the dialog closes onto settings AND the reader is still signed in AND NEVER anything is erased
 
 WHEN this device's session is ended from another device GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the key and any picks kept pending stay on this device, sealed AND NEVER they are purged AND NEVER the dialog opens
+
+WHEN the reader switches this device to another account GIVEN a pad or a dialog of the first account stands open over an act -> it closes as Close closes it AND the act goes on under the account that pressed it
+
+ALWAYS an act belongs to the account that pressed it: its wait, its row on DidntSign, its Signed … snackbar and its result stand under that account alone, hidden under another account and there again when it returns
+
+ALWAYS another account never presses the first account's Retry
+
+ALWAYS a card's opinion face is the hollow face under the next account until that account's own read arrives

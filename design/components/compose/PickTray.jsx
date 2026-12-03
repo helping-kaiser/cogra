@@ -35,7 +35,7 @@ import { InlineAction } from "../core/Button.jsx";
    Pictures carry none (jakob 2026-11-12): the row is the tiles alone,
    clipped at the band's edge (`clip`), never scrolled, and Show all is the
    way to the rest. A staged clip is one tile, so its caption
-   always stands, both lines of it. The caller passes `caption` only where it
+   always stands. The caller passes `caption` only where it
    stands; the master never squeezes it into a column.
 
    THE CLIP IS SIDEWAYS ONLY (round 61, backlog 292): `overflow-x: clip`
