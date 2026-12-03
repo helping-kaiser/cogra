@@ -195,9 +195,7 @@ fn path_refusal(path: store::DeletionPath) -> async_graphql::Error {
     wrong_deletion_path(match path {
         store::DeletionPath::Immediate => "an applicant deletes through deleteApplicantAccount",
         store::DeletionPath::ByLink => "this account deletes through requestAccountDeletion",
-        store::DeletionPath::Locked => {
-            "approval funded this account; it can be deleted once it lands"
-        }
+        store::DeletionPath::Locked => "the registration was sent; it can be deleted once it lands",
     })
 }
 
@@ -3555,14 +3553,16 @@ impl Mutation {
     }
 
     /// Deletes an applicant account at once — DeleteAccount's applicant
-    /// case: account, credentials, application, staged acts (those carried
-    /// with the application included), key backup and device locks go
-    /// immediately, every session with them, and no mail is sent. Nothing
-    /// of it reached L1. Answers only on `User.deletionPath == IMMEDIATE`,
+    /// case: account, credentials, application, staged acts (an unsent
+    /// Registration and those carried with the application included), key
+    /// backup and device locks go immediately, every session with them,
+    /// and no mail is sent. Nothing of it reached L1. A voucher's Opinion
+    /// for it is expired with it; an approval's funding and burn stay with
+    /// the address. Answers only on `User.deletionPath == IMMEDIATE`,
     /// re-checked under the account lock: FORBIDDEN for a member, who takes
-    /// the mailed path, and for an applicant whose address approval funded
-    /// — the burn is spent and the Registration staged, so nothing may
-    /// vanish under it; once it lands, the mailed path applies.
+    /// the mailed path, and for an applicant whose Registration was sent —
+    /// it is on its way to Layer 1, so nothing may vanish under it; once it
+    /// lands, the mailed path applies.
     async fn delete_applicant_account(
         &self,
         ctx: &Context<'_>,

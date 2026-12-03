@@ -968,18 +968,19 @@ async fn a_member_cannot_take_the_applicant_path(pool: PgPool) {
     assert_eq!(me(&rig, &alice.token).await["id"], alice.id.to_string());
 }
 
-/// An applicant whose address approval funded cannot delete (B10, keyed
-/// "funded and not member" by design item 69): the burn is spent and the
-/// Registration staged. FORBIDDEN, and nothing is deleted.
+/// An applicant whose signed Registration was sent to Layer 1 cannot
+/// delete until it lands: the act is on its way and nothing may vanish
+/// under it. FORBIDDEN, and nothing is deleted.
 ///
-/// A funded applicant that has not landed is refused the immediate delete, and nothing goes.
-/// ´claim:deletion:a-funded-applicant-cannot-delete´
+/// An applicant whose Registration was sent and has not landed is refused the immediate delete, and nothing goes.
+/// ´claim:deletion:a-sent-registration-cannot-delete´
 #[sqlx::test(migrations = "../../migrations")]
-async fn an_approved_not_landed_applicant_cannot_delete(pool: PgPool) {
+async fn a_sent_not_landed_applicant_cannot_delete(pool: PgPool) {
     let rig = rig(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
+    sign_registration(&rig, &noa).await;
     let staged_before = count(
         &rig,
         "SELECT COUNT(*) FROM staged_writes WHERE actor_id = $1",
@@ -1526,36 +1527,44 @@ async fn a_registered_applicant_reads_the_by_link_path(pool: PgPool) {
     assert_eq!(deletion_path(&rig, &noa.token).await, "BY_LINK");
 }
 
-/// An applicant whose address is funded but whose Registration has not
-/// landed is LOCKED, whatever state its funding row is in (ER-G17,
-/// option (a)). The suite's rig settles a burn at once, so the row is put
-/// back to requested, then failed, to read the states a settlement delay
-/// would show.
+/// The funding is never an input: an applicant whose address an approval
+/// funded, but whose Registration was not sent, reads IMMEDIATE whatever
+/// state its funding row is in. The suite's rig settles a burn at once,
+/// so the row is put back to requested, then failed, to read the states
+/// a settlement delay would show.
 ///
-/// A funded applicant whose Registration is not in the mirror reads locked, in any funding state.
-/// ´claim:deletion:a-funded-unregistered-applicant-reads-locked´
+/// A funded applicant whose Registration was not sent reads immediate, in any funding state.
+/// ´claim:deletion:a-funded-unsent-applicant-reads-immediate´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_funded_unregistered_applicant_reads_locked(pool: PgPool) {
+async fn a_funded_unsent_applicant_reads_immediate(pool: PgPool) {
     let rig = rig(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE");
     approve(&rig, &mira, &noa).await;
-    assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED", "settled");
+    assert_eq!(
+        deletion_path(&rig, &noa.token).await,
+        "IMMEDIATE",
+        "settled"
+    );
 
     sqlx::query("UPDATE auth_admission_fundings SET settled_at = NULL WHERE account_id = $1")
         .bind(noa.id)
         .execute(&rig.pool)
         .await
         .expect("back to requested");
-    assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED", "requested");
+    assert_eq!(
+        deletion_path(&rig, &noa.token).await,
+        "IMMEDIATE",
+        "requested"
+    );
 
     assert!(
         store::mark_funding_failed(&rig.pool, &noa.key.address())
             .await
             .expect("fails the funding")
     );
-    assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED", "failed");
+    assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE", "failed");
 }
 
 /// An applicant whose address was never funded deletes at once: the path
@@ -1571,21 +1580,22 @@ async fn an_unfunded_applicant_reads_the_immediate_path(pool: PgPool) {
     assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE");
 }
 
-/// The trap: a lapsed vouch clears `approvedAt`, but the funding row
-/// stays, so the path never falls back to IMMEDIATE. A lapsed, funded
-/// applicant whose Registration has not landed reads LOCKED and the
-/// immediate verb is refused with nothing deleted; one whose Registration
-/// landed reads BY_LINK.
+/// `approvedAt` is never an input: a lapsed vouch clears it, and the path
+/// still follows the Registration alone. A lapsed applicant whose
+/// Registration was sent and has not landed reads LOCKED and the
+/// immediate verb is refused with nothing deleted; one whose
+/// Registration landed reads BY_LINK.
 ///
-/// A lapsed vouch never unlocks the deletion row, whatever approvedAt reads.
-/// ´claim:deletion:a-lapsed-vouch-never-unlocks-the-deletion-row´
+/// A lapsed vouch never decides the deletion path, whatever approvedAt reads.
+/// ´claim:deletion:a-lapsed-vouch-never-decides-the-deletion-path´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_lapsed_vouch_never_unlocks_the_deletion_row(pool: PgPool) {
+async fn a_lapsed_vouch_never_decides_the_deletion_path(pool: PgPool) {
     let rig = rig(pool);
     let mira = member(&rig, "mira").await;
 
     let noa = applicant(&rig, &mira, "noa").await;
     let vouch = approve(&rig, &mira, &noa).await;
+    sign_registration(&rig, &noa).await;
     assert!(!approved_at(&rig, &noa.token).await.is_null());
     lapse_vouch(&rig, vouch, &noa).await;
     assert!(approved_at(&rig, &noa.token).await.is_null(), "lapsed");
@@ -1633,6 +1643,7 @@ async fn the_deletion_path_names_the_one_verb_that_answers(pool: PgPool) {
 
     let locked = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &locked).await;
+    sign_registration(&rig, &locked).await;
     assert_eq!(deletion_path(&rig, &locked.token).await, "LOCKED");
     let refused = rig
         .gql_raw(Some(&locked.token), DELETE_APPLICANT, json!({}))
@@ -1672,17 +1683,19 @@ async fn the_deletion_path_names_the_one_verb_that_answers(pool: PgPool) {
     );
 }
 
-/// A verb re-derives the path under the account lock: an approval that
-/// funds the address after the path was read, while the verb waits on the
-/// lock, is seen by the verb, which is then refused and deletes nothing.
+/// A verb re-derives the path under the account lock: a send of the
+/// Registration's approval marked after the path was read, while the verb
+/// waits on the lock, is seen by the verb, which is then refused and
+/// deletes nothing.
 ///
-/// A deletion verb re-checks the path under the account lock, so a funding between read and verb refuses it.
+/// A deletion verb re-checks the path under the account lock, so a send marked between read and verb refuses it.
 /// ´claim:deletion:a-deletion-verb-rechecks-the-path-under-the-lock´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deletion_verb_rechecks_the_path_under_the_account_lock(pool: PgPool) {
     let rig = rig(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
+    approve(&rig, &mira, &noa).await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE");
 
     let mut tx = rig.pool.begin().await.expect("begins");
@@ -1692,22 +1705,20 @@ async fn a_deletion_verb_rechecks_the_path_under_the_account_lock(pool: PgPool) 
             .expect("locks the account")
     );
     let verb = rig.gql_raw(Some(&noa.token), DELETE_APPLICANT, json!({}));
-    let address = noa.key.address();
     let account = noa.id;
-    let funder = async move {
+    let sender = async move {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         sqlx::query(
-            "INSERT INTO auth_admission_fundings (address, account_id, amount_micro, request_key)
-             VALUES ($1, $2, 1, gen_random_uuid())",
+            "UPDATE staged_writes SET approval_sends_open = approval_sends_open + 1
+             WHERE actor_id = $1 AND family = 'registration'",
         )
-        .bind(address)
         .bind(account)
         .execute(&mut *tx)
         .await
-        .expect("the approval funds the address");
+        .expect("a send is marked");
         tx.commit().await.expect("commits");
     };
-    let (answer, ()) = tokio::join!(verb, funder);
+    let (answer, ()) = tokio::join!(verb, sender);
     assert_eq!(transport_code(&answer), Some("FORBIDDEN"), "{answer}");
     assert_eq!(
         count(&rig, "SELECT COUNT(*) FROM actors WHERE id = $1", noa.id).await,

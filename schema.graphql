@@ -29,7 +29,8 @@ never re-derive it from `application.*`.
 enum AccountDeletionPath {
 	"""
 	deleteApplicantAccount — removed at once (an applicant whose
-	address was never funded).
+	Registration was never sent to Layer 1, whether or not an approval
+	funded its address).
 	"""
 	IMMEDIATE
 	"""
@@ -39,8 +40,8 @@ enum AccountDeletionPath {
 	"""
 	BY_LINK
 	"""
-	Neither verb opens: funded, Registration not yet in the mirror,
-	not a member.
+	Neither verb opens: the applicant's Registration was sent and has
+	not landed.
 	"""
 	LOCKED
 }
@@ -2237,14 +2238,16 @@ type Mutation {
 	cancelAccountDeletion: AccountDeletionPayload!
 	"""
 	Deletes an applicant account at once — DeleteAccount's applicant
-	case: account, credentials, application, staged acts (those carried
-	with the application included), key backup and device locks go
-	immediately, every session with them, and no mail is sent. Nothing
-	of it reached L1. Answers only on `User.deletionPath == IMMEDIATE`,
+	case: account, credentials, application, staged acts (an unsent
+	Registration and those carried with the application included), key
+	backup and device locks go immediately, every session with them,
+	and no mail is sent. Nothing of it reached L1. A voucher's Opinion
+	for it is expired with it; an approval's funding and burn stay with
+	the address. Answers only on `User.deletionPath == IMMEDIATE`,
 	re-checked under the account lock: FORBIDDEN for a member, who takes
-	the mailed path, and for an applicant whose address approval funded
-	— the burn is spent and the Registration staged, so nothing may
-	vanish under it; once it lands, the mailed path applies.
+	the mailed path, and for an applicant whose Registration was sent —
+	it is on its way to Layer 1, so nothing may vanish under it; once it
+	lands, the mailed path applies.
 	"""
 	deleteApplicantAccount: DeleteApplicantAccountPayload!
 	"""
