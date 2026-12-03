@@ -1222,11 +1222,9 @@ a quick answer never flashes a word.
 - `Didn't sign` — the page that holds every signed act whose surface was
   closed while it signed and that did not go through (jakob 2026-11-30,
   16b + 22): a post, a reply, an edit, a profile or picture change, an
-  opinion from a closed pad or dialog, a closed application and the kept
-  picks' batch. The wait ends, the place stands as it was, and the
+  opinion from a closed pad or dialog and the kept picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change`,
-  `Closed application` (*proposed, round 71*) — with its own `Retry`, which
+  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change` — with its own `Retry`, which
   asks the same signing again; its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
   one row, `4 kept picks`. A post's row opens its draft; a reply and an
@@ -1248,8 +1246,17 @@ a quick answer never flashes a word.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
   wait and failure after `Close`, under the removed post's or comment's
   words. A removal signs nothing (`api-spec.md`, `removeContent`), so its
-  failure is the card's line, never a row on `Didn't sign` (*proposed,
-  round 74*). **Drawn** on `FeedRemoveConfirm`'s `closedFailed`.
+  failure is the card's line, never a row on `Didn't sign` (*blessed
+  (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s
+  `closedFailed`.
+- `Closing it…` · `Closing them…` and `That didn't go through.` with
+  `Retry` — closing an application, or a link's applications, after
+  `Close`: closing signs nothing either (`api-spec.md`,
+  `rejectApplication`), so its failure is the line under the
+  application's row on Invites, or once under the group's label, never a
+  row on `Didn't sign` (jakob 2026-12-03, question 25 (a)). The line is
+  drawn in round 82; until then `DidntSign`'s `several` still draws a
+  `Closed application` sample row, and its sidecar still lists the kind.
 
 Every other commit follows the same construction and needs no separate
 entry: `Sign comment` becomes `Signing comment…`, `Sign in` becomes
@@ -1658,9 +1665,11 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   and fields do not open, a pad's field does not move. `Close` leaves, and
   the act stands as a row on `DidntSign` in the same words, its `Retry`
   asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
-  `SeveranceConfirm`'s and `EditCompose`'s `no-word-back`. A removal signs
-  nothing and asking it again answers the same, so its dialog has the
-  first state alone (round 74, *proposed*).
+  `SeveranceConfirm`'s and `EditCompose`'s `no-word-back` (*blessed (jakob
+  2026-12-03, questions 9 and 10)*). A removal signs nothing and asking it
+  again answers the same, so its dialog has the first state alone (round
+  74, *blessed (jakob 2026-12-03, question 20)*); closing an application
+  signs nothing either (question 25).
 
 Every line here is blessed (the failure pack's, the failure fixes' and
 the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 2026-10-02).
