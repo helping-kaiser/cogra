@@ -6120,34 +6120,38 @@ type AccountDeletion {
 "How the viewer's own account is deleted from here (`User.deletionPath`).
  Derived top-down in one place, which both deletion verbs re-check
  under the account lock: a member is BY_LINK; an applicant whose
- Registration is in the record mirror is BY_LINK; an applicant whose
- address has a funding row in any state is LOCKED; any other applicant
- is IMMEDIATE. `application.approvedAt` is never an input: a lapsed
- vouch clears it, the funding stays, so IMMEDIATE stays shut while
- funded. Whether the account is in its grace is `User.accountDeletion`,
+ Registration is in the record mirror is BY_LINK; an applicant one of
+ whose staged writes may have reached Layer 1 — a send of its approval
+ open, the host's acceptance recorded — is LOCKED; any other applicant
+ is IMMEDIATE, funded or not. `application.approvedAt` is never an
+ input. Whether the account is in its grace is `User.accountDeletion`,
  not this."
 enum AccountDeletionPath {
   "deleteApplicantAccount — removed at once (an applicant whose
-   address was never funded)."
+   Registration was never sent to Layer 1, whether or not an approval
+   funded its address)."
   IMMEDIATE
   "requestAccountDeletion, then the mailed link and the seven-day
    grace (a member, or an applicant whose Registration landed: the
    husk path)."
   BY_LINK
-  "Neither verb opens: funded, Registration not yet in the mirror,
-   not a member."
+  "Neither verb opens: the applicant's Registration was sent and has
+   not landed."
   LOCKED
 }
 
 "Delete an applicant account at once — DeleteAccount's applicant
  case. Nothing has landed, so nothing waits: account, credentials,
- application, staged acts and any key backup go immediately, like
- the reaper's sweep, every session is revoked, and no mail is sent.
+ application, staged acts (an approval's unsent Registration
+ included) and any key backup go immediately, like the reaper's
+ sweep, every session is revoked, and no mail is sent. A voucher's
+ Opinion for the account is expired with it; an approval's funding
+ row and burn stay with the address, and nothing is refunded.
  Answers only on `User.deletionPath == IMMEDIATE`, re-checked under
- the account lock: FORBIDDEN for a member (members go through
- requestAccountDeletion), and FORBIDDEN for a funded applicant —
- approval already burned for its address and staged the
- Registration, so nothing may vanish under it. DeleteAccount is locked in that window (design
+ the account lock with the account's staged writes held: FORBIDDEN
+ for a member (members go through requestAccountDeletion), and
+ FORBIDDEN for an applicant whose Registration was sent — it is on
+ its way to Layer 1, so nothing may vanish under it. DeleteAccount is locked in that window (design
  Settings.md), the client answers the tap itself, and this refusal
  is the backstop; the member path applies once the Registration
  lands. A dedicated verb,

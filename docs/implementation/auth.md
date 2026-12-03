@@ -692,15 +692,24 @@ contribution:
   no-op. A request while a confirmed deletion is in its grace changes
   nothing: it never supersedes it, mails nothing, and never moves the
   deadline.
-- An unfunded applicant's deletion is immediate and in-app — no
-  mailed link, no grace window — through its own verb, and every
-  session is revoked at once. A funded applicant cannot take it: the
-  server refuses `FORBIDDEN`. Once the applicant's Registration
-  lands — vouched or not — the member path applies. Which verb
-  answers is one server-computed read, `User.deletionPath`, which both
-  verbs re-derive under the account lock; a funded address is a
-  funding row in any state, and a lapsed vouch never reopens the
-  immediate verb.
+- An applicant's deletion is immediate and in-app — no mailed link,
+  no grace window — through its own verb, and every session is
+  revoked at once, as long as its signed approval of the Registration
+  has not been sent to Layer 1, whether or not an approval funded the
+  address. The deletion takes the approval's staged, unsent
+  Registration with it and expires the voucher's Opinion that depends
+  on it; the funding row and the burn beneath L1 stay with the
+  address, which is never funded again, and nothing is refunded. From
+  the send until the Registration lands, neither verb answers: the
+  server refuses `FORBIDDEN`. "Sent" is the relay's own mark, set in a
+  committed write before every call to the host: a send is open, or
+  the host's acceptance is recorded. A held approval (`RELAYING` while
+  the burn settles) has sent nothing. Once the applicant's
+  Registration lands — vouched or not — the member path applies.
+  Which verb answers is one server-computed read, `User.deletionPath`,
+  which both verbs re-derive under the account lock, with the
+  account's staged rows held so no send is marked between the read
+  and the deletion.
 - When the deadline executes the deletion, the credentials are
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
