@@ -394,12 +394,17 @@ checked product, so a balance of exactly θ × acts writes
 ([layer1-interface.md §13.2](../primitive/layer1-interface.md#132-replay-verification-and-verdict-certificates)).
 A failed check is a normal, visible account state, not an auth
 failure: authentication gates the *service*, write standing gates
-the *graph* ([auth.md](auth.md)). The product surfaces the state
-and its restoration flow — an insolvent actor (W1) restores
-capacity immediately by committing burns; re-crossing the wall
-(W2a) needs the recomputed standing to pass it, which neither new
-burns nor admissible vouch-positive connections guarantee
-(``thm:epoch:burn-response``).
+the *graph* ([auth.md](auth.md)). The product surfaces the state.
+On L1 an insolvent actor (W1) restores capacity by committing
+further burns, and the stand-in honours them; CoGra has no
+member-facing top-up — the operator's `l1-dev burn`
+([development.md](development.md#the-l1-dev-cli)) raises one
+account's budget — and the admission burn is sized so that an
+account does not run out while the stand-in runs
+([development.md](development.md), `ADMISSION_BURN_MICRO`).
+Re-crossing the wall (W2a) needs the recomputed standing to pass
+it, which neither new burns nor admissible vouch-positive
+connections guarantee (``thm:epoch:burn-response``).
 Who funds the debits is economics
 ([economics.md](../primitive/economics.md)).
 

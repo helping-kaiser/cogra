@@ -455,8 +455,10 @@ never by convenience:
 A failed **write-rule pre-check** is the canonical expected
 failure: an insolvent actor (W1) or one below the wall (W2a) is a
 normal, visible account state, not an auth fault — prepare
-returns it as a `userError` with the restoration flow left to the
-product surface
+returns it as a `userError`. No member-facing surface restores
+capacity: the operator's `l1-dev burn` raises one account's budget,
+and the admission burn is sized so that an account does not run out
+while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
 The per-account signing budget is the third such refusal and rides
 the same `WRITE_RULE_FAILED`: there is only so much to sign at a
@@ -3647,8 +3649,8 @@ The system view is
 [architecture.md "The write path"](architecture.md#the-write-path);
 these are its API types. A prepare validates, pre-checks the write
 rule — solvency, and the per-account signing budget (a failure is
-a `WRITE_RULE_FAILED` userError — a normal account state with a
-product-surfaced restoration flow, never an auth fault) — stages
+a `WRITE_RULE_FAILED` userError — a normal account state, never an
+auth fault) — stages
 the write, and returns the canonical material.
 The device checks every proposal of the batch against the gesture
 its user ordered, refusing the whole batch on any difference
