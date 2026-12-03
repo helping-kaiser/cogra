@@ -15,3 +15,5 @@ ALWAYS the notice carries the no-backup sentence in place of its line and no res
 WHEN tap Restore the key -> the restore opens
 
 WHEN tap Restore the key GIVEN a browser that cannot hold a key -> KeyCeremonyUnsupported opens in the restore's place AND NEVER the recovery code is typed
+
+ALWAYS the reply's door notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with Not now alone and no Restore the key, GIVEN the account can never sign again

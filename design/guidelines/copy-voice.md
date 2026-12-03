@@ -2741,8 +2741,10 @@ account.` — `Delete account` (the Settings row's two words). *blessed
 the composer's and the replies' seals, the edits, the settings key rows)
 says the card's own sentences in its key notice's place, and offers
 neither `Keep it pending, restore later` nor `Keep the draft`: nothing
-waits for a key that never comes (jakob 2026-12-03, question 13 (a);
-drawn in round 82).
+waits for a key that never comes (jakob 2026-12-03, question 13 (a)).
+**Drawn** on the generic doors, `PadKeyAbsent`'s and `ComposeKeyAbsent`'s
+`key` = `gone`: the card's title and both sentences in the key notice's
+panel, no "?" and no control in it (*proposed*, round 82: the form).
 
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your

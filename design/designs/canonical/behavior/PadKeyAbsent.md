@@ -57,3 +57,11 @@ WHEN the key is restored GIVEN plain picks, opinions or feelings, are kept pendi
 ALWAYS a kept vouch-back or approval never joins the kept picks' batch: it surfaces as its own card and signs through its own pad, its ceremony kept
 
 ALWAYS the notice drops Restore the key and reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. Until then, anything you sign waits as pending. GIVEN the account has no backup
+
+ALWAYS the pad's notice reads This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., the standing card's own title and sentences, with no ?, no Restore the key and no Keep it pending, restore later, and nothing is staged or signed, GIVEN the account can never sign again
+
+WHEN press outside the pad or press the system's Back GIVEN the account can never sign again -> the pad closes AND the pick is dropped AND NEVER the pick is kept
+
+ALWAYS the alternates carry the same notice in their key notice's place, with no Sign it, no Restore the key and no Keep it pending, restore later, GIVEN the account can never sign again
+
+ALWAYS the feed beneath carries FeedLockLost's standing card in the key card's place GIVEN the account can never sign again
