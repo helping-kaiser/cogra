@@ -4072,7 +4072,7 @@ should keep them in the count. there were posts there.. in fact they
 still are just their content is redacted"). The tag page, whose list
 follows the feed's `Removed` switch, says why its list is shorter
 (*proposed*, round 83: a quiet line under the last standing thing and a
-sentence in a "?", both on `TagPage`'s `removed` chip).
+sentence in a "?", both on `TagPage`'s `leftOut` chip).
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.
