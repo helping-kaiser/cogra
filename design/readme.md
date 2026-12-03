@@ -12291,7 +12291,8 @@ and 19 as recommended), built on round 49 (60d9c51c0).
   under `Nothing to sign yet`, the post edit's guard — the staged change,
   never the bytes. That is the edit's opening state, so it is the
   board's default; a staged change (`changed`) lifts it.
-- **A write-rule refusal known at Save stays on the edit** (13):
+- **A write-rule refusal known at Save stays on the edit** (13; since
+  2026-12-03, question 55 (c), only once a refusal was seen this session):
   `You can't sign right now.` in the row's quiet register on Save, its
   "?" opening `Why signing waits`, Save dimmed (`refused`); nobody is
   sent to the seal. How long it stands is open (backlog 240).
@@ -13696,6 +13697,56 @@ platform's line whole take it.
   multi-action switch).
 - **Registry** unchanged; untouched boards render byte-identical, the
   changed boards' old states pixel-identical.
+
+### Round 81, jakob's answers of 2026-12-03 written as law — 2026-12-03
+
+jakob's answers to questions 1–79 (two entries of 2026-12-03). Law only:
+sidecars, copy-voice, this readme and the backlog. No board is redrawn and
+no state, chip value or registry path is added, renamed or removed.
+
+- **Blessed, the marks changed:** the three placements of round 70 (1);
+  `Didn't sign`, its card, its rows and the no-word-back states (4–12);
+  `Landed`, `Sign 2 things`, `2 things, signed together`, "things"
+  everywhere (16); the lost-key boards (17–19); a removal signs nothing
+  (20); the taller clip whole (22); the 25 sample rewrites (30); the edit of
+  a post or comment that never landed (48).
+- **Law, as recommended:** a closing signs nothing, its failure the row's
+  line on Invites (25); the approval pad holds a taken approval's pick and
+  `Retry` signs that vouch (26), an unusable application closes the pad in
+  its case's words (65, two cases still without words), the vouch "is
+  signed" (42); Edit profile's `You can't sign right now.` at Save only
+  once seen this session (55, replacing the ruling of 2026-11-17), the hold
+  winning over a staged change and lifting on a failed landing (52, 53, the
+  edits too); an edit whose content was removed closes onto the post's page
+  (51); the crop's `Next` holds (14); every signing door of an account that
+  can never sign again says the standing card's words (13); the stream's
+  seek line, unstated shapes, a carried-back clip, `Undo` on an emptied
+  stream, an applicant's tap (72, 27, 28, 23, 50); the own profile from the
+  stream wears another person's header (49); the "too many" lines (37, 38,
+  58, 59); a session's `Revoke` (60), the unveil switch (66), an applicant's
+  funded deletion (61), the oversized backup (62), a read answered with a
+  fault (64), a failed re-encode (67); the chronicle's head (69); a
+  notification carried by or over a comment (46, 78); the tag card's
+  glimpse (79); a moderated post's own menu and the platform mark's date
+  (75); the mark never cut (74); the bar under its hairline (76);
+  Explore's collapsing top and the ceremonies (77). `ACTOR_KEY_IN_USE`
+  reads the attach's general line; the retired card's sentence is gone
+  (71). `Notifications.md` names a removed post's author by the author's
+  state today (seam 549).
+- **Waits for a board:** round 82 draws the closing's line and takes
+  `DidntSign`'s `Closed application` row and kind out, `@juno landed
+  through your vouch`, `plain letters (a–z)`, the plain title on `Published
+  a post` (29), the reel line in the plate's white (32) and the states of
+  13, 14, 37, 38, 46, 59–61, 66, 75, 78, 79; round 83 the Terms and Privacy
+  pages (31), the hold with no word back (36), the 4:5 clip (21), the own
+  profile from the stream (49) and the rows that grow (74); round 84 retires
+  `Confirm multi-action submits` (73) and `success` (35).
+- **Open:** words for 44, 45 and 65's two cases; facts for 56, 63, the
+  report's `copy` = `failed`, 13's side question; the verification landing's
+  no-answer words (366).
+- **Backlog:** 21 items closed, 16 ruled, 3 narrowed, 1 set after the MVP;
+  356–366 filed.
+- **Registry** unchanged; every board renders byte-identical.
 ---
 
 ## 14. The canvases
