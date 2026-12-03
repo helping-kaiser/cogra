@@ -47,7 +47,12 @@ internal fun NavGraphBuilder.funnel(shell: ShellScope) = with(shell) {
     composable<Join> { entry -> JoinDestination(entry.toRoute<Join>()) }
     composable<KeyCeremony> {
         KeyCeremonyRoute(
-            onDone = { navController.popBackStack() },
+            // The reader returns where the ceremony began, and the shell's
+            // snackbar outlives the popped ceremony (RecoveryCode.md:33).
+            onDone = { notice ->
+                navController.popBackStack()
+                notice?.let { announce(it) }
+            },
             onBack = { navController.popBackStack() },
         )
     }

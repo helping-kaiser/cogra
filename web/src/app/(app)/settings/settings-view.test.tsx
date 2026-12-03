@@ -11,6 +11,8 @@ import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import type { IdentityStore } from "@/lib/identity/store";
+import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -97,12 +99,38 @@ function signedInStore() {
   return store;
 }
 
+/**
+ * How this browser's key check answers: at once (the default), only once the
+ * test releases it (`held`), or never, because custody cannot be read
+ * (`unavailable`, the IndexedDB rejection `use-key-on-device.ts` names).
+ */
+type KeyCheck = "settled" | "held" | "unavailable";
+
 function renderSettings({
   keyOnDevice = true,
   seed = null as Uint8Array | null,
   ephemeral = false,
+  keyCheck = "settled" as KeyCheck,
 } = {}) {
-  const identity = fakeIdentityStore({ keyOnDevice, seed, ephemeral });
+  const custody = fakeIdentityStore({ keyOnDevice, seed, ephemeral });
+  let releaseKeyCheck = () => {};
+  const held = new Promise<void>((resolve) => {
+    releaseKeyCheck = resolve;
+  });
+  const identity: IdentityStore =
+    keyCheck === "settled"
+      ? custody
+      : {
+          ...custody,
+          actorKey: () =>
+            keyCheck === "held"
+              ? held.then(() => custody.actorKey())
+              : Promise.reject(new Error("storage blocked")),
+          actorSeed: () =>
+            keyCheck === "held"
+              ? held.then(() => custody.actorSeed())
+              : Promise.reject(new Error("storage blocked")),
+        };
   const drafts = { clear: vi.fn(async () => {}) };
   const seals = { forget: vi.fn(async () => {}) };
   const forgetSeenRecord = vi.fn<(account: string) => Promise<void>>(async () => {});
@@ -112,8 +140,14 @@ function renderSettings({
   // The device lock's two settings-side calls (sign-out-custody §3.4-§3.5);
   // the engine itself is covered by `device-lock.test.ts`.
   const deviceLock = {
-    ensureHeld: vi.fn(async () => "held" as const),
+    ensureHeld: vi.fn<(account: string) => Promise<"held" | "failed">>(async () => "held"),
     discard: vi.fn(async () => {}),
+    // LOCK as the engine runs it: the tokens go first (its step 2), then the
+    // set is sealed — the sealing itself is `device-lock.test.ts`'s.
+    lock: vi.fn<(account: string, clearTokens: () => void) => Promise<boolean>>(async (_account, clear) => {
+      clear();
+      return true;
+    }),
   };
   const rendered = renderWithProviders(
     <AccountDeletionProvider>
@@ -129,7 +163,21 @@ function renderSettings({
     </AccountDeletionProvider>,
     { store: tokens },
   );
-  return { ...rendered, identity, drafts, seals, forgetSeenRecord, tokens, erase, leave, deviceLock };
+  /** Whether the key is still in custody, read past any held or failing check. */
+  const keyKept = () => custody.actorKey().then((key) => key !== null);
+  return {
+    ...rendered,
+    identity,
+    drafts,
+    seals,
+    forgetSeenRecord,
+    tokens,
+    erase,
+    leave,
+    deviceLock,
+    releaseKeyCheck: () => act(async () => releaseKeyCheck()),
+    keyKept,
+  };
 }
 
 /** The node a registered path names (`data-node.ts`). */
@@ -934,8 +982,20 @@ describe("signing out", () => {
     );
     expect(within(dialog).getByTestId("settings.dialog.recovery")).toHaveTextContent("Make a recovery code");
     expect(within(dialog).getByTestId("settings.dialog.erase")).toHaveTextContent("Erase them and sign out");
-    // The lock answer waits for the device lock (sign-out custody packet).
-    expect(within(dialog).queryByTestId("settings.dialog.lock")).not.toBeInTheDocument();
+    // SignOutConfirm.md:11 and the board's order: the filled answer leads,
+    // `Sign out, keep them locked` and `Erase them and sign out` are quiet.
+    expect(within(dialog).getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(within(dialog).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual([
+      "settings.dialog.recovery",
+      "settings.dialog.lock",
+      "settings.dialog.erase",
+    ]);
+    expect(within(dialog).getByTestId("settings.dialog.recovery").className).toBe(
+      buttonClassName({ variant: "primary" }),
+    );
+    for (const quiet of ["settings.dialog.lock", "settings.dialog.erase"]) {
+      expect(within(dialog).getByTestId(quiet).className).toBe(buttonClassName({ variant: "text" }));
+    }
     expect(document.activeElement).toBe(within(dialog).getByTestId("settings.dialog.title"));
   });
 
@@ -1047,6 +1107,359 @@ describe("signing out", () => {
     );
     // The delayed sign-out lands inside this test, never the next one's.
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
+  });
+
+  // A KEY WHOSE STATE IS NOT KNOWN IS NEVER PURGED SILENTLY (auth.md "Sign-out":
+  // without a backup the material "is never destroyed silently"; Settings.md:183-185).
+  // The key check answers after the page draws; a tap before it lands, or a
+  // check that cannot answer, must never read as "no key here".
+
+  it("a sign-out tapped while the key check is still resolving never purges an unbacked key", async () => {
+    server.use(
+      accountHandler({ keyBackupCreatedAt: null }),
+      okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
+    );
+    const { tokens, drafts, seals, forgetSeenRecord, deviceLock, keyKept, releaseKeyCheck } = renderSettings({
+      ephemeral: true,
+      keyCheck: "held",
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    // Let every answer but the key check's land: nothing ends, nothing is cleared.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await keyKept()).toBe(true);
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(drafts.clear).not.toHaveBeenCalled();
+    expect(seals.forget).not.toHaveBeenCalled();
+    expect(forgetSeenRecord).not.toHaveBeenCalled();
+    expect(deviceLock.discard).not.toHaveBeenCalled();
+    // Once the check settles on an unbacked key here, the dialog asks.
+    await releaseKeyCheck();
+    expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(await keyKept()).toBe(true);
+  });
+
+  /** Each key-check state as the fakes script it: the check, the key in custody, the account's backup. */
+  const KEY_STATES = {
+    resolving: { keyCheck: "held", keyHere: true, backed: false },
+    "resolving, then backed": { keyCheck: "held", keyHere: true, backed: true },
+    "resolving, then no key": { keyCheck: "held", keyHere: false, backed: false },
+    unavailable: { keyCheck: "unavailable", keyHere: true, backed: false },
+    "unavailable, backup known": { keyCheck: "unavailable", keyHere: true, backed: true },
+    backed: { keyCheck: "settled", keyHere: true, backed: true },
+    unbacked: { keyCheck: "settled", keyHere: true, backed: false },
+    "no key": { keyCheck: "settled", keyHere: false, backed: false },
+  } as const satisfies Record<string, { keyCheck: KeyCheck; keyHere: boolean; backed: boolean }>;
+  type KeyState = keyof typeof KEY_STATES;
+  type Path = "plain" | "purge" | "ask";
+
+  /** The state table: {remember on/off} × {the key check's answer} → the path that runs. */
+  const TABLE: ReadonlyArray<[remember: boolean, key: KeyState, path: Path]> = [
+    [true, "resolving", "plain"],
+    [true, "unavailable", "plain"],
+    [true, "unavailable, backup known", "plain"],
+    [true, "backed", "plain"],
+    [true, "unbacked", "plain"],
+    [true, "no key", "plain"],
+    // A resolving check makes the tap wait; the answer then decides as always.
+    [false, "resolving", "ask"],
+    [false, "resolving, then backed", "purge"],
+    [false, "resolving, then no key", "purge"],
+    [false, "unavailable", "ask"],
+    // A backup positively known clears whatever custody answered (Settings.md:183).
+    [false, "unavailable, backup known", "purge"],
+    [false, "backed", "purge"],
+    [false, "unbacked", "ask"],
+    [false, "no key", "purge"],
+  ];
+
+  it.each(TABLE)("remembered: %s, key check %s → %s", async (remember, key, path) => {
+    const state = KEY_STATES[key];
+    server.use(
+      accountHandler({ keyBackupCreatedAt: state.backed ? "2026-08-12T10:00:00Z" : null }),
+      okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
+    );
+    const keyHere = state.keyHere;
+    const { tokens, keyKept, releaseKeyCheck } = renderSettings({
+      ephemeral: !remember,
+      keyOnDevice: keyHere,
+      keyCheck: state.keyCheck,
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", String(!remember)),
+    );
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    if (state.keyCheck === "held" && !remember) {
+      // While the check is out, nothing ends and nothing is cleared.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(await keyKept()).toBe(keyHere);
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+      await releaseKeyCheck();
+    }
+    if (path === "ask") {
+      expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+      expect(await keyKept()).toBe(true);
+      expect(tokens.accessToken()).toBe("access-1");
+    } else {
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+      expect(await keyKept()).toBe(path === "plain" && keyHere);
+    }
+    // A held check is released before the test ends, whatever ran.
+    await releaseKeyCheck();
+  });
+
+  it("the waiting tap reads the drawn Signing out… and stays inert (Settings.md:187)", async () => {
+    server.use(accountHandler({ keyBackupCreatedAt: null }));
+    const { tokens, releaseKeyCheck } = renderSettings({ ephemeral: true, keyCheck: "held" });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    const row = screen.getByTestId("settings.leaving.leave");
+    fireEvent.click(row);
+    await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Signing out…"),
+    );
+    // A second tap while waiting does nothing more.
+    fireEvent.click(row);
+    expect(tokens.accessToken()).toBe("access-1");
+    await releaseKeyCheck();
+    expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+    // The dialog's answer is the row's again: not busy, reading Sign out.
+    await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Sign out");
+  });
+});
+
+describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
+  /** The dialog open for the only copy of an unbacked key; `steps` records the calls in order. */
+  async function openDialog(revoke: "ok" | "offline" = "ok") {
+    const steps: string[] = [];
+    server.use(
+      accountHandler({ keyBackupCreatedAt: null }),
+      gqlLink.mutation("RevokeSession", () => {
+        steps.push("revoke");
+        return revoke === "offline"
+          ? HttpResponse.error()
+          : HttpResponse.json({
+              data: {
+                revokeSession: {
+                  __typename: "RevokeSessionPayload",
+                  session: { __typename: "Session", id: "s1" },
+                  userErrors: [],
+                },
+              },
+            });
+      }),
+    );
+    const rendered = renderSettings({ ephemeral: true });
+    const { deviceLock } = rendered;
+    const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
+    deviceLock.ensureHeld.mockImplementation(async (account) => {
+      steps.push("ensureHeld");
+      return ensureHeld(account);
+    });
+    const lock = deviceLock.lock.getMockImplementation()!;
+    deviceLock.lock.mockImplementation(async (account, clear) => {
+      steps.push("lock");
+      return lock(account, clear);
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    await screen.findByTestId("settings.dialog");
+    return { ...rendered, steps };
+  }
+
+  /** Nothing of the custody set was cleared by the page: no purge, no draft or seal cleared, no lock discarded. */
+  async function nothingErased(r: Awaited<ReturnType<typeof openDialog>>) {
+    expect(await r.keyKept()).toBe(true);
+    expect(r.drafts.clear).not.toHaveBeenCalled();
+    expect(r.seals.forget).not.toHaveBeenCalled();
+    expect(r.deviceLock.discard).not.toHaveBeenCalled();
+    expect(r.erase).not.toHaveBeenCalled();
+  }
+
+  it("ends the session and seals the set: the lock held, the session revoked, then LOCK", async () => {
+    const r = await openDialog();
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    // Revoked while a token still names the session; the engine's LOCK clears it.
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    expect(r.deviceLock.lock).toHaveBeenCalledWith("acct-1", expect.any(Function));
+    // NEVER erased: the page clears nothing of the set — the engine seals it.
+    await nothingErased(r);
+    // The seen record is never locked; it goes, as on the remote path (PR-69).
+    await waitFor(() => expect(r.forgetSeenRecord).toHaveBeenCalledWith("acct-1"));
+  });
+
+  it("an unreachable server never stops it: the lock still seals and the session ends here", async () => {
+    const r = await openDialog("offline");
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    await nothingErased(r);
+  });
+
+  it("reads Signing out… on its row while it runs (Settings.md:187)", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.lock.mockImplementation(
+      (_account, clear) =>
+        new Promise<boolean>((resolve) => {
+          finish = () => {
+            clear();
+            resolve(true);
+          };
+        }),
+    );
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Signing out…"),
+    );
+    expect(screen.getByTestId("settings.leaving.leave")).toHaveAttribute("aria-busy", "true");
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
+  // :77). With no lock to seal under, nothing can be sealed: the reader stays
+  // signed in, nothing is touched, the dialog stays up with its pair, the
+  // fault's line stands in it and the answer reads Retry — never the
+  // snackbar. The engine's hold answers `failed` for no answer, a refusal
+  // and the server's limit alike (`device-lock.ts:262-263`), read as no
+  // answer; a throw is a refusal the device made itself (NetworkError.md:7).
+  it.each([
+    ["answers failed", async () => "failed" as const, "That didn't send. Try again."],
+    [
+      "throws",
+      async (): Promise<"held" | "failed"> => {
+        throw new Error("storage blocked");
+      },
+      "That didn't go through. Try again.",
+    ],
+  ])("with no lock held, when obtaining one %s, the line stands in the dialog and Retry retries", async (_name, held, line) => {
+    const r = await openDialog();
+    r.deviceLock.ensureHeld.mockImplementationOnce(held);
+    const answer = screen.getByTestId("settings.dialog.lock");
+    answer.focus();
+    fireEvent.click(answer);
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent(line);
+    expect(screen.getByTestId("settings.dialog.line")).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    expect(answer).toHaveTextContent("Retry");
+    // Focus stays on the pressed answer, now Retry; the pair stays usable.
+    expect(document.activeElement).toBe(answer);
+    expect(screen.getByTestId("settings.dialog.recovery")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.steps).not.toContain("revoke");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+    // Retry asks again; this time the lock is had and the session ends.
+    fireEvent.click(answer);
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.deviceLock.lock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
+  });
+
+  it("a LOCK that fails before the tokens go reads as a refusal in the dialog, nothing touched, Retry retries", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementationOnce(async () => {
+      throw new Error("storage blocked");
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Retry");
+    expect(screen.queryByTestId("settings-snackbar")).not.toBeInTheDocument();
+    expect(r.tokens.accessToken()).toBe("access-1");
+    await nothingErased(r);
+    expect(r.forgetSeenRecord).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  it("while the lock runs the dialog holds: no answer takes a press, the scrim and Escape wait", async () => {
+    const r = await openDialog();
+    let finish: (held: "held" | "failed") => void = () => {};
+    r.deviceLock.ensureHeld.mockImplementationOnce(
+      () =>
+        new Promise<"held" | "failed">((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    const dialog = screen.getByTestId("settings.dialog");
+    await waitFor(() => expect(screen.getByTestId("settings.dialog.erase")).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    fireEvent.click(screen.getByTestId("settings.dialog.recovery"));
+    fireEvent.click(dialog);
+    act(() => {
+      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(r.drafts.clear).not.toHaveBeenCalled();
+    await act(async () => finish("failed"));
+    expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("a fault line is gone when the dialog is raised again", async () => {
+    const r = await openDialog();
+    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await screen.findByTestId("settings.dialog.line");
+    fireEvent.click(screen.getByTestId("settings.dialog"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    await screen.findByTestId("settings.dialog");
+    expect(screen.queryByTestId("settings.dialog.line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(r.tokens.accessToken()).toBe("access-1");
+  });
+
+  it("a LOCK that fails past the tokens has signed out; the page erases nothing (the next start finishes the lock)", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementation(async (_account, clear) => {
+      clear();
+      throw new Error("storage blocked");
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    await nothingErased(r);
+  });
+
+  it("a LOCK that finds no lock any more (another tab turned the switch off) signs out and erases nothing", async () => {
+    const r = await openDialog();
+    r.deviceLock.lock.mockImplementation(async (_account, clear) => {
+      clear();
+      return false;
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    await nothingErased(r);
+  });
+
+  it("the other two answers are untouched by the third", async () => {
+    const r = await openDialog();
+    fireEvent.click(screen.getByTestId("settings.dialog.recovery"));
+    expect(push).toHaveBeenCalledWith("/settings/backup");
+    expect(r.tokens.accessToken()).toBe("access-1");
+    expect(r.deviceLock.lock).not.toHaveBeenCalled();
+    expect(r.deviceLock.ensureHeld).not.toHaveBeenCalled();
   });
 });
 

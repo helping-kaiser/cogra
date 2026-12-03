@@ -19,6 +19,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -71,8 +72,13 @@ fun Modifier.collapsingTop(top: CollapsingTop): Modifier =
 @Composable
 fun rememberCollapsingTop(): CollapsingTop {
     val threshold = LocalWindowInfo.current.containerSize.height / REVEAL_FRACTION
-    val showTop = remember { mutableStateOf(true) }
-    val barMayMove = remember { mutableStateOf(true) }
+    // THE TOP STAYS AS THE READER LEFT IT (Reel.md:109, "the state the reader
+    // left exactly"): the bar's own offset is saveable (`rememberTopAppBarState`),
+    // so the banner and the gate it rides save beside it — a surface coming
+    // back off the back stack keeps its collapsed top, never a banner over a
+    // hidden bar (developer.android.com/develop/ui/compose/state-saving).
+    val showTop = rememberSaveable { mutableStateOf(true) }
+    val barMayMove = rememberSaveable { mutableStateOf(true) }
     val gate = remember(threshold) {
         object : NestedScrollConnection {
             var upRun = 0f

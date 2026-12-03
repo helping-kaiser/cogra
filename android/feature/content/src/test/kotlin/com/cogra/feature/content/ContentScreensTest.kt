@@ -2777,7 +2777,7 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("postDetail.card.tagsLine.tag:rust", useUnmergedTree = true).performClick()
         assertThat(opened).isNull()
-        compose.onNodeWithTag("detail_post_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
     }
 
     /** The comment card wears the same line the post does. */
@@ -2824,10 +2824,10 @@ class ContentScreensTest {
         compose.onNodeWithTag("feed_post_p1_refs_sheet").assertDoesNotExist()
         compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("feed_post_p1_refs_sheet").assertExists()
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography_pair", useUnmergedTree = true)
-            .assertTextEquals("+0.40 / 0.90")
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography_face", useUnmergedTree = true)
-            .assertTextEquals("🔗")
+        // The thirteen objects' glyph stands; the pair is heard with the anchor's word.
+        compose.onNodeWithTag("feed_post_p1_refs_topic_photography")
+            .heardAs("definitely linked, +0.40 / 0.90")
+        compose.onNode(inRow("feed_post_p1_refs_topic_photography", "🔗"), useUnmergedTree = true).assertExists()
     }
 
     /**
@@ -2878,11 +2878,11 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_sheet").assertExists()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_pair", useUnmergedTree = true)
-            .assertTextEquals("+0.55 / +0.20")
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_face", useUnmergedTree = true)
-            .assertTextEquals("😊")
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        // The twenty faces' glyph stands; a citation is heard as its pair alone.
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1")
+            .heardAs("+0.55 / +0.20")
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "😊"), useUnmergedTree = true).assertExists()
     }
 
     /**
@@ -2902,9 +2902,9 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_topic_coastroad_pending", useUnmergedTree = true)
+        compose.onNode(inRow("postDetail.refsSheet.tag:coastroad", "Still settling"), useUnmergedTree = true)
             .assertExists()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-user-mira_pending", useUnmergedTree = true)
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "Still settling"), useUnmergedTree = true)
             .assertDoesNotExist()
     }
 
@@ -2921,7 +2921,7 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-untypeable").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
     }
 
     /**
@@ -2939,9 +2939,9 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_name", useUnmergedTree = true)
-            .assertTextEquals("Removed by its author")
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertHasNoClickAction()
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "Removed by its author"), useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertHasNoClickAction()
     }
 
     /**
@@ -2966,8 +2966,8 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
         lines.values.forEachIndexed { i, line ->
-            compose.onNodeWithTag("detail_post_refs_reference_l1-p${i + 2}_name", useUnmergedTree = true)
-                .assertTextEquals(line)
+            compose.onNode(inRow("postDetail.refsSheet.reference:${i + 1}", line), useUnmergedTree = true)
+                .assertExists()
         }
     }
 
@@ -3044,7 +3044,7 @@ class ContentScreensTest {
             references = reads.reads,
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         assertThat(reads.asked).isEmpty()
     }
 
@@ -3058,7 +3058,7 @@ class ContentScreensTest {
             references = reads.reads,
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
     }
 
@@ -3521,3 +3521,10 @@ private val LONG_BODY = "Salt maps of the coast road, walked at low tide. ".repe
  * places.
  */
 private val OVERLONG_TOPIC = "saltmarsh".repeat(12)
+
+/** [text] drawn inside the references sheet's [row], found by the row's tag. */
+private fun inRow(row: String, text: String) = hasText(text) and hasAnyAncestor(hasTestTag(row))
+
+/** The row is heard saying [text], whichever painting geek mode chose. */
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.heardAs(text: String) =
+    assert(androidx.compose.ui.test.hasContentDescription(text))

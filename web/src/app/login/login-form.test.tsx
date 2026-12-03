@@ -239,6 +239,47 @@ describe("LoginForm", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
+  // SignIn.md:73 — the server answers INTERNAL or a BAD_INPUT naming no field.
+  it.each([
+    ["an errors-array INTERNAL", { errors: [{ message: "internal", extensions: { code: "INTERNAL" } }] }],
+    ["an errors-array BAD_INPUT", { errors: [{ message: "bad", extensions: { code: "BAD_INPUT" } }] }],
+    [
+      "a userErrors INTERNAL",
+      {
+        data: {
+          logIn: {
+            __typename: "LogInPayload",
+            auth: null,
+            reuseDetectedAt: null,
+            userErrors: [{ __typename: "UserError", code: "INTERNAL", message: "internal", field: null }],
+          },
+        },
+      },
+    ],
+    [
+      "a userErrors BAD_INPUT naming no field",
+      {
+        data: {
+          logIn: {
+            __typename: "LogInPayload",
+            auth: null,
+            reuseDetectedAt: null,
+            userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "bad", field: null }],
+          },
+        },
+      },
+    ],
+  ])("says_the_not_through_line_given_%s_and_keeps_the_fields", async (_, body) => {
+    server.use(gqlLink.mutation("LogIn", () => HttpResponse.json(body)));
+    renderWithProviders(<LoginForm />);
+    fillAndSubmit("a@b.c", "typed password 12");
+    expect(await screen.findByTestId("signIn.fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.getByTestId("signIn.email.input")).toHaveValue("a@b.c");
+    expect(screen.getByTestId("signIn.password.input")).toHaveValue("typed password 12");
+    expect(screen.getByTestId("signIn.commit.action")).toHaveTextContent("Sign in");
+  });
+
   it("renders an errors-array rate limit as a backoff, not a connectivity failure", async () => {
     // The backend rate-limits logIn on the transport tier; the outcome
     // layer synthesizes it into a refusal so this copy is reachable.

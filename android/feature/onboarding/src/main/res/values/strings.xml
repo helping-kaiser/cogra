@@ -49,6 +49,8 @@
     <string name="backup_explainer">Your identity on the graph is a key that exists only on this phone. A recovery code lets you restore it if this phone is ever lost — we store only an encrypted copy that the code unlocks.</string>
     <string name="backup_accept">Create my recovery code</string>
     <string name="backup_decline">Not now</string>
+    <!-- RecoveryCode.md:33: where the ceremony began, once the backup landed. -->
+    <string name="backup_made_and_backed_up">Key made and backed up.</string>
     <string name="backup_code_explainer">Write this code down somewhere safe — on paper is best. It is shown only this once, and we can never recover it for you.</string>
     <string name="backup_decline_title">Continue without a backup?</string>
     <string name="backup_decline_consequence">If this phone is lost or broken, your posts, relationships, and standing are permanently lost with it. Your login would survive, but the actor behind it can never be restored. You can create a backup later in Settings.</string>
@@ -84,6 +86,4 @@
     <string name="intro_public_comment">Hi.</string>
     <string name="intro_layers_post_age">4h</string>
     <string name="intro_layers_post_title">Sunday at the tide market</string>
-
-    <string name="error_key_in_use">This phone\'s signing key already belongs to another account. Sign in to that account to use it — a key can only ever back one account.</string>
 </resources>

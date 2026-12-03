@@ -48,7 +48,7 @@ import { targetView, untypedTargetView } from "@/lib/references/normalize";
 import type { ReferenceTargetView } from "@/lib/references/draft";
 import { personHref, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
-import { instance, part, type DataNode } from "@/lib/ui/data-node";
+import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NodeMark } from "@/lib/ui/node-mark";
 import { TransportError } from "@/lib/ui/transport-error";
 import { SLOW_ANSWER_MS, useWaitedPast } from "@/lib/ui2/waiting-commit";
@@ -73,6 +73,8 @@ export type TopicClaimNode = {
 const TITLE = "Tags & references";
 const TAGS_LABEL = "Tags";
 const REFERENCES_LABEL = "References";
+/** The rows' read that got no answer (RefsSheet.md:37, CommentRefsSheet.md:19): the house line's noun form. */
+export const REFERENCES_FAULT = "Can't reach the server — references can't load right now.";
 
 /**
  * One row's place while the rows are read: the row's own `min-h-12` (3rem, the
@@ -156,7 +158,7 @@ export function RefsSheet({
    * opens (`useReferencesOnOpen`); the detail's own post hands its list.
    */
   references: readonly ReferenceClaimNode[] | null;
-  /** The rows' read got no answer: the house line, over Retry. */
+  /** The rows' read got no answer: the references' noun line, over Retry. */
   failed?: boolean;
   onRetry?: () => void;
   /**
@@ -254,10 +256,20 @@ export function RefsSheet({
               Loading…
             </p>
           )}
+          {/* RefsSheet.md:37, CommentRefsSheet.md:19 — the pickers' fault
+              shape (`RefsSheetRows`' `failed`): the line over an outlined
+              Retry, 12px under the title, in the rows' held place. */}
           {failed && (
-            <div className="flex items-center gap-3 py-3">
-              <TransportError testId={`${testId}-error`} />
-              <Button testId={`${testId}-retry`} variant="outline" size="sm" onClick={() => onRetry?.()}>
+            <div className="flex flex-col items-start gap-3 pt-3" {...testAttributes(part(node, "fault"))}>
+              <TransportError testId={`${testId}-error`} message={REFERENCES_FAULT} />
+              <Button
+                testId={`${testId}-retry`}
+                node={part(part(node, "fault"), "retry")}
+                variant="outline"
+                size="sm"
+                selfStart
+                onClick={() => onRetry?.()}
+              >
                 Retry
               </Button>
             </div>

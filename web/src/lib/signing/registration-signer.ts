@@ -1,7 +1,8 @@
 // One pass of the application poll (auth.md "Approval and landing";
-// Android mirror: RegistrationSigner.kt): read the status, flush the
-// parked backup, then branch — member, staged Registration to sign,
-// landing awaited, or the applicant cards.
+// Android mirror: RegistrationSigner.kt): read the status, then branch —
+// member, staged Registration to sign, landing awaited, or the applicant
+// cards. It never uploads a backup: that is the code screen's typed-back
+// press alone (RecoveryCode.md:33, :41).
 
 import type { ApolloClient } from "@apollo/client";
 
@@ -86,10 +87,6 @@ export function createRegistrationSigner(deps: {
       const status = await guard.run(() => fetchApplicationStatus(client));
       if (status.kind === "refused") return { kind: "refused", errors: status.errors };
       if (status.kind === "failed") return { kind: "failed", cause: status.cause };
-
-      // A session exists from registration on, so a parked blob never
-      // waits on a milestone — flush every pass, result ignored.
-      await ceremony.uploadPendingBackup();
 
       const { accountState, actorPubkey, application, stagedRegistration, carriedBatch } =
         status.value;

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { RecoveryCode } from "./recovery-code";
 
 const CODE = "ABCDE-FGHJK-MNPQR-STVWX-YZ0123";
 
-function show(onConfirmed = vi.fn()) {
+function show(onConfirmed = vi.fn(() => Promise.resolve(true))) {
   render(
     <RecoveryCode
       code={CODE}
@@ -80,6 +80,58 @@ describe("RecoveryCode", () => {
     expect(saveButton).not.toBeDisabled();
     fireEvent.click(saveButton);
     expect(onConfirmed).toHaveBeenCalledOnce();
+  });
+
+  function typeItBack() {
+    fireEvent.change(screen.getByTestId("code_typed_back"), { target: { value: CODE } });
+  }
+
+  // RecoveryCode.md:31: the press refuses a second one until its answer comes,
+  // and never dims.
+  it("refuses a second press until the answer comes, undimmed", async () => {
+    let answer: (through: boolean) => void = () => {};
+    const onConfirmed = show(vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve))));
+    typeItBack();
+    fireEvent.click(screen.getByTestId("code_saved"));
+    fireEvent.click(screen.getByTestId("code_saved"));
+    expect(onConfirmed).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("code_saved")).not.toBeDisabled();
+    await act(async () => answer(true));
+    expect(screen.queryByTestId("code_fault")).not.toBeInTheDocument();
+  });
+
+  // RecoveryCode.md:39: no answer keeps the code with the retry line above the
+  // button, and the button stays the retry.
+  it("keeps the code and offers the retry when the press does not go through", async () => {
+    const onConfirmed = show(vi.fn(() => Promise.resolve(false)));
+    typeItBack();
+    fireEvent.click(screen.getByTestId("code_saved"));
+    expect(await screen.findByTestId("code_fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("code")).toHaveTextContent(CODE);
+    fireEvent.click(screen.getByTestId("code_saved"));
+    await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(2));
+  });
+
+  it("treats a thrown press as one that did not go through", async () => {
+    show(vi.fn(() => Promise.reject(new Error("boom"))));
+    typeItBack();
+    fireEvent.click(screen.getByTestId("code_saved"));
+    expect(await screen.findByTestId("code_fault")).toBeInTheDocument();
+  });
+
+  // RecoveryCode.md:47 (SettingsBackup.md:13): the browser's back stays on the
+  // screen and says why — never swallowed silently.
+  it("answers the browser's back with Type the code back to finish and stays", async () => {
+    const pushState = vi.spyOn(window.history, "pushState");
+    show();
+    await waitFor(() => expect(pushState).toHaveBeenCalledOnce());
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(pushState).toHaveBeenCalledTimes(2);
+    expect(await screen.findByTestId("code_back_note")).toHaveTextContent("Type the code back to finish");
+    expect(screen.getByTestId("code")).toHaveTextContent(CODE);
+    pushState.mockRestore();
   });
 
   it("copies the code itself", async () => {
