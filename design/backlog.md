@@ -7188,7 +7188,7 @@ written as numbers. The board cannot show the rule's result at 360 (16 px on 20)
 sidecar's fit rule (`TagPage.md`, `tagPage.name`: the largest whole pixel from 22 down that holds two
 lines, never below 12, leading round(size × 28 / 22)) is the law; the drawn numbers are a 390 sample.
 No change now.
-### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 70, item 1's sweep (the research's section A, row 3). On `Reel` the unsigned stance line draws
 `That didn't sign.` in `--text-failure` on the rail's plate, `rgba(0,0,0,0.6)` over the video
@@ -7199,6 +7199,7 @@ not. Not the olive register, so not changed in round 70. Two ways that pass, bot
 darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
 words and `Retry` saying the failure as on the olive cards.
 Ruled by jakob 2026-12-03, question 32 (a): the line in the plate's white, the words and `Retry` saying the failure. Drawn in round 82.
+Closed by round 82: `Reel`'s `unsigned` draws the line and `Retry` in the plate's white, 5.74:1 over a white frame, 21:1 over black.
 
 ### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7249,8 +7250,9 @@ or keep-the-draft answer (no new words; a kept pick or draft could only wait for
 comes); (b) one new line per door pointing at the card on the feed; (c) (a) with the keep-the-draft
 answers kept. Recommendation (a). His call.
 Ruled by jakob 2026-12-03, question 13 (a): each door says the standing card's own sentences, no keep-pending, no keep-the-draft (`FeedLockLost.md`, copy-voice, round 81). Drawn in round 82. His side question is 365.
+Round 82 draws the form as a PROPOSAL on the generic doors (`PadKeyAbsent`'s and `ComposeKeyAbsent`'s `key` = `gone`); the other doors' sidecars point to them.
 
-### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 72, item 5 (jakob 2026-11-30, 21). Ruled: one change in flight; Edit profile's Save inert under
 `Your last change is still settling.`; Edit profile and the badge do not open while the head reads
@@ -7260,6 +7262,7 @@ crop's `Next` visible and inert with the same line, `ProfileEdit`'s twin; (b) `S
 the seal with the line where the gate line stands; (c) the badge stays shut until the change lands.
 Recommendation (a). Undrawn; the law says only that the bug notice never answers.
 Ruled by jakob 2026-12-03, question 14 (a): the crop's `Next` inert with `Your last change is still settling.` (`AvatarCrop.md`, round 81). Drawn in round 82.
+Closed by round 82: `AvatarCrop`'s `last` = `settling`.
 
 ### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7410,7 +7413,7 @@ staged vouch (the app's build); (b) the pad stays free and Retry asks the approv
 pick (needs the server to take a second approval); (c) as today. For jakob.
 Closed by jakob 2026-12-03, question 26 (a): the pad holds the approved pick and `Retry` signs that vouch (`ApprovePad.md`, `PadFailed.md`, round 81).
 
-### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 74, item 1's check, a STOP. `rejectApplication` and `rejectLinkApplications` return their own
 payloads, not `PreparePayload` (`docs/implementation/api-spec.md:6193-6194`, `:5642-5661`): by the
@@ -7421,6 +7424,7 @@ proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and
 (b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
 jakob, with question 20.
 Ruled by jakob 2026-12-03, question 25 (a): the row's line on Invites, never a page row (`RejectConfirm.md`, `RejectAllConfirm.md`, copy-voice, round 81). Round 82 draws the line and takes `DidntSign`'s `Closed application` sample row and kind out.
+Closed by round 82: `RejectConfirm`'s and `RejectAllConfirm`'s `answer` = `closedFailed`; `DidntSign` lists no closing.
 
 ### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7491,7 +7495,7 @@ and `SignInLimited` changes; (c) the contract separates them. For jakob; it pair
 for a backoff capped at 15 minutes).
 Closed by jakob 2026-12-03, question 58 (a): both limits read the drawn line (`SignIn.md`, `SignInLimited.md`, copy-voice, round 81).
 
-### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, item 2 (audit B6). `verifyEmail` spends the per-IP token-confirm budget (`auth.md`, *Rate
 limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token confirms"). `Verified` and
@@ -7499,6 +7503,7 @@ limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token co
 `ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
 under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
 Ruled by jakob 2026-12-03, question 59 (a) (`Verified.md`, `VerifiedApp.md`, round 81). Drawn in round 82. The no-answer reading's words are 366.
+Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a) as a proposal.
 
 ### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
@@ -7507,8 +7512,9 @@ answers" and name no place; an answered refusal (INTERNAL) has neither words nor
 card form of `Invites`' `Revoke`, `That didn't go through.` with `Retry` at the row's end [lean]; (b) the
 snackbar `That didn't send. Try again.`; (c) the in-place line above the group. For jakob.
 Ruled by jakob 2026-12-03, question 60 (a) for `Revoke` (`Settings.md`, round 81). Drawn in round 82. `Sign out everywhere else` still names no place: it has no row of its own, so where its line stands waits for the drawing round to propose.
+Round 82 draws `Revoke`'s line (`Settings`' `session` = `failed`).
 
-### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, item 4 (audit B15). `deleteApplicantAccount` answers FORBIDDEN for an applicant whose address
 approval funded, re-checked under the account lock (`schema.graphql`); `DeleteAccount.md` has success,
@@ -7517,6 +7523,7 @@ the member's key-elsewhere card, words that do not fit here. Options: (a) Settin
 `LOCKED` look, the snackbar `You can delete your account once your registration lands.` (`Settings.md`)
 [lean]; (b) the in-place FORBIDDEN line, whose `Retry` cannot clear; (c) new words. For jakob.
 Ruled by jakob 2026-12-03, question 61 (a) (`DeleteAccount.md`, round 81). Drawn in round 82.
+Closed by round 82: `Settings`' `delete` = `locked`, the snackbar drawn inline at the page's foot.
 
 ### 342 · The key backup's oversize refusal is pinned to a field the screen lacks · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7564,7 +7571,7 @@ onto Invites, the queue read again, silent or with a snackbar in new words; (c) 
 place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
 Narrowed by jakob 2026-12-03, question 65 (a): Set closes the pad and each case answers in its own words, never a resend (`ApprovePad.md`, copy-voice, round 81). Open: the words for approved or closed elsewhere and for can no longer be approved, drafts for him to bless.
 
-### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 79, item 2, not written (audit C7; seam 537, point 13). The switch writes `setPreferences`. The
 comforts' rule (copy-voice, *A read-side comfort that fails*) names save, unsave, hide, undo, unhide and
@@ -7577,6 +7584,7 @@ the failure stands [lean: one rule for every read-side comfort]; (b) the switch 
 snackbar carries no answer and an answered fault, as both apps do; (c) the switch goes back silently.
 For jakob.
 Ruled by jakob 2026-12-03, question 66 (a) (`Settings.md`, copy-voice, round 81). Drawn in round 82.
+Closed by round 82: `Settings`' `unveil` = `failed`.
 
 ### 347 · A clip the server could not re-encode: the fault or the refusal · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7648,7 +7656,7 @@ row growing [lean: the mark is never cut, and the rows already grow for a conseq
 stands, the full line spoken; (c) a shorter line for one-line places, new words. Not drawn. For jakob.
 Ruled by jakob 2026-12-03, question 74 (a): the mark wraps and the row grows (copy-voice, round 81). Drawn in round 83.
 
-### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 80, item 1. The card's whole mark has its moderated reading (`LadderStates.md:23`, drawn without a
 date). The tabs' law gives the author's mark "the removal's date" (`ProfilePosts.md:9`,
@@ -7659,6 +7667,7 @@ sentence, and the author's menu as the own removed menu [lean: copy-voice's "the
 the redaction's moment for any mark, and nothing in that menu depends on who removed it]; (b) no date on
 the platform's mark; (c) the author's menu adds a way to the proposal. Not drawn on the tabs. For jakob.
 Ruled by jakob 2026-12-03, question 75 (a): the date under the platform's mark; the own removed menu (copy-voice and the own removed menus, round 81). The card's date and the tabs' `moderated` values are drawn in round 82.
+Closed by round 82: the date under both marks on `LadderStates`; the `moderated` value on `ProfilePosts`, `ProfileComments`, their own twins and `TagPage`.
 
 ### 354 · The bottom bar: 64px with its hairline, or under it · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7682,13 +7691,14 @@ vouch-back ceremony. Options: (a) those, `KeyCeremonyUnsupported` as the key cer
 a list drawn up anew. For jakob.
 Closed by jakob 2026-12-03, question 77 (a) and (a): written in readme §4 and `ExploreSearch.md` (round 81).
 
-### 356 · A notification over a comment or reply removed since · *design* · **filed 2026-12-03**
+### 356 · A notification over a comment or reply removed since · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
 Seam 548 (c); jakob 2026-12-03, question 78 (a). The comment's or reply's row on `Notifications` reads the
 removal mark's first line by who removed it, `Removed by its author` or `Removed under the platform's
 rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 draws it: two values on
 `Notifications`' `piece` chip (or a chip of their own), the author's and the platform's, the row's first
 line unchanged.
+Closed by round 82: `Notifications`' `piece` = `answers-removed`, the comment row's line `Removed by its author`, the reply row's `Removed under the platform's rules`.
 
 ### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03**
 
@@ -7762,3 +7772,4 @@ Round 81, on question 59. `Verified` and `VerifiedApp` now read the budget's ref
 check's shape, but no answer at all has no words there. The reset link's own are `Can't reach the server
 — this link can't be checked right now.` (`ResetNew`). Options: (a) the same line [lean: the same kind
 of landing, words already blessed]; (b) words of its own. For jakob.
+Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
