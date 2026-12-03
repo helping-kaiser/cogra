@@ -241,12 +241,12 @@ class StatusBannersTest {
     }
 
     @Test
-    fun aForeignDeviceKeyGetsItsOwnCardNotTheWaitingHint() {
+    fun aKeyHereTheRepairAttachDidNotLandGetsTheAttachCardNotTheWaitingHint() {
         // keyOnDevice without keyAttached: this account's slot holds a
-        // key the server refused to accept on the repair-attach.
+        // key the repair-attach did not land — the attach card
+        // (ApplicantFeed.md:37), whatever the refusal.
         render(applicant(awaiting(keyAttached = false, keyOnDevice = true)))
-        compose.onNodeWithTag("home_key_elsewhere").assertExists()
-        compose.onNodeWithTag("home_fresh_key").assertExists()
+        compose.onNodeWithTag("home_attach_fault", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("feed.application").assertDoesNotExist()
         compose.onNodeWithTag("home_create_key").assertDoesNotExist()
     }

@@ -91,3 +91,11 @@ WHEN tap the back arrow -> the profile comes back
 WHEN the stage opens -> focus lands on the stage's heading AND NEVER the keyboard rises before a field is tapped
 
 WHEN the keyboard is up -> the stage's pinned foot stays at the bottom, under the keyboard, AND the focused field takes the room and is brought into view AND NEVER the foot rides above the keyboard
+
+WHEN the edit opens GIVEN the last profile or picture change has not landed -> Save stays visible and inert AND profileEdit.settling.line reads Your last change is still settling. on Save in the quiet voice, in the place Nothing to sign yet and You can't sign right now. take AND NEVER the seal opens AND NEVER the bug notice answers
+
+ALWAYS profileEdit.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN the last change lands GIVEN the edit stands open -> profileEdit.settling goes AND Save answers as the staged change says
+
+WHEN a change that was taken never lands -> the did-not-land card Your profile change didn't land arrives in the feed, ComposeExpired's family

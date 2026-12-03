@@ -43,13 +43,35 @@
    (`SigningPending row`, `invites.link.copyFault`), named `attachFault`. On
    the olive the line and its `Retry` read in the card's own ink, never the
    error colour (`TaskCard`'s `NOTICE_INKS`).
-   `create` is the card for a key not yet made. */
+   `create` is the card for a key not yet made.
+
+   THE `didntSign` CHIP: an applicant's acts can fail after Close too, so the
+   door to `DidntSign` stands here as on `Feed` — the last of the head cards,
+   under the applicant's own, on the feed card's ground (jakob 2026-11-30, 16b
+   + 22). The registration's own handshake keeps its landing card
+   (`ApplicantLanding`) and is never a row there.
+
+   THE APPLICATION'S OWN READ (jakob 2026-11-30, 16d: "why should we create
+   extra words for the applicant?"; the feed-moments proposal's section 4).
+   Checking says nothing of its own — the feed's own wait is the screen's one
+   wait — and offline says nothing of its own either: the feed's fault line
+   says it once. A server fault on the read is the `application` chip's
+   `failed`: the quiet row `That didn't go through.` with `Retry` ending it,
+   in the cards' place, the profile tab fault's shape (never the error
+   colour), named `applicationFault` and its `retry`.
+
+   THE `load` CHIP is the feed's own first page, `Feed`'s (`FeedFirstPage`),
+   under the applicant's cards; the empty feed reads `Nothing here yet.`,
+   since an applicant cannot post. */
 export const NODE = "feed";
 export const PROPS = {
   wording: { editor: "enum", options: ["browser", "app"], default: "browser" },
   keyCard: { editor: "enum", options: ["create", "attach"], default: "create" },
+  didntSign: { editor: "enum", options: ["none", "one", "two"], default: "none" },
+  application: { editor: "enum", options: ["read", "failed"], default: "read" },
+  ...FEED_LOAD_CHIP,
 };
-export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none"`;
+export const VALS = `keyCardTitle: this.props.keyCard === "attach" ? "Attach your key" : "Create your key", keyCardBody: this.props.keyCard === "attach" ? (this.props.wording === "app" ? "Your key is in this app. It hasn't reached your application yet." : "Your key is on this browser. It hasn't reached your application yet.") : this.props.wording === "app" ? "Your application needs a key in this app before @mira can approve it." : "Your application needs a key on this browser before @mira can approve it.", keyCreateShown: this.props.keyCard === "attach" ? "none" : "contents", keyFaultShown: this.props.keyCard === "attach" ? "block" : "none", applicationCardsShown: this.props.application === "failed" ? "none" : "contents", applicationFaultShown: this.props.application === "failed" ? "block" : "none", ${DIDNT_SIGN_CARD_VALS}, ${FEED_LOAD_VALS}`;
 
 export function Screen() {
   return (
@@ -64,6 +86,7 @@ export function Screen() {
         />
       </CograBand>
       <FeedList>
+        <div style={{ display: "{{applicationCardsShown}}" }}>
         <TaskCard tone="notice" title="Verify your email" node="verifyCard">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <span
@@ -112,7 +135,20 @@ export function Screen() {
             </div>
           </div>
         </TaskCard>
-        <PostCard {...ADA_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
+        </div>
+        {/* The application's read answered with a fault: the quiet row in
+            the cards' place, `Retry` ending the line (the profile tab's
+            fault shape, never the error colour). */}
+        <div style={{ display: "{{applicationFaultShown}}", padding: "0 12px" }} data-node-chip="application" data-node-key="failed">
+          <p style={{ ...PROFILE_TAB_FAULT, padding: "0 4px" }} data-node="applicationFault">
+            That didn&apos;t go through. <InlineAction size="sm" node="retry">Retry</InlineAction>
+          </p>
+        </div>
+        <DidntSignCard />
+        <FeedFirstPage empty="Nothing here yet." />
+        <div style={{ display: "{{feedPostsShown}}" }}>
+          <PostCard {...ADA_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
+        </div>
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline composeOpacity="var(--state-disabled)" node="bottomBar" />
     </>

@@ -21,6 +21,7 @@ import { requestEmailChange, type PendingEmailChange } from "@/lib/api/settings-
 import { emailValid } from "@/lib/onboarding/registration-rules";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
@@ -81,7 +82,9 @@ export function EmailRequestForm({
     if (hasCode(outcome, "INVALID_CREDENTIALS")) setFault("password");
     else if (hasCode(outcome, "BAD_INPUT")) setFault("malformed");
     else if (hasCode(outcome, "RATE_LIMITED")) setActLine(RATE_LIMITED_LINE);
-    else setActLine(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    // ChangeEmail.md:23 / :25, ApplicantEmail.md:17 / :19 — an INTERNAL on the
+    // errors array was answered.
+    else setActLine(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
   };
 
   return (

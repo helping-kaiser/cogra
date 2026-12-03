@@ -34,12 +34,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.KeyGate
+import com.cogra.core.designsystem.RecoveryCodeBackRefusal
 import com.cogra.core.designsystem.RecoveryCodeConfirm
 import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.BackupManager
+import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.identity.recoveryCodePrefixDiverged
 import com.cogra.domain.identity.recoveryCodeTypedBack
 import com.cogra.domain.store.IdentityStore
@@ -53,13 +55,29 @@ import javax.inject.Inject
 data class BackupUiState(
     val actorPresent: Boolean = false,
     val busy: Boolean = false,
-    /** A fresh backup code to display exactly once; cleared on confirm. */
+    /** A fresh backup code to display exactly once; never persisted. */
     val newBackupCode: String? = null,
+    /** `I've written it down` is running; a second press is refused (RecoveryCode.md:31). */
+    val confirming: Boolean = false,
+    /** The press did not get the new backup onto the server; the code stays (RecoveryCode.md:39). */
+    val notSent: Boolean = false,
+    /** The server refused the press's upload; the code stays (RecoveryCode.md:41). */
+    val notThrough: Boolean = false,
+    /** The new backup landed: Settings opens with its snackbar (RecoveryCode.md:35). */
+    val backedUp: Boolean = false,
     /** One-shot snackbar fault; consumed after display. */
     val fault: ErrorCode? = null,
     val transportFault: Boolean = false,
 )
 
+/**
+ * Enable late or replace the code. The new code is made and shown with
+ * nothing sent; only its typed-back `I've written it down` uploads it, so
+ * a screen left any other way — the app killed, the task swiped away —
+ * leaves the old backup and the old code exactly as they were
+ * (SettingsBackup.md:35). The code lives only in this ViewModel, never in
+ * saved state.
+ */
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     private val backup: BackupManager,
@@ -68,6 +86,9 @@ class BackupViewModel @Inject constructor(
     private val _state = MutableStateFlow(BackupUiState())
     val state = _state.asStateFlow()
 
+    /** The shown code's blob, until the press lands it. */
+    private var unconfirmed: UnconfirmedBackup? = null
+
     init {
         viewModelScope.launch {
             val present = identity.actorSeed() != null
@@ -75,20 +96,38 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    /** Enable late or replace the code — recovery serves the newest blob. */
+    /** Make the new code and show it; nothing leaves the device yet. */
     fun onCreateBackup() {
-        if (_state.value.busy) return
+        if (_state.value.busy || _state.value.newBackupCode != null) return
         _state.update { it.copy(busy = true, fault = null, transportFault = false) }
         viewModelScope.launch {
-            when (val outcome = backup.enableOrReplace()) {
-                is Outcome.Success -> _state.update { it.copy(busy = false, newBackupCode = outcome.value) }
+            when (val outcome = backup.makeCode()) {
+                is Outcome.Success -> {
+                    unconfirmed = outcome.value
+                    _state.update { it.copy(busy = false, newBackupCode = outcome.value.code) }
+                }
                 is Outcome.Refused -> _state.update { it.copy(busy = false, fault = outcome.errors.first().code) }
                 is Outcome.Failed -> _state.update { it.copy(busy = false, transportFault = true) }
             }
         }
     }
 
-    fun onBackupCodeSaved() = _state.update { it.copy(newBackupCode = null) }
+    /** `I've written it down`, the new code typed back: the new backup uploads (RecoveryCode.md:35). */
+    fun onBackupCodeSaved() {
+        val code = unconfirmed ?: return
+        if (_state.value.confirming) return
+        _state.update { it.copy(confirming = true, notSent = false, notThrough = false) }
+        viewModelScope.launch {
+            when (backup.upload(code)) {
+                is Outcome.Success -> {
+                    unconfirmed = null
+                    _state.update { it.copy(confirming = false, backedUp = true) }
+                }
+                is Outcome.Refused -> _state.update { it.copy(confirming = false, notThrough = true) }
+                is Outcome.Failed -> _state.update { it.copy(confirming = false, notSent = true) }
+            }
+        }
+    }
 
     fun onFaultShown() = _state.update { it.copy(fault = null, transportFault = false) }
 }
@@ -97,11 +136,15 @@ class BackupViewModel @Inject constructor(
 fun BackupRoute(
     onBack: () -> Unit,
     onExportKey: () -> Unit,
+    /** The new backup landed: Settings opens and says [notice] (RecoveryCode.md:35). */
+    onDone: (notice: String) -> Unit,
     /** The deletion band under the header, while a confirmed deletion runs its grace. */
     deletionBand: @Composable () -> Unit = {},
     viewModel: BackupViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val notice = stringResource(R.string.settings_backup_backed_up)
+    LaunchedEffect(state.backedUp) { if (state.backedUp) onDone(notice) }
     BackupScreen(
         state = state,
         onBack = onBack,
@@ -136,17 +179,20 @@ fun BackupScreen(
             onFaultShown()
         }
     }
-    // Replacing the code destroys the old backup and reveals a new secret,
-    // so the phone confirms who is holding it first.
+    // A new code reveals a secret that will replace the old backup, so the
+    // phone confirms who is holding it first.
     val gate = rememberKeyGateRunner(keyGate)
     val replaceSubtitle = stringResource(R.string.key_gate_replace)
     KeyGateWarning(gate)
+    // While the code shows, the typed-back confirmation is the only way out:
+    // the header offers none and Back is answered (RecoveryCode.md:9, :11, :13).
+    if (state.newBackupCode != null) RecoveryCodeBackRefusal(snackbar)
     Scaffold(
         topBar = {
             Column {
                 PageHeader(
                     title = stringResource(R.string.settings_backup),
-                    onBack = onBack,
+                    onBack = onBack.takeIf { state.newBackupCode == null },
                     backContentDescription = stringResource(R.string.back_to_settings),
                     testTag = "settings_backup_header",
                 )
@@ -173,6 +219,9 @@ fun BackupScreen(
                     diverged = { recoveryCodePrefixDiverged(code, it) },
                     onConfirmed = onBackupCodeSaved,
                     modifier = Modifier.fillMaxWidth(),
+                    confirming = state.confirming,
+                    notSent = state.notSent,
+                    notThrough = state.notThrough,
                 )
             }
         }

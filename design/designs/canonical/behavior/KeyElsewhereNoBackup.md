@@ -1,6 +1,8 @@
 # KeyElsewhereNoBackup · `spec:design:behavior-key-elsewhere-no-backup`
 
-WHEN the app opens signed in on a device the key is not on GIVEN the account has no backup -> the feed opens with the no-backup card at its head
+WHEN the app opens signed in on a device the key is not on GIVEN the account has no backup and another device holds the key -> the feed opens with the no-backup card at its head
+
+ALWAYS FeedLockLost's standing card, This account can't sign anymore, stands in this card's place GIVEN no device holds the key anymore, its only copy lost with a lock on this device
 
 ALWAYS the card's title reads Your key isn't on this browser on the web and Your key isn't in this app in the app
 
@@ -12,7 +14,9 @@ ALWAYS the card wears the account-notice register
 
 ALWAYS the feed reads as it always does beneath the card, its band, posts and nav answering as on KeyElsewhere
 
-ALWAYS every key-absent notice, the composer's seal, the pad and both settings twins, carries the card's no-backup sentence in place of its restore line and draws no Restore the key GIVEN the account has no backup
+ALWAYS every key-absent notice, the composer's seal, the pad and both settings twins, carries the card's no-backup sentence in place of its restore line and draws no Restore the key GIVEN the account has no backup and another device holds the key
+
+ALWAYS every signing door, the composer's seal, the pad, the reply's notices and both settings twins, answers as a key-absent door does, its notice opening and nothing staged or signed, and draws no Restore the key, GIVEN the account can never sign again
 
 ALWAYS the key-absent pad keeps Keep it pending, restore later GIVEN the account has no backup
 

@@ -113,6 +113,22 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // DeleteAccount.md:23 — the server answers INTERNAL (it rides the errors array).
+  it("send_answered_internal_keeps_the_choice_and_says_the_not_through_line", async () => {
+    server.use(
+      gqlLink.mutation("RequestAccountDeletion", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      ),
+    );
+    renderScreen();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Also remove what I posted" }));
+    fireEvent.click(screen.getByTestId(byNode("deleteAccount.commit", "member")));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.getByRole("checkbox", { name: "Also remove what I posted" })).toBeChecked();
+    expect(screen.getByTestId(byNode("deleteAccount.commit", "member"))).toHaveTextContent("Send the confirmation link");
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("a_spent_mail_budget_says_too_many_tries_above_the_commit_and_mails_nothing", async () => {
     server.use(
       gqlLink.mutation("RequestAccountDeletion", () =>
@@ -208,6 +224,20 @@ describe("DeleteAccount, the applicant's case (IMMEDIATE)", () => {
     const { store } = renderScreen();
     fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "applicant")));
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(store.hasSession()).toBe(true);
+    expect(screen.getByTestId(byNode("deleteAccount.commit", "applicant"))).toHaveTextContent("Delete my account");
+  });
+
+  // DeleteAccount.md:39 — the server answers INTERNAL.
+  it("delete_answered_internal_says_the_not_through_line_and_deletes_nothing", async () => {
+    server.use(
+      gqlLink.mutation("DeleteApplicantAccount", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      ),
+    );
+    const { store } = renderScreen();
+    fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "applicant")));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
     expect(store.hasSession()).toBe(true);
     expect(screen.getByTestId(byNode("deleteAccount.commit", "applicant"))).toHaveTextContent("Delete my account");
   });

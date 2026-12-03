@@ -44,6 +44,7 @@ import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
@@ -360,7 +361,8 @@ function ApplyForm({
         return;
       }
       case "failed":
-        setFault(NO_ANSWER);
+        // Join.md:83 / :85 — an INTERNAL on the errors array was answered.
+        setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
         return;
     }
   };

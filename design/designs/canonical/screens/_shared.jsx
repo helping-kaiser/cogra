@@ -308,7 +308,7 @@ const ADA_POST = {
   id: "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c",
   author: ADA,
   title: "The long way home",
-  description: "Took the coast road instead of the tunnel. Four hours longer, worth every minute — the light over the third headland alone paid for the detour.",
+  description: "Took the coast road instead of the tunnel. Four hours longer, worth every minute. The light over the third headland alone paid for the detour.",
   timestamp: "2h",
   media: [{ src: "post-photo.jpg", ratio: "wide", fit: "cover" }],
   topics: ["photography", "coastroad"],
@@ -323,7 +323,7 @@ const ADA_POST = {
 const TOBIAS_POST = {
   id: "dd44f5de-d68c-4931-aabc-915cefadab7f",
   author: TOBIAS,
-  content: "Low tide at six tomorrow — anyone walking the flats?",
+  content: "Low tide at six tomorrow, anyone walking the flats?",
   timestamp: "1h",
   score: "3.10",
   comments: 1,
@@ -337,7 +337,7 @@ const SOL_POST = {
   author: SOL,
   title: "Salt maps of the coast road",
   description:
-    "Rubbings from three weekends at low tide — paper against the salt crust, the side of a wax stick, and whatever the wind allowed.",
+    "Rubbings from three weekends at low tide. Paper against the salt crust, the side of a wax stick, and whatever the wind allowed.",
   timestamp: "3d",
   media: [
     { src: "post-photo.jpg", ratio: "square", fit: "cover" },
@@ -355,7 +355,7 @@ const SOL_POST = {
 const MIRA_WORDS_POST = {
   id: "d6d4651b-1dfe-467b-8142-85ea954558c3",
   author: MIRA,
-  content: "Honey's back at the stand by the sea wall — the first jars since June.",
+  content: "Honey's back at the stand by the sea wall, the first jars since June.",
   timestamp: "5h",
   score: "4.30",
   comments: 1,
@@ -371,7 +371,7 @@ const MIRA_GALLERY_POST = {
   author: MIRA,
   title: "Sunday at the tide market",
   description:
-    "Everything the flats give up in one morning — the stand by the sea wall had honey from the headland hives again.",
+    "Everything the flats give up in one morning. The stand by the sea wall had honey from the headland hives again.",
   timestamp: "4h",
   media: [
     { src: "gallery-market.jpg", ratio: "tall", fit: "cover", alt: "Crates of strawberries on a market stand." },
@@ -674,6 +674,86 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
   );
 }
 
+/* THE DOOR TO `DidntSign` (jakob 2026-11-30, 16b + 22), one card on every
+   feed head that draws it (`Feed`, `ApplicantFeed`): the count line as the
+   card's title — `1 thing didn't sign.`, `{n} things didn't sign.` — and
+   `Review` at its end, `ComposeExpired`'s small filled action in
+   `Open the draft`'s place. The feed card's ground (see `Feed`). The
+   `didntSign` chip shows it; `none` draws nothing, so the head is as it was.
+   A board that draws where a failure goes after Close (`SigningAfterClose`,
+   `FeedRemoveConfirm`) shows it unnamed through its own hole (`shown`). */
+const DIDNT_SIGN_CARD_VALS = `didntSignShown: this.props.didntSign === "none" ? "none" : "block", didntSignTitle: this.props.didntSign === "one" ? "1 thing didn't sign." : "2 things didn't sign."`;
+function DidntSignCard({ shown } = {}) {
+  const named = shown === undefined;
+  return (
+    <div style={{ display: named ? "{{didntSignShown}}" : shown }}>
+      <TaskCard title={named ? "{{didntSignTitle}}" : "1 thing didn't sign."} node={named ? "didntSign" : undefined}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <Button size="sm" node={named ? "review" : undefined}>
+            Review
+          </Button>
+        </div>
+      </TaskCard>
+    </div>
+  );
+}
+
+/* THE FEED'S OWN FIRST PAGE (jakob 2026-11-30, 16e; the feed-moments
+   proposal's section 5, with his change: the noun is "the feed", never
+   "posts", which would lie the moment the filter shows more than posts).
+   Drawn on `Feed` and `ApplicantFeed` by the `load` chip, `ProfilePosts`'
+   twin, every line BELOW the head cards (the security notice, the
+   applicant's cards, the vouch card, a notice card and the didn't-sign
+   card) in the posts' place: the head cards come from other reads, and a
+   fault is said where the thing it is about stands.
+   · `loading`: nothing for the first 200ms, then `LoadingState`'s
+     `Loading…` in the posts' place — no spinner, no skeleton, no empty line
+     meanwhile (the profile tab's wait, `ProfileTabFirstPage`).
+   · `failed`: the first read with nothing on screen — the whole list's
+     fault, `Notifications`' shape: `Can't reach the server — the feed can't
+     load right now.` over an outlined `Retry`.
+   · `refresh-failed`: a refresh that did not come with posts on screen — the
+     same line with `Retry` directly above the first post, `TransportError`'s
+     own refresh form (its prompt), the posts readable under it.
+   · `empty`: the existing line in the posts' place — `Nothing here yet —
+     write the first post.` for a member, `Nothing here yet.` for an
+     applicant, who cannot post — only when the seen tail admits no row
+     (`FeedSeenTail`).
+   Named under the feed's prefix: `loading`, `fault` and its `retry`,
+   `refreshFault` and its `retry`, `empty`, each keyed by the chip's value. */
+const FEED_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed", "refresh-failed", "empty"], default: "loaded" } };
+const FEED_LOAD_VALS = `feedPostsShown: this.props.load === "loaded" || this.props.load === "refresh-failed" ? "contents" : "none", feedLoadingShown: this.props.load === "loading" ? "block" : "none", feedFailedShown: this.props.load === "failed" ? "block" : "none", feedRefreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", feedEmptyShown: this.props.load === "empty" ? "block" : "none"`;
+function FeedFirstPage({ empty }) {
+  return (
+    <>
+      <div style={{ display: "{{feedLoadingShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="loading">
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ display: "{{feedFailedShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="failed">
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)", padding: "var(--space-2) 0" }} data-node="fault">
+          <TransportError message="Can't reach the server — the feed can't load right now." />
+          <Button variant="outline" size="sm" selfStart node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+      <div style={{ display: "{{feedRefreshFailedShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="refresh-failed">
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-node="refreshFault">
+          <TransportError message="Can't reach the server — the feed can't load right now." />
+          <Button variant="outline" size="sm" node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+      <div style={{ display: "{{feedEmptyShown}}", padding: "0 16px" }} data-node-chip="load" data-node-key="empty">
+        <EmptyState title={empty} node="empty" />
+      </div>
+    </>
+  );
+}
+
 /* The key ceremony, as the two dialogs find it (readme §13, entry). KeyConfirm
    and KeyDecline are the SAME screen under a different ask, so the screen is
    written once and the boards differ only in the dialog stacked on it — the
@@ -879,11 +959,11 @@ const REMOVE_CONFIRM_COPY = {
    the same dialog, its line `That didn't go through. Try again.`.
    One anatomy for both kinds, so the post and the comment fail alike. */
 /* `removing` IS THE REMOVAL IN FLIGHT (round 37, jakob 2026-11-11: the
-   remove and reject dialogs take the same Close while they sign): past 200ms
-   `Remove` reads `Removing…`, inert and never dimmed, and `Keep it` — reading
-   `Close` from the press itself — closes the dialog while the removal goes
-   on, its wait and its answer on the removed thing's own row. A board draws
-   it unnamed beside the named copies, so no path moves. */
+   remove and reject dialogs take the same Close while they answer): past
+   200ms `Remove` reads `Removing…`, inert and never dimmed, and `Keep it` —
+   reading `Close` from the press itself — closes the dialog while the
+   removal goes on, its wait and its answer on the removed thing's own row.
+   A board draws it unnamed beside the named copies, so no path moves. */
 function RemoveDialog({ kind, overSheet = false, failed = false, refused = false, removing = false, node }) {
   const { title, body } = REMOVE_CONFIRM_COPY[kind];
   const dialog = (
@@ -1426,7 +1506,38 @@ function ChronicleTargetActs() {
     </>
   );
 }
-function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false }) {
+/* THE EVERYTHING TAB'S FIRST PAGE (jakob 2026-11-30, 10: `this activity`,
+   the tab staying `Everything`; it reads like its sibling tabs). The `load`
+   chip on `Profile` and `ProfileOther`, `ProfileTabFirstPage`'s twin in the
+   chronicle's own column: `loading` nothing for the first 200ms, then
+   `Loading…` in the list's place; `failed` the first-page family's quiet
+   row, `Can't reach the server — this activity can't load right now.` with
+   `Retry` ending the line, never `--error`. A `load` other than `loaded`
+   shows the Everything tab (`TAB_LOAD_VALS`). Named as the posts tab names
+   its own, under the chronicle: `loading`, `moreFault` and its `retry`.
+   `load` false draws the acts bare, as every other board has them. */
+const CHRONICLE_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
+const CHRONICLE_LOAD_VALS = `chronicleRowsShown: this.props.load === "loaded" ? "contents" : "none", chronicleLoadingShown: this.props.load === "loading" ? "block" : "none", chronicleFailedShown: this.props.load === "failed" ? "block" : "none"`;
+const TAB_LOAD_VALS = `tabPostsShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "none" : "flex", tabEverythingShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "flex" : "none"`;
+function ChronicleRows({ load = false, children }) {
+  if (!load) return children;
+  return (
+    <>
+      <div style={{ display: "{{chronicleRowsShown}}" }}>{children}</div>
+      <div style={{ display: "{{chronicleLoadingShown}}" }}>
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ display: "{{chronicleFailedShown}}" }}>
+        <p style={{ ...PROFILE_TAB_FAULT, padding: "0 0 16px" }} data-node="moreFault">
+          Can&apos;t reach the server — this activity can&apos;t load right now. <InlineAction size="sm" node="retry">Retry</InlineAction>
+        </p>
+      </div>
+    </>
+  );
+}
+function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false, load = false }) {
   return (
     <>
       <ProfileBand node="band" />
@@ -1436,7 +1547,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
             node="identity"
             handle="sol"
             displayName="Sol Ferreira"
-            bio="Field notes from the flats — salt, paper, and whatever the wind allows."
+            bio="Field notes from the flats. Salt, paper, and whatever the wind allows."
             website="solferreira.art"
             posts={5}
             stancesOn={5}
@@ -1461,12 +1572,14 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           posts={<PostCard {...SOL_POST} menuItems={OWN_POST_MENU.filter((row) => row !== LICENSE_ROW)} bundle={mkBundle(0.1, 1)} node="card" />}
           chronicle={
             <ChronicleList node="chronicle">
-              <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road — rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
-              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real — I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
-              {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
-              <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
-              <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated your profile" trailing="14d" inert node="act" nodeKey="5" />
-              {tail}
+              <ChronicleRows load={load}>
+                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road, rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
+                <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real. I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
+                {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
+                <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
+                <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated your profile" trailing="14d" inert node="act" nodeKey="5" />
+                {tail}
+              </ChronicleRows>
             </ChronicleList>
           }
         />
@@ -1490,7 +1603,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
 
    Named as `ProfileOwnBody` names its page, under the same `profile` prefix:
    `ProfileOther` and `ProfileMenu` register it. */
-function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles } = {}) {
+function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false } = {}) {
   return (
     <>
       <PageHeader title="@ada" backHref="#" backLabel={backLabel} node="header" />
@@ -1521,9 +1634,9 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           tab={tab}
           posts={<PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />}
           chronicle={
-            <ChronicleList node="chronicle">
-              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home — the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
-              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep — this is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
+            <ChronicleList node="chronicle"><ChronicleRows load={load}>
+              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home, the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
+              <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep. This is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
                 <>
                   <div style={{ display: "{{asideHandle}}" }} data-node-chip="aside" data-node-key="handle">
@@ -1552,7 +1665,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
               )}
               <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="5d" second="Took the coast road instead of the tunnel. Four hours longer, worth every minute." onOpen={() => {}} node="act" nodeKey="4" />
               <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated their profile" trailing="7d" inert node="act" nodeKey="5" />
-            </ChronicleList>
+            </ChronicleRows></ChronicleList>
           }
         />
       </div>
@@ -1701,7 +1814,7 @@ function ReplyDraft({ target = "post" } = {}) {
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16, padding: "8px 24px 24px", overflow: "hidden" }}>
         <QuotedRow {...REPLY_TARGETS[target].quoted} />
 
-        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The third headland light is real — I have a print from 2019 that almost catches it. Almost."]} />
+        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The third headland light is real. I have a print from 2019 that almost catches it. Almost."]} />
 
         <InlineAction size="sm" selfStart>+ Add pictures or a video</InlineAction>
 
@@ -2119,7 +2232,29 @@ const SEAL_SLOW_LINE = "Still signing — the network is slow right now.";
    the acts card at rest and the card whose one staged tag never landed —
    `state` `tag-refused` stages that tag alone, as the reply seal's `refused`
    stages its one citation — each behind its hole (`ComposeSeal`'s VALS). */
+/* A BATCH THAT LANDED IN PART (jakob 2026-11-30, 25: the seal says what
+   landed and offers the rest as its own signing; a PROPOSAL drawn). The
+   post and its tags are out, the two citations are not: each landed row
+   reads `Landed` in its count's slot — the count's own quiet register, the
+   pending marker's — because this signing no longer signs it; the total
+   counts what remains in its existing words, `2 things, signed together`;
+   and the commit signs only the rest, `Sign 2 things`, the way out reading
+   `Close`. `NetworkError`'s `answer` chip, `part-landed`. */
+const LANDED = { count: "Landed", countNoun: undefined };
 function composeSealCard({ cited, tags, state, node }) {
+  if (state === "partLanded") {
+    return (
+      <ActsCard
+        node={node}
+        rows={[
+          { label: "Post", value: "Salt maps of the coast road", ...LANDED },
+          { ...sealTagsRow(tags), ...LANDED },
+          citedRow(cited),
+        ]}
+        total={`${cited} things, signed together`}
+      />
+    );
+  }
   return (
     <ActsCard
       node={node}
@@ -2143,7 +2278,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2191,6 +2326,18 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Back</Button>
           </div>
+        ) : state === "noWordBack" ? (
+          /* NO WORD BACK ON THE APPROVAL (jakob 2026-11-30, 18a + 20): the
+             post may or may not be out, so the seal stays locked as it is
+             while it signs — the way out reads `Close`, the fact rows do not
+             open — and `Retry` first asks the server what became of it. */
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <TransportError message="Can't reach the server — this may or may not have gone through." />
+            <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
+            <Button variant="text" style={{ width: "100%" }}>Close</Button>
+          </div>
+        ) : state === "partLanded" ? (
+          <SealFooter signLabel={`Sign ${cited} things`} busyLabel="Signing and publishing…" closing />
         ) : state === "writeRule" ? (
           <>
             <NoticePanel title={WRITE_RULE_TITLE} helpLabel={WRITE_RULE_HELP} onHelp={() => {}}>
@@ -2399,19 +2546,25 @@ function replySealCard({ named, cited, tags, refused, tagRefused = false, node }
   );
 }
 
-function ReplySealBugFoot() {
-  return (
+/* `named` is `ReplySeal`'s registered copy (round 74, seam 508 and 510): the
+   foot keyed `bug` as every other `state` value's foot is, a box-less
+   wrapper so not a pixel moves, the panel its `notice` (`title`, `body`,
+   `retry`), then `report` and `discard` — the edits' `fault` `bug` names. */
+function ReplySealBugFoot({ named = false } = {}) {
+  const n = (segment) => (named ? segment : undefined);
+  const foot = (
     <>
-      <NoticePanel title={SEAL_BUG_TITLE}>
-        <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
-        <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
+      <NoticePanel title={SEAL_BUG_TITLE} node={n("notice")}>
+        <NoticeLine node={n("body")}>{SEAL_BUG_FACT}</NoticeLine>
+        <Button variant="inverse" style={{ width: "100%" }} node={n("retry")}>Try again</Button>
       </NoticePanel>
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        <Button variant="text" style={{ width: "100%" }}>Report a problem</Button>
-        <Button variant="text" style={{ width: "100%" }}>Discard the reply</Button>
+        <Button variant="text" style={{ width: "100%" }} node={n("report")}>Report a problem</Button>
+        <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
       </div>
     </>
   );
+  return named ? <div style={{ display: "contents" }} data-node="footer">{foot}</div> : foot;
 }
 
 function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent = false, uploading = null, chipped = false, signChip = false }) {
@@ -2498,7 +2651,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
             {REPLY_STATES.map(([value, hole]) =>
               value === "bug" ? (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column", gap: 12 }} {...copy("state", value)}>
-                  <ReplySealBugFoot />
+                  <ReplySealBugFoot named />
                 </div>
               ) : (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column" }} {...copy("state", value)}>
@@ -2631,7 +2784,7 @@ function WordsBody({ paragraphs, cap, used, error, rows, node }) {
    board draws the tail and states the length. */
 const WORDS_STAGE_BODY = [
   "Three weekends of walking the same stretch at low tide, tracing where the salt crust draws its lines.",
-  "The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows — none of them took longer than the walk out to make.",
+  "The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows. None of them took longer than the walk out to make.",
   "If you ever drive it, stop at the third headland and look down for once.",
 ];
 
@@ -2668,7 +2821,7 @@ function ComposeWordsBody({ paragraphs = WORDS_STAGE_BODY, used, error, nextDisa
 function ComposeDetailsBody({
   title = "Salt maps of the coast road",
   titleError,
-  description = "Rubbings from three weekends at low tide — paper against the salt crust.",
+  description = "Rubbings from three weekends at low tide. Paper against the salt crust.",
   descriptionError,
   nextDisabled = false,
   words = false,
@@ -2940,8 +3093,33 @@ function editFootCount({ unchanged, faultHoles }) {
       <div style={{ display: "{{footSlowShown}}", flexDirection: "column" }} {...chipCopy("signing", "slow")}>
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
+      <EditSettlingLine />
     </>
   );
+}
+
+/* ONE EDIT IN FLIGHT (round 77; jakob 2026-11-30, 21: "one edit or profile
+   change in flight, the line `Your last change is still settling.` with
+   `Save` dimmed"). `ProfileEdit`'s `settling`, mirrored: the edit opened
+   while the last edit of this post or comment has not landed keeps `Sign the
+   edit` visible and inert, and the line stands in the place the footer's
+   `Nothing to sign yet` takes (`EditComposeUnchanged`), in its quiet voice,
+   announced as a status — never the bug notice. The edit opens with nothing
+   staged, so no `Withdrawn:` line stands. The `last` chip's `settling` draws
+   it on `EditCompose` and `CommentEdit`; named `settling` and its `line`, as
+   the profile's. */
+function EditSettlingLine() {
+  return (
+    <div role="status" style={{ display: "{{settlingShown}}", alignItems: "center", justifyContent: "center" }} data-node="settling">
+      <QuietNote node="line">Your last change is still settling.</QuietNote>
+    </div>
+  );
+}
+
+/* The withdrawn line's wrapper on the boards that draw the `last` chip: at
+   `settling` the edit stands as it opens, nothing staged. */
+function editWithdrawn(holes, line) {
+  return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -2959,6 +3137,11 @@ function editFootSign({ unchanged, faultHoles }) {
       </div>
       <div style={{ display: "{{signRefusedShown}}" }} {...chipCopy("upload", "refused")}>
         <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
+      </div>
+      {/* `last` = settling (round 77): the commit visible and inert, a drawn
+          copy carrying no name, so `sign`'s key rule stays as registered. */}
+      <div style={{ display: "{{signSettlingShown}}" }}>
+        <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
       </div>
     </>
   );
@@ -2978,19 +3161,52 @@ function editFootSign({ unchanged, faultHoles }) {
    and the commit alone, its way back the header's arrow and X, which the
    fault leaves where they are. The `fault` chip draws it on `EditCompose`
    and `CommentEdit`, keyed by the answer. */
-const EDIT_FAULT_LINES = { unsent: "That didn't send. Try again.", refused: "That didn't go through. Try again." };
+/* `no-word-back` (jakob 2026-11-30, 18a + 20; `EditCompose` alone draws it):
+   the edit's approval got no word back, so it may or may not be taken — the
+   line `Can't reach the server — this may or may not have gone through.`
+   over the same outlined `Retry`, which asks the server first, the fields
+   locked as while it signs and the X named `Close`. */
+const EDIT_FAULT_LINES = {
+  unsent: "That didn't send. Try again.",
+  refused: "That didn't go through. Try again.",
+  "no-word-back": "Can't reach the server — this may or may not have gone through.",
+};
+/* `bug` (round 74, seam 508 and 510; `EditCompose` and `CommentEdit` draw
+   it): a refusal naming one staged act whose target landed — a bug the
+   picking stage should have stopped. `SealFaultBug`'s notice takes the
+   commit's place, as the sidecars rule, with `Try again` in it and `Report a
+   problem` and `Discard the edit` under it, the count kept above. Named as
+   the fault's other values are, `fault` keyed by the answer, the panel its
+   `notice` (`title`, `body`, `retry`), then `report` and `discard`: the
+   names builds already show it under. */
+const EDIT_FAULT_HOLES = { unsent: "Unsent", refused: "Refused", "no-word-back": "NoWordBack", bug: "Bug" };
 
-function editFault() {
-  return Object.entries(EDIT_FAULT_LINES).map(([answer, line]) => (
-    <div key={answer} style={{ display: `{{fault${answer === "unsent" ? "Unsent" : "Refused"}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
-        <TransportError message={line} />
-        <Button variant="outline" style={{ width: "100%" }} node="retry">
-          Retry
-        </Button>
+function editFault(answers = ["unsent", "refused"]) {
+  return answers.map((answer) => [answer, EDIT_FAULT_LINES[answer]]).map(([answer, line]) =>
+    answer === "bug" ? (
+      <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-node="fault">
+          <NoticePanel title={SEAL_BUG_TITLE} node="notice">
+            <NoticeLine node="body">{SEAL_BUG_FACT}</NoticeLine>
+            <Button variant="inverse" style={{ width: "100%" }} node="retry">Try again</Button>
+          </NoticePanel>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <Button variant="text" style={{ width: "100%" }} node="report">Report a problem</Button>
+            <Button variant="text" style={{ width: "100%" }} node="discard">Discard the edit</Button>
+          </div>
+        </div>
       </div>
-    </div>
-  ));
+    ) : (
+      <div key={answer} style={{ display: `{{fault${EDIT_FAULT_HOLES[answer]}Shown}}`, flexDirection: "column" }} {...chipCopy("fault", answer)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="fault">
+          <TransportError message={line} />
+          <Button variant="outline" style={{ width: "100%" }} node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+    ),
+  );
 }
 
 /* THE POST EDIT'S BACKING ROW (jakob 2026-10-16, PR-101). An edit is an
@@ -3051,7 +3267,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             corner="Optional"
             rows={2}
             cap={500}
-            value="Rubbings from three weekends at low tide — paper against the salt crust."
+            value="Rubbings from three weekends at low tide. Paper against the salt crust."
             node="description"
           />
 
@@ -3069,7 +3285,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             </div>
             {holes && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {!unchanged && <WithdrawnLine name="#coastroad" node="withdrawn" />}
+            {!unchanged && editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3090,7 +3306,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {!unchanged && <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />}
+            {!unchanged && editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3105,7 +3321,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
         {editFootCount({ unchanged, faultHoles: holes })}
         {editFootSign({ unchanged, faultHoles: holes })}
-        {holes && editFault()}
+        {holes && editFault(["unsent", "refused", "no-word-back", "bug"])}
       </div>
     </>
   );
@@ -3174,7 +3390,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <QuietNote node="target">Your comment on "The long way home".</QuietNote>
           )}
 
-          <TextField label="Words" rows={3} cap={2000} value="The glovebox camera earns its keep — this is the print from 2019 that almost catches it." node="words" />
+          <TextField label="Words" rows={3} cap={2000} value="The glovebox camera earns its keep. This is the print from 2019 that almost catches it." node="words" />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="pictures">
             <div style={{ display: shown("picturesShown"), flexDirection: "column" }}>
@@ -3236,7 +3452,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             </div>
             {holes && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            <WithdrawnLine name="#coastroad" node="withdrawn" />
+            {editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3252,7 +3468,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />
+            {editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3271,11 +3487,25 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <UploadStatusLine failed onRetry={() => {}} />
           </div>
         )}
-        <ActsFooter count={5} node="acts" />
+        {holes ? (
+          <>
+            <div style={{ display: "{{footShown}}", flexDirection: "column" }}>
+              <ActsFooter count={5} node="acts" />
+            </div>
+            <EditSettlingLine />
+          </>
+        ) : (
+          <ActsFooter count={5} node="acts" />
+        )}
         {holes ? (
           <>
             <div style={{ display: "{{signRestShown}}" }}>
               <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
+            </div>
+            {/* `last` = settling (round 77): the commit visible and inert, a
+                drawn copy carrying no name, as the `recrop-failed` one. */}
+            <div style={{ display: "{{signSettlingShown}}" }}>
+              <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>
               <Button style={{ width: "100%" }} busy busyLabel="Signing the edit…">Sign the edit</Button>
@@ -3283,7 +3513,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{signRecropShown}}" }}>
               <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
             </div>
-            {editFault()}
+            {editFault(["unsent", "refused", "bug"])}
           </>
         ) : (
           <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
@@ -3494,7 +3724,7 @@ const SOL_THREAD_COMMENT = {
     {
       id: "r1",
       author: ADA,
-      content: "The one past the pines — the road dips right before it.",
+      content: "The one past the pines. The road dips right before it.",
       timestamp: "40m",
       onReply: () => {},
       license: { attribution: 0, provenance: 0 },
@@ -3564,14 +3794,13 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
-     parent the reply's wait or its failure stands instead — the
-     commit's own in-flight label in the pending marker's quiet register, or
-     the failure line with Retry. Nothing is drawn as a card before its
-     signature is taken. */
+     parent the reply's wait stands instead — the commit's own in-flight
+     label in the pending marker's quiet register. Nothing is drawn as a
+     card before its signature is taken; a failure is a row on `DidntSign`. */
   const expanded = landed || afterClose !== undefined || removedOther;
   const closeLine = afterClose === undefined ? null : (
     <div style={{ padding: "var(--space-2) 0 0 var(--space-6)" }}>
-      {afterClose === "failed" ? <SigningPending row message="Your comment didn't sign." onRetry={() => {}} /> : <PendingMarker label="Signing comment…" />}
+      <PendingMarker label="Signing comment…" />
     </div>
   );
   const readerCopy = (value) => (node ? { "data-node-chip": "reader", "data-node-key": value } : null);
@@ -3581,7 +3810,7 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
         depth={1}
         pending
         author={SOL}
-        content="The third headland light is real — I have a print from 2019 that almost catches it. Almost."
+        content="The third headland light is real. I have a print from 2019 that almost catches it. Almost."
         timestamp="now"
         onReply={() => {}}
         replyOpacity={replyOpacity}
@@ -3767,6 +3996,37 @@ const ADA_GRAPES_POST = {
 
 /* The bottom bar's height — what the stream's own chrome has to clear. */
 const BAND_HEIGHT = 64;
+
+/* ── The stream's frame (jakob 2026-11-30, 29.3) ──────────────────────────
+   The bottom bar wears the app's theme on the stream, exactly the bar every
+   root wears, and the stream's dark scope — the stage, its black and the
+   chrome over it — ends at the bar's top edge: the bar's 64px and its own 1px
+   hairline above the screen's foot. `ReelFrame` stacks the two; the chrome
+   is placed from that edge, where it always stood. */
+const REEL_RAIL_FOOT = 95;
+const REEL_CAPTION_FOOT = 65;
+const REEL_SEEK_FOOT = 3;
+
+function ReelFrame({ children, bar }) {
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
+      <div data-theme="dark" style={{ position: "relative", flex: 1, minHeight: 0, background: "#000", overflow: "hidden" }}>
+        {children}
+      </div>
+      {bar}
+    </div>
+  );
+}
+
+/* A clip on the stage stands whole at its own shape, as large as the stage
+   allows, centred on the stream's black (jakob 2026-11-30, 29.1: "we never
+   show less of the video"). */
+const REEL_CLIP_FIT = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" };
+
+/* The stream's bottom wash, from the bar's top edge: the same gradient that
+   ran 260px from the screen's foot at 0.62, cut at the edge, so it reads
+   195px at 0.465 (0.62 × 195 / 260) and lies on the frame exactly as before. */
+const REEL_WASH_BOTTOM = { position: "absolute", left: 0, right: 0, bottom: 0, height: 195, background: "linear-gradient(to top, rgba(0,0,0,0.465), rgba(0,0,0,0))" };
 
 /* ── The license sheet's axis rows (the seal's, and the account default's) ──
    The chooser master draws the two axes as a wrapped row of native radios — a
@@ -4255,7 +4515,7 @@ function ReportProblemBody({ words, copyFailed }) {
 const GIVING_AN_OPINION_HELP = "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.";
 const READING_HELP = "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.";
 
-function SettingsBody({ handleChip = false, keptChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
+function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
       <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -4395,32 +4655,12 @@ function SettingsBody({ handleChip = false, keptChip = false, formsChip = false,
             node="recovery"
           />
           <SettingsRow label="Your key" onOpen={() => {}} node="key" />
-          {keptPicks > 0 &&
-            (keptChip ? (
-              /* THE KEPT PICKS' BATCH AFTER CLOSE (round 41; jakob 2026-11-11,
-                 S4 (a)): Close on `KeptPicksSeal` leaves for this page while
-                 the batch goes on, its wait on each target's row; a batch
-                 that fails fails whole, and says so here — `That didn't
-                 sign.` in this row's second line with `Retry` in the trailing
-                 slot, which signs the whole batch again: the Handle row's
-                 failed form below. The failed state is a drawn copy; the rest
-                 row alone carries the name. */
-              <div>
-                <div style={{ display: "{{keptRestShown}}" }}>
-                  <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-                </div>
-                <div style={{ display: "{{keptFailedShown}}" }}>
-                  <SettingsRow
-                    label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`}
-                    status={<span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t sign.</span>}
-                    trailing={<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction>}
-                    inert
-                  />
-                </div>
-              </div>
-            ) : (
-              <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />
-            ))}
+          {/* THE KEPT PICKS' BATCH AFTER CLOSE: `KeptPicksSeal`'s Close
+              leaves for this page while the batch goes on, its wait the
+              closed ring on each target; while it signs this row is gone, and
+              a batch that fails is one row on `DidntSign` (jakob 2026-11-30,
+              16b + 22). */}
+          {keptPicks > 0 && <SettingsRow label={`${keptPicks} kept ${keptPicks === 1 ? "pick" : "picks"} waiting`} onOpen={() => {}} node="kept" />}
         </SettingsGroup>
 
         {/* WHAT CLEARING THIS DATA ERASES (jakob 2026-10-13, seams 164 and
@@ -5716,16 +5956,20 @@ const REMOVED_BY_AUTHOR = "Removed by its author";
    mark's line where the title or the words were, the author — or `Deleted
    account` — in the other. */
 const DELETED_ACCOUNT_POSSESSIVE = "a deleted account's";
+/* `removed` is `true` for the author's removal, or the mark's line itself
+   where another stands (round 80: a passed proposal's, `Removed under the
+   platform's rules`); the spoken pointer names neither, `removed` alone. */
 const commentTarget = (parent, kind) => {
   const gone = Boolean(parent.author.redacted);
   const whose = gone ? DELETED_ACCOUNT_POSSESSIVE : `@${parent.author.handle}'s`;
   const author = gone ? REDACTED_ACTOR_NAME : "@" + parent.author.handle;
+  const mark = typeof parent.removed === "string" ? parent.removed : REMOVED_BY_AUTHOR;
   if (kind === "comment") {
     return parent.removed
-      ? { kind: "comment", label: `${whose} removed comment`, title: author, sub: REMOVED_BY_AUTHOR, removed: true, titleQuiet: gone }
+      ? { kind: "comment", label: `${whose} removed comment`, title: author, sub: mark, removed: true, titleQuiet: gone }
       : { kind: "comment", label: `${whose} comment`, title: author, sub: parent.content, titleQuiet: gone };
   }
-  if (parent.removed) return { kind: "post", label: `${whose} removed post`, title: REMOVED_BY_AUTHOR, sub: author, removed: true };
+  if (parent.removed) return { kind: "post", label: `${whose} removed post`, title: mark, sub: author, removed: true };
   return {
     kind: "post",
     label: `“${parent.title ?? parent.content}” — ${author}`,
@@ -5982,6 +6226,43 @@ function ProfileTabNextPage() {
     </div>
   );
 }
+/* THE REFERENCES SHEET'S ROWS, NOT YET IN OR NOT COMING (jakob 2026-11-30,
+   6 and 9: "i have never seen growing bottom sheets … and i for sure don't
+   want to see them"). The sheet OPENS AT ITS FINAL HEIGHT: the card already
+   knows how many tags and references it holds, so the rows' place is that
+   tall from the first frame and never grows when they arrive. The board
+   draws it literally — the rows stand in the box, unseen, and the line stands
+   at their top:
+   · `loading`: nothing for the first 200ms, then `LoadingState`'s `Loading…`
+     in the rows' place (the house ladder, no skeleton rows);
+   · `failed`: the pickers' shape for a sheet's rows that got no answer
+     (`TagPicker`'s `fault`; backlog 309's (a)) — `Can't reach the server —
+     references can't load right now.` over an outlined `Retry`, in the
+     rows' place, the sheet's title standing over it.
+   Drawn on `RefsSheet` and `CommentRefsSheet` by the `load` chip; named
+   under the sheet, `loading`, `fault` and its `retry`. */
+const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
+const REFS_LOAD_VALS = `refsRowsVisible: this.props.load === "loaded" ? "visible" : "hidden", refsLoadingShown: this.props.load === "loading" ? "block" : "none", refsFailedShown: this.props.load === "failed" ? "block" : "none"`;
+function RefsSheetRows({ children }) {
+  return (
+    <div style={{ position: "relative", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div style={{ visibility: "{{refsRowsVisible}}", display: "flex", flexDirection: "column" }}>{children}</div>
+      <div style={{ display: "{{refsLoadingShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "12px 24px 0" }} data-node-chip="load" data-node-key="loading">
+        <div data-node="loading">
+          <LoadingState />
+        </div>
+      </div>
+      <div style={{ display: "{{refsFailedShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "12px 24px 0" }} data-node-chip="load" data-node-key="failed">
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
+          <TransportError message="Can't reach the server — references can't load right now." />
+          <Button variant="outline" size="sm" selfStart node="retry">
+            Retry
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 /* A PROFILE'S POSTS OR COMMENTS VIEW, ITS TOP VIEWPORT (round 36): the page
    `ProfilePosts` and `ProfileComments` draw — @ada's — or the reader's own,
    whose header is `ProfileOwnBody`'s; the tab row lit on `tab`, the list named
@@ -5999,7 +6280,7 @@ function ProfileTabTop({ own = false, tab, posts, children }) {
               node="identity"
               handle="sol"
               displayName="Sol Ferreira"
-              bio="Field notes from the flats — salt, paper, and whatever the wind allows."
+              bio="Field notes from the flats. Salt, paper, and whatever the wind allows."
               website="solferreira.art"
               posts={posts ?? 5}
               stancesOn={5}
@@ -6099,7 +6380,7 @@ const reachesThrough = (handles) => {
   return full.length > WHY_LINE_CHARS ? `Through ${named[0]}` : full;
 };
 const SALTMAPS_TAGGED = [
-  { kind: "post", title: "Low tide at six tomorrow — anyone walking the flats?", by: TOBIAS, age: "1h" },
+  { kind: "post", title: "Low tide at six tomorrow, anyone walking the flats?", by: TOBIAS, age: "1h" },
   { kind: "post", title: SOL_POST.title, by: SOL, age: "3d", cover: SOL_POST.media[0].src },
   { kind: "comment", title: "Low tide is kinder to the rubbings than noon ever was.", by: ADA, age: "4d" },
 ];
@@ -6643,14 +6924,7 @@ function KeptApprovalRow({ shown }) {
      go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
      where `Link copied` would have answered. The link stays whole on the
      card, readable by hand. */
-/* `closedFailed` draws a closing that failed after Close (round 43; jakob
-   2026-11-11, S5; backlog 190): `row` the single close's — @imke's row stands
-   as it was and the line under it reads `That didn't sign.` with `Retry`,
-   `FeedRemoveConfirm`'s `closedFailed` on this host; `group` the link's whole
-   closing — the same line under the group's label, where its `Close all`
-   stands, the batch failing whole as the kept picks' does on its one row
-   (`Settings`' `kept`). Both lines are drawn copies and carry no name. */
-function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFailed }) {
+function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
   return (
     <>
       <PageHeader title="Invites" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -6689,11 +6963,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
-          {closedFailed && (
-            <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6706,11 +6975,6 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
-          {closedFailed && (
-            <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
-              <SigningPending row onRetry={() => {}} />
-            </div>
-          )}
           <ContentRow
             variant="chronicle"
             chevron={false}

@@ -7,11 +7,14 @@
 // this context is the answer.
 //
 // IT CARRIES A REF, NOT THE ELEMENT. A ref is stable, so putting the scroller
-// in context costs no consumer a re-render, and refs are attached before any
-// effect runs — so an effect that restores a scroll offset finds the element
+// in context costs no consumer a re-render, and once the shell stands its ref
+// is set — so an effect that restores a scroll offset finds the element
 // already there, on the same commit that first rendered the content it is
 // scrolling to. Passing the element as state would paint once at the top
-// before the consumer ever saw it.
+// before the consumer ever saw it. The one exception is the commit that mounts
+// the shell itself (a cold load): React attaches the shell's ref only after
+// the layout effects of the surfaces inside it, so a layout effect there reads
+// null while a passive effect reads the element (scroll-pin.ts handles this).
 //
 // A null current means "no shell above me" — a component rendered on its own,
 // and in practice a test. Consumers fall back to the window there rather than

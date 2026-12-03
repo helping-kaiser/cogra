@@ -6,7 +6,7 @@
    2026-11-11: Close on every seal). From the press on `Sign the change`
    the act is done: past 200ms it reads `Signing the change…` over Back,
    which reads `Close` from the press itself; it, the arrow and the X close
-   the seal and the change goes on. Its wait and its answer belong where it lands, the profile, by `SigningAfterClose`'s edit form — the profile's own head standing as it was with the row line under it; that placement is not drawn yet (backlog 165). */
+   the seal and the change goes on. Its wait belongs where it lands, the profile, by `SigningAfterClose`'s edit form — the profile's own head standing as it was with `Signing…` under it — and its failure is a row on `DidntSign` (round 71); that placement is not drawn yet (backlog 165). */
 /* REGISTERED under the `avatarSeal` prefix (round 48, seam 323-11 and 323-6), `keptPicksSeal`'s names: `header`, the card `acts` (`ActsCard`'s `actRow` keyed by place, and `total`), the `note`, and the `foot` — its two copies keyed by the `state` chip's value. Names only: not a pixel moves. */
 export const NODE = "avatarSeal";
 /* THE `state` CHIP'S `uploading` AND `upload-failed` (round 50; `uploading`

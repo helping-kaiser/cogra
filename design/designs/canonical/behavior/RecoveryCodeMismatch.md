@@ -32,6 +32,12 @@ WHEN press I've written it down GIVEN the code was made by the ceremony and the 
 
 WHEN press I've written it down GIVEN no answer reaches the device -> the code stays on screen until the backup uploads AND the line That didn't send. Try again. stands above I've written it down AND I've written it down stays, the retry
 
+WHEN press I've written it down GIVEN the server answers INTERNAL, CHALLENGE_EXPIRED or SIGNATURE_INVALID -> the code stays on screen until the backup uploads AND the line That didn't go through. Try again. stands above I've written it down AND I've written it down stays, the retry
+
+WHEN press I've written it down GIVEN the last upload was answered CHALLENGE_EXPIRED -> a fresh challenge is asked AND the upload is signed over it
+
+WHEN press I've written it down GIVEN the last upload was answered SIGNATURE_INVALID -> the upload is signed again
+
 WHEN the tab is closed or the app is killed before the code confirms -> nothing this screen would make exists
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach

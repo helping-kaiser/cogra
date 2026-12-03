@@ -2,10 +2,10 @@ package com.cogra.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
-import com.cogra.domain.has
+import com.cogra.domain.identity.CeremonyBackup
 import com.cogra.domain.identity.KeyCeremony
+import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.signing.RegistrationFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -16,33 +16,39 @@ import kotlinx.coroutines.launch
 
 /** Why the attach did not land; the same choice retries it. */
 enum class AttachError {
-    /** Transport failed or the server refused for a transient reason. */
-    NETWORK,
-
     /**
-     * ACTOR_KEY_IN_USE: the key is bound to a different account — an
-     * address binds at most one account (auth.md §Application).
+     * Transport failed or the server refused — `ACTOR_KEY_IN_USE` included,
+     * whose own line is retired (seam 551, question 71).
      */
-    KEY_IN_USE,
+    NETWORK,
 }
 
 data class KeyCeremonyUiState(
     val inProgress: Boolean = false,
     /** The recovery code, displayed exactly once; never persisted. */
     val recoveryCode: String? = null,
+    /** `I've written it down` is running; a second press is refused (RecoveryCode.md:31). */
+    val confirming: Boolean = false,
+    /** The press did not get the backup onto the server; the code stays (RecoveryCode.md:39). */
+    val notSent: Boolean = false,
+    /** The server refused the press's attach or upload; the code stays (RecoveryCode.md:41). */
+    val notThrough: Boolean = false,
     /** The decline path asks for an explicit confirmation of the price. */
     val confirmingDecline: Boolean = false,
     val attachError: AttachError? = null,
     val done: Boolean = false,
+    /** The ceremony ended with its backup on the server: `Key made and backed up.` (RecoveryCode.md:33). */
+    val backedUp: Boolean = false,
 )
 
 /**
  * The key ceremony as a logged-in step (auth.md "Application" step 3):
- * mint the key and address on this device, attach the public halves,
- * and offer the backup in the same step — the sealed blob uploads
- * immediately after the attach; a failed upload parks it and the
- * app-scoped flow retries. The key stays replaceable until approval, so
- * a retry may simply mint again.
+ * the key and its code are made in memory and shown; the typed-back
+ * code's `I've written it down` keeps the key, attaches its public halves
+ * and uploads the sealed backup, all at that moment (RecoveryCode.md:33).
+ * A process death before the press leaves nothing (:47) — the code and the
+ * key live only in this ViewModel, never in saved state. The key stays
+ * replaceable until approval, so a later ceremony may simply mint again.
  */
 @HiltViewModel
 class KeyCeremonyViewModel @Inject constructor(
@@ -53,24 +59,42 @@ class KeyCeremonyViewModel @Inject constructor(
     private val _state = MutableStateFlow(KeyCeremonyUiState())
     val state = _state.asStateFlow()
 
+    /** The shown code's key and blob, until the press lands them. */
+    private var unconfirmed: UnconfirmedBackup? = null
+
     fun onAcceptBackup() {
         if (_state.value.inProgress || _state.value.recoveryCode != null) return
         _state.update { it.copy(inProgress = true, attachError = null) }
         viewModelScope.launch {
-            ceremony.createActorKey()
-            val attached = ceremony.attachActorKey()
-            if (attached !is Outcome.Success) {
-                _state.update { it.copy(inProgress = false, attachError = attached.asAttachError()) }
-                return@launch
-            }
-            val code = ceremony.createPendingBackup()
-            ceremony.uploadPendingBackup()
-            _state.update { it.copy(inProgress = false, recoveryCode = code) }
+            val backup = ceremony.mintWithCode()
+            unconfirmed = backup
+            _state.update { it.copy(inProgress = false, recoveryCode = backup.code) }
         }
     }
 
-    /** After the user confirms the code is written down. */
-    fun onCodeSaved() = finish()
+    /** `I've written it down`, the code typed back. */
+    fun onCodeSaved() {
+        val backup = unconfirmed ?: return
+        if (_state.value.confirming) return
+        _state.update { it.copy(confirming = true, notSent = false, notThrough = false) }
+        viewModelScope.launch {
+            when (val ended = ceremony.confirmBackup(backup)) {
+                // The approval came first (RecoveryCode.md:37): the ceremony
+                // ends with no fault line and no snackbar. With no key left on
+                // this device the feed's head shows the restore card
+                // (KeyRestoreBanner, the member husk).
+                CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE -> {
+                    unconfirmed = null
+                    _state.update {
+                        it.copy(confirming = false, backedUp = ended == CeremonyBackup.BACKED_UP)
+                    }
+                    finish()
+                }
+                CeremonyBackup.NOT_SENT -> _state.update { it.copy(confirming = false, notSent = true) }
+                CeremonyBackup.NOT_THROUGH -> _state.update { it.copy(confirming = false, notThrough = true) }
+            }
+        }
+    }
 
     fun onDeclineBackup() = _state.update { it.copy(confirmingDecline = true) }
 
@@ -84,7 +108,7 @@ class KeyCeremonyViewModel @Inject constructor(
             ceremony.createActorKey()
             val attached = ceremony.attachActorKey()
             if (attached !is Outcome.Success) {
-                _state.update { it.copy(inProgress = false, attachError = attached.asAttachError()) }
+                _state.update { it.copy(inProgress = false, attachError = AttachError.NETWORK) }
                 return@launch
             }
             _state.update { it.copy(inProgress = false) }
@@ -97,11 +121,4 @@ class KeyCeremonyViewModel @Inject constructor(
         registration.ensureAdvancing()
         _state.update { it.copy(done = true) }
     }
-
-    private fun Outcome<*>.asAttachError(): AttachError =
-        if (this is Outcome.Refused && has(ErrorCode.ACTOR_KEY_IN_USE)) {
-            AttachError.KEY_IN_USE
-        } else {
-            AttachError.NETWORK
-        }
 }

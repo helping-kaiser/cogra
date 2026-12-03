@@ -315,6 +315,8 @@
     <string name="settings_backup_body">Create or replace your recovery code. A new code re-encrypts your key and replaces the old backup — recovery always uses the newest one.</string>
     <string name="settings_backup_no_actor">Your actor key isn\'t on this phone, so there\'s nothing to back up. Restore it first from the home screen.</string>
     <string name="settings_backup_create">Create a new recovery code</string>
+    <!-- RecoveryCode.md:35: Settings opens with this once the new backup landed. -->
+    <string name="settings_backup_backed_up">Your key is backed up with the new code.</string>
     <string name="settings_backup_code_explainer">Write this code down somewhere safe. It is shown only this once; any older code stops working.</string>
     <string name="error_generic">Something went wrong. Try again.</string>
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
