@@ -661,4 +661,130 @@ describe("the feed's post menu", () => {
     fireEvent.click(screen.getByTestId("feed.dialog.remove"));
     await waitFor(() => expect(calls).toBe(2));
   });
+
+  // THE CLOSED ROAD, FeedRemoveConfirm.md:21-29 (round 37; round 74's
+  // `closedFailed`). The removal answers only when the test lets it.
+  describe("the removal closed on", () => {
+    let release: (answer: "lost" | "taken") => void = () => {};
+    let calls = 0;
+    const at = () => new Date(Date.now() - 60_000).toISOString();
+
+    function gatedRemoval() {
+      return [
+        gqlLink.mutation("RemoveContent", async () => {
+          calls += 1;
+          const answer = await new Promise<"lost" | "taken">((resolve) => {
+            release = resolve;
+          });
+          return answer === "lost"
+            ? HttpResponse.error()
+            : HttpResponse.json({
+                data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+              });
+        }),
+        gqlLink.query("PostRemoval", ({ variables }) =>
+          HttpResponse.json({
+            data: {
+              post: { __typename: "Post", id: variables.id, removal: { __typename: "Removal", at: at(), by: "AUTHOR" } },
+            },
+          }),
+        ),
+      ];
+    }
+
+    beforeEach(() => {
+      calls = 0;
+    });
+
+    async function pressRemove() {
+      server.use(...rankedFeed([post("p1", "acct-1"), post("p2")]), ...gatedRemoval());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      await openMenu();
+      fireEvent.click(screen.getByTestId("feed.menuSheet.remove"));
+      const dialog = (await screen.findByTestId("feed.dialog")) as HTMLDialogElement;
+      fireEvent.click(screen.getByTestId("feed.dialog.remove"));
+      await waitFor(() => expect(calls).toBe(1));
+      return dialog;
+    }
+
+    const line = () => screen.queryByTestId("feed-post-p1-removal-line");
+
+    // :21 WHEN press Remove -> Keep it reads Close in its place from the
+    // press itself, filled and live AND NEVER Close dims
+    it("reads_close_in_keep_its_place_from_the_press_filled_and_live", async () => {
+      await pressRemove();
+      const close = screen.getByTestId("feed.dialog.keep");
+      expect(close).toHaveTextContent("Close");
+      expect(close.className).toContain("bg-primary");
+      expect(close).not.toHaveAttribute("aria-disabled");
+      expect(close).not.toBeDisabled();
+      expect(close.className).not.toMatch(/opacity/);
+      release("taken");
+    });
+
+    // :23 WHEN tap Close GIVEN Remove was pressed and has not answered ->
+    // the dialog closes AND the removal goes on AND the card's row, under its
+    // words, reads Removing… AND NEVER the removal is cancelled; :25 taken ->
+    // the line goes AND the card stands as its mark.
+    it("closing_mid_removal_leaves_removing_under_the_card_then_its_mark", async () => {
+      await pressRemove();
+      fireEvent.click(screen.getByTestId("feed.dialog.keep"));
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      expect(line()).toHaveTextContent("Removing…");
+      expect(line()).toHaveAttribute("role", "status");
+      expect(line()!.className).toContain("text-on-surface-variant");
+      // Under the card's words: the line follows the card, never inside it.
+      const card = screen.getByTestId(byNode("feed.card", "p1"));
+      expect(card).not.toContainElement(line());
+      expect(card.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toHaveTextContent(
+        "Removed by its author",
+      );
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+      expect(calls).toBe(1);
+    });
+
+    // :27 WHEN the removal does not go through GIVEN the dialog was closed ->
+    // the card stands as it was AND the line reads That didn't go through.
+    // followed by Retry AND NEVER the snackbar carries it AND NEVER a
+    // DidntSign row; :29 Retry asks the same removal again, Removing… once
+    // 200ms pass.
+    it("a_removal_failing_after_close_reads_didnt_go_through_with_retry_under_the_card", async () => {
+      await pressRemove();
+      // Escape is a way out too (the dialog's `cancel`).
+      fireEvent(screen.getByTestId("feed.dialog"), new Event("cancel", { cancelable: true }));
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      release("lost");
+      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
+      expect(line()).toHaveAttribute("role", "alert");
+      expect(line()).not.toHaveTextContent("Try again");
+      expect(within(line()!).getByText("That didn't go through.").className).toContain("text-error");
+      expect(screen.getByTestId(byNode("feed.card", "p1"))).toHaveTextContent("body of p1");
+      expect(screen.queryByTestId(byNode("feed.card.removalMark", "p1"))).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument();
+      expect(snackbar()).not.toBeInTheDocument();
+      expect(screen.queryByText("That didn't sign.")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("feed-post-p1-removal-line-retry"));
+      await waitFor(() => expect(calls).toBe(2));
+      // Not before 200ms…
+      expect(line()).not.toBeInTheDocument();
+      // …then Removing…, on the card's row.
+      await waitFor(() => expect(line()).toHaveTextContent("Removing…"), { timeout: 600 });
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toBeInTheDocument();
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+    });
+
+    // :23 the scrim is a way out while the removal is out, as Close is.
+    it("the_scrim_closes_the_dialog_while_the_removal_goes_on", async () => {
+      const dialog = await pressRemove();
+      fireEvent.click(dialog);
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      expect(line()).toHaveTextContent("Removing…");
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toBeInTheDocument();
+    });
+  });
 });
