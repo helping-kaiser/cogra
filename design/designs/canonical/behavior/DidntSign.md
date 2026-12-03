@@ -4,9 +4,11 @@ ALWAYS a signed act whose surface was closed while it signed, and that did not g
 
 ALWAYS didntSign.unsigned rows stand newest first
 
-ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Profile change, Removal or Closed application, the age in the house's ladder
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Profile change or Closed application, the age in the house's ladder
 
 ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
+
+ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about, its didntSign.unsigned.retry signing only the rest, and never a part that landed
 
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
@@ -14,7 +16,7 @@ ALWAYS a press-and-hold that did not sign keeps its line on the target's row and
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 
-WHEN tap didntSign.unsigned.retry -> the same signing is asked again AND NEVER a fresh signing is made AND NEVER anything else is signed
+WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again, by the same signing or a fresh one AND NEVER anything else is signed
 
 WHEN the row's signing has not answered 200ms after didntSign.unsigned.retry -> didntSign.unsigned.state reads Signing… in the pending marker's quiet register AND didntSign.unsigned.retry goes until it answers
 

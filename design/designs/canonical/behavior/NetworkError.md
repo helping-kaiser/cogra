@@ -75,3 +75,9 @@ WHEN a form's submit gets no answer -> every field keeps what was typed AND the 
 WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry
 
 ALWAYS a failure is never carried on the snackbar
+
+WHEN the attempt read back after a fault finds part of the batch landed and the rest not -> the acts card stays AND each landed row reads Landed in its count's slot, in the quiet register AND the total counts only the rest, as 2 things, signed together AND the commit reads Sign 2 things, signing only the rest AND the way out reads Close AND NEVER a landed part is signed again
+
+WHEN press Close GIVEN part of the batch landed -> the seal closes AND the rest stands as one row on DidntSign
+
+ALWAYS the How signing works dialog keeps its sentence that the parts land together or none does GIVEN part of a batch landed

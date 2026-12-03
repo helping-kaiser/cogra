@@ -639,6 +639,11 @@ Object.assign(FLOW_MARKERS, {
     // The `fault` chip's two answers (round 51): one Retry, one act, the next free number.
     { n: 20, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 20, find: ">Retry</button>", tag: "button", skip: 3 },
+    // The `fault` chip's `bug` (round 74): `SealFaultBug`'s three ways out,
+    // the next free numbers, as `ReplySeal` numbers its own.
+    { n: 24, find: ">Try again</button>", tag: "button" },
+    { n: 25, find: ">Report a problem</button>", tag: "button" },
+    { n: 26, find: ">Discard the edit</button>", tag: "button" },
   ],
   CommentEditActs: [
     { n: 1, find: ">Done</button>", tag: "button" },
@@ -745,7 +750,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">coastroad<", tag: "button" },
     { n: 2, find: ">Mira Voss<", tag: "button" },
     { n: 3, find: ">Salt maps of the coast road<", tag: "button" },
-    { n: 3, find: ">Low tide at six tomorrow — anyone walking the flats?<", tag: "button" },
+    { n: 3, find: ">Low tide at six tomorrow, anyone walking the flats?<", tag: "button" },
     { n: 4, find: ">That stretch after the second bend…<", tag: "button" },
     { n: 5, find: 'class="cg-scrim-in"', tag: "div" },
   ],
@@ -917,8 +922,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
-    // The `closedFailed` door card at the feed's head (round 71): its Review.
-    { n: 4, find: ">Review</button>", tag: "button" },
+    // The `closedFailed` line under the card (round 74): its Retry, the
+    // first in the markup (the failed dialog's Retry stands after the feed).
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   FeedRemoved: [
     { n: 1, find: '<a href="/u/sol', tag: "a" },
@@ -1639,8 +1645,12 @@ Object.assign(FLOW_MARKERS, {
     // The score door is drawn once per face the `state` chip shows (the
     // figure, settling's bare glyph, the dash): one door, one number.
     { n: 7, find: ">Feed score</span>", tag: "button", all: true },
-    { n: 8, find: ">More</button>", tag: "button" },
+    // The caption's opener reads More or, unfolded, Less (the `caption`
+    // chip, round 73): one control, one number.
+    { n: 8, find: ">{{moreLabel}}</button>", tag: "button" },
+    // The clip, at either shape the `shape` chip draws (round 73).
     { n: 9, find: 'alt="A man standing at the edge', tag: "img" },
+    { n: 9, find: 'alt="Two hands turning a bunch of grapes', tag: "img" },
     { n: 10, find: 'aria-label="Seek"', tag: "div" },
     ...nav(11),
     // The slice-3 round's faces (jakob 2026-10-12): the card's play disc under
@@ -1648,14 +1658,16 @@ Object.assign(FLOW_MARKERS, {
     // comes before the caption, so the first bare Retry is the face's), and
     // the load-more fault's Retry at the caption's head.
     { n: 16, find: 'aria-label="Play this video"', tag: "button" },
-    // The stage's own Retry (`unloaded`, round 50 act 3) comes first in the
-    // markup, so the face's is the second bare Retry.
-    { n: 17, find: ">Retry</button>", tag: "button", skip: 1 },
+    // The stage's own two Retries (`unloaded`, round 50 act 3; `unloaded-bare`,
+    // round 73) come first in the markup, so the face's is the third bare Retry.
+    { n: 17, find: ">Retry</button>", tag: "button", skip: 2 },
     { n: 18, find: 'aria-label="Retry loading more"', tag: "button" },
     // The rail's ⋮ (round 49, M2): the post's menu over the stream.
     { n: 19, find: 'aria-label="More on this post"', tag: "button" },
-    // A clip that cannot load (round 50 act 3, C6): its cover's Retry.
+    // A clip that cannot load (round 50 act 3, C6): its cover's Retry, and the
+    // same Retry alone on the black where the cover did not load (round 73).
     { n: 20, find: ">Retry</button>", tag: "button" },
+    { n: 20, find: ">Retry</button>", tag: "button", skip: 1 },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1685,6 +1697,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: ">Edit</button>", tag: "button" },
     { n: 10, find: ">Mark as sensitive</button>", tag: "button" },
     { n: 11, find: ">Remove</button>", tag: "button" },
+    // `emptied` (round 73): the hide's snackbar, its Undo.
+    { n: 12, find: ">Undo</button>", tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.
@@ -1867,7 +1881,7 @@ Object.assign(FLOW_MARKERS, {
     ...ownProfile(),
     { n: 17, find: ' Opinions by you"', tag: "button" },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
-    { n: 9, find: "Salt maps of the coast road — rubbings", tag: "button", all: true },
+    { n: 9, find: "Salt maps of the coast road, rubbings", tag: "button", all: true },
     { n: 9, find: "The third headland light is real", tag: "button" },
     { n: 9, find: "Three weekends of walking the same stretch", tag: "button" },
     // The `chronicle` chip's removed act (round 58) opens as the live one does;
@@ -1890,6 +1904,11 @@ Object.assign(FLOW_MARKERS, {
   ProfileMoreFailed: [{ n: 1, find: ">Retry</button>", tag: "button" }],
   ProfileNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   PostNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
+  PostUnreachable: [
+    { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
+    { n: 2, find: ">Retry</button>", tag: "button" },
+    ...nav(3),
+  ],
   CommentNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   ProfileUnreachable: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
@@ -1919,7 +1938,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Comments"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
-    { n: 7, find: "The long way home — the light does something", tag: "button", all: true },
+    { n: 7, find: "The long way home, the light does something", tag: "button", all: true },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
     // The whole line, end and all: the landing's card description opens the same way (round 49).
     { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
@@ -1942,7 +1961,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Posts"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Comments"', tag: "button", all: true },
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
-    { n: 7, find: "The long way home — the light does something", tag: "button" },
+    { n: 7, find: "The long way home, the light does something", tag: "button" },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
     // The whole line, end and all: the landing's card description opens the same way (round 49).
     { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
@@ -2773,6 +2792,23 @@ FLOW_MARKERS.ApplicantFeed.push({ n: 22, find: ">Retry</button>", tag: "button" 
 // Round 70: the `vouchCard` chip's failed `Got it` — `Retry` in `Got it`'s
 // place, the next free number.
 FLOW_MARKERS.VouchBack.push({ n: 21, find: ">Retry</button>", tag: "button" });
+// Round 72: the feed's own first page (the `load` chip) — the failed first
+// read's Retry and the failed refresh's, the next free numbers; on the
+// applicant's feed the application's read fault first.
+FLOW_MARKERS.Feed.push(
+  { n: 20, find: 'data-node="feed.fault.retry"', tag: "button" },
+  { n: 21, find: 'data-node="feed.refreshFault.retry"', tag: "button" },
+);
+FLOW_MARKERS.ApplicantFeed.push(
+  { n: 24, find: 'data-node="feed.applicationFault.retry"', tag: "button" },
+  { n: 25, find: 'data-node="feed.fault.retry"', tag: "button" },
+  { n: 26, find: 'data-node="feed.refreshFault.retry"', tag: "button" },
+);
+// Round 72: the landing card's refused handshake — `Retry` at the line's end.
+FLOW_MARKERS.ApplicantLanding.push({ n: 20, find: ">Retry</button>", tag: "button" });
+// Round 72: the Everything tab's failed first page (the `load` chip).
+FLOW_MARKERS.Profile.push({ n: 26, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileOther.push({ n: 24, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
 Object.assign(FLOW_MARKERS, {
   ApplicantEmail: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -2799,6 +2835,10 @@ Object.assign(FLOW_MARKERS, {
   FeedSecurityNotice: [
     { n: 1, find: ">Change password</button>", tag: "button" },
     { n: 2, find: ">Got it</button>", tag: "button" },
+  ],
+  FeedLockLost: [
+    { n: 1, find: ">Got it</button>", tag: "button" },
+    { n: 2, find: ">Delete account</button>", tag: "button" },
   ],
   VouchAskUnusable: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -2968,6 +3008,11 @@ Object.assign(FLOW_MARKERS, {
     // The `fault` chip's `no-word-back` (round 71): Retry asks the server
     // first, its own act, the next free number.
     { n: 25, find: ">Retry</button>", tag: "button", skip: 5 },
+    // The `fault` chip's `bug` (round 74): `SealFaultBug`'s three ways out,
+    // the next free numbers, as `ReplySeal` numbers its own.
+    { n: 26, find: ">Try again</button>", tag: "button" },
+    { n: 27, find: ">Report a problem</button>", tag: "button" },
+    { n: 28, find: ">Discard the edit</button>", tag: "button" },
     { n: 24, find: ">Undo</button>", tag: "button" },
     { n: 20, find: ">Remove it</button>", tag: "button" },
     // Round 51 act 2: the `upload` chip's `refused` row line, the same act.

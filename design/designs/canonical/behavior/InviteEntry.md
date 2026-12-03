@@ -20,6 +20,8 @@ WHEN press Continue GIVEN nothing in the field reads as a link -> the field's li
 
 WHEN press Continue GIVEN no answer reaches the device -> the field keeps what was pasted AND the line That didn't send. Try again. stands above Continue AND Continue stays, the retry
 
+WHEN press Continue GIVEN the server answers INTERNAL -> the field keeps what was pasted AND the line That didn't go through. Try again. stands above Continue AND Continue stays, the retry
+
 WHEN tap Already have an account? Sign in -> SignIn opens
 
 WHEN tap Just looking? Browse the feed GIVEN an inviter's link was seen -> the feed opens in that inviter's borrowed view

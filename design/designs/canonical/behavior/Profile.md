@@ -38,6 +38,8 @@ ALWAYS profile.chronicle.act.second reads Removed by its author where the target
 
 ALWAYS a chronicle card whose post or comment was removed keeps its place, its disc, its verb and its age, profile.chronicle.act.second reading Removed by its author where its words were, in the row's quiet second line, whatever the feed's filter holds
 
+ALWAYS profile.chronicle.act.second reads Removed under the platform's rules wherever a removed post or comment wears Removed by its author, the row otherwise as the removed one stands, GIVEN a passed proposal removed it
+
 ALWAYS a tab with nothing in it reads Nothing here yet. below profile.tabRow, the line alone
 
 ALWAYS the chronicle offers no Show more, no page numbers and no count of what is left
@@ -98,8 +100,20 @@ ALWAYS a return to the profile keeps the list below profile.tabRow and its place
 
 ALWAYS a line under the head reads Signing… in the pending marker's quiet register GIVEN a profile or picture change was closed on while it signs, the head standing as it was until the change is taken
 
+WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER the profile edit or the crop opens
+
+ALWAYS one profile or picture change is in flight at a time, and a change in flight is never answered with the bug notice
+
 ALWAYS no line stands under the head and the head stands as it was GIVEN that change did not go through, the change standing as a row on DidntSign
 
 ALWAYS profile.identity.name is shown whole on at most two lines, the named exception to the long-names rule, the head alone: at 22px on 28px it wraps at its spaces and a word wider than its line breaks inside the word, the one place a name may, and it is never cut GIVEN the display name is longer than its line
 
 ALWAYS profile.identity.name takes the largest whole-pixel size, from 22 down in steps of 1, at which it holds two lines, its line-height round(size × 28 / 22) px, and the handle line and the rest of the head keep their sizes GIVEN at 22px it would take more than two lines, several words or one long word alike, with no smallest size: two lines are the hard cap
+
+WHEN the chronicle's first page has not arrived 200ms after it was asked for -> profile.chronicle.loading stands in the list's place, reading Loading… AND NEVER Nothing here yet. stands meanwhile AND NEVER a skeleton card or a spinner appears
+
+WHEN the chronicle's first page does not arrive -> profile.chronicle.moreFault stands where the list would stand, reading Can't reach the server — this activity can't load right now., then profile.chronicle.moreFault.retry as an inline action AND NEVER the line takes the error colour AND NEVER a full-tab fault stands
+
+WHEN tap profile.chronicle.moreFault.retry -> the first page is read again AND Loading… stands in the row's place once the read is 200ms late
+
+ALWAYS profile.tabRow.everythingTab reads Everything, whatever its first page shows

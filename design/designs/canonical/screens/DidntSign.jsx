@@ -24,8 +24,9 @@
    the trailing slot, where the review's × stands — the Settings row's
    failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
    never a fresh one. The kinds are the retired lines' own nouns: a post, a
-   comment, an edit, an opinion, a profile change, a removal, a closed
-   application, and the kept picks.
+   comment, an edit, an opinion, a profile change, a closed application, and
+   the kept picks. A removal signs nothing, so it is no row here: its
+   failure after `Close` is its card's own line (round 74, *proposed*).
 
    A POST'S ROW OPENS ITS DRAFT, which stays on the device as it always did:
    the row's body is the door, `StagedReference`'s pressable form, and
@@ -71,7 +72,6 @@ const DIDNT_SIGN_ROWS = [
   { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m" },
   { kind: "person", name: ADA.displayName, sub: "Opinion · 12m" },
   DIDNT_SIGN_PROFILE,
-  { kind: "post", name: "First rubbing of the season", sub: "Removal · 1h" },
   { kind: "person", name: "@rafa", markName: "rafa", sub: "Closed application · 2h" },
 ];
 const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };

@@ -12,7 +12,7 @@ WHEN the removal is taken -> postDetail.dialog closes AND the comment's words an
 
 WHEN the removal does not go through GIVEN no answer reaches the device -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't send. Try again. AND postDetail.dialog.remove reads Retry AND NEVER the comment is marked removed
 
-WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't go through. Try again. AND postDetail.dialog.remove reads Retry AND NEVER the comment is marked removed
+WHEN the removal does not go through GIVEN the server answers INTERNAL, FORBIDDEN or a BAD_INPUT naming no field -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads That didn't go through. Try again. AND postDetail.dialog.remove reads Retry AND NEVER the comment is marked removed
 
 WHEN press postDetail.dialog.keep GIVEN postDetail.dialog.remove was not pressed -> postDetail.dialog closes AND postDetail.threadSheet stands as it was
 
@@ -24,4 +24,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN pos
 
 WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -> the line goes AND the comment gives way to its mark, Removed by its author, in its own place
 
-WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the line under the comment goes AND the comment stands as it was AND the removal stands as a row on DidntSign, its Retry asking the same act again AND the feed's head carries its door card AND NEVER the snackbar carries the failure
+WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the comment stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
+
+WHEN tap Retry under the comment's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer

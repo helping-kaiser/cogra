@@ -245,6 +245,15 @@
       "page": "entry"
     },
     {
+      "file": "FeedLockLost.dc.html",
+      "title": "Signed in · what was locked here is gone",
+      "x": 3360,
+      "y": 4240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "SignInLimited.dc.html",
       "title": "Sign in · too many tries",
       "x": 2400,
@@ -2013,7 +2022,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 6592,
+      "h": 6755,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -2022,7 +2031,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 5413,
+      "h": 5698,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2031,7 +2040,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4361,
+      "h": 4646,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -2058,7 +2067,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 5404,
+      "h": 5768,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -3110,6 +3119,15 @@
       "file": "PostNotFound.dc.html",
       "title": "Post · no such post",
       "x": 2880,
+      "y": 4676,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
+      "file": "PostUnreachable.dc.html",
+      "title": "Post · can't reach the server",
+      "x": 4800,
       "y": 4676,
       "w": 390,
       "h": 844,
