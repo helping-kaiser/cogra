@@ -179,8 +179,34 @@ describe("RecoveryCode", () => {
     fireEvent.click(screen.getByTestId("code_copy"));
 
     expect(writeText).toHaveBeenCalledWith(CODE);
+    // RecoveryCode.md:17: the copy that worked says so under Copy.
+    expect(await screen.findByTestId("code_copied")).toHaveTextContent("Code copied");
     // Copying fills the clipboard; pasting it back is what answers.
-    expect(await screen.findByTestId("code_saved")).toBeDisabled();
+    expect(screen.getByTestId("code_saved")).toBeDisabled();
+  });
+
+  it("names its parts under the Card's node where one is given", () => {
+    render(
+      <RecoveryCode
+        code={CODE}
+        explainer="keep it somewhere safe"
+        testId="code"
+        node={{ path: "recoveryCode.code" }}
+        onConfirmed={() => Promise.resolve(null)}
+      />,
+    );
+    expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
+    expect(screen.getByTestId("recoveryCode.code.explainer")).toHaveTextContent("keep it somewhere safe");
+    expect(screen.getByTestId("recoveryCode.code.copy")).toBeInTheDocument();
+    expect(screen.getByTestId("recoveryCode.code.confirm")).toBeInTheDocument();
+    expect(screen.getByTestId("recoveryCode.code.confirm.label")).toHaveTextContent(
+      "Type or paste the code to confirm",
+    );
+    fireEvent.change(screen.getByTestId("recoveryCode.code.confirm.input"), { target: { value: "Q" } });
+    expect(screen.getByTestId("recoveryCode.code.confirm.support")).toHaveTextContent(
+      "That doesn't match the code above.",
+    );
+    expect(screen.getByTestId("recoveryCode.code.done")).toBeDisabled();
   });
 
   it("says so when the browser refuses the copy", async () => {
@@ -191,6 +217,8 @@ describe("RecoveryCode", () => {
 
     fireEvent.click(screen.getByTestId("code_copy"));
 
-    expect(await screen.findByTestId("code_copy_failed")).toBeInTheDocument();
+    expect(await screen.findByTestId("code_copied")).toHaveTextContent(
+      "This browser would not let the page copy. Select the code and copy it yourself.",
+    );
   });
 });

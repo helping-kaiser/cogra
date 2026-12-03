@@ -11,9 +11,10 @@
 // Monospace is design.md §3's one exception to Figtree: this is read
 // character by character, where `0/O` and `l/1` have to separate and a
 // mistyped code is unrecoverable. `tracking-wider` is the same
-// legibility device, not styling. title-large carries it — the largest
-// role that still sits inside a card, so a code being copied by hand is
-// the biggest thing on the surface.
+// legibility device, not styling (0.05em, the master's tracking).
+// body-large carries it, as the master draws: 26 characters in 5-5-5-5-6
+// groups cannot hold one line at title-large inside a card at phone width,
+// and the one-line grouping is the point.
 //
 // It draws no box of its own: it belongs inside a Card, and a bordered
 // box on a filled card is a second surface saying the same thing twice.
@@ -47,8 +48,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { recoveryCodeTypedBack } from "@/lib/identity/recovery-code-confirmation";
-import { Button } from "@/lib/ui/button";
 import type { UserError } from "@/lib/api/outcome";
+import { Button } from "@/lib/ui/button";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE, wholeActLine } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TextField } from "@/lib/ui/text-field";
@@ -77,11 +79,19 @@ export function RecoveryCode({
   code,
   explainer,
   testId,
+  node,
   onConfirmed,
 }: {
   code: string;
   explainer: string;
+  /** Names the parts the registry does not (the fault line, the back note), and every part where no `node` is given. */
   testId: string;
+  /**
+   * The registered Card this sits in (`recoveryCode.code`): its parts then
+   * join under it — `value`, `explainer`, `copy`, `confirm`, `done` — as the
+   * master and the registry name them.
+   */
+  node?: DataNode;
   /**
    * The typed-back press's act: null once it went through and the screen may
    * go, else the line to stand above the button (`pressFaultLine`).
@@ -89,7 +99,7 @@ export function RecoveryCode({
   onConfirmed: () => Promise<string | null>;
 }) {
   const [typedBack, setTypedBack] = useState("");
-  const [copyFailed, setCopyFailed] = useState(false);
+  const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
   const [fault, setFault] = useState<string | null>(null);
   const [backNote, setBackNote] = useState<number | null>(null);
   const pressing = useRef(false);
@@ -133,24 +143,45 @@ export function RecoveryCode({
     // still has to get the code off this screen somehow.
     try {
       await navigator.clipboard.writeText(code);
-      setCopyFailed(false);
+      setCopied("copied");
     } catch {
-      setCopyFailed(true);
+      setCopied("failed");
     }
   };
 
   return (
     <>
-      <p data-testid={testId} className="text-center font-mono text-title-large tracking-wider">
+      <p
+        {...testAttributes(part(node, "value"), testId)}
+        className="text-center font-mono text-body-large tracking-wider"
+      >
         {code}
       </p>
-      <p className="text-body-medium text-on-surface-variant">{explainer}</p>
-      <Button testId={`${testId}_copy`} variant="text" size="sm" selfStart onClick={onCopy}>
+      <p {...testAttributes(part(node, "explainer"))} className="text-body-medium text-on-surface-variant">
+        {explainer}
+      </p>
+      <Button
+        testId={`${testId}_copy`}
+        node={part(node, "copy")}
+        variant="text"
+        size="sm"
+        selfStart
+        onClick={onCopy}
+      >
         Copy
       </Button>
-      {copyFailed ? (
-        <p data-testid={`${testId}_copy_failed`} role="status" className="text-body-medium">
-          This browser would not let the page copy. Select the code and copy it yourself.
+      {/* RecoveryCode.md:17-19: the copy answers in one line under Copy. */}
+      {copied !== null ? (
+        // The master names this part `copied`; the registry does not yet, so
+        // it keeps its own id until the board registers it.
+        <p
+          data-testid={`${testId}_copied`}
+          role="status"
+          className="text-body-medium"
+        >
+          {copied === "copied"
+            ? "Code copied"
+            : "This browser would not let the page copy. Select the code and copy it yourself."}
         </p>
       ) : null}
       <TextField
@@ -158,6 +189,7 @@ export function RecoveryCode({
         value={typedBack}
         onChange={setTypedBack}
         testId={`${testId}_typed_back`}
+        node={part(node, "confirm")}
         autoComplete="off"
         error={diverged ? MISMATCH : undefined}
         mono
@@ -169,6 +201,7 @@ export function RecoveryCode({
       ) : null}
       <Button
         testId={`${testId}_saved`}
+        node={part(node, "done")}
         size="sm"
         selfStart
         disabled={!matches}

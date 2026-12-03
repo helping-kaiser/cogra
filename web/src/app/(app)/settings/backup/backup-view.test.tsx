@@ -46,15 +46,15 @@ describe("the recovery-code screens", () => {
   it("offers one-step creation while the seed is retained", async () => {
     const { backup } = renderBackup({ seed: new Uint8Array(32), keyOnDevice: true });
     fireEvent.click(await screen.findByTestId("settings_backup_create"));
-    expect(await screen.findByTestId("settings_backup_code")).toHaveTextContent(CODE);
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
     expect(backup.enable).toHaveBeenCalled();
-    expect(screen.getByTestId("settings_backup_code_saved")).toBeDisabled();
-    fireEvent.change(screen.getByTestId("settings_backup_code_typed_back"), {
+    expect(screen.getByTestId("recoveryCode.code.done")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("recoveryCode.code.confirm.input"), {
       target: { value: CODE },
     });
-    fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
     await waitFor(() =>
-      expect(screen.queryByTestId("settings_backup_code")).not.toBeInTheDocument(),
+      expect(screen.queryByTestId("recoveryCode.code.value")).not.toBeInTheDocument(),
     );
     // SettingsBackupNone.md: settings returns with the backed-up snackbar.
     expect(push).toHaveBeenCalledWith("/settings?done=backup");
@@ -71,11 +71,11 @@ describe("the recovery-code screens", () => {
     });
     fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
     fireEvent.click(screen.getByTestId("settings_backup_rekey"));
-    await screen.findByTestId("settings_backup_code");
+    await screen.findByTestId("recoveryCode.code.value");
     expect(upload).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByTestId("settings_backup_code_typed_back"), { target: { value: CODE } });
-    fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
+    fireEvent.change(screen.getByTestId("recoveryCode.code.confirm.input"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=backup"));
     expect(upload).toHaveBeenCalledOnce();
   });
@@ -103,10 +103,10 @@ describe("the recovery-code screens", () => {
       backup: fakeBackup({ enable: vi.fn(() => Promise.resolve(preparedBackup(upload))) }),
     });
     fireEvent.click(await screen.findByTestId("settings_backup_create"));
-    fireEvent.change(await screen.findByTestId("settings_backup_code_typed_back"), { target: { value: CODE } });
-    fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
+    fireEvent.change(await screen.findByTestId("recoveryCode.code.confirm.input"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
     expect(await screen.findByTestId("settings_backup_code_fault")).toHaveTextContent(line);
-    expect(screen.getByTestId("settings_backup_code")).toHaveTextContent(CODE);
+    expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -115,7 +115,7 @@ describe("the recovery-code screens", () => {
     const input = await screen.findByTestId("settings_rekey_code");
     fireEvent.change(input, { target: { value: CODE } });
     fireEvent.click(screen.getByTestId("settings_backup_rekey"));
-    expect(await screen.findByTestId("settings_backup_code")).toHaveTextContent(CODE);
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
     expect(backup.rekey).toHaveBeenCalledWith(CODE);
   });
 
