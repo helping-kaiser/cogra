@@ -31,7 +31,7 @@ import { SHEET_RAISED } from "@/lib/ui2/bottom-sheet";
 import { CITATION_FAMILY, PairSheet } from "@/lib/ui2/compose/pair-sheet";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { instance, part, testAttributes, type DataNode } from "./data-node";
-import { StagedReference } from "@/lib/ui2/compose/staged-reference";
+import { citationName, StagedReference } from "@/lib/ui2/compose/staged-reference";
 import { ReferenceParamSliders } from "./reference-param-sliders";
 
 export function ReferenceEntryField({
@@ -134,7 +134,7 @@ export function ReferenceEntryField({
                   relevance={reference.relevance}
                   support={reference.support}
                   onChange={(next) => adjustAt(index, next)}
-                  forLabel={reference.target.label}
+                  forLabel={citationName(reference.target)}
                   testIdPrefix={`${testIdPrefix}-reference-${index}`}
                 />
               )}
@@ -167,7 +167,7 @@ export function ReferenceEntryField({
       {sheetReference !== undefined && (
         <PairSheet
           open={adjusting !== null}
-          title={sheetReference.target.label}
+          title={citationName(sheetReference.target)}
           value={{ pDirected: sheetReference.relevance, pInterest: sheetReference.support }}
           family={CITATION_FAMILY}
           // Done is the one way the sheet's pair reaches the staged citation.

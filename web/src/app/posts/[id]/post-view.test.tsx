@@ -2588,7 +2588,7 @@ describe("PostView", () => {
     // summary card, where the counts are the opener instead.
     expect(screen.queryByTestId("post-topic-rust-link")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.card.tagsLine")));
-    expect(screen.getByTestId("post-refs-sheet-topic-rust")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag", "rust"))).toBeInTheDocument();
     // Not the viewer's own post — no add/remove affordance.
     expect(screen.queryByTestId("post-tag-input")).not.toBeInTheDocument();
   });
@@ -2624,7 +2624,7 @@ describe("PostView", () => {
     // the chips inert, the sheet behind it.
     expect(screen.queryByTestId("post-topic-rust-link")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.card.tagsLine")));
-    expect(screen.getByTestId("post-refs-sheet-topic-rust")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag", "rust"))).toBeInTheDocument();
     expect(screen.queryByTestId("post-tag-input")).not.toBeInTheDocument();
     expect(screen.queryByTestId("post-topic-rust-remove")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.header.menu")));
@@ -3173,7 +3173,7 @@ describe("PostView", () => {
     }
 
     beforeEach(() => {
-      writeConfirmMultiAction(false);
+      writeConfirmMultiAction("acct-1", false);
     });
 
     it("opens the editor on the claims the comment actually carries", async () => {
@@ -3544,7 +3544,7 @@ describe("PostView", () => {
     });
 
     it("signs a batch of more than one act on the press, no dialog asking again", async () => {
-      writeConfirmMultiAction(true);
+      writeConfirmMultiAction("acct-1", true);
       server.use(
         ...threadFrom(() => ownComment([])),
         gqlLink.mutation("PrepareCommentEdit", () => HttpResponse.json({ data: editPayload() })),
@@ -3681,7 +3681,7 @@ describe("PostView — references", () => {
     window.localStorage.clear();
     // Asking is the default; the tests that care about the dialog turn
     // it back on themselves.
-    writeConfirmMultiAction(false);
+    writeConfirmMultiAction("acct-1", false);
     // THE REVEAL IS A SESSION, A SUITE IS MANY SESSIONS (`reveal.ts`): this
     // describe is its own top-level suite, sibling to `PostView` above, so
     // it needs its own reset — a reveal one of its tests clicks would
@@ -3757,7 +3757,7 @@ describe("PostView — references", () => {
   });
 
   it("counts a comment's withdrawal at its served cost before anything is prepared", async () => {
-    writeConfirmMultiAction(true);
+    writeConfirmMultiAction("acct-1", true);
     let withdrawalInput: Record<string, unknown> | undefined;
     server.use(
       ...threadFrom(() => detail("u2", [

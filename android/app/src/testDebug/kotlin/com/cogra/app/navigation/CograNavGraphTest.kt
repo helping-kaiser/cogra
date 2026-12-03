@@ -236,6 +236,21 @@ class CograNavGraphTest {
     }
 
     @Test
+    fun theSecurityNoticeShowsOnTheFeedOnlyAndStaysKeptAcrossTheOwnProfile() {
+        // Seam 513 item 24: the feed only. The own profile carries the same
+        // banner stack, and must neither show the notice nor put it away.
+        runBlocking { notices.post(Instant.parse("2026-08-10T09:30:00Z"), "u1") }
+        feedWithAPost()
+        waitForTag("security_notice")
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.band.gear")
+        assertThat(compose.onAllNodesWithTag("security_notice").fetchSemanticsNodes()).isEmpty()
+        assertThat(identity.securityNoticeAt.value).isNotNull()
+        compose.onNode(barSlot("feed")).performClick()
+        waitFor(hasTestTag("security_notice") and hasAnyAncestor(hasTestTag("feed_list")))
+    }
+
+    @Test
     fun theStorageLossNoticeShowsAboveTheGraphAndAcknowledges() {
         // Secure-store data loss is surfaced, never silent; the
         // acknowledgement clears the persisted mark.

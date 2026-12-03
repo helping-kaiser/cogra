@@ -106,8 +106,10 @@ import com.cogra.domain.PostView
 import com.cogra.domain.ReferenceClaimView
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.TopicClaimView
 import com.cogra.domain.repo.ReferenceRepository
+import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 import com.cogra.feature.content.R
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -374,7 +376,12 @@ private fun ReferenceRow(
     testTagPrefix: String,
 ) {
     val target = claim.target
-    val label = referenceLabel(target)
+    // A passed proposal's removal reads the platform's line in the name's
+    // place (copy-voice, *Two removal marks, never interchangeable*; seam 546).
+    val moderated = target is ReferenceTargetView.Content &&
+        target.removed &&
+        target.removedBy == RemovalAgent.MODERATION
+    val label = if (moderated) REMOVED_BY_THE_PLATFORM else referenceLabel(target)
     val point = StancePoint(claim.relevance, claim.support)
     val reading = stringResource(
         R.string.content_refs_row_reference,
@@ -394,6 +401,9 @@ private fun ReferenceRow(
     NodeRow(
         mark = { ReferenceMark(target, label) },
         title = label,
+        // RefsSheet.md:11: a removed target's mark stands in the name's place in
+        // the system's voice, and the row opens nothing ([referenceRoute]).
+        quiet = (target as? ReferenceTargetView.Content)?.removed == true,
         kind = stringResource(referenceKind(target)),
         emoji = bundleReadout(point).emoji,
         exact = point.pair(),
@@ -419,9 +429,12 @@ private fun ReferenceMark(target: ReferenceTargetView?, label: String) {
     when (target) {
         is ReferenceTargetView.Profile ->
             MonogramAvatar(name = target.displayName?.takeIf { it.isNotBlank() } ?: label, size = MARK_SIZE)
-        is ReferenceTargetView.Content -> when (target.kind) {
-            ReferenceContentKind.POST -> Tile { Text("T", style = MaterialTheme.typography.titleMedium) }
-            ReferenceContentKind.COMMENT -> Tile {
+        // A removed post's or comment's cover and words left with it: the tile
+        // keeps its space and fills with nothing (RefsSheet.md:11).
+        is ReferenceTargetView.Content -> when {
+            target.removed -> Tile {}
+            target.kind == ReferenceContentKind.POST -> Tile { Text("T", style = MaterialTheme.typography.titleMedium) }
+            else -> Tile {
                 Icon(Icons.Filled.ChatBubble, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
@@ -464,6 +477,8 @@ private fun NodeRow(
     reading: String,
     onOpen: (() -> Unit)?,
     testTag: String,
+    /** The title is a mark in the system's voice — a removed target's — not a name. */
+    quiet: Boolean = false,
 ) {
     val settling = stringResource(com.cogra.core.designsystem.R.string.pending_settling)
     val spoken = if (pending) "$reading, $settling" else reading
@@ -483,8 +498,10 @@ private fun NodeRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
+                color = quietIf(quiet),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("${testTag}_name"),
             )
             Text(
                 text = kind,

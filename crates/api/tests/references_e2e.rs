@@ -2097,6 +2097,73 @@ async fn a_withdrawal_of_a_citation_that_never_lands_never_lands_either(pool: Pg
     );
 }
 
+/// The epoch a staged act was prepared in, by its act id.
+async fn prepared_epoch_of(rig: &Citer, act: &str) -> i64 {
+    sqlx::query_scalar::<_, i64>("SELECT prepared_epoch FROM staged_writes WHERE act_id = $1")
+        .bind(act)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("reads the epoch")
+}
+
+/// The withdrawal of a citation that never lands is collected the moment
+/// the citation is, not at its own later horizon: kept pending beside an
+/// expired citation, the counter-record alone would net the author's own
+/// read to the negation of what was withdrawn.
+///
+/// A withdrawal is collected together with the in-flight citation it nets.
+/// ´claim:references:a-walk-back-is-collected-with-what-it-nets´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawal_whose_citation_died_is_collected_with_it(pool: PgPool) {
+    let rig = Citer::new(pool).await;
+    let (_, key) = rig.member("alice", "alice@example.test").await;
+    let token = rig.log_in("alice@example.test").await;
+    let carrier = rig.plain_post(&token, &key, "carrier").await;
+    let cited = rig.plain_post(&token, &key, "cited").await;
+    let half = json!({ "relevance": 0.5, "support": 0.5 });
+    rig.land_citation(&token, &key, &carrier, &cited, half.clone())
+        .await;
+    let landed_net = landed_stances_of_post(&rig, &token, &carrier).await;
+    let netted = in_flight_citation(&rig, &token, &key, &carrier, &cited, half).await;
+    rig.close_and_ingest().await;
+
+    let withdrawal = rig
+        .gql(
+            Some(&token),
+            WITHDRAW_REFERENCE,
+            json!({ "input": { "artifact": carrier, "target": cited }}),
+        )
+        .await;
+    let writes = &withdrawal["prepareReferenceWithdrawal"]["writes"];
+    let counter = writes[0]["id"].as_str().expect("id").to_string();
+    rig.land(&token, &key, writes).await;
+
+    let horizon = prepared_epoch_of(&rig, &netted.to_string()).await + GC;
+    let counter_act = proposals(writes)[0].body.act_id().to_string();
+    assert!(
+        prepared_epoch_of(&rig, &counter_act).await + GC > horizon,
+        "the counter-record's own horizon is later, so only the cascade collects it now"
+    );
+    postgres_store::staged::expire_due(&rig.pool, horizon, GC)
+        .await
+        .expect("expires");
+    assert_eq!(rig.staged_state(&token, &counter).await, json!("EXPIRED"));
+    let own = rig
+        .gql(
+            Some(&token),
+            r#"query($id: UUID!) {
+                 post(id: $id) { references(includePending: true) { targetId relevance support } }
+               }"#,
+            json!({ "id": carrier }),
+        )
+        .await["post"]["references"]
+        .clone();
+    assert_eq!(
+        own, landed_net,
+        "the author's own read is the landed bundle, never its negation"
+    );
+}
+
 /// Seam 046.10: the count a client showed can differ from the batch
 /// prepared, because the bundle may move in between — here, another
 /// device's citation staging after the read. The prepared batch nets the

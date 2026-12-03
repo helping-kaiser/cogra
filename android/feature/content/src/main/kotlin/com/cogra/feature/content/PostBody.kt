@@ -128,6 +128,8 @@ internal fun PostBody(
      * — "the card's tap opens the post, the post's tap opens the frame").
      */
     onOpenMedia: ((page: Int) -> Unit)? = null,
+    /** The media door's own name, where [onOpenMedia] opens the stream (`Open the stream`, FeedShapes.md:15). */
+    openMediaLabel: String? = null,
     /**
      * The surface is already showing this body's media above the card, so the
      * body draws none — the video detail, where "THE CLIP STANDS ABOVE THE
@@ -198,7 +200,15 @@ internal fun PostBody(
             // words and its pictures join them.
             if (surface == BodySurface.Comment) Caption(words, description?.value, testTagPrefix, node, reading)
             if (attachments.isNotEmpty() && !mediaAbove) {
-                Gallery(attachments, surface, onOpenMedia, bleed, "${testTagPrefix}_gallery", node?.div("media"))
+                Gallery(
+                    attachments = attachments,
+                    surface = surface,
+                    onOpenMedia = onOpenMedia,
+                    openLabel = openMediaLabel,
+                    bleed = bleed,
+                    testTag = "${testTagPrefix}_gallery",
+                    node = node?.div("media"),
+                )
             }
             if (surface == BodySurface.Post) Caption(words, description?.value, testTagPrefix, node, reading)
         }
@@ -378,6 +388,7 @@ private fun Gallery(
     attachments: List<MediaAssetView>,
     surface: BodySurface,
     onOpenMedia: ((page: Int) -> Unit)?,
+    openLabel: String?,
     bleed: Dp,
     testTag: String,
     node: DataNode?,
@@ -396,6 +407,7 @@ private fun Gallery(
             modifier = if (bleed > 0.dp) Modifier.bleedHorizontally(bleed) else Modifier,
             testTag = testTag,
             node = node,
+            openLabel = openLabel,
         )
 
         BodySurface.Comment -> MediaGallery(

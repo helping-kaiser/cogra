@@ -52,6 +52,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.MediaAssetView
 import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
 import com.cogra.domain.ModeratedField
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.saved.SavedWrites
@@ -2921,6 +2922,53 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
         compose.onNodeWithTag("detail_post_refs_reference_l1-untypeable").assertExists()
+    }
+
+    /**
+     * RefsSheet.md:11: a row whose post was removed reads `Removed by its
+     * author` in the name's place and opens nothing — the name was the page's
+     * address.
+     */
+    @Test
+    fun aRemovedTargetsRowWearsTheMarkAndOpensNothing() {
+        val removed = testContentTarget("p2", title = null, snippet = null).copy(removed = true)
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(removed))),
+            ),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_name", useUnmergedTree = true)
+            .assertTextEquals("Removed by its author")
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertHasNoClickAction()
+    }
+
+    /**
+     * Seam 546: a reference row whose target a passed proposal removed reads
+     * `Removed under the platform's rules` in the name's place (copy-voice, *Two
+     * removal marks, never interchangeable*); AUTHOR and ACCOUNT the author's.
+     */
+    @Test
+    fun aRemovedTargetsRowReadsItsAgentsOwnLine() {
+        val lines = mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+        )
+        val claims = lines.keys.mapIndexed { i, by ->
+            testReferenceClaim(
+                testContentTarget("p${i + 2}", title = null, snippet = null).copy(removed = true, removedBy = by),
+            )
+        }
+        renderDetail(
+            detailFixture(loading = false, post = testPost("p1").copy(references = claims)),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        lines.values.forEachIndexed { i, line ->
+            compose.onNodeWithTag("detail_post_refs_reference_l1-p${i + 2}_name", useUnmergedTree = true)
+                .assertTextEquals(line)
+        }
     }
 
     /**

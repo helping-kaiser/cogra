@@ -328,7 +328,9 @@ describe("the settings page", () => {
       expect(screen.getByTestId("settings.stance.sliders").querySelector("input")).toBeChecked(),
     );
     expect(screen.getByTestId("settings.stance.pad").querySelector("input")).not.toBeChecked();
-    expect(window.localStorage.getItem("cogra.stanceInputMode")).toBe("sliders");
+    // Kept for this account alone (design/backlog.md item 20.10).
+    expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBe("sliders");
+    expect(window.localStorage.getItem("cogra.stanceInputMode")).toBeNull();
   });
 
   it("the opinion group says the inverted gesture: a tap opens, a hold signs", async () => {
@@ -357,7 +359,9 @@ describe("the settings page", () => {
     fireEvent.click(row);
     await waitFor(() => expect(row).toHaveAttribute("aria-checked", "false"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits")).toBe("false");
+    // Kept for this account alone (design/backlog.md item 20.10).
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits")).toBeNull();
   });
 
   it("exact_values_switch_is_device_local", async () => {
@@ -857,10 +861,15 @@ describe("signing out", () => {
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings();
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
     window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
+    window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
+    window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).not.toBeNull();
+    // The account's device choices wait for its return (design/backlog.md item 20.10).
+    expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBe("entry");
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
     // A plain sign-out keeps the report's words, hidden until this account returns (seam 504 D2).
     expect(window.localStorage.getItem("cogra.reportWords.acct-1")).toBe("a half-written report");
     // A remembered sign-out clears nothing — the draft and its sealed copies included.
@@ -877,9 +886,17 @@ describe("signing out", () => {
     const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
     window.localStorage.setItem("cogra.securityNotice.acct-1", "2026-08-10T09:30:00Z");
     window.localStorage.setItem("cogra.securityNotice.acct-2", "2026-08-11T00:00:00Z");
+    window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
+    window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
+    window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
+    // The account's device choices go with its other device material, and no
+    // other account's (design/backlog.md item 20.10).
+    expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.stanceInputMode.acct-2")).toBe("sliders");
     // a_dont_remember_sign_out_purges_its_pending_security_notice — and no other account's
     // (auth.md "Sign-out": device-local flags are purged).
     expect(window.localStorage.getItem("cogra.securityNotice.acct-1")).toBeNull();
