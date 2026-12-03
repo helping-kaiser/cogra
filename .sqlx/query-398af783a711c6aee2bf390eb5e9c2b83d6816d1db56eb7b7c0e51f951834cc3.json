@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT ap.id, ap.account_id, ap.approver_id, ap.invite_link_id, ap.ask_link_id,\n                  a.handle,\n                  (c.email_verified_at IS NOT NULL) AS \"email_verified!\",\n                  (a.actor_pubkey IS NOT NULL) AS \"key_attached!\",\n                  ap.approved_at, ap.rejected_at, ap.landed_at, ap.created_at\n           FROM auth_applications ap\n           JOIN actors a ON a.id = ap.account_id\n           JOIN user_credentials c ON c.actor_id = ap.account_id\n           WHERE ap.invite_link_id = $1\n             AND NOT EXISTS (SELECT 1 FROM auth_applications o\n                             WHERE o.account_id = ap.account_id\n                               AND o.landed_at IS NOT NULL AND o.id <> ap.id)\n           ORDER BY ap.created_at DESC",
+  "query": "SELECT ap.id, ap.account_id, ap.approver_id, ap.invite_link_id, ap.ask_link_id,\n                  a.handle,\n                  (c.email_verified_at IS NOT NULL) AS \"email_verified!\",\n                  (a.actor_pubkey IS NOT NULL) AS \"key_attached!\",\n                  ap.approved_at, ap.rejected_at, ap.landed_at, ap.created_at\n           FROM auth_applications ap\n           JOIN actors a ON a.id = ap.account_id\n           JOIN user_credentials c ON c.actor_id = ap.account_id\n           WHERE ap.invite_link_id = $1\n             AND NOT EXISTS (SELECT 1 FROM auth_applications o\n                             WHERE o.account_id = ap.account_id\n                               AND o.landed_at IS NOT NULL AND o.id <> ap.id)\n             AND (ap.landed_at IS NOT NULL\n                  OR NOT EXISTS (SELECT 1 FROM auth_account_deletions d\n                                 WHERE d.user_id = ap.account_id\n                                   AND d.executed_at IS NOT NULL))\n           ORDER BY ap.created_at DESC",
   "describe": {
     "columns": [
       {
@@ -84,5 +84,5 @@
       false
     ]
   },
-  "hash": "d803f52832e6b0189389c754211c9063494a8e7eefc1884b772926a3bcd623f7"
+  "hash": "398af783a711c6aee2bf390eb5e9c2b83d6816d1db56eb7b7c0e51f951834cc3"
 }
