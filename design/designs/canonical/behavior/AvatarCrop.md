@@ -22,9 +22,11 @@ WHEN pinch inside the crop -> the picture zooms under the circle AND the zoom sl
 
 WHEN press Next GIVEN the crop was opened from the avatar's change badge and no profile or picture change is settling -> the picture's own seal opens
 
-ALWAYS Next stays visible and inert with the line Your last change is still settling. in the quiet voice, announced as a status, and the picture's own seal never opens GIVEN the crop was opened from the avatar's change badge and the last profile or picture change has not landed
+ALWAYS avatarCrop.next stays visible and inert with avatarCrop.settling.line reading Your last change is still settling. over it in the quiet voice, and the picture's own seal never opens GIVEN the crop was opened from the avatar's change badge and the last profile or picture change has not landed
 
-WHEN the last profile or picture change lands or its did-not-land card arrives GIVEN the crop stands open -> the line goes AND Next answers
+ALWAYS avatarCrop.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN the last profile or picture change lands or its did-not-land card arrives GIVEN the crop stands open -> avatarCrop.settling goes AND avatarCrop.next answers
 
 WHEN press Next GIVEN the crop was opened from Change picture on the profile edit -> the profile edit comes back holding the new picture AND NEVER the picture's own seal opens
 

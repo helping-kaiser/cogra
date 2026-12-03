@@ -160,6 +160,18 @@
    A second line costs a row nothing — a two-line row is 54px inside its 56px
    minimum — so the handle failure moves nothing.
 
+   THE ANSWERS OF 2026-12-03 (round 82), one chip each, each a drawn copy
+   beside the named row: `session`'s `failed` is a revoke that did not go
+   through (60), `That didn't go through.` last on the session's row with
+   `Retry` at its end; `unveil`'s `failed` the switch's write failing (66),
+   the switch back and the row's second line the comfort's revert with
+   `Retry`; `lock`'s `refused` a device lock the server would not issue as
+   the don't-remember switch asks for one (38, PROPOSAL: the place), the
+   switch back and the general too-many line in the row's second line, no
+   `Retry`; `delete`'s `locked` a funded applicant's refused deletion (61),
+   the row in its locked look and the snackbar drawn inline at the page's
+   foot, under the row it answers.
+
    REGISTERED under the `settings` prefix (design ⇄ impl seam 059/061, the Hide
    packet): the body names its parts, and `NODE` carries them onto the built
    board and into `nodes.json`. */
@@ -171,9 +183,13 @@ export const PROPS = {
   install: { editor: "enum", options: ["absent", "shown"], default: "absent" },
   forms: { editor: "enum", options: ["rest", "password-changing", "password", "email-changing", "email-confirming", "email"], default: "rest" },
   help: { editor: "enum", options: ["closed", "opinion", "reading"], default: "closed" },
+  session: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+  unveil: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+  lock: { editor: "enum", options: ["issued", "refused"], default: "issued" },
+  delete: { editor: "enum", options: ["open", "locked"], default: "open" },
 };
-export const VALS = `helpOpinionShown: this.props.help === "opinion" ? "block" : "none", helpReadingShown: this.props.help === "reading" ? "block" : "none", passwordRestShown: this.props.forms === "password" || this.props.forms === "password-changing" ? "none" : "block", passwordChangingShown: this.props.forms === "password-changing" ? "block" : "none", passwordFailedShown: this.props.forms === "password" ? "block" : "none", emailRestShown: ["email", "email-changing", "email-confirming"].includes(this.props.forms) ? "none" : "block", emailChangingShown: this.props.forms === "email-changing" ? "block" : "none", emailConfirmingShown: this.props.forms === "email-confirming" ? "block" : "none", emailFailedShown: this.props.forms === "email" ? "block" : "none", installShown: this.props.install === "shown" ? "block" : "none",handleRestShown: this.props.handle === "rest" ? "block" : "none", handleChangingShown: this.props.handle === "changing" ? "block" : "none", handleFailedShown: this.props.handle === "failed" ? "block" : "none", handleTakenShown: this.props.handle === "taken" ? "block" : "none"`;
+export const VALS = `helpOpinionShown: this.props.help === "opinion" ? "block" : "none", helpReadingShown: this.props.help === "reading" ? "block" : "none", passwordRestShown: this.props.forms === "password" || this.props.forms === "password-changing" ? "none" : "block", passwordChangingShown: this.props.forms === "password-changing" ? "block" : "none", passwordFailedShown: this.props.forms === "password" ? "block" : "none", emailRestShown: ["email", "email-changing", "email-confirming"].includes(this.props.forms) ? "none" : "block", emailChangingShown: this.props.forms === "email-changing" ? "block" : "none", emailConfirmingShown: this.props.forms === "email-confirming" ? "block" : "none", emailFailedShown: this.props.forms === "email" ? "block" : "none", installShown: this.props.install === "shown" ? "block" : "none",handleRestShown: this.props.handle === "rest" ? "block" : "none", handleChangingShown: this.props.handle === "changing" ? "block" : "none", handleFailedShown: this.props.handle === "failed" ? "block" : "none", handleTakenShown: this.props.handle === "taken" ? "block" : "none", sessionRestShown: this.props.session === "failed" ? "none" : "block", sessionFailedShown: this.props.session === "failed" ? "block" : "none", unveilRestShown: this.props.unveil === "failed" ? "none" : "block", unveilFailedShown: this.props.unveil === "failed" ? "block" : "none", lockIssuedShown: this.props.lock === "refused" ? "none" : "block", lockRefusedShown: this.props.lock === "refused" ? "block" : "none", deleteOpacity: this.props.delete === "locked" ? "var(--state-disabled)" : "1", deleteLockedShown: this.props.delete === "locked" ? "block" : "none"`;
 
 export function Screen() {
-  return <SettingsBody handleChip formsChip helpChip keptPicks={KEPT_PICKS.length} install="{{installShown}}" />;
+  return <SettingsBody handleChip formsChip helpChip answersChip keptPicks={KEPT_PICKS.length} install="{{installShown}}" />;
 }

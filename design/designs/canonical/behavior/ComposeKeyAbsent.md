@@ -19,3 +19,7 @@ WHEN press Keep the draft, restore later -> the flow is left AND the draft stays
 WHEN press the header back arrow -> the details stage comes back, one stage behind
 
 WHEN press the header X -> the whole flow is left for where the composer was opened from AND the draft is kept AND NEVER a dialog asks
+
+ALWAYS the notice reads This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., the standing card's own title and sentences, with no ?, no Restore the key and no Keep the draft, restore later, and nothing is staged or signed, GIVEN the account can never sign again
+
+ALWAYS the header's back arrow and X are the seal's ways out GIVEN the account can never sign again

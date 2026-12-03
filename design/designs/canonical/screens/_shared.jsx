@@ -1026,11 +1026,13 @@ function LicenseSheet({ license, stacked = false, node }) {
    the rule's dialog shape, never the snackbar). `answer` draws it: the line
    stands in the sheet above the pair, in the failure voice — `failed`, no
    answer, `That didn't send. Try again.`; `refused`, an answered refusal
-   (the day's reports spent, the thing gone), `That didn't go through. Try
-   again.` — and `Report` itself reads `Retry`. `Cancel` keeps its place.
-   The failed copies are drawn unnamed beside the named sheet, so no path
-   moves. */
-const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again." };
+   (the thing gone), `That didn't go through. Try again.` — and `Report`
+   itself reads `Retry`. `Cancel` keeps its place. `limited`, the day's
+   reports spent (jakob 2026-12-03, question 37), reads `Too many tries. Wait
+   a little, then try again.` in the same place, and `Report` keeps its
+   word: asking again at once meets the same answer, so no `Retry`. The
+   failed copies are drawn unnamed beside the named sheet, so no path moves. */
+const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "Too many tries. Wait a little, then try again." };
 function ReportPostSheet({ answer } = {}) {
   const line = REPORT_FAULT_LINES[answer];
   const n = (segment) => (line ? undefined : segment);
@@ -1044,7 +1046,7 @@ function ReportPostSheet({ answer } = {}) {
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", padding: "var(--space-2) var(--space-6) 0" }}>
         <Button variant="text" node={n("cancel")}>Cancel</Button>
-        <Button node={n("report")}>{line ? "Retry" : "Report"}</Button>
+        <Button node={n("report")}>{line && answer !== "limited" ? "Retry" : "Report"}</Button>
       </div>
     </BottomSheet>
   );
@@ -1573,7 +1575,7 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
           chronicle={
             <ChronicleList node="chronicle">
               <ChronicleRows load={load}>
-                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road, rubbings from three weekends at low tide." onOpen={() => {}} node="act" nodeKey="1" />
+                <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="3d" second="Salt maps of the coast road" onOpen={() => {}} node="act" nodeKey="1" />
                 <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="4d" second="The third headland light is real. I have a print from 2019 that almost catches it." onOpen={() => {}} node="act" nodeKey="2" />
                 {act ? <ChronicleTargetActs /> : <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.4, pInterest: 0.5 }} title="Gave an opinion" titleAside="on @mira" trailing="5d" inert node="act" nodeKey="3" />}
                 <ContentRow variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="7d" second="Three weekends of walking the same stretch at low tide." onOpen={() => {}} node="act" nodeKey="4" />
@@ -1635,7 +1637,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
           posts={<PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceVantageHoles={vantageHoles && { label: "{{readerPostName}}" }} node="card" />}
           chronicle={
             <ChronicleList node="chronicle"><ChronicleRows load={load}>
-              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home, the light does something at the third headland." onOpen={() => {}} node="act" nodeKey="1" />
+              <ChronicleAct removed={chronicle ? CHRONICLE_SETTLING : false} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="2h" second="The long way home" onOpen={() => {}} node="act" nodeKey="1" />
               <ContentRow variant="chronicle" chevron={false} glyph="chat_bubble" title="Commented" trailing="1d" second="The glovebox camera earns its keep. This is the print from 2019." onOpen={() => {}} node="act" nodeKey="2" />
               {aside ? (
                 <>
@@ -4515,7 +4517,7 @@ function ReportProblemBody({ words, copyFailed }) {
 const GIVING_AN_OPINION_HELP = "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.";
 const READING_HELP = "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.";
 
-function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
+function SettingsBody({ handleChip = false, formsChip = false, helpChip = false, answersChip = false, backup = "made", forget = false, keptPicks = 0, emailPending = false, deleting = false, hidden = "3", recoveryStatus, backupFootnote, clearingFootnote, install } = {}) {
   return (
     <>
       <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -4630,12 +4632,30 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             reason hiding does: the Reading "?"'s this-device promise
             is not true of it. */}
         <SettingsGroup label="Sensitive content" node="sensitive">
-          <SettingsRow
-            checked={false}
-            label="Always unveil sensitive content"
-            onOpen={() => {}}
-            node="unveil"
-          />
+          <div>
+          <div style={{ display: answersChip ? "{{unveilRestShown}}" : "block" }}>
+            <SettingsRow
+              checked={false}
+              label="Always unveil sensitive content"
+              onOpen={() => {}}
+              node="unveil"
+            />
+          </div>
+          {/* THE SWITCH'S WRITE FAILED (jakob 2026-12-03, question 66 (a)):
+              the switch goes back and the row's second line reads the
+              comfort's revert, `That didn't go through.` with `Retry` at its
+              end. A drawn copy beside the named row, so no path moves. */}
+          {answersChip && (
+            <div style={{ display: "{{unveilFailedShown}}" }}>
+              <SettingsRow
+                label="Always unveil sensitive content"
+                status={<><span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t go through.</span>{" "}<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction></>}
+                inert
+                trailing={<Switch checked={false} decorative />}
+              />
+            </div>
+          )}
+          </div>
         </SettingsGroup>
 
         <SettingsGroup
@@ -4735,18 +4755,36 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           node="sessions"
         >
           <SettingsRow label="Firefox on Ubuntu" status="This browser" inert node="session" nodeKey="1" />
-          <SettingsRow
-            label="Pixel 8"
-            status="Last used 2d"
-            inert
-            trailing={
-              <InlineAction onClick={() => {}} node="revoke">
-                Revoke
-              </InlineAction>
-            }
-            node="session"
-            nodeKey="2"
-          />
+          <div>
+          <div style={{ display: answersChip ? "{{sessionRestShown}}" : "block" }}>
+            <SettingsRow
+              label="Pixel 8"
+              status="Last used 2d"
+              inert
+              trailing={
+                <InlineAction onClick={() => {}} node="revoke">
+                  Revoke
+                </InlineAction>
+              }
+              node="session"
+              nodeKey="2"
+            />
+          </div>
+          {/* A REVOKE THAT DID NOT GO THROUGH (jakob 2026-12-03, question 60
+              (a)): the session's row stays, and `That didn't go through.`
+              stands last on it in the failure voice with `Retry` at its end,
+              which asks the same revoke again. A drawn copy, so no path
+              moves. */}
+          {answersChip && (
+            <div style={{ display: "{{sessionFailedShown}}" }}>
+              <SettingsRow
+                label="Pixel 8"
+                status={<>Last used 2d<br /><span role="alert" style={{ color: "var(--text-failure)" }}>That didn&apos;t go through.</span>{" "}<InlineAction size="sm" onClick={() => {}}>Retry</InlineAction></>}
+                inert
+              />
+            </div>
+          )}
+          </div>
           <SettingsRow
             label="Unnamed device"
             status="Last used 12.08.2026"
@@ -4901,13 +4939,34 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node="leaving">
-          <SettingsRow
-            checked={forget}
-            label="Don't remember this account on this device"
-            status="Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
-            onOpen={() => {}}
-            node="forget"
-          />
+          <div>
+          <div style={{ display: answersChip ? "{{lockIssuedShown}}" : "block" }}>
+            <SettingsRow
+              checked={forget}
+              label="Don't remember this account on this device"
+              status="Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
+              onOpen={() => {}}
+              node="forget"
+            />
+          </div>
+          {/* A DEVICE LOCK THE SERVER WOULD NOT ISSUE (jakob 2026-12-03,
+              question 38; PROPOSAL, round 82, the place): turning the switch
+              on asks for a lock, and a refusal reads as a comfort's failed
+              switch does: the switch goes back and the row's second line
+              reads the general too-many line, in the failure voice, with no
+              `Retry`, since trying again cannot help within the hour. A drawn
+              copy, so no path moves. */}
+          {answersChip && (
+            <div style={{ display: "{{lockRefusedShown}}" }}>
+              <SettingsRow
+                label="Don't remember this account on this device"
+                status={<span role="alert" style={{ color: "var(--text-failure)" }}>Too many tries. Wait a little, then try again.</span>}
+                inert
+                trailing={<Switch checked={false} decorative />}
+              />
+            </div>
+          )}
+          </div>
           <SettingsRow action label="Sign out" onOpen={() => {}} node="leave" />
         </SettingsGroup>
 
@@ -4931,8 +4990,19 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             surface, and `DeleteAccount` says what goes, what stays and how
             the deletion is confirmed. */}
         <SettingsGroup ariaLabel="Delete account" node="ending">
-          <SettingsRow label="Delete account" status={deleting ? "Deletion in 6 days" : undefined} onOpen={() => {}} node="delete" />
-        </SettingsGroup>
+          <div style={{ opacity: answersChip ? "{{deleteOpacity}}" : undefined }}>
+            <SettingsRow label="Delete account" status={deleting ? "Deletion in 6 days" : undefined} onOpen={() => {}} node="delete" />
+          </div>
+        </SettingsGroup>        {/* A FUNDED APPLICANT'S REFUSED DELETION (jakob 2026-12-03, question
+            61 (a); `DeleteAccount`): the request closes onto this page, the
+            row wears its locked look and the snackbar answers. Drawn inline
+            at the page's foot, where the row it answers ends the page, so it
+            covers nothing. */}
+        {answersChip && (
+          <div style={{ display: "{{deleteLockedShown}}" }}>
+            <Snackbar message="You can delete your account once your registration lands." inline />
+          </div>
+        )}
       </div>
       {helpChip && (
         <>
@@ -4952,8 +5022,11 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    What `Restore` draws, and what its two refused states draw — one body, so
    the three boards differ in the line the field wears and in nothing else.
    The heading stands alone over the field (jakob 2026-11-12). `value` seeds the field for a state
-   whose line answers something typed; `error` is the field's M3 error line. */
-function RestoreBody({ value = "", error }) {
+   whose line answers something typed; `error` is the field's M3 error line;
+   `lockRefused` a device lock the server would not issue (round 82, jakob
+   2026-12-03, question 38): the box ticked, the general too-many line above
+   the commit in `SignInLimited`'s voice. */
+function RestoreBody({ value = "", error, lockRefused = false }) {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" />
@@ -4974,8 +5047,14 @@ function RestoreBody({ value = "", error }) {
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <Checkbox label="Don't remember this account on this device" />
+          <Checkbox label="Don't remember this account on this device" checked={lockRefused} />
         </div>
+
+        {lockRefused && (
+          <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
+            Too many tries. Wait a little, then try again.
+          </p>
+        )}
 
         <div style={{ marginTop: 16 }}>
           <WaitingCommit id="restore" label="Restore the key" reason="Waiting for your recovery code" waiting={!value && !error} />
@@ -5787,6 +5866,11 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
     );
   const tobiasLive = <PostCard attach {...TOBIAS_POST} bundle={mkBundle(0.1, 0.1)} stanceVantageHoles={tobiasHoles} node={card} />;
   const tobiasRemoved = <PostCard attach id={TOBIAS_POST.id} author={TOBIAS} timestamp={TOBIAS_POST.timestamp} redacted={{ reason: "author", when: "now" }} score={TOBIAS_POST.score} comments={TOBIAS_POST.comments} bundle={mkBundle(0.1, 0.1)} menuItems={TOBIAS_POST.menuItems} node={card} />;
+  /* Removed under the platform's rules (`moderated`, jakob 2026-12-03,
+     question 75 (a)): the platform's mark with its date under the sentence,
+     the card otherwise as the author's removal draws it. */
+  const tobiasModerated = <PostCard attach id={TOBIAS_POST.id} author={TOBIAS} timestamp={TOBIAS_POST.timestamp} redacted={{ reason: "illegal", when: "2h" }} score={TOBIAS_POST.score} comments={TOBIAS_POST.comments} bundle={mkBundle(0.1, 0.1)} menuItems={TOBIAS_POST.menuItems} node={card} />;
+  const adaModerated = <CommentCard attach id={ADA_TAGGED_COMMENT_ID} author={ADA} timestamp="4d" redacted={{ reason: "illegal", when: "2h" }} bundle={mkBundle(0.1, 0.1)} stanceVantageHoles={adaHoles} target={solTarget} onOpenTarget={() => {}} menuItems={readerCommentCardMenu("ada")} node={commentCard} />;
   const commentId = ownComment ? SOL_OWN_COMMENT.id : ADA_TAGGED_COMMENT_ID;
   const stanceRow = (
     <>
@@ -5801,6 +5885,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             <>
               <div style={{ display: "{{postLive}}" }} {...copy("post", "live")}>{tobiasLive}</div>
               <div style={{ display: "{{postRemoved}}" }} {...copy("post", "removed")}>{tobiasRemoved}</div>
+              <div style={{ display: "{{postModerated}}" }} {...copy("post", "moderated")}>{tobiasModerated}</div>
             </>
           ) : tobiasLive}
         </TaggedRow>
@@ -5818,6 +5903,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             <>
               <div style={{ display: "{{commentLive}}" }} {...copy("comment", "live")}>{adaLive}</div>
               <div style={{ display: "{{commentRemoved}}" }} {...copy("comment", "removed")}>{adaRemoved}</div>
+              <div style={{ display: "{{commentModerated}}" }} {...copy("comment", "moderated")}>{adaModerated}</div>
               <div style={{ display: "{{commentPictures}}" }} {...copy("comment", "pictures")}>{adaPictures}</div>
               <div style={{ display: "{{commentClip}}" }} {...copy("comment", "clip")}>{adaClip}</div>
             </>
@@ -6924,7 +7010,14 @@ function KeptApprovalRow({ shown }) {
      go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
      where `Link copied` would have answered. The link stays whole on the
      card, readable by hand. */
-function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
+/* `closedFailed` draws a closing that failed after Close (jakob 2026-12-03,
+   question 25: a closing signs nothing, so its failure is the row's line on
+   Invites, never a `DidntSign` row): `row` the single close's, @imke's row
+   standing as it was and the line under it reading `That didn't go through.`
+   with `Retry`, a removal's line after Close on this host; `group` the
+   link's whole closing, the same line once under the group's label, the
+   batch failing whole. Both lines are drawn copies and carry no name. */
+function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFailed }) {
   return (
     <>
       <PageHeader title="Invites" backHref="/profile" backLabel="Back to your profile" node="header" />
@@ -6963,6 +7056,11 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
+          {closedFailed && closedFailed.group !== "none" && (
+            <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
+              <SigningPending row message="That didn't go through." onRetry={() => {}} />
+            </div>
+          )}
           <ContentRow
             variant="chronicle"
             chevron={false}
@@ -6975,6 +7073,11 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown }) {
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
+          {closedFailed && closedFailed.row !== "none" && (
+            <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
+              <SigningPending row message="That didn't go through." onRetry={() => {}} />
+            </div>
+          )}
           <ContentRow
             variant="chronicle"
             chevron={false}

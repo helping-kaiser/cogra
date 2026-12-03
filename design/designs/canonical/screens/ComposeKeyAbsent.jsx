@@ -24,7 +24,19 @@
 
    NO SIGN BUTTON, so no `SealFooter`: the pair that footer draws is commit and
    the way back, and there is nothing to commit until the key is here. What
-   ends the column instead is the way out that keeps the draft. */
+   ends the column instead is the way out that keeps the draft.
+
+   THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
+   2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
+   form): no recovery code and its only key lost. The read-back stands as
+   here, and the notice's place says the standing card's own title and two
+   sentences in the same panel, with no "?" (its `Your key` text promises a
+   restore), no `Restore the key` and no `Keep the draft, restore later`:
+   nothing waits for a key that never comes. The header's back arrow and X
+   are the ways out. The seal's generic door: every other seal's and
+   edit's key-absent sidecar points here. */
+export const PROPS = { keyIs: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
+export const VALS = `absentShown: this.props.keyIs === "gone" ? "none" : "flex", goneShown: this.props.keyIs === "gone" ? "flex" : "none"`;
 export function Screen() {
   return (
     <>
@@ -57,11 +69,18 @@ export function Screen() {
 
         <div style={{ flex: 1 }} />
 
-        <NoticePanel title="Your key isn't on this browser" helpLabel="Your key">
-          <Button variant="inverse" style={{ width: "100%" }}>Restore the key</Button>
-        </NoticePanel>
+        <div style={{ display: "{{absentShown}}", flexDirection: "column", gap: 16 }}>
+          <NoticePanel title="Your key isn't on this browser" helpLabel="Your key">
+            <Button variant="inverse" style={{ width: "100%" }}>Restore the key</Button>
+          </NoticePanel>
 
-        <Button variant="text" style={{ width: "100%" }}>Keep the draft, restore later</Button>
+          <Button variant="text" style={{ width: "100%" }}>Keep the draft, restore later</Button>
+        </div>
+        <div style={{ display: "{{goneShown}}", flexDirection: "column" }}>
+          <NoticePanel title="This account can't sign anymore">
+            <NoticeLine>Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.</NoticeLine>
+          </NoticePanel>
+        </div>
       </div>
     </>
   );

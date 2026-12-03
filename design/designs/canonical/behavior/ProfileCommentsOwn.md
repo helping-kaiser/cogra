@@ -39,3 +39,5 @@ WHEN the retried first page arrives -> its cards stand below profile.tabRow AND 
 WHEN the next page has not arrived 200ms after it was asked for -> Loading… stands where the next page will take its place AND NEVER a spinner appears
 
 WHEN the next page does not arrive -> profile.comments.moreFault, Couldn't load more with profile.comments.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
+
+ALWAYS a comment of the reader's own removed under the platform's rules keeps its place, profile.comments.commentCard.removalMark.line reading Removed under the platform's rules with the removal's date, its ⋮ your own removed comment's menu as after your own removal
