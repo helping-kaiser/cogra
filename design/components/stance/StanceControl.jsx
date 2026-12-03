@@ -202,6 +202,9 @@ const KEY_GONE_TITLE = "This account can't sign anymore";
 const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
+/* A hold that got no word back, said on the row in the house's no-word-back
+   sentence (copy-voice, *Faults by code*; round 83, a PROPOSAL, question 36). */
+const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
 /* The hold's spoken wait (round 51): the standard visually-hidden pattern,
    absolutely placed, so the row's column takes no gap for it and the card
    never grows. */
@@ -399,7 +402,8 @@ export function StanceControl({
      press), `"busy"` the wait past 200ms (`Close` beside the commit's
      waiting label), `"failed"` the signing that did not complete,
      `"noWordBack"` the approval that left with no word back (the pad
-     locked, `Retry` asking first). `"held"`
+     locked, `Retry` asking first); with the pad closed, a hold that got no
+     word back, its line on the row (round 83, a PROPOSAL). `"held"`
      is a hold's own wait (round 51; jakob 2026-11-17, impl 354): the ring
      stays closed around the face, no line stands under it, and `Signing…`
      is spoken from a visually hidden status; `"busy"` with the pad closed is
@@ -850,6 +854,11 @@ export function StanceControl({
           it reverted, and the target's row says so in the hold's vehicle,
           with the way to ask again — the comfort, never a signature. */}
       {inRowInks(rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />)}
+      {/* A hold that got no word back (round 83, a PROPOSAL for jakob's look,
+          question 36): the house's no-word-back sentence, its Retry asking
+          the server what became of the hold first; the line wraps under the
+          face and the row grows. */}
+      {inRowInks(rowSigning === "noWordBack" && <SigningPending row wrap message={NO_WORD_BACK_ROW} onRetry={() => {}} />)}
 
       {open && (
         <>

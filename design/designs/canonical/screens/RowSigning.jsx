@@ -44,10 +44,25 @@
    300 of the 500ms gone — and the ring around the face stands three-fifths
    full, `primary`, clockwise from twelve o'clock. Lift before it closes and
    nothing spends; let it close and the card is the `signing` state this
-   board draws by default. */
+   board draws by default.
+
+   THE `failure` CHIP'S `no-word-back` IS A PROPOSAL, DRAWN FOR JAKOB'S LOOK
+   (jakob 2026-12-03, question 36: "as rec but yeah lets have a look. i mean
+   error states must not look perfect buuut they should look acceptable").
+   The second card's hold got no word back, so the signature may or may not
+   have been taken: its row line reads the house's no-word-back sentence,
+   `Can't reach the server — this may or may not have gone through.`, with a
+   `Retry` that asks the server what became of the hold first, as on every
+   other signing surface. The sentence is longer than the row's one line, so
+   the line wraps under the face and the card grows; on the stream's rail,
+   where the line has no row to grow into, `Reel`'s `state` = `no-word-back`
+   draws what it does there. */
 export const FRAME = { width: 390, height: 1600 };
-export const PROPS = { hold: { editor: "enum", options: ["signing", "holding"], default: "signing" } };
-export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block"`;
+export const PROPS = {
+  hold: { editor: "enum", options: ["signing", "holding"], default: "signing" },
+  failure: { editor: "enum", options: ["didnt-sign", "no-word-back"], default: "didnt-sign" },
+};
+export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "no-word-back" ? "none" : "block", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -60,7 +75,12 @@ export function Screen() {
         <div style={{ display: "{{signShown}}" }}>
           <PostCard {...TOBIAS_POST} stanceSigning="held" />
         </div>
-        <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="failed" />
+        <div style={{ display: "{{didntSignShown}}" }}>
+          <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="failed" />
+        </div>
+        <div style={{ display: "{{noWordBackShown}}" }}>
+          <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="noWordBack" />
+        </div>
         <PostCard {...SOL_POST} stanceSigning="comfortFailed" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />

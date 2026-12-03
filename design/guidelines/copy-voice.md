@@ -1742,6 +1742,11 @@ taken):
   surface locked until the answer is read (*One rule for a refused or failed
   act*). **Drawn** on `NetworkError`, `PadFailed`, `SeveranceConfirm` and
   `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
+- A hold's row: the same sentence with `Retry`, which asks the server
+  first, the line wrapping under the face (*proposed*, round 83, question
+  36, drawn for jakob's look on `RowSigning`'s `failure` and `Reel`'s
+  `state`, each `no-word-back`; on the stream's rail the plate's one line
+  does not fit).
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the

@@ -1654,6 +1654,8 @@ Object.assign(FLOW_MARKERS, {
     // The clip, at either shape the `shape` chip draws (round 73).
     { n: 9, find: 'alt="A man standing at the edge', tag: "img" },
     { n: 9, find: 'alt="Two hands turning a bunch of grapes', tag: "img" },
+    // The `shape` chip's 4:5 clip (round 83, question 21).
+    { n: 9, find: 'alt="A person holding a film camera"', tag: "img" },
     { n: 10, find: 'aria-label="Seek"', tag: "div" },
     ...nav(11),
     // The slice-3 round's faces (jakob 2026-10-12): the card's play disc under
@@ -1664,6 +1666,9 @@ Object.assign(FLOW_MARKERS, {
     // The stage's own two Retries (`unloaded`, round 50 act 3; `unloaded-bare`,
     // round 73) come first in the markup, so the face's is the third bare Retry.
     { n: 17, find: ">Retry</button>", tag: "button", skip: 2 },
+    // The `state` chip's `no-word-back` (round 83, question 36): the same
+    // line's Retry, the fourth bare one, after the `unsigned` line's.
+    { n: 17, find: ">Retry</button>", tag: "button", skip: 3 },
     { n: 18, find: 'aria-label="Retry loading more"', tag: "button" },
     // The rail's ⋮ (round 49, M2): the post's menu over the stream.
     { n: 19, find: 'aria-label="More on this post"', tag: "button" },

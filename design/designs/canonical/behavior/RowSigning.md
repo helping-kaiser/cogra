@@ -18,7 +18,11 @@ WHEN the hold's signing is taken -> the ring goes AND the face moves to the new 
 
 WHEN the hold's signing does not go through -> the ring goes AND the face stays where it was AND the line under it reads That didn't sign. in the failure voice followed by Retry AND NEVER the snackbar carries the failure
 
-ALWAYS a row line stands under the face, in the slot the pending marker uses, on one line
+ALWAYS a row line stands under the face, in the slot the pending marker uses, on one line, save a hold's no-word-back line, which wraps (a PROPOSAL, round 83)
+
+WHEN the hold's signing gets no word back -> the ring goes AND the face stays where it was AND the line under it reads Can't reach the server — this may or may not have gone through. in the failure voice followed by Retry, wrapping under the face and the row growing (a PROPOSAL for jakob's look, round 83, question 36) AND NEVER the words are shortened AND NEVER the snackbar carries the failure
+
+WHEN tap Retry on the row line GIVEN the hold got no word back -> the server is asked what became of the hold first AND the line goes AND the closed ring stands around the face while it asks AND the face moves once the hold proves taken AND the same hold is signed again once it proves not taken (a PROPOSAL, round 83)
 
 ALWAYS the failure line is announced as an alert
 

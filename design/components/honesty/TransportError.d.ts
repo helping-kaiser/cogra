@@ -28,6 +28,11 @@ export interface SigningPendingProps {
    * `role="status"`, and never a Retry.
    */
   quiet?: boolean;
+  /**
+   * The row line wraps under the face, the row growing — a hold that got no
+   * word back (round 83, a PROPOSAL for jakob's look).
+   */
+  wrap?: boolean;
   /** The row line's Retry. Omit where retrying cannot change the answer. */
   onRetry?: () => void;
 }

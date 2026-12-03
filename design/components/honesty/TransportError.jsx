@@ -50,8 +50,13 @@ export function TransportError({ message }) {
    spent — so its line never takes `--text-failure`: it is the pending
    marker's register, `--text-secondary`, announced politely
    (`role="status"`), and it carries no Retry, because asking again at once
-   meets the same answer. The word is gone, never disabled. */
-export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, message, onRetry }) {
+   meets the same answer. The word is gone, never disabled.
+
+   `wrap` IS A HOLD THAT GOT NO WORD BACK (round 83, a PROPOSAL for jakob's
+   look, question 36): the house's no-word-back sentence is longer than the
+   row's one line, so the line is drawn wrapping under the face, the row
+   growing. */
+export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, wrap = false, message, onRetry }) {
   if (row) {
     return (
       <p
@@ -62,7 +67,7 @@ export function SigningPending({ needsKey = false, restoreHref = "/restore", row
           lineHeight: "var(--text-label-small--line-height)",
           fontWeight: "var(--text-label-small--font-weight)",
           letterSpacing: "var(--text-label-small--letter-spacing)",
-          whiteSpace: "nowrap",
+          whiteSpace: wrap ? "normal" : "nowrap",
         }}
       >
         <span style={{ color: quiet ? "var(--text-secondary)" : "var(--text-failure)" }}>{message ?? "That didn't sign."}</span>
