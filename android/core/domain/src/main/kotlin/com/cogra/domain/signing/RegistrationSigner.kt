@@ -9,7 +9,6 @@
 package com.cogra.domain.signing
 
 import com.cogra.domain.AccountState
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
@@ -56,21 +55,17 @@ sealed interface RegistrationProgress {
 
 /**
  * Why an attach of the key on this device did not go through
- * (ApplicantFeed.md:37): [KEY_IN_USE] when the server refused it as another
- * account's (`ACTOR_KEY_IN_USE`), [FAILED] for every other refusal and for no
- * answer.
+ * (ApplicantFeed.md:37): [FAILED] for every refusal — `ACTOR_KEY_IN_USE`
+ * included, whose own card is retired — and for no answer.
  */
 enum class AttachFault {
     FAILED,
-    KEY_IN_USE,
 }
 
 /** The fault an attach's outcome reads as; null when it went through. */
 fun attachFaultOf(outcome: Outcome<Unit>): AttachFault? = when (outcome) {
     is Outcome.Success -> null
-    is Outcome.Refused ->
-        if (outcome.errors.any { it.code == ErrorCode.ACTOR_KEY_IN_USE }) AttachFault.KEY_IN_USE else AttachFault.FAILED
-    is Outcome.Failed -> AttachFault.FAILED
+    is Outcome.Refused, is Outcome.Failed -> AttachFault.FAILED
 }
 
 class RegistrationSigner @Inject constructor(

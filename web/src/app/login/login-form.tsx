@@ -29,7 +29,7 @@ import { useApolloClient } from "@apollo/client/react";
 import type { ErrorCode } from "@/__generated__/graphql";
 import { APK_HREF, APK_LINE } from "@/lib/ui/apk-download";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { fallbackMessage } from "@/lib/ui/error-messages";
+import { answeredFaultLine, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { logIn, type LoginGrant } from "@/lib/api/auth-api";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -59,8 +59,10 @@ function loginMessage(code: ErrorCode): string {
     // whether or not the email has an account.
     case "RATE_LIMITED":
       return "Too many tries in a row. Wait a moment, then try again.";
+    // SignIn.md:73 — any other answered refusal (INTERNAL, a BAD_INPUT naming
+    // no field) is the not-through line, never the shared generic copy.
     default:
-      return fallbackMessage(code);
+      return NOT_THROUGH_LINE;
   }
 }
 
@@ -89,7 +91,8 @@ export function LoginForm({
   const [dontRemember, setDontRemember] = useState(false);
   const [inProgress, setInProgress] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
-  const [transportFailed, setTransportFailed] = useState(false);
+  /** The line of a press that failed outside a refusal — no answer, or an answer on the transport tier. */
+  const [failedLine, setFailedLine] = useState<string | null>(null);
   /** A session the leg did not finish with — the retry runs the leg again on it. */
   const held = useRef<LoginGrant | null>(null);
   /** PR-62's dead locks seen on an earlier press and not yet said, by account. */
@@ -114,7 +117,7 @@ export function LoginForm({
   }, [phase, router, joinLayer]);
 
   const canSubmit = email !== "" && password !== "" && !inProgress;
-  const fault = error !== null ? loginMessage(error) : transportFailed ? NO_ANSWER : null;
+  const fault = error !== null ? loginMessage(error) : failedLine;
   // SignIn.md: the ways out refuse a press from 200ms after the press until the answer.
   const exitsHeld = useSlowAnswer(inProgress);
 
@@ -130,14 +133,16 @@ export function LoginForm({
     // A line the server answered stands until this press, never cleared by
     // typing (SignIn.md: only a local format line re-checks live).
     setError(null);
-    setTransportFailed(false);
+    setFailedLine(null);
     let grant = held.current;
     if (grant === null) {
       const outcome = await logIn(client, email.trim(), password, deviceLabel());
       if (outcome.kind !== "success") {
         setInProgress(false);
         if (outcome.kind === "refused") setError(outcome.errors[0].code);
-        else setTransportFailed(true);
+        // An INTERNAL rides the errors array, so it arrives as `failed`: it
+        // was answered (SignIn.md:73), only a lost request is SignIn.md:71.
+        else setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
         return;
       }
       grant = outcome.value;
@@ -153,7 +158,7 @@ export function LoginForm({
     if (!leg.ready) {
       held.current = grant;
       setInProgress(false);
-      setTransportFailed(true);
+      setFailedLine(NO_ANSWER);
       return;
     }
     held.current = null;

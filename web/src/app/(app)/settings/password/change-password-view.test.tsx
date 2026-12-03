@@ -284,6 +284,23 @@ describe("ChangePassword", () => {
     expect(screen.getByTestId("changePassword.commit.action")).toHaveTextContent("Change password");
   });
 
+  // ChangePassword.md:39 — the server answers INTERNAL (it rides the errors array).
+  it("an_answered_internal_says_the_not_through_line_and_keeps_the_fields", async () => {
+    server.use(
+      gqlLink.mutation("ChangePassword", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      ),
+    );
+    renderPage();
+    type("current", "the current one");
+    typeNew(GOOD);
+    press();
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(input("current")).toHaveValue("the current one");
+    expect(input("password")).toHaveValue(GOOD);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("a tripped re-authentication budget says B7's line above the commit", async () => {
     server.use(answer("rateLimited"));
     renderPage();
