@@ -26,6 +26,10 @@ export const REPORT_LEAD =
 export const REPORT_FIELD_LABEL = "What happened";
 export const REPORT_NOTE = "That's all that goes with your words — no account, no key, nothing you've posted.";
 export const REPORT_SEND = "Send by email";
+/** The `To` row's copy glyph, named as its master names it (PayoutAddress.jsx `copyLabel`). */
+export const REPORT_COPY_LABEL = "Copy the address";
+/** The web's snackbar once the address is on the clipboard (ReportProblem.md:13). */
+export const REPORT_COPIED = "Copied";
 
 /** The facts that travel with the words, read back on the page in this order. */
 export type ReportFacts = {
