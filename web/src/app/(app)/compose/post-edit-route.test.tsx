@@ -709,7 +709,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     await screen.findByTestId("postEdit.header");
     fireEvent.click(sign());
     const line = await screen.findByTestId("post-edit-tag-error-0");
-    expect(line).toHaveTextContent("A tag name is letters, digits, dot, dash and underscore.");
+    expect(line).toHaveTextContent("A tag name is plain letters (a–z), digits, dot, dash and underscore.");
     expect(screen.getByTestId("post-edit")).not.toHaveTextContent(/topic name/);
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
