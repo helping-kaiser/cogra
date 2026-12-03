@@ -12,7 +12,7 @@
 
 import type { ApolloClient } from "@apollo/client";
 
-import { attachActorKey } from "@/lib/api/onboarding-api";
+import { attachActorKey, fetchApplicationStatus } from "@/lib/api/onboarding-api";
 import { createKeyBackupChallenge, uploadKeyBackup } from "@/lib/api/auth-api";
 import type { Outcome, UserError } from "@/lib/api/outcome";
 import type { ActorKey } from "@/lib/crypto/actor-key";
@@ -20,7 +20,7 @@ import { fromBase64, randomBytes, toBase64 } from "@/lib/crypto/bytes";
 import { addressOf, CryptoUnavailableError, ed25519Available } from "@/lib/crypto/hashing";
 import { RecoveryCode, sealKeyBackup, signUpload } from "@/lib/crypto/key-backup";
 import type { AuthGuard } from "@/lib/session/guard";
-import type { IdentityStore } from "./store";
+import type { IdentityStore, KeyMaterial } from "./store";
 
 /** The public halves the attach sends — the seed never crosses the wire. */
 export type ActorPublicIdentity = {
@@ -31,6 +31,8 @@ export type ActorPublicIdentity = {
 /** What the typed-back press answers: through, or why not — the screen words it. */
 export type CeremonyAnswer =
   | { readonly kind: "backedUp" }
+  /** The attach was refused because the application was approved meanwhile (RecoveryCode.md:37). */
+  | { readonly kind: "approvedMeanwhile" }
   | { readonly kind: "refused"; readonly errors: readonly UserError[] }
   | { readonly kind: "failed"; readonly cause: unknown };
 
@@ -105,6 +107,18 @@ export function createKeyCeremony(deps: {
     return key;
   }
 
+  /**
+   * Whether a refused attach was the approval's doing: the server answers it
+   * as a bare FORBIDDEN, so the status says which it was (Android's
+   * `KeyCeremony.approvedMeanwhile`). An unread status is not proof — the
+   * press keeps its fault line and stays the retry.
+   */
+  async function approvedMeanwhile(): Promise<boolean> {
+    const status = await guard.run(() => fetchApplicationStatus(client));
+    if (status.kind !== "success") return false;
+    return status.value.accountState === "MEMBER" || status.value.application?.approvedAt != null;
+  }
+
   return {
     async createActorKey() {
       await probe();
@@ -125,7 +139,11 @@ export function createKeyCeremony(deps: {
       const code = RecoveryCode.generate();
       const blob = await sealKeyBackup(seed, code);
       let kept: ActorKey | null = null;
+      // What stood in this account's slot before the keep: the one thing the
+      // approved-meanwhile answer puts back. Read once, at the first press.
+      let before: KeyMaterial | null = null;
       let attached = false;
+      let ended = false;
       return {
         code: code.display(),
         // EVERY FAULT IS AN ANSWER, never a throw: the caller is the code
@@ -133,14 +151,28 @@ export function createKeyCeremony(deps: {
         // shown. A fault after the keep leaves the key kept with its seed and
         // no blob uploaded — never a wipe the reader could not undo.
         async confirm(): Promise<CeremonyAnswer> {
+          if (ended) return { kind: "approvedMeanwhile" };
           try {
-            if (kept === null) kept = await keep(seed);
+            if (kept === null) {
+              before ??= await store.keyMaterial();
+              kept = await keep(seed);
+            }
             if (!attached) {
               const identity = await identityOf(kept);
               const outcome = await guard.run(() =>
                 attachActorKey(client, identity.publicKeyBase64, identity.realizationAddress),
               );
-              if (outcome.kind !== "success") return outcome;
+              if (outcome.kind !== "success") {
+                if (!(await approvedMeanwhile())) return outcome;
+                // The new key was never attached and never will be: it goes,
+                // and the slot holds again exactly what stood before the
+                // press — the key, its parked blob and its handshakes, or
+                // nothing — so the feed decides key-elsewhere on that.
+                if (before !== null) await store.restoreKeyMaterial(before);
+                kept = null;
+                ended = true;
+                return { kind: "approvedMeanwhile" };
+              }
               attached = true;
             }
             const challenge = await guard.run(() => createKeyBackupChallenge(client));

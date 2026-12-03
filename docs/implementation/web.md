@@ -81,6 +81,14 @@ final" needs the seed to enable or re-key a backup later — and is
 wiped the moment a blob is uploaded; from then on custody is the
 non-extractable key alone.
 
+The ceremony keeps its new key at the typed-back press, before the
+attach. When the attach is refused because the application was
+approved meanwhile, the account's slot is put back as it stood
+before the press — the earlier key with its parked blob and
+handshakes, or nothing — in one transaction, so a key the account
+never attached never stands as this browser's key
+([RecoveryCode.md](../../design/designs/canonical/behavior/RecoveryCode.md)).
+
 Every IndexedDB identity record — key pair, retained seed,
 pending backup blob, per-write handshake material, UX flags, the
 draft and its sealed copies, kept picks, the device lock — is

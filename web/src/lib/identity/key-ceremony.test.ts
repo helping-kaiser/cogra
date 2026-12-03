@@ -261,6 +261,8 @@ describe("key ceremony", () => {
       attachOk(),
       challengeOk(),
       uploadOk(),
+      // A failed attach asks whether the approval caused it: it did not.
+      gqlLink.query("ApplicationStatus", () => HttpResponse.error()),
     );
     const prepared = await ceremony.prepareBackedKey();
     expect((await prepared.confirm()).kind).toBe("failed");
@@ -307,6 +309,108 @@ describe("key ceremony", () => {
     // Pre-approval the attached key is replaceable; the parked blob's
     // proof would never verify against the new key.
     expect(await store.pendingBackupBlob()).toBeNull();
+  });
+
+  // RecoveryCode.md:37, KeyCeremony.md:33: the attach refused because the
+  // application was approved meanwhile (a bare FORBIDDEN; the status says why).
+  describe("approved meanwhile", () => {
+    function attachForbidden() {
+      return gqlLink.mutation("AttachActorKey", () =>
+        HttpResponse.json({
+          data: null,
+          errors: [{ message: "forbidden", extensions: { code: "FORBIDDEN" } }],
+        }),
+      );
+    }
+
+    function status(fields: { accountState: string; approvedAt: string | null }) {
+      return gqlLink.query("ApplicationStatus", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              accountState: fields.accountState,
+              actorPubkey: "b3RoZXI=",
+              application: {
+                __typename: "Application",
+                id: "app-1",
+                handle: "ada",
+                emailVerified: true,
+                keyAttached: true,
+                approvedAt: fields.approvedAt,
+                landedAt: null,
+                createdAt: "2026-12-01T00:00:00Z",
+              },
+              stagedWrites: { __typename: "StagedWriteConnection", edges: [] },
+            },
+          },
+        }),
+      );
+    }
+
+    /** Counts what must never be sent after the refusal. */
+    function neverAfter(sent: string[]) {
+      return [
+        gqlLink.mutation("CreateKeyBackupChallenge", () => {
+          sent.push("challenge");
+          return undefined;
+        }),
+        gqlLink.mutation("UploadKeyBackup", () => {
+          sent.push("upload");
+          return undefined;
+        }),
+        challengeOk(),
+        uploadOk(),
+      ];
+    }
+
+    it.each([
+      ["approved", { accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z" }],
+      ["landed as a member", { accountState: "MEMBER", approvedAt: null }],
+    ])("%s: the empty slot is empty again, and nothing uploads", async (_, fields) => {
+      const sent: string[] = [];
+      server.use(attachForbidden(), status(fields), ...neverAfter(sent));
+      const prepared = await ceremony.prepareBackedKey();
+
+      expect(await prepared.confirm()).toEqual({ kind: "approvedMeanwhile" });
+      // The feed decides key-elsewhere on "a key is here": none is.
+      expect(await store.actorKey()).toBeNull();
+      expect(await store.actorSeed()).toBeNull();
+      expect(sent).toEqual([]);
+      // A later press is the same ending, never a second attach.
+      expect(await prepared.confirm()).toEqual({ kind: "approvedMeanwhile" });
+    });
+
+    it("a key that stood here before stands again, with its blob", async () => {
+      const before = await ceremony.createActorKey();
+      const seedBefore = await store.actorSeed();
+      await store.savePendingBackupBlob(new Uint8Array(64).fill(7));
+      server.use(attachForbidden(), status({ accountState: "APPLICANT", approvedAt: "2026-12-02T00:00:00Z" }));
+
+      const prepared = await ceremony.prepareBackedKey();
+      expect(await prepared.confirm()).toEqual({ kind: "approvedMeanwhile" });
+
+      const key = await store.actorKey();
+      expect(toBase64(key!.publicKeyBytes())).toBe(before.publicKeyBase64);
+      expect(await store.actorSeed()).toEqual(seedBefore);
+      expect(await store.pendingBackupBlob()).toEqual(new Uint8Array(64).fill(7));
+    });
+
+    it("a FORBIDDEN while still unapproved keeps the new key and stays the retry", async () => {
+      server.use(attachForbidden(), status({ accountState: "APPLICANT", approvedAt: null }));
+      const prepared = await ceremony.prepareBackedKey();
+      const answer = await prepared.confirm();
+      expect(answer.kind).toBe("refused");
+      expect(await store.actorSeed()).not.toBeNull();
+    });
+
+    it("an unread status is not proof: the refusal stands and nothing is put back", async () => {
+      server.use(attachForbidden(), gqlLink.query("ApplicationStatus", () => HttpResponse.error()));
+      const prepared = await ceremony.prepareBackedKey();
+      expect((await prepared.confirm()).kind).toBe("refused");
+      expect(await store.actorSeed()).not.toBeNull();
+    });
   });
 
   it("declining is just never parking — the seed stays for a later backup", async () => {
