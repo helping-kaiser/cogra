@@ -144,7 +144,7 @@ ALWAYS the comments sheet the stream raises is postDetail.threadSheet, the threa
 
 WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link
 
-WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied, at the house snackbar's place above reel.bottomBar
+WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied at the house snackbar's place above reel.bottomBar, save on Android 13 and later, where the system's own confirmation answers alone and reel.snackbar stays away
 
 WHEN tap reel.rail.stance.anchor GIVEN the reader is signed out -> the join prompt opens over the paused clip
 

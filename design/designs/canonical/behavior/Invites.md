@@ -90,7 +90,7 @@ WHEN tap an application's close -> the dialog asking to close that application o
 
 WHEN tap a group's Close all -> the dialog asking to close all of that group's waiting applications opens
 
-WHEN tap a link's copy control -> the link lands on the clipboard AND the snackbar reads Link copied
+WHEN tap a link's copy control -> the link lands on the clipboard AND the snackbar reads Link copied, save on Android 13 and later, where the system's own confirmation answers alone
 
 WHEN tap a link's copy control GIVEN the copy does not go through -> invites.link.copyFault reads That didn't go through. with Retry at its end, the line last on that link's card AND the link stays whole on the card AND NEVER the snackbar reads Link copied AND NEVER the error dialog or a notice is raised
 

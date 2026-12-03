@@ -50,7 +50,12 @@
    THE `To` ROW'S COPY CONTROL (jakob 2026-11-30, 28d) stands on both boards;
    the `copy` chip's `failed` draws a copy that did not go through, the house
    line for an act on a row (`NetworkError.md`) under the `To` row, the
-   invite link's copy fault's shape. REGISTERED under `reportProblem`
+   invite link's copy fault's shape. RETIRED BY RULING, STILL DRAWN (jakob
+   2026-12-03, question 12): a refused copy shows no `Copied` and the
+   address stays selectable text, no line and no `Retry`
+   (`ReportProblem.md`); `copyFault` is registered and a registered path
+   may not stop rendering, so the value and its path leave together in
+   round 84's breaking change. REGISTERED under `reportProblem`
    (`ReportProblemBody`'s note names the parts). */
 export const NODE = "reportProblem";
 export const PROPS = {

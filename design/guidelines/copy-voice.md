@@ -397,6 +397,18 @@ these: `Everything you publish is signed by a key only you hold.` — no
 noun, one string for both (jakob 2026-10-01, the bare "device" retired;
 the wording **blessed (jakob 2026-10-02)**).
 
+**A copy on Android.** On Android 13 and later the system's own
+confirmation answers a copy, and no snackbar of ours stands beside it
+(jakob 2026-12-03, question 13: "android has their own thingy for that no
+need to show a snackbar"). The snackbars it silences there: `Link copied`
+(the invite link, the fresh link's sheet, the ask link on the applicant's
+cards and profile, the Reel's share without a share sheet) and `Copied`
+(the report's address, the key export's two copies). They stand in the
+browser, and on Android before 13, which shows no confirmation of its
+own. The recovery code's `Code copied` is a line, the browser's alone.
+Drawn on the boards as they stand: `Reel`'s `Link copied` is the browser's
+reading.
+
 ## The "?" dialogs
 
 Compose keeps captions to one short line; the full explanation lives
@@ -2353,9 +2365,12 @@ and before `Privacy` and `Terms`, each one string for app and web:
   does the handoff, until the reader clears them. The `To` row always ends
   in the copy glyph, named `Copy the address` (the copy control's own
   name; jakob 2026-11-30, 28d), so the address reaches whatever mail the
-  reader uses: a copy answers `Copied` in the browser and with Android's
-  own clip confirmation in the app, and one that does not go through reads
-  `That didn't go through.` with `Retry` under the row.
+  reader uses: a copy answers `Copied`, or Android's own clip
+  confirmation alone (*A copy on Android*). A copy the browser refuses
+  shows no `Copied` and nothing else: the address stays selectable text,
+  with no line and no `Retry`, which could not cure it (jakob 2026-12-03,
+  question 12; the drawn `copy` = `failed` leaves with its path in round
+  84).
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 

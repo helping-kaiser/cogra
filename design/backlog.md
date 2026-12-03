@@ -7709,7 +7709,7 @@ where the newest thing was removed, the glimpse naming the next. Not settled by 
 drawing round to propose: whether the how-many-more count leaves the removed thing out, and what the card
 reads when nothing that carries the tag still stands.
 
-### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03**
+### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03**
 
 jakob 2026-12-03, on `Settings · report a problem` (`copy` = `failed`): "why should there be an error to a
 copy to clipboard.. and retry would not fix anything either no? as this is only on the device. i think this
@@ -7717,6 +7717,7 @@ should never happen?" Impl's facts (seam 552, C5): on Android the write document
 unreachable); on the web it can be refused (no focus, a denying policy, an in-app browser) and `Retry`
 would not cure it. Waits for his word on the facts; the design session's recommendation (seam 553): drop
 the state, a refused copy shows no `Copied` and the address stays selectable text. Nothing changed.
+Ruled by jakob 2026-12-03 (~17:17), "12. as rec": the rule is written (`ReportProblem.md`, copy-voice, round 83). The drawn `copy` = `failed` and its path `reportProblem.facts.copyFault` leave in round 84's breaking change (a registered path may not stop rendering).
 
 ### 359 · The Terms page and the Privacy Policy page · *design* · **filed 2026-12-03**
 

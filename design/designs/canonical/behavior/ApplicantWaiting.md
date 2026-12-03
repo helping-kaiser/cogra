@@ -10,7 +10,7 @@ ALWAYS the waiting card shows no clock and no figure counting down
 
 ALWAYS the ask link stands whole on the waiting card with its caption It does not expire.
 
-WHEN tap Copy your ask link -> the ask link lands on the clipboard AND the snackbar reads Link copied
+WHEN tap Copy your ask link -> the ask link lands on the clipboard AND the snackbar reads Link copied, save on Android 13 and later, where the system's own confirmation answers alone
 
 WHEN tap Got it -> the waiting card steps aside AND it stays away on this device
 
