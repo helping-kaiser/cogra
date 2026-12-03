@@ -11730,7 +11730,8 @@
         "invites.peopleDoor": "the letIn chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.person": "the person's id, the lowercase UUID the wire carries (Invites' people you let in)",
         "invites.redactedApplication": "the deleted asker's actor id, the lowercase UUID the wire carries (Invites' applications, where an asker who deleted their account has no handle left to key by)",
-        "invites.redactedPerson": "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)"
+        "invites.redactedPerson": "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)",
+        "invites.snackbar": "the afterPad chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "invites.application": [
@@ -11920,6 +11921,14 @@
         ],
         "invites.redactedPerson.trailing": [
           "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5"
+        ],
+        "invites.snackbar": [
+          "not-waiting",
+          "deleted-asker"
+        ],
+        "invites.snackbar.message": [
+          "not-waiting",
+          "deleted-asker"
         ]
       }
     },
