@@ -11,6 +11,7 @@ import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import type { IdentityStore } from "@/lib/identity/store";
 import { fakeIdentityStore } from "@/test/identity";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -97,12 +98,38 @@ function signedInStore() {
   return store;
 }
 
+/**
+ * How this browser's key check answers: at once (the default), only once the
+ * test releases it (`held`), or never, because custody cannot be read
+ * (`unavailable`, the IndexedDB rejection `use-key-on-device.ts` names).
+ */
+type KeyCheck = "settled" | "held" | "unavailable";
+
 function renderSettings({
   keyOnDevice = true,
   seed = null as Uint8Array | null,
   ephemeral = false,
+  keyCheck = "settled" as KeyCheck,
 } = {}) {
-  const identity = fakeIdentityStore({ keyOnDevice, seed, ephemeral });
+  const custody = fakeIdentityStore({ keyOnDevice, seed, ephemeral });
+  let releaseKeyCheck = () => {};
+  const held = new Promise<void>((resolve) => {
+    releaseKeyCheck = resolve;
+  });
+  const identity: IdentityStore =
+    keyCheck === "settled"
+      ? custody
+      : {
+          ...custody,
+          actorKey: () =>
+            keyCheck === "held"
+              ? held.then(() => custody.actorKey())
+              : Promise.reject(new Error("storage blocked")),
+          actorSeed: () =>
+            keyCheck === "held"
+              ? held.then(() => custody.actorSeed())
+              : Promise.reject(new Error("storage blocked")),
+        };
   const drafts = { clear: vi.fn(async () => {}) };
   const seals = { forget: vi.fn(async () => {}) };
   const forgetSeenRecord = vi.fn<(account: string) => Promise<void>>(async () => {});
@@ -129,7 +156,21 @@ function renderSettings({
     </AccountDeletionProvider>,
     { store: tokens },
   );
-  return { ...rendered, identity, drafts, seals, forgetSeenRecord, tokens, erase, leave, deviceLock };
+  /** Whether the key is still in custody, read past any held or failing check. */
+  const keyKept = () => custody.actorKey().then((key) => key !== null);
+  return {
+    ...rendered,
+    identity,
+    drafts,
+    seals,
+    forgetSeenRecord,
+    tokens,
+    erase,
+    leave,
+    deviceLock,
+    releaseKeyCheck: () => act(async () => releaseKeyCheck()),
+    keyKept,
+  };
 }
 
 /** The node a registered path names (`data-node.ts`). */
@@ -1047,6 +1088,116 @@ describe("signing out", () => {
     );
     // The delayed sign-out lands inside this test, never the next one's.
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
+  });
+
+  // A KEY WHOSE STATE IS NOT KNOWN IS NEVER PURGED SILENTLY (auth.md "Sign-out":
+  // without a backup the material "is never destroyed silently"; Settings.md:183-185).
+  // The key check answers after the page draws; a tap before it lands, or a
+  // check that cannot answer, must never read as "no key here".
+
+  it("a sign-out tapped while the key check is still resolving never purges an unbacked key", async () => {
+    server.use(
+      accountHandler({ keyBackupCreatedAt: null }),
+      okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
+    );
+    const { tokens, drafts, seals, forgetSeenRecord, deviceLock, keyKept, releaseKeyCheck } = renderSettings({
+      ephemeral: true,
+      keyCheck: "held",
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    // Let every answer but the key check's land: nothing ends, nothing is cleared.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(await keyKept()).toBe(true);
+    expect(drafts.clear).not.toHaveBeenCalled();
+    expect(seals.forget).not.toHaveBeenCalled();
+    expect(forgetSeenRecord).not.toHaveBeenCalled();
+    expect(deviceLock.discard).not.toHaveBeenCalled();
+    // Once the check settles on an unbacked key here, the dialog asks.
+    await releaseKeyCheck();
+    expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+    expect(tokens.accessToken()).toBe("access-1");
+    expect(await keyKept()).toBe(true);
+  });
+
+  type KeyState = "resolving" | "unavailable" | "backed" | "unbacked" | "no key";
+  type Path = "plain" | "purge" | "ask";
+
+  /** The state table: {remember on/off} × {the key check's answer} → the path that runs. */
+  const TABLE: ReadonlyArray<[remember: boolean, key: KeyState, path: Path]> = [
+    [true, "resolving", "plain"],
+    [true, "unavailable", "plain"],
+    [true, "backed", "plain"],
+    [true, "unbacked", "plain"],
+    [true, "no key", "plain"],
+    // `resolving` settles on an unbacked key: the tap waits, then asks.
+    [false, "resolving", "ask"],
+    [false, "unavailable", "ask"],
+    [false, "backed", "purge"],
+    [false, "unbacked", "ask"],
+    [false, "no key", "purge"],
+  ];
+
+  it.each(TABLE)("remember %s, key check %s → %s", async (remember, key, path) => {
+    server.use(
+      accountHandler({ keyBackupCreatedAt: key === "backed" ? "2026-08-12T10:00:00Z" : null }),
+      okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }),
+    );
+    const keyHere = key !== "no key";
+    const { tokens, keyKept, releaseKeyCheck } = renderSettings({
+      ephemeral: !remember,
+      keyOnDevice: keyHere,
+      keyCheck: key === "resolving" ? "held" : key === "unavailable" ? "unavailable" : "settled",
+    });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", String(!remember)),
+    );
+    fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+    if (key === "resolving" && !remember) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await keyKept()).toBe(true);
+      await releaseKeyCheck();
+    }
+    if (path === "ask") {
+      expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+      expect(tokens.accessToken()).toBe("access-1");
+      expect(await keyKept()).toBe(true);
+    } else {
+      await waitFor(() => expect(tokens.accessToken()).toBeNull());
+      expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+      expect(await keyKept()).toBe(path === "plain" && keyHere);
+    }
+    // A held check is released before the test ends, whatever ran.
+    await releaseKeyCheck();
+  });
+
+  it("the waiting tap reads the drawn Signing out… and stays inert (Settings.md:187)", async () => {
+    server.use(accountHandler({ keyBackupCreatedAt: null }));
+    const { tokens, releaseKeyCheck } = renderSettings({ ephemeral: true, keyCheck: "held" });
+    await screen.findByTestId("settings.backup.recovery.status");
+    await waitFor(() => expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true"));
+    const row = screen.getByTestId("settings.leaving.leave");
+    fireEvent.click(row);
+    await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() =>
+      expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Signing out…"),
+    );
+    // A second tap while waiting does nothing more.
+    fireEvent.click(row);
+    expect(tokens.accessToken()).toBe("access-1");
+    await releaseKeyCheck();
+    expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+    // The dialog's answer is the row's again: not busy, reading Sign out.
+    await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByTestId("settings.leaving.leave.label")).toHaveTextContent("Sign out");
   });
 });
 
