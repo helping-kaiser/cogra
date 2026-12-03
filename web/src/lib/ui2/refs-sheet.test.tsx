@@ -196,11 +196,16 @@ describe("RefsSheet", () => {
   // RefsSheet.md:11: "a reference row reads Removed by its author in the
   // name's place, its mark's tile empty, and opens nothing GIVEN the post or
   // comment it points at was removed, a deleted account's swept one included".
+  // A passed proposal's removal reads the platform's line in the same place
+  // (copy-voice, *Two removal marks, never interchangeable*; seam 546).
   it.each([
-    ["a post its author removed", "Post", "AUTHOR"],
-    ["a deleted account's swept post", "Post", "ACCOUNT"],
-    ["a removed comment", "Comment", "AUTHOR"],
-  ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by) => {
+    ["a post its author removed", "Post", "AUTHOR", "Removed by its author"],
+    ["a deleted account's swept post", "Post", "ACCOUNT", "Removed by its author"],
+    ["a removed comment", "Comment", "AUTHOR", "Removed by its author"],
+    ["a swept comment", "Comment", "ACCOUNT", "Removed by its author"],
+    ["a post a passed proposal removed", "Post", "MODERATION", "Removed under the platform's rules"],
+    ["a comment a passed proposal removed", "Comment", "MODERATION", "Removed under the platform's rules"],
+  ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by, line) => {
     open({
       topics: [],
       references: [
@@ -216,7 +221,10 @@ describe("RefsSheet", () => {
       ],
     });
     const row = screen.getByTestId("refs-sheet-reference-l1-gone");
-    expect(row).toHaveTextContent("Removed by its author");
+    expect(row).toHaveTextContent(line);
+    expect(row).not.toHaveTextContent(
+      line === "Removed by its author" ? "Removed under the platform's rules" : "Removed by its author",
+    );
     expect(row).toHaveTextContent(typename);
     expect(row).not.toHaveTextContent("The tide tables");
     expect(row).not.toHaveTextContent("What the tide left");
@@ -224,7 +232,7 @@ describe("RefsSheet", () => {
     expect(row.querySelector("a")).toBeNull();
     expect(row.querySelector("button")).toBeNull();
     // The mark in the system's voice, the tile kept and empty.
-    expect(screen.getByText("Removed by its author")).toHaveClass("text-on-surface-variant");
+    expect(screen.getByText(line)).toHaveClass("text-on-surface-variant");
     const mark = row.firstElementChild;
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark?.textContent).toBe("");

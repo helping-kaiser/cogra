@@ -177,7 +177,9 @@ describe("targetView — a removed target", () => {
     ["Post", "AUTHOR"],
     ["Post", "ACCOUNT"],
     ["Comment", "AUTHOR"],
-  ])("reads a removed %s (%s) by the mark, with no destination", (typename, by) => {
+    ["Post", "MODERATION"],
+    ["Comment", "MODERATION"],
+  ])("reads a removed %s (%s) by the mark, with no destination, keeping the agent", (typename, by) => {
     const view = targetView(
       {
         __typename: typename,
@@ -190,7 +192,9 @@ describe("targetView — a removed target", () => {
       },
       "l1-n1",
     );
-    expect(view).toEqual({ kind: typename, label: "Removed by its author", href: null, removed: true });
+    // `label` is the staged row's line for every agent (seam 546: that row
+    // waits for jakob); the reference row reads `removedBy`.
+    expect(view).toEqual({ kind: typename, label: "Removed by its author", href: null, removed: true, removedBy: by });
   });
 
   it("reads a target with no removal as it always has", () => {
