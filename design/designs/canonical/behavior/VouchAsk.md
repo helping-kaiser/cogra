@@ -28,7 +28,7 @@ WHEN a press-and-hold on the stance affordance reaches 500ms GIVEN a member and 
 
 WHEN the hold's signing has not answered 200ms after the hold -> a visually hidden status speaks Signing… AND the ring that filled during the hold stays closed around the affordance's face AND NEVER a line stands under it for the wait AND NEVER a spinner appears
 
-WHEN the hold's signing is taken -> the vouch lands AND Invites opens with the person now this member's to have vouched in AND the snackbar reads Signed, still settling. Current opinion with the pick's face
+WHEN the hold's signing is taken -> the vouch is signed AND Invites opens with the person now this member's to have vouched in AND the snackbar reads Signed, still settling. Current opinion with the pick's face
 
 WHEN the hold's signing does not go through -> the affordance's face stays where it was AND the line under it reads That didn't sign. followed by Retry AND NEVER the snackbar carries the failure
 
