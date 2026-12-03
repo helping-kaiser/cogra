@@ -130,7 +130,7 @@ export function Screen() {
           <div style={{ display: "{{firstLive}}" }} data-node-chip="comments" data-node-key="some">
             <CommentCard
               author={ADA}
-              content="The glovebox camera earns its keep — this is the print from 2019 that almost catches it."
+              content="The glovebox camera earns its keep. This is the print from 2019 that almost catches it."
               timestamp="1d"
               license={{ attribution: 0, provenance: 0 }}
               bundle={mkBundle(0.1, 0.1)}
@@ -150,7 +150,7 @@ export function Screen() {
           <div style={{ display: "{{firstSettling}}" }} data-node-chip="comments" data-node-key="settling-two">
             <CommentCard
               author={ADA}
-              content="The glovebox camera earns its keep — this is the print from 2019 that almost catches it."
+              content="The glovebox camera earns its keep. This is the print from 2019 that almost catches it."
               timestamp="3m"
               pending
               license={{ attribution: 0, provenance: 0 }}

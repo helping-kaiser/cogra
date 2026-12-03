@@ -2,6 +2,8 @@
 
 ALWAYS the records open under a line naming the step they stand behind, as The two records behind your opinion of @ada., in the third person for a step another gave, as The two records behind @mira's opinion of @ada.
 
+ALWAYS the line naming the step keeps the giver's handle, takes two lines at most and is cut at its end with … past that, a handle never standing on two lines
+
 ALWAYS the records' pairs add up to the pair the step carries GIVEN their sum stays within the limit an opinion can reach
 
 ALWAYS the line Added up, these go past the limit an opinion can reach, so the step carries the limit. stands under the records GIVEN their sum passes that limit

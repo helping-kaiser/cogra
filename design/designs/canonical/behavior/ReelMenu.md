@@ -10,6 +10,8 @@ ALWAYS reel.menuSheet reads Save or Unsave, then Cite in a new post, then Edit, 
 
 ALWAYS the stream adds no row to the post's menu and takes none away
 
+ALWAYS reel.menuSheet carries no Share row at any width, reel.rail.share keeping the post's share on the rail
+
 ALWAYS Opinions on this and reel.menuSheet.citedBy stand in reel.menuSheet whatever their counts
 
 WHEN tap reel.menuSheet.save GIVEN the post is not kept -> the post is kept AND the sheet closes AND the snackbar reads Saved.
@@ -28,11 +30,23 @@ WHEN tap reel.menuSheet.report -> the menu closes AND the report confirm rises o
 
 WHEN tap reel.menuSheet.edit or Mark as sensitive -> the post's edit opens
 
-WHEN tap reel.menuSheet.hide -> the sheet closes AND that person's clips leave the stream at once, the one on screen too AND the next clip takes the screen AND the snackbar reads the hide with Undo AND NEVER a confirm step appears
+WHEN tap reel.menuSheet.hide -> the sheet closes AND that person's clips leave the stream at once, whatever list it was opened from, the one on screen too AND the next clip takes the screen AND the snackbar reads the hide with Undo AND NEVER a confirm step appears
+
+WHEN tap reel.menuSheet.hide GIVEN no clip of another person's stands after the one on screen -> the sheet closes AND that person's clips leave the stream at once AND the clip before it takes the screen AND That's the last clip here. stands at reel.caption's head on the stream's plate AND the snackbar reads the hide with Undo
+
+WHEN tap reel.menuSheet.hide GIVEN every clip in the stream is that person's, as in a stream opened from their profile -> the sheet closes AND every clip leaves AND the stream stays AND reel.stage.empty reads Nothing here yet. centred on the stream's black AND reel.snackbar reads the hide with reel.snackbar.action, Undo AND NEVER the stream closes by itself
+
+ALWAYS reel.backDisc is the way out of a stream with no clip left, naming the list it was opened from, and reel.rail, reel.caption, reel.soundDisc and reel.seekLine stand nowhere on it
+
+WHEN tap Undo on the hide's snackbar -> that person is unhidden AND their clips come back in their places in the list AND the screen stays on the clip it shows
+
+WHEN an applicant taps Save or Hide on reel.menuSheet -> it answers as it does for a member
 
 WHEN tap reel.menuSheet.remove -> the think-twice dialog opens over the stream
 
 WHEN the reader's own clip's removal is taken -> the stream stays on it AND reel.stage.removalMark, Removed by its author at now, stands in the clip's place, centred on the stage clear of reel.rail AND reel.rail and reel.caption's handle stay AND reel.soundDisc and reel.seekLine go AND NEVER the next clip takes the screen by itself
+
+WHEN a fresh read finds the post on reel.stage removed or redacted by someone else -> its mark stands on reel.stage at once in the clip's place, the anatomy of the reader's own removal, reel.stage.removalMark centred clear of reel.rail with what the post keeps around it AND NEVER the clip plays on AND NEVER the stream moves on by itself
 
 WHEN a guest taps Save, Cite in a new post, Hide or Report on reel.menuSheet -> the guest gate opens AND NEVER reel.menuSheet.citedBy, Opinions on this or License terms raise it, a reading being open to a guest
 
