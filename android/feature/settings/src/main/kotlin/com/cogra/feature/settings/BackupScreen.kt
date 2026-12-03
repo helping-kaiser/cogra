@@ -209,18 +209,26 @@ fun BackupScreen(
     val gate = rememberKeyGateRunner(keyGate)
     val replaceSubtitle = stringResource(R.string.key_gate_replace)
     KeyGateWarning(gate)
+    val onCreate = { gate.run(replaceSubtitle, onCreateBackup) }
     val made = state.backupMadeAt
     if (state.newBackupCode == null && state.replacing && made != null) {
-        ReplacePage(
-            madeAt = made,
-            busy = state.busy,
-            onBack = onBack,
-            onCreate = { gate.run(replaceSubtitle, onCreateBackup) },
-            snackbar = snackbar,
-            deletionBand = deletionBand,
-        )
-        return
+        ReplacePage(made, state.busy, onBack, onCreate, snackbar, deletionBand)
+    } else {
+        CodeOrOfferPage(state, snackbar, onBack, onCreate, onBackupCodeSaved, onExportKey, deletionBand)
     }
+}
+
+/** The code screen once a code shows, and the interim offer (DRIFT above) before. */
+@Composable
+private fun CodeOrOfferPage(
+    state: BackupUiState,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+    onBackupCodeSaved: () -> Unit,
+    onExportKey: () -> Unit,
+    deletionBand: @Composable () -> Unit,
+) {
     // While the code shows, the typed-back confirmation is the only way out:
     // the header offers none and Back is answered (RecoveryCode.md:9, :11, :13).
     if (state.newBackupCode != null) RecoveryCodeBackRefusal(snackbar)
@@ -249,7 +257,7 @@ fun BackupScreen(
         ) {
             when (val code = state.newBackupCode) {
                 null -> if (state.loaded) {
-                    BackupOffer(state, onCreate = { gate.run(replaceSubtitle, onCreateBackup) }, onExportKey)
+                    BackupOffer(state, onCreate, onExportKey)
                 }
                 else -> RecoveryCodeConfirm(
                     code = code,

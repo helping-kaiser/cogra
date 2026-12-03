@@ -181,7 +181,10 @@ class BackupScreenTest {
     fun aSlowReplaceHoldsTheWaysOutAndSaysCreating() {
         var left = false
         compose.mainClock.autoAdvance = false
-        renderReplace(state = BackupUiState(actorPresent = true, backupMadeAt = made, busy = true), onBack = { left = true })
+        renderReplace(
+            state = BackupUiState(actorPresent = true, backupMadeAt = made, busy = true),
+            onBack = { left = true },
+        )
         compose.mainClock.advanceTimeBy(250)
         compose.onNodeWithTag("settingsBackup.commit.action").assertTextEquals("Creating a new recovery code…")
         compose.onNodeWithTag("settingsBackup.header.back").assertIsEnabled().performClick()
