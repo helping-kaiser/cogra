@@ -27,8 +27,14 @@
    own failure while it stands open keeps its words, `That didn't send. Try
    again.` (`failed`). The line is a drawn copy and carries no name. */
 export const NODE = "feed";
-export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing", "closedFailed"], default: "asking" } };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none"`;
+/* THE `answer` CHIP'S `closedRemoving` IS THAT REMOVAL STILL OUT AFTER THE
+   CLOSE (round 83, part c; seam 566, #799): `FeedRemoveConfirm.md`'s
+   `Removing…` under the card's words, in the pending marker's quiet
+   register (`SigningPending`'s `quiet`, no Retry), in `closedFailed`'s
+   place and scroll — the place round 74 proposed, so it moves with that
+   proposal's answer. A drawn copy, carrying no name. */
+export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing", "closedRemoving", "closedFailed"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none", closedShown: ["closedRemoving", "closedFailed"].includes(this.props.answer) ? "block" : "none", closedRemovingShown: this.props.answer === "closedRemoving" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none"`;
 const OWN_CARD_ROWS = OWN_POST_MENU.filter((row) => row !== LICENSE_ROW);
 export function Screen() {
   return (
@@ -40,10 +46,13 @@ export function Screen() {
             card stands whole above the bottom bar; at rest @sol's card alone
             reaches the bar. A 0-high spacer shown for that value alone, its
             margin taking back the list's 8px gap, so no other value moves. */}
-        <div style={{ display: "{{closedFailedShown}}", height: 0, marginTop: -104 }} />
+        <div style={{ display: "{{closedShown}}", height: 0, marginTop: -104 }} />
         <PostCard {...SOL_POST} menuItems={OWN_CARD_ROWS} bundle={mkBundle(0.1, 1)} node="card" />
         <div style={{ display: "{{closedFailedShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
           <SigningPending row message="That didn't go through." onRetry={() => {}} />
+        </div>
+        <div style={{ display: "{{closedRemovingShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
+          <SigningPending row quiet message="Removing…" />
         </div>
         <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} node="card" />
       </FeedList>
