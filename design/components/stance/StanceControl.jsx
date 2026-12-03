@@ -86,8 +86,9 @@ import {
    close the pad. Closed, the act goes
    on and its wait moves to the target's row as a hold's does — the closed
    ring around the face, `Signing…` spoken only (round 51, act 2),
-   then the face and the snackbar, or `That didn't sign.` with
-   a Retry that asks the same pick again. A Set the reader regrets is walked
+   then the face and the snackbar, or, not signed, the face as it was and the
+   pick a row on the `Didn't sign` page, whose Retry asks the same pick again
+   (jakob 2026-11-30, 16b + 22). A Set the reader regrets is walked
    back afterwards. THE ALTERNATES
    WAIT THE SAME WAY (ask 14): their commit reads `Signing…`, a fault keeps
    them up with `Retry` in its slot, and the write rule's notice takes the
@@ -192,6 +193,13 @@ const KEY_ABSENT_LINES = [
   "Signing needs your key, which isn't in this browser — the write waits as pending.",
   "Restore the key with your recovery code to finish.",
 ];
+/* AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob 2026-12-03, question 13 (a);
+   `FeedLockLost`): the pad's notice says the standing card's own title and
+   sentences, with no `?` (its `Your key` text promises a restore) and no
+   control in it. PROPOSAL, round 82: the card's words in the key notice's
+   panel. */
+const KEY_GONE_TITLE = "This account can't sign anymore";
+const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
 /* The hold's spoken wait (round 51): the standard visually-hidden pattern,
@@ -344,6 +352,12 @@ export function StanceControl({
      stance still shows its own emoji face. Everywhere else the muted
      resting face stands unchanged. */
   lineFaceInk,
+  /* THE ROW LINE TAKES THE HOST GROUND'S INKS (jakob 2026-11-30, the olive
+     card's fault ink). On the vouch card's olive the failure red reads
+     3.4:1 light and 1.2:1 dark, so the host hands its register's inks and
+     the row's lines alone wear them; the pad is drawn inside the same box
+     on its own dialog ground and keeps the page's. Absent, nothing wraps. */
+  rowInks,
   helpLabel = "How opinions work",
   /* A NAMED PAD'S HELP, IN PLACE (jakob 2026-10-05, the collected brief's
      D4). The "?" replaces the pad's body with its help wherever the pad is
@@ -383,7 +397,9 @@ export function StanceControl({
      pack). `"pressed"` is the first 200ms after the commit (the way out
      already reads `Close`, the commit still its own label, refusing a second
      press), `"busy"` the wait past 200ms (`Close` beside the commit's
-     waiting label), `"failed"` the signing that did not complete. `"held"`
+     waiting label), `"failed"` the signing that did not complete,
+     `"noWordBack"` the approval that left with no word back (the pad
+     locked, `Retry` asking first). `"held"`
      is a hold's own wait (round 51; jakob 2026-11-17, impl 354): the ring
      stays closed around the face, no line stands under it, and `Signing…`
      is spoken from a visually hidden status; `"busy"` with the pad closed is
@@ -399,7 +415,10 @@ export function StanceControl({
      is that shape itself: the signing key is not on this device, and the
      notice says so over `Restore the key`, with `Keep it pending, restore
      later` under it — in the pad here, in the alternates by their own
-     `keyAbsent` (seam 248). `"comfortFailed"` is a read-side comfort's
+     `keyAbsent` (seam 248). `"keyGone"` (round 82, PROPOSAL) is the pad of
+     an account that can never sign again: the same place, the standing
+     card's words (`FeedLockLost`), and nothing to press in it, in the pad
+     only. `"comfortFailed"` is a read-side comfort's
      revert (the failure pack), row only: the hold's vehicle, `That didn't go
      through.` with Retry. Additive — absent, the control renders exactly as
      before. */
@@ -439,6 +458,7 @@ export function StanceControl({
   defaultExplaining = false,
   node,
 }) {
+  const inRowInks = (line) => (line && rowInks ? <span style={{ display: "contents", ...rowInks }}>{line}</span> : line);
   const [bundle, setBundle] = React.useState(supplied ?? EMPTY_BUNDLE);
   const [holding, setHolding] = React.useState(false);
   React.useEffect(() => {
@@ -594,11 +614,11 @@ export function StanceControl({
      beneath none; the alternates' while they stand in its place (seam 245,
      ask 14); the row's while nothing is open. CLOSE MID-SIGNING CLOSES THE
      SURFACE, NEVER THE SIGNING: the act was committed and nothing calls it
-     back, so its wait passes to the target's row — `Signing…` under the
-     face, the anchor refusing a second hold — and it ends there as a hold's
-     would: the face moves and the snackbar confirms, or the row says it did
-     not sign, with Retry. An anchor whose hold is still signing refuses a
-     second hold. */
+     back, so its wait passes to the target's row — the closed ring, the
+     anchor refusing a second hold — and it ends there: the face moves and
+     the snackbar confirms, or the face stands as it was and the act is a
+     row on the `Didn't sign` page. A hold's own failure keeps the row line.
+     An anchor whose hold is still signing refuses a second hold. */
   const dialogUp = confirming !== null || emptyAsk !== null;
   const rowSigning = open || alternates ? undefined : signing;
   const padSigning = open && !dialogUp ? signing : undefined;
@@ -613,7 +633,13 @@ export function StanceControl({
      the 200ms (`"pressed"` is that first moment, `"busy"` the wait past it). */
   const padPressed = padSigning === "pressed";
   const padWaiting = padSigning === "busy";
-  const padClosing = padWaiting || padPressed;
+  /* NO WORD BACK ON THE APPROVAL (jakob 2026-11-30, 18a + 20): the act may
+     or may not be taken, so the pad stays locked as it is while it signs —
+     the way out reads `Close`, the field does not move — and `Retry` first
+     asks the server what became of the attempt. */
+  const padNoWord = padSigning === "noWordBack";
+  const padClosing = padWaiting || padPressed || padNoWord;
+  const padFault = padSigning === "failed" || padNoWord;
   /* The face, ringed while a hold is under way — the ring centred on it, the
      face's own box unchanged, so nothing beside it moves — and after it,
      closed, while the hold's signing runs (`holdWaiting`). */
@@ -805,23 +831,25 @@ export function StanceControl({
       )}
       {/* Retry asks the act that was sent: the hold's default after a hold,
           the pick after a Set its pad was closed under. */}
-      {rowSigning === "failed" && (
-        <SigningPending
-          row
-          onRetry={() => {
-            setSigned(null);
-            commitChecked(sent.current ?? TAP_DEFAULT);
-          }}
-        />
+      {inRowInks(
+        rowSigning === "failed" && (
+          <SigningPending
+            row
+            onRetry={() => {
+              setSigned(null);
+              commitChecked(sent.current ?? TAP_DEFAULT);
+            }}
+          />
+        ),
       )}
       {/* The write rule refused the hold: a notice, so the quiet register and
           no Retry — the face never moved, and asking again at once meets the
           same answer. */}
-      {rowSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />}
+      {inRowInks(rowSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />)}
       {/* A read-side comfort that failed (save, unsave, hide, undo, unhide):
           it reverted, and the target's row says so in the hold's vehicle,
           with the way to ask again — the comfort, never a signature. */}
-      {rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />}
+      {inRowInks(rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />)}
 
       {open && (
         <>
@@ -947,7 +975,7 @@ export function StanceControl({
               <>
                 <StancePad value={pick} onChange={setPick} fieldRef={fieldRef} axes={axes} held={knobHeld} node={node && "field"} />
                 {padNote}
-                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && (
+                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
                   <StanceLandingLine landing={landing} names={axes} onExplainZero={() => setExplaining("zero")} borrowed={borrowed} node={node && "landing"} />
                 )}
               </>
@@ -1001,8 +1029,20 @@ export function StanceControl({
                 </button>
               </>
             )}
+            {/* THE KEY IS GONE FOR GOOD (round 82, PROPOSAL; jakob 2026-12-03,
+                question 13 (a)): the key notice's place says the standing
+                card's words, and nothing else stands — no Restore the key, no
+                Keep it pending, restore later, no "?". The pick can still be
+                made and read; a press outside or Back closes the pad, as it
+                drops any pick. */}
+            {padSigning === "keyGone" && (
+              <NoticePanel title={KEY_GONE_TITLE}>
+                <NoticeLine>{KEY_GONE_LINE}</NoticeLine>
+              </NoticePanel>
+            )}
             {padSigning === "failed" && <TransportError message="That didn't send. Try again." />}
-            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && (
+            {padNoWord && <TransportError message="Can't reach the server — this may or may not have gone through." />}
+            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
               {!firstConnection && (bundle.records > 0 || bundle.severed === true) && (
                 <button
@@ -1021,19 +1061,19 @@ export function StanceControl({
               <button
                 type="button"
                 disabled={Boolean(explaining)}
-                onClick={padClosing ? undefined : () => commitChecked(pick)}
+                onClick={padClosing && !padNoWord ? undefined : () => commitChecked(pick)}
                 aria-busy={padWaiting || undefined}
-                aria-disabled={padClosing || undefined}
+                aria-disabled={(padClosing && !padNoWord) || undefined}
                 className={BUTTON_CLASS}
                 style={buttonStyle({
-                  variant: padSigning === "failed" ? "outline" : "primary",
+                  variant: padFault ? "outline" : "primary",
                   size: "sm",
                   disabled: Boolean(explaining),
                   busy: padWaiting,
                 })}
                 data-node={node && "set"}
               >
-                {padWaiting ? "Setting…" : padSigning === "failed" ? "Retry" : "Set"}
+                {padWaiting ? "Setting…" : padFault ? "Retry" : "Set"}
               </button>
             </div>
             )}

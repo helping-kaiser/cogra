@@ -21,3 +21,5 @@ ALWAYS the back arrow is the screen's one way out besides Restore the key
 WHEN press the header back arrow -> settings returns AND nothing has changed
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+ALWAYS the key-absent notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, GIVEN the account can never sign again

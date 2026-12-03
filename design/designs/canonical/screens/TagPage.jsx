@@ -122,7 +122,9 @@
    post. On, @ada's tagged comment stands in its row under its claim with
    `CommentCard`'s own mark, `Removed by its author` and the removal's `2h`,
    in the words' place, as `ProfileComments`' `removed` draws the same
-   comment, its author, its age and its pointer kept.
+   comment, its author, its age and its pointer kept. Both chips' `moderated`
+   is the same row removed under the platform's rules: the platform's mark
+   with its date under the sentence (jakob 2026-12-03, question 75 (a)).
 
    A TAGGED COMMENT'S ⋮ RAISES THE COMMENT'S WHOLE MENU (round 60; jakob
    2026-11-19, C2 "as rec"): the reader's comment menu on another's, live or
@@ -181,12 +183,12 @@ export const NODE = "tagPage";
 export const FRAME = { width: 390, height: 1344 };
 export const PROPS = {
   load: { editor: "enum", options: ["loaded", "failed", "notFound"], default: "loaded" },
-  post: { editor: "enum", options: ["live", "removed"], default: "live" },
-  comment: { editor: "enum", options: ["live", "removed", "pictures", "clip"], default: "live" },
+  post: { editor: "enum", options: ["live", "removed", "moderated"], default: "live" },
+  comment: { editor: "enum", options: ["live", "removed", "moderated", "pictures", "clip"], default: "live" },
   name: { editor: "enum", options: ["short", "middle", "long", "long-hyphens"], default: "short" },
   ...READER_CHIP,
 };
-export const VALS = `loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "removed" ? "none" : "contents", postRemoved: this.props.post === "removed" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
+export const VALS = `loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
   ["readerTopicName", "#saltmaps", undefined, undefined],
   ["readerTobiasName", "this post", mkBundle(0.1, 0.1), mkBundle(0.1, 0.1)],
   ["readerSolName", "this post", mkBundle(0.1, 0.1), undefined],

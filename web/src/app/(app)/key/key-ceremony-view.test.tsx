@@ -1,10 +1,113 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CeremonyAnswer } from "@/lib/identity/key-ceremony";
 import { createTokenStore } from "@/lib/session/token-store";
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { renderWithProviders } from "@/test/providers";
 import { fakeCeremony, fakeFlow } from "@/test/registration";
 import { KeyCeremonyView } from "./key-ceremony-view";
+
+const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";
+
+/** The ceremony up to its code screen, the code typed back and pressed. */
+async function pressWith(answer: CeremonyAnswer, from: string | null = null) {
+  const { flow } = fakeFlow();
+  const confirm = vi.fn(() => Promise.resolve(answer));
+  renderWithProviders(
+    <>
+      <KeyCeremonyView from={from} />
+      <CarriedSnackbar />
+    </>,
+    {
+      store: signedInStore(),
+      ceremony: fakeCeremony({ prepareBackedKey: vi.fn(() => Promise.resolve({ code: CODE, confirm })) }),
+      flow,
+    },
+  );
+  fireEvent.click(screen.getByTestId("backup_accept"));
+  fireEvent.click(screen.getByTestId("key_confirm_show"));
+  fireEvent.change(await screen.findByTestId("recoveryCode.code.confirm.input"), { target: { value: CODE } });
+  fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+  await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  return { flow };
+}
+
+describe("KeyCeremonyView's press answers", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    replace.mockClear();
+    resetCarriedSnackbarForTests();
+  });
+
+  // RecoveryCode.md:33: back where the ceremony began, under the snackbar.
+  it.each([
+    [null, "/"],
+    ["settings", "/settings"],
+  ])("from %s, a backed-up key returns to %s with Key made and backed up.", async (from, home) => {
+    const { flow } = await pressWith({ kind: "backedUp" }, from);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    expect(flow.ensureAdvancing).toHaveBeenCalled();
+    expect(await screen.findByTestId("carried-snackbar")).toHaveTextContent("Key made and backed up.");
+  });
+
+  // RecoveryCode.md:37, KeyCeremony.md:33: the feed opens; no line, no Retry.
+  it("an attach refused for an approval meanwhile ends into the feed, saying nothing", async () => {
+    const { flow } = await pressWith({ kind: "approvedMeanwhile" });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(flow.ensureAdvancing).toHaveBeenCalled();
+    expect(screen.queryByTestId("backup_code_fault")).not.toBeInTheDocument();
+    expect(screen.queryByText("Key made and backed up.")).not.toBeInTheDocument();
+  });
+
+  // RecoveryCode.md:41: the server answered, so the not-through line.
+  it.each(["INTERNAL", "CHALLENGE_EXPIRED", "SIGNATURE_INVALID"] as const)(
+    "an answered %s stands That didn't go through. Try again. and the code stays",
+    async (code) => {
+      await pressWith({ kind: "refused", errors: [{ message: "no", code, field: null }] });
+      expect(await screen.findByTestId("backup_code_fault")).toHaveTextContent("That didn't go through. Try again.");
+      expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// KeyConfirm.md: the ask before the code.
+describe("KeyCeremonyView's Ready to record your code?", () => {
+  beforeEach(() => replace.mockClear());
+
+  it("opens on Create my recovery code and shows no code before it is answered", () => {
+    const ceremony = fakeCeremony();
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    fireEvent.click(screen.getByTestId("backup_accept"));
+    expect(screen.getByText("Ready to record your code?")).toBeInTheDocument();
+    expect(screen.queryByTestId("recoveryCode.code.value")).not.toBeInTheDocument();
+    expect(ceremony.prepareBackedKey).not.toHaveBeenCalled();
+  });
+
+  it("Cancel closes it onto the ceremony with nothing made", () => {
+    const ceremony = fakeCeremony();
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    fireEvent.click(screen.getByTestId("backup_accept"));
+    fireEvent.click(screen.getByTestId("key_confirm_cancel"));
+    expect(screen.queryByText("Ready to record your code?")).not.toBeInTheDocument();
+    expect(screen.getByTestId("backup_accept")).toBeInTheDocument();
+    expect(ceremony.prepareBackedKey).not.toHaveBeenCalled();
+    expect(ceremony.createActorKey).not.toHaveBeenCalled();
+  });
+
+  it("Show my code opens the code screen of the board", async () => {
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony: fakeCeremony() });
+    fireEvent.click(screen.getByTestId("backup_accept"));
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
+    expect(await screen.findByTestId("recoveryCode.title")).toHaveTextContent("Your recovery code");
+    expect(screen.getByTestId("recoveryCode.header")).toBeInTheDocument();
+    expect(screen.getByTestId("recoveryCode.code")).toBeInTheDocument();
+    expect(screen.getByTestId("recoveryCode.code.explainer")).toHaveTextContent(
+      "This is the only way to restore your key.",
+    );
+  });
+});
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -23,46 +126,76 @@ describe("KeyCeremonyView", () => {
     replace.mockClear();
   });
 
-  it("accept mints, attaches, parks, uploads, and shows the code once", async () => {
+  it("accept prepares the key in memory and shows the code once", async () => {
     const ceremony = fakeCeremony();
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
     fireEvent.click(screen.getByTestId("backup_accept"));
-    expect(await screen.findByTestId("backup_code")).toHaveTextContent(
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(
       "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE",
     );
-    expect(ceremony.createActorKey).toHaveBeenCalled();
-    expect(ceremony.attachActorKey).toHaveBeenCalled();
-    expect(ceremony.uploadPendingBackup).toHaveBeenCalled();
+    expect(ceremony.prepareBackedKey).toHaveBeenCalledOnce();
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("shows the code even when the upload fails — the blob stays parked", async () => {
-    const ceremony = fakeCeremony({ uploadPendingBackup: vi.fn(() => Promise.resolve(false)) });
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+  // facts-63 road 3: nothing this screen makes exists before the code is typed
+  // back (KeyCeremony.md:17, RecoveryCode.md:33, :41) — so a tab closed while
+  // the code shows leaves the account exactly as it stood.
+  it("keeps, attaches and uploads nothing while the code is on screen", async () => {
+    const ceremony = fakeCeremony();
+    const { unmount } = renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
     fireEvent.click(screen.getByTestId("backup_accept"));
-    expect(await screen.findByTestId("backup_code")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
+    await screen.findByTestId("recoveryCode.code.value");
+    unmount();
+    expect(ceremony.createActorKey).not.toHaveBeenCalled();
+    expect(ceremony.attachActorKey).not.toHaveBeenCalled();
   });
 
-  it("code-saved pokes the loop and goes home, once the code is typed back", async () => {
+  // RecoveryCode.md:39: a press that does not go through keeps the code and
+  // the retry; the reader does not leave.
+  it("keeps the code and the retry when the press does not go through", async () => {
+    const confirm = vi.fn(() => Promise.resolve({ kind: "failed" as const, cause: new Error("net") }));
+    const ceremony = fakeCeremony({
+      prepareBackedKey: vi.fn(() => Promise.resolve({ code: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE", confirm })),
+    });
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    fireEvent.click(screen.getByTestId("backup_accept"));
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
+    fireEvent.change(await screen.findByTestId("recoveryCode.code.confirm.input"), {
+      target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
+    });
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+    expect(await screen.findByTestId("backup_code_fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("recoveryCode.code.value")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("the typed-back press confirms, pokes the loop and goes home", async () => {
     const { flow } = fakeFlow();
+    const confirm = vi.fn(() => Promise.resolve({ kind: "backedUp" as const }));
     renderWithProviders(<KeyCeremonyView />, {
       store: signedInStore(),
-      ceremony: fakeCeremony(),
+      ceremony: fakeCeremony({
+        prepareBackedKey: vi.fn(() => Promise.resolve({ code: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE", confirm })),
+      }),
       flow,
     });
     fireEvent.click(screen.getByTestId("backup_accept"));
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
 
     // Nothing is dismissed until the code has left the screen.
-    expect(await screen.findByTestId("backup_code_saved")).toBeDisabled();
-    fireEvent.click(screen.getByTestId("backup_code_saved"));
-    expect(replace).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("recoveryCode.code.done")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+    expect(confirm).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByTestId("backup_code_typed_back"), {
+    fireEvent.change(screen.getByTestId("recoveryCode.code.confirm.input"), {
       target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" },
     });
-    fireEvent.click(screen.getByTestId("backup_code_saved"));
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(confirm).toHaveBeenCalledOnce();
     expect(flow.ensureAdvancing).toHaveBeenCalled();
-    expect(replace).toHaveBeenCalledWith("/");
   });
 
   it("traps the code screen: Back is absorbed, and leaving asks first", async () => {
@@ -75,7 +208,8 @@ describe("KeyCeremonyView", () => {
     expect(early.defaultPrevented).toBe(false);
 
     fireEvent.click(screen.getByTestId("backup_accept"));
-    await screen.findByTestId("backup_code");
+    fireEvent.click(screen.getByTestId("key_confirm_show"));
+    await screen.findByTestId("recoveryCode.code.value");
 
     // One entry the Back press can land on, and another put back for the next.
     // The trap is a passive effect, flushed by React's scheduler after the
@@ -92,16 +226,20 @@ describe("KeyCeremonyView", () => {
     pushState.mockRestore();
   });
 
-  it("a failed attach surfaces and no code is created", async () => {
+  function decline() {
+    fireEvent.click(screen.getByTestId("backup_decline"));
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+  }
+
+  it("a failed attach on the declined offer surfaces, and a retry mints again", async () => {
     const ceremony = fakeCeremony({
       attachActorKey: vi.fn(() => Promise.resolve({ kind: "failed" as const, cause: new Error("net") })),
     });
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
-    fireEvent.click(screen.getByTestId("backup_accept"));
+    decline();
     expect(await screen.findByTestId("ceremony_attach_error")).toBeInTheDocument();
-    expect(ceremony.createPendingBackup).not.toHaveBeenCalled();
     // A retry mints again — the key is replaceable until approval.
-    fireEvent.click(screen.getByTestId("backup_accept"));
+    decline();
     await waitFor(() => expect(ceremony.createActorKey).toHaveBeenCalledTimes(2));
   });
 
@@ -121,10 +259,9 @@ describe("KeyCeremonyView", () => {
       ),
     });
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
-    fireEvent.click(screen.getByTestId("backup_accept"));
+    decline();
     expect(await screen.findByTestId("ceremony_key_in_use")).toBeInTheDocument();
     expect(screen.queryByTestId("ceremony_attach_error")).not.toBeInTheDocument();
-    expect(ceremony.createPendingBackup).not.toHaveBeenCalled();
   });
 
   it("decline asks for confirmation, then still mints and attaches", async () => {
@@ -137,7 +274,7 @@ describe("KeyCeremonyView", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(ceremony.createActorKey).toHaveBeenCalled();
     expect(ceremony.attachActorKey).toHaveBeenCalled();
-    expect(ceremony.createPendingBackup).not.toHaveBeenCalled();
+    expect(ceremony.prepareBackedKey).not.toHaveBeenCalled();
     expect(flow.ensureAdvancing).toHaveBeenCalled();
   });
 

@@ -43,6 +43,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -71,7 +72,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCrop — pictures — the crop",
         "ComposeCrop · 3 «Next» → ComposeDetails — pictures — details next",
         "ComposeDetails · 10 «Next» → ComposeSeal",
@@ -119,6 +120,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -845,6 +847,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -873,7 +876,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
         "ComposePick · 4 «Write words instead» → ComposeWords — the body empty — the words stage, no ask",
         "ComposeWords · 3 «Next» → ComposeDetailsWords — the words path skips crop and cover — details without the media row or a description",
         "ComposeDetailsWords · 8 «Next» → ComposeSeal — the words path never waits on uploads",
@@ -921,6 +924,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -991,6 +995,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -1019,7 +1024,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeCover — a horizontal or square video — its face",
         "ComposeCover · 6 «Next» → ComposeDetailsVideo — details — the chosen cover beside the clip as its own tile, the door back here",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
@@ -1067,6 +1072,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -1137,6 +1143,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -1165,7 +1172,7 @@
         "WalletComingSoon"
       ],
       "steps": [
-        "start · «nav · New post» — to ComposePick on 63 boards → ComposePick",
+        "start · «nav · New post» — to ComposePick on 64 boards → ComposePick",
         "ComposePick · 3 «Next» → ComposeDetailsVideo — a vertical video — no cover step, the door waits on details",
         "ComposeDetailsVideo · 9 «Next» → ComposeSeal",
         "end · ComposeSeal · 7 «Sign and publish» → ComposeLanded — signed — the detail view, still settling"
@@ -1211,6 +1218,7 @@
         "PostDetailVideo",
         "PostDetailVideoSensitive",
         "PostNotFound",
+        "PostUnreachable",
         "Profile",
         "ProfileComments",
         "ProfileCommentsOwn",
@@ -1665,7 +1673,7 @@
         "VouchBack"
       ],
       "steps": [
-        "start · «author chip» on 42 boards → ProfileOther",
+        "start · «author chip» — to ProfileOther on 42 boards → ProfileOther",
         "end · arrival at ProfileOther"
       ],
       "boards": [
@@ -4099,6 +4107,19 @@
       ]
     },
     {
+      "name": "meet-a-post-the-server-didnt-answer",
+      "description": "A post whose first read never reached the server says so in place; Retry that reaches this time loads the post.",
+      "status": "resolved",
+      "steps": [
+        "start · PostUnreachable",
+        "end · PostUnreachable · 2 «Retry» → PostDetail — reaches this time — the post loads"
+      ],
+      "boards": [
+        "PostUnreachable",
+        "PostDetail"
+      ]
+    },
+    {
       "name": "meet-a-comment-link-that-names-nothing",
       "description": "A shared comment link or a notification whose comment resolves to nothing says so — a reading journey that concludes on arrival.",
       "status": "resolved",
@@ -6282,6 +6303,7 @@
         "follow-a-citation",
         "follow-the-already-published-marker",
         "hide-someone-from-their-post",
+        "meet-a-post-the-server-didnt-answer",
         "open-a-posts-pictures",
         "open-something-you-saved",
         "open-the-viewer",
@@ -6302,6 +6324,7 @@
         "follow-a-citation",
         "follow-the-already-published-marker",
         "hide-someone-from-their-post",
+        "meet-a-post-the-server-didnt-answer",
         "open-a-posts-pictures",
         "open-something-you-saved",
         "open-the-viewer",
@@ -6379,6 +6402,18 @@
       ],
       "endpoint": [
         "who-holds-an-opinion-on-this"
+      ]
+    },
+    "PostUnreachable": {
+      "flows": [
+        "meet-a-post-the-server-didnt-answer",
+        "publish-a-post",
+        "publish-a-vertical-video",
+        "publish-a-video",
+        "publish-words"
+      ],
+      "endpoint": [
+        "meet-a-post-the-server-didnt-answer"
       ]
     },
     "Profile": {

@@ -456,8 +456,10 @@ never by convenience:
 A failed **write-rule pre-check** is the canonical expected
 failure: an insolvent actor (W1) or one below the wall (W2a) is a
 normal, visible account state, not an auth fault — prepare
-returns it as a `userError` with the restoration flow left to the
-product surface
+returns it as a `userError`. No member-facing surface restores
+capacity: the operator's `l1-dev burn` raises one account's budget,
+and the admission burn is sized so that an account does not run out
+while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
 The per-account signing budget is the third such refusal and rides
 the same `WRITE_RULE_FAILED`: there is only so much to sign at a
@@ -742,7 +744,10 @@ interface Actor implements Node {
    neither approved nor rejected — oldest first. An application
    whose applicant has landed through another member's vouch leaves
    the queue at that landing: the row is filtered out on read,
-   nothing is written, and approving it is BAD_INPUT. Field-level
+   nothing is written, and approving it is BAD_INPUT. An application
+   whose applicant's account deletion has executed leaves the same
+   way, and approving it is BAD_INPUT `no longer approvable`; a
+   deletion still in its grace leaves nothing. Field-level
    like inviteLinks: resolves only for the approving actor (or, for
    a Collective, its authorized members); null otherwise."
   approvalQueue(first: Int, after: String, last: Int, before: String): ApplicationConnection
@@ -2848,7 +2853,8 @@ type Query {
 
   "Anonymous pre-stage check of an ask link, so a member following
    one sees who is asking before anything is written, and the app
-   can gate the staging call. Null when the id references no link."
+   can gate the staging call. Null when the id references no link,
+   or its account's deletion has executed."
   askLinkCheck(id: UUID!): AskLinkCheck
 
   "Anonymous pre-sign-in check of an email change's new-address link,
@@ -3648,8 +3654,8 @@ The system view is
 [architecture.md "The write path"](architecture.md#the-write-path);
 these are its API types. A prepare validates, pre-checks the write
 rule — solvency, and the per-account signing budget (a failure is
-a `WRITE_RULE_FAILED` userError — a normal account state with a
-product-surfaced restoration flow, never an auth fault) — stages
+a `WRITE_RULE_FAILED` userError — a normal account state, never an
+auth fault) — stages
 the write, and returns the canonical material.
 The device checks every proposal of the batch against the gesture
 its user ordered, refusing the whole batch on any difference
@@ -5605,7 +5611,8 @@ type AttachActorKeyPayload { user: User }
  exists, so this writes only the queue entry; approving it is the
  ordinary approveApplicants act, with the stance values chosen
  there, and the entry waits with no timer (auth.md \"Expiry\").
- ASK_LINK_UNUSABLE when the id is unknown, the applicant has
+ ASK_LINK_UNUSABLE when the id is unknown, the applicant's account
+ deletion has executed, the applicant has
  already landed, or an application of theirs already waits in the
  caller's own queue — or sits there approved, the caller's vouch
  still in flight; a live application in another member's queue
@@ -5630,7 +5637,11 @@ type StageApplicantPayload { application: Application }
  vouch-Opinion to confirm, on any path; a vouch that never lands
  lapses, the path waits again, and any member may vouch anew — no
  second burn. An application whose applicant already landed
- refuses with BAD_INPUT.
+ refuses with BAD_INPUT, and so does one whose applicant's account
+ deletion has executed (`no longer approvable`): it is refused
+ before anything is charged, funded or staged, and re-checked under
+ the account lock the deletion's execution takes, so the two
+ serialize.
  An entry that funds a fresh address spends the inviter's admission
  funding budget, priced with the batch: a batch it cannot carry is
  refused whole with WRITE_RULE_FAILED before anything is burned.
@@ -6122,34 +6133,38 @@ type AccountDeletion {
 "How the viewer's own account is deleted from here (`User.deletionPath`).
  Derived top-down in one place, which both deletion verbs re-check
  under the account lock: a member is BY_LINK; an applicant whose
- Registration is in the record mirror is BY_LINK; an applicant whose
- address has a funding row in any state is LOCKED; any other applicant
- is IMMEDIATE. `application.approvedAt` is never an input: a lapsed
- vouch clears it, the funding stays, so IMMEDIATE stays shut while
- funded. Whether the account is in its grace is `User.accountDeletion`,
+ Registration is in the record mirror is BY_LINK; an applicant one of
+ whose staged writes may have reached Layer 1 — a send of its approval
+ open, the host's acceptance recorded — is LOCKED; any other applicant
+ is IMMEDIATE, funded or not. `application.approvedAt` is never an
+ input. Whether the account is in its grace is `User.accountDeletion`,
  not this."
 enum AccountDeletionPath {
   "deleteApplicantAccount — removed at once (an applicant whose
-   address was never funded)."
+   Registration was never sent to Layer 1, whether or not an approval
+   funded its address)."
   IMMEDIATE
   "requestAccountDeletion, then the mailed link and the seven-day
    grace (a member, or an applicant whose Registration landed: the
    husk path)."
   BY_LINK
-  "Neither verb opens: funded, Registration not yet in the mirror,
-   not a member."
+  "Neither verb opens: the applicant's Registration was sent and has
+   not landed."
   LOCKED
 }
 
 "Delete an applicant account at once — DeleteAccount's applicant
  case. Nothing has landed, so nothing waits: account, credentials,
- application, staged acts and any key backup go immediately, like
- the reaper's sweep, every session is revoked, and no mail is sent.
+ application, staged acts (an approval's unsent Registration
+ included) and any key backup go immediately, like the reaper's
+ sweep, every session is revoked, and no mail is sent. A voucher's
+ Opinion for the account is expired with it; an approval's funding
+ row and burn stay with the address, and nothing is refunded.
  Answers only on `User.deletionPath == IMMEDIATE`, re-checked under
- the account lock: FORBIDDEN for a member (members go through
- requestAccountDeletion), and FORBIDDEN for a funded applicant —
- approval already burned for its address and staged the
- Registration, so nothing may vanish under it. DeleteAccount is locked in that window (design
+ the account lock with the account's staged writes held: FORBIDDEN
+ for a member (members go through requestAccountDeletion), and
+ FORBIDDEN for an applicant whose Registration was sent — it is on
+ its way to Layer 1, so nothing may vanish under it. DeleteAccount is locked in that window (design
  Settings.md), the client answers the tap itself, and this refusal
  is the backstop; the member path applies once the Registration
  lands. A dedicated verb,

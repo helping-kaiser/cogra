@@ -11,3 +11,5 @@ WHEN tap Restore the key GIVEN a browser that cannot hold a key -> KeyCeremonyUn
 WHEN tap Discard the reply GIVEN something is written -> the discard dialog opens AND NEVER the reply is discarded unasked
 
 ALWAYS the reply's key notice offers no way to keep a draft
+
+ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again

@@ -84,14 +84,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CograSnackbarHost
+import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.FittedName
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.SeenCardsEffect
+import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -288,16 +291,25 @@ fun TopicScreen(
     // its one line cut the name, so a turned phone that fits it drops the
     // heading and a narrower one prints it again.
     var titleCut by remember(name) { mutableStateOf(false) }
+    // A PAGE A READER DWELLS IN COLLAPSES ITS TOP (design/readme.md "Browse
+    // collapses, task pins", backlog item 98): the header and its band leave on
+    // the way down and return on the way up, as History's do.
+    val collapsingTop = rememberCollapsingTop()
     Scaffold(
         // A registered surface: its tags reach UiAutomator as resource ids.
         modifier = Modifier.dataNodeSurface(),
-        topBar = { TagPageHeader(name, onBack, backDescription, deletionBand) { titleCut = it } },
+        topBar = {
+            CollapsingTopBand(collapsingTop) {
+                TagPageHeader(name, onBack, backDescription, deletionBand) { titleCut = it }
+            }
+        },
         snackbarHost = { CograSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .collapsingTop(collapsingTop),
         ) {
             when {
                 state.loading -> CircularProgressIndicator(

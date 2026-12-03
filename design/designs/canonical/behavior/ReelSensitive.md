@@ -4,7 +4,15 @@ WHEN the clip on reel.stage is sensitive and unrevealed -> the stream stands ful
 
 ALWAYS a veiled clip has no playback and no sound-control presence
 
-ALWAYS the stream and its veil stand below the system status bar, whose strip stays the system's, never painted black or any colour
+ALWAYS the stream and its veil stand below the system status strip, which shows the stream's dark ground with light icons, the stream adding no paint of its own to it
+
+ALWAYS the veiled clip stands whole at its own shape, centred on the stream's black, as on an unveiled clip
+
+ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar every root wears, and reel.stage and the stream's black end at its top edge
+
+WHEN the platform veils the clip on reel.stage while it stands there GIVEN the reader has not revealed this post in this session -> reel.stage.veil drops over the clip at once AND the clip stops AND NEVER it plays on beneath the veil
+
+WHEN the platform veils the clip on reel.stage while it stands there GIVEN the reader revealed this post in this session -> the reveal holds AND the clip plays on
 
 ALWAYS the stream carries no reel.soundDisc and no reel.seekLine GIVEN the clip is veiled
 
@@ -36,6 +44,10 @@ ALWAYS a reveal holds for every move inside the app until the app is fully close
 
 WHEN tap reel.rail.score -> the veiled clip squishes to the head of the post's detail AND the post rises beneath it still unrevealed AND NEVER a page slides in over the stream
 
+ALWAYS the way back into the stream from the veiled clip's detail is its back arrow, Back to the stream, or system Back, GIVEN the clip is still veiled there
+
+WHEN tap the detail's clip GIVEN the reader revealed it on the detail -> the clip expands back into the stream AND it stands there revealed
+
 WHEN tap reel.rail.stance.anchor -> the same pad opens over the veiled clip
 
 WHEN tap reel.rail.comments -> the same comments sheet opens over the clip
@@ -46,4 +58,4 @@ WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -
 
 WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the stream closes onto where it was opened, the state the reader left exactly
 
-ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to with the tag's name from a tag page
+ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page

@@ -58,8 +58,9 @@ const RAIL_SHADOW = "drop-shadow(0 1px 6px rgba(0,0,0,0.75))";
    so it stands on the wash's own black, a pill at 60 %, the one surface a word
    can be read on over any frame. It is a line and not a snackbar: it stands
    until it is answered and never fades on a timer (the row line's law). The
-   words keep their own registers — the failure ink, the quiet secondary, the
-   bare `Retry` — the plate only gives them ground. */
+   words keep their own registers — the quiet secondary, the bare `Retry` —
+   the plate only gives them ground; a failure says itself in the plate's
+   white, words and `Retry` alike (jakob 2026-12-03, question 32). */
 export function ReelPlate({ children, role = "status", node }) {
   return (
     <p

@@ -16,6 +16,7 @@
 // SR-only twin); the drawn pair is hidden from assistive tech.
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { bundleReadout } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
@@ -104,6 +105,10 @@ export function ReferenceRow({
   pairFamily = "citation",
   pending = false,
   redacted = false,
+  quiet = false,
+  edge = null,
+  spokenKind = null,
+  mark,
   href,
   onOpen,
   node,
@@ -127,6 +132,24 @@ export function ReferenceRow({
   pending?: boolean;
   /** The thing the row names was removed: its mark keeps its space and fills with nothing. */
   redacted?: boolean;
+  /**
+   * The name's place reads a mark in the system's voice — `Removed by its
+   * author`, `Deleted account` — not a name (the master's `quiet`).
+   */
+  quiet?: boolean;
+  /**
+   * A readout the caller draws in the edge's place (`PairReadout`), for a
+   * sheet whose two families' pairs it formats itself — the tags-and-references
+   * sheet's tag and citation rows. It takes the place of `rank`, `pair` and `value`.
+   */
+  edge?: ReactNode;
+  /** The kind in words, heard and never drawn: the mark is decorative. */
+  spokenKind?: string | null;
+  /**
+   * A mark the caller draws in the kind's place: a citation this client cannot
+   * type has no kind to draw, and its tile stands empty.
+   */
+  mark?: ReactNode;
   /** Where the row opens; null draws a row that opens nothing. */
   href: string | null;
   onOpen?: () => void;
@@ -135,14 +158,17 @@ export function ReferenceRow({
 }) {
   const inner = (
     <>
-      <Mark kind={kind} name={name} src={src} redacted={redacted} node={part(node, "mark")} />
+      {mark ?? <Mark kind={kind} name={name} src={src} redacted={redacted} node={part(node, "mark")} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span
-          className="min-w-0 overflow-hidden text-body-medium text-ellipsis whitespace-nowrap"
+          className={`min-w-0 overflow-hidden text-body-medium text-ellipsis whitespace-nowrap${
+            quiet ? " text-on-surface-variant" : ""
+          }`}
           {...testAttributes(part(node, "name"))}
         >
           {name}
         </span>
+        {spokenKind !== null && <span className="sr-only">{spokenKind}</span>}
         {sub !== null && (
           <span
             className="min-w-0 overflow-hidden text-body-small text-ellipsis whitespace-nowrap text-on-surface-variant"
@@ -154,7 +180,9 @@ export function ReferenceRow({
           </span>
         )}
       </span>
-      {rank !== null ? (
+      {edge !== null ? (
+        edge
+      ) : rank !== null ? (
         <>
           <span
             aria-hidden="true"

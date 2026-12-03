@@ -52,11 +52,13 @@ import { ActorChip } from "./actor-chip";
 import { Card } from "./card";
 import { useClampFold } from "./clamp-fold";
 import { part, testAttributes, type DataNode } from "./data-node";
+
 import { Icon } from "./icons";
 import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import {
   VeilPart,
   PostMedia,
@@ -72,6 +74,9 @@ import { StanceControl } from "./stance-control";
 import { shortTimestamp } from "./timestamp";
 import { TopicsLine } from "./topics-line";
 import { WRITTEN } from "./written";
+
+/** The tags-and-references sheet as the detail registers it (nodes.json, RefsSheet). */
+const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /* THE CLAMPS — the media law's drawn ones (title 1 line, body 18, description
    2; tmp_dev/2026-09-11-mvp-design-queue-rulings.md): the description is the
@@ -416,7 +421,7 @@ export function PostCard({
   const hasText = (!media && heading !== null) || hasWords || hasDescription;
   const textBlock = hasText ? <div className="flex flex-col gap-1">{bodyText}</div> : null;
 
-  return (
+  const card = (
     <Card testId={testId} node={node} door={!detail && !redacted} attach={attach}>
       {/* AUTHOR, TIMESTAMP, AND THE ⋮ — the card's header line. ON A DETAIL
           SURFACE THE PAGE HEADER OWNS THE ONE OVERFLOW (`_shared.jsx:341-346`
@@ -593,11 +598,15 @@ export function PostCard({
             open={refsOpen}
             onClose={() => setRefsOpen(false)}
             topics={post.topics}
+            count={referenceCount}
             references={cited.references}
             failed={cited.failed}
             onRetry={cited.retry}
             from={doorFrom}
             here={tagHere}
+            // Registered over the detail (RefsSheet.jsx `postDetail`); a list's
+            // card raises the same sheet unregistered.
+            node={detail ? REFS_SHEET : undefined}
             testId={`${testId}-refs-sheet`}
           />
         </>
@@ -712,5 +721,15 @@ export function PostCard({
           lanes wire them. */}
       {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
     </Card>
+  );
+  return (
+    <>
+      {card}
+      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (FeedRemoveConfirm.md:23-29,
+          RemoveConfirm.md:23-29): under the card's words, its own row beneath
+          the card as FeedRemoveConfirm.jsx's `closedFailed` draws it — on the
+          detail as in every list. */}
+      <RemovalLine node={post.id} testId={`${testId}-removal-line`} underCard />
+    </>
   );
 }

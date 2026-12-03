@@ -5,12 +5,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.cogra.domain.media.CropSpec
+import com.cogra.domain.media.GIF_SCAN_BYTES
+import com.cogra.domain.media.GIF_SIGNATURE_BYTES
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.ProcessedPicture
+import com.cogra.domain.media.countGifFrames
 import com.cogra.domain.media.cropRect
 import com.cogra.domain.media.cropSampleSize
+import com.cogra.domain.media.isGifSignature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.InputStream
 
 /**
  * [MediaProcessor] over the platform: read the picker's content URI,
@@ -80,6 +85,35 @@ class AndroidMediaProcessor(
             inSampleSize = cropSampleSize(width, height, crop, ImageProcessing.MAX_EDGE_PX)
         }
         return BitmapFactory.decodeByteArray(source, 0, source.size, options)
+    }
+
+    /**
+     * The signature first, so a picture that is not a GIF costs six bytes;
+     * then at most [GIF_SCAN_BYTES] of the head, never the whole file.
+     */
+    override suspend fun isAnimatedGif(uri: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            resolver.openInputStream(Uri.parse(uri))?.use { stream ->
+                val signature = ByteArray(GIF_SIGNATURE_BYTES)
+                if (stream.readUpTo(signature, 0) < GIF_SIGNATURE_BYTES || !isGifSignature(signature)) {
+                    return@use false
+                }
+                val head = signature.copyOf(GIF_SCAN_BYTES)
+                val read = GIF_SIGNATURE_BYTES + stream.readUpTo(head, GIF_SIGNATURE_BYTES)
+                countGifFrames(head.copyOf(read)) > 1
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    /** Fills [buffer] from [offset] until it is full or the stream ends; how many bytes came. */
+    private fun InputStream.readUpTo(buffer: ByteArray, offset: Int): Int {
+        var filled = offset
+        while (filled < buffer.size) {
+            val count = read(buffer, filled, buffer.size - filled)
+            if (count < 0) break
+            filled += count
+        }
+        return filled - offset
     }
 
     private fun readBytes(uri: String): ByteArray? = runCatching {

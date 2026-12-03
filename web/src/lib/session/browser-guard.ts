@@ -66,8 +66,8 @@ export function createGuardedClient<T extends ApolloClient>(
   guard = createGuard(
     store,
     // An invalidated session ends its account's custody here per the
-    // "don't remember me" opt-in — locked, or purged where a backup is
-    // known, never asked (sign-out-custody §3.6).
+    // "don't remember me" opt-in — locked, a backed key kept in place and
+    // refused, never purged and never asked (sign-out-custody §3.6).
     createRefresher(store, refreshExecutor(client), async (clearTokens) => {
       // The sign-in this lands on says why it opened (SignInExpired.md).
       markSessionEnded();

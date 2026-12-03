@@ -9,20 +9,33 @@ import {
 } from "./settings-logic";
 
 describe("signOutPath (Settings.md:123-127)", () => {
-  it("the switch off ends the session and keeps everything", () => {
-    expect(signOutPath({ forget: false, keyHere: true, backed: false })).toBe("plain");
+  it("the switch off ends the session and keeps everything — whatever the key check answered", () => {
+    for (const key of ["resolving", "present", "absent", "unavailable"] as const) {
+      for (const backed of [false, true]) {
+        expect(signOutPath({ forget: false, key, backed })).toBe("plain");
+      }
+    }
   });
 
-  it("the switch on clears without asking when a backup is known", () => {
-    expect(signOutPath({ forget: true, keyHere: true, backed: true })).toBe("purge");
+  it("the switch on clears without asking when a backup is known — whatever the key check answered", () => {
+    for (const key of ["resolving", "present", "absent", "unavailable"] as const) {
+      expect(signOutPath({ forget: true, key, backed: true })).toBe("purge");
+    }
   });
 
   it("the switch on clears without asking when the key is not here at all", () => {
-    expect(signOutPath({ forget: true, keyHere: false, backed: false })).toBe("purge");
+    expect(signOutPath({ forget: true, key: "absent", backed: false })).toBe("purge");
+    expect(signOutPath({ forget: true, key: "absent", backed: true })).toBe("purge");
   });
 
   it("the switch on asks first for the only copy of an unbacked key — unknown counts as unbacked", () => {
-    expect(signOutPath({ forget: true, keyHere: true, backed: false })).toBe("ask");
+    expect(signOutPath({ forget: true, key: "present", backed: false })).toBe("ask");
+  });
+
+  it("without a known backup, a key check not known to have answered 'no key' never clears without asking", () => {
+    for (const key of ["resolving", "unavailable"] as const) {
+      expect(signOutPath({ forget: true, key, backed: false })).toBe("ask");
+    }
   });
 });
 

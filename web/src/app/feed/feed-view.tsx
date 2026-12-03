@@ -93,7 +93,10 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeOutcomeOf } from "./compose-notice";
+import { ComposeNotice, composeOutcomeOf, ProfileChangeNotice } from "./compose-notice";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fateOf } from "@/lib/compose/sealed-draft";
+import { profileChangeFates, useProfileChangeExpired } from "@/lib/profile/profile-change-fate";
 import {
   forgetFeedSheet,
   recallFeed,
@@ -265,6 +268,14 @@ const FILTER_SHEET: DataNode = { path: "feed.filterSheet" };
 const NOTHING: DataNode = { path: "feed.nothing" };
 
 /** FeedNothing.md:5 and its way back (:7). */
+/**
+ * The feed's own read that got no answer (Feed.md:17, :21): the house line's
+ * noun form, `the feed` and never `posts` — the filter can show more than
+ * posts (`_shared.jsx` `FeedFirstPage`, jakob 2026-11-30, 16e).
+ */
+export const FEED_FAULT = "Can't reach the server — the feed can't load right now.";
+const FAULT: DataNode = { path: "feed.fault" };
+const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
 export const SHOWING_NOTHING = "Everything is switched off.";
 export const SHOW_POSTS_AGAIN = "Show posts again";
 
@@ -389,6 +400,17 @@ export function FeedView({
   const reader = phase === "signedIn" ? account : null;
   const router = useRouter();
   const outcome = composeOutcomeOf(useSearchParams().get("compose"));
+  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:101) arrives
+  // here: the feed asks after the reader's waiting profile writes as it opens
+  // — one read per waiting write, none when none waits — and the notice
+  // stands until its Dismiss (`profile-change-fate.ts`).
+  const profileChangeExpired = useProfileChangeExpired();
+  useEffect(() => {
+    if (reader === null) return;
+    void profileChangeFates
+      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      .catch(() => {});
+  }, [reader, client, guard]);
   const host = useScrollHost();
   // Read ONCE, at mount, through a lazy state initializer — the one thing
   // that may be read during render and never changes under it. What the feed
@@ -979,23 +1001,23 @@ export function FeedView({
         {/* The account-status banners ride the active tab (design.md §6). */}
         {phase === "signedIn" && <StatusBanners />}
         {transportFault === "refresh" && (
-          <div className="flex items-center gap-3">
-            {/* With posts on screen the fault means "stale", not "gone":
-                the loaded posts stay readable under this banner. A failed
-                page fetch surfaces where the page would have been instead
-                (web.md "Design guidelines", the Android twin). */}
-            <TransportError
-              testId="feed-transport-error"
-              message={
-                posts.length > 0
-                  ? "Can't reach the server — new posts can't load right now."
-                  : undefined
-              }
-            />
+          // With posts on screen the fault means "stale", not "gone": the
+          // loaded posts stay readable under it, Retry beside the line
+          // (Feed.md:21, `FeedFirstPage`'s `refreshFault`). With nothing on
+          // screen it is the whole list's fault, the line over an outlined
+          // Retry (Feed.md:17, `fault`). A failed page fetch surfaces where the
+          // page would have been instead (web.md "Design guidelines").
+          <div
+            className={posts.length > 0 ? "flex items-center gap-3" : "flex flex-col items-start gap-3 py-2"}
+            {...testAttributes(posts.length > 0 ? REFRESH_FAULT : FAULT)}
+          >
+            <TransportError testId="feed-transport-error" message={FEED_FAULT} />
             <Button
               testId="feed-retry"
               variant="outline"
               size="sm"
+              selfStart={posts.length === 0}
+              node={part(posts.length > 0 ? REFRESH_FAULT : FAULT, "retry")}
               onClick={() => {
                 setLoading(true);
                 refresh();
@@ -1077,6 +1099,13 @@ export function FeedView({
           {outcome !== null && (
             <li>
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
+          {/* The profile family of the same card (ComposeExpired.md:13), in
+              the same place, kept on the device until Dismiss. */}
+          {phase === "signedIn" && profileChangeExpired && (
+            <li>
+              <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
             </li>
           )}
           {shown.map((post, index) => (

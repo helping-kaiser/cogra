@@ -148,7 +148,7 @@ class KeyAttachRetryTest {
     }
 
     @Test
-    fun aRetryTheServerRefusesAsAnotherAccountsKeyReadsKeyInUse() = retryTest {
+    fun aRetryTheServerRefusesAsAnotherAccountsKeyReadsFailedLikeAnyRefusal() = retryTest {
         val vm = viewModel()
         dispatcher.scheduler.runCurrent()
         assertThat(vm.awaiting().attachFault).isEqualTo(AttachFault.FAILED)
@@ -157,7 +157,7 @@ class KeyAttachRetryTest {
         vm.onRetryAttach()
         dispatcher.scheduler.runCurrent()
         assertThat(vm.awaiting().keyAttached).isFalse()
-        assertThat(vm.awaiting().attachFault).isEqualTo(AttachFault.KEY_IN_USE)
+        assertThat(vm.awaiting().attachFault).isEqualTo(AttachFault.FAILED)
     }
 
     @Test

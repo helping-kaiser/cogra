@@ -692,19 +692,37 @@ contribution:
   no-op. A request while a confirmed deletion is in its grace changes
   nothing: it never supersedes it, mails nothing, and never moves the
   deadline.
-- An unfunded applicant's deletion is immediate and in-app — no
-  mailed link, no grace window — through its own verb, and every
-  session is revoked at once. A funded applicant cannot take it: the
-  server refuses `FORBIDDEN`. Once the applicant's Registration
-  lands — vouched or not — the member path applies. Which verb
-  answers is one server-computed read, `User.deletionPath`, which both
-  verbs re-derive under the account lock; a funded address is a
-  funding row in any state, and a lapsed vouch never reopens the
-  immediate verb.
+- An applicant's deletion is immediate and in-app — no mailed link,
+  no grace window — through its own verb, and every session is
+  revoked at once, as long as its signed approval of the Registration
+  has not been sent to Layer 1, whether or not an approval funded the
+  address. The deletion takes the approval's staged, unsent
+  Registration with it and expires the voucher's Opinion that depends
+  on it; the funding row and the burn beneath L1 stay with the
+  address, which is never funded again, and nothing is refunded. From
+  the send until the Registration lands, neither verb answers: the
+  server refuses `FORBIDDEN`. "Sent" is the relay's own mark, set in a
+  committed write before every call to the host: a send is open, or
+  the host's acceptance is recorded. A held approval (`RELAYING` while
+  the burn settles) has sent nothing. Once the applicant's
+  Registration lands — vouched or not — the member path applies.
+  Which verb answers is one server-computed read, `User.deletionPath`,
+  which both verbs re-derive under the account lock, with the
+  account's staged rows held so no send is marked between the read
+  and the deletion.
 - When the deadline executes the deletion, the credentials are
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
   viewer from then on: a request carrying it is unauthenticated.
+- An executed deletion takes the account off every vouch surface: its
+  waiting applications leave the approval queues and its unlanded
+  rows leave its inviter's link listing (both filtered on read,
+  nothing written; a landed row stays), its ask link reads as unknown,
+  and approving it is refused `BAD_INPUT` `no longer approvable`
+  before anything is charged, funded or staged — re-checked under the
+  account lock the execution takes, so an approval and an execution
+  serialize. A deletion still in its grace can be cancelled and
+  changes none of this.
 
 ---
 
@@ -1058,13 +1076,19 @@ material, draft, kept picks, seen record (ids and sync watermark;
 the server's view log is untouched) and device-local flags — is
 purged at sign-out. Without one, the device holds the only copy of the key,
 so the material is never destroyed silently: explicit sign-out
-asks first — make a recovery code, lock it, or erase it — and a
-session ended from anywhere else locks it ("Device lock" below).
-An invalidation ends sessions; it is never a remote wipe. A
-backed account's key material is purged on a session invalidation
-as at sign-out, while its draft and kept picks are locked, since
-they are the only copies of unpublished content. A remembered
-account's sign-out clears nothing, its draft included.
+asks first — make a recovery code, lock it, or erase it.
+A session ended from anywhere else — `Sign out everywhere else`,
+a session revoked from another device, a password changed or
+reset, a reused refresh token, an expired session — never erases
+key material, backed or not. The device locks what it can
+("Device lock" below), the key, draft and kept picks included; a
+key it holds in no form it can lock — on the web, a backed key,
+kept only as a non-extractable key
+([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
+refused by the app until the account signs in on that device
+again. An invalidation ends sessions; it is never a remote wipe.
+A remembered account's sign-out clears nothing, its draft
+included.
 
 ### Multi-account device custody
 
@@ -1155,8 +1179,9 @@ blob's posture.
   The set is dead when the release answers that the lock is gone,
   when the device holds the set but no lock id, or when the
   released secret does not open it. The sign-in then completes,
-  the dead ciphertext is deleted, and the account is told so once,
-  in the same notice vehicle as the reuse notice.
+  the dead ciphertext is deleted, and an account left with no key
+  on the device is told so once, in the same notice vehicle as the
+  reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

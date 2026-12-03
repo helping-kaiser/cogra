@@ -7,6 +7,7 @@ package com.cogra.domain.saved
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
+import com.cogra.domain.RemovalAgent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -21,6 +22,7 @@ class SavedRowsTest {
         cover: String? = null,
         status: FieldStatus = FieldStatus.NORMAL,
         moderation: ModerationState = ModerationState.NORMAL,
+        removedBy: RemovalAgent? = null,
     ) = CommentTarget.Post(
         id = "p1",
         title = text(title, status),
@@ -30,7 +32,51 @@ class SavedRowsTest {
         authorHandle = "ada",
         moderation = moderation,
         removed = status == FieldStatus.REDACTED,
+        removedBy = removedBy,
     )
+
+    // Seam 546: a passed proposal's removal reads the platform's line in the
+    // head row (copy-voice, *Two removal marks, never interchangeable*);
+    // AUTHOR and ACCOUNT the author's — the node's own mark, whatever the
+    // moderation status says.
+    @Test
+    fun a_removed_posts_head_row_follows_its_removal_agent() {
+        val line = { by: RemovalAgent ->
+            headRowOf(post(status = FieldStatus.REDACTED, removedBy = by)).title
+        }
+        assertThat(line(RemovalAgent.AUTHOR)).isEqualTo(REMOVED_BY_AUTHOR)
+        assertThat(line(RemovalAgent.ACCOUNT)).isEqualTo(REMOVED_BY_AUTHOR)
+        assertThat(line(RemovalAgent.MODERATION)).isEqualTo(REMOVED_BY_THE_PLATFORM)
+        assertThat(headRowOf(post(status = FieldStatus.REDACTED, removedBy = RemovalAgent.MODERATION)).label)
+            .isEqualTo("@ada's removed post")
+    }
+
+    // FeedCommentShapes.md:23: a removed comment answered reads its author's
+    // handle over the removal line, the tile empty, spoken as removed.
+    @Test
+    fun a_removed_comments_head_row_reads_its_author_over_its_agents_line() {
+        val row = { by: RemovalAgent ->
+            headRowOf(
+                CommentTarget.Comment(
+                    id = "c0",
+                    content = text(null, FieldStatus.REDACTED),
+                    authorHandle = "tobias",
+                    removed = true,
+                    removedBy = by,
+                ),
+            )
+        }
+        for (by in listOf(RemovalAgent.AUTHOR, RemovalAgent.ACCOUNT)) {
+            assertThat(row(by).sub).isEqualTo(REMOVED_BY_AUTHOR)
+        }
+        val moderated = row(RemovalAgent.MODERATION)
+        assertThat(moderated.sub).isEqualTo(REMOVED_BY_THE_PLATFORM)
+        assertThat(moderated.title).isEqualTo("@tobias")
+        assertThat(moderated.removed).isTrue()
+        assertThat(moderated.comment).isTrue()
+        assertThat(moderated.coverUrl).isNull()
+        assertThat(moderated.label).isEqualTo("@tobias's removed comment")
+    }
 
     @Test
     fun a_titled_post_reads_its_title() {

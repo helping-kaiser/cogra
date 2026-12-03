@@ -2,8 +2,15 @@
 // BackupManager). The two legs differ: enable() re-seals from the
 // retained seed in one step, while rekey() first re-proves the current
 // code — the fetched blob opens in memory, the seed is re-sealed under
-// a fresh code and never persisted. Uploads are direct, not parked: a
-// failure changes nothing server-side and the fresh code is discarded.
+// a fresh code and never persisted.
+//
+// NOTHING LEAVES THE BROWSER UNTIL THE CODE IS TYPED BACK (RecoveryCode.md:35,
+// :41, :43; SettingsBackup.md:33-35). Both legs answer a `PreparedBackup`: the
+// code to show and the sealed blob, held in memory only. Its `upload()` is
+// what `I've written it down` presses; until then the server's backup (if
+// any) and this browser's seed stand exactly as they were, so a closed tab
+// loses nothing but the code that was never confirmed. Only a confirmed
+// upload wipes.
 
 import type { ApolloClient } from "@apollo/client";
 
@@ -31,7 +38,25 @@ type OpenFailure =
   | { kind: "refused"; errors: readonly UserError[] }
   | { kind: "failed"; cause: unknown };
 
-export type BackupResult = { kind: "created"; code: string } | { kind: "noSeed" } | OpenFailure;
+/** What a press of `I've written it down` answers. */
+export type UploadResult =
+  | { kind: "uploaded" }
+  | { kind: "refused"; errors: readonly UserError[] }
+  | { kind: "failed"; cause: unknown };
+
+/** A new code and its sealed blob, in memory only — nothing is written yet. */
+export type PreparedBackup = {
+  /** The code's display form: shown once, never stored. */
+  readonly code: string;
+  /**
+   * Uploads the sealed blob — called only once the code is typed back, and
+   * again after a fault: the same bytes under a fresh challenge. Only an
+   * answered success wipes the seed and any parked ceremony blob.
+   */
+  upload(): Promise<UploadResult>;
+};
+
+export type BackupResult = { kind: "prepared"; backup: PreparedBackup } | { kind: "noSeed" } | OpenFailure;
 
 /**
  * A reveal never writes: no upload, no re-seal, and the seed is not
@@ -44,15 +69,16 @@ export type RevealResult =
 
 export type BackupManager = {
   /**
-   * Enable-late, from the seed retained while no blob exists. On
-   * success the new code's display form comes back exactly once, the
-   * seed is wiped, and any stale parked ceremony blob is dropped.
+   * Enable-late, from the seed retained while no blob exists: a fresh
+   * code seals it in memory. The upload, and after it the wipe of the
+   * seed and of any stale parked ceremony blob, wait for the typed-back
+   * press (`PreparedBackup.upload`).
    */
   enable(): Promise<BackupResult>;
   /**
    * Replace the code when the seed is gone: open the current blob
-   * under the entered code, re-seal under a fresh one, upload. The
-   * seed lives only in memory for the exchange.
+   * under the entered code, re-seal under a fresh one in memory. The
+   * old blob stays the server's until the typed-back press uploads.
    */
   rekey(currentCodeInput: string): Promise<BackupResult>;
   /**
@@ -96,21 +122,51 @@ export function createBackupManager(deps: {
     }
   }
 
-  async function sealAndUpload(seed: Uint8Array, key: ActorKey): Promise<BackupResult> {
+  /** Seals `seed` under a fresh code, in memory; the upload waits for the press. */
+  async function prepare(seed: Uint8Array): Promise<BackupResult> {
     const code = RecoveryCode.generate();
     const blob = await sealKeyBackup(seed, code);
-    // The proof of actor possession the server demands: a session alone
-    // must not be able to overwrite the blob (auth.md "Key recovery").
-    const challenge = await guard.run(() => createKeyBackupChallenge(client));
-    if (challenge.kind === "refused") return { kind: "refused", errors: challenge.errors };
-    if (challenge.kind === "failed") return { kind: "failed", cause: challenge.cause };
-    const signature = await signUpload(key, fromBase64(challenge.value), blob);
-    const uploaded = await guard.run(() =>
-      uploadKeyBackup(client, toBase64(blob), challenge.value, toBase64(signature)),
-    );
-    if (uploaded.kind === "refused") return { kind: "refused", errors: uploaded.errors };
-    if (uploaded.kind === "failed") return { kind: "failed", cause: uploaded.cause };
-    return { kind: "created", code: code.display() };
+    const sealedKey = (await ActorKey.fromSeed(seed)).publicKeyBytes();
+    return { kind: "prepared", backup: { code: code.display(), upload: () => upload(blob, sealedKey) } };
+  }
+
+  // EVERY FAULT IS AN ANSWER HERE, never a throw: the caller is the code
+  // screen, and a throw would leave its press hanging with the code still the
+  // only copy. A fault changes nothing local, so the press can simply repeat.
+  async function upload(blob: Uint8Array, sealedKey: Uint8Array): Promise<UploadResult> {
+    try {
+      const key = await custodyKey();
+      if (key.kind !== "key") return { kind: "failed", cause: key.kind === "failed" ? key.cause : key.kind };
+      // Custody may have moved while the code was on screen (another tab's
+      // ceremony or restore): a blob of a key this account no longer holds
+      // would be a backup of nothing.
+      if (!equalBytes(sealedKey, key.key.publicKeyBytes())) {
+        return { kind: "failed", cause: new Error("this browser's key changed while the code was shown") };
+      }
+      // The proof of actor possession the server demands: a session alone
+      // must not be able to overwrite the blob (auth.md "Key recovery").
+      const challenge = await guard.run(() => createKeyBackupChallenge(client));
+      if (challenge.kind === "refused") return { kind: "refused", errors: challenge.errors };
+      if (challenge.kind === "failed") return { kind: "failed", cause: challenge.cause };
+      const signature = await signUpload(key.key, fromBase64(challenge.value), blob);
+      const uploaded = await guard.run(() =>
+        uploadKeyBackup(client, toBase64(blob), challenge.value, toBase64(signature)),
+      );
+      if (uploaded.kind === "refused") return { kind: "refused", errors: uploaded.errors };
+      if (uploaded.kind === "failed") return { kind: "failed", cause: uploaded.cause };
+    } catch (cause) {
+      return { kind: "failed", cause };
+    }
+    // The blob sits on the server sealed under a code the reader typed back,
+    // so the wipes are best-effort: a retained seed is a far smaller harm than
+    // an answer that never reaches the screen (web.md "Key custody").
+    try {
+      await store.clearPendingBackupBlob();
+      await store.clearActorSeed();
+    } catch {
+      // Deliberately swallowed — the upload landed; nothing the reader could do.
+    }
+    return { kind: "uploaded" };
   }
 
   /**
@@ -157,23 +213,7 @@ export function createBackupManager(deps: {
       if (seed === null) return { kind: "noSeed" };
       const key = await custodyKey();
       if (key.kind !== "key") return key;
-      const result = await sealAndUpload(seed, key.key);
-      if (result.kind === "created") {
-        // THE CODE IS THE ONLY COPY, AND IT IS ALREADY SPENT. The blob sits on
-        // the server sealed under it, so a wipe that throws must not take the
-        // code down with it — that would leave a backup nobody can ever open.
-        // The wipes are best-effort: a retained seed is a far smaller harm
-        // than a lost code, and a later `enable()` overwrites the blob anyway.
-        try {
-          await store.clearPendingBackupBlob();
-          await store.clearActorSeed();
-        } catch {
-          // Deliberately swallowed — the code below is what must reach the
-          // caller, and there is nothing the reader could do about a store
-          // fault at this point.
-        }
-      }
-      return result;
+      return prepare(seed);
     },
 
     async rekey(currentCodeInput) {
@@ -193,7 +233,7 @@ export function createBackupManager(deps: {
           cause: new Error("the stored backup holds a different key than this device's custody"),
         };
       }
-      return sealAndUpload(opened.seed, key.key);
+      return prepare(opened.seed);
     },
 
     async revealRetained() {

@@ -4,7 +4,18 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ADA, MIRA, NAMED, NOW, POST_CREATED, SOL, borrowedAnswer, clippedAnswer, ownAnswer } from "./trace-fixtures";
+import {
+  ADA,
+  MIRA,
+  NAMED,
+  NOW,
+  POST_CREATED,
+  POST_ID,
+  SOL,
+  borrowedAnswer,
+  clippedAnswer,
+  ownAnswer,
+} from "./trace-fixtures";
 import {
   CLIPPED_RECORDS,
   foldNote,
@@ -20,13 +31,19 @@ import {
   recordsNote,
   spokenTrace,
   stepAge,
+  stepNoteTitle,
   stepSecondLine,
   stepTitle,
   stepsOf,
   throughLine,
+  type Named,
   type TraceAnswer,
   type TraceContext,
+  type TraceHop,
+  type TraceNode,
   type TracePath,
+  type TracePerson,
+  type TraceRecord,
 } from "./trace-model";
 
 const own: TraceContext = {
@@ -140,12 +157,12 @@ describe("level two (RankPath.md)", () => {
 
   it("each_family_reads_its_drawn_step_title — opinion and publish", () => {
     expect(stepTitle(ada, steps[0]!, own)).toBe("Your opinion of @ada");
-    expect(stepTitle(ada, steps[1]!, own)).toBe("@ada published it");
+    expect(stepTitle(ada, steps[1]!, own)).toBe("Published it");
   });
 
-  it("a_borrowed_step_reads_in_the_third_person", () => {
+  it("a_borrowed_step_reads_in_the_other_persons_form", () => {
     const lent = borrowedAnswer().paths[0]!;
-    expect(stepTitle(lent, stepsOf(lent)[0]!, borrowed)).toBe("@mira's opinion of @ada");
+    expect(stepTitle(lent, stepsOf(lent)[0]!, borrowed)).toBe("Opinion of @ada");
   });
 
   it("the step's second line counts the opinions behind it; the author's publish says whose rides the post", () => {
@@ -201,7 +218,8 @@ describe("a two-legged record reads as one step (RankPath.md:13; SR-G4)", () => 
     const steps = stepsOf(review);
     expect(steps).toHaveLength(2);
     expect(steps[1]!.through).toEqual([2]);
-    expect(stepTitle(review, steps[1]!, own)).toBe("@ada replied to it");
+    expect(stepTitle(review, steps[1]!, own)).toBe("Replied to it");
+    expect(stepNoteTitle(review, steps[1]!, own)).toBe("@ada replied to it");
   });
 
   it("a_t_leg_hop_shows_the_t_legs_pair_not_the_actors", () => {
@@ -263,9 +281,149 @@ describe("level four (RankRecords.md)", () => {
     expect(recordAge(old!, NOW)).toMatch(/^\d\d\.\d\d\.\d{4}$/);
   });
 
+  it("the_records_line_keeps_the_givers_handle_under_a_borrowed_view (RankRecords.md:3,5)", () => {
+    const lent = borrowedAnswer().paths[0]!;
+    expect(recordsNote(stepNoteTitle(lent, stepsOf(lent)[0]!, borrowed), 2)).toBe(
+      "The two records behind @mira's opinion of @ada.",
+    );
+  });
+
   it("the clipped floor's line is the drawn one", () => {
     expect(CLIPPED_RECORDS).toBe(
       "Added up, these go past the limit an opinion can reach, so the step carries the limit.",
     );
+  });
+});
+
+// THE STEP ROW NAMES NO GIVER; THE NOTE AND THE RECORDS' LINE KEEP IT
+// (RankPath.md:21-37 against RankHop.md:7 and RankRecords.md:3-5): one
+// assertion per step kind × surface × view, the law's words byte for byte.
+describe("the step row's words against the note's (RankPath.md:21-37; RankHop.md:7)", () => {
+  const TARGET = { graphId: "mint:act:u-ada:1:publish", id: POST_ID, kind: "POST" as const };
+  const CITING = { graphId: "mint:act:u-ada:2:publish", id: "p-citing", kind: "POST" as const };
+  const TOPIC = { graphId: "name:saltmaps", id: null, kind: "HASHTAG" as const };
+  const at = (p: TracePerson) => ({ graphId: `prof:${p.id}`, id: p.id, kind: "USER" as const });
+  const named = new Map<string, Named>([
+    ...NAMED,
+    ["p-citing", { kind: "post", id: "p-citing", title: "The long way home", authorHandle: "ada", createdAt: POST_CREATED }],
+  ]);
+  const ctx: TraceContext = { ...own, named };
+  const lent: TraceContext = { ...borrowed, named };
+
+  function hop(id: string, author: TracePerson | null, family: TraceRecord["family"]): TraceHop {
+    return {
+      pDirected: 0.4,
+      pInterest: 0.2,
+      records: [{ id, family, author, landedAt: POST_CREATED, legs: [] }],
+    };
+  }
+  /** `start → giver`, then the giver's one- or two-legged record of `family` into the post. */
+  function into(start: TracePerson, giver: TracePerson, family: TraceRecord["family"], through?: TraceNode): TracePath {
+    const record = hop(`act:${giver.id}:7:${family}`, giver, family);
+    return {
+      nodes: through ? [at(start), at(giver), through, TARGET] : [at(start), at(giver), TARGET],
+      sign: 1,
+      contribution: 1,
+      hops: [hop(`act:${start.id}:1:opinion`, start, "OPINION"), ...(through ? [record, record] : [record])],
+    };
+  }
+  const last = (path: TracePath) => stepsOf(path)[stepsOf(path).length - 1]!;
+  const row = (path: TracePath, c: TraceContext) => stepTitle(path, last(path), c);
+  const note = (path: TracePath, c: TraceContext) => stepNoteTitle(path, last(path), c);
+
+  const opinionOther = ownAnswer().paths[3]!; // sol → kel → wren → the post
+  const kelOfWren = stepsOf(opinionOther)[1]!;
+  it("an opinion another gave: the row names no giver, the note keeps them (RankPath.md:23; RankHop.md:7)", () => {
+    expect(stepTitle(opinionOther, kelOfWren, ctx)).toBe("Opinion of @wren");
+    expect(stepNoteTitle(opinionOther, kelOfWren, ctx)).toBe("@kel's opinion of @wren");
+  });
+
+  it("the reader's own opinion in their own view reads in the second person on both (RankPath.md:23,35)", () => {
+    const ada = ownAnswer().paths[0]!;
+    expect(stepTitle(ada, stepsOf(ada)[0]!, ctx)).toBe("Your opinion of @ada");
+    expect(stepNoteTitle(ada, stepsOf(ada)[0]!, ctx)).toBe("Your opinion of @ada");
+  });
+
+  it("the lender's opinion under a borrowed view: other-person row, handle in the note (RankPath.md:37; RankHop.md:7)", () => {
+    const path = borrowedAnswer().paths[0]!;
+    expect(stepTitle(path, stepsOf(path)[0]!, lent)).toBe("Opinion of @ada");
+    expect(stepNoteTitle(path, stepsOf(path)[0]!, lent)).toBe("@mira's opinion of @ada");
+  });
+
+  it("a borrowed view never reads in the second person, the reader's own step included (RankPath.md:37)", () => {
+    const path = borrowedAnswer().paths[2]!; // mira → sol → the post, sol is the reader
+    const solsStep = stepsOf(path)[1]!;
+    expect(stepTitle(path, solsStep, { ...lent, viewer: SOL.id })).toBe("Opinion of it");
+  });
+
+  it("a publish reads Published it; the note keeps the author (RankPath.md:25)", () => {
+    const ada = ownAnswer().paths[0]!;
+    expect(stepTitle(ada, stepsOf(ada)[1]!, ctx)).toBe("Published it");
+    expect(stepNoteTitle(ada, stepsOf(ada)[1]!, ctx)).toBe("@ada published it");
+  });
+
+  it("the reader's own publish reads Published it too — no person to put in the second (RankPath.md:25,35)", () => {
+    const path = into(MIRA, SOL, "PUBLISH");
+    expect(row(path, ctx)).toBe("Published it");
+  });
+
+  it("a comment reached through its own writing reads Wrote it (RankPath.md:25)", () => {
+    const ada = ownAnswer().paths[0]!;
+    const onComment: TraceContext = { ...ctx, targetKind: "comment" };
+    expect(stepTitle(ada, stepsOf(ada)[1]!, onComment)).toBe("Wrote it");
+    expect(stepNoteTitle(ada, stepsOf(ada)[1]!, onComment)).toBe("@ada wrote it");
+  });
+
+  it("a citation reads Cited it in, then the citing post's title (RankPath.md:29)", () => {
+    const path = into(SOL, ADA, "REFERENCE", CITING);
+    expect(row(path, ctx)).toBe('Cited it in "The long way home"');
+    expect(note(path, ctx)).toBe('@ada cited it in "The long way home"');
+  });
+
+  it("a citation with a long title stays one string; the row's one line cuts it (RankPath.md:39)", () => {
+    const long = "A very long title that runs well past the edge of any phone's row at 360 wide";
+    const many = new Map(named).set("p-citing", { kind: "post", id: "p-citing", title: long, authorHandle: "ada", createdAt: POST_CREATED });
+    expect(row(into(SOL, ADA, "REFERENCE", CITING), { ...ctx, named: many })).toBe(`Cited it in "${long}"`);
+  });
+
+  it("a tag reads Tagged it, then the topic (RankPath.md:31)", () => {
+    const path = into(SOL, ADA, "TAG", TOPIC);
+    expect(row(path, ctx)).toBe("Tagged it #saltmaps");
+    expect(note(path, ctx)).toBe("@ada tagged it #saltmaps");
+  });
+
+  it("another's feeling about a topic reads How they feel about (RankPath.md:33)", () => {
+    const path: TracePath = {
+      nodes: [at(SOL), at(ADA), TOPIC, TARGET],
+      sign: 1,
+      contribution: 1,
+      hops: [hop("act:u-sol:1:opinion", SOL, "OPINION"), hop("act:u-ada:3:affinity", ADA, "AFFINITY"), hop("act:u-ada:4:tag", ADA, "TAG")],
+    };
+    const feeling = stepsOf(path)[1]!;
+    expect(stepTitle(path, feeling, ctx)).toBe("How they feel about #saltmaps");
+    expect(stepNoteTitle(path, feeling, ctx)).toBe("How @ada feels about #saltmaps");
+  });
+
+  it("the reader's own feeling reads How you feel about, and How they feel about under a borrowed view (RankPath.md:33,37)", () => {
+    const mine: TracePath = {
+      nodes: [at(SOL), TOPIC, TARGET],
+      sign: 1,
+      contribution: 1,
+      hops: [hop("act:u-sol:3:affinity", SOL, "AFFINITY"), hop("act:u-ada:4:tag", ADA, "TAG")],
+    };
+    expect(stepTitle(mine, stepsOf(mine)[0]!, ctx)).toBe("How you feel about #saltmaps");
+    expect(stepTitle(mine, stepsOf(mine)[0]!, { ...lent, viewer: SOL.id })).toBe("How they feel about #saltmaps");
+  });
+
+  it("a step whose giver has no account names no giver on the row; the note keeps the deleted mark", () => {
+    const path: TracePath = {
+      nodes: [at(SOL), { graphId: "prof:gone", id: null, kind: "USER" }, at(ADA), TARGET],
+      sign: 1,
+      contribution: 1,
+      hops: [hop("act:u-sol:1:opinion", SOL, "OPINION"), hop("act:gone:1:opinion", null, "OPINION"), hop("act:u-ada:1:publish", ADA, "PUBLISH")],
+    };
+    const gone = stepsOf(path)[1]!;
+    expect(stepTitle(path, gone, ctx)).toBe("Opinion of @ada");
+    expect(stepNoteTitle(path, gone, ctx)).toBe("Deleted account's opinion of @ada");
   });
 });

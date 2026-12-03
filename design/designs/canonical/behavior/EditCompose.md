@@ -74,15 +74,31 @@ WHEN the signing answers GIVEN the slow line stands under the acts footer -> the
 
 WHEN the signing gets no answer GIVEN the edit stands open -> postEdit.fault reads That didn't send. Try again. in postEdit.sign's place AND postEdit.fault.retry stands under it, outlined, AND postEdit.acts stays above the line AND everything the reader chose stays as it was
 
-WHEN the signing is answered with a refusal GIVEN the edit stands open -> postEdit.fault reads That didn't go through. Try again. in postEdit.sign's place AND postEdit.fault.retry stands under it, outlined, AND postEdit.acts stays above the line AND everything the reader chose stays as it was
+WHEN the signing is answered with a refusal GIVEN the edit stands open and the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> postEdit.fault reads That didn't go through. Try again. in postEdit.sign's place AND postEdit.fault.retry stands under it, outlined, AND postEdit.acts stays above the line AND everything the reader chose stays as it was
 
 WHEN press postEdit.fault.retry -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit… AND the header's X is named Close
 
 ALWAYS the header's arrow and X are the edit's way back GIVEN postEdit.fault stands, and no Back stands under the fault's Retry
 
+WHEN the edit's approval gets no word back GIVEN the edit stands open -> postEdit.fault reads Can't reach the server — this may or may not have gone through. in postEdit.sign's place AND postEdit.fault.retry stands under it, outlined, AND postEdit.acts stays above the line AND the header's X is named Close
+
+ALWAYS the edit stays locked exactly as it is while it signs, no field, picture, tag, citation or fact row opening, GIVEN its approval got no word back
+
+WHEN press postEdit.fault.retry GIVEN the edit's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second edit is signed
+
+WHEN the server answers that the attempt was taken GIVEN postEdit.fault.retry asked it after no word back -> the edit closes as a signed edit closes
+
+WHEN the server answers that the attempt was not taken GIVEN postEdit.fault.retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit…
+
+WHEN press the header's arrow or X GIVEN the edit's approval got no word back -> the edit closes AND the edited card stands as it was AND the edit stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the edit is cancelled
+
 WHEN press Sign the edit GIVEN the count the signing prepared differs from the count the footer read -> the held press drops AND the footer reads the prepared count AND Sign the edit reads Sign the edit again AND the line The count changed while you were editing — check it, then sign again. stands under the acts footer AND NEVER anything is signed
 
 WHEN press Sign the edit again GIVEN the count line stands under the acts footer -> the count line goes
+
+ALWAYS an upload has landed only once the server reports its file ready, so a file the server re-encodes after its bytes arrive reads as still uploading until then, its thumbnail keeping its ring and the gate line counting it among the uploads still running
+
+ALWAYS a clip whose re-encode failed reads as a file the server refused, That video didn't upload. with Remove it alone where its row or stage stands and The video didn't upload. on a seal's gate, and never Retry
 
 WHEN the last upload lands GIVEN Sign the edit was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
@@ -130,6 +146,28 @@ WHEN the signing is refused for one staged act GIVEN the act's target landed -> 
 
 WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
+ALWAYS one edit of a post is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
+
+WHEN the edit opens GIVEN the last edit of this post has not landed -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+
+WHEN the edit opens GIVEN the post itself has not landed since it was signed -> the edit holds as when its last edit has not landed, postEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
+
+ALWAYS postEdit.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as it opens while the last edit settles, postEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
+
+ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the post or its last edit not landed, the same code refusing an edit of a post removed while the edit stood open
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id because the post was removed while the edit stood open -> the edit closes onto the post's page, its removal mark standing AND NEVER anything is signed AND NEVER Retry appears AND NEVER the bug notice answers
+
+WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
+
+WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
+
+WHEN a change is staged GIVEN the last edit has not landed -> the change is kept AND postEdit.settling.line stays in the footer's place AND Sign the edit stays inert until the hold lifts AND NEVER the staged change lifts the hold
+
+WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
+
 WHEN press the header back arrow or the header X GIVEN the batch holds an act and Sign the edit was not pressed -> the dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
 WHEN press the header back arrow GIVEN the batch is empty and Sign the edit was not pressed -> the edit is left toward where it began AND NEVER a dialog asks
@@ -145,3 +183,5 @@ WHEN the keyboard is up -> the stage's pinned foot stays at the bottom, under th
 WHEN press Sign the edit -> the header X is named Close from the press itself AND NEVER the dialog Discard the changes? opens while it signs
 
 WHEN press the header back arrow, the header X or the system's Back GIVEN Sign the edit was pressed and has not answered -> the edit closes AND the edit goes on, its wait and its answer on the edited card as SigningAfterClose draws them AND NEVER the edit is cancelled
+
+ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again

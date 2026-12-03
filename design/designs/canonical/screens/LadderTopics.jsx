@@ -46,7 +46,7 @@ export function Screen() {
         />
         <PostCard
           author={ADA}
-          content="The full list, finally — including the three the maps still disagree about."
+          content="The full list, finally, including the three the maps still disagree about."
           timestamp="1d"
           topics={[OVERLONG_TOPIC]}
           score="4.10"

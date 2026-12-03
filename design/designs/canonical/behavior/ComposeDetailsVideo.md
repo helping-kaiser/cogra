@@ -30,6 +30,10 @@ WHEN typing passes the title's 100 characters -> the count reads N over in the e
 
 WHEN typing passes the description's 500 characters -> the count reads N over in the error colour AND the line A description is at most 500 characters. takes the hint's place AND Next goes inert
 
+ALWAYS the clip has landed only once the server reports it ready, so a clip the server re-encodes after its bytes arrive reads as still going up until then
+
+ALWAYS a clip whose re-encode failed reads as a file the server refused, That video didn't upload. with Remove it alone where its row or stage stands and The video didn't upload. on a seal's gate, and never Retry
+
 WHEN press Next GIVEN the clip is still going up -> the seal opens gated on the upload
 
 WHEN press Next GIVEN the clip has landed -> the seal opens ungated

@@ -24,7 +24,7 @@ WHEN tap profile.tabRow.everythingTab -> the person's chronicle stands below pro
 
 ALWAYS the chronicle stands one act to a card, newest first, each card leading with its act's disc, then its verb and snippet, its age on the trailing edge
 
-ALWAYS a post or a comment the person signed that is still settling stands on the chronicle as its act's card, in its place by newness among the landed ones, and reads Still settling under its age
+ALWAYS a post or a comment the person signed that is still settling stands on the chronicle as its act's card, at the head of the list above every landed one, and reads Still settling under its age
 
 ALWAYS every other act stands on the chronicle once it has landed, and never while it pends
 
@@ -37,6 +37,8 @@ ALWAYS profile.chronicle.act.aside reads on a deleted account where the target's
 ALWAYS profile.chronicle.act.aside reads a deleted account, with no on, after Mentioned or Vouched for GIVEN the person mentioned or vouched for has an account since deleted
 
 ALWAYS a chronicle card whose post or comment was removed keeps its place, its disc, its verb and its age, profile.chronicle.act.second reading Removed by its author where its words were, in the row's quiet second line, whatever the feed's filter holds
+
+ALWAYS profile.chronicle.act.second reads Removed under the platform's rules wherever a removed post or comment wears Removed by its author, the row otherwise as the removed one stands, GIVEN a passed proposal removed it
 
 WHEN tap the wide anchor -> the pad blooms at the lower centre of the viewport AND nothing is staged
 
@@ -115,3 +117,11 @@ ALWAYS profile.identity.name is shown whole on at most two lines, the named exce
 ALWAYS profile.identity.name takes the largest whole-pixel size, from 22 down in steps of 1, at which it holds two lines, its line-height round(size × 28 / 22) px, and the handle line and the rest of the head keep their sizes GIVEN at 22px it would take more than two lines, several words or one long word alike, with no smallest size: two lines are the hard cap
 
 ALWAYS the name setting's values carry the size the two-line rule gives each sample at the head's 262px: sample and two-lines 22px on 28px, fifty 19px on 24px, one-word 20px on 25px, widest 10px on 13px — two lines are the hard cap, the size has no floor (round 47)
+
+WHEN the chronicle's first page has not arrived 200ms after it was asked for -> profile.chronicle.loading stands in the list's place, reading Loading… AND NEVER Nothing here yet. stands meanwhile AND NEVER a skeleton card or a spinner appears
+
+WHEN the chronicle's first page does not arrive -> profile.chronicle.moreFault stands where the list would stand, reading Can't reach the server — this activity can't load right now., then profile.chronicle.moreFault.retry as an inline action AND NEVER the line takes the error colour AND NEVER a full-tab fault stands
+
+WHEN tap profile.chronicle.moreFault.retry -> the first page is read again AND Loading… stands in the row's place once the read is 200ms late
+
+ALWAYS profile.tabRow.everythingTab reads Everything, whatever its first page shows

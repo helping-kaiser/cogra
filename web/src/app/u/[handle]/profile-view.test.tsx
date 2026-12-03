@@ -2,7 +2,7 @@ import { InMemoryCache } from "@apollo/client";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ import {
 } from "@/lib/profile/profile-change";
 import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 import { ChangeHandleView } from "@/app/(app)/settings/handle/change-handle-view";
-import { ProfileScreen } from "./profile-view";
+import { LOADING_AFTER_MS, ProfileScreen } from "./profile-view";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -1556,9 +1556,18 @@ describe("ProfileScreen", () => {
     await waitFor(() => expect(reads).toEqual(["posts", "comments", "everything"]));
   });
 
-  // THE PAGE THAT DID NOT ARRIVE (Profile.md:35): the quiet line and Retry
-  // where the page would have stood — never the error colour, never Show more.
-  it("says a chronicle page did not arrive, quietly, with Retry", async () => {
+  // ProfileOther.md:123 (Profile.md:115) WHEN the chronicle's first page does
+  // not arrive -> profile.chronicle.moreFault stands where the list would stand,
+  // reading Can't reach the server — this activity can't load right now., then
+  // profile.chronicle.moreFault.retry as an inline action AND NEVER the line
+  // takes the error colour AND NEVER a full-tab fault stands.
+  it("ProfileOther:123 says the chronicle's first page did not arrive, quietly, with an inline Retry", async () => {
+    const law = "Can't reach the server — this activity can't load right now.";
+    for (const board of ["Profile", "ProfileOther"]) {
+      expect(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+      ).toContain(`reading ${law}, then profile.chronicle.moreFault.retry as an inline action`);
+    }
     server.use(
       gqlLink.query("UserProfile", () =>
         HttpResponse.json({ data: { user: profile("u2", "ada") } }),
@@ -1567,13 +1576,60 @@ describe("ProfileScreen", () => {
     );
     renderWithProviders(<ProfileScreen handle="ada" />);
     await openEverything();
-    const line = await screen.findByTestId("profile-rows-failed");
-    expect(line).toHaveTextContent("Couldn't load more");
-    expect(line.className).not.toContain("text-error");
+    const fault = await screen.findByTestId(byNode("profile.chronicle.moreFault"));
+    expect(screen.getByTestId(byNode("profile.chronicle"))).toContainElement(fault);
+    expect(fault).toHaveTextContent(law);
+    expect(fault).not.toHaveTextContent("Couldn't load more");
+    expect(fault.className).not.toContain("text-error");
+    expect(screen.queryByTestId("profile-rows-failed")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("profile-chronicle-empty")).not.toBeInTheDocument();
     expect(screen.queryByTestId("profile-rows-more")).not.toBeInTheDocument();
+    // The profile's head still stands: never a full-tab fault.
+    expect(screen.getByTestId(byNode("profile.identity.name"))).toBeInTheDocument();
     server.use(recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]));
-    fireEvent.click(screen.getByTestId("profile-rows-retry"));
+    fireEvent.click(within(fault).getByTestId(byNode("profile.chronicle.moreFault.retry")));
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
+  });
+
+  // ProfileOther.md:125 (Profile.md:117) WHEN tap profile.chronicle.moreFault.retry
+  // -> the first page is read again AND Loading… stands in the row's place once
+  // the read is 200ms late.
+  it("ProfileOther:125 a chronicle retry waits 200ms before Loading… stands", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    server.use(
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: profile("u2", "ada") } }),
+      ),
+      gqlLink.query("ProfileChronicle", async () => {
+        reads += 1;
+        if (reads === 1) return HttpResponse.error();
+        await gate;
+        return HttpResponse.json(chroniclePage([]));
+      }),
+    );
+    renderWithProviders(<ProfileScreen handle="ada" />);
+    await openEverything();
+    const retry = await screen.findByTestId(byNode("profile.chronicle.moreFault.retry"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(retry);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(LOADING_AFTER_MS - 1)));
+      expect(screen.queryByTestId(byNode("profile.chronicle.loading"))).toBeNull();
+      expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).toBeNull();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+      expect(screen.getByTestId(byNode("profile.chronicle.loading"))).toHaveTextContent("Loading…");
+      release();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+      expect(screen.queryByTestId(byNode("profile.chronicle.loading"))).toBeNull();
+    } finally {
+      await act(async () => void (await vi.runOnlyPendingTimersAsync()));
+      vi.useRealTimers();
+    }
   });
 
   it("offers a retry on the nothing-loaded transport fault", async () => {
@@ -2059,5 +2115,40 @@ describe("the chronicle's still-settling posts and comments", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.act.pending", "3"))).not.toBeInTheDocument();
     await screen.findByTestId(byNode("profile.identity.name"));
     expect(reads).toHaveLength(1);
+  });
+});
+
+// BN-EDIT-SETTLING, Profile.md:103-105: one profile or picture change is in
+// flight at a time — while it signs, Edit profile and the badge never open.
+describe("ProfileScreen — one change in flight (Profile.md:103-105)", () => {
+  it("never opens the profile edit or the picture's flow while a change signs", async () => {
+    server.use(
+      meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
+    const edit = await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
+    // A change signing for the tab's account, its seal closed.
+    let answer!: (outcome: ProfileChangeOutcome) => void;
+    act(() => {
+      void signProfileChange(() => new Promise((resolve) => (answer = resolve)));
+      closeProfileChangeSeal();
+    });
+    const badge = screen.getByTestId(byNode("profile.identity.changeBadge"));
+    const input = screen.getByTestId("profile-change-badge-input") as HTMLInputElement;
+    const opened = vi.spyOn(input, "click");
+
+    // The board draws both unchanged; the tap answers nothing.
+    expect(edit).toHaveAttribute("aria-disabled", "true");
+    expect(fireEvent.click(edit)).toBe(false);
+    fireEvent.click(badge);
+    expect(opened).not.toHaveBeenCalled();
+
+    // The change answered: both open again.
+    await act(async () => answer({ kind: "taken" }));
+    expect(edit).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(badge);
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });

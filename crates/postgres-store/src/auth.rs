@@ -453,9 +453,10 @@ fn refused_unique(
 /// Deletes accounts whole — staged writes, profile versions, credentials,
 /// and the actor row, whose FK cascades take sessions, applications,
 /// backups, and the other user-scoped rows. Staged writes go first: their
-/// actor FK does not cascade. Only ever called for accounts that cannot
-/// have touched L1 — the reaper's never-verified ones (auth.md "Reaper")
-/// and an unfunded applicant deleting itself.
+/// actor FK does not cascade. Only ever called for accounts nothing of
+/// which can reach L1 — the reaper's never-verified ones (auth.md
+/// "Reaper") and an applicant none of whose approvals was sent, deleting
+/// itself ([`delete_applicant_account`]).
 async fn delete_account_rows(conn: &mut PgConnection, ids: &[Uuid]) -> Result<(), sqlx::Error> {
     if ids.is_empty() {
         return Ok(());
@@ -559,6 +560,9 @@ pub async fn current_application_for(
 /// The inviter's approval queue for one link, newest first. A row whose
 /// account landed through another path has left the queue (seam 099
 /// ruling 67): it is filtered here, at the read, and nothing marks it.
+/// So has every unlanded row of an account whose deletion executed — a
+/// deleted account leaves the vouch surfaces; a landed row stays, since a
+/// landed vouch is history.
 pub async fn applications_for_link(
     pool: &PgPool,
     invite_link_id: Uuid,
@@ -576,6 +580,10 @@ pub async fn applications_for_link(
              AND NOT EXISTS (SELECT 1 FROM auth_applications o
                              WHERE o.account_id = ap.account_id
                                AND o.landed_at IS NOT NULL AND o.id <> ap.id)
+             AND (ap.landed_at IS NOT NULL
+                  OR NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                                 WHERE d.user_id = ap.account_id
+                                   AND d.executed_at IS NOT NULL))
            ORDER BY ap.created_at DESC"#,
         invite_link_id,
     )
@@ -591,7 +599,10 @@ pub async fn applications_for_link(
 /// staged through their invite links or taken up from ask links, oldest
 /// first. Waiting only — neither approved nor rejected. A row whose
 /// account landed through another path has left the queue (seam 099
-/// ruling 67): it is filtered here, at the read, and nothing marks it.
+/// ruling 67), and so has one whose account's deletion executed: both
+/// are filtered here, at the read, and nothing marks them. A deletion
+/// confirmed but still in its grace can be cancelled, so its account
+/// stays in the queue until the deletion executes.
 pub async fn approval_queue(
     pool: &PgPool,
     approver: Uuid,
@@ -612,6 +623,9 @@ pub async fn approval_queue(
              AND NOT EXISTS (SELECT 1 FROM auth_applications o
                              WHERE o.account_id = ap.account_id
                                AND o.landed_at IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                             WHERE d.user_id = ap.account_id
+                               AND d.executed_at IS NOT NULL)
            ORDER BY ap.created_at ASC, ap.id ASC"#,
         approver,
     )
@@ -648,7 +662,9 @@ pub struct AskLinkState {
 }
 
 /// Reads an ask link for `viewer` (or anonymously); None when the id
-/// names no link. The two flags are exactly [`stage_application`]'s
+/// names no link, or its account's deletion executed — a deleted account
+/// leaves the vouch surfaces, and [`stage_application`] reads it as
+/// unknown too. The two flags are exactly [`stage_application`]'s other
 /// refusals, so the check gates the staging call it precedes.
 pub async fn ask_link_state(
     pool: &PgPool,
@@ -666,7 +682,10 @@ pub async fn ask_link_state(
            FROM auth_ask_links k
            JOIN actors a ON a.id = k.account_id
            JOIN user_credentials c ON c.actor_id = k.account_id
-           WHERE k.id = $1"#,
+           WHERE k.id = $1
+             AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                             WHERE d.user_id = k.account_id
+                               AND d.executed_at IS NOT NULL)"#,
         id,
         viewer,
     )
@@ -684,7 +703,8 @@ pub async fn ask_link_state(
 pub enum StageOutcome {
     /// The account now waits in the approver's queue on this row.
     Staged(Application),
-    /// The id names no ask link (or its account is gone).
+    /// The id names no ask link, or its account is gone or its deletion
+    /// executed.
     Unknown,
     /// The account is a member: landing retired the link.
     Landed,
@@ -723,14 +743,20 @@ pub async fn stage_application(
     if !lock_account(&mut tx, account_id).await? {
         return Ok(StageOutcome::Unknown);
     }
-    let member = sqlx::query_scalar!(
-        r#"SELECT account_state = 'member' AS "member!"
-           FROM user_credentials WHERE actor_id = $1"#,
+    let account = sqlx::query!(
+        r#"SELECT c.account_state = 'member' AS "member!",
+                  EXISTS(SELECT 1 FROM auth_account_deletions d
+                         WHERE d.user_id = c.actor_id AND d.executed_at IS NOT NULL)
+                      AS "deleted!"
+           FROM user_credentials c WHERE c.actor_id = $1"#,
         account_id,
     )
     .fetch_one(&mut *tx)
     .await?;
-    if member {
+    if account.deleted {
+        return Ok(StageOutcome::Unknown);
+    }
+    if account.member {
         return Ok(StageOutcome::Landed);
     }
     let inserted = sqlx::query!(
@@ -929,7 +955,11 @@ pub async fn attach_actor_key(
 /// here as well as validated by the caller (auth.md §Application). No
 /// clock gates it — an application waits on a vouch with no timer
 /// (auth.md "Expiry"). A path whose account already landed — through any
-/// path — is past every decision: it left its queue at the landing.
+/// path — is past every decision: it left its queue at the landing. So is
+/// a path whose account's deletion executed: the caller holds the account
+/// lock the executor's claim takes, so a claim and this mark serialize —
+/// the account is either deleted and refused here, or approved first and
+/// then deleted, when its landing answers [`Landing::Deleted`].
 ///
 /// `approved_at` means "this path has a live vouch since": the caller
 /// records the vouch ([`record_vouch`]) under the account lock before
@@ -949,6 +979,8 @@ pub async fn approve_application(pool: &PgPool, id: Uuid) -> Result<Option<Uuid>
            AND a.actor_pubkey IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM auth_applications o
                            WHERE o.account_id = ap.account_id AND o.landed_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = ap.account_id AND d.executed_at IS NOT NULL)
          RETURNING ap.account_id",
         id,
     )
@@ -1792,6 +1824,23 @@ pub async fn live_vouch(
     .fetch_optional(pool)
     .await?
     .map(|r| (r.voucher_id, r.act_id)))
+}
+
+/// Whether the account's deletion executed (erasure.md §6) — a deletion
+/// still in its grace can be cancelled and does not count.
+pub async fn account_deletion_executed(
+    pool: &PgPool,
+    account_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+               SELECT 1 FROM auth_account_deletions
+               WHERE user_id = $1 AND executed_at IS NOT NULL
+           ) AS "exists!""#,
+        account_id,
+    )
+    .fetch_one(pool)
+    .await
 }
 
 /// Whether the account landed — through any path.
@@ -3101,39 +3150,45 @@ pub async fn confirmed_account_deletion(
 /// disagree with the read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletionPath {
-    /// `deleteApplicantAccount` answers: an applicant whose address was
-    /// never funded; nothing of it reached L1.
+    /// `deleteApplicantAccount` answers: an applicant none of whose
+    /// signed approvals was sent to Layer 1 — funded or not, nothing of it
+    /// can be ordered.
     Immediate,
     /// `requestAccountDeletion` answers: a member, or an applicant whose
     /// Registration is in the mirror — it has a node, so only the husk
     /// path may remove it (design item 69).
     ByLink,
-    /// Neither verb answers: funded, Registration not yet in the mirror,
-    /// not a member.
+    /// Neither verb answers: an applicant whose Registration was sent and
+    /// has not landed — a Layer-1 fact on its way.
     Locked,
 }
 
 /// Derives the account's [`DeletionPath`], top-down; None when the
-/// account is gone. A verb runs it inside its own transaction under
-/// [`lock_account`], so an approval that funds the address cannot slip in
-/// between the read and the write.
+/// account is gone.
 ///
 /// 1. A member is `ByLink`.
 /// 2. An applicant whose Registration is registered is `ByLink`: a
 ///    `registration` record by its address is in `mirror_records`, the
 ///    landing predicate's own first fact ([`evaluate_landing`]).
-/// 3. An applicant whose address is funded is `Locked`.
-/// 4. Any other applicant is `Immediate`.
+/// 3. An applicant one of whose staged writes may have reached the host
+///    is `Locked`: a send of its approval is open
+///    (`approval_sends_open > 0`), the host's acceptance is recorded
+///    (`approved_at`), or it landed. The relay marks a send in a committed
+///    write before every call to the host and refuses to mark a row that
+///    is gone (`staged::mark_approval_sent`), and the GC keeps every row
+///    either column names (`staged::reap_expired`), so this is true from
+///    the first moment the approval may be out. A held approval — the
+///    admission Registration's, waiting for its funding to settle — has
+///    sent nothing and does not count.
+/// 4. Any other applicant is `Immediate`, funded or not: the funding row
+///    and the burn beneath L1 stay with the address, and nothing of the
+///    account can be ordered.
 ///
-/// `approvedAt` is never an input: a lapsed vouch clears it, but the
-/// funding row stays, so a lapsed, funded applicant never reads
-/// `Immediate`.
-///
-/// "Funded" is a funding row in ANY state — requested, settled or failed
-/// (ER-G17 option (a), ruled with OS-15): an account whose burn may still
-/// settle onto its address is never hard-deleted. This supersedes the
-/// earlier `failed_at IS NULL` reading; the two differ only for a failed
-/// row, which nothing writes today, since the stand-in settles at once.
+/// A verb runs this inside its own transaction under [`lock_account`],
+/// holding the account's staged rows `FOR UPDATE`
+/// ([`delete_applicant_account`]), so a send cannot be marked between the
+/// read and the write: one marked first reads `Locked`, one marked after
+/// finds the row gone and sends nothing.
 ///
 /// The reserved Guest state has neither verb, so it reads `Locked`.
 pub async fn deletion_path(
@@ -3168,17 +3223,19 @@ pub async fn deletion_path(
     if registered {
         return Ok(Some(DeletionPath::ByLink));
     }
-    let funded = sqlx::query_scalar!(
+    let sent = sqlx::query_scalar!(
         r#"SELECT EXISTS(
-               SELECT 1 FROM auth_admission_fundings
-               WHERE account_id = $1 OR address = $2
+               SELECT 1 FROM staged_writes
+               WHERE actor_id = $1
+                 AND (approval_sends_open > 0
+                      OR approved_at IS NOT NULL
+                      OR state = 'landed')
            ) AS "exists!""#,
         account_id,
-        account.realization_address,
     )
     .fetch_one(&mut *conn)
     .await?;
-    Ok(Some(if funded {
+    Ok(Some(if sent {
         DeletionPath::Locked
     } else {
         DeletionPath::Immediate
@@ -3194,25 +3251,41 @@ pub enum ApplicantDeletion {
     Gone,
     /// The account's path is not [`DeletionPath::Immediate`]: a member, or
     /// an applicant whose Registration landed, takes the mailed path
-    /// ([`DeletionPath::ByLink`]); a funded one waits for its Registration
-    /// ([`DeletionPath::Locked`], design item 69).
+    /// ([`DeletionPath::ByLink`]); one whose Registration was sent waits
+    /// for it to land ([`DeletionPath::Locked`]).
     WrongPath(DeletionPath),
 }
 
 /// Deletes an applicant account at once and whole (auth.md
-/// "Self-service deletion"): its staged writes — the acts carried with the
-/// application among them — then profile versions, credentials and the
-/// actor row, whose cascades take sessions, applications, the ask link,
-/// key backups and challenges, device locks and every other user-scoped
-/// row. Nothing of it reached L1: an unfunded applicant has signed nothing
-/// that was relayed.
+/// "Self-service deletion"): its staged writes — the admission
+/// Registration if an approval staged one, and the acts carried with the
+/// application — then profile versions, credentials and the actor row,
+/// whose cascades take sessions, applications with their vouch rows, the
+/// ask link, key backups and challenges, device locks and every other
+/// user-scoped row. Nothing of it reached L1: none of its signed
+/// approvals was sent, so nothing of it can be ordered.
+///
+/// A vouch made for the account leaves with it. The voucher's Opinion
+/// depends on the account's Registration, which can now never be
+/// ordered, so the Opinion is expired here, in the same transaction — the
+/// GC's own dependency rule (`staged::expire_due`), which would not fire
+/// for a dependency that is deleted rather than expired. What stays is
+/// what the account cannot take back: the address's funding row, its
+/// `account_id` cleared by the foreign key, so the address is never
+/// funded again; the burn beneath L1; the voucher's spent budgets.
 ///
 /// It answers only on [`DeletionPath::Immediate`], read by
-/// [`deletion_path`] under the account lock approval takes
-/// ([`lock_account`]), then the actor row's, which every staged write's
-/// actor FK contends for — in that order, approval's own, so the two
-/// never deadlock. An approval that funds the account either commits
-/// first and is refused here, or waits and finds the account gone.
+/// [`deletion_path`] under, in this order: the account lock every
+/// approval takes ([`lock_account`]); the account's staged rows, which
+/// the relay's send mark (`staged::mark_approval_sent`) contends for, so
+/// a send marked first reads `Locked` and one marked after finds the row
+/// gone and sends nothing; the voucher Opinions depending on them; and
+/// the actor row, which every staged write's actor FK contends for. The
+/// staged rows come before the actor row because recording a vouch
+/// Opinion's acceptance holds that row while it writes a notification
+/// keyed to this actor (`staged::record_relaying`). An approval either
+/// commits first, and its unsent Registration is deleted here, or waits
+/// on the account lock and finds the account gone.
 ///
 /// Email and handle are freed with the account; its single-use invite
 /// slot is not: a single-use invite is consumed for good at account
@@ -3226,6 +3299,21 @@ pub async fn delete_applicant_account(
     if !lock_account(&mut tx, account_id).await? {
         return Ok(ApplicantDeletion::Gone);
     }
+    let acts = sqlx::query_scalar!(
+        "SELECT act_id FROM staged_writes WHERE actor_id = $1 FOR UPDATE",
+        account_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "SELECT id FROM staged_writes
+         WHERE deps && $1::text[] AND actor_id <> $2
+         FOR UPDATE",
+        &acts,
+        account_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     sqlx::query!("SELECT id FROM actors WHERE id = $1 FOR UPDATE", account_id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -3234,9 +3322,46 @@ pub async fn delete_applicant_account(
         Some(DeletionPath::Immediate) => {}
         Some(path) => return Ok(ApplicantDeletion::WrongPath(path)),
     }
+    expire_dependents(&mut tx, &acts, account_id).await?;
     delete_account_rows(&mut tx, &[account_id]).await?;
     tx.commit().await?;
     Ok(ApplicantDeletion::Deleted)
+}
+
+/// Expires every other actor's write that depends on one of `acts` — the
+/// deleted account's — and is still live, taking whatever it had on
+/// screen while pending with it, as the GC's expiry does. Run where the
+/// account's writes are deleted: those can never be ordered, and the host
+/// orders no act ahead of its dependencies. A write that depends on one
+/// expired here is expired by the next GC pass, by the GC's own rule.
+async fn expire_dependents(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    acts: &[String],
+    account_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    if acts.is_empty() {
+        return Ok(());
+    }
+    let expired = sqlx::query!(
+        "UPDATE staged_writes
+         SET state = 'expired',
+             expired_epoch = (SELECT last_epoch FROM mirror_epoch_cursor),
+             updated_at = NOW()
+         WHERE deps && $1::text[] AND actor_id <> $2
+           AND state NOT IN ('landed', 'expired', 'carried')
+         RETURNING node_id, pre_signed_at",
+        acts,
+        account_id,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let (nodes, instants): (Vec<Uuid>, Vec<_>) = expired
+        .into_iter()
+        .filter_map(|w| w.node_id.zip(w.pre_signed_at))
+        .unzip();
+    crate::content::discard_pending_many(tx, &nodes, &instants)
+        .await
+        .map_err(|crate::content::ContentError::Storage(e)| e)
 }
 
 /// Renames the account in the one actor namespace. False on a uniqueness

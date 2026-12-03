@@ -26,7 +26,12 @@ import { parseAspectRatio } from "@/lib/ui2/media/aspect";
 import { CENTERED } from "@/lib/ui2/media/crop";
 import { COMMENT_ATTACHMENT_CAP } from "./comment-media";
 import { commentBodyProblem } from "./reply-wizard";
-import { effectiveCover, type CoverAsset, type PickedAsset } from "./wizard";
+import {
+  effectiveCover,
+  serverRefusedClip,
+  type CoverAsset,
+  type PickedAsset,
+} from "./wizard";
 
 /** A placement the edit opened with. */
 export type KeptPicture = {
@@ -301,22 +306,55 @@ export function editBlocked(gallery: EditGallery, words: string): string | null 
   return uploadsFailed(gallery) > 0 ? failedLineOf(gallery) : null;
 }
 
-/** The clip's own words when its upload failed: the family's clip line, or what refused it. */
+/** The gate's words for a clip that did not upload (CommentEditVideo.md:19, :101). */
 export const VIDEO_UPLOAD_FAILED = "The video didn't upload.";
 
+/** The row's words for a clip whose upload failed and may be retried (CommentEditVideo.md:19). */
+export const VIDEO_ROW_FAILED = "That video didn't upload.";
+
+/** The clip the edit picked, while its upload stands failed. */
+function failedClipOf(gallery: EditGallery): PickedAsset | undefined {
+  const clip = gallery[0]?.kind === "addedClip" ? gallery[0] : undefined;
+  return clip !== undefined && clip.asset.upload.kind === "failed" ? clip.asset : undefined;
+}
+
 /**
- * The fault reading for whatever the edit took that failed. A failed clip
- * reads the family's clip line (`comment-media.ts`, the reply's seal) — or,
- * where a retry cannot help (the clip came out over its cap), the refusal's
- * own words; pictures and a cover read the picture line, the cover being one
- * picture (CommentEditVideo.md).
+ * The gate's fault reading for whatever the edit took that failed. A failed
+ * clip reads the family's clip line (`comment-media.ts`, the reply's seal) —
+ * a clip whose re-encode failed among them (CommentEditVideo.md:71) — or,
+ * where the device refused the bytes (the clip came out over its cap), that
+ * refusal's own words; pictures and a cover read the picture line, the cover
+ * being one picture (CommentEditVideo.md).
  */
 export function failedLineOf(gallery: EditGallery): string {
-  const clip = gallery[0]?.kind === "addedClip" ? gallery[0] : undefined;
-  if (clip !== undefined && clip.asset.upload.kind === "failed") {
-    return clip.asset.upload.retryable ? VIDEO_UPLOAD_FAILED : clip.asset.upload.message;
+  const clip = failedClipOf(gallery);
+  if (clip !== undefined && clip.upload.kind === "failed") {
+    return clip.upload.retryable || serverRefusedClip(clip.upload)
+      ? VIDEO_UPLOAD_FAILED
+      : clip.upload.message;
   }
   return failedUploadLine(uploadsFailed(gallery));
+}
+
+/**
+ * The line under the clip when its upload failed: `That video didn't
+ * upload.` (CommentEditVideo.md:19, :103 and :71 for a failed re-encode), or
+ * the device's refusal in its own words.
+ */
+export function failedClipRowLineOf(gallery: EditGallery): string | null {
+  const clip = failedClipOf(gallery);
+  if (clip === undefined || clip.upload.kind !== "failed") return null;
+  return clip.upload.retryable ? VIDEO_ROW_FAILED : clip.upload.message;
+}
+
+/**
+ * Whether nothing that failed can be retried — a refusal, or a clip whose
+ * re-encode failed — so the gate keeps the fact alone, no wait and no Retry
+ * (CommentEditVideo.md:101, :71; CommentEdit.md:103).
+ */
+export function failureRefused(gallery: EditGallery): boolean {
+  const failed = editUploads(gallery).filter((asset) => asset.upload.kind === "failed");
+  return failed.length > 0 && failed.every((asset) => asset.upload.kind === "failed" && !asset.upload.retryable);
 }
 
 /** Whether a retry could help what failed — a refusal of the bytes offers Remove it alone. */

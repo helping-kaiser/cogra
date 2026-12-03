@@ -26,6 +26,15 @@
    invite an arithmetic that does not hold. Each step states what carries it and
    when; the path states what it adds.
 
+   A STEP ANOTHER GAVE NAMES NO GIVER (jakob 2026-11-30, question 12: "i
+   dont want wrapping cards there", "always cut off with '...'"). The faces
+   above the steps already say who gave each one, so the row gives its one
+   line to the thing: `Published it`, `Opinion of @tobias`, `Tagged it
+   #saltmaps`. The reader's own steps keep `Your` and `you`; under a
+   borrowed view every step takes the giver-less form. The row never wraps
+   and is cut at its end with "…" (`ContentRow`'s title, the long-names
+   law's case 2).
+
    REGISTERED under the `feedEntry` prefix (round 7): the held thing `origin`,
    the path's `trace`, its two facts `adds` and `newest`, `The steps`
    `stepsLabel`, and each step a `step` keyed by its place along the path. */
@@ -58,7 +67,7 @@ export function Screen() {
           <ContentRow
             variant="chronicle"
             face={{ pDirected: 0.1, pInterest: 0.1 }}
-            title="@ada published it"
+            title="Published it"
             second="@ada's own opinion rides the post"
             trailing="2h"
             onOpen={() => {}}

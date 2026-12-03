@@ -169,6 +169,43 @@ describe("targetView", () => {
   });
 });
 
+// RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:21: a cited post or
+// comment since removed is read by its removal mark, never by its name, and
+// opens nothing; AUTHOR and ACCOUNT read alike.
+describe("targetView — a removed target", () => {
+  it.each([
+    ["Post", "AUTHOR"],
+    ["Post", "ACCOUNT"],
+    ["Comment", "AUTHOR"],
+    ["Post", "MODERATION"],
+    ["Comment", "MODERATION"],
+  ])("reads a removed %s (%s) by the mark, with no destination, keeping the agent", (typename, by) => {
+    const view = targetView(
+      {
+        __typename: typename,
+        id: "n1",
+        title: { value: "Sunday at the tide market" },
+        content: { value: "What the tide left" },
+        author: { handle: "mira" },
+        target: { __typename: "Post", id: "p1" },
+        removal: { by },
+      },
+      "l1-n1",
+    );
+    // `label` is the staged row's line for every agent (seam 546: that row
+    // waits for jakob); the reference row reads `removedBy`.
+    expect(view).toEqual({ kind: typename, label: "Removed by its author", href: null, removed: true, removedBy: by });
+  });
+
+  it("reads a target with no removal as it always has", () => {
+    const view = targetView(
+      { __typename: "Post", id: "p1", title: { value: "Salt maps" }, author: { handle: "sol" }, removal: null },
+      "l1-p1",
+    );
+    expect(view).toEqual({ kind: "Post", label: "@sol: Salt maps", href: "/posts/p1" });
+  });
+});
+
 describe("untypedTargetView", () => {
   it("renders a claim with no display row off its raw identifier, navigating nowhere", () => {
     expect(untypedTargetView("l1-record-7")).toEqual({

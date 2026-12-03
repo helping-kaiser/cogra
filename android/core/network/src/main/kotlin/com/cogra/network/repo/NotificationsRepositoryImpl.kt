@@ -7,6 +7,7 @@ package com.cogra.network.repo
 
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
+import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.map
@@ -118,6 +119,7 @@ private fun NotificationsQuery.Subject.toDomain(): NotificationSubject? {
                 moderation = post.moderationStatus.toDomain(),
                 sensitiveReason = post.sensitiveReason,
                 authorHandle = post.author?.handle,
+                authorDeleted = post.author?.displayName?.status?.toDomain() == FieldStatus.REDACTED,
             ),
         )
     }

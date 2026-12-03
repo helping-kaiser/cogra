@@ -17,7 +17,19 @@
 
    NO REMOVAL ANYWHERE ON IT. The graph never deletes (`layers.md` §5), so a
    drawing that showed a picture leaving would teach the one thing this card
-   exists to deny. */
+   exists to deny.
+
+   THE POST IS `@cogra_dev`'s, `From the workbench` (jakob 2026-11-30,
+   question 27; the intro block's note in `_shared.jsx`). The workbench is
+   the post's first picture, the one its title names, so it stands first
+   and is the layer the post began as; the earrings made on it join next
+   and the coffee cup last — the work, then what it made, then the break
+   after it, so the two plates above read as later arrivals and the card
+   below holds all three in the order they came.
+
+   REGISTERED under the `onboarding` prefix (round 7), the frame's own names
+   (`IntroFrame`), as `OnboardingVouch` is. */
+export const NODE = "onboarding";
 
 const STAGE = { width: 342, height: 306 };
 
@@ -37,12 +49,12 @@ export function Screen() {
     >
       <IntroStage {...STAGE}>
         <img
-          src="gallery-honey.jpg"
+          src="intro-earrings.jpg"
           alt=""
           style={{ position: "absolute", left: 44, top: 0, width: 100, height: 76, objectFit: "cover", borderRadius: "var(--radius-small)", display: "block" }}
         />
         <img
-          src="gallery-grapes.jpg"
+          src="intro-cup.jpg"
           alt=""
           style={{ position: "absolute", left: 198, top: 0, width: 100, height: 76, objectFit: "cover", borderRadius: "var(--radius-small)", display: "block" }}
         />
@@ -69,19 +81,19 @@ export function Screen() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "10px var(--space-3)" }}>
-            <MonogramAvatar name="Mira Voss" src="inviter.jpg" />
+            <MonogramAvatar name={COGRA_DEV.displayName} src={COGRA_DEV.src} />
             <span style={{ flex: 1, fontSize: "var(--text-label-large)", letterSpacing: "var(--text-label-large--letter-spacing)", lineHeight: "var(--text-label-large--line-height)", fontWeight: "var(--text-label-large--font-weight)" }}>
-              @mira
+              @cogra_dev
             </span>
             <span style={{ fontSize: "var(--text-body-small)", letterSpacing: "var(--text-body-small--letter-spacing)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", color: "var(--text-secondary)" }}>4h</span>
           </div>
           <div style={{ padding: "0 var(--space-3) 10px", fontSize: "var(--text-body-medium)", letterSpacing: "var(--text-body-medium--letter-spacing)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)" }}>
-            Sunday at the tide market
+            From the workbench
           </div>
           <div style={{ display: "flex", gap: 2 }}>
-            <img src="gallery-market.jpg" alt="" style={{ width: "33.34%", height: 88, objectFit: "cover", display: "block" }} />
-            <img src="gallery-honey.jpg" alt="" style={{ width: "33.33%", height: 88, objectFit: "cover", display: "block" }} />
-            <img src="gallery-grapes.jpg" alt="" style={{ width: "33.33%", height: 88, objectFit: "cover", display: "block" }} />
+            <img src="intro-workbench.jpg" alt="" style={{ width: "33.34%", height: 88, objectFit: "cover", display: "block" }} />
+            <img src="intro-earrings.jpg" alt="" style={{ width: "33.33%", height: 88, objectFit: "cover", display: "block" }} />
+            <img src="intro-cup.jpg" alt="" style={{ width: "33.33%", height: 88, objectFit: "cover", display: "block" }} />
           </div>
         </div>
       </IntroStage>

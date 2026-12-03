@@ -226,9 +226,9 @@ describe.each(modes)("two tabs, %s", (_name, webLocks) => {
     const commit = gate();
     const tabA = w.tab((s) => ({
       ...s,
-      commitLock: async (account, locked) => {
+      commitLock: async (account, locked, purgeUnsealedKey) => {
         await commit.arrive();
-        return s.commitLock(account, locked);
+        return s.commitLock(account, locked, purgeUnsealedKey);
       },
     }));
     const tabB = w.tab();

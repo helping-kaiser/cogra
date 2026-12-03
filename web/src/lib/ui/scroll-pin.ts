@@ -25,7 +25,7 @@
 // Items name themselves with `data-scroll-anchor`, so this knows nothing about
 // posts and a second surface can be pinned the same way.
 
-import { useCallback, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 
 import { useMeasureEffect } from "./measure-effect";
 import { scrollElementOf, scrollHostBy, scrollHostTo, scrollOffsetOf } from "./scroll-host";
@@ -181,8 +181,26 @@ export function usePinnedPlace({
   // surface's layout effects run, so no scroll after the swap can reach it. A
   // measurement still waiting on its frame is dropped with it, for the same
   // reason — it would measure a page this surface is no longer on.
-  useMeasureEffect(() => {
+  //
+  // ON A COLD LOAD THE SCROLLER IS NOT THERE YET. A typed address or a reload
+  // mounts the shell and this surface in one commit, and React attaches refs
+  // fiber by fiber with children first — the shell's scroller ref, on an
+  // element ABOVE this surface, is set only after this surface's layout effects
+  // have run. So the layout effect may find no scroller and fall back to the
+  // window, which never scrolls under the shell. A passive effect runs only
+  // once the whole commit is in place, every ref included (react.dev: the
+  // layout effect fires before the browser repaints, the effect after the
+  // component is added to the DOM), so the passive pass below moves the
+  // subscription onto the scroller once it is there — and is a no-op after a
+  // client-side navigation, where the shell already stood. The teardown stays
+  // in the layout cleanup either way.
+  const subscription = useRef<{ target: HTMLElement | null; detach: () => void } | null>(null);
+  const subscribe = useCallback(() => {
     const scroller = scrollElementOf(host);
+    if (subscription.current !== null) {
+      if (subscription.current.target === scroller) return;
+      subscription.current.detach();
+    }
     let pending: number | null = null;
     const onScroll = () => {
       if (pinned.current) {
@@ -209,12 +227,27 @@ export function usePinnedPlace({
     if (scroller !== null) {
       for (const child of scroller.children) observer.observe(child);
     }
-    return () => {
-      target.removeEventListener("scroll", onScroll);
-      if (pending !== null) cancelAnimationFrame(pending);
-      observer.disconnect();
+    subscription.current = {
+      target: scroller,
+      detach: () => {
+        target.removeEventListener("scroll", onScroll);
+        if (pending !== null) cancelAnimationFrame(pending);
+        observer.disconnect();
+      },
     };
   }, [host, record, correct]);
+
+  useMeasureEffect(() => {
+    subscribe();
+    return () => {
+      subscription.current?.detach();
+      subscription.current = null;
+    };
+  }, [subscribe]);
+
+  useEffect(() => {
+    subscribe();
+  }, [subscribe]);
 
   return { release };
 }

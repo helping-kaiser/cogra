@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -32,40 +34,43 @@ class CollapsingTopTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @OptIn(ExperimentalMaterial3Api::class)
     private fun renderTop() {
-        compose.setContent {
-            val top = rememberCollapsingTop()
-            Column(
+        compose.setContent { TopUnderTest() }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun TopUnderTest() {
+        val top = rememberCollapsingTop()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .collapsingTop(top),
+        ) {
+            // A real bar, as on every screen: it sets the finite
+            // height-offset limit the enterAlways state consumes
+            // against — without it the bar state would swallow all
+            // downward scroll and the list would never move.
+            TopAppBar(title = {}, scrollBehavior = top.scrollBehavior)
+            AnimatedVisibility(visible = top.showTop) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("top_region"),
+                )
+            }
+            LazyColumn(
                 Modifier
                     .fillMaxSize()
-                    .collapsingTop(top),
+                    .testTag("list"),
             ) {
-                // A real bar, as on every screen: it sets the finite
-                // height-offset limit the enterAlways state consumes
-                // against — without it the bar state would swallow all
-                // downward scroll and the list would never move.
-                TopAppBar(title = {}, scrollBehavior = top.scrollBehavior)
-                AnimatedVisibility(visible = top.showTop) {
+                items(50) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("top_region"),
+                            .height(80.dp),
                     )
-                }
-                LazyColumn(
-                    Modifier
-                        .fillMaxSize()
-                        .testTag("list"),
-                ) {
-                    items(50) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(80.dp),
-                        )
-                    }
                 }
             }
         }
@@ -97,6 +102,33 @@ class CollapsingTopTest {
         dragUpBy(80f)
         dragUpBy(80f)
         dragUpBy(80f)
+        compose.onNodeWithTag("top_region").assertExists()
+    }
+
+    /**
+     * Reel.md:109 — a surface brought back off the back stack stands as the
+     * reader left it: a collapsed top stays collapsed, the banner with the bar.
+     */
+    @Test
+    fun aCollapsedTopComesBackCollapsed() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { TopUnderTest() }
+        compose.onNodeWithTag("list").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("top_region").assertDoesNotExist()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithTag("top_region").assertDoesNotExist()
+        // The gate came back with it: a short correction still summons nothing.
+        dragUpBy(30f)
+        compose.onNodeWithTag("top_region").assertDoesNotExist()
+    }
+
+    @Test
+    fun aShownTopComesBackShown() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { TopUnderTest() }
+        restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("top_region").assertExists()
     }
 

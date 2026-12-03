@@ -27,6 +27,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { QuietNote } from "@/lib/ui2/quiet-note";
@@ -108,12 +109,18 @@ export function ChangeHandleView() {
       setError({ kind: "taken", line: TAKEN_LINE });
       return;
     }
-    if (hasCode(outcome, "BAD_INPUT")) {
+    // A BAD_INPUT naming no field has no field to say it on: it is the
+    // not-through line in the dialog (ChangeHandleConfirm.md:41).
+    if (
+      outcome.kind === "refused" &&
+      outcome.errors.some((error) => error.code === "BAD_INPUT" && error.field !== null && error.field.length > 0)
+    ) {
       setAsking(null);
       setError({ kind: "format", line: FORMAT_LINE });
       return;
     }
-    setDialogLine(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    // ChangeHandleConfirm.md:39 / :41 — an INTERNAL on the errors array was answered.
+    setDialogLine(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
   };
 
   const old = current === null ? "" : `@${current}`;
@@ -175,7 +182,7 @@ export function ChangeHandleView() {
                 className={buttonClassName({ variant: "text" })}
                 {...testAttributes(part(NODE, "dialog.change"))}
               >
-                {slow ? "Changing handle…" : dialogLine === NO_ANSWER ? "Retry" : "Change it"}
+                {slow ? "Changing handle…" : dialogLine !== null ? "Retry" : "Change it"}
               </button>
               <button
                 type="button"

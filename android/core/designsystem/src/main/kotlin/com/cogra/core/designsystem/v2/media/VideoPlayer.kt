@@ -251,6 +251,14 @@ fun VideoPlayer(
             // (developer.android.com/media/media3/exoplayer/listening-to-player-events).
             override fun onPlaybackStateChanged(playbackState: Int) {
                 ended = playbackState == Player.STATE_ENDED
+                player?.let { VideoStage.buffering(url, it.waitsForData()) }
+            }
+
+            // A STALL IS A WAIT THE READER ASKED NOT TO HAVE: buffering while
+            // the clip is meant to play, so a pause that lands mid-buffer
+            // ends it (developer.android.com/media/media3/exoplayer/listening-to-player-events).
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                player?.let { VideoStage.buffering(url, it.waitsForData()) }
             }
 
             override fun onRenderedFirstFrame() {
@@ -761,6 +769,17 @@ private fun MuteButton(muted: Boolean) {
  */
 @OptIn(UnstableApi::class)
 fun clipHasFrame(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.hasRendered
+
+/**
+ * Whether [url]'s clip, having drawn a frame, has stopped for want of data
+ * while it is meant to play ([VideoStage.stalled]) — read as Compose state, so
+ * a caller recomposes when the stall begins and ends.
+ */
+@OptIn(UnstableApi::class)
+fun clipIsStalled(url: String): Boolean = VideoStage.holding?.url == url && VideoStage.stalled
+
+/** Media3's buffering while the clip is meant to play: the web's `waiting`. */
+private fun Player.waitsForData(): Boolean = playbackState == Player.STATE_BUFFERING && playWhenReady
 
 /** Minutes and seconds, growing an hours field past the hour. */
 fun formatRunningTime(ms: Int): String {

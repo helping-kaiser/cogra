@@ -13,6 +13,7 @@ import { SessionProvider } from "@/lib/session/provider";
 import { AuthRuntimeProvider } from "@/lib/session/runtime";
 import { RegistrationProvider } from "@/lib/signing/provider";
 import { HiddenProvider } from "@/lib/hidden/provider";
+import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
 import { StanceDataProvider } from "@/lib/stance/provider";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
@@ -77,7 +78,10 @@ export default function RootLayout({
                   <StanceDataProvider>
                     <SavedProvider>
                       <HiddenProvider>
-                        <AppShell>{children}</AppShell>
+                        {/* An author's removal outlives its dialog (FeedRemoveConfirm.md:23). */}
+                        <RemovalProvider>
+                          <AppShell>{children}</AppShell>
+                        </RemovalProvider>
                       </HiddenProvider>
                     </SavedProvider>
                   </StanceDataProvider>

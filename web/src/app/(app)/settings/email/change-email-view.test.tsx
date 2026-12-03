@@ -50,10 +50,13 @@ const OPENED = {
   userErrors: [],
 };
 
-function answer(body: Record<string, unknown> | "offline" | "rateLimited", wait = 0) {
+function answer(body: Record<string, unknown> | "offline" | "rateLimited" | "internal", wait = 0) {
   return gqlLink.mutation("RequestEmailChange", async () => {
     if (wait > 0) await delay(wait);
     if (body === "offline") return HttpResponse.error();
+    if (body === "internal") {
+      return HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] });
+    }
     if (body === "rateLimited") {
       return HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] });
     }
@@ -168,6 +171,18 @@ describe("ChangeEmail", () => {
     expect(emailInput()).toHaveValue("sol@ferreira.studio");
   });
 
+  // ChangeEmail.md:25 — the server answers INTERNAL (it rides the errors array).
+  it("an_answered_internal_says_the_not_through_line_and_keeps_the_fields", async () => {
+    server.use(answer("internal"));
+    renderWithProviders(<ChangeEmailView />, { store: signedIn() });
+    fill("sol@ferreira.studio", "pw");
+    press();
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(emailInput()).toHaveValue("sol@ferreira.studio");
+    expect(passwordInput()).toHaveValue("pw");
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("changing_email_label_after_200ms", async () => {
     server.use(answer(OPENED, 400));
     renderWithProviders(<ChangeEmailView />, { store: signedIn() });
@@ -237,6 +252,17 @@ describe("ApplicantEmail", () => {
     fill("noor@fieldnotes.org", "pw");
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // ApplicantEmail.md:19 — the server answers INTERNAL.
+  it("an_answered_internal_says_the_not_through_line", async () => {
+    server.use(answer("internal"));
+    renderWithProviders(<ApplicantEmailView />, { store: signedIn() });
+    fill("noor@fieldnotes.org", "pw");
+    press();
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(emailInput()).toHaveValue("noor@fieldnotes.org");
     expect(push).not.toHaveBeenCalled();
   });
 });
