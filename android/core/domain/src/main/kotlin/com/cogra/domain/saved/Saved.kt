@@ -116,6 +116,8 @@ sealed interface SavedNode {
         val moderation: ModerationState,
         val sensitiveReason: String?,
         val authorHandle: String?,
+        /** The author's account was deleted: a pointer names `a deleted account`, never the handle. */
+        val authorDeleted: Boolean = false,
     ) : SavedNode
 
     data class Comment(
