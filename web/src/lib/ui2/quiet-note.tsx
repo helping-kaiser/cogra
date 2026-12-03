@@ -13,15 +13,21 @@ export function QuietNote({
   children,
   node,
   testId,
+  lines,
 }: {
   children: ReactNode;
   node?: DataNode;
   testId?: string;
+  /** Two lines at most, cut at the end with … (RankHop.md:9, RankRecords.md:5). */
+  lines?: 2;
 }) {
   return (
     // TEXT THAT WRAPS (NamesLong.md:11): `… an opinion @… gave.` wraps at its
     // spaces and the handle is one unit (`nameInText`).
-    <p className="m-0 text-label-small text-on-surface-variant [overflow-wrap:anywhere]" {...testAttributes(node, testId)}>
+    <p
+      className={`m-0 text-label-small text-on-surface-variant [overflow-wrap:anywhere]${lines === 2 ? " line-clamp-2" : ""}`}
+      {...testAttributes(node, testId)}
+    >
       {nameInText(children)}
     </p>
   );

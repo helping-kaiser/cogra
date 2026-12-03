@@ -56,6 +56,9 @@ import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
 
+/** The post's first read that reached no server (PostUnreachable.md:3): the house line's noun form. */
+export const POST_UNREACHABLE = "Can't reach the server — this post can't load right now.";
+
 /**
  * The post the page holds: the card's shape, painted off the feed's cache, or
  * the detail's own answer, which carries the citation list as well — the one
@@ -327,16 +330,20 @@ export function PostView({
   if (notFound) {
     return nothingHere("This post doesn't exist.", "postDetail.notFound");
   }
+  // THE POST'S FIRST READ REACHED NO SERVER (PostUnreachable.md:3,
+  // PostUnreachable.jsx): the house line's noun form in the failure voice, an
+  // outlined Retry under it, in the page's 16px 24px column.
   if (post === null) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(false)}
-        <div className="flex items-center gap-3 px-6">
-          <TransportError testId="post-transport-error" />
+        <div className="flex flex-col items-start gap-3 px-6 py-4">
+          <TransportError testId="post-transport-error" message={POST_UNREACHABLE} />
           <Button
             testId="post-retry"
             variant="outline"
             size="sm"
+            selfStart
             onClick={() => {
               setLoading(true);
               refresh();

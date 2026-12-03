@@ -140,6 +140,70 @@ describe("ReportProblem", () => {
   });
 });
 
+describe("the To row's copy glyph (ReportProblem.md:11-13, ReportProblemEmpty.md:9)", () => {
+  const glyph = () => screen.getByRole("button", { name: "Copy the address" });
+  const snackbar = () => screen.queryByTestId("reportProblem-snackbar");
+  const clipboard = (value: unknown) =>
+    Object.defineProperty(navigator, "clipboard", { value, configurable: true });
+
+  afterEach(() => clipboard(undefined));
+
+  it(":11 ends the To row in the glyph named Copy the address, at its registered node", () => {
+    open();
+    const to = screen.getByTestId("reportProblem.facts.to");
+    expect(to).toHaveTextContent(REPORT_ADDRESS);
+    expect(within(to).getByRole("button", { name: "Copy the address" })).toBe(
+      screen.getByTestId("reportProblem.facts.to.copy"),
+    );
+    // 32px of ink, the 48px target through `cg-hit`, the secondary ink (ReportCopyGlyph).
+    expect(glyph().className.split(" ")).toEqual(
+      expect.arrayContaining(["cg-hit", "size-8", "text-on-surface-variant"]),
+    );
+  });
+
+  it(":13 lands the address on the clipboard and says Copied", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    clipboard({ writeText });
+    open();
+    expect(snackbar()).toBeNull();
+    fireEvent.click(glyph());
+    expect(writeText).toHaveBeenCalledWith(REPORT_ADDRESS);
+    expect(await screen.findByTestId("reportProblem-snackbar")).toHaveTextContent("Copied");
+  });
+
+  it("ReportProblemEmpty.md:9 copies the same address with the field empty", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    clipboard({ writeText });
+    open();
+    expect(field().value).toBe("");
+    fireEvent.click(glyph());
+    expect(writeText).toHaveBeenCalledWith(REPORT_ADDRESS);
+    expect(await screen.findByTestId("reportProblem-snackbar")).toHaveTextContent("Copied");
+  });
+
+  it("a refused write says nothing and throws nothing (the :17-19 fault line is withdrawn)", async () => {
+    const writeText = vi.fn(() => Promise.reject(new DOMException("denied", "NotAllowedError")));
+    clipboard({ writeText });
+    open();
+    fireEvent.click(glyph());
+    await act(async () => {});
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(snackbar()).toBeNull();
+    expect(screen.queryByText("That didn't go through.")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("reportProblem.facts.to")).toHaveTextContent(REPORT_ADDRESS);
+  });
+
+  it("a browser with no clipboard API says nothing and throws nothing", async () => {
+    clipboard(undefined);
+    open();
+    fireEvent.click(glyph());
+    await act(async () => {});
+    expect(snackbar()).toBeNull();
+    expect(screen.queryByText("That didn't go through.")).toBeNull();
+  });
+});
+
 describe("ReportProblemEmpty", () => {
   it("opens empty with Send by email enabled when nothing was kept", () => {
     open();

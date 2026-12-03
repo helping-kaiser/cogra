@@ -1,4 +1,7 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +31,12 @@ import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { RegistrationProgress } from "@/lib/signing/registration-signer";
 import { byNode } from "@/test/data-node";
 import { announceStanceSigned } from "@/lib/stance/signed-events";
+
+/** A behavior sidecar, read whole, so a test pins its words to the law's own bytes. */
+const lawOf = (board: string) =>
+  readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8");
+/** Feed.md:17, :21 — the feed's no-answer line, copied from the sidecar. */
+const FEED_FAULT_LAW = "Can't reach the server — the feed can't load right now.";
 
 // The feed reads `?compose=` to say that the last post did not land, and
 // rewrites the URL when the notice is dismissed.
@@ -1486,6 +1495,24 @@ describe("FeedView", () => {
     expect(listing).not.toHaveBeenCalled();
   });
 
+  // Feed.md:17 WHEN the feed's first page does not arrive GIVEN nothing is on
+  // screen -> feed.fault ... reading Can't reach the server — the feed can't
+  // load right now. over feed.fault.retry, outlined AND NEVER the line names posts.
+  it(":17 nothing_on_screen_says_the_feed_line_over_an_outlined_retry", async () => {
+    expect(lawOf("Feed")).toContain(`reading ${FEED_FAULT_LAW} over feed.fault.retry, outlined`);
+    server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
+    renderWithProviders(<FeedView />);
+    const fault = await screen.findByTestId(byNode("feed.fault"));
+    expect(fault).toHaveTextContent(FEED_FAULT_LAW);
+    expect(fault.textContent).not.toMatch(/posts/i);
+    // Over, not beside: the line and Retry stack in one column.
+    expect(fault.className).toContain("flex-col");
+    const retry = within(fault).getByTestId(byNode("feed.fault.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    expect(retry.className).toContain("border-outline");
+    expect(screen.queryByTestId(byNode("feed.refreshFault"))).toBeNull();
+  });
+
   it("keeps loaded posts readable and faults at the load-more slot when a page fetch fails", async () => {
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call > 1 }));
     renderWithProviders(<FeedView />);
@@ -1514,7 +1541,7 @@ describe("FeedView", () => {
     server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
     renderWithProviders(<FeedView />);
     await screen.findByTestId("feed-transport-error");
-    fireEvent.click(screen.getByTestId("feed-retry"));
+    fireEvent.click(screen.getByTestId(byNode("feed.fault.retry")));
     // The flag reflects the last completed fetch: still set the moment
     // the retry starts, still set once the retry has also failed.
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
@@ -1756,6 +1783,13 @@ describe("FeedView's ranked data path", () => {
     pullsAtTop(scroller, PULL_THRESHOLD);
     expect(await screen.findByTestId("feed-transport-error")).toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    // Feed.md:21 — the same line, never `posts`, with feed.refreshFault.retry.
+    expect(lawOf("Feed")).toContain(`reading ${FEED_FAULT_LAW} with feed.refreshFault.retry`);
+    const fault = screen.getByTestId(byNode("feed.refreshFault"));
+    expect(fault).toHaveTextContent(FEED_FAULT_LAW);
+    expect(fault.textContent).not.toMatch(/posts/i);
+    expect(within(fault).getByTestId(byNode("feed.refreshFault.retry"))).toHaveTextContent("Retry");
+    expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
     scroller.remove();
   });
 
