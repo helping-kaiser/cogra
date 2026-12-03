@@ -42,13 +42,11 @@
 package com.cogra.feature.content
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -56,13 +54,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -72,31 +66,24 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.cogra.core.designsystem.ErrorLine
-import com.cogra.core.designsystem.MonogramAvatar
-import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.TagPoint
-import com.cogra.core.designsystem.bundleReadout
-import com.cogra.core.designsystem.pair
-import com.cogra.core.designsystem.tagReadout
-import com.cogra.core.designsystem.twoPlaces
-import com.cogra.core.designsystem.twoPlacesUnsigned
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.LoadingState
+import com.cogra.core.designsystem.v2.atom.MarkKind
+import com.cogra.core.designsystem.v2.atom.NodeMark
+import com.cogra.core.designsystem.v2.atom.ReferenceRow
+import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.sheetContainerColor
@@ -324,7 +311,7 @@ private fun LazyListScope.citationRows(
             item { ReferencesCaption(testTagPrefix) }
         }
         items(references, key = { it.targetId }) { claim ->
-            ReferenceRow(claim, openActor, openPost, testTagPrefix)
+            CitationRow(claim, openActor, openPost, testTagPrefix)
         }
         return
     }
@@ -375,6 +362,12 @@ private fun RowsFault(onRetry: () -> Unit, testTagPrefix: String) {
     }
 }
 
+/**
+ * A tag's row on the shared result row (`ReferenceRow.jsx`, kind `topic`): the
+ * `#` tile, the tag's name, and its pair in the tag family — the thirteen
+ * objects' glyph, the digits only in geek mode, heard as the anchor's word and
+ * the pair either way ([RowEdge.Tag]).
+ */
 @Composable
 private fun TagRow(
     claim: TopicClaimView,
@@ -382,22 +375,11 @@ private fun TagRow(
     testTagPrefix: String,
 ) {
     val name = claim.hashtag.name.value.orEmpty()
-    val point = TagPoint(claim.relevance, claim.confidence)
-    val anchor = tagReadout(point)
-    val reading = stringResource(
-        R.string.content_refs_row_tag,
-        name,
-        stringResource(anchor.label),
-        twoPlaces(claim.relevance),
-        twoPlacesUnsigned(claim.confidence),
-    )
-    NodeRow(
-        mark = { Tile { Text("#", style = MaterialTheme.typography.titleMedium) } },
-        title = name,
-        emoji = anchor.emoji,
-        exact = point.pair(),
+    ReferenceRow(
+        kind = MarkKind.TOPIC,
+        name = name,
+        edge = RowEdge.Tag(TagPoint(claim.relevance, claim.confidence)),
         pending = claim.pending,
-        reading = reading,
         // `RefsSheet` 1: a tag row goes to the tag's page, the one destination
         // a chip's tap already has on every other surface — a plain row over
         // that tag's own page, which is already open ([LocalTagHere]).
@@ -406,28 +388,26 @@ private fun TagRow(
     )
 }
 
+/**
+ * A citation's row on the shared result row: the target's mark, its name (or
+ * its removal mark, the row then opening nothing), and the pair in the
+ * citation family — the twenty faces' glyph, the digits only in geek mode,
+ * heard as the pair alone ([RowEdge.Citation]). The kind's word is heard after
+ * the name and never painted (the board passes no `sub`).
+ */
 @Composable
-private fun ReferenceRow(
+private fun CitationRow(
     claim: ReferenceClaimView,
     onOpenActor: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     testTagPrefix: String,
 ) {
     val target = claim.target
+    val removed = (target as? ReferenceTargetView.Content)?.removed == true
     // A passed proposal's removal reads the platform's line in the name's
     // place (copy-voice, *Two removal marks, never interchangeable*; seam 546).
-    val moderated = target is ReferenceTargetView.Content &&
-        target.removed &&
-        target.removedBy == RemovalAgent.MODERATION
+    val moderated = removed && (target as ReferenceTargetView.Content).removedBy == RemovalAgent.MODERATION
     val label = if (moderated) REMOVED_BY_THE_PLATFORM else referenceLabel(target)
-    val point = StancePoint(claim.relevance, claim.support)
-    val reading = stringResource(
-        R.string.content_refs_row_reference,
-        label,
-        stringResource(referenceKind(target)),
-        twoPlaces(claim.relevance),
-        twoPlaces(claim.support),
-    )
     // `RefsSheet` 2: the referenced node's own surface. A comment has no
     // permalink, so it lands on the post carrying it; a claim this instance
     // cannot type has no destination and stays a plain row.
@@ -436,131 +416,64 @@ private fun ReferenceRow(
         is ReferenceDestination.Post -> ({ onOpenPost(route.id) })
         null -> null
     }
-    NodeRow(
-        mark = { ReferenceMark(target, label) },
-        title = label,
-        // RefsSheet.md:11: a removed target's mark stands in the name's place in
-        // the system's voice, and the row opens nothing ([referenceRoute]).
-        quiet = (target as? ReferenceTargetView.Content)?.removed == true,
-        emoji = bundleReadout(point).emoji,
-        exact = point.pair(),
+    ReferenceRow(
+        kind = markKind(target),
+        name = label,
+        edge = RowEdge.Citation(StancePoint(claim.relevance, claim.support)),
         pending = claim.pending,
-        reading = reading,
         onOpen = open,
         testTag = "${testTagPrefix}_refs_reference_${claim.targetId}",
+        // RefsSheet.md:11: a removed target's mark stands in the name's place
+        // in the system's voice, and the row opens nothing.
+        removed = label.takeIf { removed },
+        mark = referenceMark(target, label),
+        spokenKind = stringResource(referenceKind(target)),
     )
 }
 
+/** The kind the target's mark draws; a claim this client cannot type draws its own tile ([referenceMark]). */
+private fun markKind(target: ReferenceTargetView?): MarkKind = when (target) {
+    is ReferenceTargetView.Profile -> MarkKind.PERSON
+    is ReferenceTargetView.Content -> when (target.kind) {
+        ReferenceContentKind.POST -> MarkKind.POST
+        ReferenceContentKind.COMMENT -> MarkKind.COMMENT
+    }
+    null -> MarkKind.POST
+}
+
 /**
- * The leading mark says the kind, without a word beside it. A person keeps
- * their avatar — people are circles everywhere in this system — and every
- * other kind is a tile: a post the letter T, a comment its node glyph.
+ * Where the citation's mark is not [NodeMark]'s own for its kind:
+ * - a person keeps their avatar, named by their display name before the label;
+ * - a removed post's or comment's cover and words left with it, so its tile
+ *   keeps its space, fills with nothing and wears the reserved ring
+ *   (`NodeMark` `redacted`: `REDACTED_RING`, 1px `--border-field`);
+ * - the board draws no mark for a kind it does not know, so the tile of a
+ *   claim this client cannot type carries none rather than claiming a class.
  *
  * A MEDIA POST WEARS ITS COVER IN THE MASTER AND ITS TILE HERE. The cover is
  * not on the wire — the reference target's selection carries the title, the
  * body and the author — so a cited post takes the master's own no-cover path,
  * which is the letter tile.
  */
-@Composable
-private fun ReferenceMark(target: ReferenceTargetView?, label: String) {
+private fun referenceMark(target: ReferenceTargetView?, label: String): (@Composable (Modifier) -> Unit)? =
     when (target) {
-        is ReferenceTargetView.Profile ->
-            MonogramAvatar(name = target.displayName?.takeIf { it.isNotBlank() } ?: label, size = MARK_SIZE)
-        // A removed post's or comment's cover and words left with it: the tile
-        // keeps its space and fills with nothing (RefsSheet.md:11).
-        is ReferenceTargetView.Content -> when {
-            target.removed -> Tile {}
-            target.kind == ReferenceContentKind.POST -> Tile { Text("T", style = MaterialTheme.typography.titleMedium) }
-            else -> Tile {
-                Icon(Icons.Filled.ChatBubble, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
+        is ReferenceTargetView.Profile -> { modifier ->
+            NodeMark(MarkKind.PERSON, target.displayName?.takeIf { it.isNotBlank() } ?: label, null, modifier)
         }
-        // The board draws no mark for a kind it does not know, so the tile
-        // carries none rather than claiming a class the client cannot read.
-        null -> Tile {}
+        is ReferenceTargetView.Content -> if (target.removed) ({ modifier -> EmptyTile(modifier, ringed = true) }) else null
+        null -> { modifier -> EmptyTile(modifier, ringed = false) }
     }
-}
 
 @Composable
-private fun Tile(content: @Composable () -> Unit) {
+private fun EmptyTile(modifier: Modifier, ringed: Boolean) {
+    val shape = MaterialTheme.shapes.small
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier
             .size(MARK_SIZE)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
-        content()
-    }
-}
-
-/**
- * One row: the mark, the name on one line, and the pair at the right edge
- * with the settling mark stacked under it. The board draws no kind line
- * (`screens/RefsSheet.jsx` passes no `sub`): the mark says the kind, and the
- * kind's word is heard in [reading], never painted.
- *
- * The row speaks as ONE thing. A face's own accessible name is "slightly
- * smiling face" and an object's is "magnifying glass" — neither says anything
- * about a claim — so the glyph is cleared and [reading] carries the whole row,
- * anchor's word and exact pair included.
- */
-@Composable
-private fun NodeRow(
-    mark: @Composable () -> Unit,
-    title: String,
-    emoji: String,
-    exact: String,
-    pending: Boolean,
-    reading: String,
-    onOpen: (() -> Unit)?,
-    testTag: String,
-    /** The title is a mark in the system's voice — a removed target's — not a name. */
-    quiet: Boolean = false,
-) {
-    val settling = stringResource(com.cogra.core.designsystem.R.string.pending_settling)
-    val spoken = if (pending) "$reading, $settling" else reading
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.x3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
-            .defaultMinSize(minHeight = Layout.TouchTargetMin)
-            .padding(horizontal = Space.x6, vertical = Space.x1)
-            .semantics(mergeDescendants = true) { contentDescription = spoken }
-            .testTag(testTag),
-    ) {
-        mark()
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = quietIf(quiet),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).testTag("${testTag}_name"),
-        )
-        Column(horizontalAlignment = Alignment.End) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.x1),
-            ) {
-                Text(
-                    text = emoji,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag("${testTag}_face"),
-                )
-                Text(
-                    text = exact,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.testTag("${testTag}_pair"),
-                )
-            }
-            if (pending) PendingMarker(testTag = "${testTag}_pending")
-        }
-    }
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .then(if (ringed) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier),
+    )
 }
 
 /** The kind in words, which is what makes the leading mark decorative. */

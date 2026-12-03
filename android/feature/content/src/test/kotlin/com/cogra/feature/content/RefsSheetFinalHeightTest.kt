@@ -141,7 +141,7 @@ class RefsSheetFinalHeightTest {
     }
 }
 
-/** The row's one spoken reading names [kind] between its name and its pair. */
+/** The row is heard naming [kind] — its own twin, never painted. */
 private fun heardAsKind(kind: String) = SemanticsMatcher("heard as a $kind") { node ->
-    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { ", $kind, " in it }
+    kind in node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 }
