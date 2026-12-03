@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,9 +56,11 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.R
 import com.cogra.core.designsystem.StancePoint
+import com.cogra.core.designsystem.TagPoint
 import com.cogra.core.designsystem.bundleReadout
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.pair
+import com.cogra.core.designsystem.tagReadout
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.Layout
@@ -87,6 +90,14 @@ sealed interface RowEdge {
      * the word is withheld from").
      */
     data class Citation(val point: StancePoint) : RowEdge
+
+    /**
+     * A tag's pair (`pairFamily="tag"`, the topic kind's default): the
+     * thirteen objects' glyph, the digits — confidence unsigned — in geek
+     * mode, HEARD AS THE ANCHOR'S WORD AND THE PAIR (`ReferenceRow.jsx`: a
+     * tag anchor's word names a degree of aboutness and is true of the row).
+     */
+    data class Tag(val point: TagPoint) : RowEdge
 
     /**
      * The ADD mark, where the whole row's tap picks (`ReferenceRow`: "a
@@ -189,6 +200,17 @@ fun ReferenceRow(
      */
     enabled: Boolean = true,
     removed: String? = null,
+    /**
+     * A caller-drawn mark in [NodeMark]'s place, given the modifier that names
+     * it — the tile a removed target leaves empty, or one for a kind this
+     * client cannot type. Null draws [NodeMark] for [kind].
+     */
+    mark: (@Composable (Modifier) -> Unit)? = null,
+    /**
+     * The kind's word, heard after the name and never painted — the master's
+     * screen-reader-only twin, for a list whose rows mix kinds.
+     */
+    spokenKind: String? = null,
 ) {
     val part: (String) -> DataNode? = { node?.let { n -> DataNode("${n.path}.$it") } }
     val door = onOpen.takeIf { removed == null }
@@ -203,7 +225,8 @@ fun ReferenceRow(
             .then(if (node != null) Modifier.dataNode(node) else Modifier.dataNode(testTag?.let(::DataNode)))
             .padding(horizontal = Space.x6, vertical = Space.x1),
     ) {
-        NodeMark(kind, name, src, Modifier.dataNode(part("mark")))
+        val markModifier = Modifier.dataNode(part("mark"))
+        if (mark != null) mark(markModifier) else NodeMark(kind, name, src, markModifier)
         Column(Modifier.weight(1f)) {
             Text(
                 text = removed ?: name,
@@ -227,6 +250,9 @@ fun ReferenceRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().dataNode(part("sub")),
                 )
+            }
+            if (spokenKind != null) {
+                Box(Modifier.semantics { contentDescription = spokenKind })
             }
         }
         RightEdge(edge, pending, part)
@@ -257,6 +283,7 @@ private fun RightEdge(edge: RowEdge?, pending: Boolean, part: (String) -> DataNo
                     is RowEdge.Value -> Text(edge.value, style = MaterialTheme.typography.bodySmall, color = quiet)
                     is RowEdge.Stance -> StanceEdge(edge.point, spokenWord = true)
                     is RowEdge.Citation -> StanceEdge(edge.point, spokenWord = false)
+                    is RowEdge.Tag -> TagEdge(edge.point)
                     else -> Unit
                 }
                 if (pending) {
@@ -281,6 +308,20 @@ private fun StanceEdge(point: StancePoint, spokenWord: Boolean) {
     val readout = bundleReadout(point)
     val word = stringResource(readout.label)
     val spoken = if (spokenWord) "$word, ${point.pair()}" else point.pair()
+    PairEdge(readout.emoji, point.pair(), spoken)
+}
+
+/** A tag's pair: the thirteen objects' glyph, heard as its word and the pair (confidence unsigned). */
+@Composable
+private fun TagEdge(point: TagPoint) {
+    val anchor = tagReadout(point)
+    val exact = point.pair()
+    PairEdge(anchor.emoji, exact, "${stringResource(anchor.label)}, $exact")
+}
+
+/** The glyph, and the [exact] digits only in geek mode; heard as [spoken] in both paintings. */
+@Composable
+private fun PairEdge(emoji: String, exact: String, spoken: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.x1),
@@ -289,12 +330,12 @@ private fun StanceEdge(point: StancePoint, spokenWord: Boolean) {
         // `ReferenceRow.jsx`: the face at body-medium with `lineHeight: 1`, so it
         // stands no taller than its own glyph.
         Text(
-            text = readout.emoji,
+            text = emoji,
             style = MaterialTheme.typography.bodyMedium.let { it.copy(lineHeight = it.fontSize) },
         )
         if (LocalShowExactValues.current) {
             Text(
-                text = point.pair(),
+                text = exact,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

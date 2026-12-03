@@ -117,8 +117,14 @@ export const CHRONICLE_TABS_LABEL = "What the chronicle shows";
 export const INVITE_LOCKED = "You can invite once you're in.";
 /** ProfileApplicant.md:21 — the applicant-foot family's `once you're in`. */
 export const APPLICANT_CHRONICLE_EMPTY = "Nothing here yet.";
-/** The chronicle page that did not arrive (Profile.md:35; copy-voice.md). */
+/** A next page that did not arrive (Profile.md:51, ProfileOther.md:99; copy-voice.md). */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
+/**
+ * The Everything tab's FIRST page that did not arrive (Profile.md:115,
+ * ProfileOther.md:123; `_shared.jsx` `ChronicleRows`): the first-page family's
+ * line, `this activity` (jakob 2026-11-30, 10).
+ */
+export const CHRONICLE_FIRST_PAGE_FAULT = "Can't reach the server — this activity can't load right now.";
 /**
  * A card tab's FIRST page that did not arrive (ProfilePosts.md:23,
  * ProfileComments.md:27; `_shared.jsx` `ProfileTabFirstPage`): the house
@@ -432,16 +438,18 @@ export function ProfileScreen({
   // so does a card tab's first page (ProfilePosts.md:21, :25;
   // ProfileComments.md:25, :29): the timer marks the read it was started for,
   // so an answered read — or the next one, a tab switched mid-read or a Retry
-  // — is never shown late. Everything's first page keeps its line at once:
-  // no board draws its wait.
+  // — is never shown late. Everything's first page waits the same 200ms
+  // (Profile.md:113, ProfileOther.md:121; `ChronicleRows`' `loading`).
   const [lateRead, setLateRead] = useState<number | null>(null);
-  const paging = rowsLoading && (listed > 0 || cardView);
   useEffect(() => {
-    if (!paging) return;
+    if (!rowsLoading) return;
     const timer = window.setTimeout(() => setLateRead(pageAsk), LOADING_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [paging, pageAsk]);
-  const loadingShown = paging && lateRead === pageAsk;
+  }, [rowsLoading, pageAsk]);
+  const loadingShown = rowsLoading && lateRead === pageAsk;
+  // The list's own node prefix for its first-page wait and fault: the card
+  // view's, or the chronicle's (`ChronicleRows`: `profile.chronicle.*`).
+  const listNode = cardTab ?? "chronicle";
 
   // A DELETED ACCOUNT READS OFF ITS REDACTED STATUS (ER-G10, design digest
   // item 19): the wire serves null values and the mark.
@@ -869,18 +877,14 @@ export function ProfileScreen({
                   ))}
                 </ul>
               )}
-              {rowsLoading && listed === 0 && !cardView && (
-                <p role="status" aria-live="polite" data-testid="profile-rows-loading" className={`py-2 ${lineGutter}`}>
-                  Loading…
-                </p>
-              )}
-              {/* A CARD TAB'S FIRST PAGE, 200ms LATE: `LoadingState` in the
-                  list's place (`ProfileTabFirstPage`), never the empty line. */}
+              {/* A TAB'S FIRST PAGE, 200ms LATE: `LoadingState` in the list's
+                  place (`ProfileTabFirstPage`, `ChronicleRows`), never the
+                  empty line. */}
               {loadingShown && listed === 0 && (
                 <p
                   role="status"
                   aria-live="polite"
-                  {...testAttributes({ path: `profile.${filter}.loading` })}
+                  {...testAttributes({ path: `profile.${listNode}.loading` })}
                   className={`m-0 text-body-medium text-on-surface-variant ${lineGutter}`}
                 >
                   Loading…
@@ -891,32 +895,33 @@ export function ProfileScreen({
                   Loading…
                 </p>
               )}
-              {/* A CARD TAB'S FIRST PAGE THAT DID NOT ARRIVE (ProfilePosts.md:23,
-                  ProfileComments.md:27): `ProfileMoreFailed`'s quiet row in the
-                  first-page family's words, Retry ending the line, where the
-                  list would stand — never the error colour, never a full-tab
-                  fault. Retry asks the first page again. */}
-              {pageFailed && listed === 0 && cardTab !== null && (
+              {/* A TAB'S FIRST PAGE THAT DID NOT ARRIVE (ProfilePosts.md:23,
+                  ProfileComments.md:27, Profile.md:115, ProfileOther.md:123):
+                  `ProfileMoreFailed`'s quiet row in the first-page family's
+                  words, Retry ending the line, where the list would stand —
+                  never the error colour, never a full-tab fault. Retry asks
+                  the first page again. */}
+              {pageFailed && listed === 0 && (
                 <div className={lineGutter} role="alert">
                   <p
                     className="m-0 pb-4 text-body-medium text-on-surface-variant"
-                    {...testAttributes({ path: `profile.${cardTab}.moreFault` })}
+                    {...testAttributes({ path: `profile.${listNode}.moreFault` })}
                   >
-                    {tabFirstPageFault(cardTab)}{" "}
+                    {cardTab !== null ? tabFirstPageFault(cardTab) : CHRONICLE_FIRST_PAGE_FAULT}{" "}
                     <InlineAction
                       size="sm"
-                      node={{ path: `profile.${cardTab}.moreFault.retry` }}
-                      onClick={() => profile && void loadRows(profile.id, cardTab, null, own)}
+                      node={{ path: `profile.${listNode}.moreFault.retry` }}
+                      onClick={() => profile && void loadRows(profile.id, filter, null, own)}
                     >
                       Retry
                     </InlineAction>
                   </p>
                 </div>
               )}
-              {/* THE PAGE THAT DID NOT ARRIVE (Profile.md:49): the quiet line and
-                  Retry where the next page would have stood — never the error
-                  colour. */}
-              {pageFailed && (listed > 0 || !cardView) && (
+              {/* A NEXT PAGE THAT DID NOT ARRIVE (Profile.md:51,
+                  ProfileOther.md:99): the quiet line and Retry where the next
+                  page would have stood — never the error colour. */}
+              {pageFailed && listed > 0 && (
                 <div className={`flex items-center gap-3 ${lineGutter}`} role="alert">
                   <span className="text-body-medium text-on-surface-variant" data-testid="profile-rows-failed">
                     {COULDNT_LOAD_MORE}

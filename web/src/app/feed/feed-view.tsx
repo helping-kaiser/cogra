@@ -265,6 +265,14 @@ const FILTER_SHEET: DataNode = { path: "feed.filterSheet" };
 const NOTHING: DataNode = { path: "feed.nothing" };
 
 /** FeedNothing.md:5 and its way back (:7). */
+/**
+ * The feed's own read that got no answer (Feed.md:17, :21): the house line's
+ * noun form, `the feed` and never `posts` — the filter can show more than
+ * posts (`_shared.jsx` `FeedFirstPage`, jakob 2026-11-30, 16e).
+ */
+export const FEED_FAULT = "Can't reach the server — the feed can't load right now.";
+const FAULT: DataNode = { path: "feed.fault" };
+const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
 export const SHOWING_NOTHING = "Everything is switched off.";
 export const SHOW_POSTS_AGAIN = "Show posts again";
 
@@ -979,23 +987,23 @@ export function FeedView({
         {/* The account-status banners ride the active tab (design.md §6). */}
         {phase === "signedIn" && <StatusBanners />}
         {transportFault === "refresh" && (
-          <div className="flex items-center gap-3">
-            {/* With posts on screen the fault means "stale", not "gone":
-                the loaded posts stay readable under this banner. A failed
-                page fetch surfaces where the page would have been instead
-                (web.md "Design guidelines", the Android twin). */}
-            <TransportError
-              testId="feed-transport-error"
-              message={
-                posts.length > 0
-                  ? "Can't reach the server — new posts can't load right now."
-                  : undefined
-              }
-            />
+          // With posts on screen the fault means "stale", not "gone": the
+          // loaded posts stay readable under it, Retry beside the line
+          // (Feed.md:21, `FeedFirstPage`'s `refreshFault`). With nothing on
+          // screen it is the whole list's fault, the line over an outlined
+          // Retry (Feed.md:17, `fault`). A failed page fetch surfaces where the
+          // page would have been instead (web.md "Design guidelines").
+          <div
+            className={posts.length > 0 ? "flex items-center gap-3" : "flex flex-col items-start gap-3 py-2"}
+            {...testAttributes(posts.length > 0 ? REFRESH_FAULT : FAULT)}
+          >
+            <TransportError testId="feed-transport-error" message={FEED_FAULT} />
             <Button
               testId="feed-retry"
               variant="outline"
               size="sm"
+              selfStart={posts.length === 0}
+              node={part(posts.length > 0 ? REFRESH_FAULT : FAULT, "retry")}
               onClick={() => {
                 setLoading(true);
                 refresh();

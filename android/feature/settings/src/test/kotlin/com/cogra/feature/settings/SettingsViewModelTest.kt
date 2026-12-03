@@ -1,8 +1,6 @@
 package com.cogra.feature.settings
 
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.RecoveryCode
-import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.LicenseChoice
@@ -12,7 +10,6 @@ import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.ReaderDefaults
-import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
@@ -29,7 +26,6 @@ import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
 import com.cogra.domain.testing.InMemoryReaderDefaultStore
-import com.cogra.domain.testing.ThrowingAccountRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -688,29 +684,5 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.graceDeletion).isEqualTo(grace)
         assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
         collecting.cancel()
-    }
-
-    // ------------------------------------------------- the interim backup
-
-    @Test
-    fun theNewBackupCodeOpensTheUploadedBlob() = runTest(dispatcher) {
-        signedIn()
-        val account = object : ThrowingAccountRepository() {
-            var uploaded: ByteArray? = null
-
-            override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
-
-            override suspend fun uploadKeyBackup(blob: ByteArray, challenge: ByteArray, signature: ByteArray) =
-                Outcome.Success(Unit).also { uploaded = blob }
-        }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        assertThat(vm.state.value.actorPresent).isTrue()
-        vm.onCreateBackup()
-        idle()
-        val code = checkNotNull(vm.state.value.newBackupCode)
-        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code))).isEqualTo(identity.seed)
-        vm.onBackupCodeSaved()
-        assertThat(vm.state.value.newBackupCode).isNull()
     }
 }

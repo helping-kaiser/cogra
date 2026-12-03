@@ -16,6 +16,8 @@ WHEN the replace has not answered 200ms after the press -> Create a new recovery
 
 WHEN press Create a new recovery code GIVEN no answer reaches the device -> the field keeps what was typed AND the line That didn't send. Try again. stands above Create a new recovery code AND Create a new recovery code stays, the retry AND NEVER the old backup changes
 
+WHEN press Create a new recovery code GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Create a new recovery code AND Create a new recovery code stays, the retry AND NEVER the old backup changes
+
 WHEN press the header back arrow -> settings returns AND NEVER a code is made AND NEVER the old backup changes
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach

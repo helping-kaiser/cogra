@@ -95,7 +95,7 @@ export function Screen() {
           name="Ada Okonkwo"
           actor="@ada"
           act="commented on your post"
-          second="The third headland light is real — I have a print from 2019 that almost catches it."
+          second="The third headland light is real. I have a print from 2019 that almost catches it."
           trailing="35m"
           nodeKey="1"
         />

@@ -24,6 +24,10 @@ export interface SeveranceConfirmProps {
    *  line `WRITE_RULE_WORDS.dialog` stands where the fault line would, the
    *  confirm dims, and no Retry is offered; `Keep it` returns to the pad. */
   writeRule?: boolean;
+  /** The approval got no word back: the dialog stays locked as while it
+   *  signs, `Keep it` reading `Close`, the no-word-back line where the fault
+   *  line would, and the confirm's slot `Retry`, which asks the server first. */
+  noWordBack?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
   inline?: boolean;

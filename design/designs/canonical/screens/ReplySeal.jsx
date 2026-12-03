@@ -61,7 +61,9 @@
    box-less `card` wrapper standing between the two chips' copies — and the
    foot once per `state` value, one shown at a time; drawn so, the board is
    pixel-identical to its earlier drawing at every combination. A key is
-   lowercase, so the value is `tag-refused`. */
+   lowercase, so the value is `tag-refused`. The `bug` foot is `footer` too
+   (round 74, seam 508 and 510), a box-less wrapper: its panel `notice`
+   (`title`, `body`, `retry`), then `report` and `discard`. */
 export const NODE = "replySeal";
 export const PROPS = {
   tags: { editor: "enum", options: ["none", "two", "seven"], default: "none" },
