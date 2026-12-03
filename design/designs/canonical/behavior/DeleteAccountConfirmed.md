@@ -38,6 +38,8 @@ WHEN the add has not answered 200ms after the press -> Add it to the deletion re
 
 WHEN press Add it to the deletion GIVEN no answer reaches the device -> the box keeps its tick AND the line That didn't send. Try again. stands above Add it to the deletion AND Add it to the deletion stays, the retry AND NEVER the sweep joins the deletion
 
+WHEN press Add it to the deletion GIVEN the server answers INTERNAL -> the box keeps its tick AND the line That didn't go through. Try again. stands above Add it to the deletion AND Add it to the deletion stays, the retry AND NEVER the sweep joins the deletion
+
 ALWAYS the way on reads Go to the feed GIVEN a session is on this device
 
 ALWAYS one quiet line above the way on reads You're not signed in here, and you don't need to be — the link was the proof. and the way on reads Sign in GIVEN no session is on this device
