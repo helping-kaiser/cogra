@@ -1762,7 +1762,9 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   registration, the reset and its link's check, the token confirms (the
   verification link's landing among them, in the reset link check's shape,
   the line over an outlined `Retry` in the screen's place, no mark and no
-  heading; question 59), and the email change's
+  heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
+  `link` = `limited`, and with no answer the reset link's own line,
+  `link` = `fault`, *proposed* in round 82), and the email change's
   request and resend once the account's mail budget is spent (jakob
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
