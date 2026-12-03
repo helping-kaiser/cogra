@@ -6,6 +6,8 @@ WHEN press Sign in or join, the band's or a guest gate's, GIVEN the invite link 
 
 WHEN tap New here? Enter your invite on the sign-in screen GIVEN the invite link held no longer works -> JoinInvalid opens
 
+WHEN the registration on Join is refused because its invite link can no longer be used -> JoinInvalid opens
+
 WHEN a dead invite link is opened from outside the app -> the landing stands unchanged AND the snackbar reads This invite link has expired. once AND NEVER JoinInvalid opens
 
 WHEN a dead invite link is opened GIVEN the reader is signed in -> the reader stays where they were AND the snackbar reads This invite link has expired. AND NEVER anything else moves
@@ -25,6 +27,8 @@ WHEN a different link pasted here checks out -> Join opens holding that link, wi
 WHEN the link pasted here is still unusable -> JoinInvalid stands AND NEVER the screen moves
 
 WHEN press Continue GIVEN no answer reaches the device -> the field keeps what was pasted AND the line That didn't send. Try again. stands above Continue AND Continue stays, the retry
+
+WHEN press Continue GIVEN the server answers INTERNAL -> the field keeps what was pasted AND the line That didn't go through. Try again. stands above Continue AND Continue stays, the retry
 
 WHEN tap Already have an account? Sign in -> SignIn opens
 

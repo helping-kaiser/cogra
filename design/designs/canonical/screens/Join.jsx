@@ -56,9 +56,15 @@ export const NODE = "join";
    46; jakob 2026-11-12, 20): the fields keep what was typed, `That didn't
    send. Try again.` stands first under them, then the Terms line, then
    `Create account`, live — the retry. The failed fields and commit are drawn
-   copies; the rest ones alone carry the names. */
-export const PROPS = { answer: { editor: "enum", options: ["rest", "failed"], default: "rest" } };
-export const VALS = `restShown: this.props.answer === "failed" ? "none" : "flex", failedShown: this.props.answer === "failed" ? "flex" : "none"`;
+   copies; the rest ones alone carry the names.
+   `refused` is a registration the server refused naming no field (INTERNAL,
+   or a BAD_INPUT with no field): `That didn't go through. Try again.` in the
+   same slot, the retry the same. `limited` is the registration's budget, per
+   IP or per invite link: `Too many tries. Wait a little, then try again.` in
+   the same slot, `Create account` staying (copy-voice, *Faults by code*;
+   round 78, audit B6 and B7). */
+export const PROPS = { answer: { editor: "enum", options: ["rest", "failed", "refused", "limited"], default: "rest" } };
+export const VALS = `restShown: this.props.answer === "rest" ? "flex" : "none", failedShown: this.props.answer === "rest" ? "none" : "flex", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Too many tries. Wait a little, then try again." : "That didn't send. Try again."`;
 export function Screen() {
   return (
     <>
@@ -113,7 +119,7 @@ export function Screen() {
               `SignInError`'s slot above the commit stack, the accept sentence
               still directly above the commit it accepts. */}
           <p role="alert" style={{ display: "{{failedShown}}", margin: 0, fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            That didn&apos;t send. Try again.
+            {"{{answerLine}}"}
           </p>
           <JoinTermsLine />
           <div style={{ display: "{{restShown}}" }}>

@@ -22,6 +22,8 @@ WHEN tap Describe the pictures GIVEN an upload is running -> the describe sheet 
 
 WHEN typing in the title or the description GIVEN an upload is running -> NEVER the writing waits on the upload
 
+ALWAYS an upload has landed only once the server reports its file ready, so a file the server re-encodes after its bytes arrive reads as still uploading until then, its thumbnail keeping its ring
+
 WHEN press Next GIVEN an upload is still running -> the seal opens gated on the uploads
 
 WHEN press Next GIVEN every upload has landed -> the seal opens ungated

@@ -14,6 +14,18 @@ ALWAYS the band reads Browsing from a deleted account's view. GIVEN the issuer's
 
 ALWAYS the application rides the feed as task cards above the posts
 
+ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below the applicant's cards and feed.didntSign, in the posts' place, as on the member's feed
+
+ALWAYS feed.empty reads Nothing here yet., the line alone, GIVEN the feed's first page holds nothing and the seen tail admits no row
+
+ALWAYS the application's first read draws no wait of its own: the feed's own wait is the screen's one wait, and the cards stand when their read answers
+
+WHEN the application's read is answered with a fault -> feed.applicationFault stands in the cards' place, reading That didn't go through. with feed.applicationFault.retry ending the line AND NEVER the line takes the error colour
+
+WHEN tap feed.applicationFault.retry -> the application is read again AND the cards stand in the fault's place once it answers
+
+ALWAYS the application says nothing of its own GIVEN the reader is offline: the feed's fault line says it once
+
 ALWAYS feed.verifyCard stands GIVEN the email is not verified yet
 
 ALWAYS feed.keyCard stands GIVEN no key is attached to the application yet

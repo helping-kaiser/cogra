@@ -2,7 +2,7 @@ The composer's text cursor, held still at the end of the words.
 
 ```jsx
 <p style={{ margin: 0, fontSize: "var(--text-body-large)", lineHeight: "var(--text-body-large--line-height)" }}>
-  The glovebox camera earns its keep — this is the print from 2019.
+  The glovebox camera earns its keep. This is the print from 2019.
   <Caret />
 </p>
 ```

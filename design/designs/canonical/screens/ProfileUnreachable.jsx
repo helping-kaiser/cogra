@@ -15,7 +15,7 @@
    so there is nothing under it to keep.
 
    THE LINE IS THE SHORT FORM, and it is the same swap §3's feed variant
-   already makes — `Can't reach the server — new posts can't load right
+   already makes — `Can't reach the server — the feed can't load right
    now.`, with the noun this surface is about. The long house line ends in
    "and try again", which beside a Retry says try again twice; the reply's
    failed upload is drawn short for that reason and this is drawn short for

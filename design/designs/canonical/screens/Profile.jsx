@@ -41,6 +41,12 @@
    is a row on `DidntSign` (jakob 2026-11-30, 16b + 22). The state is a drawn
    copy; it carries no name (the Handle row's precedent, `Settings`).
 
+   THE `load` CHIP IS THE EVERYTHING TAB'S FIRST PAGE (jakob 2026-11-30, 10;
+   `ChronicleRows`), read like the Posts and Comments tabs': `loading` the
+   chronicle's `Loading…` in the list's place, `failed` the quiet row `Can't
+   reach the server — this activity can't load right now.` with `Retry`. Its
+   values other than `loaded` show the Everything tab.
+
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), the
    surface every profile board shares: the body names its parts, and `NODE`
    carries them onto the built board and into `nodes.json`. */
@@ -50,8 +56,9 @@ export const PROPS = {
   ...TAB_CHIP,
   ...CHRONICLE_CHIP,
   ...ACT_CHIP,
+  ...CHRONICLE_LOAD_CHIP,
 };
-export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", ${TAB_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}`;
+export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
 const HEAD_LINE = { padding: "var(--space-2) var(--space-4) var(--space-3)" };
 export function Screen() {
   return (
@@ -59,6 +66,7 @@ export function Screen() {
       tab="chip"
       chronicle={CHRONICLE_OWN_FIRST}
       act
+      load
       headLine={
         <>
           <div style={{ display: "{{changeSigningShown}}", ...HEAD_LINE }}>

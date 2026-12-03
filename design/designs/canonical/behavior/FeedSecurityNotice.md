@@ -8,6 +8,8 @@ ALWAYS feed.securityNotice wears the olive account-notice register, feed.securit
 
 ALWAYS the notice is delivered exactly once, and never on a refused sign-in
 
+ALWAYS feed.securityNotice stands first and FeedLockLost's notice under it GIVEN both are due on the same sign-in
+
 ALWAYS the card's words never name the token beneath a sign-in
 
 WHEN press feed.securityNotice.changePassword -> the credential screen opens AND nothing about the notice depends on what the reader does there

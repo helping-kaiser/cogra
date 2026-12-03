@@ -38,7 +38,7 @@ export function Screen() {
           src="comment-camera.jpg"
         />
 
-        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The glovebox camera earns its keep — this is the print from 2019 that almost catches it."]} />
+        <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["The glovebox camera earns its keep. This is the print from 2019 that almost catches it."]} />
 
         <div style={{ display: "{{runningShown}}", gap: 8, alignItems: "flex-start" }}>
           <MediaThumb src="comment-camera.jpg" alt="A person holding a film camera" size={88} onRemove={() => {}} />
