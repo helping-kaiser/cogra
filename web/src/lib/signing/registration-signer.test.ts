@@ -7,7 +7,7 @@ import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { KeyCeremony } from "@/lib/identity/key-ceremony";
+import { createKeyCeremony, type KeyCeremony } from "@/lib/identity/key-ceremony";
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import { ActorKey } from "@/lib/crypto/actor-key";
 import { randomBytes, toBase64 } from "@/lib/crypto/bytes";
@@ -197,6 +197,41 @@ describe("registration signer", () => {
     const progress = await signer({ ceremony }).advance();
     expect(progress).toEqual({ kind: "member" });
     expect(ceremony.flushes).toBe(1);
+  });
+
+  // facts-63 road 4: a blob parked while its code was on screen, never typed
+  // back, must never reach the server (RecoveryCode.md:33, :41). The real
+  // ceremony, so the pass is judged by what crosses the wire.
+  it("never uploads a parked backup whose code was not typed back", async () => {
+    let uploads = 0;
+    server.use(
+      statusHandler(me({ application: application({ keyAttached: true }) })),
+      gqlLink.mutation("CreateKeyBackupChallenge", () =>
+        HttpResponse.json({
+          data: {
+            createKeyBackupChallenge: {
+              __typename: "KeyBackupChallengePayload",
+              challenge: toBase64(new Uint8Array(32).fill(0x71)),
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+      gqlLink.mutation("UploadKeyBackup", () => {
+        uploads += 1;
+        return HttpResponse.json({
+          data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
+        });
+      }),
+    );
+    await store.saveActor(randomBytes(32), true);
+    await store.savePendingBackupBlob(randomBytes(64));
+    const ceremony = createKeyCeremony({ client: client(), guard: passthroughGuard, store });
+
+    await signer({ ceremony }).advance();
+
+    expect(uploads).toBe(0);
+    expect(await store.actorSeed()).not.toBeNull();
   });
 
   it("asks for the signing key when a Registration is staged and the device has none", async () => {

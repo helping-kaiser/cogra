@@ -97,6 +97,39 @@ describe("backup manager", () => {
     manager = createBackupManager({ client: client(), guard: passThroughGuard, store });
   });
 
+  // facts-63 road 3 (and road 1's first half): the code is the only copy, so
+  // nothing may leave or be wiped before it is typed back (RecoveryCode.md:35,
+  // :41; SettingsBackup.md:33-35).
+  it("enable uploads nothing and wipes nothing before the code is typed back", async () => {
+    const seed = randomBytes(32);
+    await store.saveActor(seed, true);
+    const sink: UploadSink = { blob: null };
+    server.use(challengeHandler(), uploadHandler(sink));
+
+    await manager.enable();
+
+    expect(sink.blob).toBeNull();
+    expect(await store.actorSeed()).toEqual(seed);
+  });
+
+  // facts-63 road 1 (W13/W14): the old code keeps working until the new one is
+  // confirmed (RecoveryCode.md:43, SettingsBackup.md:3, :33).
+  it("rekey leaves the old backup the server's until the typed-back press", async () => {
+    const seed = randomBytes(32);
+    const currentCode = RecoveryCode.generate();
+    await store.saveActor(seed, false);
+    const sink: UploadSink = { blob: null };
+    server.use(
+      challengeHandler(),
+      keyBackupHandler(toBase64(await sealKeyBackup(seed, currentCode))),
+      uploadHandler(sink),
+    );
+
+    await manager.rekey(currentCode.display());
+
+    expect(sink.blob).toBeNull();
+  });
+
   it("enable seals the retained seed, uploads, and wipes it", async () => {
     const seed = randomBytes(32);
     await store.saveActor(seed, true);

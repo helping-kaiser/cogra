@@ -36,6 +36,19 @@ describe("KeyCeremonyView", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  // facts-63 road 3: nothing this screen makes exists before the code is typed
+  // back (KeyCeremony.md:17, RecoveryCode.md:33, :41) — so a tab closed while
+  // the code shows leaves the account exactly as it stood.
+  it("keeps, attaches and uploads nothing while the code is on screen", async () => {
+    const ceremony = fakeCeremony();
+    const { unmount } = renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    fireEvent.click(screen.getByTestId("backup_accept"));
+    await screen.findByTestId("backup_code");
+    unmount();
+    expect(ceremony.createActorKey).not.toHaveBeenCalled();
+    expect(ceremony.attachActorKey).not.toHaveBeenCalled();
+  });
+
   it("shows the code even when the upload fails — the blob stays parked", async () => {
     const ceremony = fakeCeremony({ uploadPendingBackup: vi.fn(() => Promise.resolve(false)) });
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
