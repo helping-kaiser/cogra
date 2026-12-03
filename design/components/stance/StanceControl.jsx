@@ -196,8 +196,8 @@ const KEY_ABSENT_LINES = [
 /* AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob 2026-12-03, question 13 (a);
    `FeedLockLost`): the pad's notice says the standing card's own title and
    sentences, with no `?` (its `Your key` text promises a restore) and no
-   control in it. PROPOSAL, round 82: the card's words in the key notice's
-   panel. */
+   control in it. The card's words in the key notice's panel: round 82's
+   proposal, blessed by jakob 2026-12-03. */
 const KEY_GONE_TITLE = "This account can't sign anymore";
 const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */

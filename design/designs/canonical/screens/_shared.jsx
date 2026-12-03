@@ -4950,7 +4950,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             />
           </div>
           {/* A DEVICE LOCK THE SERVER WOULD NOT ISSUE (jakob 2026-12-03,
-              question 38; PROPOSAL, round 82, the place): turning the switch
+              question 38; the place blessed by jakob 2026-12-03): turning the switch
               on asks for a lock, and a refusal reads as a comfort's failed
               switch does: the switch goes back and the row's second line
               reads the general too-many line, in the failure voice, with no

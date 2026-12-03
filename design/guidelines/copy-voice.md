@@ -1764,7 +1764,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   the line over an outlined `Retry` in the screen's place, no mark and no
   heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
   `link` = `limited`, and with no answer the reset link's own line,
-  `link` = `fault`, *proposed* in round 82), and the email change's
+  `link` = `fault`, *blessed (jakob 2026-12-03)*), and the email change's
   request and resend once the account's mail budget is spent (jakob
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
@@ -1776,7 +1776,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   `SignIn`'s and `Restore`'s `lock` = `refused`). The Settings switch
   that asks for one goes back and its row's second line reads the same
   line in its sentence's place, no `Retry` (`Settings`' `lock` =
-  `refused`; *proposed*, round 82: the place).
+  `refused`; the place *blessed (jakob 2026-12-03)*).
   The eleventh report of a day reads the same general line in the
   report's sheet, `Report` keeping its word and no `Retry` (question 37;
   **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
@@ -2753,7 +2753,7 @@ neither `Keep it pending, restore later` nor `Keep the draft`: nothing
 waits for a key that never comes (jakob 2026-12-03, question 13 (a)).
 **Drawn** on the generic doors, `PadKeyAbsent`'s and `ComposeKeyAbsent`'s
 `keyIs` = `gone`: the card's title and both sentences in the key notice's
-panel, no "?" and no control in it (*proposed*, round 82: the form).
+panel, no "?" and no control in it (the form *blessed (jakob 2026-12-03)*).
 
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your

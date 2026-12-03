@@ -166,7 +166,7 @@
    `Retry` at its end; `unveil`'s `failed` the switch's write failing (66),
    the switch back and the row's second line the comfort's revert with
    `Retry`; `lock`'s `refused` a device lock the server would not issue as
-   the don't-remember switch asks for one (38, PROPOSAL: the place), the
+   the don't-remember switch asks for one (38; the place blessed by jakob 2026-12-03), the
    switch back and the general too-many line in the row's second line, no
    `Retry`; `delete`'s `locked` a funded applicant's refused deletion (61),
    the row in its locked look and the snackbar drawn inline at the page's

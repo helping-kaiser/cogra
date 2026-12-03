@@ -7233,7 +7233,7 @@ and the server expires an unfinished act by itself. Options:
 kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
 Closed by jakob 2026-12-03, question 12 (as recommended): no control gives a row up; as drawn.
 
-### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 72, item 1 (jakob 2026-11-30, 16a). An account with no recovery code whose lock was lost has no
 key anywhere; `FeedLockLost`'s standing card says so. Ruled: every signing door answers as the
@@ -7251,6 +7251,7 @@ comes); (b) one new line per door pointing at the card on the feed; (c) (a) with
 answers kept. Recommendation (a). His call.
 Ruled by jakob 2026-12-03, question 13 (a): each door says the standing card's own sentences, no keep-pending, no keep-the-draft (`FeedLockLost.md`, copy-voice, round 81). Drawn in round 82. His side question is 365.
 Round 82 draws the form as a PROPOSAL on the generic doors (`PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs` = `gone`); the other doors' sidecars point to them.
+Closed by jakob 2026-12-03 (~17:43): "proposal 1 now works and is blessed".
 
 ### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
@@ -7503,7 +7504,7 @@ limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token co
 `ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
 under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
 Ruled by jakob 2026-12-03, question 59 (a) (`Verified.md`, `VerifiedApp.md`, round 81). Drawn in round 82. The no-answer reading's words are 366.
-Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a) as a proposal.
+Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a), blessed by jakob 2026-12-03.
 
 ### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
@@ -7766,10 +7767,11 @@ session's recommendation (seam 553: keep it on a session alone, build the sign-o
 answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
 account was signed out from another device". Waits for: his word on the facts.
 
-### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03**
+### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
 Round 81, on question 59. `Verified` and `VerifiedApp` now read the budget's refusal in the reset link
 check's shape, but no answer at all has no words there. The reset link's own are `Can't reach the server
 — this link can't be checked right now.` (`ResetNew`). Options: (a) the same line [lean: the same kind
 of landing, words already blessed]; (b) words of its own. For jakob.
 Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
+Closed by jakob 2026-12-03 (~17:17), round 82's proposal 3 "as rec": the drawn `fault` stands.
