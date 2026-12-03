@@ -106,7 +106,7 @@ describe("Sign out, keep them locked — over the real engine", () => {
   it("ends the session with the key, the draft and the kept pick still here and LOCKED", async () => {
     await onlyCopy(w);
     const revoked: string[] = [];
-    expect(await keepThemLocked(w, revoked)).toBe("signedOut");
+    expect(await keepThemLocked(w, revoked)).toEqual({ kind: "signedOut" });
     expect(revoked).toEqual([A]);
     expect(w.active.account).toBeNull();
     const locked = (await w.identity.lockedSet(A))!;
@@ -146,7 +146,7 @@ describe("Sign out, keep them locked — over the real engine", () => {
   it("seals offline when the lock is already held — no server call is needed", async () => {
     await onlyCopy(w);
     w.server.online = false;
-    expect(await keepThemLocked(w)).toBe("signedOut");
+    expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
     expect(await w.identity.lockedSet(A)).not.toBeNull();
   });
 
@@ -157,7 +157,8 @@ describe("Sign out, keep them locked — over the real engine", () => {
     const seed = await onlyCopy(w, { holdLock: false });
     fail(w);
     const revoked: string[] = [];
-    expect(await keepThemLocked(w, revoked)).toBe("stayed");
+    // The engine answers `failed` for both; the page reads it as no answer (`sign-out-locked.ts`).
+    expect(await keepThemLocked(w, revoked)).toEqual({ kind: "stayed", fault: "noAnswer" });
     expect(revoked).toEqual([]);
     expect(w.active.account).toBe(A);
     expect(await w.identity.lockedSet(A)).toBeNull();
@@ -168,7 +169,7 @@ describe("Sign out, keep them locked — over the real engine", () => {
 
   it("with no lock held but one to be had, obtains it and seals", async () => {
     await onlyCopy(w, { holdLock: false });
-    expect(await keepThemLocked(w)).toBe("signedOut");
+    expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
     expect(w.server.issued).toBe(1);
     expect(await w.identity.lockedSet(A)).not.toBeNull();
   });

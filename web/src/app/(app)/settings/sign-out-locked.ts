@@ -15,8 +15,19 @@
 
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 
+/**
+ * Why the reader is still here (NetworkError.md:67-69; copy-voice
+ * `RATE_LIMITED`): no answer, an answered refusal, or the server's limit on
+ * locks. The engine's hold answers only `held` or `failed`
+ * (`device-lock.ts:257-268`), so no answer and a refusal from the server read
+ * alike, as no answer, and the limit cannot be told yet; a refusal the
+ * device makes itself — a store or key that will not work — reads as an
+ * answered refusal (NetworkError.md:7).
+ */
+export type LockFault = "noAnswer" | "refused" | "limited";
+
 /** Whether the reader left: signed out with the set sealed, or still signed in with nothing touched. */
-export type LockedSignOut = "signedOut" | "stayed";
+export type LockedSignOut = { kind: "signedOut" } | { kind: "stayed"; fault: LockFault };
 
 export async function signOutKeepingLocked({
   account,
@@ -34,9 +45,9 @@ export async function signOutKeepingLocked({
   try {
     held = await lock.ensureHeld(account);
   } catch {
-    held = "failed";
+    return { kind: "stayed", fault: "refused" };
   }
-  if (held !== "held") return "stayed";
+  if (held !== "held") return { kind: "stayed", fault: "noAnswer" };
   try {
     await revoke();
   } catch {
@@ -51,8 +62,9 @@ export async function signOutKeepingLocked({
   } catch {
     // Past the tokens the reader is signed out, and the slot's pending mark
     // lets the next start finish the lock (`recover`); before them, nothing
-    // was sealed or cleared and the reader is still here.
-    return cleared ? "signedOut" : "stayed";
+    // was sealed or cleared and the reader is still here — a refusal the
+    // device made itself.
+    return cleared ? { kind: "signedOut" } : { kind: "stayed", fault: "refused" };
   }
-  return "signedOut";
+  return { kind: "signedOut" };
 }
