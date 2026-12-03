@@ -6998,7 +6998,9 @@ function KeptApprovalRow({ shown }) {
      has no handle left to key by, so it is `redactedApplication`, keyed by
      the asker's actor id, the hidden-accounts sheet's rule. The data does
      not serve this yet: the application carries no redaction signal today
-     (seam 248, an API field owed by the implementation side).
+     (seam 248, an API field owed by the implementation side). Retired by
+     decision D (2026-12-03): such a row leaves the queue; the value stays
+     drawn only until round 84's breaking change deletes its paths.
    - `letIn` — THE PEOPLE YOU LET IN (round 38, jakob's J3). `none` draws
      no section, the state until someone is let in; `people` the section
      with two people, newest first; `deleted` the second one's account
@@ -7146,6 +7148,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
               />
             </div>
           )}
+          <div style={{ display: shown && shown.rafa ? shown.rafa : "flex", flexDirection: "column", gap: 8 }}>
           <ApplicationGroup label="Single use" count={1} node="group" nodeKey={SOL_INVITE_USED_ID} />
           <ContentRow
             variant="chronicle"
@@ -7174,6 +7177,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.rafa}
           />
+          </div>
           </div>
         </div>
         </div>
@@ -7324,6 +7328,24 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
 
         <div style={{ flex: 1 }} />
       </div>
+      {/* AN APPLICATION THAT ISN'T WAITING ANYMORE (jakob 2026-12-03,
+          question 65; decision D): the approval pad closed onto this page
+          because the server refused the approval, and every case without
+          words of its own answers in one snackbar, the row gone from the
+          queue. `Invites`' `afterPad` chip: `not-waiting` names the applicant
+          (@rafa, approved or closed elsewhere or no longer approvable);
+          `deleted-asker` has no handle left to name. The page has no bar, so
+          the snackbar rests 16px off its foot (`SettingsUnhidden`'s). */}
+      {shown && shown.notWaiting && (
+        <>
+          <div style={{ display: shown.notWaiting }} data-node-chip="afterPad" data-node-key="not-waiting">
+            <Snackbar message="@rafa's application isn't waiting anymore." offset={16} node="snackbar" />
+          </div>
+          <div style={{ display: shown.deletedAsker }} data-node-chip="afterPad" data-node-key="deleted-asker">
+            <Snackbar message="That application isn't waiting anymore." offset={16} node="snackbar" />
+          </div>
+        </>
+      )}
     </>
   );
 }

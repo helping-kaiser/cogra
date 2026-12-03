@@ -4438,9 +4438,14 @@ closes the pad and the case answers in its own words, never a `Retry`
 that sends the refused approval again (question 65 (a)): the landed case
 opens `@noor is already in` (`VouchAskUnusable`), the not-registered case
 answers as its row does (`Not fully registered yet`, the snackbar `@imke
-has to finish registering before you can approve`). Approved or closed
-elsewhere, and can no longer be approved, have no words yet (backlog
-345). The vouch's own act is said as signed, never as landed: it lands
+has to finish registering before you can approve`). Every other case,
+approved or closed elsewhere or no longer approvable, closes the pad
+onto Invites with one snackbar, `@rafa's application isn't waiting
+anymore.`; an applicant who deleted their account has no handle left,
+and it reads `That application isn't waiting anymore.` *blessed (jakob
+2026-12-03, question 65).* A deleted applicant's row leaves the queue and
+the server refuses its approval (decision D, the implementation loop's
+choice, left to it by jakob 2026-12-03). The vouch's own act is said as signed, never as landed: it lands
 with the applicant's registration (question 42).
 
 **The eighth notification reads `@rafa is ready for your approval`** —

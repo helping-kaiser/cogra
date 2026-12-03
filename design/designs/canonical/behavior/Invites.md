@@ -58,9 +58,9 @@ ALWAYS an application's second line reads Ready for your approval GIVEN the read
 
 ALWAYS every application's row carries its own close, the close glyph alone, spoken with the handle it closes, as Close @imke's application
 
-ALWAYS an application's row names the asker Deleted account, and its close's spoken name and every snackbar naming the asker say a deleted account in the handle's place, as Close a deleted account's application GIVEN the asker's account was deleted
+ALWAYS an application's row leaves the queue, and its group's waiting count with it, GIVEN its asker deleted their account
 
-ALWAYS invites.redactedApplication keeps its place and its age in its group, its disc keeping its space and filled with nothing, invites.redactedApplication.title reading Deleted account in the system's voice and no handle under it GIVEN the asker's account was deleted
+WHEN the asker of a waiting application deletes their account -> the row leaves the queue at the next read AND the server refuses its approval AND NEVER a row reads Deleted account in Applications
 
 ALWAYS a live link's card holds the link whole, never truncated, labelled Single use · not used yet or Many uses, captioned with when it expires, with its copy control and Revoke
 

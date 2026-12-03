@@ -48,7 +48,9 @@ WHEN tap Set GIVEN the pick lands at exactly (0, 0) -> the dialog Sign an empty 
 
 WHEN tap Set it anyway in that dialog -> the vouch is signed as Set signs it AND the person is vouched in, starting out cut off AND NEVER the act is blocked
 
-WHEN press Set GIVEN the server refuses the approval because the application turned unusable since the pad opened -> the pad closes AND the case answers in its own words AND NEVER a Retry stands that would send the refused approval again AND NEVER anything is signed or spent
+WHEN press Set GIVEN the server refuses the approval because the application turned unusable since the pad opened -> the pad closes AND the case answers in its own words where the lines below give it some, and every other case as approved or closed elsewhere or no longer approvable answers on Invites with the snackbar @rafa's application isn't waiting anymore. AND NEVER a Retry stands that would send the refused approval again AND NEVER anything is signed or spent
+
+WHEN press Set GIVEN the applicant deleted their account since the pad opened -> the pad closes onto Invites AND the snackbar reads That application isn't waiting anymore. AND the row has left the queue AND NEVER anything is signed or spent
 
 WHEN press Set GIVEN the applicant landed through another vouch since the pad opened -> the pad closes AND VouchAskUnusable opens with its landed case AND NEVER anything is signed
 
