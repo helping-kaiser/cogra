@@ -12176,6 +12176,54 @@
         "notifications.header.title": []
       }
     },
+    "OnboardingLayers": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingPublic": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingShape": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
+    "OnboardingSteps": {
+      "prefix": "onboarding",
+      "keys": {},
+      "nodes": {
+        "onboarding.body": [],
+        "onboarding.dots": [],
+        "onboarding.next": [],
+        "onboarding.skip": [],
+        "onboarding.stage": [],
+        "onboarding.title": []
+      }
+    },
     "OnboardingVouch": {
       "prefix": "onboarding",
       "keys": {},
@@ -19112,6 +19160,65 @@
         "postDetail.reportSheet.title": []
       }
     },
+    "ReportProblem": {
+      "prefix": "reportProblem",
+      "keys": {
+        "reportProblem.facts.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "reportProblem.commit": [],
+        "reportProblem.facts": [],
+        "reportProblem.facts.copyFault": [
+          "failed"
+        ],
+        "reportProblem.facts.runningOn": [],
+        "reportProblem.facts.runningOn.label": [],
+        "reportProblem.facts.runningOn.value": [],
+        "reportProblem.facts.time": [],
+        "reportProblem.facts.time.label": [],
+        "reportProblem.facts.time.value": [],
+        "reportProblem.facts.to": [],
+        "reportProblem.facts.to.copy": [],
+        "reportProblem.facts.to.label": [],
+        "reportProblem.facts.to.value": [],
+        "reportProblem.facts.version": [],
+        "reportProblem.facts.version.label": [],
+        "reportProblem.facts.version.value": [],
+        "reportProblem.header": [],
+        "reportProblem.header.back": [],
+        "reportProblem.note": [],
+        "reportProblem.whatHappened": [],
+        "reportProblem.whatHappened.input": [],
+        "reportProblem.whatHappened.label": []
+      }
+    },
+    "ReportProblemEmpty": {
+      "prefix": "reportProblem",
+      "keys": {},
+      "nodes": {
+        "reportProblem.commit": [],
+        "reportProblem.facts": [],
+        "reportProblem.facts.runningOn": [],
+        "reportProblem.facts.runningOn.label": [],
+        "reportProblem.facts.runningOn.value": [],
+        "reportProblem.facts.time": [],
+        "reportProblem.facts.time.label": [],
+        "reportProblem.facts.time.value": [],
+        "reportProblem.facts.to": [],
+        "reportProblem.facts.to.copy": [],
+        "reportProblem.facts.to.label": [],
+        "reportProblem.facts.to.value": [],
+        "reportProblem.facts.version": [],
+        "reportProblem.facts.version.label": [],
+        "reportProblem.facts.version.value": [],
+        "reportProblem.header": [],
+        "reportProblem.header.back": [],
+        "reportProblem.note": [],
+        "reportProblem.whatHappened": [],
+        "reportProblem.whatHappened.input": [],
+        "reportProblem.whatHappened.label": []
+      }
+    },
     "Reset": {
       "prefix": "reset",
       "keys": {},
@@ -23435,7 +23542,8 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.vouchCard.dismissFault": "the vouchCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "feed.band": [],
@@ -23530,6 +23638,9 @@
         "feed.vouchCard.avatar": [],
         "feed.vouchCard.body": [],
         "feed.vouchCard.dismiss": [],
+        "feed.vouchCard.dismissFault": [
+          "dismiss-failed"
+        ],
         "feed.vouchCard.hint": [],
         "feed.vouchCard.stance": [],
         "feed.vouchCard.stance.anchor": [],

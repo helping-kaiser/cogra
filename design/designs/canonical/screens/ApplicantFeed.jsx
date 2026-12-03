@@ -40,7 +40,9 @@
    hasn't reached your application yet.` on the web, `…is in this app…` in
    the app — and `Create my key` gives way to the house line `That didn't go
    through.` with `Retry` at its end, the Invites copy fault's shape
-   (`SigningPending row`, `invites.link.copyFault`), named `attachFault`.
+   (`SigningPending row`, `invites.link.copyFault`), named `attachFault`. On
+   the olive the line and its `Retry` read in the card's own ink, never the
+   error colour (`TaskCard`'s `NOTICE_INKS`).
    `create` is the card for a key not yet made. */
 export const NODE = "feed";
 export const PROPS = {

@@ -615,10 +615,23 @@ function HistoryDayDivider({ children, node, nodeKey }) {
    AA floor for a label and under 3:1 for the mark — and the page's own inks
    fare no better (`on-surface-variant` 4.0:1 light, `on-surface` 1.8:1
    dark). So the card scopes `--primary`, `--outline`, `--on-surface`,
-   `--on-surface-variant` and `--text-secondary` to `on-tertiary-container`
-   (4.6:1): the mark, an outlined or text button, an inline action and a
-   master drawn inside the card (the ask link's block) all read in the
-   panel's own pair — the reason `inverse` exists, carried to the rest. */
+   `--on-surface-variant`, `--text-secondary` and `--text-failure` to
+   `on-tertiary-container` (4.6:1): the mark, an outlined or text button, an
+   inline action, a master drawn inside the card (the ask link's block) and a
+   fault line all read in the panel's own pair — the reason `inverse` exists,
+   carried to the rest. A fault line on the olive says its failure in words
+   and `Retry`, never in the error colour, which measures 3.4:1 light and
+   1.2:1 dark on this ground. `NOTICE_INKS` is the set, shared with the vouch
+   card's lines. */
+const NOTICE_INKS = {
+  color: "var(--on-tertiary-container)",
+  "--primary": "var(--on-tertiary-container)",
+  "--outline": "var(--on-tertiary-container)",
+  "--on-surface": "var(--on-tertiary-container)",
+  "--on-surface-variant": "var(--on-tertiary-container)",
+  "--text-secondary": "var(--on-tertiary-container)",
+  "--text-failure": "var(--on-tertiary-container)",
+};
 function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
   const notice = tone === "notice";
   const ground = notice ? "var(--tertiary-container)" : "var(--surface-card)";
@@ -630,16 +643,7 @@ function TaskCard({ title, body, bodyDisplay, tone, children, node }) {
         boxSizing: "border-box",
         border: "var(--ring-task-width) solid transparent",
         background: `linear-gradient(${ground}, ${ground}) padding-box, var(--ring-task) border-box`,
-        ...(notice
-          ? {
-              color: "var(--on-tertiary-container)",
-              "--primary": "var(--on-tertiary-container)",
-              "--outline": "var(--on-tertiary-container)",
-              "--on-surface": "var(--on-tertiary-container)",
-              "--on-surface-variant": "var(--on-tertiary-container)",
-              "--text-secondary": "var(--on-tertiary-container)",
-            }
-          : {}),
+        ...(notice ? NOTICE_INKS : {}),
       }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
@@ -4116,11 +4120,53 @@ function ChangeHandleBody({ value = "" } = {}) {
    `Send by email` is live whatever the field holds — the carve-out from the
    disabled-until-filled law (readme §4, *Interaction states*; jakob
    2026-10-05): the law gates commits, and a handoff that only prefills
-   another app's draft is not one. */
-function ReportProblemBody({ words }) {
+   another app's draft is not one.
+
+   THE `To` ROW CARRIES A COPY CONTROL, ALWAYS (jakob 2026-11-30, 28d: "give
+   the email adress as copy to clipboard option"): the invite link's copy
+   glyph (`PayoutAddress`'s control, drawn here as `ReportCopyGlyph`), named
+   `Copy the address`, the master's own name. It stands whatever the device
+   has for mail, because a browser cannot know. A copy that does not go
+   through says so in the house line under the row it was pressed on
+   (`copyFault`, the `copy` chip's `failed`), as the invite link's copy fault
+   stands on its card.
+
+   REGISTERED under `reportProblem` (seam 505): the band `header`, the field
+   `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
+   `.time` with the copy control `facts.to.copy` and its fault
+   `facts.copyFault`, the line under them `note`, and `Send by email`
+   `commit`. The headline and the lead are the page's words, unnamed. */
+function ReportCopyGlyph({ node }) {
+  return (
+    <button
+      type="button"
+      aria-label="Copy the address"
+      onClick={() => {}}
+      data-node={node}
+      className="cg-state cg-focus cg-hit"
+      style={{
+        width: "32px",
+        height: "32px",
+        display: "grid",
+        placeItems: "center",
+        border: 0,
+        background: "none",
+        borderRadius: "var(--radius-full)",
+        color: "var(--text-secondary)",
+        padding: 0,
+        cursor: "pointer",
+        flex: "none",
+      }}
+    >
+      <Icon name="content_copy" size={18} />
+    </button>
+  );
+}
+
+function ReportProblemBody({ words, copyFailed }) {
   return (
     <>
-      <PageHeader backHref="#" backLabel="Back" />
+      <PageHeader backHref="#" backLabel="Back" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
         <h1
           style={{
@@ -4147,24 +4193,31 @@ function ReportProblemBody({ words }) {
         </p>
 
         <div style={{ marginTop: 24 }}>
-          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} />
+          <TextField id="report-what-happened" label="What happened" rows={4} value={words ?? ""} node="whatHappened" />
         </div>
 
-        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }}>
-          <FactRow label="To" value={REPORT_ADDRESS} />
-          <FactRow label="Version" value={RUNNING_VERSION} />
-          <FactRow label="Running on" value="Firefox on Ubuntu" />
-          <FactRow label="Time" value="01.10.2026, 14:32" last />
+        <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
+          <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
+          {copyFailed && (
+            <div style={{ display: copyFailed }} data-node-chip="copy" data-node-key="failed">
+              <div data-node="copyFault">
+                <SigningPending row message="That didn't go through." onRetry={() => {}} />
+              </div>
+            </div>
+          )}
+          <FactRow label="Version" value={RUNNING_VERSION} node="version" />
+          <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
+          <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
         </div>
 
         <div style={{ marginTop: 12 }}>
-          <QuietNote>
+          <QuietNote node="note">
             That's all that goes with your words — no account, no key, nothing you've posted.
           </QuietNote>
         </div>
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-          <Button style={{ width: "100%" }}>Send by email</Button>
+          <Button style={{ width: "100%" }} node="commit">Send by email</Button>
         </div>
       </div>
     </>
@@ -5198,6 +5251,20 @@ function ScoreColumn({ children }) {
     <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 12, padding: "8px 16px 0" }}>
       {children}
     </div>
+  );
+}
+
+/* THE STEP'S OWN SENTENCE (jakob 2026-11-30, question 12: "two lines in
+   boxes is fine just not more"). Where a step stands alone — the one step's
+   note on `RankHop`, the records' line on `RankRecords` — it keeps the
+   giver's handle, wraps at its spaces with the handle one unit
+   (`nameInText`), and stops at two lines, cut at its end with "…". The step
+   rows on `RankPath` are one line and name no giver. */
+function TraceStepLine({ text }) {
+  return (
+    <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+      <NameInText text={text} />
+    </span>
   );
 }
 
@@ -6326,7 +6393,17 @@ const ApplicationGroup = ({ label, count, node, nodeKey }) => (
    320-12): the inviter's handle, in the title and the body alike, passes
    through `nameInText`, one unit that never stands on two lines, as
    `VouchAsk`'s title does. `handle` draws it
-   (`NamesLong` passes the longest legal one). */
+   (`NamesLong` passes the longest legal one).
+
+   EVERY INK ON THE OLIVE IS THE REGISTER'S, as on `TaskCard`, but scoped
+   per line rather than over the whole card: the vouch-back pad blooms
+   inside the card's box (`VouchBackPad`) on its own dialog ground and keeps
+   the page's inks, so a card-wide scope would turn the pad's words olive.
+   So each line the card draws on its ground carries `NOTICE_INKS` itself —
+   the title, body and hint the card's ink, the fault line in the row (a
+   failed `Got it`, `VouchBack`) and its `Retry` through the scope, and the
+   stance control's own row line through its `rowInks` — never the error
+   colour or `primary`. */
 function VouchBackCard({ body, actions, handle = "mira", node }) {
   return (
     <Card style={{ flex: "none", background: "var(--tertiary-container)", color: "var(--on-tertiary-container)" }} node={node}>
@@ -6959,8 +7036,20 @@ function NewInviteSheet() {
    The frame's names are the `onboarding` prefix's (round 7): `skip`, `title`,
    `body`, `dots`, `next`, and `stage` for the illustration, whose labelled
    pieces its board names; every board this frame stands on that is not
-   registered renders them stripped. */
+   registered renders them stripped.
+
+   THE INTRO SHIPS AS DRAWN, SO IT DRAWS ONLY jakob's OWN PICTURES AND NO
+   PICTURE OF A PERSON (jakob 2026-11-30, question 27). The friend you follow
+   is `CoGra Dev` · `@cogra_dev`, the official account, whose face is the
+   purple flower (`intro-flower.jpg`); the post on card 1 is the lake, the
+   layered post on card 4 the workbench, the earrings and the cup (the
+   `intro-*.jpg` fixtures, re-encoded without metadata; `assets/photos/`
+   records where they come from). Everyone else on the cards wears their
+   monogram, and the reader's own face (`you`) is the reader's own picture,
+   their monogram where they have none — the board draws the sample
+   reader's. No other board takes these people or pictures. */
 const INTRO_STEPS = 5;
+const COGRA_DEV = { handle: "cogra_dev", displayName: "CoGra Dev", src: "intro-flower.jpg" };
 
 function IntroDots({ step }) {
   return (

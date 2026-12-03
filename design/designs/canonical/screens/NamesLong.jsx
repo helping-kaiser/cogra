@@ -115,7 +115,7 @@ export function Screen() {
             the inviter. */}
         <VouchBackCard
           handle={LONG_HANDLE}
-          body={`Vouch back to open the way from your side — your opinion toward ${H}, and your feed grows from it.`}
+          body={`You're in. Vouch back to open the way from your side — your opinion toward ${H}, and your feed grows from it.`}
           actions={
             <Button variant="text" style={{ color: "var(--on-tertiary-container)" }}>
               Got it

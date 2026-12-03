@@ -34,7 +34,7 @@ WHEN the email is verified -> feed.verifyCard leaves AND the cards still owed st
 
 WHEN the key is attached -> feed.keyCard leaves AND the cards still owed stay
 
-WHEN the applicant's own key, on this device and not yet attached, fails to attach -> feed.keyCard reads Attach your key AND feed.keyCard.attachFault reads That didn't go through. with Retry at its end in the place of Create my key AND NEVER a fresh key is offered in its place AND NEVER the key is said to belong to another account
+WHEN the applicant's own key, on this device and not yet attached, fails to attach -> feed.keyCard reads Attach your key AND feed.keyCard.attachFault reads That didn't go through. with Retry at its end in the place of Create my key, in the card's own ink AND NEVER the line takes the error colour AND NEVER a fresh key is offered in its place AND NEVER the key is said to belong to another account
 
 WHEN tap the Retry of feed.keyCard.attachFault -> the same key is attached again AND feed.keyCard leaves once it is attached
 

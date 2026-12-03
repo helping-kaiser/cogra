@@ -54,6 +54,13 @@ export interface StanceControlProps {
    *  read on, the vouch card's (`var(--on-tertiary-container)`). A set stance
    *  still shows its own emoji face. */
   lineFaceInk?: string;
+  /** The host ground's inks for the row's own lines (a hold that did not
+   *  sign, the write rule's refusal, a comfort that failed): custom
+   *  properties scoped to those lines alone, never the pad, which keeps the
+   *  page's inks on its own dialog ground. The vouch card passes the olive
+   *  register's set (`--text-failure`, `--primary`, … as
+   *  `on-tertiary-container`), so the line reads in the card's ink. */
+  rowInks?: Record<string, string>;
   /**
    * The pad's "?" accessible name (jakob's ruling A7) — the name of the
    * dialog it belongs to, not a generic one, on a board that draws a named

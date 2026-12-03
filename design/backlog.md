@@ -7105,3 +7105,21 @@ written as numbers. The board cannot show the rule's result at 360 (16 px on 20)
 sidecar's fit rule (`TagPage.md`, `tagPage.name`: the largest whole pixel from 22 down that holds two
 lines, never below 12, leading round(size × 28 / 22)) is the law; the drawn numbers are a 390 sample.
 No change now.
+### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30**
+
+Round 70, item 1's sweep (the research's section A, row 3). On `Reel` the unsigned stance line draws
+`That didn't sign.` in `--text-failure` on the rail's plate, `rgba(0,0,0,0.6)` over the video
+(`Reel.jsx:159`; the reel is `data-theme="dark"`, so the ink is `#ff6b95`). Over a black frame it
+reads 7.79:1; over a white one the plate is `#666666` and it reads 2.13:1, under §10's 4.5:1. The plate's
+white text is checked against the lightest fixture photograph (readme §4); the error ink inside it is
+not. Not the olive register, so not changed in round 70. Two ways that pass, both drawing-level: a
+darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
+words and `Retry` saying the failure as on the olive cards.
+
+### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30**
+
+Round 70 (jakob 2026-11-30: "NO HUMAN USES LONG DASHES! ESPECIALLY NOT IN A POST TITLE"). The intro's
+titles carry none now, but `Low tide at six tomorrow — anyone walking the flats?` stands as `@tobias`'s
+sample post on other boards: `TOBIAS_POST` (`_shared.jsx`, the post every board drawing it shows), the
+list at `_shared.jsx`'s `{ kind: "post", … by: TOBIAS }` row and `RefsSheet`'s third reference. Each
+needs a new title without a dash, his to give or to bless; the product's own copy keeps its dashes.
