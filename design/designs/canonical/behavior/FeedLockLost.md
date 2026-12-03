@@ -32,6 +32,6 @@ ALWAYS feed.keyCard stands on this device after the notice is put away, and has 
 
 WHEN press feed.keyCard.deleteAccount -> the DeleteAccount page opens on what goes and what stays
 
-ALWAYS every signing door on the account answers as a key-absent door does, its notice opening and nothing staged or signed, and never offers Restore the key, GIVEN the account can never sign again
+ALWAYS every signing door on the account shows the standing card's own sentences in its key notice's place, nothing staged or signed, and offers neither Keep it pending, restore later nor Keep the draft, and never Restore the key, GIVEN the account can never sign again
 
 ALWAYS feed.band, the posts and feed.bottomBar beneath the cards answer as they do on the feed

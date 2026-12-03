@@ -6,6 +6,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import type { PreparedKey } from "@/lib/identity/key-ceremony";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
 import { Button } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
@@ -19,7 +20,8 @@ export function KeyCeremonyView() {
   const router = useRouter();
 
   const [inProgress, setInProgress] = useState(false);
-  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [prepared, setPrepared] = useState<PreparedKey | null>(null);
+  const recoveryCode = prepared?.code ?? null;
   const [confirmingDecline, setConfirmingDecline] = useState(false);
   const [attachError, setAttachError] = useState<"network" | "keyInUse" | null>(null);
 
@@ -31,32 +33,18 @@ export function KeyCeremonyView() {
 
   // THE CODE SCREEN IS A TRAP (design/readme.md §13, entry): no back
   // affordance, and the only way out is the code typed or pasted back. The
-  // code is minted here, shown exactly once and never stored, so a
-  // navigation that leaves this screen destroys it — on the web that is the
-  // Back gesture and the reload, neither of which a drawn screen can refuse
-  // by simply omitting a control.
-  //
-  // Back is absorbed by an extra history entry: the press lands on the
-  // sentinel, which is this same URL, and the handler puts another one back.
-  // Next.js documents `window.history.pushState` as router-integrated, so
-  // the entry stays in step with the App Router
-  // (node_modules/next/dist/docs/01-app/01-getting-started/04-linking-and-navigating.md
-  // "Native History API"). Reload and tab-close get `beforeunload`, whose
-  // `preventDefault` is MDN's own way to ask the browser for its
-  // leave-this-page confirmation
-  // (https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event).
+  // browser's back is held by the code screen itself (`RecoveryCode`). Reload
+  // and tab-close get `beforeunload`, whose `preventDefault` is MDN's own way
+  // to ask the browser for its leave-this-page confirmation
+  // (https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event)
+  // — a courtesy only: nothing exists before the press, so leaving costs the
+  // unconfirmed code and nothing else (RecoveryCode.md:41).
   const showingCode = recoveryCode !== null;
   useEffect(() => {
     if (!showingCode) return;
-    const hold = () => window.history.pushState(null, "", window.location.href);
     const confirmLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
-    hold();
-    window.addEventListener("popstate", hold);
     window.addEventListener("beforeunload", confirmLeaving);
-    return () => {
-      window.removeEventListener("popstate", hold);
-      window.removeEventListener("beforeunload", confirmLeaving);
-    };
+    return () => window.removeEventListener("beforeunload", confirmLeaving);
   }, [showingCode]);
 
   const finish = () => {
@@ -81,15 +69,15 @@ export function KeyCeremonyView() {
     return true;
   };
 
+  // Mints and seals in memory only; the key is kept, attached and backed up
+  // at the typed-back press (RecoveryCode.md:33).
   const onAccept = async () => {
-    if (inProgress || recoveryCode !== null) return;
-    if (!(await mintAndAttach())) return;
-    const code = await ceremony.createPendingBackup();
-    // The code shows even when the upload fails — the blob stays parked
-    // and every poll pass retries.
-    await ceremony.uploadPendingBackup();
+    if (inProgress || prepared !== null) return;
+    setInProgress(true);
+    setAttachError(null);
+    const next = await ceremony.prepareBackedKey();
     setInProgress(false);
-    setRecoveryCode(code);
+    setPrepared(next);
   };
 
   const onConfirmDecline = async () => {
@@ -104,7 +92,7 @@ export function KeyCeremonyView() {
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-12">
       <h1 className="text-headline-small">Your key, your actor</h1>
 
-      {recoveryCode === null ? (
+      {prepared === null ? (
         <>
           <p className="text-body-medium text-on-surface-variant">
             Your posts, relationships, and standing belong to a signing key that lives only on your
@@ -181,9 +169,13 @@ export function KeyCeremonyView() {
           <Card>
             <RecoveryCode
               testId="backup_code"
-              code={recoveryCode}
+              code={prepared.code}
               explainer="Write this code down and keep it somewhere safe. It is shown only this once — CoGra cannot recover it for you."
-              onConfirmed={finish}
+              onConfirmed={async () => {
+                if (!(await prepared.confirm())) return false;
+                finish();
+                return true;
+              }}
             />
           </Card>
         </>

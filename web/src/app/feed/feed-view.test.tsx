@@ -7,6 +7,7 @@ import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { securityNotices } from "@/lib/session/security-notices";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -2092,5 +2093,120 @@ describe("FeedView's stream door (RL-1)", () => {
     expect(streamBack(stream!.snapshot.origin)).toEqual({ href: "/feed", label: "Back to feed" });
     expect(reads.ranks.length).toBe(ranks);
     forgetStream();
+  });
+});
+
+// ProfileEdit.md:101, ComposeExpired.md:13, :15: a taken profile change that
+// never lands arrives in the feed as the did-not-land card of its family,
+// read off the waiting write's own `stagedWrite` as the feed opens.
+describe("a profile change that did not land", () => {
+  const stagedWriteIs = (state: string | null) =>
+    gqlLink.query("StagedWrite", ({ variables }) =>
+      HttpResponse.json({
+        data: {
+          stagedWrite:
+            state === null
+              ? null
+              : {
+                  __typename: "StagedWrite",
+                  id: variables.id,
+                  state,
+                  carried: false,
+                  family: "REGISTRATION",
+                  canonicalProposal: "AA==",
+                  verifiedAct: null,
+                  record: null,
+                },
+        },
+      }),
+    );
+
+  beforeEach(() => {
+    window.localStorage.removeItem("cogra.profileChangeFate.acct-1");
+    searchParams = new URLSearchParams();
+  });
+
+  it.each([
+    ["EXPIRED", "EXPIRED"],
+    ["reaped", null],
+  ])("stands the profile family's notice when its write comes back %s, and Dismiss takes it away", async (_, state) => {
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWriteIs(state));
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+
+    const card = await screen.findByTestId("compose-expired-profile");
+    expect(within(card).getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
+    // The post family is not raised by it.
+    expect(screen.queryByTestId("compose-expired")).not.toBeInTheDocument();
+    // In the list, above the posts.
+    const list = screen.getByTestId("feed-list");
+    const first = await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list).toContainElement(card);
+
+    fireEvent.click(within(card).getByTestId("compose-expired-profile-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
+  });
+
+  it.each(["RELAYING", "LANDED"])("stands nothing while its write reads %s", async (state) => {
+    let asked = 0;
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", ({ variables }) => {
+        asked += 1;
+        return HttpResponse.json({
+          data: {
+            stagedWrite: {
+              __typename: "StagedWrite",
+              id: variables.id,
+              state,
+              carried: false,
+              family: "REGISTRATION",
+              canonicalProposal: "AA==",
+              verifiedAct: null,
+              record: null,
+            },
+          },
+        });
+      }),
+    );
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    await waitFor(() => expect(asked).toBe(1));
+    expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument();
+  });
+
+  it("asks nothing when no profile change waits", async () => {
+    const asked = vi.fn();
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", () => {
+        asked();
+        return HttpResponse.json({ data: { stagedWrite: null } });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(asked).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument();
+  });
+
+  it("stands both families together when a post and a profile change did not land", async () => {
+    searchParams = new URLSearchParams("compose=expired");
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWriteIs("EXPIRED"));
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const profile = await screen.findByTestId("compose-expired-profile");
+    const postNotice = screen.getByTestId("compose-expired");
+    expect(within(postNotice).getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
+    expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(profile).getByTestId("compose-expired-profile-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
+    expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
 });

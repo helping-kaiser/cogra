@@ -58,6 +58,7 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
 import {
@@ -455,6 +456,9 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
+    // The profile change's watch and its did-not-land notice are the same
+    // device-local tier (`profile/profile-change-fate.ts`).
+    if (accountId !== null) profileChangeFates.forget(accountId);
     // The report's kept words are this account's, as its draft is, and go
     // with it (`report/report-problem.ts`; seam 504 D2).
     if (accountId !== null) forgetKeptWords(accountId);

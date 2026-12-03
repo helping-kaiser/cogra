@@ -84,6 +84,13 @@ interface IdentityStore {
 
     suspend fun saveActorSeed(seed: ByteArray)
 
+    /**
+     * Empties the active account's key slot. Only for a key the account
+     * never had: the ceremony's new key when the approval came first and
+     * the slot was empty before (RecoveryCode.md:37, :47).
+     */
+    suspend fun clearActorSeed()
+
     /** A sealed blob whose upload has not succeeded yet. */
     suspend fun pendingBackupBlob(): ByteArray?
 
