@@ -113,10 +113,13 @@ signed in, and every other account's reads resolve to its own
 slot — until that account signs in again in this browser; then
 it signs at once, with no restore. A kept key is not a locked
 key: until then any same-origin script in this browser profile
-can sign with it (never export it), and the browser keeps the
-key's material in the profile's files, where "non-extractable"
-binds scripts, not someone who copies those files. No raw key
-bytes are kept for it.
+can sign with it (never export it). "Non-extractable" binds
+scripts, not the device: the Web Cryptography API places no
+requirement on how a browser stores key material and says it may
+be persisted to disk, "possibly unencrypted", within reach of
+anyone with the browser's own privileges
+([Web Cryptography Level 2, security considerations for authors](https://w3c.github.io/webcrypto/)).
+No raw key bytes are kept for it.
 
 That wipe shapes the settings backup surface. While the seed is
 retained (backup declined earlier), enabling is one step: seal,
