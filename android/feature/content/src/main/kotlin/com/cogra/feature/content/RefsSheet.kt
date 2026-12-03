@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,6 +100,7 @@ import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.sheetContainerColor
+import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
@@ -151,11 +153,16 @@ class ReferenceReadsViewModel @Inject constructor(references: ReferenceRepositor
 private fun referenceReads(): ReferenceReads =
     LocalReferenceReads.current ?: hiltViewModel<ReferenceReadsViewModel>().reads
 
-/** What the sheet has of its rows: null while their read is out, [failed] when it got no answer. */
+/**
+ * What the sheet has of its rows: null while their read is out, [failed] when
+ * it got no answer. [count] is the card's reference count, the rows' place
+ * while they are out.
+ */
 internal data class CitationsOnOpen(
     val references: List<ReferenceClaimView>?,
     val failed: Boolean,
     val retry: () -> Unit,
+    val count: Int = references?.size ?: 0,
 )
 
 /** One answer of the rows' read: still out, the rows, or no answer. */
@@ -187,9 +194,9 @@ internal fun citationsOnOpen(node: CitingNode, count: Int, held: List<ReferenceC
     }
     val retry = { attempt += 1 }
     return when (val answer = read) {
-        RowsRead.Out -> CitationsOnOpen(null, failed = false, retry = retry)
+        RowsRead.Out -> CitationsOnOpen(null, failed = false, retry = retry, count = count)
         is RowsRead.Rows -> CitationsOnOpen(answer.rows, failed = false, retry = retry)
-        RowsRead.Failed -> CitationsOnOpen(null, failed = true, retry = retry)
+        RowsRead.Failed -> CitationsOnOpen(null, failed = true, retry = retry, count = count)
     }
 }
 
@@ -290,7 +297,20 @@ internal fun RefsSheetContent(
     }
 }
 
-/** The citations' section: the rows once read, else the wait or the fault in their place. */
+/**
+ * The citations' section: the rows once read, else the wait or the fault in
+ * their place.
+ *
+ * THE SHEET STANDS AT ITS FINAL HEIGHT FROM THE MOMENT IT RISES AND NEVER GROWS
+ * (jakob's ruling 6, seam 513: "the references sheet opens at its final height
+ * from the card's count, `Loading…` in the rows' place … it never grows"). The
+ * count is the rows' number (`RefsSheet.md`: "the References section's rows
+ * are as many as the card's reference count") and every row stands at the
+ * touch floor ([NodeRow]), so while the rows are out their caption stands and
+ * one block holds the count's height of rows — the wait, then `Loading…` or
+ * the fault, inside it (readme §4, *Loading*: "nothing moves when it
+ * arrives"). The web's twin is `web/src/lib/ui2/refs-sheet.tsx`.
+ */
 private fun LazyListScope.citationRows(
     cited: CitationsOnOpen,
     late: Boolean,
@@ -299,23 +319,42 @@ private fun LazyListScope.citationRows(
     testTagPrefix: String,
 ) {
     val references = cited.references
-    when {
-        references != null -> {
-            if (references.isNotEmpty()) {
-                item { SectionLabel(stringResource(R.string.content_refs_section_references)) }
-            }
-            items(references, key = { it.targetId }) { claim ->
-                ReferenceRow(claim, openActor, openPost, testTagPrefix)
-            }
+    if (references != null) {
+        if (references.isNotEmpty()) {
+            item { ReferencesCaption(testTagPrefix) }
         }
-        cited.failed -> item { RowsFault(cited.retry, testTagPrefix) }
-        late -> item {
-            LoadingState(
-                testTag = "${testTagPrefix}_refs_loading",
-                modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x3),
-            )
+        items(references, key = { it.targetId }) { claim ->
+            ReferenceRow(claim, openActor, openPost, testTagPrefix)
+        }
+        return
+    }
+    if (cited.count <= 0) return
+    item { ReferencesCaption(testTagPrefix) }
+    item {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Layout.TouchTargetMin * cited.count)
+                .testTag("${testTagPrefix}_refs_rows_place"),
+        ) {
+            when {
+                cited.failed -> RowsFault(cited.retry, testTagPrefix)
+                late -> LoadingState(
+                    testTag = "${testTagPrefix}_refs_loading",
+                    modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x3),
+                )
+            }
         }
     }
+}
+
+/** The References section's caption, standing as soon as the count says rows are coming. */
+@Composable
+private fun ReferencesCaption(testTagPrefix: String) {
+    SectionLabel(
+        text = stringResource(R.string.content_refs_section_references),
+        modifier = Modifier.testTag("${testTagPrefix}_refs_references_caption"),
+    )
 }
 
 /** The rows' read got no answer: the house transport line over `Retry`, in the rows' place. */
@@ -488,7 +527,7 @@ private fun NodeRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = Layout.TouchTargetMin)
             .padding(horizontal = Space.x6, vertical = Space.x1)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
             .testTag(testTag),
