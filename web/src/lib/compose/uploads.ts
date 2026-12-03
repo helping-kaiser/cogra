@@ -33,7 +33,7 @@ import { compressVideo } from "@/lib/ui2/media/compress-video";
 import { encodeForUpload } from "@/lib/ui2/media/encode-image";
 import { stripVideoMetadata } from "@/lib/ui2/media/strip-video";
 import { TOO_BIG_PICTURE, type PickScale } from "./pick";
-import type { AssetUpload, CoverAsset, PickedAsset } from "./wizard";
+import { SERVER_REFUSED, type AssetUpload, type CoverAsset, type PickedAsset } from "./wizard";
 
 export type UploadStep = (next: AssetUpload) => void;
 
@@ -68,17 +68,7 @@ export const MEDIA_POLL_DELAY_MS = 1_000;
 export const ECHO_MISMATCH = "The server couldn't finish that upload.";
 
 /** What an upload leg is carrying, as its refusal names it. */
-type Subject = "picture" | "video";
-
-/**
- * The row's line for an asset the server will never serve: the refused form
- * of `ComposeUploading.md` (`One picture didn't upload.`, `That video didn't
- * upload.`), which `Remove it` alone follows.
- */
-export const SERVER_REFUSED: Readonly<Record<Subject, string>> = {
-  picture: "One picture didn't upload.",
-  video: "That video didn't upload.",
-};
+type Subject = keyof typeof SERVER_REFUSED;
 
 function refusalFor(errors: readonly UserError[], subject: string): string {
   const first = errors[0];
