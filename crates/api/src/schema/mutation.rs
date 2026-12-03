@@ -2011,7 +2011,8 @@ impl Mutation {
     /// exists, so this writes only the queue entry; approving it is the
     /// ordinary approveApplicants act, with the stance values chosen
     /// there, and the entry waits with no timer. ASK_LINK_UNUSABLE when
-    /// the id is unknown, the applicant has already landed, or an
+    /// the id is unknown, the applicant's account deletion has executed,
+    /// the applicant has already landed, or an
     /// application of theirs already waits in the caller's own queue — or
     /// sits there approved, the caller's vouch still in flight; a live
     /// application in another member's queue never refuses (several
@@ -2046,8 +2047,10 @@ impl Mutation {
     /// first vouch-Opinion on any of its paths have both confirmed; a vouch
     /// that never lands lapses and its path waits again. Requires an
     /// approvable application: email verified and key attached; an
-    /// already-approved, rejected, or foreign-queue application, or one
-    /// whose applicant already landed, refuses with BAD_INPUT pinned to
+    /// already-approved, rejected, or foreign-queue application, one
+    /// whose applicant already landed, or one whose applicant's account
+    /// deletion executed (`no longer approvable`, refused before anything
+    /// is charged, funded or staged), refuses with BAD_INPUT pinned to
     /// its entry.
     async fn approve_applicants(
         &self,

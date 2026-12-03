@@ -520,7 +520,9 @@ describe("runUpload — waiting for a PROCESSING asset", () => {
     expect(polls).toBe(2);
   });
 
-  it("reports the server's own reason, not retryable, when the poll settles FAILED", async () => {
+  // ComposeUploading.md:27 — a failed re-encode reads as a file the server
+  // refused: the board's words, never the server's developer-facing reason.
+  it("reads the board's refused line, not retryable, when the poll settles FAILED", async () => {
     encodable();
     mswServer.use(
       gqlLink.mutation("UploadMedia", () =>
@@ -553,12 +555,58 @@ describe("runUpload — waiting for a PROCESSING asset", () => {
       { kind: "encoding" },
       { kind: "uploading" },
       { kind: "processing", mediaId: "m-bad" },
-      {
-        kind: "failed",
-        message: "This video's format isn't one the server can serve.",
-        retryable: false,
-      },
+      { kind: "failed", message: "One picture didn't upload.", retryable: false },
     ]);
+  });
+
+  it("a clip whose re-encode FAILED reads That video didn't upload., never the server's reason", async () => {
+    mswServer.use(
+      gqlLink.mutation("UploadMedia", () =>
+        HttpResponse.json({
+          data: {
+            uploadMedia: {
+              __typename: "UploadMediaPayload",
+              media: mediaFields("m-clip", {
+                state: "PROCESSING",
+                mimeType: "video/mp4",
+                uploadDigest: STRIPPED_DIGEST,
+              }),
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("MediaAttachmentStatus", () =>
+        HttpResponse.json({
+          data: {
+            mediaAttachment: mediaFields("m-clip", {
+              state: "FAILED",
+              mimeType: "video/mp4",
+              uploadDigest: STRIPPED_DIGEST,
+              failureReason: "ffmpeg exited with status 1",
+            }),
+          },
+        }),
+      ),
+    );
+    const clip: PickedAsset = {
+      ...asset,
+      id: "v-bad",
+      file: new Blob([new Uint8Array([0, 0, 0, 24]) as BlobPart], { type: "video/mp4" }),
+      kind: "video",
+    };
+    const { seen, step } = steps();
+
+    await runVideoUpload(apolloClient(), guard, clip, null, step, () => {}, SCALE, {
+      sleep: noSleep,
+    });
+
+    expect(seen.at(-1)).toEqual({
+      kind: "failed",
+      message: "That video didn't upload.",
+      retryable: false,
+    });
+    expect(JSON.stringify(seen)).not.toContain("ffmpeg");
   });
 });
 

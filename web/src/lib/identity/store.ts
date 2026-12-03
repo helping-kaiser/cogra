@@ -87,6 +87,12 @@ type UxRecord = {
   lock?: string;
   /** A lock begun and not yet finished; the next start completes it. */
   lockPending?: boolean;
+  /**
+   * The pending lock is the person's own sign-out here, whose commit purges
+   * a backed key it cannot seal. Absent, the commit keeps that key in place:
+   * a lock begun by a session ended elsewhere never erases key material.
+   */
+  lockPurgesKey?: boolean;
 };
 
 const EMPTY_UX: UxRecord = { ephemeral: false };
@@ -123,6 +129,14 @@ export type UnlockedCustody = {
 
 export type { HandshakeRecord };
 
+/** One account's key material, opaque to everyone but this store. */
+export type KeyMaterial = {
+  readonly account: string;
+  readonly actor: unknown;
+  readonly blob: unknown;
+  readonly handshakes: readonly (readonly [IDBValidKey, unknown])[];
+};
+
 export type IdentityStore = {
   /** The account's custody key, or null before the ceremony ran on this device. */
   actorKey(): Promise<ActorKey | null>;
@@ -136,6 +150,19 @@ export type IdentityStore = {
   saveActor(seed: Uint8Array, retainSeed: boolean): Promise<ActorKey>;
   /** Wipes the raw seed once a backup blob is uploaded; custody is the CryptoKey alone. */
   clearActorSeed(): Promise<void>;
+  /**
+   * The active account's key material as it stands — actor record, parked
+   * blob, handshakes — read in one transaction, for `restoreKeyMaterial`.
+   * Held in memory only, by the ceremony that may have to undo its keep.
+   */
+  keyMaterial(): Promise<KeyMaterial>;
+  /**
+   * Puts the key material back exactly as `keyMaterial` read it, in one
+   * transaction: what was absent is removed, what stood is written back
+   * (RecoveryCode.md:37 — a key kept at the press but never attached must not
+   * stand where the one before it stood).
+   */
+  restoreKeyMaterial(material: KeyMaterial): Promise<void>;
   savePendingBackupBlob(blob: Uint8Array): Promise<void>;
   pendingBackupBlob(): Promise<Uint8Array | null>;
   clearPendingBackupBlob(): Promise<void>;
@@ -190,15 +217,28 @@ export type IdentityStore = {
   holdLock(account: string, lock: HeldLock): Promise<string | null>;
   /** Forgets the lock locally: id and key, in one transaction. Never touches a locked set. */
   dropLock(account: string): Promise<void>;
-  setLockPending(account: string, pending: boolean): Promise<void>;
+  /**
+   * Marks a lock begun (or finished). `purgesKey` records which lock it is —
+   * true only for the person's own sign-out — so a start that finishes it
+   * treats a backed key as that lock would have.
+   */
+  setLockPending(account: string, pending: boolean, purgesKey?: boolean): Promise<void>;
   isLockPending(account: string): Promise<boolean>;
+  /** Whether the pending lock is the person's own sign-out (`setLockPending`'s `purgesKey`). */
+  pendingLockPurgesKey(account: string): Promise<boolean>;
   /** The plaintext custody a lock reads (seed and records; never the CryptoKey). */
   custodyOf(account: string): Promise<SlotCustody>;
   /**
    * THE LOCK'S COMMIT, one transaction (sign-out-custody §3.5 LOCK step 4):
-   * writes the locked set and removes the actor record (CryptoKey and seed
-   * both), the parked blob, the handshakes and the held lock key. The ux
-   * record keeps the flag, the lock's id and the pending mark.
+   * writes the locked set and removes the parked blob, the handshakes and the
+   * held lock key. The ux record keeps the flag, the lock's id and the
+   * pending mark.
+   *
+   * THE ACTOR RECORD (CryptoKey and seed) goes only when the set carries its
+   * seed, or when `purgeUnsealedKey` says so — the person's own sign-out of a
+   * backed key, which has no bytes to seal. Otherwise it stays in place,
+   * refused by the app until the account signs in here again: a backed key
+   * on a session ended elsewhere is kept, never erased.
    *
    * CONDITIONAL: it commits only while the slot still holds its lock key and
    * holds no locked set, and answers whether it did. A second lock racing the
@@ -206,14 +246,7 @@ export type IdentityStore = {
    * writes nothing, so a locked set is never overwritten by a later read of a
    * slot the first lock already emptied.
    */
-  commitLock(account: string, locked: readonly LockedRecord[]): Promise<boolean>;
-  /**
-   * Removes the key material of a slot whose backup is positively known —
-   * actor record, parked blob, handshakes — and nothing else: the draft, the
-   * flag and the lock stay (sign-out-custody §3.2, a backed key on a session
-   * ended elsewhere). The key survives in its backup.
-   */
-  purgeBackedKeyMaterial(account: string): Promise<void>;
+  commitLock(account: string, locked: readonly LockedRecord[], purgeUnsealedKey: boolean): Promise<boolean>;
   /** The locked set, or null when the slot is not locked. */
   lockedSet(account: string): Promise<readonly LockedRecord[] | null>;
   /**
@@ -583,6 +616,41 @@ export function createIdentityStore(deps: {
       );
     },
 
+    async keyMaterial() {
+      const account = await forWrite();
+      const tx = (await db()).transaction([ACTOR, BACKUP, HANDSHAKE], "readonly");
+      const prefix = account + KEY_SEPARATOR;
+      const range = IDBKeyRange.bound(prefix, prefix + "￿");
+      const handshakes = tx.objectStore(HANDSHAKE);
+      const [actor, blob, keys, values] = await Promise.all([
+        asPromise(tx.objectStore(ACTOR).get(account)),
+        asPromise(tx.objectStore(BACKUP).get(account)),
+        asPromise(handshakes.getAllKeys(range)),
+        asPromise(handshakes.getAll(range)),
+      ]);
+      return { account, actor, blob, handshakes: keys.map((key, i) => [key, values[i]] as const) };
+    },
+
+    async restoreKeyMaterial(material) {
+      const account = await forWrite();
+      // Another account signed in meanwhile: its slot was never touched by the
+      // keep this undoes, and the material is not its to receive.
+      if (account !== material.account) return;
+      const tx = (await db()).transaction([ACTOR, BACKUP, HANDSHAKE], "readwrite");
+      const landed = committed(tx);
+      const put = (store: string, value: unknown) => {
+        if (value === undefined) tx.objectStore(store).delete(account);
+        else tx.objectStore(store).put(value, account);
+      };
+      put(ACTOR, material.actor);
+      put(BACKUP, material.blob);
+      const handshakes = tx.objectStore(HANDSHAKE);
+      const prefix = account + KEY_SEPARATOR;
+      handshakes.delete(IDBKeyRange.bound(prefix, prefix + "￿"));
+      for (const [key, value] of material.handshakes) handshakes.put(value, key);
+      await landed;
+    },
+
     async savePendingBackupBlob(blob) {
       const account = await forWrite();
       await write(BACKUP, account, blob.slice());
@@ -753,19 +821,29 @@ export function createIdentityStore(deps: {
       await landed;
     },
 
-    async setLockPending(account, pending) {
+    async setLockPending(account, pending, purgesKey = false) {
       await updateRecord<UxRecord>(UX, account, (ux) => {
         const record = ux ?? EMPTY_UX;
-        if (pending) return { ...record, lockPending: true };
-        if (ux === null || ux.lockPending === undefined) return null;
+        if (pending) {
+          const next: UxRecord = { ...record, lockPending: true };
+          if (purgesKey) next.lockPurgesKey = true;
+          else delete next.lockPurgesKey;
+          return next;
+        }
+        if (ux === null || (ux.lockPending === undefined && ux.lockPurgesKey === undefined)) return null;
         const next: UxRecord = { ...record };
         delete next.lockPending;
+        delete next.lockPurgesKey;
         return next;
       });
     },
 
     async isLockPending(account) {
       return (await read<UxRecord>(UX, account))?.lockPending ?? false;
+    },
+
+    async pendingLockPurgesKey(account) {
+      return (await read<UxRecord>(UX, account))?.lockPurgesKey === true;
     },
 
     async custodyOf(account) {
@@ -798,7 +876,9 @@ export function createIdentityStore(deps: {
       };
     },
 
-    async commitLock(account, locked) {
+    async commitLock(account, locked, purgeUnsealedKey) {
+      // The engine's binding of the seed (`device-lock.ts`, KIND_IDENTITY / KEY_ACTOR).
+      const sealsKey = locked.some((r) => r.kind === "identity" && r.key === "actor");
       const stores = [ACTOR, BACKUP, HANDSHAKE, LOCK_KEY, LOCKED];
       const tx = (await db()).transaction(stores, "readwrite");
       const landed = committed(tx);
@@ -815,7 +895,7 @@ export function createIdentityStore(deps: {
             locked.map((r) => ({ kind: r.kind, key: r.key, record: r.record.slice() })),
             account,
           );
-          tx.objectStore(ACTOR).delete(account);
+          if (sealsKey || purgeUnsealedKey) tx.objectStore(ACTOR).delete(account);
           tx.objectStore(BACKUP).delete(account);
           keyStore.delete(account);
           const prefix = account + KEY_SEPARATOR;
@@ -825,25 +905,6 @@ export function createIdentityStore(deps: {
       };
       await landed;
       return done;
-    },
-
-    async purgeBackedKeyMaterial(account) {
-      const tx = (await db()).transaction([ACTOR, BACKUP, HANDSHAKE], "readwrite");
-      const landed = committed(tx);
-      const actor = tx.objectStore(ACTOR).get(account);
-      actor.onsuccess = () => {
-        const record = (actor.result as ActorRecord | undefined) ?? null;
-        // Decided INSIDE the transaction, by the one fact that proves a
-        // backup (`actorSeed`: the seed is wiped only after an upload). A
-        // slot without that proof keeps everything — an unbacked key is the
-        // only copy, and this is never the call that destroys it.
-        if (record === null || record.seed !== null) return;
-        tx.objectStore(ACTOR).delete(account);
-        tx.objectStore(BACKUP).delete(account);
-        const prefix = account + KEY_SEPARATOR;
-        tx.objectStore(HANDSHAKE).delete(IDBKeyRange.bound(prefix, prefix + "￿"));
-      };
-      await landed;
     },
 
     async lockedSet(account) {

@@ -196,6 +196,12 @@ export function SealStep({
       asset.upload.kind === "processing",
   ).length;
   const failed = state.assets.filter((asset) => asset.upload.kind === "failed").length;
+  // A REFUSAL NO RETRY CAN CHANGE (ComposeSealUploading.md:25-27, :17 for a
+  // failed re-encode): the gate keeps the fact alone, no `Signing waits for
+  // it.` and no `Retry`; Back is the way out, to the stage holding Remove it.
+  const refused =
+    failed > 0 &&
+    state.assets.every((asset) => asset.upload.kind !== "failed" || !asset.upload.retryable);
   const bodyLine =
     state.mode === "media"
       ? video
@@ -407,6 +413,7 @@ export function SealStep({
               total={state.assets.length}
               failedCount={video ? 1 : failed}
               failed
+              refused={refused}
               message={
                 video
                   ? "The video didn't upload."

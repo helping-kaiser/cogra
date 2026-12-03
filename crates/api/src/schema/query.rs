@@ -113,7 +113,8 @@ impl Query {
 
     /// Anonymous pre-stage check of an ask link, so a member following
     /// one sees who is asking before anything is written, and the app can
-    /// gate the staging call. Null when the id references no link. It
+    /// gate the staging call. Null when the id references no link, or its
+    /// account's deletion has executed. It
     /// reads and never writes; with a viewer, `usable` and `reason` answer
     /// for that viewer's own queue (WAITING_ON_VIEWER).
     async fn ask_link_check(

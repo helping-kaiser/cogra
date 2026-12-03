@@ -19,8 +19,7 @@
 // absent, and no family is exempt.
 //
 // The expectation lives in the account's identity slot (IdentityStore), so it
-// follows the draft's fate there: locked with it (it is no key material, so a
-// backed key's purge never takes it), purged with the whole set.
+// follows the draft's fate there: locked with it, purged with the whole set.
 
 package com.cogra.domain.signing
 

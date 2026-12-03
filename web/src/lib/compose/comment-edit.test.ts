@@ -14,6 +14,7 @@ import {
   failedLineOf,
   failureRetryable,
   VIDEO_UPLOAD_FAILED,
+  failedClipRowLineOf,
   withAutoCover,
   withClip,
   galleryChanged,
@@ -343,6 +344,33 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
       newFace({ kind: "failed", message: "x", retryable: true }),
     );
     expect(failedLineOf(failedFace)).toBe("One picture didn't upload.");
+    expect(failedClipRowLineOf(failedFace)).toBeNull();
+  });
+
+  // CommentEditVideo.md:19 — the row under a failed clip reads That video
+  // didn't upload.; the gate reads The video didn't upload.
+  it("reads That video under the clip and The video on the gate", () => {
+    const failedClip = withUpload(withClip([], pickedClip()), "clip", {
+      kind: "failed",
+      message: "Couldn't reach the server.",
+      retryable: true,
+    });
+    expect(failedClipRowLineOf(failedClip)).toBe("That video didn't upload.");
+    expect(failedLineOf(failedClip)).toBe("The video didn't upload.");
+  });
+
+  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // a file the server refused, never the server's reason and never Retry.
+  it("reads a failed re-encode as the server's refusal, row and gate", () => {
+    const reencode = withUpload(withClip([], pickedClip()), "clip", {
+      kind: "failed",
+      message: "That video didn't upload.",
+      retryable: false,
+    });
+    expect(failedClipRowLineOf(reencode)).toBe("That video didn't upload.");
+    expect(failedLineOf(reencode)).toBe("The video didn't upload.");
+    expect(editBlocked(reencode, "Words")).toBe("The video didn't upload.");
+    expect(failureRetryable(reencode)).toBe(false);
   });
 
   it("leaves whole, and the comment is its words again", () => {
