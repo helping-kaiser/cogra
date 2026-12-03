@@ -100,6 +100,12 @@ data class UserProfile(
      * keeps the veil ([com.cogra.domain.settings.unveilsSensitive]).
      */
     val contentFilteringSeverityLevel: Int? = null,
+    /**
+     * The account's attached actor public key (base64), null before the key
+     * ceremony — what the device's slot is checked against
+     * ([com.cogra.domain.identity.holdsAccountKey]).
+     */
+    val actorPubkey: String? = null,
 )
 
 /** A minimal reference to another actor, as the actor chip renders it. */

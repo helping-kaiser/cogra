@@ -237,12 +237,12 @@ class RegistrationSignerTest {
     }
 
     @Test
-    fun aRepairAttachTheServerRefusesAsAnotherAccountsKeyReadsKeyInUse() = runTest {
+    fun aRepairAttachTheServerRefusesAsAnotherAccountsKeyReadsFailedLikeAnyRefusal() = runTest {
         onboarding.attachOutcome = Outcome.Refused(listOf(UserError(ErrorCode.ACTOR_KEY_IN_USE, "in use")))
         onboarding.status = status(application = application(keyAttached = false))
         val progress = signer.advance() as RegistrationProgress.AwaitingApproval
         assertThat(progress.keyAttached).isFalse()
-        assertThat(progress.attachFault).isEqualTo(AttachFault.KEY_IN_USE)
+        assertThat(progress.attachFault).isEqualTo(AttachFault.FAILED)
     }
 
     @Test
