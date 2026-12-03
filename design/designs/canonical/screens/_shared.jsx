@@ -1026,11 +1026,13 @@ function LicenseSheet({ license, stacked = false, node }) {
    the rule's dialog shape, never the snackbar). `answer` draws it: the line
    stands in the sheet above the pair, in the failure voice — `failed`, no
    answer, `That didn't send. Try again.`; `refused`, an answered refusal
-   (the day's reports spent, the thing gone), `That didn't go through. Try
-   again.` — and `Report` itself reads `Retry`. `Cancel` keeps its place.
-   The failed copies are drawn unnamed beside the named sheet, so no path
-   moves. */
-const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again." };
+   (the thing gone), `That didn't go through. Try again.` — and `Report`
+   itself reads `Retry`. `Cancel` keeps its place. `limited`, the day's
+   reports spent (jakob 2026-12-03, question 37), reads `Too many tries. Wait
+   a little, then try again.` in the same place, and `Report` keeps its
+   word: asking again at once meets the same answer, so no `Retry`. The
+   failed copies are drawn unnamed beside the named sheet, so no path moves. */
+const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "Too many tries. Wait a little, then try again." };
 function ReportPostSheet({ answer } = {}) {
   const line = REPORT_FAULT_LINES[answer];
   const n = (segment) => (line ? undefined : segment);
@@ -1044,7 +1046,7 @@ function ReportPostSheet({ answer } = {}) {
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", padding: "var(--space-2) var(--space-6) 0" }}>
         <Button variant="text" node={n("cancel")}>Cancel</Button>
-        <Button node={n("report")}>{line ? "Retry" : "Report"}</Button>
+        <Button node={n("report")}>{line && answer !== "limited" ? "Retry" : "Report"}</Button>
       </div>
     </BottomSheet>
   );

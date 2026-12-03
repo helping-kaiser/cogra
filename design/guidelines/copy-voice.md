@@ -1772,7 +1772,9 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   since trying again cannot help within the hour; the Settings switch that
   asks for one goes back, its row's line drawn in round 82 (question 38).
   The eleventh report of a day reads the same general line in the
-  report's sheet, `Report` keeping its word and no `Retry` (question 37). An upload's is on the row, the
+  report's sheet, `Report` keeping its word and no `Retry` (question 37;
+  **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
+  upload's is on the row, the
   upload's own fault: `One picture didn't upload.` or a clip's `That
   video didn't upload.`, with `Retry` (*A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
