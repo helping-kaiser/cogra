@@ -2518,7 +2518,10 @@ impl User {
     /// rejected — oldest first. An application whose applicant has landed
     /// through another member's vouch leaves the queue at that landing: the
     /// row is filtered out on read, nothing is written, and approving it is
-    /// BAD_INPUT. Field-level: resolves only for the approving account.
+    /// BAD_INPUT. An application whose applicant's account deletion has
+    /// executed leaves the same way, and approving it is BAD_INPUT `no
+    /// longer approvable`; a deletion still in its grace leaves nothing.
+    /// Field-level: resolves only for the approving account.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn approval_queue(
         &self,
@@ -2853,7 +2856,9 @@ impl InviteLink {
     }
 
     /// The inviter's approval queue: applications staged through this
-    /// link, with their status, rejected ones included.
+    /// link, with their status, rejected ones included. An applicant whose
+    /// account deletion executed leaves it, unless their application
+    /// landed.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn applications(
         &self,

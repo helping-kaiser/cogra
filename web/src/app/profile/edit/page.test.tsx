@@ -809,3 +809,89 @@ describe("ProfileEditPage", () => {
     });
   });
 });
+
+// BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
+// while the last one has not landed the edit holds (ProfileEdit.md:95-99,
+// ProfileEditSeal.md:85).
+describe("the profile edit holds while the last change settles (ProfileEdit.md:95-99)", () => {
+  function standing(state: () => "LANDED" | "PENDING") {
+    return gqlLink.query("MyProfileStanding", () =>
+      HttpResponse.json({
+        data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: state() } } },
+      }),
+    );
+  }
+
+  function draw(settlingPollMs?: number) {
+    renderWithProviders(
+      <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={settlingPollMs} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+  }
+
+  it("opens held while the last change has not landed: Save inert under the line, the seal never opens", async () => {
+    const seen: { input?: Record<string, unknown> } = {};
+    server.use(myProfileHandler(), standing(() => "PENDING"), capturingUpdate(seen));
+    draw();
+    const line = await screen.findByTestId("profileEdit.settling.line");
+    expect(line).toHaveTextContent("Your last change is still settling.");
+    expect(screen.getByTestId("profileEdit.settling")).toHaveAttribute("role", "status");
+    expect(line.className).not.toContain("text-error");
+    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    // In the place Nothing to sign yet takes, and Save visible and inert.
+    expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
+    const save = screen.getByTestId("profileEdit.save");
+    expect(save).toBeVisible();
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest("form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen.input).toBeUndefined();
+    expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
+  });
+
+  it("lets Save answer the staged change once the last change lands", async () => {
+    let state: "LANDED" | "PENDING" = "PENDING";
+    server.use(myProfileHandler(), standing(() => state));
+    draw(20);
+    await screen.findByTestId("profileEdit.settling.line");
+    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    state = "LANDED";
+    await waitFor(() => expect(screen.queryByTestId("profileEdit.settling")).toBeNull());
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
+
+  it("holds, never the refusal line, when the server refuses at input while the last change settles", async () => {
+    let state: "LANDED" | "PENDING" = "LANDED";
+    server.use(
+      myProfileHandler(),
+      standing(() => state),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        // Another device's change was signed meanwhile.
+        state = "PENDING";
+        return HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: null,
+              userErrors: [
+                {
+                  __typename: "UserError",
+                  code: "BAD_INPUT",
+                  message: "a profile update is already in flight",
+                  field: ["input"],
+                },
+              ],
+            },
+          },
+        });
+      }),
+    );
+    draw();
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEdit.settling.line");
+    expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(screen.getByTestId("profile-edit-bio")).toHaveValue("A new bio");
+  });
+});

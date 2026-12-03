@@ -1256,9 +1256,8 @@ a quick answer never flashes a word.
   `Close`: closing signs nothing either (`api-spec.md`,
   `rejectApplication`), so its failure is the line under the
   application's row on Invites, or once under the group's label, never a
-  row on `Didn't sign` (jakob 2026-12-03, question 25 (a)). The line is
-  drawn in round 82; until then `DidntSign`'s `several` still draws a
-  `Closed application` sample row, and its sidecar still lists the kind.
+  row on `Didn't sign` (jakob 2026-12-03, question 25 (a)). **Drawn** on
+  `RejectConfirm`'s and `RejectAllConfirm`'s `closedFailed`.
 
 Every other commit follows the same construction and needs no separate
 entry: `Sign comment` becomes `Signing comment…`, `Sign in` becomes
@@ -1644,8 +1643,9 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   commitment itself reading `Retry` (`RemoveConfirm`'s `answer`); a card —
   the line last on the card with `Retry` at its end, the copy fault's form
   (`Invites`' copy fault and its `Revoke`, and a session's `Revoke` in
-  Settings, last on the session's row; jakob 2026-12-03, question 60 (a)):
-  `That didn't go through.` with `Retry`.
+  Settings, last on the session's row; jakob 2026-12-03, question 60 (a),
+  **drawn** on `Settings`' `session` = `failed`): `That didn't go
+  through.` with `Retry`.
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The card's copy fault already reads so, and
@@ -1762,7 +1762,9 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   registration, the reset and its link's check, the token confirms (the
   verification link's landing among them, in the reset link check's shape,
   the line over an outlined `Retry` in the screen's place, no mark and no
-  heading; question 59), and the email change's
+  heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
+  `link` = `limited`, and with no answer the reset link's own line,
+  `link` = `fault`, *proposed* in round 82), and the email change's
   request and resend once the account's mail budget is spent (jakob
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
@@ -1770,10 +1772,15 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   sign-in or a restore that sets this device not to remember the account
   (the box ticked) with the same
   general line in the form's slot, never `That didn't send. Try again.`,
-  since trying again cannot help within the hour; the Settings switch that
-  asks for one goes back, its row's line drawn in round 82 (question 38).
+  since trying again cannot help within the hour (question 38; **drawn** on
+  `SignIn`'s and `Restore`'s `lock` = `refused`). The Settings switch
+  that asks for one goes back and its row's second line reads the same
+  line in its sentence's place, no `Retry` (`Settings`' `lock` =
+  `refused`; *proposed*, round 82: the place).
   The eleventh report of a day reads the same general line in the
-  report's sheet, `Report` keeping its word and no `Retry` (question 37). An upload's is on the row, the
+  report's sheet, `Report` keeping its word and no `Retry` (question 37;
+  **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
+  upload's is on the row, the
   upload's own fault: `One picture didn't upload.` or a clip's `That
   video didn't upload.`, with `Retry` (*A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
@@ -1927,7 +1934,8 @@ the default license, and the `Always unveil sensitive content` switch,
 jakob 2026-12-03, question 66 (a); not a code): it reverts, and the
 target's row says `That didn't go through.` with `Retry`, in the hold's
 vehicle, the switch's row as its second line while the failure stands.
-**Drawn** on `RowSigning`'s third card.
+**Drawn** on `RowSigning`'s third card, and the switch on `Settings`'
+`unveil` = `failed`.
 
 ## The reset and verify landings
 
@@ -2742,8 +2750,10 @@ account.` — `Delete account` (the Settings row's two words). *blessed
 the composer's and the replies' seals, the edits, the settings key rows)
 says the card's own sentences in its key notice's place, and offers
 neither `Keep it pending, restore later` nor `Keep the draft`: nothing
-waits for a key that never comes (jakob 2026-12-03, question 13 (a);
-drawn in round 82).
+waits for a key that never comes (jakob 2026-12-03, question 13 (a)).
+**Drawn** on the generic doors, `PadKeyAbsent`'s and `ComposeKeyAbsent`'s
+`keyIs` = `gone`: the card's title and both sentences in the key notice's
+panel, no "?" and no control in it (*proposed*, round 82: the form).
 
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your
@@ -3547,10 +3557,10 @@ words — the line under the picker's field says `Letters, digits, dot,
 dash and underscore. Capitals become lowercase.` at rest, and in the
 refused state:
 
-- `A tag name is letters, digits, dot, dash and underscore.` — **drawn**
-  on `TagPickerRefused`. The server takes plain a–z only, so the
-  sentence gains `plain letters (a–z)` in its letters' place (jakob
-  2026-12-03, question 40), drawn in round 82.
+- `A tag name is plain letters (a–z), digits, dot, dash and underscore.`
+  — **drawn** on `TagPickerRefused`. The server takes plain a–z only, so
+  the refusal names it (jakob 2026-12-03, question 40); the rule line at
+  rest keeps its words.
 - `A tag name is at most 128 characters.` — the gate's other half, in
   the same construction as every cap above. Copy-only.
 
@@ -3602,14 +3612,15 @@ sentences, all present tense of the act that happened:
   line says where: `in Sunday at the tide market`. A mention's and a
   citation's piece, once removed, is named by kind and author, `in
   @mira's removed post` (*Naming a removed or deleted thing*;
-  `Notifications`' `piece` chip).
+  `Notifications`' `piece` chip; round 82 draws the comment's first
+  words, `in @ada's removed comment`, `cited your comment` and the two
+  removal marks there).
 - `@rafa is ready for your approval` — an applicant staged through your
   invite who has finished both proofs. The person is the subject, not the
   application: *An application is ready* names the schema, and what the
   inviter is being asked about is a someone.
-- `@juno landed through your invite` — becomes `@juno landed through your
-  vouch` in round 82 (jakob 2026-12-03, question 47): true for an invite and
-  for an ask link answered alike. *Landed* is already the word the
+- `@juno landed through your vouch` (jakob 2026-12-03, question 47): true
+  for an invite and for an ask link answered alike. *Landed* is already the word the
   approval flow speaks (`Your registration is landing`), so the invite's
   other end keeps it.
 - `@mira approved your application` — the approver's act, named as
@@ -3680,7 +3691,10 @@ applicant locked look, and its tap answers `You can delete your account
 once your registration lands.` — the moment deletion opens, which can
 come before the vouch lets them in, so `You can vouch once you're in.`'s
 construction does not fit here (*new 2026-10-13, drafted — wording
-jakob's at review; his direction 2026-10-13*).
+jakob's at review; his direction 2026-10-13*). The same snackbar answers a
+deletion refused because an approval funded the address meanwhile, the
+request closing onto Settings (jakob 2026-12-03, question 61 (a));
+**drawn** on `Settings`' `delete` = `locked`.
 
 **The request screen says what goes before what stays, and says both.**
 Heading `Delete account`; then `This takes your name off CoGra. What you
@@ -4022,7 +4036,9 @@ those rows grow for a consequence line (jakob 2026-12-03, question 74
 (a); drawn in round 83). On a card the platform's mark carries the
 removal's date under its sentence, as the author's mark does, and a
 moderated post's menu for its own author is the own removed menu
-(question 75 (a)).
+(question 75 (a)); drawn on `LadderStates` and as the `moderated` value
+of `ProfilePosts`, `ProfileComments`, their own twins and `TagPage`
+(round 82).
 
 **An untitled post** (jakob 2026-10-06): a words post is represented by
 its first line, the content itself, so a comment's head row shows its
@@ -4287,7 +4303,7 @@ master itself recorded as unruled:
   whose post or comment has itself never landed (*blessed (jakob
   2026-12-03, question 48)*). The crop's `Next` carries it too while a
   profile or picture change settles, inert (jakob 2026-12-03, question
-  14; `AvatarCrop`, drawn in round 82). The hold lifts when the last change
+  14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
   it is kept (questions 52 and 53).
 

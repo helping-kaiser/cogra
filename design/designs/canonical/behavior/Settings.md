@@ -56,7 +56,7 @@ WHEN tap Always unveil sensitive content GIVEN the switch is on -> the switch tu
 
 WHEN the switch's write does not go through, no answer or an answered refusal alike -> the switch goes back AND its row's second line reads That didn't go through. in the failure voice followed by Retry while the failure stands, as a read-side comfort's does AND NEVER the snackbar carries the failure
 
-ALWAYS settings.sensitive.unveil carries no second line, on or off
+ALWAYS settings.sensitive.unveil carries no second line, on or off, GIVEN no failure of its write stands
 
 ALWAYS settings.sensitive carries no footnote: a setting that follows the account never says so
 
@@ -181,6 +181,8 @@ WHEN tap Manage space on the phone's own storage screen for CoGra on android -> 
 WHEN uninstalling CoGra on android -> the phone's own uninstall dialog offers to keep the app's data
 
 WHEN tap Don't remember this account on this device -> the switch flips AND NEVER a dialog asks AND NEVER the reader is signed out
+
+WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads Too many tries. Wait a little, then try again. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
 
 ALWAYS the login form carries the same Don't remember this account on this device
 

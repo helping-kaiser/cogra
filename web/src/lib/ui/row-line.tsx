@@ -12,8 +12,12 @@
 // - `didntSign` — the hold did not sign: `That didn't sign.` in the failure
 //   voice and `Retry`, which asks the same hold again;
 // - `didntGoThrough` — a read-side comfort (save, unsave, hide, undo,
-//   unhide) reverted: `That didn't go through.` and `Retry`, which asks the
-//   comfort again and signs nothing.
+//   unhide) reverted, or an author's removal that did not go through after
+//   its dialog was closed (FeedRemoveConfirm.md:27): `That didn't go
+//   through.` and `Retry`, which asks the same act again and signs nothing;
+// - `removing` — that removal still on its way once its dialog was closed
+//   (FeedRemoveConfirm.md:23): `Removing…`, the pending marker's quiet
+//   register, as `signing`.
 //
 // A failure is announced as an alert, NEVER a snackbar (the Snackbar charter
 // keeps that for confirmations), and it stands until Retry, another act on
@@ -37,8 +41,17 @@ export const DIDNT_GO_THROUGH_ROW = "That didn't go through.";
  */
 export const WRITE_RULE_ROW = "You can't sign right now.";
 
+/** An author's removal on its way after its dialog was closed (FeedRemoveConfirm.md:23). */
+export const REMOVING_ROW = "Removing…";
+
+/** The quiet line's words, per quiet state. */
+function quietWords(kind: "signing" | "writeRule" | "removing"): string {
+  return kind === "signing" ? SIGNING_ROW : kind === "removing" ? REMOVING_ROW : WRITE_RULE_ROW;
+}
+
 export type RowLineState =
   | { readonly kind: "signing" }
+  | { readonly kind: "removing" }
   | { readonly kind: "writeRule" }
   | { readonly kind: "didntSign"; readonly onRetry: () => void }
   | { readonly kind: "didntGoThrough"; readonly onRetry: () => void };
@@ -61,13 +74,11 @@ export function RowLine({
   plate?: boolean;
 }) {
   if (plate) {
-    const quiet = state.kind === "signing" || state.kind === "writeRule";
+    const quiet = state.kind === "signing" || state.kind === "writeRule" || state.kind === "removing";
     return (
       <p role={quiet ? "status" : "alert"} {...testAttributes(node, testId)} className={PLATE_CLASS} style={PLATE_STYLE}>
         {quiet ? (
-          <span className="text-on-surface-variant">
-            {state.kind === "signing" ? SIGNING_ROW : WRITE_RULE_ROW}
-          </span>
+          <span className="text-on-surface-variant">{quietWords(state.kind)}</span>
         ) : (
           <>
             <span className="text-error">
@@ -81,14 +92,14 @@ export function RowLine({
       </p>
     );
   }
-  if (state.kind === "signing" || state.kind === "writeRule") {
+  if (state.kind === "signing" || state.kind === "writeRule" || state.kind === "removing") {
     return (
       <p
         role="status"
         {...testAttributes(node, testId)}
         className="m-0 whitespace-nowrap text-label-small text-on-surface-variant"
       >
-        {state.kind === "signing" ? SIGNING_ROW : WRITE_RULE_ROW}
+        {quietWords(state.kind)}
       </p>
     );
   }
