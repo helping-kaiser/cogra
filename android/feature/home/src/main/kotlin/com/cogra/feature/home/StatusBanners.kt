@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,7 +50,6 @@ import com.cogra.core.designsystem.v2.atom.taskRing
 import com.cogra.core.designsystem.v2.atom.taskRingColors
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ErrorCode
-import com.cogra.domain.signing.AttachFault
 import com.cogra.domain.signing.RegistrationProgress
 import kotlinx.coroutines.launch
 
@@ -296,14 +294,11 @@ private fun ApplicantStatus(
                     node = feedNode(application.surface, "keyCard"),
                 )
                 // The applicant's own key, here, did not reach the
-                // application (ApplicantFeed.md:37): attach it again,
-                // never a fresh key, never "another account".
-                !progress.keyAttached && progress.attachFault == AttachFault.FAILED ->
+                // application (ApplicantFeed.md:19-21, :37): attach it
+                // again, whatever the refusal, never a fresh key, never
+                // "another account".
+                !progress.keyAttached && progress.keyOnDevice ->
                     AttachKeyCard(onRetryAttach, application.surface)
-                // A key sits on the device but the attach was refused —
-                // it belongs to another account (ACTOR_KEY_IN_USE). No
-                // board draws this card yet, so it keeps the gutter.
-                !progress.keyAttached && progress.keyOnDevice -> Line(inset) { KeyElsewhereCard(onStartKeyCeremony) }
                 // keyAttached && !keyOnDevice: the restore ask rides the
                 // screen's collapsing top (KeyRestoreBanner), not this
                 // stack.
@@ -422,33 +417,6 @@ private fun AttachKeyCard(onRetry: () -> Unit, surface: ApplicationSurface) {
         // A block at the card's width, as the board's line stands in it.
         Box(Modifier.fillMaxWidth().dataNode(node?.div("attachFault")?.keyed("attach"))) {
             RowLine(state = RowLineState.DidntGoThrough(onRetry = onRetry), testTag = "home_attach_fault")
-        }
-    }
-}
-
-/**
- * The device's key backs another account, so this account needs its own
- * — the ceremony's fresh mint replaces the stored key (the other
- * account's stays restorable with its recovery code).
- */
-@Composable
-private fun KeyElsewhereCard(onStartKeyCeremony: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.home_key_elsewhere_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = stringResource(R.string.home_key_elsewhere_body),
-                modifier = Modifier.testTag("home_key_elsewhere"),
-            )
-            Button(
-                onClick = onStartKeyCeremony,
-                modifier = Modifier.testTag("home_fresh_key"),
-            ) {
-                Text(stringResource(R.string.home_key_elsewhere_button))
-            }
         }
     }
 }
