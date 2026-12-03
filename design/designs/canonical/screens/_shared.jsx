@@ -5126,8 +5126,8 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           <div style={{ opacity: answersChip ? "{{deleteOpacity}}" : undefined }}>
             <SettingsRow label="Delete account" status={deleting ? "Deletion in 6 days" : undefined} onOpen={() => {}} node="delete" />
           </div>
-        </SettingsGroup>        {/* A FUNDED APPLICANT'S REFUSED DELETION (jakob 2026-12-03, question
-            61 (a); `DeleteAccount`): the request closes onto this page, the
+        </SettingsGroup>        {/* AN APPLICANT'S DELETION REFUSED WHILE THE REGISTRATION IS SENT AND
+            NOT LANDED (jakob 2026-12-03, question 61 (a); `DeleteAccount`): the request closes onto this page, the
             row wears its locked look and the snackbar answers. Drawn inline
             at the page's foot, where the row it answers ends the page, so it
             covers nothing. */}
