@@ -23,14 +23,15 @@
    for the shared device, and a shared device needs a clean exit. And the way
    out of the dilemma leads: `Make a recovery code`, the safe answer, filled.
 
-   THE REMOTE PATH HAS NO MOMENT TO ASK (jakob's ruling on the remote purge,
-   confirmed by the implementation side's security check). A session ended
-   from elsewhere — `Sign out everywhere else` on another device, a password
-   changed or reset there, a reused token caught — on an account set to
-   forget this device keeps an unbacked key and any picks kept pending,
-   sealed exactly as above, instead of purging them. This bends only the
-   don't-remember opt-in; for every other account nothing was ever purged.
-   An invalidation ends the session; it is not a remote wipe.
+   THE REMOTE PATH HAS NO MOMENT TO ASK, AND NEVER ERASES (jakob 2026-12-03,
+   "1. as rec."; auth.md, Sign-out). A session ended from elsewhere —
+   `Sign out everywhere else` on another device, a session revoked there, a
+   password changed or reset, a reused token caught, an expired session — on
+   an account set to forget this device keeps its key, backed or not, and any
+   picks kept pending: an unbacked key sealed exactly as above; a backed key
+   on the web, which no lock can seal, kept in place and refused until this
+   account signs in here again. The reader's own sign-out clears as above. An
+   invalidation ends the session; it is not a remote wipe.
 
    THE PAGE BENEATH is `SettingsBody` for this reader — no backup, the switch
    on — scrolled to the row that was pressed, its header pinned the way a

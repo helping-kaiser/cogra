@@ -7574,15 +7574,19 @@ key, with nothing on screen saying so.
   don't-remember opt-in exists for shared devices and a shared device
   needs a clean exit. The handle change is the rule's other named
   instance; its dialog is drawn with the handle's own round.
-- **A session ended from elsewhere never destroys the only key** (jakob,
-  confirmed by the implementation side's security check). On an account
-  set to forget this device, `Sign out everywhere else`, a password
-  changed or reset elsewhere, or a reused token caught keeps an unbacked
-  key and any picks kept pending on the device, sealed — unusable until
-  this device signs in again, online, with the account's current
-  credentials. This bends only the don't-remember opt-in: for every
-  other account nothing was ever purged. An invalidation ends the
-  session; it is not a remote wipe.
+- **A session ended from elsewhere never erases a key** (jakob,
+  confirmed by the implementation side's security check; widened to a
+  backed key by jakob 2026-12-03, "1. as rec."; auth.md, Sign-out). On an
+  account set to forget this device, `Sign out everywhere else`, a
+  session revoked from another device, a password changed or reset, a
+  reused token caught or an expired session keeps the key, backed or
+  not, and any picks kept pending on the device — sealed where the device
+  can seal them, and a backed key on the web, which no lock can seal,
+  kept in place and refused — unusable until this account signs in on
+  this device again, online, with its current credentials. The reader's
+  own sign-out clears as `SignOutConfirm` says. This bends only the don't-remember
+  opt-in: for every other account nothing was ever purged. An
+  invalidation ends the session; it is not a remote wipe.
 - **The recovery-code screen stays screenshot-able** (jakob, overruling
   the audit). The key export keeps `FLAG_SECURE`; the code screen does
   not, because readers new to keys keep their code as a screenshot, and
