@@ -45,7 +45,10 @@ pub struct OnboardingConfig {
     /// The community-funded admission burn per approved applicant, in
     /// micro-units (`ADMISSION_BURN_MICRO`, development.md). An
     /// operational value until the economics slice wires the subsidy
-    /// machinery; sized like the genesis cast's funding by default.
+    /// machinery; sized like the genesis cast's funding by default, so
+    /// that no account runs out while the stand-in runs: 10^14 µ buys
+    /// about 1.99 billion acts at the reference θ (50,186 µ), and an i64
+    /// balance holds 92,233 such credits before it would overflow.
     pub admission_burn_micro: i64,
     /// The staged-write GC bound the prepare legs report.
     pub gc_after_epochs: i64,
@@ -54,7 +57,7 @@ pub struct OnboardingConfig {
 impl Default for OnboardingConfig {
     fn default() -> Self {
         Self {
-            admission_burn_micro: 100_000_000,
+            admission_burn_micro: 100_000_000_000_000,
             gc_after_epochs: crate::ingest::DEFAULT_GC_AFTER_EPOCHS,
         }
     }
