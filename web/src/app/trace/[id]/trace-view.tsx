@@ -503,7 +503,7 @@ function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceSte
           <RecordRow
             key={record.id}
             record={record}
-            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:11).
+            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:15).
             what={title}
             when={recordAge(record, context.now)}
             pair={{ pDirected, pInterest }}
