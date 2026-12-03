@@ -497,7 +497,7 @@ failed, and drift from the blessed witness fails until `--rebless`.
 Readme §13 *The user-flow layer* records the shape. Seven seed flows
 are declared; authoring the full set is item 28.
 
-### 23 · Close the gaps — in roadmap order · *design* · **narrowed 2026-10-16**
+### 23 · Close the gaps — in roadmap order · *design* · **narrowed 2026-10-16** · **narrowed 2026-12-03**
 
 Jakob's directive (2026-09-01): knock out all 125 flow gaps and the
 missing screens **in the order the development needs them**, keyed to
@@ -733,6 +733,7 @@ out of the network entirely. It is ranked against what is already
 reachable there before it earns a slot, per the action-row priority
 rule (readme §13, the reel round); it is deliberately undrawn until the
 chats round.
+Narrowed by jakob 2026-12-03, question 31 (a), for its Terms and Privacy remainder: drawn with placeholder paragraphs in round 83; his text follows (359 carries it).
 
 ### 25 · Media-slice close-out designs · *design* · **closed 2026-10-06**
 
@@ -4967,7 +4968,7 @@ The night rulings executed (readme §13) left these for jakob's eye:
   the post card's frame (`FeedCover`); the comment card's frame
   (`FeedCommentShapes`) carries the same disc and no line yet.
 
-### 138 · The `success` role is generated and spent nowhere · *system* · **filed 2026-10-06** · **retire or re-purpose**
+### 138 · The `success` role is generated and spent nowhere · *system* · **filed 2026-10-06** · **retire or re-purpose** · **ruled 2026-12-03**
 
 Filed by the docs adoption (jakob 2026-10-06, item 7b; the adoption
 audit, seam 073, its item 5). The one spend the role ever had — a
@@ -4987,6 +4988,7 @@ it).
   change, so a decision rather than a tweak (readme §11).
 - **Until ruled,** the role stays generated and unspent; no lane spends
   it to give it a home.
+Ruled by jakob 2026-12-03, question 35 (as recommended): retire it, in round 84's one breaking change.
 
 ### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13** · **narrowed 2026-10-14**
 
@@ -5648,7 +5650,7 @@ gone (`Invites`' `sections` chip, `only-let-in`); `InvitesEmpty` stands only
 while nobody was ever let in. Whether that page wants a line for "nothing
 waiting" is backlog 184.
 
-### 171 · People you let in, none yet: absent or a quiet line · *design* · **filed 2026-11-11**
+### 171 · People you let in, none yet: absent or a quiet line · *design* · **filed 2026-11-11** · **closed 2026-12-03**
 
 Round 38. The ruling drew the section absent until someone is let in, "if the
 screen's other sections show a quiet empty line instead, mirror THAT". They
@@ -5658,6 +5660,7 @@ jakob: keep it absent, or a quiet line in the halves' register (a draft, by
 their construction: `No one let in yet.`). Lean: absent — the two halves stand
 because something can arrive in them now; this one fills only by the
 reader's own act.
+Closed by jakob 2026-12-03, question 33 (as recommended): the section stays absent until someone is let in.
 
 ### 172 · `Waiting for both passwords` over three fields · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -6821,13 +6824,14 @@ its named side, and the count of text fields decides only where the text names n
 `CommentEdit` and `ComposeDetailsWords` keep their foot under the keyboard, `EditWords` too; the
 opinion pad's typed values stay in the readme paragraph alone (readme, *Spacing and layout*).
 
-### 290 · Another's profile figures fit at 390 by 0.6px · *system* · **filed 2026-11-19**
+### 290 · Another's profile figures fit at 390 by 0.6px · *system* · **filed 2026-11-19** · **closed 2026-12-03**
 
 Round 60. Measured on the rendered master: another's labels need 261.4px and the column beside the
 avatar is 262 at 390, so the constant had to take 16.375rem (262px) — the half-rem step (264) would
 move another's figures under at 390. A renderer whose text measures 0.6px wider spills there.
 Options: (a) leave it, the two clients mirroring the measured constant; (b) a figures gap or label
 decision that buys room (jakob's: it moves boards).
+Closed by jakob 2026-12-03, question 34 (as recommended): left as it is, both apps mirroring the measured width.
 
 ### 292 · The pick tray's remove targets are still cut by the row · *system* · **filed 2026-11-19** · **closed 2026-11-19**
 
@@ -7184,7 +7188,7 @@ written as numbers. The board cannot show the rule's result at 360 (16 px on 20)
 sidecar's fit rule (`TagPage.md`, `tagPage.name`: the largest whole pixel from 22 down that holds two
 lines, never below 12, leading round(size × 28 / 22)) is the law; the drawn numbers are a 390 sample.
 No change now.
-### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30**
+### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 70, item 1's sweep (the research's section A, row 3). On `Reel` the unsigned stance line draws
 `That didn't sign.` in `--text-failure` on the rail's plate, `rgba(0,0,0,0.6)` over the video
@@ -7194,6 +7198,7 @@ white text is checked against the lightest fixture photograph (readme §4); the 
 not. Not the olive register, so not changed in round 70. Two ways that pass, both drawing-level: a
 darker plate under the line, or the line in the plate's white (5.74:1 on the worst-case plate), the
 words and `Retry` saying the failure as on the olive cards.
+Ruled by jakob 2026-12-03, question 32 (a): the line in the plate's white, the words and `Retry` saying the failure. Drawn in round 82.
 
 ### 314 · Sample post titles in a person's voice that still carry a long dash · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7210,22 +7215,24 @@ their examples is written without one (`Low tide at six tomorrow, anyone walking
 own; @sol's description `…at low tide. Paper against the salt crust, …`), each a proposal for him to
 bless; the post-MVP tree's go to 334.
 
-### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30**
+### 315 · A hold that did not sign: its row line, or also the `Didn't sign` page · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 71, item 3 (jakob 2026-11-30, 16b + 22). A failure after a closed surface is a row on the
 `Didn't sign` page; a press-and-hold is not a closed surface, so its row line (`RowSigning`:
 `That didn't sign.` · `Retry` under the face) stays as ruled on 2026-09-30, the row being where the
 reader's finger is. Options: (a) the row line only, as drawn [the round's reading]; (b) the row line
 and also a row on the page, for a reader who scrolled away before the answer. His call.
+Closed by jakob 2026-12-03, question 11 (as recommended): the hold's line stays on its row and never becomes a page row; the law already says so.
 
-### 316 · Giving up a row on the `Didn't sign` page · *design* · **filed 2026-11-30**
+### 316 · Giving up a row on the `Didn't sign` page · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 71, item 1. The page draws no control that gives a row up: a row leaves when its act is taken,
 and the server expires an unfinished act by itself. Options:
 (a) no control, as drawn; (b) a row's own trailing `×` that drops it from this device at once, the
 kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
+Closed by jakob 2026-12-03, question 12 (as recommended): no control gives a row up; as drawn.
 
-### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30**
+### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 72, item 1 (jakob 2026-11-30, 16a). An account with no recovery code whose lock was lost has no
 key anywhere; `FeedLockLost`'s standing card says so. Ruled: every signing door answers as the
@@ -7241,8 +7248,9 @@ door's notice carries the standing card's own two sentences in place of its line
 or keep-the-draft answer (no new words; a kept pick or draft could only wait for a key that never
 comes); (b) one new line per door pointing at the card on the feed; (c) (a) with the keep-the-draft
 answers kept. Recommendation (a). His call.
+Ruled by jakob 2026-12-03, question 13 (a): each door says the standing card's own sentences, no keep-pending, no keep-the-draft (`FeedLockLost.md`, copy-voice, round 81). Drawn in round 82. His side question is 365.
 
-### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30**
+### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 72, item 5 (jakob 2026-11-30, 21). Ruled: one change in flight; Edit profile's Save inert under
 `Your last change is still settling.`; Edit profile and the badge do not open while the head reads
@@ -7251,6 +7259,7 @@ opens the crop, whose `Next` leads to `AvatarSeal` and a commit the server refus
 crop's `Next` visible and inert with the same line, `ProfileEdit`'s twin; (b) `Sign the change` inert on
 the seal with the line where the gate line stands; (c) the badge stays shut until the change lands.
 Recommendation (a). Undrawn; the law says only that the bug notice never answers.
+Ruled by jakob 2026-12-03, question 14 (a): the crop's `Next` inert with `Your last change is still settling.` (`AvatarCrop.md`, round 81). Drawn in round 82.
 
 ### 319 · Whether removing a post needs a signature · *system* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7266,12 +7275,13 @@ leaves the three remove dialogs, `Removal` leaves `DidntSign`, a removal failing
 `That didn't go through.` with `Retry` under its card, and the no-word-back state moves to
 `SeveranceConfirm`.
 
-### 320 · The sign-out's custody clause against a lost lock · *design* · **filed 2026-11-30**
+### 320 · The sign-out's custody clause against a lost lock · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 72, item 1. `SignOutConfirm`'s blessed body promises the key, the draft and the kept opinions
 stay `locked until you sign in again`. `FeedLockLost` is the case where that lock can no longer be
 opened, so the promise holds only while the server can open it. Options: (a) keep the clause, the lost
 lock being rare and told when it happens; (b) a softer clause. His call; nothing changed.
+Closed by jakob 2026-12-03, question 15 (as recommended): the sentence stays; impl's two-tab fix (web PR #751) removed the one road found.
 
 ### 321 · A blurred backdrop beside a clip that does not fill the stage · *design* · **post-MVP**
 
@@ -7280,7 +7290,7 @@ stage around it is the stream's black. jakob's idea for later: in place of the b
 answers the clip, as the large video apps draw beside short content. Not drawn; the MVP keeps the
 black.
 
-### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30**
+### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 73, item 1. `Reel`'s `shape` chip draws `portrait` (the lakeside, 720 × 1280) and `square` (the
 grapes clip's frame, 640 × 640). The tree's sample clips are those two and the canoe (landscape, not
@@ -7290,8 +7300,9 @@ which its fixture declares square. Options: (a) draw `four-five` on `comment-cam
 clip; (b) a new 4:5 picture from `assets/photos/` (`05-portrait-4x5.jpg`), the Compose and media canvas
 holding 86 of its 200 files; (c) leave it undrawn, the square showing the same fit. Recommendation (a), no new
 file. His call.
+Ruled by jakob 2026-12-03, question 21 (a): the existing comment picture. Drawn in round 83.
 
-### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30**
+### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 73, item 7. The reader's own avatar on the rail opens their own profile in the stream's stack,
 on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
@@ -7305,16 +7316,18 @@ the handle as its title, the band law giving a detail surface's bar only the way
 Invites, ⋮) kept [lean: the band law]; (b) the own band kept whole, the back arrow added before the
 wordmark; (c) the arrow in the wordmark's place, the gear kept as the band's trailing control. For
 jakob.
+Ruled by jakob 2026-12-03, question 49 (a): another person's header, the back arrow and the handle, the band gone, the own row kept (`Reel.md`, round 81). Drawn in round 83.
 
-### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30**
+### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 73, item 4. `Undo` puts the hidden person's clips back in their places and leaves the screen on
 the clip it shows (jakob 2026-11-30, 29.4). On `ReelMenu`'s `emptied` the screen shows no clip, so
 the ruling does not say which clip takes the screen. Options: (a) the clip the hide was made from,
 its place in the list held [lean]; (b) the list's first clip. Law and edge say only that the clips
 come back.
+Closed by jakob 2026-12-03, question 23 (a): the clip the hide was made from takes the screen (`ReelMenu.md`, round 81).
 
-### 325 · The unfolded caption's scroll cannot be drawn at 1× · *design* · **filed 2026-11-30**
+### 325 · The unfolded caption's scroll cannot be drawn at 1× · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 73, item 6. A caption scrolls inside itself past half the stage (jakob 2026-11-30, 29.6). A
 description is at most 500 characters (`ComposeDetailsCaps`), about eleven lines in the caption's
@@ -7322,6 +7335,7 @@ description is at most 500 characters (`ComposeDetailsCaps`), about eleven lines
 board. It scrolls only at a larger text scale, which is after the MVP. `Reel`'s `caption` chip draws
 `unfolded` only; the scroll is law. Options: (a) leave it law [lean]; (b) a board at a larger text
 scale once large text is drawn.
+Closed by jakob 2026-12-03, question 24 (as recommended): it stays a written rule.
 
 ### 326 · The viewer's status-strip sentences against PR-56 · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7347,7 +7361,7 @@ theme. For the orchestrator to answer impl.
 Closed by the orchestrator's answer to impl (2026-11-30, seam 513 and 523): the shell's bar wears
 the app's theme on the stream, so the system's strip shows that bar's ground, as this item reads.
 
-### 328 · The applicant's locked stance face on the stream's rail · *design* · **filed 2026-11-30**
+### 328 · The applicant's locked stance face on the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 73, item 7. An applicant's stance face on the rail takes the applicant's lock with its existing
 line, `You can give your opinion once you're in.` (`Reel.md`, `staged-surfaces.md`). The lock's look
@@ -7359,8 +7373,9 @@ bar's `New post` at it too, `ApplicantFeed`'s bar), not where the line answers. 
 rail's own in-place line is the plate beside the face (`rail.stanceLine`, a hold's row line).
 Options: (a) the snackbar at its house place on the stream, as `Link copied` stands [lean: one
 face, one answer wherever it stands]; (b) the plate beside the face. For jakob.
+Ruled by jakob 2026-12-03, question 50 (a): a tap answers with the snackbar (`Reel.md`, round 81). The drawing waits.
 
-### 329 · A clip whose shape is not stated, and the stream · *design* · **filed 2026-11-30**
+### 329 · A clip whose shape is not stated, and the stream · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 74, item 6 (impl seam 522.1). `Reel.md:3` carries every clip at least as tall as it is wide and
 keeps a clip wider than tall out of the stream; it says nothing of a clip whose shape the post does
@@ -7369,8 +7384,9 @@ Android streams it as a square; the web refuses it. Options: (a) it streams, sho
 shape the player reports, as every clip on the stage is [lean: the stage never crops, so nothing is
 lost]; (b) it stays out of the stream and its card opens the post; (c) it streams once the player has
 reported its shape, and stays out before. For jakob.
+Closed by jakob 2026-12-03, question 27 (a): it streams, whole, at the shape the player reports (`Reel.md`, round 81).
 
-### 330 · A clip the reader started, back on the stream from its detail, under suppressed autoplay · *design* · **filed 2026-11-30**
+### 330 · A clip the reader started, back on the stream from its detail, under suppressed autoplay · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 74, item 6 (impl seam 522.6). `FeedCover.md:25` says no clip starts on its own under suppressed
 autoplay, and `Reel.md:115` carries the clip's position both ways; nothing says whether a clip the
@@ -7378,8 +7394,9 @@ reader started by its play disc, carried still playing into the detail by the sq
 the stream playing. Android reads the suppression again and the clip arrives paused. Options: (a)
 paused on the frame it reached, wearing its play disc, as `Feed.md:63` brings a reader-started clip
 back from a sheet [lean]; (b) it plays on, the reader having started it. For jakob.
+Closed by jakob 2026-12-03, question 28 (a): it arrives paused with its play disc (`Reel.md`, round 81).
 
-### 331 · The approval pad's law against the lock and a staged approval · *design* · **filed 2026-11-30**
+### 331 · The approval pad's law against the lock and a staged approval · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 74, item 5, a STOP. `ApprovePad.md:27` lets a drag move the pick with no GIVEN, and `:35` closes
 the pad on a press outside with nothing signed, though `:33` (Set waiting) and the lock of no word back
@@ -7391,8 +7408,9 @@ approval (`api-spec.md:5628-5630`, `:5635-5636`), while
 (a) after a fault that follows a staged approval the field holds the approved pick and Retry signs the
 staged vouch (the app's build); (b) the pad stays free and Retry asks the approval again with the new
 pick (needs the server to take a second approval); (c) as today. For jakob.
+Closed by jakob 2026-12-03, question 26 (a): the pad holds the approved pick and `Retry` signs that vouch (`ApprovePad.md`, `PadFailed.md`, round 81).
 
-### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30**
+### 332 · Closing an application is no signing, yet it is a row on `DidntSign` · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
 
 Round 74, item 1's check, a STOP. `rejectApplication` and `rejectLinkApplications` return their own
 payloads, not `PreparePayload` (`docs/implementation/api-spec.md:6193-6194`, `:5642-5661`): by the
@@ -7402,6 +7420,7 @@ removal is. `DidntSign` carries `Closed application` as a kind, and `RejectConfi
 proposal: the row's line on Invites, `That didn't go through.` with `Retry`, and no row on the page;
 (b) keep the page as one place for every act closed on, signed or not, and say so in its law. For
 jakob, with question 20.
+Ruled by jakob 2026-12-03, question 25 (a): the row's line on Invites, never a page row (`RejectConfirm.md`, `RejectAllConfirm.md`, copy-voice, round 81). Round 82 draws the line and takes `DidntSign`'s `Closed application` sample row and kind out.
 
 ### 333 · The removal's line under the card stands under the bottom bar · *design* · **filed 2026-11-30** · **closed 2026-11-30**
 
@@ -7426,7 +7445,7 @@ description; and one post in `designs/core-loop/data.jsx` (`… Leaving both up 
 it better …`). The same sweep, the same rule (a comma or a full stop, the product's copy untouched);
 the product's own lines there (`A group chat — invite only.`, the encrypted notices) stay. A lane item, no ruling needed beyond 314's.
 
-### 335 · An edit refused because its post or comment was removed while it stood open · *design* · **filed 2026-12-02**
+### 335 · An edit refused because its post or comment was removed while it stood open · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 77, item 1. `BAD_INPUT` at `id` answers two causes on an edit's prepare: an edit already in
 flight, and content removed (`api-spec.md`'s `PreparePostEditInput` and `PrepareCommentEditInput`,
@@ -7438,8 +7457,9 @@ named answer, and the bug notice would be wrong (nothing broke). Options: (a) th
 post's page, its removal mark standing, as a removal shows its mark at once elsewhere (round 73,
 29.5) [lean]; (b) the answered-refusal line `That didn't go through. Try again.`, whose `Retry` can
 never clear; (c) a line of its own (new words). For jakob.
+Closed by jakob 2026-12-03, question 51 (a): the edit closes onto the post's page with its removal mark (the five edits, round 81).
 
-### 336 · The held edit or profile change when the last one never lands · *design* · **filed 2026-12-02**
+### 336 · The held edit or profile change when the last one never lands · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 77, item 1. `ProfileEdit.md:99` and the five edits' law lift the hold only when the last change
 lands. A change that never lands brings its did-not-land card (`ComposeExpired`), nothing is in
@@ -7447,8 +7467,9 @@ flight any more and the server takes a new change (the settling-acts audit, rows
 rule lifts the line on an edit standing open. Options: (a) the line goes and the commit answers when
 the did-not-land card arrives [lean]; (b) the line stands until the edit is next opened. For jakob;
 it touches the profile's ruled family as much as the edits'.
+Closed by jakob 2026-12-03, question 52 (a): the hold lifts when the did-not-land card arrives (the five edits and `ProfileEdit.md`, round 81).
 
-### 337 · A change staged while the hold stands: the profile's two rules · *design* · **filed 2026-12-02**
+### 337 · A change staged while the hold stands: the profile's two rules · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 77, item 1, a contradiction found in `ProfileEdit.md`. `:47` makes `Save` answer once a field
 stages the first change; `:95` and `:99` keep `Save` inert under `Your last change is still settling.`
@@ -7457,8 +7478,9 @@ line holds the footer's place until the landing, the count returning with it, an
 (nothing staged) is drawn. Options: (a) the hold wins until the landing, `:47` read as the rest state's
 rule [lean, the ruling's "one change in flight"]; (b) staging lifts the hold and the server's refusal
 at the commit answers instead. For jakob; nothing changed on the profile.
+Closed by jakob 2026-12-03, question 53 (a): the hold wins until the landing, a change staged meanwhile kept (`ProfileEdit.md`, `EditCompose.md`, `CommentEdit.md`, round 81).
 
-### 338 · Sign-in's per-IP limit and its backoff send one answer, and copy-voice gives them two lines · *design* · **filed 2026-12-02**
+### 338 · Sign-in's per-IP limit and its backoff send one answer, and copy-voice gives them two lines · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, item 2 (audit C6). `logIn` is guarded by a per-IP window, then the per-email backoff
 (`schema.graphql` on `logIn`). Both refuse as `RATE_LIMITED` with no field and no time, so the client cannot
@@ -7467,23 +7489,26 @@ tell them apart (seam 537, point 14). `copy-voice.md`'s `RATE_LIMITED` entry giv
 a little, then try again.`. Options: (a) both read the drawn line [lean]; (b) both read the general line,
 and `SignInLimited` changes; (c) the contract separates them. For jakob; it pairs with audit C4 ("a moment"
 for a backoff capped at 15 minutes).
+Closed by jakob 2026-12-03, question 58 (a): both limits read the drawn line (`SignIn.md`, `SignInLimited.md`, copy-voice, round 81).
 
-### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02**
+### 339 · The verification link's confirm budget has no place on `Verified` · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 78, item 2 (audit B6). `verifyEmail` spends the per-IP token-confirm budget (`auth.md`, *Rate
 limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token confirms"). `Verified` and
 `VerifiedApp` draw only success: there is no fault slot, and no no-answer line either. Options: (a)
 `ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
 under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
+Ruled by jakob 2026-12-03, question 59 (a) (`Verified.md`, `VerifiedApp.md`, round 81). Drawn in round 82. The no-answer reading's words are 366.
 
-### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02**
+### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 78, item 1 (audit B7). `Settings.md`'s `Revoke` and `Sign out everywhere else` say "the network error
 answers" and name no place; an answered refusal (INTERNAL) has neither words nor place. Options: (a) the
 card form of `Invites`' `Revoke`, `That didn't go through.` with `Retry` at the row's end [lean]; (b) the
 snackbar `That didn't send. Try again.`; (c) the in-place line above the group. For jakob.
+Ruled by jakob 2026-12-03, question 60 (a) for `Revoke` (`Settings.md`, round 81). Drawn in round 82. `Sign out everywhere else` still names no place: it has no row of its own, so where its line stands waits for the drawing round to propose.
 
-### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02**
+### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 78, item 4 (audit B15). `deleteApplicantAccount` answers FORBIDDEN for an applicant whose address
 approval funded, re-checked under the account lock (`schema.graphql`); `DeleteAccount.md` has success,
@@ -7491,16 +7516,18 @@ no answer and INTERNAL only. The key attach's race (`KeyDecline.md:21`, `Recover
 the member's key-elsewhere card, words that do not fit here. Options: (a) Settings returns, the row in its
 `LOCKED` look, the snackbar `You can delete your account once your registration lands.` (`Settings.md`)
 [lean]; (b) the in-place FORBIDDEN line, whose `Retry` cannot clear; (c) new words. For jakob.
+Ruled by jakob 2026-12-03, question 61 (a) (`DeleteAccount.md`, round 81). Drawn in round 82.
 
-### 342 · The key backup's oversize refusal is pinned to a field the screen lacks · *design* · **filed 2026-12-02**
+### 342 · The key backup's oversize refusal is pinned to a field the screen lacks · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, item 3 (audit B8). `uploadKeyBackup` refuses a blob past 4 KiB as `BAD_INPUT` at `blob`
 (`api-spec.md`; `mutation.rs`). Copy-voice's `BAD_INPUT` entry reads a field's refusal on that field and a
 no-field one in place; nothing covers a field the screen does not show. A bug of ours only (the client
 writes the blob). Options: (a) the answered-refusal line in place [lean]; (b) the bug notice's panel. For
 jakob.
+Closed by jakob 2026-12-03, question 62 (a): it reads as a refusal that names no field (`RecoveryCode.md`, copy-voice, round 81).
 
-### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02**
+### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
 
 Round 78, found on item 3. From the ceremony, `I've written it down` attaches the key and then uploads the
 backup, and the upload needs the attached key (`uploadKeyBackup` refuses an account with no key). A refused
@@ -7508,16 +7535,18 @@ or unanswered upload followed by a closed tab leaves the key attached with no ba
 `RecoveryCode.md` says "nothing this screen would make exists". Options: (a) the next open stands as after
 `I accept the risk` (`KeyDecline`): key made, no backup yet [lean]; (b) the code screen comes back with a
 fresh code; (c) the implementation side's word first on undoing the attach. For jakob.
+Narrowed by jakob 2026-12-03, question 63: "get some research by impl in"; his requirement, extracted: "we need to make sure that users never have their account made un-usable because they started code creation and then the internet or server droppe for a while and now they are stuck." Impl's facts are in (seam 552, C1); the answer waits for his evening with them.
 
-### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02**
+### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, found on item 1. Copy-voice's read faults (*No answer at all*, "A read with nothing loaded") cover
 no answer only. A read the server answers `INTERNAL`, such as `ResetNew`'s link check or a surface's first
 load, falls to no line. The forms that read at their press (`Restore`, `InviteEntry`) now take the form's
 answered-refusal line (round 78). Options: (a) the read's no-answer line for both, as a card's two answers
 read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
+Closed by jakob 2026-12-03, question 64 (a): a read's two answers read alike (copy-voice, `ResetNew.md`, round 81).
 
-### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02**
+### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
 
 Round 79, item 4, a PROPOSAL not drawn (audit B9; seam 537, point 10). `approveApplicants` refuses
 `BAD_INPUT` pinned to the entry (`approvals.<i>.application`): already approved, already rejected, the
@@ -7533,8 +7562,9 @@ its own words, the landed case on `VouchAskUnusable`, the not-registered case as
 jakob's for the rest [lean: the ask path's ruled shape]; (b) the row leaves the queue and the pad closes
 onto Invites, the queue read again, silent or with a snackbar in new words; (c) a line in the pad in
 place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
+Narrowed by jakob 2026-12-03, question 65 (a): Set closes the pad and each case answers in its own words, never a resend (`ApprovePad.md`, copy-voice, round 81). Open: the words for approved or closed elsewhere and for can no longer be approved, drafts for him to bless.
 
-### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02**
+### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 79, item 2, not written (audit C7; seam 537, point 13). The switch writes `setPreferences`. The
 comforts' rule (copy-voice, *A read-side comfort that fails*) names save, unsave, hide, undo, unhide and
@@ -7546,8 +7576,9 @@ the switch: it goes back and the row's second line reads `That didn't go through
 the failure stands [lean: one rule for every read-side comfort]; (b) the switch goes back and the
 snackbar carries no answer and an answered fault, as both apps do; (c) the switch goes back silently.
 For jakob.
+Ruled by jakob 2026-12-03, question 66 (a) (`Settings.md`, copy-voice, round 81). Drawn in round 82.
 
-### 347 · A clip the server could not re-encode: the fault or the refusal · *design* · **filed 2026-12-02**
+### 347 · A clip the server could not re-encode: the fault or the refusal · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 79, item 1 (audit A4; seam 537, point 9). A clip the server re-encodes reads as still uploading
 (round 79). When the re-encode ends `FAILED` (`failureReason`; "Uploading the file again is a fresh
@@ -7559,8 +7590,9 @@ not settle it. Options: (a) the refusal, `That video didn't upload.` with `Remov
 apps draw it]; (b) the fault, `That video didn't upload.` with `Retry`, a fresh upload, and `Remove it`;
 (c) by reason, which needs a code on the wire. The reason's own words on screen are the implementation
 side's. For jakob.
+Closed by jakob 2026-12-03, question 67 (a): the refusal, `Remove it` alone (copy-voice and the clip sidecars, round 81).
 
-### 348 · Three choices stay on this device and the page says so for one · *design* · **filed 2026-12-02**
+### 348 · Three choices stay on this device and the page says so for one · *design* · **filed 2026-12-02** · **post-MVP 2026-12-03**
 
 Round 79, found on item 2. Copy-voice (*Where a setting lives is said only when it is this device*):
 "one that stays on this device says so where it is set", Reading's `Both choices stay on this device.`
@@ -7568,8 +7600,9 @@ being that line. `Settings.md` keeps three more choices on this device, the them
 `Sliders`, `Typed values`) and `Confirm multi-action submits` (round 79), and nothing on the page says so
 for them. Options: (a) each group says so in its "?" or footnote, new words; (b) the rule reads as
 Reading's alone, the theme being a platform convention; (c) as drawn. For jakob.
+Set aside by jakob 2026-12-03 (question 68, Group III): after the MVP.
 
-### 349 · Where a still-settling post stands on the chronicle: "lead" or "by newness" · *design* · **filed 2026-12-02**
+### 349 · Where a still-settling post stands on the chronicle: "lead" or "by newness" · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 79, item 5, inspected, not resolved (seam 537 A). `api-spec.md` (`User.chronicle`): the posts and
 comments a person signed that are still settling "lead it"; `schema.graphql`: "ahead of them".
@@ -7581,8 +7614,9 @@ newness is read by signing time, where an act signed later and landed first woul
 Posts and Comments tabs' law says "at the head of the list, above every landed one". Options: (a) the
 docs' reading: the chronicle's sentence says the head as the tabs' do [lean: his accepted words]; (b)
 signing time, and the docs change. Neither side is changed. For jakob.
+Closed by jakob 2026-12-03, question 69 (a): at the head, as the Posts and Comments tabs (`Profile.md`, `ProfileOther.md`, round 81).
 
-### 350 · The Reel's seek line while the first frame loads · *design* · **filed 2026-12-02**
+### 350 · The Reel's seek line while the first frame loads · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 80, item 6 (seam 544, point 4; seam 545, point 4). `Reel.md:23`: "ALWAYS the stream wears
 reel.soundDisc and reel.seekLine"; the board's `state` chip draws no seek line on `loading` (round 73,
@@ -7590,8 +7624,9 @@ jakob 2026-11-30, 29.2), nor on `unloaded` and `unloaded-bare` (`Reel.jsx`, `see
 covers the wait. Android keeps the line on the loading face. Options: (a) no line before there is a clip
 to seek, and the sentence names the waits as its exception [lean: the board as drawn, nothing to seek];
 (b) the line shown empty on the waits, and the board draws it. Nothing changed. For jakob.
+Closed by jakob 2026-12-03, question 72 (a): no seek line before a clip to seek (`Reel.md`, round 81).
 
-### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02**
+### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 80, item 6 (seam 544, point 7; seam 545, point 7). The switch is all that exists: `Settings.md:39`
 (it flips, no dialog asks), `:41` (it stays on this device), copy-voice's *The multi-action switch*, and
@@ -7600,8 +7635,9 @@ no flow names one, and the web's `MultiActionConfirm` is mounted nowhere. Option
 governs and draw the confirmation, new words; (b) retire the switch, every signing of several acts
 already passing a seal that lists what is signed. What Android does with it is asked of the
 implementation loop (seam 545). Nothing changed. For jakob.
+Ruled by jakob 2026-12-03, question 73 (a): the switch is retired, its rows leaving in round 84's one breaking change.
 
-### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02**
+### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 80, item 1. A target a passed proposal removed wears `Removed under the platform's rules`
 (copy-voice, *Two removal marks, never interchangeable*). In `StagedReference`'s row (`EditCompose`,
@@ -7610,8 +7646,9 @@ board's width (`Removed under the platform's …`, measured round 80), though co
 already names it for the pick's row. Options: (a) the line wraps to a second line in these rows, the
 row growing [lean: the mark is never cut, and the rows already grow for a consequence line]; (b) the cut
 stands, the full line spoken; (c) a shorter line for one-line places, new words. Not drawn. For jakob.
+Ruled by jakob 2026-12-03, question 74 (a): the mark wraps and the row grows (copy-voice, round 81). Drawn in round 83.
 
-### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02**
+### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
 Round 80, item 1. The card's whole mark has its moderated reading (`LadderStates.md:23`, drawn without a
 date). The tabs' law gives the author's mark "the removal's date" (`ProfilePosts.md:9`,
@@ -7621,8 +7658,9 @@ menu is ruled the same whichever removed it, `FeedRemovedMenu.md`). Options: (a)
 sentence, and the author's menu as the own removed menu [lean: copy-voice's "the removal mark's when" is
 the redaction's moment for any mark, and nothing in that menu depends on who removed it]; (b) no date on
 the platform's mark; (c) the author's menu adds a way to the proposal. Not drawn on the tabs. For jakob.
+Ruled by jakob 2026-12-03, question 75 (a): the date under the platform's mark; the own removed menu (copy-voice and the own removed menus, round 81). The card's date and the tabs' `moderated` values are drawn in round 82.
 
-### 354 · The bottom bar: 64px with its hairline, or under it · *design* · **filed 2026-12-02**
+### 354 · The bottom bar: 64px with its hairline, or under it · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 80, item 5, inspected, not changed. The readme (§4, *Spacing and layout*; *Type*) says the bar is
 64px with a hairline top; `BottomNav.jsx` sets `minHeight: var(--bottom-bar-height)` (64px,
@@ -7630,8 +7668,9 @@ Round 80, item 5, inspected, not changed. The readme (§4, *Spacing and layout*;
 builds 64 with the hairline inside. Options: (a) the sentence follows the boards, "64px under a 1px
 hairline", and the web adds the pixel [lean: no board moves, and the 64 is the slots' height]; (b) the
 master takes the hairline inside and every board with a bar moves by a pixel. For jakob.
+Closed by jakob 2026-12-03, question 76 (a): the readme says 64px under a 1px hairline; the web adds the pixel.
 
-### 355 · Explore's collapsing top while searching, and which screens are "the ceremonies" · *design* · **filed 2026-12-02**
+### 355 · Explore's collapsing top while searching, and which screens are "the ceremonies" · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 80, item 3. The collapse / pin table (readme §4) puts search results under Collapses; on
 `ExploreSearch` the top is the search field and the trigger row (`SearchTriggerRow`), and no sidecar
@@ -7641,3 +7680,85 @@ stands. "The ceremonies" under Pins are named nowhere as a list; the entry flow'
 entry, the vouch screen, the key ceremony, recovery code, sign-in and restore, and `VouchedIn` is the
 vouch-back ceremony. Options: (a) those, `KeyCeremonyUnsupported` as the key ceremony's face [lean]; (b)
 a list drawn up anew. For jakob.
+Closed by jakob 2026-12-03, question 77 (a) and (a): written in readme §4 and `ExploreSearch.md` (round 81).
+
+### 356 · A notification over a comment or reply removed since · *design* · **filed 2026-12-03**
+
+Seam 548 (c); jakob 2026-12-03, question 78 (a). The comment's or reply's row on `Notifications` reads the
+removal mark's first line by who removed it, `Removed by its author` or `Removed under the platform's
+rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 draws it: two values on
+`Notifications`' `piece` chip (or a chip of their own), the author's and the platform's, the row's first
+line unchanged.
+
+### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03**
+
+Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest thing that still stands
+(`FeedTagShapes.md`, copy-voice, round 81). Round 82 draws one state of `Feed · the tag card's shapes`
+where the newest thing was removed, the glimpse naming the next. Not settled by his answer, for the
+drawing round to propose: whether the how-many-more count leaves the removed thing out, and what the card
+reads when nothing that carries the tag still stands.
+
+### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03**
+
+jakob 2026-12-03, on `Settings · report a problem` (`copy` = `failed`): "why should there be an error to a
+copy to clipboard.. and retry would not fix anything either no? as this is only on the device. i think this
+should never happen?" Impl's facts (seam 552, C5): on Android the write documents no failure (the state is
+unreachable); on the web it can be refused (no focus, a denying policy, an in-app browser) and `Retry`
+would not cure it. Waits for his word on the facts; the design session's recommendation (seam 553): drop
+the state, a refused copy shows no `Copied` and the address stays selectable text. Nothing changed.
+
+### 359 · The Terms page and the Privacy Policy page · *design* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 31 (a): "31 as rec. i will do a session this eve for some." Backlog 23's
+remainder. Round 83 draws one page shape (a title, the text scrolling, Back) with placeholder paragraphs
+for both doors on `Join · @mira invited you`; his text drops in later. Waits for: round 83, then his text.
+
+### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 36 (a), "but yeah lets have a look. i mean error states must not look perfect
+buuut they should look acceptable". The row line reads `Can't reach the server — this may or may not have
+gone through.` with a `Retry` that asks the server first, on `RowSigning` and every host of the hold.
+Waits for: round 83's drawing (two lines under a face), then his look. Not law yet.
+
+### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 44 (a): a text that covers both causes (a limit, an account that cannot pay).
+Waits for: new words drafted for him to bless.
+
+### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 45 (a): the open screen says so in a line of its own and keeps the text for
+copying. Waits for: the line's words, drafted for him to bless; then round 82 draws it on `Edit post` and
+`Edit comment`.
+
+### 363 · An application whose asker deleted their account · *design + contract* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 56, asked back: whether an applicant is already a full L1 actor; "if the
+account was only existing on l2 in this phase then nothing point at it". Impl's fact (seam 552, C3): while
+the application waits, account, key and address exist on L2 only. The recommendation put to him (seam 553):
+the row leaves the queue and the server refuses the approval; an open pad answers as 345's "can no longer
+be approved" case. Waits for: his word.
+
+### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03**
+
+jakob 2026-12-03, question 70: "i think we should/must keep times of when things were deleted. even for
+legal reason this might be necessary. and i like to be able to show it.." `ProfileDeleted`'s rule keeps
+"the moment of the deletion". Impl's facts (seam 552, C4): posts and comments keep and show it
+(`Removal.at`); a member's deletion time is stored and served nowhere (no contract field, `User.removal`,
+the husk's shape); an applicant deleted before funding keeps no time. Waits for: impl, after the MVP; the
+applicant's case is his legal call.
+
+### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03**
+
+jakob 2026-12-03, his side question to 13: how the device was signed out and its key destroyed, and
+whether `Sign out everywhere else` could require the key. Impl's facts (seam 552, C2) and the design
+session's recommendation (seam 553: keep it on a session alone, build the sign-out dialog's third
+answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
+account was signed out from another device". Waits for: his word on the facts.
+
+### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03**
+
+Round 81, on question 59. `Verified` and `VerifiedApp` now read the budget's refusal in the reset link
+check's shape, but no answer at all has no words there. The reset link's own are `Can't reach the server
+— this link can't be checked right now.` (`ResetNew`). Options: (a) the same line [lean: the same kind
+of landing, words already blessed]; (b) words of its own. For jakob.
