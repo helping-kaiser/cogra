@@ -29,9 +29,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
@@ -95,6 +98,13 @@ fun MediaGallery(
      * `dots` part.
      */
     node: DataNode? = null,
+    /**
+     * The door's own name where [onOpen] goes somewhere the media does not
+     * say — a stream clip's card, whose tap opens the stream: "the card's door
+     * is named Open the stream, never by the clip's alt text"
+     * (`FeedShapes.md:15`). Null leaves the gallery named by what it shows.
+     */
+    openLabel: String? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -110,6 +120,22 @@ fun MediaGallery(
             .then(
                 if (onOpen != null) {
                     Modifier.clickable { onOpen(pagerState.currentPage) }
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (onOpen != null && openLabel != null) {
+                    Modifier.clearAndSetSemantics {
+                        // The registered id survives the cleared subtree.
+                        if (tag != null) this.testTag = tag
+                        contentDescription = openLabel
+                        role = Role.Button
+                        onClick(label = openLabel) {
+                            onOpen(pagerState.currentPage)
+                            true
+                        }
+                    }
                 } else {
                     Modifier
                 },

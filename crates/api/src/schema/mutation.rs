@@ -505,6 +505,14 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
             format!("staged write is {actual}"),
             path,
         ),
+        RelayError::OutcomeUnknown { reason, .. } => {
+            tracing::warn!(reason = %reason, "an approval's outcome is unknown");
+            UserError::at(
+                ErrorCode::ApprovalOutcomeUnknown,
+                "the approval may have reached the host; its outcome is not recorded",
+                path,
+            )
+        }
         RelayError::CarriedMediaUnpublished { reason, .. } => {
             tracing::warn!(reason = %reason, "a released carried write waits on its media");
             UserError::at(
@@ -955,7 +963,9 @@ struct PrepareCommentInput {
 /// One standalone topic declaration on existing content — the gesture
 /// that adds a topic after creation, and, at `(0,0)`, the one that
 /// withdraws it. Tags are never edit fields: changing a post's topics is
-/// its own priced act (post.md §3).
+/// its own priced act (post.md §3). A tag declares the author's in-flight
+/// tags of the same content and topic as dependencies, so an earlier one
+/// never lands after it.
 #[derive(InputObject)]
 struct PrepareTagInput {
     /// The content being tagged.
@@ -2744,7 +2754,9 @@ impl Mutation {
 
     /// Renames the account in the one actor namespace — L2 account
     /// state, not graph or profile payload. Subject to the global handle
-    /// rules: 3–30 chars of [a-z0-9_], case-folded.
+    /// rules: 3–30 chars of [a-z0-9_], case-folded. A reserved handle
+    /// answers HANDLE_TAKEN, as a held one does, unless it is the
+    /// account's own.
     async fn change_handle(
         &self,
         ctx: &Context<'_>,
@@ -2765,7 +2777,11 @@ impl Mutation {
                 });
             }
         };
-        if !store::change_handle(pool, v.user_id, &handle).await? {
+        let kept = crate::reserved::is_reserved_handle(&handle)
+            && store::actor_identity(pool, v.user_id)
+                .await?
+                .is_none_or(|own| own.handle != handle);
+        if kept || !store::change_handle(pool, v.user_id, &handle).await? {
             return Ok(ChangeHandlePayload {
                 user: None,
                 user_errors: vec![UserError::at(
@@ -3710,7 +3726,9 @@ impl Mutation {
     /// conviction than one record can walk back needs several
     /// (feed-ranking.md §8.1). A bundle an empty sign left at `(0, 0)`
     /// walks back in one `(0, 0)` record; one with nothing standing — no
-    /// record, or already severed — is refused.
+    /// record, or already severed — is refused. Every counter-record
+    /// declares the in-flight records it nets as dependencies, so the
+    /// walk-back of an opinion that never lands never lands either.
     async fn prepare_severance(
         &self,
         ctx: &Context<'_>,
@@ -4211,7 +4229,9 @@ impl Mutation {
     /// Prepares an update of the viewer's profile — a parallel
     /// Registration, L1's own profile-update idiom: payload only, never
     /// identity (substrate.md §9). Chained behind the current head; one
-    /// in-flight update per profile.
+    /// in-flight update per profile. A display name CoGra reserves
+    /// answers DISPLAY_NAME_RESERVED on `displayName`, unless the account
+    /// already holds it.
     async fn prepare_profile_update(
         &self,
         ctx: &Context<'_>,
@@ -4240,6 +4260,14 @@ impl Mutation {
                     ErrorCode::BadInput,
                     message,
                     vec![field.to_string()],
+                )],
+            }),
+            Err(e @ ProfileError::DisplayNameReserved) => Ok(PreparePayload {
+                writes: None,
+                user_errors: vec![UserError::at(
+                    ErrorCode::DisplayNameReserved,
+                    e.to_string(),
+                    vec!["displayName".to_string()],
                 )],
             }),
             Err(ProfileError::Media(e)) => Ok(PreparePayload {
@@ -4374,7 +4402,10 @@ impl Mutation {
 
     /// Relays the approval witnesses — only an approved act is orderable
     /// — and drives retries across epoch boundaries. Landing stays
-    /// asynchronous; observe via `stagedWrite`.
+    /// asynchronous; observe via `stagedWrite`. An entry whose approval
+    /// may have reached the host without a recorded answer refuses as
+    /// APPROVAL_OUTCOME_UNKNOWN, never as a code that says it did not
+    /// work; re-sending the same approval is idempotent and settles it.
     async fn approve_acts(
         &self,
         ctx: &Context<'_>,
@@ -4419,7 +4450,14 @@ impl Mutation {
             match relay::submit_approval(boundary, pool, owned.id, signature).await {
                 Ok(()) => match staged::load(pool, owned.id).await {
                     Ok(w) => writes.push(StagedWriteType(w)),
-                    Err(e) => user_errors.push(internal(e)),
+                    Err(e) => user_errors.push(relay_error(
+                        RelayError::OutcomeUnknown {
+                            id: owned.id,
+                            reason: format!("relayed, then the write could not be read: {e}"),
+                        },
+                        "approvals",
+                        i,
+                    )),
                 },
                 Err(e) => user_errors.push(relay_error(e, "approvals", i)),
             }

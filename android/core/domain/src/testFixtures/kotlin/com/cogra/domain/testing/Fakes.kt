@@ -82,6 +82,7 @@ import com.cogra.domain.media.VideoInfo
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.repo.AccountRepository
+import com.cogra.domain.repo.BorrowedStanceRepository
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.repo.IssuedLock
@@ -102,6 +103,7 @@ import com.cogra.domain.signing.ExpectedNetting
 import com.cogra.domain.signing.NodeExpectation
 import com.cogra.domain.signing.Parents
 import com.cogra.domain.signing.stanceRecord
+import com.cogra.domain.stance.BorrowedStance
 import com.cogra.domain.stance.HeldOpinion
 import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.stance.SeveranceQuote
@@ -115,6 +117,7 @@ import com.cogra.domain.store.DevicePreferences
 import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.LockHold
 import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.store.TokenStore
@@ -198,6 +201,23 @@ class FakeIdentityStore : IdentityStore {
         applicationCardPutAway = true
     }
 
+    /** The kept security notice — one slot, as every value of this fake (the real store keys it per account). */
+    val securityNoticeAt = MutableStateFlow<Instant?>(null)
+
+    /** The account the last notice was kept for. */
+    var securityNoticeAccount: String? = null
+
+    override val securityNotice: Flow<Instant?> = securityNoticeAt
+
+    override suspend fun keepSecurityNotice(account: String, detectedAt: Instant) {
+        securityNoticeAccount = account
+        securityNoticeAt.value = detectedAt
+    }
+
+    override suspend fun dropSecurityNotice() {
+        securityNoticeAt.value = null
+    }
+
     private val inputMode = MutableStateFlow(StanceInputMode.Default)
 
     override val stanceInputMode: Flow<StanceInputMode> = inputMode
@@ -271,18 +291,21 @@ class FakeLockCustodyStore : LockCustodyStore {
 
     override suspend fun heldLock(account: String): HeldLock? = held[account]
 
-    override suspend fun holdLock(account: String, lock: HeldLock): String? {
-        val replaced = lockIds[account]?.takeIf { it != lock.id }
+    override suspend fun holdLock(account: String, lock: HeldLock): LockHold {
+        val stored = lockIds[account]
+        if (account in locked) return LockHold(held = false, unused = lock.id.takeIf { it != stored })
+        if (stored != null && stored != lock.id && account in held) return LockHold(held = true, unused = lock.id)
         held[account] = lock
         lockIds[account] = lock.id
-        return replaced
+        return LockHold(held = true, unused = stored?.takeIf { it != lock.id })
     }
 
     override suspend fun lockId(account: String): String? = lockIds[account]
 
-    override suspend fun dropLock(account: String) {
+    override suspend fun dropLock(account: String): String? {
+        if (account in locked) return null
         held.remove(account)
-        lockIds.remove(account)
+        return lockIds.remove(account)
     }
 
     override suspend fun setLockPending(account: String, pending: Boolean) {
@@ -800,6 +823,22 @@ open class ThrowingStanceRepository : StanceRepository {
 }
 
 /**
+ * A guest's borrowed faces, scripted: [faces] answers per target, everything
+ * else is the hollow face. Answers rather than throws — every guest face asks
+ * it, and a test about something else need not script it. Records [asked].
+ */
+class FakeBorrowedStanceRepository(
+    var faces: Map<StanceTarget, BorrowedStance?> = emptyMap(),
+) : BorrowedStanceRepository {
+    val asked = mutableListOf<StanceTarget>()
+
+    override suspend fun borrowedStance(target: StanceTarget): Outcome<BorrowedStance?> {
+        asked += target
+        return Outcome.Success(faces[target])
+    }
+}
+
+/**
  * The L1 identifier the fakes serve for an L2 id — a test pinning an
  * expectation computes the same. A parseable identifier, so a faithful
  * fake prepare ([SealingWriteRepository.stageFaithful]) can put it in a
@@ -905,7 +944,7 @@ open class ThrowingProfileRepository : ProfileRepository {
         throw UnsupportedOperationException()
     override suspend fun myProfile(): Outcome<ProfileView?> =
         throw UnsupportedOperationException()
-    override suspend fun authorRecords(
+    override suspend fun chronicle(
         authorId: String,
         first: Int,
         after: String?,
@@ -978,6 +1017,15 @@ open class ThrowingMediaProcessor : MediaProcessor {
         throw UnsupportedOperationException()
 
     override suspend fun aspectRatio(uri: String): Float? = throw UnsupportedOperationException()
+
+    /**
+     * Answered rather than thrown: every picked picture is screened with it,
+     * and a test about something else must not crash on it. A test names the
+     * animated GIFs it picks here.
+     */
+    open val animatedGifs: Set<String> = emptySet()
+
+    override suspend fun isAnimatedGif(uri: String): Boolean = uri in animatedGifs
 }
 
 /** Video-pipeline base: every call throws until a test scripts it. */
@@ -1018,6 +1066,10 @@ open class ThrowingReferenceRepository : ReferenceRepository {
         limit: Int?,
         kinds: Set<FeedKind>,
     ): Outcome<List<ReferenceCandidateView>> = throw UnsupportedOperationException()
+    override suspend fun referencesOf(
+        kind: ReferenceContentKind,
+        id: String,
+    ): Outcome<List<ReferenceClaimView>?> = throw UnsupportedOperationException()
     override suspend fun prepareReference(
         artifact: String,
         target: String,
@@ -1056,6 +1108,12 @@ fun testPost(
     author: ActorRef? = ActorRef("author-1", "author"),
     license: LicenseChoice = LicenseChoice.PublicDomain,
     landing: Landing = Landing.landed(1),
+    /**
+     * The citations as a read that carries the list (`PostDetail`) draws
+     * them — none by default. A card's read carries only the count: pass
+     * null and set [PostView.referenceCount] to stand for one.
+     */
+    references: List<ReferenceClaimView>? = emptyList(),
 ): PostView = PostView(
     id = id,
     title = testModeratedField(title),
@@ -1066,6 +1124,7 @@ fun testPost(
     updatedAt = Instant.EPOCH,
     landing = landing,
     license = license,
+    references = references,
 )
 
 fun testComment(
@@ -1074,6 +1133,8 @@ fun testComment(
     author: ActorRef? = ActorRef("author-2", "commenter"),
     license: LicenseChoice = LicenseChoice.PublicDomain,
     landing: Landing = Landing.landed(1),
+    /** As [testPost]'s: the list a `CommentForEdit` read carries; null stands for a card's read. */
+    references: List<ReferenceClaimView>? = emptyList(),
 ): CommentView = CommentView(
     id = id,
     content = testModeratedField(body),
@@ -1082,6 +1143,7 @@ fun testComment(
     updatedAt = Instant.EPOCH,
     landing = landing,
     license = license,
+    references = references,
 )
 
 fun testHashtag(name: String, id: String = "hashtag-$name"): HashtagView = HashtagView(

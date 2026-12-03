@@ -178,6 +178,9 @@ enum class WriteState {
     AWAITING_PRE_SIGN,
     SEALING,
     AWAITING_APPROVAL,
+
+    /** The approval was sent and no answer is recorded: the host may order it. Never retired. */
+    APPROVAL_UNCONFIRMED,
     RELAYING,
     LANDED,
     EXPIRED,
@@ -523,8 +526,17 @@ data class PostView(
      * and the ranker arrives in slice 3.
      */
     val topics: List<TopicClaimView> = emptyList(),
-    /** This post's current references — the same author-owned channel as [topics] (D12). */
-    val references: List<ReferenceClaimView> = emptyList(),
+    /**
+     * This post's current references — the same author-owned channel as
+     * [topics] (D12) — where the read carried them: the detail's own post
+     * (`PostDetail`). NULL ON A CARD: a card read carries only
+     * [referenceCount] (api-spec.md "Query budgets"), and a surface that
+     * shows the rows reads them by id as it opens. Null is "not read",
+     * never "none" — [citationCount] is the number either way.
+     */
+    val references: List<ReferenceClaimView>? = null,
+    /** How many citations stand — the card read's `referenceCount`, the rows [references] would list. */
+    val referenceCount: Int = 0,
     /**
      * The gallery, in the author's order, the first entry the cover.
      * Empty on a words post — a post's body is words XOR media (D16),
@@ -562,6 +574,9 @@ data class PostView(
 ) {
     /** The body is media rather than words (D16). */
     val isMediaPost: Boolean get() = attachments.isNotEmpty()
+
+    /** The number the line prints: the list's length where it was read, else the count. */
+    val citationCount: Int get() = references?.size ?: referenceCount
 }
 
 /** One comment with its current display version. */
@@ -587,8 +602,14 @@ data class CommentView(
     val replyCount: Int = 0,
     /** This comment's current topics — the same author-owned channel as [PostView.topics]. */
     val topics: List<TopicClaimView> = emptyList(),
-    /** This comment's current references — the same author-owned channel (D12). */
-    val references: List<ReferenceClaimView> = emptyList(),
+    /**
+     * This comment's current references — the same author-owned channel
+     * (D12) — where the read carried them: the edit's own read
+     * (`CommentForEdit`). Null on every card, as [PostView.references].
+     */
+    val references: List<ReferenceClaimView>? = null,
+    /** How many citations stand — `referenceCount`, the rows [references] would list. */
+    val referenceCount: Int = 0,
     /**
      * The gallery, at most four and with no cover: a comment is text
      * **plus** optional media, never instead of it (D16).
@@ -622,7 +643,10 @@ data class CommentView(
     val sensitiveReason: String? = null,
     /** When the reader saved this comment; null when not kept — the comment menu's first row. */
     val viewerBookmarkedAt: Instant? = null,
-)
+) {
+    /** The number the line prints: the list's length where it was read, else the count. */
+    val citationCount: Int get() = references?.size ?: referenceCount
+}
 
 /**
  * One standing citation on a piece of content — a chip in the
@@ -706,6 +730,21 @@ sealed interface ReferenceTargetView {
          * picker's lookup.
          */
         val coverUrl: String? = null,
+        /**
+         * The post or comment was removed — by its author, or with its
+         * account's content sweep, which read alike. Its [title] and
+         * [snippet] are gone with it: the citation still stands, and every
+         * surface draws `Removed by its author` where the name stood
+         * (RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:17-21).
+         */
+        val removed: Boolean = false,
+        /**
+         * Who removed it, where [removed]: the reference row reads a passed
+         * proposal's removal in the platform's line by it (seam 546); the
+         * staged and picked rows keep `Removed by its author` for every
+         * agent until jakob answers (design backlog 352).
+         */
+        val removedBy: RemovalAgent? = null,
     ) : ReferenceTargetView
 }
 
@@ -955,13 +994,20 @@ sealed interface RecordLink {
 }
 
 /**
- * One row of an actor's chronicle — the `records(author:)` read
- * rendered as an honest labelled history (roadmap "Slice 2.1"). The
- * label derives from family + [act]; the snippet is the touched
- * content's current text, when CoGra carries a display row for it.
+ * One row of an actor's chronicle — the `User.chronicle` read rendered
+ * as an honest labelled history (roadmap "Slice 2.1"). The label derives
+ * from family + [act]; the snippet is the touched content's current
+ * text, when CoGra carries a display row for it — or, once that content is
+ * removed, its removal mark, never another node's words. A post or comment
+ * still settling is the row its genesis record will draw, [pending] and aged
+ * by [signedAt].
  */
 data class RecordRow(
-    /** L1's record identifier — the list key. */
+    /**
+     * L1's record identifier — the list key. A settling entry carries the
+     * record it lands as (`genesisRecordId`), so it and that record are one
+     * row by key.
+     */
     val id: String,
     val family: Family,
     /** True when the record minted its node (created), false on updates. */
@@ -1000,6 +1046,14 @@ data class RecordRow(
     val topic: String? = null,
     /** A tag signed at `(0, 0)` — the un-tag, read as withdrawn (hashtag.md §4). */
     val untag: Boolean = false,
+    /**
+     * A post or comment signed and still settling (its `landing` PENDING):
+     * the row reads `Still settling` under its age (Profile.md:31). One read
+     * LANDED in the instant its record is mirrored keeps its row, unmarked.
+     */
+    val pending: Boolean = false,
+    /** A settling entry's signing instant (`createdAt`) — its age, as it has no landing. */
+    val signedAt: Instant? = null,
 )
 
 /** What one record did beyond its family (`RecordAct`, api-spec.md). */

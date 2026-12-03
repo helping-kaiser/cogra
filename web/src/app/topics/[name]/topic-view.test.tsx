@@ -8,18 +8,52 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { writeCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { writeReaderDefault } from "@/lib/feed/reader-default";
+import { atTheEnd, forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
 import { createTokenStore } from "@/lib/session/token-store";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { streamRoot } from "@/app/reel/[id]/reel-view";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
+import { fakeLineLayout } from "@/test/fake-line-layout";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { intersectEach, whenObserved } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
-import { answersPost, taggedCommentWire } from "@/test/profile-comment";
+import { answersComment, answersPost, taggedCommentWire } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { stanceHandlers } from "@/test/stance";
+import { tagPageHandlers, type TaggedCommentsLog } from "@/test/tag-page";
 import { TAG_EMPTY, TAG_NOT_FOUND, TAG_UNREACHABLE, TopicView } from "./topic-view";
+
+/*
+ * A STAND-IN LAYOUT FOR THE FULL-NAME HEADING. jsdom lays nothing out, so the
+ * heading's box is faked from its own text and inline size: each character
+ * 0.6 of the font size wide, the line `width` px long, the box as tall as its
+ * lines times its leading. Whether a browser wraps the same name the same way
+ * is the lane's headless sweep's claim and the harness's, not this one.
+ * `resize` changes the line and fires the observers `fakeLineLayout` holds.
+ */
+function fakeHeadingLayout(initialWidth: number, fire: () => void = () => {}) {
+  let width = initialWidth;
+  const native = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    if (this.dataset.testid !== "tagPage.name") return native.call(this);
+    const size = parseFloat(this.style.fontSize) || 22;
+    const leading = parseFloat(this.style.lineHeight) || 28;
+    const lines = Math.max(1, Math.ceil(((this.textContent ?? "").length * size * 0.6) / width));
+    return { width, height: lines * leading, top: 0, left: 0, right: width, bottom: lines * leading, x: 0, y: 0, toJSON() {} } as DOMRect;
+  };
+  return {
+    resize(next: number) {
+      width = next;
+      fire();
+    },
+    restore() {
+      HTMLElement.prototype.getBoundingClientRect = native;
+    },
+  };
+}
 
 function signedInStore() {
   const store = createTokenStore();
@@ -79,13 +113,13 @@ function postNode(id: string, title: string) {
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: [],
-    references: [],
+    referenceCount: 0,
   };
 }
 
 /**
- * A tagged comment as the tag page reads it (`topics.graphql`): the card's
- * own fields without the two folds, what it answers and its thread's post.
+ * A tagged comment as the tag page reads it (`topics.graphql` `TaggedComments`):
+ * the comment whole, what it answers and its thread's post.
  */
 function taggedComment(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return taggedCommentWire(id, {
@@ -124,8 +158,9 @@ const row = (node: unknown, relevance = 0.1, confidence = 1, pending = false) =>
   node,
 });
 
-function serve(name: string, rows: unknown[]) {
-  server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: hashtagDetail(name, rows) })));
+/** The page's two reads, the comments named by the first and carried whole by the second. */
+function serve(name: string, rows: unknown[], log?: TaggedCommentsLog) {
+  server.use(...tagPageHandlers(hashtagDetail(name, rows).hashtag, log));
 }
 
 /** The keys of the post cards on the page, in order. */
@@ -193,6 +228,28 @@ describe("TopicView", () => {
     const card = screen.getByTestId(byNode("tagPage.card", "p1"));
     expect(header.compareDocumentPosition(actionRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(actionRow.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // design/readme.md §4, "Browse collapses, task pins": the topic page is in
+  // the Collapses column, and on web the collapsing surfaces adopt
+  // `CollapsingTop`. The header goes in it; the page's content never does.
+  it("collapses its header on the way down: the header rides the collapsing top, the content does not", async () => {
+    serve("rust", [row(postNode("p1", "About Rust"))]);
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const header = await screen.findByTestId("tagPage.header");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(header);
+    expect(top).not.toContainElement(screen.getByTestId("tagPage.actionRow"));
+    expect(top).not.toContainElement(screen.getByTestId(byNode("tagPage.card", "p1")));
+  });
+
+  it("collapses the header of the page that answers no, too", async () => {
+    server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: { hashtag: null } })));
+    renderWithProviders(<TopicView name="salt maps" />, { writeSigner: fakeWriteSigner() });
+    const answer = await screen.findByTestId("topic-not-found");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(screen.getByTestId("topic-back"));
+    expect(top).not.toContainElement(answer);
   });
 
   it("renders the tagged posts, reusing PostCard", async () => {
@@ -287,7 +344,7 @@ describe("TopicView", () => {
     renderWithProviders(<TopicView name="rust" />, { store: guestStore(), writeSigner: fakeWriteSigner() });
     const anchor = await screen.findByTestId("tagPage.actionRow.stance.anchor");
     await within(anchor).findByTestId("topic-affinity-words");
-    expect(anchor).toHaveAccessibleName("@genesismod's stance on #rust");
+    expect(anchor).toHaveAccessibleName("@genesismod's opinion on #rust");
   });
 
   // TagPageEmpty.md:9 — "ALWAYS the empty tag page carries the topic's own
@@ -295,7 +352,7 @@ describe("TopicView", () => {
   it("the_empty_tag_page_carries_the_topics_own_stance_row_holding_nothing", async () => {
     serve("nevertagged", []);
     renderWithProviders(<TopicView name="nevertagged" />, { writeSigner: fakeWriteSigner() });
-    await screen.findByTestId("topic-empty");
+    await screen.findByTestId("tagPage.empty");
     expect(screen.getByTestId("tagPage.actionRow.stance.anchor")).toBeInTheDocument();
     expect(screen.getByTestId("tagPage.actionRow.stance.anchor.face")).toHaveTextContent("🫥");
   });
@@ -305,7 +362,7 @@ describe("TopicView", () => {
   it("a_legal_name_nothing_carries_opens_the_page_empty_never_this_tag_doesnt_exist", async () => {
     serve("nevertagged", []);
     renderWithProviders(<TopicView name="nevertagged" />, { writeSigner: fakeWriteSigner() });
-    const empty = await screen.findByTestId("topic-empty");
+    const empty = await screen.findByTestId("tagPage.empty");
     expect(empty).toHaveTextContent(TAG_EMPTY);
     expect(TAG_EMPTY).toBe("Nothing carries this tag right now.");
     expect(document.body).not.toHaveTextContent(TAG_NOT_FOUND);
@@ -327,6 +384,118 @@ describe("TopicView", () => {
     expect(answer.innerHTML).not.toContain("text-error");
     expect(screen.queryByTestId("topic-retry")).toBeNull();
     expect(screen.queryByTestId("tagPage.actionRow")).toBeNull();
+  });
+
+  // THE FULL NAME (TagPage.md:5-11, round 63; jakob 2026-11-23): the header's
+  // title keeps one line; where that line cuts the name, the whole name stands
+  // under the header, print only, above the topic's row. The cut is the title's
+  // measured overflow (`fakeLineLayout` stands in for the browser's widths).
+  describe("the tag's full name", () => {
+    const LONG = "salt_maps_of_the_coast_road_and_the_third_headland_light";
+    let lines: ReturnType<typeof fakeLineLayout>;
+    beforeEach(() => {
+      lines = fakeLineLayout(332);
+    });
+    afterEach(() => lines.restore());
+
+    it("a_name_the_headers_line_cuts_stands_whole_under_the_header_print_only_above_the_topics_row", async () => {
+      serve(LONG, []);
+      renderWithProviders(<TopicView name={LONG} />, { writeSigner: fakeWriteSigner() });
+      const heading = await screen.findByTestId("tagPage.name");
+      expect(heading).toHaveTextContent(`#${LONG}`);
+      expect(heading).toHaveAttribute("aria-hidden", "true");
+      expect(heading.className).toContain("text-title-large");
+      expect(heading.className).toContain("break-words");
+      // the header's title speaks the whole name; it is the page's one heading
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`#${LONG}`);
+      expect(screen.getByTestId("tagPage.header.title")).toHaveTextContent(`#${LONG}`);
+      expect(screen.getAllByRole("heading")).toHaveLength(1);
+      // under the header, above the topic's row
+      const row = screen.getByTestId("tagPage.actionRow");
+      const header = screen.getByTestId("tagPage.header");
+      expect(header.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("a_name_that_fits_the_headers_line_is_never_printed_twice", async () => {
+      serve("rust", []);
+      renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+      await screen.findByTestId("tagPage.actionRow");
+      expect(screen.queryByTestId("tagPage.name")).toBeNull();
+    });
+
+    it("the_heading_follows_the_line_a_wider_screen_fits_the_name_and_a_narrower_cuts_it_again", async () => {
+      serve(LONG, []);
+      renderWithProviders(<TopicView name={LONG} />, { writeSigner: fakeWriteSigner() });
+      await screen.findByTestId("tagPage.name");
+      lines.resize(2000);
+      expect(screen.queryByTestId("tagPage.name")).toBeNull();
+      lines.resize(332);
+      expect(screen.getByTestId("tagPage.name")).toBeInTheDocument();
+    });
+
+    // TagPage.md:9-11, round 66 — the heading shrinks to fit: the largest whole
+    // px from 22 down that holds the whole name on two lines, never below 12,
+    // its leading round(size × 28 / 22). `fakeHeadingLayout` lays the heading
+    // out at 0.6 em a character on a line `width` px wide.
+    describe("shrinking to fit two lines", () => {
+      const MIDDLE = "salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light";
+      const FULL = `${MIDDLE}_and_the_third_headland_light_and_the_third`;
+      let heading: ReturnType<typeof fakeHeadingLayout>;
+      afterEach(() => heading.restore());
+
+      it("a_name_that_holds_two_lines_at_the_roles_22px_keeps_the_role", async () => {
+        heading = fakeHeadingLayout(450);
+        serve(LONG, []);
+        renderWithProviders(<TopicView name={LONG} />, { writeSigner: fakeWriteSigner() });
+        const name = await screen.findByTestId("tagPage.name");
+        expect(name.style.fontSize).toBe("");
+        expect(name.style.lineHeight).toBe("");
+        expect(name.className).toContain("text-title-large");
+      });
+
+      // 86 characters at 0.6 em on 450 px: 17px takes 877 px (two lines),
+      // 18px takes 929 (three).
+      it("a_name_three_lines_long_at_22px_takes_the_largest_size_that_holds_two", async () => {
+        heading = fakeHeadingLayout(450);
+        serve(MIDDLE, []);
+        renderWithProviders(<TopicView name={MIDDLE} />, { writeSigner: fakeWriteSigner() });
+        const name = await screen.findByTestId("tagPage.name");
+        expect(name.style.fontSize).toBe("17px");
+        expect(name.style.lineHeight).toBe("22px");
+        expect(name).toHaveTextContent(`#${MIDDLE}`);
+        expect(name).toHaveAttribute("aria-hidden", "true");
+      });
+
+      // 129 characters on 332 px hold two lines only at 8px: the floor, 12 on 15.
+      it("a_name_that_holds_two_lines_at_no_size_down_to_12px_stands_at_12_on_15", async () => {
+        heading = fakeHeadingLayout(332);
+        serve(FULL, []);
+        renderWithProviders(<TopicView name={FULL} />, { writeSigner: fakeWriteSigner() });
+        const name = await screen.findByTestId("tagPage.name");
+        expect(FULL).toHaveLength(128);
+        expect(name.style.fontSize).toBe("12px");
+        expect(name.style.lineHeight).toBe("15px");
+      });
+
+      it("the_fit_follows_the_line_a_narrower_screen_shrinks_the_name_further", async () => {
+        heading = fakeHeadingLayout(450, () => lines.resize(332));
+        serve(MIDDLE, []);
+        renderWithProviders(<TopicView name={MIDDLE} />, { writeSigner: fakeWriteSigner() });
+        const name = await screen.findByTestId("tagPage.name");
+        expect(name.style.fontSize).toBe("17px");
+        heading.resize(400);
+        expect(screen.getByTestId("tagPage.name").style.fontSize).toBe("15px");
+      });
+    });
+
+    it("the_not_found_header_cuts_and_no_full_name_stands", async () => {
+      server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: { hashtag: null } })));
+      renderWithProviders(<TopicView name={`${LONG} x`} />, { writeSigner: fakeWriteSigner() });
+      await screen.findByTestId("topic-not-found");
+      expect(screen.getByRole("heading", { level: 1 }).className).toContain("truncate");
+      expect(screen.queryByTestId("tagPage.name")).toBeNull();
+    });
   });
 
   // TagPage.md:65-67 — the first read gets no answer: the header stands, the
@@ -437,6 +606,130 @@ describe("TopicView — the rows", () => {
     expect(within(card).getByTestId(byNode("tagPage.commentCard.actionRow.stance.anchor", "c1"))).toBeInTheDocument();
   });
 
+  // Seam 411 (jakob, 2026-11-23): the tagged comment's card carries its tags
+  // line, and the line does there what it does on the feed's comment card —
+  // two chips, then the counts, its references included. One card, one
+  // behaviour.
+  it("a_tagged_comments_card_carries_its_tags_line_two_chips_then_the_counts_its_references_included", async () => {
+    const tag = (name: string) => ({
+      __typename: "TopicClaim",
+      hashtag: { __typename: "Hashtag", id: `ht-${name}`, name: moderated(name) },
+      relevance: 0.4,
+      confidence: 0.9,
+      pending: false,
+    });
+    const log: TaggedCommentsLog = { asked: [] };
+    serve(
+      "rust",
+      [
+        row(postNode("p1", "About Rust")),
+        row(
+          taggedComment("c1", {
+            topics: [tag("rust"), tag("wasm"), tag("axum")],
+            referenceCount: 2,
+          }),
+        ),
+      ],
+      log,
+    );
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const line = await screen.findByTestId(byNode("tagPage.commentCard.tagsLine", "c1"));
+    expect(within(line).getByTestId(byNode("tagPage.commentCard.tagsLine.tag", "c1/rust"))).toBeInTheDocument();
+    expect(within(line).getByTestId(byNode("tagPage.commentCard.tagsLine.tag", "c1/wasm"))).toBeInTheDocument();
+    expect(within(line).queryByTestId(byNode("tagPage.commentCard.tagsLine.tag", "c1/axum"))).toBeNull();
+    expect(within(line).getByTestId(byNode("tagPage.commentCard.tagsLine.counts", "c1"))).toHaveTextContent(
+      "· 1 tag · 2 references",
+    );
+    // The comment cards are read apart, over exactly the comment ids the list named.
+    expect(log.asked).toEqual([["c1"]]);
+  });
+
+  // jakob, hand test 2026-11-23: "if i am on the tags page of "wood" clicking
+  // "wood" chips does nothing. clicking any other chip (or anything else)
+  // sends me there tho." — as the profile's own author chip is inert on the
+  // person's own page (`ActorChip`'s `here`, ProfilePosts.md:25): the same
+  // pill, no link, nothing to focus, and the card's door passes it by.
+  describe("the tag's own chip on its own page", () => {
+    const tag = (name: string) => ({
+      __typename: "TopicClaim",
+      hashtag: { __typename: "Hashtag", id: `ht-${name}`, name: moderated(name) },
+      relevance: 0.4,
+      confidence: 0.9,
+      pending: false,
+    });
+    const rows = () => [
+      row({ ...postNode("p1", "About Rust"), topics: [tag("rust"), tag("wasm"), tag("axum")] }),
+      row(taggedComment("c1", { topics: [tag("wasm"), tag("rust")] })),
+    ];
+
+    it("is_inert_on_a_post_card_and_a_comment_card_and_every_other_tag_still_navigates", async () => {
+      serve("rust", rows());
+      renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+      const own = [
+        await screen.findByTestId(byNode("tagPage.card.tagsLine.tag", "p1/rust")),
+        await screen.findByTestId(byNode("tagPage.commentCard.tagsLine.tag", "c1/rust")),
+      ];
+      for (const chip of own) {
+        expect(chip).toHaveTextContent("#rust");
+        expect(within(chip).queryByRole("link")).toBeNull();
+        // The card's bare-ground door passes it by (`Card`'s `data-own-press`).
+        expect(chip).toHaveAttribute("data-own-press");
+        push.mockClear();
+        fireEvent.click(within(chip).getByText("#rust"));
+        expect(push).not.toHaveBeenCalled();
+      }
+      for (const chip of [
+        screen.getByTestId(byNode("tagPage.card.tagsLine.tag", "p1/wasm")),
+        screen.getByTestId(byNode("tagPage.commentCard.tagsLine.tag", "c1/wasm")),
+      ]) {
+        expect(within(chip).getByRole("link", { name: "#wasm" }).getAttribute("href")).toMatch(/^\/topics\/wasm\?from=/);
+        expect(chip).not.toHaveAttribute("data-own-press");
+      }
+    });
+
+    // "Same tag" is the name the page itself resolves: `hashtag(name:)`
+    // canonicalizes what was asked (hashtag.md §1), so `/topics/Rust` is #rust's page.
+    it("is_decided_on_the_canonical_name_the_page_resolves_not_the_name_asked_for", async () => {
+      serve("rust", rows());
+      renderWithProviders(<TopicView name="Rust" />, { writeSigner: fakeWriteSigner() });
+      const chip = await screen.findByTestId(byNode("tagPage.card.tagsLine.tag", "p1/rust"));
+      expect(within(chip).queryByRole("link")).toBeNull();
+    });
+
+    it("is_inert_inside_the_tags_and_references_sheet_raised_over_the_page", async () => {
+      serve("rust", rows());
+      renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+      fireEvent.click(await screen.findByTestId(byNode("tagPage.card.tagsLine.counts", "p1")));
+      const ownRow = await screen.findByTestId("topic-post-p1-refs-sheet-topic-rust");
+      // The row is the link (`ReferenceRow`), so an inert row is no link at all.
+      expect(ownRow.closest("a")).toBeNull();
+      expect(within(ownRow).queryByRole("link")).toBeNull();
+      expect(within(ownRow).getByText("rust")).toBeInTheDocument();
+      expect(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm").closest("a")?.getAttribute("href")).toMatch(
+        /^\/topics\/wasm\?from=/,
+      );
+    });
+  });
+
+  // A page that tags no comment sends no second read (`fetchHashtagDetail`).
+  it("a_page_with_no_tagged_comment_sends_no_comment_read", async () => {
+    const log: TaggedCommentsLog = { asked: [] };
+    serve("rust", [row(postNode("p1", "About Rust"))], log);
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    expect(log.asked).toEqual([]);
+  });
+
+  // TagPage.md:65 — the page's read is both reads: the comment cards' read
+  // getting no answer is the page's read getting none.
+  it("the_comment_cards_read_getting_no_answer_stands_the_failure_line_and_retry", async () => {
+    serve("rust", [row(taggedComment("c1"))]);
+    server.use(gqlLink.query("TaggedComments", () => HttpResponse.error()));
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("topic-transport-error")).toHaveTextContent(TAG_UNREACHABLE);
+    expect(screen.queryByTestId(byNode("tagPage.commentCard", "c1"))).toBeNull();
+  });
+
   // TagPage.md:17 — no Reply and no view-replies line.
   it("a_tagged_comments_card_offers_no_reply_and_no_view_replies_line", async () => {
     serve("rust", [row(taggedComment("c1"))]);
@@ -463,13 +756,24 @@ describe("TopicView — the rows", () => {
     expect(target).not.toHaveTextContent("Salt maps");
   });
 
-  // TagPage.md:15, the doors: the pointer opens the thread the comment lives
-  // in, the chip the author — each carrying the page and its origin.
+  // THE POINTER DOOR (TagPage.md:23, :25; jakob 2026-11-23, seams 405 and
+  // 417): the pointer naming a post opens the post itself, no comment section
+  // opened; a reply's pointer opens the thread at the comment it names; the
+  // rest of the card the thread at the card's own comment; the chip the
+  // author — each carrying the page and its origin.
   it("a_tagged_comments_doors_carry_the_page", async () => {
-    serve("rust", [row(taggedComment("c1"))]);
+    serve("rust", [
+      row(taggedComment("c1")),
+      row(taggedComment("c2", { target: answersComment("c0", "sol") })),
+    ]);
     renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
     const target = await screen.findByTestId(byNode("tagPage.commentCard.target", "c1"));
-    expect(target).toHaveAttribute("href", "/posts/p1?comment=c1&from=tag%3Arust");
+    expect(target).toHaveAttribute("href", "/posts/p1?from=tag%3Arust");
+    expect(screen.getByTestId(byNode("tagPage.commentCard.target", "c2"))).toHaveAttribute(
+      "href",
+      "/posts/p1?comment=c0&from=tag%3Arust",
+    );
+    expect(screen.getByTestId("topic-comment-c1-link")).toHaveAttribute("href", "/posts/p1?comment=c1&from=tag%3Arust");
     expect(screen.getByTestId(byNode("tagPage.commentCard.authorChip", "c1"))).toHaveAttribute(
       "href",
       "/u/bob?from=tag%3Arust",
@@ -660,8 +964,176 @@ describe("TopicView — what it opens keeps its origin's root", () => {
     );
     expect(screen.getByTestId(byNode("tagPage.commentCard.target", "c1"))).toHaveAttribute(
       "href",
-      `/posts/p1?comment=c1&from=${token}`,
+      `/posts/p1?from=${token}`,
     );
+  });
+});
+
+// W-REEL-TAG-ORIGIN: the tag page is a stream origin (TagPage.md:71; Reel.md:3,
+// "a tag page's list, whose clips are the ones tagged with that tag"; jakob
+// 2026-11-11, seam 511 G2). The web's stream carries portrait clips only
+// (`stream-clip.ts`); a square's entry waits for its own ruling.
+describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () => {
+  afterEach(() => forgetStream());
+
+  const clipPost = (id: string, ratio: string) => ({
+    ...postNode(id, `Clip ${id}`),
+    attachments: [
+      {
+        __typename: "MediaAttachment",
+        id: `m-${id}`,
+        url: `https://media.test/${id}.mp4`,
+        altText: null,
+        status: "NORMAL",
+        mimeType: "video/mp4",
+        options: { __typename: "MediaOptions", aspectRatio: ratio, durationMs: 12_000 },
+        coverMedia: null,
+        coverTaken: false,
+      },
+    ],
+  });
+
+  /** The tag's list: two portrait clips around a wide one, a text post and a comment. */
+  function serveMixed() {
+    serve("rust", [
+      row(clipPost("p1", "9:16")),
+      row(clipPost("p2", "16:9")),
+      row(postNode("p3", "About Rust")),
+      row(taggedComment("c1")),
+      row(clipPost("p4", "3:4")),
+    ]);
+  }
+
+  it("a_portrait_clip_tap_on_the_tag_page_opens_the_stream_on_it", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    const door = screen.getByTestId("topic-post-p4-stream-link");
+    expect(door).toHaveAttribute("href", "/reel/p4");
+    expect(door.querySelector("video")).not.toBeNull();
+    fireEvent.click(door);
+    const held = heldStream()?.snapshot;
+    expect(held?.clips[held.index]?.id).toBe("p4");
+  });
+
+  it("the_stream_from_a_tag_page_carries_only_the_tags_clips_in_the_pages_order", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const held = heldStream()?.snapshot;
+    expect(held?.clips.map((clip) => clip.id)).toEqual(["p1", "p4"]);
+    expect(held?.index).toBe(0);
+  });
+
+  it("the_stream_from_a_tag_page_names_the_tag_and_returns_to_its_page_opened_as_it_was", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="u:ada/saved" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const origin = heldStream()!.snapshot.origin;
+    expect(origin).toEqual({ kind: "tag", name: "rust", from: "u:ada/saved" });
+    expect(streamBack(origin)).toEqual({ href: "/topics/rust?from=u%3Aada%2Fsaved", label: "Back to #rust" });
+    // The bar lights the root the tag page itself stands in (readme.md:4147-4148).
+    expect(streamRoot(origin)).toBe("profile");
+  });
+
+  // The tag page reads its whole list in one read (`topics.graphql`
+  // `HashtagDetail`: `taggedContent` takes no cursor), so the stream holds that
+  // list and has no further page to ask for — it pages as the page does.
+  it("the_stream_from_a_tag_page_continues_the_tags_list_as_the_page_reads_it", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p1"));
+    fireEvent.click(screen.getByTestId("topic-post-p1-stream-link"));
+    const session = heldStream()!;
+    expect(session.snapshot.hasMore).toBe(false);
+    expect(session.next()).toBe(true);
+    expect(session.snapshot.clips[session.snapshot.index]?.id).toBe("p4");
+    // The last clip of the tag's list: it stays, and the list says so.
+    expect(session.next()).toBe(false);
+    expect(atTheEnd(session.snapshot)).toBe(true);
+  });
+
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the page's list and the place, as the feed's memory.
+  it("back_from_the_stream_lands_on_the_tag_page_as_the_reader_left_it_its_list_and_its_place", async () => {
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    // Logs, then falls through to the page's own handler served above.
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = (from: string | null) =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <TopicView name="rust" from={from} />
+        </ScrollHostProvider>,
+        { writeSigner: fakeWriteSigner() },
+      );
+    const first = mount("search");
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    scroller.scrollTop = 640;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    expect(recallOrigin("tag:rust:search", null)?.place.offset).toBe(640);
+    first.unmount();
+    expect(reads).toEqual(["rust"]);
+
+    // The stream's back disc (`/topics/rust?from=search`): the list on the
+    // first frame and the place, read from nothing.
+    scroller.scrollTop = 0;
+    const back = mount("search");
+    expect(postCards()).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(scroller.scrollTop).toBe(640);
+    await act(async () => {});
+    expect(reads).toEqual(["rust"]);
+    back.unmount();
+
+    // Held one return long, and only for the page it left: the next arrival
+    // reads the tag afresh, at its top.
+    mount("search");
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
+  });
+
+  it("a_return_to_the_same_tag_from_another_origin_reads_it_afresh", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const first = renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    first.unmount();
+    renderWithProviders(<TopicView name="rust" from="feed" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
+  });
+
+  it("a_wide_clip_tap_on_the_tag_page_still_opens_the_post", async () => {
+    serveMixed();
+    renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(screen.queryByTestId("topic-post-p2-stream-link")).toBeNull();
+    const link = screen.getByTestId("topic-post-p2-link");
+    expect(link).toHaveAttribute("href", "/posts/p2?from=tag%3Arust%2Fsearch");
+    expect(link.querySelector("video")).not.toBeNull();
   });
 });
 
@@ -791,10 +1263,40 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
       },
     ],
   });
-  const liveRows = () => [row(textPost(), 0.1, 1, true), row(galleryPost(), 0.55, 1), row(taggedComment("c1"), 0.4, 0.9)];
+  // @ada's comment carries #saltmaps and one reference, as the board's does
+  // (round 63 `TAGGED_COMMENT_LINE`), so its tags line is drawn.
+  const adaLine = () => ({
+    topics: [
+      {
+        __typename: "TopicClaim",
+        hashtag: { __typename: "Hashtag", id: "h3", name: moderated("saltmaps") },
+        relevance: 0.4,
+        confidence: 0.9,
+        pending: false,
+      },
+    ],
+    referenceCount: 1,
+  });
+  const liveRows = () => [
+    row(textPost(), 0.1, 1, true),
+    row(galleryPost(), 0.55, 1),
+    row(taggedComment("c1", adaLine()), 0.4, 0.9),
+  ];
   const removedRows = () => [
     row({ ...textPost(), content: moderated(null, "REDACTED"), removal: REMOVED }, 0.1, 1, true),
     row(taggedComment("c1", { content: moderated(null, "REDACTED"), removal: REMOVED }), 0.4, 0.9),
+  ];
+  // The `comment` chip's `pictures` and `clip` (round 62, seam 403.1): @ada's
+  // tagged comment carrying the thread's two pictures, and its clip.
+  const clip = () => ({
+    ...picture(9),
+    url: "https://media.test/9.mp4",
+    mimeType: "video/mp4",
+    options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 12_000 },
+  });
+  const mediaRows = () => [
+    row(taggedComment("c-pictures", { attachments: [picture(1), picture(2)] }), 0.4, 0.9),
+    row(taggedComment("c-clip", { attachments: [clip()] }), 0.4, 0.9),
   ];
   const rendered = () =>
     new Set([...document.querySelectorAll("[data-testid^='tagPage.']")].map((element) => element.getAttribute("data-testid")));
@@ -802,18 +1304,29 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
   // The board's cards wear an opinion (`mkBundle(0.1, 0.1)`), so each anchor
   // draws its exact pair beside the face.
   const NICE = { pDirected: 0.1, pInterest: 0.1 };
-  const cardStances = { "p-text": NICE, "p-gallery": NICE, c1: NICE };
+  // The comments are comments to the page read too (`PageStances` answers each
+  // id as the class the server holds it as).
+  const COMMENT = { ...NICE, kind: "comment" } as const;
+  const cardStances = { "p-text": NICE, "p-gallery": NICE, c1: COMMENT, "c-pictures": COMMENT, "c-clip": COMMENT };
 
-  async function census(rows: unknown[], removedOn = false): Promise<Set<string | null>> {
+  async function census(rows: unknown[], removedOn = false, name = "rust"): Promise<Set<string | null>> {
     if (removedOn) writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
     server.use(...stanceHandlers(cardStances));
-    serve("rust", rows);
-    const view = renderWithProviders(<TopicView name="rust" />, {
+    serve(name, rows);
+    const view = renderWithProviders(<TopicView name={name} />, {
       store: signedInStore(),
       writeSigner: fakeWriteSigner(),
     });
     await screen.findByTestId("tagPage.header");
     await screen.findAllByTestId("tagPage.claim");
+    // Each card's anchor draws its exact pair once its own stance read answers,
+    // which races the page's reads: count the page only once every card's has.
+    const cardAnchors = "[data-testid='tagPage.card.actionRow.stance.anchor'],[data-testid='tagPage.commentCard.actionRow.stance.anchor']";
+    const cardExacts =
+      "[data-testid='tagPage.card.actionRow.stance.anchor.exact'],[data-testid='tagPage.commentCard.actionRow.stance.anchor.exact']";
+    await waitFor(() =>
+      expect(document.querySelectorAll(cardExacts).length).toBe(document.querySelectorAll(cardAnchors).length),
+    );
     const seen = rendered();
     view.unmount();
     return seen;
@@ -821,9 +1334,35 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
 
   it("every_path_the_registry_gives_TagPage_stands_on_the_page", async () => {
     const live = await census(liveRows());
+    const media = await census(mediaRows());
     const removed = await census(removedRows(), true);
-    const missing = registered("TagPage").filter((path) => !live.has(path) && !removed.has(path));
+    // The `name` chip's `long` (round 63): a name the header's line cuts, so
+    // the full-name heading stands — measured against stand-in widths.
+    const lines = fakeLineLayout(332);
+    const longName = await census(liveRows(), false, "salt_maps_of_the_coast_road_and_the_third_headland_light").finally(() =>
+      lines.restore(),
+    );
+    expect(longName.has("tagPage.name")).toBe(true);
+    const missing = registered("TagPage").filter(
+      (path) => !live.has(path) && !media.has(path) && !removed.has(path) && !longName.has(path),
+    );
     expect(missing).toEqual([]);
+  });
+
+  // TagPage.jsx round 62: a tagged comment's media registers by the thread's
+  // names — the card's `media`, each picture its `frame` keyed
+  // `<comment id>/<position>`, a clip's sound its frame's `soundDisc`, a
+  // gallery's `dots` — each inside its own card.
+  it("a_tagged_comments_media_wears_the_threads_registered_names", async () => {
+    serve("rust", mediaRows());
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const pictures = await screen.findByTestId(byNode("tagPage.commentCard", "c-pictures"));
+    const keys = (path: string) => screen.queryAllByTestId(path).map((element) => element.getAttribute("data-testid-key"));
+    expect(keys("tagPage.commentCard.media")).toEqual(["c-pictures", "c-clip"]);
+    expect(keys("tagPage.commentCard.media.frame")).toEqual(["c-pictures/1", "c-pictures/2", "c-clip/1"]);
+    expect(keys("tagPage.commentCard.media.frame.soundDisc")).toEqual(["c-clip/1"]);
+    expect(keys("tagPage.commentCard.media.dots")).toEqual(["c-pictures"]);
+    expect(within(pictures).getByTestId(byNode("tagPage.commentCard.media.dots", "c-pictures"))).toBeInTheDocument();
   });
 
   it("every_path_the_registry_gives_TagPageHeldPad_stands_with_the_held_topics_pad_open", async () => {
@@ -842,6 +1381,19 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     const seen = rendered();
     const missing = registered("TagPageHeldPad").filter((path) => !seen.has(path));
     expect(missing).toEqual([]);
+  });
+
+  // TagPageEmpty.jsx: `tagPage.empty` is the empty state's own box and its
+  // line `tagPage.empty.title`; the padded wrapper around it is the page's.
+  it("every_path_the_registry_gives_TagPageEmpty_stands_on_the_empty_page", async () => {
+    serve("nevertagged", []);
+    renderWithProviders(<TopicView name="nevertagged" />, { writeSigner: fakeWriteSigner() });
+    const empty = await screen.findByTestId("tagPage.empty");
+    expect(within(empty).getByTestId("tagPage.empty.title")).toHaveTextContent(TAG_EMPTY);
+    expect(empty.parentElement).not.toHaveAttribute("data-testid");
+    expect(empty.parentElement?.className).toContain("px-6");
+    const seen = rendered();
+    expect(registered("TagPageEmpty").filter((path) => !seen.has(path))).toEqual([]);
   });
 
   it("the_share_stays_tagPage_actionRow_share_and_the_header_stays_tagPage_header", async () => {

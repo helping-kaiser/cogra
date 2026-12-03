@@ -16,6 +16,8 @@
 // reads as "handle" may also find titles; an unresolvable query answers
 // with an empty list rather than an error.
 
+import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+
 import type { ReferenceTargetView } from "./draft";
 
 /** D7: the creation-batch cap, mirrored client-side (server is authoritative). */
@@ -83,6 +85,8 @@ export type ReferenceTargetNode = {
   }[];
   /** `Comment` — where it hangs, walked up to find the post it reads on. */
   readonly target?: CommentTargetNode;
+  /** `Post`, `Comment` — the payload removal, where the citation's own read selects it. */
+  readonly removal?: { readonly by: string } | null;
 };
 
 type CommentTargetNode =
@@ -146,6 +150,9 @@ export function targetView(
   node: ReferenceTargetNode,
   targetId: string,
 ): ReferenceTargetView {
+  if ((node.__typename === "Post" || node.__typename === "Comment") && node.removal) {
+    return removedTargetView(node.__typename, node.removal.by);
+  }
   switch (node.__typename) {
     case "User": {
       const handle = node.handle;
@@ -180,6 +187,18 @@ export function targetView(
     }
   }
   return untypedTargetView(targetId);
+}
+
+/**
+ * A cited post or comment since removed. The citation stands, so its row
+ * keeps its place, its kind and its pair, and the removal mark stands where
+ * the name stood: the label carries the mark and never the removed name
+ * (RefPairEdit.md:21), and the row opens nothing, because the name was the
+ * page's address (RefsSheet.md:11). `removedBy` keeps the agent: the
+ * reference row reads a moderation verdict's own line by it (seam 546).
+ */
+function removedTargetView(kind: "Post" | "Comment", by: string): ReferenceTargetView {
+  return { kind, label: REMOVED_BY_AUTHOR, href: null, removed: true, removedBy: by };
 }
 
 /**

@@ -119,6 +119,12 @@ needs no arithmetic — the withdrawal is declared. A newest tag at
 zero on one parameter only is routing-inert but not withdrawn: it
 is a claim, not nothing.
 
+**A later tag lands after the earlier ones.** A Tag declares its
+author's earlier records of the same bundle that are still in
+flight as dependencies, so no earlier tag or withdrawal can land
+after it and become the newest. If an earlier one never lands,
+neither does the later.
+
 **A content node's current topics are the union of the current
 bundles not withdrawn to `(0,0)` across all authors** — the content
 author's own declarations and every third-party claim alike, each

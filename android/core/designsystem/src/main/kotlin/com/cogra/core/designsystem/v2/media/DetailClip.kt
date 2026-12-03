@@ -82,11 +82,9 @@ fun DetailClip(
      * to wire: back into the stream where the reader came from it, and into the
      * fullscreen viewer everywhere else").
      *
-     * THE STREAM HALF IS THE REEL PACKET'S (feed-card-rework BX-2). `Reel` is
-     * not built, so PostDetailVideo.md:33 ("GIVEN the reader came from the
-     * stream … the clip expands back into the stream") has no origin to come
-     * from yet; every reader comes from "anywhere else" (:35), so the viewer
-     * half is the whole of the wiring today.
+     * The detail hands the stream's half here when the reader came from the
+     * stream (PostDetailVideo.md:33, "the clip expands back into the stream"),
+     * and the viewer's from anywhere else (:35).
      */
     onOpenViewer: (() -> Unit)? = null,
     testTag: String = DETAIL_CLIP_TAG,

@@ -39,8 +39,9 @@ import { LOCKED_ROW, settingsRowStatus } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import { sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
-import { KEY_CEREMONY_FROM_SETTINGS } from "@/lib/identity/key-custody-routes";
+import { KEY_CEREMONY_FROM_SETTINGS, keyMade, YOUR_KEY_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { ReplayIntro } from "@/lib/intro/intro-gate";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { seenRecord } from "@/lib/history/seen-record";
 import { forgetSeen } from "@/lib/history/seen-sync";
@@ -48,12 +49,15 @@ import { forgetRecents } from "@/lib/search/recents";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
 import { useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
+import { forgetKeptWords } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
+import { securityNotices } from "@/lib/session/security-notices";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
 import {
@@ -72,9 +76,14 @@ import {
   carriedExpectationStore,
   type CarriedExpectationStore,
 } from "@/lib/signing/carried";
-import { useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
-import { useStanceInputMode, type StanceInputMode } from "@/lib/stance/input-mode";
+import { forgetConfirmMultiAction, useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
+import {
+  forgetStanceInputMode,
+  useStanceInputMode,
+  type StanceInputMode,
+} from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
+import { DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { dateline, ladderAge } from "@/lib/ui/timestamp";
@@ -206,6 +215,8 @@ export function SettingsView({
   const notice = settingsNoticeOf(useSearchParams().get("done"));
   const keyOnDevice = useKeyOnDeviceState(store);
   const keptPicks = useKeptPicks(useActiveAccountId());
+  // The kept batch a closed seal left not through, for its owner only (`kept-batch.ts`).
+  const keptBatch = useKeptBatch();
   const deletionStatus = useAccountDeletion();
   const refreshDeletion = deletionStatus.refresh;
 
@@ -236,6 +247,7 @@ export function SettingsView({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its Retry. */
   const [licenseFailed, setLicenseFailed] = useState<License | null>(null);
 
@@ -437,6 +449,19 @@ export function SettingsView({
         // sign-out proceeds regardless
       }
     }
+    // A pending security notice is a device-local flag, purged with the rest
+    // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
+    if (accountId !== null) securityNotices.forget(accountId);
+    // The report's kept words are this account's, as its draft is, and go
+    // with it (`report/report-problem.ts`; seam 504 D2).
+    if (accountId !== null) forgetKeptWords(accountId);
+    // The stance input and the multi-action confirmation are this account's
+    // choices kept on this device, and go with its other device material
+    // (`settings/account-preference.ts`; design/backlog.md item 20.10).
+    if (accountId !== null) {
+      forgetStanceInputMode(accountId);
+      forgetConfirmMultiAction(accountId);
+    }
   };
 
   const endSession = async (purge: boolean) => {
@@ -522,7 +547,7 @@ export function SettingsView({
 
   // ---------------------------------------------------------------- the page
 
-  const beforeCeremony = account !== null && account.actorPubkey == null;
+  const beforeCeremony = account !== null && !keyMade(account);
   const backupMade = account?.keyBackupCreatedAt != null;
   const keptWaiting = keptOpinions(keptPicks).length;
   const pending = account?.pendingEmailChange ?? null;
@@ -720,19 +745,37 @@ export function SettingsView({
           <SettingsRow
             label="Your key"
             status={beforeCeremony ? "Not made yet" : undefined}
-            onOpen={() => router.push(beforeCeremony ? KEY_CEREMONY_FROM_SETTINGS : "/settings/key")}
+            onOpen={() => router.push(beforeCeremony ? KEY_CEREMONY_FROM_SETTINGS : YOUR_KEY_ROUTE)}
             node={node("backup.key")}
           />
           {/* THE KEPT PICKS WAITING FOR THEIR REVIEW, last in the group, only
               while the key is here (Settings.md:73-81): no status line, no
               badge, no colour, and nothing elsewhere reminds of it. */}
-          {keyOnDevice === "present" && keptWaiting > 0 && (
-            <SettingsRow
-              label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
-              onOpen={() => router.push(keptPicksHref("/settings"))}
-              node={node("backup.kept")}
-            />
-          )}
+          {keyOnDevice === "present" && keptWaiting > 0 &&
+            (keptBatch?.kind === "failed" ? (
+              // The kept picks' batch was closed on while it signed and did
+              // not go through (Settings.md:205-207): the failure voice in the
+              // second line, Retry in the trailing slot, the row inert apart
+              // from its Retry, which asks the whole batch again.
+              <SettingsRow
+                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
+                status={DIDNT_SIGN_ROW}
+                statusTone="error"
+                inert
+                trailing={
+                  <InlineAction onClick={keptBatch.retry} testId="settings-kept-retry">
+                    Retry
+                  </InlineAction>
+                }
+                node={node("backup.kept")}
+              />
+            ) : (
+              <SettingsRow
+                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
+                onOpen={() => router.push(keptPicksHref("/settings"))}
+                node={node("backup.kept")}
+              />
+            ))}
         </SettingsGroup>
 
         {/* After Key backup, because the loss it warns of is the key's
@@ -812,10 +855,14 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup label="About" node={node("about")}>
-          {/* DRIFT (the intro, Report a problem packets; Privacy and Terms
-              await their documents): rows whose destination is not built yet
-              open nothing. */}
-          <SettingsRow label="Watch the intro again" onOpen={() => {}} node={node("about.intro")} />
+          {/* DRIFT (Privacy and Terms await their documents): rows whose
+              destination is not built yet open nothing. The intro re-opens
+              at its first card (Settings.md:135). */}
+          <SettingsRow
+            label="Watch the intro again"
+            onOpen={() => setIntroOpen(true)}
+            node={node("about.intro")}
+          />
           <SettingsRow
             label="About CoGra"
             onOpen={() => router.push("/about?from=settings")}
@@ -827,7 +874,7 @@ export function SettingsView({
             onOpen={() => router.push("/settings/whats-new")}
             node={node("about.whatsNew")}
           />
-          <SettingsRow label="Report a problem" onOpen={() => {}} node={node("about.report")} />
+          <SettingsRow label="Report a problem" onOpen={() => router.push("/settings/report")} node={node("about.report")} />
           <SettingsRow
             label="Contact"
             value={CONTACT_ADDRESS}
@@ -901,6 +948,9 @@ export function SettingsView({
           }}
         />
       )}
+
+      {/* The intro over Settings; Skip and Start reading bring Settings back. */}
+      {introOpen && <ReplayIntro onLeave={() => setIntroOpen(false)} />}
 
       {licenseOpen && (
         <SettingsLicenseSheet

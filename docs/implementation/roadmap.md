@@ -130,9 +130,9 @@ edit surface), the default-license setting, and share.
 
 **Slice 2.6 is built on both clients.** Saved, hidden actors,
 `markSeen` with the seen tail, the History screens (reached from the
-own profile's menu), and the server-stored preferences.
-`hasSeenOnboarding` is stored and no client reads it: the intro is
-not built.
+own profile's menu), the server-stored preferences, and the intro:
+five cards over the first feed an account enters, `hasSeenOnboarding`
+set the moment it shows, and Settings' Watch the intro again.
 
 **Slice 2.7 is built on both clients.** One server matcher answers
 `search` and `referenceCandidates`. Explore — at rest and searching,
@@ -148,8 +148,10 @@ people cut on the device; the feed filter sheet (kinds, forms of
 post, the one order with the seen toggle, what else is admitted,
 whose people, one topic), which also sets the reader's default from
 Settings; and the comment, profile, and tag cards in the feed.
-Web alone has the score readout (`/trace/<id>` over `feedTrace`),
-the Reel stream, the detail's opinions and cited-by rows, the
+The Reel stream opens from the feed, Saved, History, the profile and
+a tag page on both clients. Web alone has the score readout
+(`/trace/<id>` over `feedTrace`), the Reel's rail with its stance,
+comments and share, the detail's opinions and cited-by rows, the
 opinions pages (ProfileStances), the profile's Posts and Comments
 tabs as card lists, the tag and reference pickers, and the kept
 picks with their review and seal.
@@ -187,12 +189,13 @@ deploy scripts, and `deployment.md`. The server, the domain, and the
 mail vendor are not stood up. **Slice 10** has no code yet: the
 release build is unsigned and unshrunk.
 
-**Queued.** Android: the score readout, the Reel, the detail's
+**Queued.** Android: the score readout, the Reel's
+rail acts and its veiled and unloaded faces, the detail's
 opinions and cited-by rows, ProfileStances, the tag and reference
-pickers, the kept picks, and the profile's card lists. Both clients:
-the intro, the Report a problem page, the invite-link vantage, the
-settings, entry, applicant, About, and What's new conformance
-re-audits, and the W8 copy sweep, last.
+pickers, the kept picks, and the profile's card lists. Both
+clients: the invite-link vantage, the settings, entry, applicant,
+About, and What's new conformance re-audits, and the W8 copy sweep,
+last.
 
 ## The stand-in and the swap
 
@@ -233,7 +236,8 @@ Because every slice builds against the contract, the real substrate's
 arrival is a **swap, not a slice**: when L1 is available, the
 stand-in is replaced behind the seam and no slice reopens. The swap
 is event-driven — it happens when L1 ships, wherever the slice plan
-stands.
+stands. [l1-swap.md](l1-swap.md) prepares it: the seam, what changes
+area by area, the order of work, and what is still open.
 
 ## The MVP milestone
 
@@ -576,11 +580,12 @@ the start — and delivery splits by content kind.
   transport — play/pause and a seekable timeline, uniform for every
   clip, its chrome auto-hiding — and so does the fullscreen viewer
   (2.5.3); the stream (slice 3) carries sound and a drag-to-seek line.
-  A portrait clip's tap opens the post detail here, like every other
-  media tap; the stream takes that tap when it ships in slice 3.
-- **A clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
+  A portrait or square clip's tap opens the post detail here, like
+  every other media tap; the stream takes that tap when it ships in
+  slice 3.
+- **A card's clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
   display true, anything taller than 4:5 centre-crops to 4:5, and
-  the cover crops identically. Nothing is letterboxed. Where the
+  the cover crops identically. Nothing on a card is letterboxed. Where the
   device suppresses autoplay, the card wears a **play disc** in the
   sound disc's place and a tap plays it there.
 - **Hand test:** post a video from the phone; watch it autoplay
@@ -680,11 +685,12 @@ from the media path and carrying their own doc write-back:
   controls toward the same node — the references they authored
   toward that Profile — and tells them, so the author can close
   those through the citation withdrawal that owns them.
-- **The reel view** — a **portrait** clip's tap in the feed opens the
-  stream fullscreen and swipes through to the next one; every other
-  media tap opens the post. The stream is **the default feed narrowed
-  to those clips**: the same slice, the same graph ranking, one shape
-  admitted. There is no second algorithm and no separate ranker,
+- **The reel view** — a **portrait or square** clip's tap in the feed
+  opens the stream and swipes through to the next one; every other
+  media tap opens the post. Every clip stands whole on the stream's
+  black, never cropped. The stream is **the default feed narrowed
+  to those clips**: the same slice, the same graph ranking, only
+  clips at least as tall as wide admitted. There is no second algorithm and no separate ranker,
   because a feed a reader did not choose the shape of is exactly what
   this product refuses — and the no-AI-in-ranking rule has no
   exception for a surface that is fun. Nothing labels the stream: the

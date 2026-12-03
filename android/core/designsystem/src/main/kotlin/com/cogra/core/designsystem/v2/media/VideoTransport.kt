@@ -44,11 +44,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.token.MediaOverlay
 import com.cogra.core.designsystem.v2.token.Space
 
@@ -454,6 +459,84 @@ private fun TimelineSlider(
         },
     )
 }
+
+/**
+ * THE STREAM'S SEEK LINE (`VideoControls.jsx:295-297` `SeekLine`, the
+ * timeline `thin` and `hitAbove`): a 3dp line of ink with no knob, and a 48dp
+ * target RISING from the track — "its touch target is 48dp, rising from the
+ * track, with reel.caption standing clear above that target" (`Reel.md:15`).
+ * The ink sits at the target's bottom edge and does not move.
+ *
+ * A press or a drag anywhere on the target seeks by the same x, through
+ * Compose's own gesture primitives (`awaitEachGesture`, `awaitFirstDown`,
+ * `drag` — developer.android.com/develop/ui/compose/touch-input/pointer-input/drag-swipe-fling),
+ * the reach [Timeline]'s `hitBelow` uses. With no slider to lend it one, the
+ * line states the slider's semantics itself: its range and the `setProgress`
+ * action (developer.android.com/develop/ui/compose/accessibility/semantics),
+ * so a screen reader adjusts it as it would a `Slider`.
+ */
+@Composable
+fun SeekLine(
+    progress: Float,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    node: DataNode? = null,
+) {
+    val seek by rememberUpdatedState(onSeek)
+    val seekLabel = stringResource(R.string.designsystem_video_seek)
+    val at = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(BAR_TARGET)
+            .semantics {
+                contentDescription = seekLabel
+                progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..1f)
+                setProgress { value ->
+                    seek(value.coerceIn(0f, 1f))
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                val along = { x: Float -> if (size.width == 0) 0f else (x / size.width).coerceIn(0f, 1f) }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    seek(along(down.position.x))
+                    drag(down.id) { change ->
+                        seek(along(change.position.x))
+                        change.consume()
+                    }
+                }
+            },
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        // The registered `seekLine` names the line as drawn, its 3dp of ink
+        // (`VideoControls.jsx:139`); the target above it is its reach.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(TRACK)
+                .then(if (node != null) Modifier.dataNode(node) else Modifier.testTag(SEEK_LINE_INK_TAG)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(TRACK / 2))
+                    .background(MediaOverlay.TimelineTrack),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(at)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(TRACK / 2))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}
+
+/** The seek line's 3dp ink, as distinct from its 48dp target. */
+internal const val SEEK_LINE_INK_TAG = "video_seek_line_ink"
 
 @Composable
 private fun TransportButton(

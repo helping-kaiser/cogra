@@ -76,7 +76,7 @@ ever what a record *is* — that is always the L1 record itself.
 |---|---|
 | Backend language | Rust — latest stable toolchain (`rust-toolchain.toml` tracks `stable`), 2024 edition |
 | API | Axum + async-graphql |
-| Store | PostgreSQL 16 (SQLx) — record mirror, overlay, L2 truth |
+| Store | PostgreSQL 19 (SQLx) — record mirror, overlay, L2 truth |
 | Media | A standalone S3-compatible object store, digest-verified against payload envelopes |
 | Graph substrate | PeerNetworks Layer 1, behind one interface boundary |
 | Admission balance | Burn value `B_i` from a realization, consume-only |
@@ -339,7 +339,17 @@ steps:
    dependency commitment over the dependency list, then signs the
    **approval witness** over the verified act and its seal — only then is
    the act orderable. The backend relays the approval and drives
-   retries across epoch boundaries. Both signatures cover the
+   retries across epoch boundaries. It records on the staged write
+   that an approval is being sent before it calls the host, and only
+   the host's definite refusal takes that mark back: a crash or an
+   unknown outcome leaves the write marked as possibly orderable,
+   and the write reads `APPROVAL_UNCONFIRMED`, never
+   `AWAITING_APPROVAL`, until the host's answer is recorded — the
+   acceptance and the `relaying` state in one transaction. A failure
+   after the mark that is not a definite refusal is answered as
+   `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
+   ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
+   Both signatures cover the
    act, so the relay can neither alter it nor author one unasked.
 5. **Confirm** (ingestion). When the accepted act arrives in the
    mirror, the staged write is promoted: the content pair and its
@@ -348,9 +358,11 @@ steps:
    handshake and lands is garbage-collected — staged payload
    included — after a bounded number of epochs (an operational
    parameter, [data-model.md](data-model.md)). The host can still
-   order an approved act later, so the collection moves an approved
-   write's content pair into carriage instead of dropping it, and
-   its late record promotes like any other
+   order an act whose approval was sent, so the collection keeps
+   such a write's row as the act's structure, with its dependency
+   opening, and moves its content pair into carriage instead of
+   dropping it; a write a redaction already emptied keeps its row
+   too. Its late record promotes like any other, whole or reduced
    ([data-model.md "Staged writes"](data-model.md#staged-writes)).
 
 Staged content is served, not withheld. From the pre-commitment

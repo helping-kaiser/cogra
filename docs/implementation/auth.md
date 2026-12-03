@@ -604,7 +604,8 @@ auth step; auth's involvement ends at landing.
 The prompt derives from the graph, not from client state: the
 viewer-only `User.hasReciprocated` field is true iff the joiner's
 reciprocal Opinion exists — confirmed in the record mirror, or in
-flight as one of the viewer's staged writes. The confirmed check
+flight as one of the viewer's signed staged writes; a prepare nobody
+has signed is not in flight. The confirmed check
 latches: once the mirror shows the Opinion, `reciprocated_at` is
 set on the landed application row and the mirror is not queried
 again. The latch is a derived cache that cannot diverge — the
@@ -763,6 +764,23 @@ pinned to the offending field (`handle` / `email`).
   session it rides. A freed handle is immediately claimable
   (plain UNIQUE semantics), and links to the old handle resolve
   to nothing — or to whoever claims it — honestly.
+- **Reserved names.** A fixed list of CoGra's own handles and
+  display names nobody can pick; the lists and their refusal lines
+  live in
+  [copy-voice.md "Reserved names"](../../design/guidelines/copy-voice.md),
+  and `api::reserved` mirrors them under a drift test. A handle is
+  compared in its folded form: `register` and `changeHandle` refuse
+  a reserved one exactly as a held one — `HANDLE_TAKEN`, same
+  message, same field, at the same point in the flow — so nothing
+  tells the two apart. A display name is compared whole, trimmed,
+  whitespace runs folded to one space and lowercased:
+  `prepareProfileUpdate` refuses a reserved one as
+  `DISPLAY_NAME_RESERVED` on `displayName` before anything is
+  staged; a reserved word inside a longer name stays free. An
+  account already holding a reserved name keeps it and may save it
+  again; once it moves away, the name is kept from it too. The
+  genesis bootstrap seeds the system accounts under their reserved
+  names through its own store writes, which no request reaches.
 - **Email.** Trimmed and **lowercased** to a canonical form used
   for both the stored `user_credentials.email` and the login
   lookup, so the
@@ -969,11 +987,11 @@ pattern; rationale for this project below.
   read-and-cleared atomically behind the verified password —
   delivered exactly once, and never on a refusal, so the field
   leaks nothing to an unauthenticated caller. Clients surface it
-  as a dismissible alert on the signed-in shell: login navigates
-  away the moment the tokens land, so the value rides an
-  in-memory hand-off, and a client that dies between login and
-  rendering loses the notice — an accepted trade-off of this
-  narrow carrier. If more security-event kinds ever arise, the
+  as a dismissible alert on the signed-in shell. Both clients
+  keep the stamp they received on the device, for the account it
+  belongs to, until the reader dismisses it — across reloads and
+  restarts; a forgetting account's sign-out purges it with its
+  other device-local flags. If more security-event kinds ever arise, the
   narrow field is removed in favor of a general security-event
   surface, not extended field-by-field.
 
@@ -1107,9 +1125,11 @@ blob's posture.
   destroy the only way back into the device's custody — and no
   session revocation touches a lock: a revoked session says
   nothing about the actor ("Sessions").
-- **Deleted with the account.** Account deletion deletes the
-  account's locks, which leaves any ciphertext still on a device
-  permanently unopenable.
+- **Deleted by a discard or with the account.** A lock goes only
+  by `discardDeviceLock` or with its account — the member
+  deletion's claim, an applicant's immediate deletion, the reaper,
+  a dead account replaced at registration — which leaves any
+  ciphertext still on a device under it permanently unopenable.
 - **Format (v1).** HKDF-SHA-256 over the 32-byte secret with a
   fresh random 16-byte salt per lock event and info
   `cogra:device-lock:v1` yields the lock key. Each locked record is
@@ -1131,10 +1151,12 @@ blob's posture.
   server's view log, so a flagged account's session ending —
   locked or not — drops that account's record and watermark, as
   the sign-out does; the next sign-in re-seeds it.
-- **A lock the server can no longer open completes the sign-in.**
-  When the release answers that the lock is gone, the sign-in
-  completes, the dead ciphertext is deleted, and the account is
-  told so once, in the same notice vehicle as the reuse notice.
+- **A locked set that can no longer open completes the sign-in.**
+  The set is dead when the release answers that the lock is gone,
+  when the device holds the set but no lock id, or when the
+  released secret does not open it. The sign-in then completes,
+  the dead ciphertext is deleted, and the account is told so once,
+  in the same notice vehicle as the reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

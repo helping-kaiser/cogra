@@ -52,8 +52,8 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationProgress } from "@/lib/signing/provider";
 import { onStanceSigned } from "@/lib/stance/signed-events";
-import { RestoreCard } from "@/app/applicant-status";
-import { StatusBanners } from "@/app/status-banners";
+import { ApplicantCardsHead, RestoreCard } from "@/app/applicant-status";
+import { SecurityNoticeHead, StatusBanners } from "@/app/status-banners";
 import {
   BorrowedViewBand,
   borrowedViewLine,
@@ -102,6 +102,8 @@ import {
   rememberFeedPlace,
   rememberFeedSheet,
 } from "./feed-memory";
+import { FirstIntro } from "@/lib/intro/intro-gate";
+
 import { VouchCard } from "./vouch-card";
 import { FROM_FEED, YOUR_TOPICS_HREF } from "@/lib/topics/your-topics";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
@@ -843,6 +845,10 @@ export function FeedView({
   // Attached at the list, so the card stays the feed's (`seen-tracker.ts`
   // says what counts and when it is sent). A sheet over the feed covers it.
   const listRef = useRef<HTMLUListElement>(null);
+  // The list's head row the applicant's cards render into (ApplicantFeed.jsx).
+  const [applicantHead, setApplicantHead] = useState<HTMLLIElement | null>(null);
+  // The list's first row, the security notice's (FeedSecurityNotice.jsx).
+  const [securityHead, setSecurityHead] = useState<HTMLLIElement | null>(null);
   const postIds = useMemo(() => shown.map((post) => post.id), [shown]);
   useSeenTracker({ root: host, list: listRef, ids: postIds, suspended: commentsOpen || sheetOpen });
   // Where the drawn cards cross into the seen tail: the derive stands every
@@ -888,6 +894,8 @@ export function FeedView({
     // spent itself on the collapsing region's zero-height sentinel and on the
     // banners' slot while empty, dropping the band 16px and the list 32px.
     // The slots that hold something carry their own spacing instead.
+    <ApplicantCardsHead.Provider value={applicantHead}>
+    <SecurityNoticeHead.Provider value={securityHead}>
     <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
       <CollapsingTop
         // Mirrors `scroll-pin.ts`'s own "nothing is anchored at the origin":
@@ -1042,10 +1050,26 @@ export function FeedView({
           competes for it, and it lands at the feed's own hard top. */}
       <StageHost key={listEra}>
         <ul ref={listRef} className="flex flex-col gap-2" data-testid="feed-list">
+          {/* THE SECURITY NOTICE HEADS THE LIST (FeedSecurityNotice.jsx: the
+              task card is `FeedList`'s first child, full width, above the
+              posts; VouchBack.md:58: the notice first, then the vouch card).
+              Its own row, so its place never rests on portal mount order; it
+              takes no room while it holds nothing. */}
+          {phase === "signedIn" && (
+            <li ref={setSecurityHead} className="flex flex-col empty:hidden" data-testid="feed-security-notice" />
+          )}
           {/* The vouch card is the list's first child, above the posts
               (`VouchBack.jsx`), after the security notice and the key card
               that head the column (ruling 45). */}
           {phase === "signedIn" && <VouchCard refreshSignal={listEra} />}
+          {/* THE APPLICANT'S CARDS HEAD THE LIST (ApplicantFeed.jsx: the task
+              cards are `FeedList`'s first children, full width, 8px apart and
+              8px above the first post), not the banners' gutter above it. An
+              applicant has no vouch card, so for them this row is first; it
+              takes no room while it holds nothing. */}
+          {phase === "signedIn" && (
+            <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
+          )}
           {/* What the wizard just did, if anything: a task card at the head of
               the list, full width like the posts under it (ComposeExpired).
               Dismissing drops the query value, so the notice cannot come
@@ -1164,6 +1188,9 @@ export function FeedView({
       <p role="status" aria-live="polite" className="sr-only" data-testid="feed-filter-status">
         {said}
       </p>
+      {/* THE INTRO, full-screen over the feed the first time an account
+          enters it, applicant or member (OnboardingSteps.md:3). */}
+      {phase === "signedIn" && <FirstIntro />}
       {/* THE FILTER SHEET, OVER THE FEED (FeedSheet.md). It stages: the feed
           behind it never moves before Done. Reset stages the reader's default
           (:63); the scrim, a swipe down, Back and Escape drop what is staged
@@ -1229,5 +1256,7 @@ export function FeedView({
         />
       )}
     </main>
+    </SecurityNoticeHead.Provider>
+    </ApplicantCardsHead.Provider>
   );
 }

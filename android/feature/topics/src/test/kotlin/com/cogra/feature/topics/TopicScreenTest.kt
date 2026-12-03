@@ -25,6 +25,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.StanceAxes
 import com.cogra.core.designsystem.StanceControl
@@ -290,6 +294,26 @@ class TopicScreenTest {
         compose.onNodeWithTag("tagPage.header.title", useUnmergedTree = true).assertTextEquals("#rust")
     }
 
+    // design/readme.md "Browse collapses, task pins" (backlog item 98): the
+    // topic page is a browse surface, so its header leaves on the way down and
+    // returns at the top.
+    @Test
+    fun theHeaderCollapsesOnTheWayDownAndReturnsAtTheTop() {
+        val long = TopicUiState(
+            loading = false,
+            hashtag = testHashtag("rust"),
+            content = List(24) { taggedPost("p$it") },
+        )
+        render(long, stanceControl = row)
+        assertThat(shown("tagPage.header")).isTrue()
+        compose.onNodeWithTag("topic_list").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertThat(shown("tagPage.header")).isFalse()
+        repeat(4) { compose.onNodeWithTag("topic_list").performTouchInput { swipeDown() } }
+        compose.waitForIdle()
+        assertThat(shown("tagPage.header")).isTrue()
+    }
+
     // :5 — the tag page carries no bottom bar.
     @Test
     fun thePageCarriesNoBottomBar() {
@@ -507,7 +531,7 @@ class TopicScreenTest {
     @Test
     fun aLegalNameNothingCarriesOpensEmptyNeverNotFound() {
         render(emptied)
-        compose.onNodeWithTag("topic_content_empty").assertTextEquals("Nothing carries this tag right now.")
+        compose.onNodeWithTag("tagPage.empty").assertTextEquals("Nothing carries this tag right now.")
         assertThat(shown("topic_not_found")).isFalse()
     }
 
@@ -517,7 +541,7 @@ class TopicScreenTest {
     @Test
     fun theEmptyPageReadsNothingCarriesThisTag() {
         render(emptied, stanceControl = row)
-        compose.onNodeWithTag("topic_content_empty").assertTextEquals("Nothing carries this tag right now.")
+        compose.onNodeWithTag("tagPage.empty").assertTextEquals("Nothing carries this tag right now.")
     }
 
     // :5 — never says not found, never says first.
@@ -535,7 +559,7 @@ class TopicScreenTest {
     fun theEmptyPageOffersNoActionAndNoErrorColour() {
         render(emptied)
         assertThat(everyNode().filter { it.config.contains(SemanticsProperties.LiveRegion) }).isEmpty()
-        assertThat(clickablesUnder("topic_content_empty")).isEmpty()
+        assertThat(clickablesUnder("tagPage.empty")).isEmpty()
     }
 
     // :9 — the emptied page carries the topic's own row.
@@ -544,7 +568,21 @@ class TopicScreenTest {
         render(emptied, stanceControl = wideAnchor)
         assertThat(shown("tagPage.actionRow")).isTrue()
         assertThat(shown("tagPage.actionRow.stance.anchor.face")).isTrue()
-        assertThat(top("tagPage.actionRow").bottom).isAtMost(top("topic_content_empty").top)
+        assertThat(top("tagPage.actionRow").bottom).isAtMost(top("tagPage.empty").top)
+    }
+
+    // TagPageEmpty.jsx: `tagPage.empty` is EmptyState's own box — its 8 above
+    // the title, flush left — and the 24 at the sides is the page's wrapper.
+    @Test
+    fun theEmptyPageRegistersTheEmptyStatesOwnBox() {
+        render(emptied)
+        val list = top("topic_list")
+        val node = top("tagPage.empty")
+        val title = top("tagPage.empty.title")
+        val px = { n: Int -> with(compose.density) { n.dp.toPx() } }
+        assertThat(node.left - list.left).isWithin(0.5f).of(px(24))
+        assertThat(title.left).isEqualTo(node.left)
+        assertThat(title.top - node.top).isWithin(0.5f).of(px(8))
     }
 
     // TagPageMenu.md:7, TagPageCommentMenu.md:7 — the cards' menus hide and

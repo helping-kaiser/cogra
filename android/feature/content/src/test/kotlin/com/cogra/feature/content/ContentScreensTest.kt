@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.MediaAssetView
 import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
 import com.cogra.domain.ModeratedField
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.saved.SavedWrites
@@ -108,53 +110,56 @@ class ContentScreensTest {
         thread: CommentsUiState = CommentsUiState(loading = false),
         onThreadRaised: (String) -> Unit = {},
         saved: SavedWrites? = null,
+        references: ReferenceReads = ReferenceReads(),
     ) {
         compose.setContent {
-            FeedScreen(
-                saved = saved,
-                onShare = onShare,
-                stanceControl = { target, tag, node ->
-                    onStance(target, tag)
-                    onStanceNode(node)
-                },
-                state = state,
-                onRefresh = onRefresh,
-                onLoadMore = onLoadMore,
-                onOpenPost = onOpenPost,
-                onOpenActor = onOpenActor,
-                onOpenTopic = onOpenTopic,
-                onChats = onChats,
-                keyBanner = keyBanner,
-                borrowedViewBand = borrowedViewBand,
-                viewerId = viewerId,
-                onEditPost = onEditPost,
-                onCitePost = onCitePost,
-                // The same stateless sheet the detail mounts: the feed
-                // supplies the slot, and the thread state stands in for
-                // the holder the route would bind.
-                commentsSheet = { postId, onDismiss ->
-                    onThreadRaised(postId)
-                    CommentsSheet(
-                        state = thread,
-                        viewerId = viewerId,
-                        signedIn = true,
-                        onDismiss = onDismiss,
-                        onLoadMoreComments = {},
-                        onAddComment = {},
-                        onReplyTo = {},
-                        onEditComment = {},
-                        onCommentSignedShown = {},
-                        onLoadMoreReplies = {},
-                        onReveal = { _, _ -> },
-                        onOpenActor = onOpenActor,
-                        onOpenTopic = onOpenTopic,
-                        onOpenPost = {},
-                        onReference = onCitePost,
-                        onLicense = {},
-                        onSignInOrJoin = {},
-                    )
-                },
-            )
+            CompositionLocalProvider(LocalReferenceReads provides references) {
+                FeedScreen(
+                    saved = saved,
+                    onShare = onShare,
+                    stanceControl = { target, tag, node ->
+                        onStance(target, tag)
+                        onStanceNode(node)
+                    },
+                    state = state,
+                    onRefresh = onRefresh,
+                    onLoadMore = onLoadMore,
+                    onOpenPost = onOpenPost,
+                    onOpenActor = onOpenActor,
+                    onOpenTopic = onOpenTopic,
+                    onChats = onChats,
+                    keyBanner = keyBanner,
+                    borrowedViewBand = borrowedViewBand,
+                    viewerId = viewerId,
+                    onEditPost = onEditPost,
+                    onCitePost = onCitePost,
+                    // The same stateless sheet the detail mounts: the feed
+                    // supplies the slot, and the thread state stands in for
+                    // the holder the route would bind.
+                    commentsSheet = { postId, onDismiss ->
+                        onThreadRaised(postId)
+                        CommentsSheet(
+                            state = thread,
+                            viewerId = viewerId,
+                            signedIn = true,
+                            onDismiss = onDismiss,
+                            onLoadMoreComments = {},
+                            onAddComment = {},
+                            onReplyTo = {},
+                            onEditComment = {},
+                            onCommentSignedShown = {},
+                            onLoadMoreReplies = {},
+                            onReveal = { _, _ -> },
+                            onOpenActor = onOpenActor,
+                            onOpenTopic = onOpenTopic,
+                            onOpenPost = {},
+                            onReference = onCitePost,
+                            onLicense = {},
+                            onSignInOrJoin = {},
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -977,61 +982,64 @@ class ContentScreensTest {
         onShare: (String) -> Unit = {},
         onOpenPost: (String) -> Unit = {},
         onCommentsDepart: (CommentsScroll) -> Unit = {},
+        references: ReferenceReads = ReferenceReads(),
     ) {
         compose.setContent {
-            // The license sheet the comment menus raise stands OUTSIDE the
-            // thread's own window, exactly as `CommentsSheetRoute` holds it.
-            var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
-            PostDetailScreen(
-                stanceControl = { target, tag, _ -> onStance(target, tag) },
-                state = state.detail,
-                viewerId = viewerId,
-                onRefresh = onRefresh,
-                onEdit = onEdit,
-                onOpenActor = onOpenActor,
-                onOpenPost = onOpenPost,
-                onOpenTopic = onOpenTopic,
-                onReference = onReference,
-                onShare = onShare,
-                onReveal = { _, _ -> },
-                onBack = {},
-                // The sheet is its own state holder now, so the detail
-                // test drives it as the app does: through the slot, with
-                // the thread's own state beside the post's.
-                commentsSheet = { onDismiss ->
-                    CommentsSheet(
-                        state = state.comments,
-                        viewerId = viewerId,
-                        signedIn = signedIn,
-                        onDismiss = onDismiss,
-                        onLoadMoreComments = onLoadMoreComments,
-                        onAddComment = onAddComment,
-                        onReplyTo = onReplyTo,
-                        onEditComment = onEditComment,
-                        onCommentSignedShown = {},
-                        onLoadMoreReplies = onLoadMoreReplies,
-                        onReveal = { _, _ -> },
-                        onOpenActor = onOpenActor,
-                        onOpenTopic = onOpenTopic,
-                        onOpenPost = {},
-                        onReference = onReference,
-                        onLicense = { licenseShown = it },
-                        onSignInOrJoin = onSignInOrJoin,
-                        onDepart = onCommentsDepart,
-                        stanceControl = { target, tag, _ -> onStance(target, tag) },
-                    )
-                },
-            )
-            // Stacked, as `CommentsSheetRoute` mounts it: only a COMMENT's
-            // terms reach this mount, and they stand over the thread's own
-            // sheet (design/readme.md:2364).
-            licenseShown?.let { license ->
-                LicenseSheet(
-                    license = license,
-                    onDismiss = { licenseShown = null },
-                    stacked = true,
-                    node = POST_DETAIL / "licenseSheet",
+            CompositionLocalProvider(LocalReferenceReads provides references) {
+                // The license sheet the comment menus raise stands OUTSIDE the
+                // thread's own window, exactly as `CommentsSheetRoute` holds it.
+                var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
+                PostDetailScreen(
+                    stanceControl = { target, tag, _ -> onStance(target, tag) },
+                    state = state.detail,
+                    viewerId = viewerId,
+                    onRefresh = onRefresh,
+                    onEdit = onEdit,
+                    onOpenActor = onOpenActor,
+                    onOpenPost = onOpenPost,
+                    onOpenTopic = onOpenTopic,
+                    onReference = onReference,
+                    onShare = onShare,
+                    onReveal = { _, _ -> },
+                    onBack = {},
+                    // The sheet is its own state holder now, so the detail
+                    // test drives it as the app does: through the slot, with
+                    // the thread's own state beside the post's.
+                    commentsSheet = { onDismiss ->
+                        CommentsSheet(
+                            state = state.comments,
+                            viewerId = viewerId,
+                            signedIn = signedIn,
+                            onDismiss = onDismiss,
+                            onLoadMoreComments = onLoadMoreComments,
+                            onAddComment = onAddComment,
+                            onReplyTo = onReplyTo,
+                            onEditComment = onEditComment,
+                            onCommentSignedShown = {},
+                            onLoadMoreReplies = onLoadMoreReplies,
+                            onReveal = { _, _ -> },
+                            onOpenActor = onOpenActor,
+                            onOpenTopic = onOpenTopic,
+                            onOpenPost = {},
+                            onReference = onReference,
+                            onLicense = { licenseShown = it },
+                            onSignInOrJoin = onSignInOrJoin,
+                            onDepart = onCommentsDepart,
+                            stanceControl = { target, tag, _ -> onStance(target, tag) },
+                        )
+                    },
                 )
+                // Stacked, as `CommentsSheetRoute` mounts it: only a COMMENT's
+                // terms reach this mount, and they stand over the thread's own
+                // sheet (design/readme.md:2364).
+                licenseShown?.let { license ->
+                    LicenseSheet(
+                        license = license,
+                        onDismiss = { licenseShown = null },
+                        stacked = true,
+                        node = POST_DETAIL / "licenseSheet",
+                    )
+                }
             }
         }
     }
@@ -1301,6 +1309,16 @@ class ContentScreensTest {
 
         compose.onNodeWithTag("detail_no_comments").assertExists()
         assertThat(restored).isEqualTo(1)
+    }
+
+    /** No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). */
+    @Test
+    fun aThreadThatCannotLoadSaysTheHouseLongLine() {
+        renderSheet(CommentsUiState(loading = false, comments = emptyList(), transportFault = TransportFault.REFRESH))
+
+        compose.onNodeWithTag("comments_transport_error")
+            .assertTextEquals("Can't reach the server. Check your connection and try again.")
+        compose.onNodeWithTag("detail_no_comments").assertDoesNotExist()
     }
 
     /**
@@ -2907,6 +2925,53 @@ class ContentScreensTest {
     }
 
     /**
+     * RefsSheet.md:11: a row whose post was removed reads `Removed by its
+     * author` in the name's place and opens nothing — the name was the page's
+     * address.
+     */
+    @Test
+    fun aRemovedTargetsRowWearsTheMarkAndOpensNothing() {
+        val removed = testContentTarget("p2", title = null, snippet = null).copy(removed = true)
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(removed))),
+            ),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_name", useUnmergedTree = true)
+            .assertTextEquals("Removed by its author")
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertHasNoClickAction()
+    }
+
+    /**
+     * Seam 546: a reference row whose target a passed proposal removed reads
+     * `Removed under the platform's rules` in the name's place (copy-voice, *Two
+     * removal marks, never interchangeable*); AUTHOR and ACCOUNT the author's.
+     */
+    @Test
+    fun aRemovedTargetsRowReadsItsAgentsOwnLine() {
+        val lines = mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+        )
+        val claims = lines.keys.mapIndexed { i, by ->
+            testReferenceClaim(
+                testContentTarget("p${i + 2}", title = null, snippet = null).copy(removed = true, removedBy = by),
+            )
+        }
+        renderDetail(
+            detailFixture(loading = false, post = testPost("p1").copy(references = claims)),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        lines.values.forEachIndexed { i, line ->
+            compose.onNodeWithTag("detail_post_refs_reference_l1-p${i + 2}_name", useUnmergedTree = true)
+                .assertTextEquals(line)
+        }
+    }
+
+    /**
      * THE COUNT IS A DOOR IN THE THREAD TOO (TopicsLine.jsx:202-212; seam
      * 352): a comment's tags and references come up stacked over the thread.
      */
@@ -2926,6 +2991,75 @@ class ContentScreensTest {
         openComments()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("comment_c1_refs_sheet").assertExists()
+    }
+
+    // -- A card carries the count; its sheet reads the rows by id (api-spec.md "Query budgets") --
+
+    /** A feed card as its read draws it: `referenceCount`, and no list. */
+    private fun countedCard(count: Int) = testPost("p1", references = null).copy(
+        topics = listOf(testTopicClaim("photography")),
+        referenceCount = count,
+    )
+
+    @Test
+    fun aFeedCardPrintsTheCountItsReadCarried() {
+        val reads = ScriptedReferenceReads()
+        renderFeed(FeedUiState(loading = false, posts = listOf(countedCard(3))), references = reads.reads)
+        compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true)
+            .assertTextEquals("· 3 references")
+        assertThat(reads.asked).isEmpty()
+    }
+
+    @Test
+    fun aFeedCardsSheetReadsThePostsRowsByIdAsItRises() {
+        val reads = ScriptedReferenceReads(
+            answer = Outcome.Success(
+                listOf(
+                    testReferenceClaim(testMentionTarget("mira")),
+                    testReferenceClaim(testContentTarget("p2")),
+                    testReferenceClaim(null),
+                ),
+            ),
+        )
+        renderFeed(FeedUiState(loading = false, posts = listOf(countedCard(3))), references = reads.reads)
+        compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-user-mira").assertExists()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-p2").assertExists()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-untypeable").assertExists()
+        assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
+    }
+
+    /**
+     * The detail's own read carries the list: its sheet reads nothing — and a
+     * post painted off a card (the count only) reads the rows by id instead.
+     */
+    @Test
+    fun theDetailsOwnListIsHeldAndReadsNothing() {
+        val reads = ScriptedReferenceReads()
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(testContentTarget("p2")))),
+            ),
+            references = reads.reads,
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertExists()
+        assertThat(reads.asked).isEmpty()
+    }
+
+    @Test
+    fun aDetailPaintedOffACardReadsItsRowsById() {
+        val reads = ScriptedReferenceReads(
+            answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p2")))),
+        )
+        renderDetail(
+            detailFixture(loading = false, post = countedCard(1)),
+            references = reads.reads,
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("detail_post_refs_reference_l1-p2").assertExists()
+        assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
     }
 
     // -- What the composer is pinned to (graph.json `ReplyEntry` 5, 7) --

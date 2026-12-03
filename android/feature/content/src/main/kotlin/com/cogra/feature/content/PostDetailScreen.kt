@@ -55,6 +55,7 @@ import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
+import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.media.CoverKind
@@ -150,7 +151,7 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.
@@ -216,9 +217,16 @@ fun PostDetailRoute(
             onRequireAccount = onRequireAccount,
             backDescription = originBack(from),
             landOn = landOn,
+            // FROM THE STREAM, THE CLIP'S TAP GOES BACK INTO IT at the clip the
+            // reader left (PostDetailVideo.md:33): the stream is the entry under
+            // this one, its place held.
+            onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
         )
     }
 }
+
+/** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
+const val POST_FROM_STREAM = "stream"
 
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
@@ -238,6 +246,7 @@ private fun originBack(from: String?): String? = when {
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
+    from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }
@@ -387,10 +396,20 @@ fun PostDetailScreen(
      * Still settling and says so once on its snackbar.
      */
     published: Boolean = false,
+    /**
+     * Where the clip's own tap goes in place of the fullscreen viewer: back
+     * into the stream the reader came from (PostDetailVideo.md:33). Null
+     * opens the viewer, as from anywhere else (:35).
+     */
+    onClipTap: (() -> Unit)? = null,
 ) {
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
     val post = rememberMarked(state.post)
+    // THE ANSWER NO IS THE WHOLE SCREEN (PostNotFound.md:3, CommentNotFound.md:3):
+    // nothing on it retries and nothing on it acts on a post (:7) — no ⋮, no
+    // pull, no thread — even over a post this device still holds from before.
+    val unresolved = state.unresolved
     val snackbar = remember { SnackbarHostState() }
     // THE PAGE'S SNACKBAR (`postDetail.snackbar`): the scope is the screen's,
     // so a confirmation outlives the sheet that raised it.
@@ -460,7 +479,7 @@ fun PostDetailScreen(
                         node = header,
                         action = {
                             DetailMenu(
-                                post = post,
+                                post = post.takeUnless { unresolved },
                                 viewerId = viewerId,
                                 onEdit = onEdit,
                                 onCite = onReference,
@@ -516,17 +535,13 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed,
+                        enabled = pullArmed && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        state.notFound -> ErrorLine(
-                            R.string.content_error_not_found,
-                            "detail_not_found",
-                            modifier = Modifier.padding(24.dp),
-                        )
+                        unresolved -> NotFoundPage(comment = state.commentNotFound)
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -590,6 +605,7 @@ fun PostDetailScreen(
                                 onShare = share,
                                 stanceControl = stanceControl,
                                 saved = savedHost,
+                                onClipTap = onClipTap,
                             )
                         }
                     }
@@ -602,8 +618,8 @@ fun PostDetailScreen(
             }
         }
 
-        if (commentsOpen) {
-            commentsSheet { commentsOpen = false }
+        ThreadOverPost(open = commentsOpen, mayOpen = state.threadMayOpen, sheet = commentsSheet) {
+            commentsOpen = false
         }
         // ONLY THE POST'S OWN TERMS REACH THIS MOUNT, so it is never stacked
         // (design/readme.md:2364). A comment's terms are raised from inside the
@@ -620,7 +636,7 @@ fun PostDetailScreen(
         // post stands as Removed here: the header keeps its ⋮, less Edit, Mark
         // as sensitive and Remove, the mark in the words' and pictures' place
         // (Removed.md:3, :11).
-        if (removeOpen) DetailRemoveConfirm(post, onClose = { removeOpen = false })
+        DetailRemoveConfirm(open = removeOpen, post = post, onClose = { removeOpen = false })
         // A READING, over the detail, the post still open beneath it (CitedBy.md:3).
         val readings = postReadings(onOpenPost, onOpenActor, "detail", registered = true)
         ReadingSheet(reading, post?.id, readings) { reading = null }
@@ -632,10 +648,25 @@ fun PostDetailScreen(
     }
 }
 
-/** The post's think-twice dialog over the detail, once the post is read. */
+/**
+ * The thread over the post, while it is [open]. A landing's thread waits for
+ * its comment to answer and never opens over one that is not there, nor over
+ * the answer no ([mayOpen]; CommentNotFound.md:3).
+ */
 @Composable
-private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
-    if (post == null) return
+private fun ThreadOverPost(
+    open: Boolean,
+    mayOpen: Boolean,
+    sheet: @Composable (onDismiss: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (open && mayOpen) sheet(onDismiss)
+}
+
+/** The post's think-twice dialog over the detail, while [open] and once the post is read. */
+@Composable
+private fun DetailRemoveConfirm(open: Boolean, post: PostView?, onClose: () -> Unit) {
+    if (!open || post == null) return
     RemoveConfirm(
         kind = RemovalKind.Post,
         nodeId = post.id,
@@ -644,6 +675,32 @@ private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
         testTag = "post_remove_confirm",
         node = POST_DETAIL / "dialog",
         answerKeyed = true,
+    )
+}
+
+/**
+ * THE ANSWER NO, `PostNotFound` and `CommentNotFound` (their screens'
+ * `EmptyState` in a `8px 24px` column): the answer arrived and it was no,
+ * so it is the not-found family's calm statement, never `TransportError`'s
+ * voice or its colour, and nothing on it retries (PostNotFound.md:5, :7).
+ * The header above it keeps only its back arrow.
+ */
+@Composable
+private fun NotFoundPage(comment: Boolean) {
+    // The comment that was asked for, before the post that carries it: the
+    // link named a comment (CommentNotFound.md:3).
+    val (title, testTag) = if (comment) {
+        R.string.content_comment_not_found to "detail_comment_not_found"
+    } else {
+        R.string.content_post_not_found to "detail_not_found"
+    }
+    EmptyState(
+        testTag = testTag,
+        title = stringResource(title),
+        // The screen's column stretches the state across its gutters.
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.x6, vertical = Space.x2),
     )
 }
 
@@ -734,6 +791,8 @@ private fun PostDetailBody(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     saved: SavedHost?,
+    /** The clip's tap back into the stream, where the reader came from it; null opens the viewer. */
+    onClipTap: (() -> Unit)?,
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
@@ -753,6 +812,7 @@ private fun PostDetailBody(
     // route" (`MediaViewer.jsx:26`) — a layer over this screen, so this screen
     // owns whether it is up.
     var viewerAt by rememberSaveable { mutableStateOf<Int?>(null) }
+    val openClip = onClipTap ?: { viewerAt = 0 }
     val attachments = remember(post.attachments) { post.attachments.map { it.toItem() } }
     // ONE SCOPE FOR THE WHOLE POST (jakob 2026-09-24, the detail-clip veil
     // ruling; `SensitiveScope` in design/components/honesty/SensitiveVeil.jsx):
@@ -805,7 +865,7 @@ private fun PostDetailBody(
                     // fullscreen toggle and the clip's own tap (graph.json,
                     // `PostDetailVideo` via 19 and via 3; PostDetailVideo.md:35/37).
                     // A post carries one clip, so the viewer opens on it.
-                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = { viewerAt = 0 })
+                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = openClip)
                 }
                 DetailCard(
                     post = post,
@@ -1019,16 +1079,21 @@ private fun DetailCardFoot(
         CoversSurface(open = refsOpen, kind = CoverKind.Suspend)
         TopicsLine(
             topics = post.topics,
-            references = post.references,
+            referenceCount = post.citationCount,
             onOpenTopic = onOpenTopic,
             testTagPrefix = "detail_post",
             onOpen = { refsOpen = true },
             node = node / "tagsLine",
         )
         if (refsOpen) {
+            // The detail's own read carries the list; a post painted off a
+            // card ([com.cogra.domain.content.SeenPosts]) has the count only,
+            // and its sheet reads the rows if it rises before the read lands.
             RefsSheet(
                 topics = post.topics,
-                references = post.references,
+                node = post.citingNode,
+                referenceCount = post.citationCount,
+                held = post.references,
                 onDismiss = { refsOpen = false },
                 onOpenTopic = onOpenTopic,
                 onOpenActor = onOpenActor,

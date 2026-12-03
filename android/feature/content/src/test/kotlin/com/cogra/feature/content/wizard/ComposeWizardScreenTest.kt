@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -57,6 +58,7 @@ import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingMediaRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingVideoProcessor
+import com.cogra.domain.testing.signedInSession
 import com.cogra.feature.content.RecordingReferencePicker
 import com.cogra.feature.content.RecordingTagPicker
 import com.cogra.feature.content.ReferencePickerState
@@ -224,6 +226,7 @@ class ComposeWizardScreenTest {
     private fun viewModel(): ComposeWizardViewModel {
         val actor = ActorKey.generate()
         val writes = SealingWriteRepository(actor)
+        val identity = FakeIdentityStore().apply { seed = actor.seed() }
         return ComposeWizardViewModel(
             content = ThrowingContentRepository(),
             references = ThrowingReferenceRepository(),
@@ -233,16 +236,15 @@ class ComposeWizardScreenTest {
             deviceMedia = roll,
             drafts = drafts,
             seals = InMemorySealedDraftStore(drafts),
-            signer = WriteSigner(
-                writes,
-                FakeIdentityStore().apply { seed = actor.seed() },
-            ),
+            signer = WriteSigner(writes, identity),
             stagedWrites = writes,
             settings = object : com.cogra.domain.testing.ThrowingSettingsRepository() {
                 override suspend fun defaultLicense(): com.cogra.domain.Outcome<com.cogra.domain.LicenseChoice?> =
                     com.cogra.domain.Outcome.Success(null)
             },
             search = com.cogra.domain.testing.ScriptedSearchRepository(),
+            identity = identity,
+            tokens = signedInSession(),
         )
     }
 
@@ -563,16 +565,29 @@ class ComposeWizardScreenTest {
     )
 
     // CW-06 (`ComposePickVideo`'s `PickTray`): one clip is not a set to
-    // reorder, so the tray drops Show all and carries the caption this state
-    // needs instead of the sheet. A square clip keeps a cover step, so it
-    // gets the full caption.
+    // reorder, so the tray drops Show all and carries the clip's caption
+    // instead of the sheet. A square clip keeps its cover step, and still
+    // reads the one line (`ComposePickVideo.md:7`, round 42's trim).
     @Test
     fun theTraySwapsInTheClipsOwnCaptionAndDropsShowAll() {
         compose.setContent { Wizard(withVideoPicked) }
 
         compose.onNodeWithTag("wizard_picked_count").assertTextEquals("Picked · 1")
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
+    }
+
+    // `ComposePickVideoCover`: back from the cover step with a face chosen,
+    // the tray's line is still the one sentence (copy-voice "Staging a video").
+    @Test
+    fun theTrayKeepsTheOneLineOnceTheCoverIsChosen() {
+        val withCover = withVideoPicked.copy(
+            coverFrames = List(3) { VideoFrame(it * 1_000, ProcessedPicture(ByteArray(4), 108, 192)) },
+            coverChoice = CoverChoice.Frame(0),
+        )
+        compose.setContent { Wizard(withCover) }
+
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
     }
 
     private val withVerticalVideoPicked = ComposeWizardState(
@@ -584,17 +599,13 @@ class ComposeWizardScreenTest {
         ),
     )
 
-    // jakob's ruling 2026-09-24, backlog item 104 (design/guidelines/copy-voice.md
-    // "Staging a video"; design/components/compose/PickTray.prompt.md "The clip
-    // caption is the shape's."): a vertical clip skips the cover step, so its
-    // second sentence — which previews that step — would be a false promise,
-    // and the tray wears the trim instead of the full caption.
+    // A vertical clip skips the cover step and reads the same one line
+    // (`ComposePickVideo.md:9`; backlog item 104).
     @Test
     fun theTrayTrimsTheCaptionForAVerticalClip() {
         compose.setContent { Wizard(withVerticalVideoPicked) }
 
-        compose.onNodeWithText("A video is the whole post.").assertIsDisplayed()
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
     }
 
@@ -1696,6 +1707,22 @@ class ComposeWizardScreenTest {
 
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Remove it", substring = true).assertIsDisplayed()
+    }
+
+    // ComposePickedErrors.md:21 and :9: a moving GIF is refused in the board's
+    // words, its only way out Remove it.
+    @Test
+    fun aMovingGifIsRefusedInTheBoardsWords() {
+        val moving = RefusedPick("content://media/moving.gif", UploadFailure.ANIMATED_GIF)
+        val state = withPicks.copy(refused = listOf(moving))
+        compose.setContent { Wizard(state) }
+
+        // The line is one string: the refusal, then its `Remove it` span.
+        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed().assertTextContains(
+            "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+            substring = true,
+        )
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
     @Test

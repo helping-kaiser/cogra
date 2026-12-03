@@ -24,7 +24,8 @@
 // a topic nothing carries yet is still a topic to take a position on.
 //
 // EVERY ROW IS ITS CLAIM, THEN ITS CARD (`TaggedRow`): a post as its post
-// card, a comment as its card in the line shape `ProfileComments` draws,
+// card — a portrait clip's tap opening the stream over the tag's clips
+// (TagPage.md:71), any other media's the post (:73) — a comment as its card in the line shape `ProfileComments` draws,
 // leading with the thread it answers — no Reply and no view-replies line
 // (TagPage.md:15-17), its ⋮ the comment's whole menu (:19).
 //
@@ -41,17 +42,24 @@ import type { Removal } from "@/lib/api/removal-api";
 import { readCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { admitsRemoved } from "@/lib/feed/feed-predicates";
 import { readReaderDefault } from "@/lib/feed/reader-default";
+import { streamHref } from "@/lib/reel/stream-origin";
+import { openStream } from "@/lib/reel/stream-session";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { fetchHashtagDetail, type HashtagDetail } from "@/lib/api/topics-api";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { backFor, EXPLORE_COLD, tagOrigin, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
+import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { useLineCut } from "@/lib/ui/line-cut";
+import { useNameFit } from "@/lib/ui/name-fit";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
 import { useScrollHost } from "@/lib/ui/scroll-host";
+import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
+import { useOriginPlace } from "@/lib/reel/origin-memory";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { ShareButton } from "@/lib/ui/share-button";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -65,6 +73,8 @@ import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 
 /** The page's registered prefix (nodes.json `TagPage`, round 60). */
 const NODE = "tagPage";
+/** The full-name heading's smallest size (TagPage.md:9; jakob 2026-11-23). */
+const TAG_NAME_FLOOR = 12;
 
 /** The first read got no answer (TagPage.jsx, round 48; copy-voice *No answer at all*). */
 export const TAG_UNREACHABLE = "Can't reach the server — this tag can't load right now.";
@@ -75,8 +85,17 @@ export const TAG_EMPTY = "Nothing carries this tag right now.";
 
 export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
   const client = useApolloClient();
-  const [hashtag, setHashtag] = useState<HashtagDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const host = useScrollHost();
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+  const reader = phase === "signedIn" ? account : null;
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the page as
+  // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
+  // — this tag's page, opened from the same origin.
+  const origin = useOriginPlace<HashtagDetail>(`tag:${name}:${from ?? ""}`, reader, host);
+  const returned = origin.returned;
+  const [hashtag, setHashtag] = useState<HashtagDetail | null>(returned);
+  const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
   // copied link and every aftermath of a card's menu — a hide's Undo, a save.
@@ -88,10 +107,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   // THE FEED'S FILTER, AS THE FEED OPENS WITH IT: the one committed in the
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
-  const phase = useAuthPhase();
-  const account = useActiveAccountId();
-  const reader = phase === "signedIn" ? account : null;
-
   const refresh = useCallback(() => {
     let cancelled = false;
     void fetchHashtagDetail(client, name).then((outcome) => {
@@ -122,12 +137,18 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     };
   }, [client, name, reader]);
 
-  useEffect(() => refresh(), [refresh]);
+  // A RETURN FROM THE STREAM READS NOTHING: its list is the one left, for as
+  // long as the page is this tag's for this reader.
+  const restoredFor = useRef(returned === null ? null : `${name}\n${reader}`);
+  useEffect(() => {
+    if (restoredFor.current === `${name}\n${reader}`) return;
+    restoredFor.current = null;
+    return refresh();
+  }, [refresh, name, reader]);
 
   // A POST OR COMMENT CARD WHOLLY ON SCREEN JOINS HISTORY (History.md:5) —
   // the card's own node, never its author or the topic. The topic's own
   // header is a page rendering, not tracked in H1 (`seen-tracker.ts`).
-  const host = useScrollHost();
   const listRef = useRef<HTMLUListElement>(null);
   const seenIds = useMemo(
     () =>
@@ -155,15 +176,35 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // pages that answer no (TagPage.jsx: "keep the asked for name"). Only the
   // loaded page wears the registered header: "The failed and not-found
   // states stay unnamed."
+  //
+  // THE FULL NAME (TagPage.md:5-11; jakob 2026-11-23, "only on the tags page
+  // itself we show the full tags name when it is too long"): the header's
+  // title keeps its one line, cut with "…", and where that line cuts the name
+  // the whole name stands under the header as a wrapping heading. "Too long"
+  // is the title's own measured cut (`useLineCut`), never a count of
+  // characters; only the loaded page measures, so the failed and not-found
+  // headers cut and print nothing more (TagPage.md:91).
+  const [holdTitle, titleCut] = useLineCut(hashtag?.name.value ?? null);
+  // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
+  // two-line rule (`useNameFit`) with the heading's 12px floor.
+  const [holdName, nameFit] = useNameFit<HTMLParagraphElement>(`#${hashtag?.name.value ?? ""}`, TAG_NAME_FLOOR);
+  // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
+  // pins": the topic page is in the Collapses column, and on web the
+  // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the
+  // header — the full name, the topic's row, the not-found and failed states —
+  // keeps its own top, as before.
   const header = (title: string, named: boolean) => (
-    <PageHeader
-      title={title}
-      backHref={back.href}
-      backScroll={false}
-      backLabel={back.label}
-      backTestId="topic-back"
-      node={named ? { path: `${NODE}.header` } : undefined}
-    />
+    <CollapsingTop flush>
+      <PageHeader
+        title={title}
+        backHref={back.href}
+        backScroll={false}
+        backLabel={back.label}
+        backTestId="topic-back"
+        node={named ? { path: `${NODE}.header` } : undefined}
+        titleRef={named ? holdTitle : undefined}
+      />
+    </CollapsingTop>
   );
   const asked = `#${name}`;
 
@@ -214,6 +255,22 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   const tagName = hashtag.name.value;
+  // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:71;
+  // Reel.md:3, "a tag page's list, whose clips are the ones tagged with that
+  // tag"): the posts this page lists, in its order, narrowed by the stream's
+  // one predicate. The page reads its whole list at once (`HashtagDetail`
+  // takes no cursor), so the stream has no further page to ask for. Its way
+  // back reads `Back to #<thattag>` and returns to this page opened with the
+  // origin it was opened with; its bar lights the root this page stands in
+  // (`streamBack`, `streamOriginToken`).
+  const openTagStream = (startId: string) => {
+    origin.hold(hashtag);
+    openStream({
+      origin: { kind: "tag", name, from },
+      rows: hashtag.taggedContent.flatMap(({ node }) => (node.__typename === "Post" ? [node] : [])),
+      startId,
+    });
+  };
   const removedFrom = (id: string, removal: Removal) =>
     setHashtag((current) =>
       current === null
@@ -231,6 +288,21 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
       {header(`#${tagName ?? ""}`, true)}
+      {/* PRINT ONLY (TagPage.jsx `TagFullName`): the header's title already
+          speaks the whole name, so the heading is hidden from the
+          accessibility tree; title-large, wrapping at its hyphens and
+          breaking inside a run that has none (`overflow-wrap: break-word`). */}
+      {tagName !== null && titleCut && (
+        <p
+          ref={holdName}
+          aria-hidden="true"
+          data-testid={`${NODE}.name`}
+          style={nameFit === null ? undefined : { fontSize: nameFit.size, lineHeight: `${nameFit.lineHeight}px` }}
+          className="m-0 px-4 pt-1 text-title-large break-words"
+        >
+          #{tagName}
+        </p>
+      )}
       {/* THE TOPIC'S ROW (`TopicStanceRow`): under the title, above anything
           belonging to a post — the wide anchor, then the tag's share. It
           NAMES WHAT IT STANCES — the tag itself, hash and all — because
@@ -262,8 +334,11 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         </div>
       )}
       {hashtag.taggedContent.length === 0 && (
+        // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
+        // board's 4px 24px 0 wrapper around it is the page's, unregistered
+        // (TagPageEmpty.jsx).
         <div className="px-6 pt-1">
-          <EmptyState title={TAG_EMPTY} testId="topic-empty" />
+          <EmptyState title={TAG_EMPTY} testId="topic-empty" node={{ path: `${NODE}.empty` }} />
         </div>
       )}
       {/* THE TAG PAGE'S ONE STAGE: "ALWAYS at most one clip plays on the tag
@@ -288,15 +363,20 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             );
             if (node.__typename === "Post") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <PostCard
                       post={node}
                       href={`/posts/${node.id}${doorQuery}`}
+                      stream={{ href: streamHref(node.id), onOpen: () => openTagStream(node.id) }}
                       // THE SCORE OPENS ITS TRACE, whose back arrow reads `Back to #<thattag>`.
                       scoreOrigin={{ kind: "tag", name, from }}
                       doorFrom={doorFrom}
+                      // THE PAGE'S OWN TAG IS INERT ON IT (jakob, hand test
+                      // 2026-11-23): "same tag" is the name the read answers,
+                      // canonical (hashtag.md §1), never the name asked for.
+                      tagHere={tagName}
                       testId={`topic-post-${node.id}`}
                       authorTestId={`topic-author-${node.id}`}
                       stanceTestId={`topic-stance-${node.id}`}
@@ -316,7 +396,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             }
             if (node.__typename === "Comment") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <CommentFeedCard
@@ -326,6 +406,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
                       // on this page a card is a doorway, not a thread.
                       reply="none"
                       from={doorFrom}
+                      tagHere={tagName}
                       testId={`topic-comment-${node.id}`}
                       node={{ path: `${NODE}.commentCard`, key: node.id }}
                       attach

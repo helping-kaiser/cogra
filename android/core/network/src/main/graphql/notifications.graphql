@@ -71,9 +71,14 @@ query Notifications($after: String) {
               }
               moderationStatus
               sensitiveReason
+              # The pointer to a removed post names its author: the handle,
+              # or a deleted account once the account is gone (the status).
               author {
                 id
                 handle
+                displayName {
+                  status
+                }
               }
             }
             ... on Comment {

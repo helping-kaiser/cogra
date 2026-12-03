@@ -155,13 +155,15 @@ chronicle behind every fold is reachable through the generic
 record surface (`records`), so any consumer can replay any fold
 from public records.
 
-Reads serve pending content. A record is its author's content from
-the moment they sign it, so node reads and listings serve it to
+Reads serve pending content. Display content — a post, a comment,
+an edit of either, a profile change — is its author's from the
+moment they sign it, so node reads, listings and search serve it to
 **every** viewer — not only its author — with its pending state
 visible and ahead of the newest landed entry
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 Landing is a state content reaches, never the condition of its
-being read.
+being read. Any other act in flight — a tag, a citation, an
+Opinion — is served to its author alone.
 
 Consequently there is no destructive verb on graph state: no
 `delete`/`unlike`/`unfollow`. A stance is changed by a new
@@ -230,16 +232,22 @@ epoch above every real one and orders among pending entries by
 because nothing serializes two authors' signatures apart. Under
 `OLDEST_FIRST` they close the page set instead, since they are the
 newest; the cursor namespaces are unchanged. A
-pending entry's cursor changes when it lands, because its position
-in the order changes; a content cursor therefore carries the
-entry's own id alongside the key, so a walk resuming from it can
-find where the entry went instead of serving it twice. Cursors
+content cursor carries the entry's own id alongside the key, and
+the walk's horizon: the newest landing its first page read. Every
+later page of the walk reads the listing as of that horizon — an
+entry landed since keeps its place among the pending entries — so
+an entry that lands between two pages is served exactly once, in
+either direction; a first page reads the listing afresh. Cursors
 stay opaque: what rides inside is the server's business, and a
 client reads no structure into them. Every content listing takes
 `includePending` (default true): false serves only what has landed
 on L1 — including, on a landed node carrying an unlanded edit, the
-version that landed — for a reader who wants the settled graph. The
-chronicle takes no such argument: the record set has no pending
+version that landed — for a reader who wants the settled graph. A
+person's chronicle (`User.chronicle`) takes it too: the posts and
+comments they signed that are still settling lead it, and false
+serves their records alone, whose targets read as any node read does
+([Q41](../open-questions.md#q41--a-settled-content-serving-mode-for-the-chronicles-targets)).
+The record set (`records`) takes no such argument: it has no pending
 namespace, so a record is listed exactly when it is ordered fact.
 
 **A page is a snapshot, not a live view.** A listing read computes
@@ -280,6 +288,17 @@ priced for, and the budget is a bound on the server's work rather
 than a hope about it. A gallery's bound is enforced the same way,
 by the cap prepare refuses past.
 
+**A list of mixed kinds is priced at the sum of its kinds.** A
+selection on a union list prices every row at the cost of every
+kind it names, because the calculator adds an inline fragment's
+fields into the parent field's cost — a safe bound, and a loose
+one, since a row is one kind. A mixed list therefore carries its
+rows light, and a client reads whole cards by id in a second
+request, each card then priced once for the rows of its kind; the
+tag page's tagged content is the instance. Pricing a mixed row at
+its dearest kind needs a cost calculator of CoGra's own
+([Q73](../open-questions.md#q73--pricing-a-mixed-row-at-its-dearest-kind)).
+
 **The ceilings are measured, not chosen, and re-derived downward
 as the corpus shrinks** — a ceiling admits what the clients
 actually send, never a legacy high-water mark. Both are derived
@@ -293,9 +312,10 @@ replies (Q49): the reader unfolds a branch with its own
 `CommentReplies` read, so a post-detail read prices its comments
 once, not its comments times a reply page. A standing test
 replays the whole corpus under both postures and fails by
-operation name, and re-measures it by bisection so a document
-growing *into* the headroom fails before it grows past the
-ceiling. Both postures carry the *same* ceilings: a looser dev
+operation name on any validation error, a tripped budget or a
+document the schema refuses, and re-measures it by bisection
+so a document growing *into* the headroom fails before it grows
+past the ceiling. Both postures carry the *same* ceilings: a looser dev
 budget stops being a preview of release, and a document refused
 only in production is the failure this rule exists to prevent.
 
@@ -337,7 +357,11 @@ answer reaches a client that sends its whole body before reading,
 instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
 answered at once with `Connection: close`. The ceilings above,
-413 included, are a signed-in request's to meet.
+413 included, are a signed-in request's to meet. The upload part
+route keeps the same door: the bearer, the member state and the
+session's owner and part number are checked from the path and the
+headers, a refused part's body is absorbed up to one part the same
+way, and only the session's owner meets the route's body limit.
 
 **Introspection is disabled in release builds** — not secrecy
 (the repo is public; the contract travels as the checked-in
@@ -569,7 +593,8 @@ enum ErrorCode {
   INVALID_CREDENTIALS          # email / password pair did not match
   INVITE_UNUSABLE              # invite link invalid, expired, revoked, or consumed
   ASK_LINK_UNUSABLE            # ask link unknown, or its applicant is landed or already waiting in your own queue
-  HANDLE_TAKEN                 # the requested handle is already in use
+  HANDLE_TAKEN                 # the requested handle is already in use, or reserved (auth.md "Reserved names")
+  DISPLAY_NAME_RESERVED        # the display name is one CoGra reserves (auth.md "Reserved names")
   WEAK_PASSWORD                # under the length floor or in the breach corpus
   EMAIL_IN_USE                 # the email already belongs to an account
   ACTOR_KEY_IN_USE             # the actor key is bound to a different account
@@ -587,6 +612,7 @@ enum ErrorCode {
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
   CARRIED_MEDIA_UNPUBLISHED    # a released carried write names media not yet published to the live store; retryable
+  APPROVAL_OUTCOME_UNKNOWN     # the approval may have reached the host and no answer is recorded; the act may land — never "did not work"
 }
 ```
 
@@ -894,6 +920,10 @@ enum PayloadState { FULL REDUCED }
 type PostConnection {
   edges: [PostEdge!]!
   pageInfo: PageInfo!
+  "How many posts the listing holds, across every page — one per
+   post, never an edit, a removed post included — under the filter
+   that served the edges."
+  totalCount: Int!
 }
 type PostEdge {
   cursor: String!
@@ -906,6 +936,9 @@ type PostEdge {
 type CommentConnection {
   edges: [CommentEdge!]!
   pageInfo: PageInfo!
+  "How many entries the list holds, across every page, under the
+   filter that served the edges."
+  totalCount: Int!
 }
 type CommentEdge {
   cursor: String!
@@ -968,9 +1001,9 @@ GENESIS records (`true`) or the rest (`false`), so a count and the
 rows it counts never disagree. The profile's figures count bundles,
 never records ([open-questions.md Q35](../open-questions.md)): one
 person's opinions toward one target are one, however often revised.
-`Posts` is `outgoingRecords(family: PUBLISH, toKind: POST, genesis:
-true)`'s `totalCount` — one genesis per post, so its records are its
-bundles. `Opinions on them` is `incomingRecords(family: OPINION,
+`Posts` is `User.posts`' `totalCount` — every post the person
+published, a still-settling one and a removed one included, never an
+edit: exactly the rows the Posts view lists. `Opinions on them` is `incomingRecords(family: OPINION,
 payloadMarked: false)`'s `bundleCount` — the people holding an
 opinion on the person — and `Opinions by them` is
 `outgoingRecords(family: OPINION, toKind: USER, payloadMarked:
@@ -1238,6 +1271,21 @@ type User implements Node & Actor {
   "When the viewer saved this person; null when not kept, or with no
    session. What the profile menus' Save / Unsave row reads."
   viewerBookmarkedAt: DateTime
+  "The person's posts — the profile's Posts view and its Posts
+   figure: the post listing's own order narrowed to them, pending
+   entries first, a removed post included, never an edit."
+  posts(first: Int, after: String, last: Int, before: String, includePending: Boolean! = true): PostConnection!
+  "The person's comments — the profile's Comments view — whatever
+   they answer, in the thread read's newest-first order: pending
+   entries first, a removed comment included, never an edit."
+  comments(first: Int, after: String, last: Int, before: String, includePending: Boolean! = true): CommentConnection!
+  "The person's chronicle — the profile's Everything view: every
+   record they authored, newest first in landing order, the posts and
+   comments they signed that are still settling ahead of them in the
+   content listings' order, each wearing its `landing`. Any other act
+   joins once it has landed, as its record; a settling post or comment,
+   once landed, stands as its minting record."
+  chronicle(first: Int, after: String, last: Int, before: String, includePending: Boolean! = true): ChronicleEntryConnection!
 
   # Private viewer state — each field resolves only when the authenticated
   # viewer is this User; null otherwise (see "Private viewer state" below).
@@ -1391,7 +1439,7 @@ type User implements Node & Actor {
   invitedBy: Actor
   "Whether the viewer's reciprocal Opinion toward invitedBy exists —
    confirmed in the record mirror (latched on the landed application
-   row) or in flight as one of the viewer's staged writes. Drives
+   row) or in flight as one of the viewer's signed staged writes. Drives
    the first-login reciprocation prompt (auth.md \"Reciprocation is
    the joiner's own act\"). Vacuously true when invitedBy is null —
    and for any viewer but the account's own: the field exists only
@@ -1414,6 +1462,11 @@ type User implements Node & Actor {
    account."
   deletionPath: AccountDeletionPath
 }
+
+"One entry of a person's chronicle: a record that is ordered fact, or
+ a post or a comment they signed that is still settling, read off its
+ own `landing`. A union, as the members share no interface."
+union ChronicleEntry = Record | Post | Comment
 
 "A group acting through one graph identity (household, band, co-op,
  company, …) — one L1 Actor + Profile like any other; membership is
@@ -1500,6 +1553,11 @@ type Post implements Node {
    viewer through the citer, at the forward-path weight that gates
    them (slice 3)."
   references(includePending: Boolean! = true): [ReferenceClaim!]!
+  "How many rows `references` serves under the same
+   `includePending`, for the same viewer — the number a card's tags
+   line prints, read without the rows or their targets. One grouped
+   count for a page of cards, priced as one field."
+  referenceCount(includePending: Boolean! = true): Int!
   "When the viewer saved this; null when it is not kept, or with no
    session. What the menus' Save / Unsave row reads."
   viewerBookmarkedAt: DateTime
@@ -1553,6 +1611,9 @@ type Comment implements Node {
    author-owned channel as `Post.references`; a Comment is a citing
    artifact like any other passive node."
   references(includePending: Boolean! = true): [ReferenceClaim!]!
+  "The same count `Post.referenceCount` reads, for this comment's
+   `references`."
+  referenceCount(includePending: Boolean! = true): Int!
   "When the viewer saved this; null when it is not kept, or with no
    session. What the menus' Save / Unsave row reads."
   viewerBookmarkedAt: DateTime
@@ -1722,6 +1783,10 @@ type Hashtag {
   "The viewer's own Affinity bundle toward this topic — the follow
    control's read, and with `pick` where a candidate would land it."
   viewerStance(pick: StancePickInput, includePending: Boolean! = true): StanceBundle
+  "The borrowed view's landed Affinity bundle toward this topic, for
+   a request with no session — read-only, what a guest's follow face
+   wears; null with a session and where it holds none."
+  borrowedStance: BorrowedStance
 }
 
 "One node currently tagged with a topic."
@@ -3646,7 +3711,14 @@ type PreparePayload {
  pre-commitment not yet submitted. SEALING: pre-signed and
  submitted; the backend awaits the host-sealed verified act.
  AWAITING_APPROVAL: the sealed act is back and awaits the device's
- approval witness. RELAYING: approved and submitted for ordering;
+ approval witness; no approval of it has left for the host.
+ APPROVAL_UNCONFIRMED: the approval was sent to the host and no
+ answer is recorded — the host may hold it and order the act. It
+ reads so from the send on: during the device's own open approveActs
+ call, and after a lost answer, when the act's fate is unknown. A
+ device never retires or re-prepares a write in this state; re-sending
+ the same approval settles it (RELAYING, or a refusal), and so does
+ its landing. RELAYING: approved and submitted for ordering;
  the backend drives retries across epoch boundaries — including an
  admission Registration whose funding has not settled, whose
  approval it relays once the burn settles. LANDED: the
@@ -3658,6 +3730,7 @@ enum StagedWriteState {
   AWAITING_PRE_SIGN
   SEALING
   AWAITING_APPROVAL
+  APPROVAL_UNCONFIRMED
   RELAYING
   LANDED
   EXPIRED
@@ -3665,10 +3738,11 @@ enum StagedWriteState {
 
 "One staged write — the observation point for the handshake and
  the asynchronous confirm. Field-authorized to the staging actor's
- session: the handshake is the author's own business. The staged
- *content* is nobody's secret — it reads through the ordinary node
- and listing surfaces from the pre-commitment onward, for every
- viewer. The one exception is an act carried with an application:
+ session: the handshake is the author's own business. Staged
+ display content is nobody's secret — it reads through the ordinary
+ node and listing surfaces from the pre-commitment onward, for every
+ viewer; any other staged act is its author's read until it lands.
+ The one exception is an act carried with an application:
  it is its author's alone until the landing — no node or listing
  surface serves it, only its author's own stagedWrites and
  stance reads — and it is never pre-committed before the landing
@@ -3777,7 +3851,15 @@ extend type Mutation {
    retryable: nothing is recorded, the next submit resumes the move."
   submitProposals(input: SubmitProposalsInput!): SubmitProposalsPayload!
   "Relay approval witnesses — only an approved act is orderable.
-   Landing stays asynchronous; observe via stagedWrite."
+   Landing stays asynchronous; observe via stagedWrite. The answer
+   tells the two failures apart: a refusal, or a fault before the
+   approval left, is answered by its own code and the act was not
+   taken (the write reads AWAITING_APPROVAL); a failure after the
+   approval may have reached the host — its transport failing, or
+   its acceptance not recorded — is APPROVAL_OUTCOME_UNKNOWN and the
+   write reads APPROVAL_UNCONFIRMED. No answer at all is the same
+   unknown: read stagedWrite before anything else. Re-sending the
+   same approval is idempotent."
   approveActs(input: ApproveActsInput!): ApproveActsPayload!
 }
 ```
@@ -3838,7 +3920,10 @@ input PrepareStanceInput {
  current bundle needs, each its own priced act, so the batch length
  is the gesture's cost (conventions). A bundle an empty sign left at
  (0, 0) walks back in one (0, 0) record. Refused when nothing
- stands to walk back — no record, or already severed."
+ stands to walk back — no record, or already severed. Every
+ counter-record declares the in-flight records it nets as
+ dependencies, so the walk-back of an opinion that never lands
+ never lands either."
 input PrepareSeveranceInput {
   target: UUID!
   actAs: UUID
@@ -3921,6 +4006,17 @@ type StanceBundle {
   "Where the supplied pick lands the bundle; null without one."
   projected: StanceProjection
 }
+
+"The borrowed view's own landed bundle toward one node, as a
+ sessionless reader's face wears it — StanceBundle's readings,
+ read-only."
+type BorrowedStance {
+  pDirected: Dimension!
+  pInterest: Dimension!
+  recordCount: Int!
+  inert: Boolean!
+  severed: Boolean!
+}
 ```
 
 **Both sides of the fold are served.** The clip is the read rule,
@@ -3961,7 +4057,26 @@ reader chooses the **L1 view** — only what has landed — or the
 **L2 view**, which also counts the viewer's own acts in flight
 from the pre-commitment onward. Severance computes its batch
 against the L2 view, so severing and refetching reads `(0, 0)` at
-once rather than an epoch later.
+once rather than an epoch later. The faces at one depth of a
+document share one batch, a constant number of reads whatever the
+page's size.
+
+**The borrowed view's stance.** `borrowedStance: BorrowedStance`
+sits beside `viewerStance` on every stance-able node and serves a
+request with no session what its stance faces wear
+([stance-control.md "A guest's view"](../../design/guidelines/stance-control.md#a-guests-view)):
+the landed bundle of the borrowed view — the account
+`Query.borrowedView` names for that request, the Genesis
+Moderator — toward the node, as `{ pDirected, pInterest,
+recordCount, inert, severed }`, the readings that account's own
+`viewerStance(includePending: false)` gives. It is read-only by
+shape: no `targetGraphId`, `severanceCost` or `projected`, nothing
+a gesture starts from. It is null with a session, and null where
+the borrowed view holds no landed record toward the node — the
+hollow face. Only the landed half is served, because a stance in
+flight is its own author's read. A sessionless `viewerStance`
+stays null. The faces at one depth of a document share one batch:
+the vantage and one grouped bundle read, whatever the page's size.
 
 **The author's Publish bundle.** `Post.viewerBacking(includePending:
 Boolean! = true): BackingBundle` serves the sum of the Publish
@@ -4247,7 +4362,12 @@ input PreparePostInput {
  takes no edit: the edit would become its newest version and put
  words back where its author took them away, so it is refused
  BAD_INPUT at `id` — at prepare, and again at the pre-sign leg
- for an edit prepared while the removal ran."
+ for an edit prepared while the removal ran. One edit per post and
+ author is in flight (substrate.md §9), prepares arriving at the
+ same instant included: an earlier edit the author has not signed
+ is superseded — it expires, and its pre-signature answers
+ STAGED_WRITE_EXPIRED — and a signed one refuses this edit
+ BAD_INPUT at `id`."
 input PreparePostEditInput {
   id: UUID!
   title: String
@@ -4289,9 +4409,9 @@ input PrepareCommentInput {
   actAs: UUID
 }
 
-"Edit a Comment — the same complete-state edit a post's is, and the
- same refusal: a removed comment takes no edit (BAD_INPUT at
- `id`)."
+"Edit a Comment — the same complete-state edit a post's is, with the
+ same refusals: a removed comment takes no edit, and one edit per
+ comment and author is in flight (both BAD_INPUT at `id`)."
 input PrepareCommentEditInput {
   id: UUID!
   content: String!
@@ -4307,7 +4427,9 @@ input PrepareCommentEditInput {
  further Tag. Tags are never edit fields; changing a post's topics
  is its own priced act (post.md §3). Tagging is not restricted to
  the content's author — the read side separates the author's own
- declarations from third-party claims."
+ declarations from third-party claims. A tag declares the author's
+ in-flight tags of the same content and topic as dependencies, so
+ an earlier one never lands after it."
 input PrepareTagInput {
   "The content being tagged."
   target: UUID!
@@ -4362,7 +4484,8 @@ input PrepareReferenceInput {
  count differs re-states it before signing. A bundle that netted to
  `(0, 0)` meanwhile refuses at `target`. Every counter-record
  declares the in-flight records it nets as dependencies, so the
- walk-back of a citation that never lands never lands either.
+ walk-back of a citation that never lands never lands either, and
+ is collected with it.
 
  A citation whose target this instance cannot type is not
  addressable here: the mutation names its target by L2 id, and a
@@ -4393,7 +4516,10 @@ actually carries. Each is refused field-level at its own path
  displayName included — a profile with no name written is
  presented by its handle. For a Collective's profile, actAs routes
  through its governed edit flow. The handle is L2 account state,
- not profile payload — see changeHandle."
+ not profile payload — see changeHandle. One update per author is
+ in flight, under the post edit's rule: an unsigned earlier update
+ is superseded, and a signed one refuses this update BAD_INPUT at
+ `input`."
 input PrepareProfileUpdateInput {
   displayName: String
   bio: String
