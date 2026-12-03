@@ -33,6 +33,22 @@ export function fakeIdentityStore(initial: {
       seed = null;
       return Promise.resolve();
     },
+    keyMaterial: () =>
+      Promise.resolve({
+        account: "fake",
+        actor: keyOnDevice ? { seed } : undefined,
+        blob: pendingBlob ?? undefined,
+        handshakes: [...handshakes].map((id) => [id, null] as const),
+      }),
+    restoreKeyMaterial(material) {
+      const actor = material.actor as { seed: Uint8Array | null } | undefined;
+      keyOnDevice = actor !== undefined;
+      seed = actor?.seed ?? null;
+      pendingBlob = (material.blob as Uint8Array | undefined) ?? null;
+      handshakes.clear();
+      for (const [id] of material.handshakes) handshakes.add(String(id));
+      return Promise.resolve();
+    },
     savePendingBackupBlob(blob) {
       pendingBlob = blob;
       return Promise.resolve();
@@ -81,6 +97,7 @@ export function fakeIdentityStore(initial: {
     dropLock: () => Promise.resolve(),
     setLockPending: () => Promise.resolve(),
     isLockPending: () => Promise.resolve(false),
+    pendingLockPurgesKey: () => Promise.resolve(false),
     custodyOf: () =>
       Promise.resolve({
         seed,
@@ -89,7 +106,6 @@ export function fakeIdentityStore(initial: {
         handshakes: [],
       }),
     commitLock: () => Promise.resolve(false),
-    purgeBackedKeyMaterial: () => Promise.resolve(),
     lockedSet: () => Promise.resolve(null),
     commitUnlock: () => Promise.resolve(),
     deleteDeadLockedSet: () => Promise.resolve(),

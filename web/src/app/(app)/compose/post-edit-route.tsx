@@ -29,8 +29,11 @@ import { useApolloClient } from "@apollo/client/react";
 import {
   fetchPostBacking,
   fetchPostDetail,
+  isPending,
   preparePostEdit,
 } from "@/lib/api/content-api";
+import { fetchEditStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
@@ -147,14 +150,22 @@ function pickedAsset(file: File): PickedAsset {
 export function PostEditRoute({
   postId,
   store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
 }: {
   postId: string;
   /** Test injection. */
   store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
 }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  // THE HOLD (EditCompose.md:151-161): while the post or its last edit has not
+  // landed, the edit stands open and nothing signs (`settling-hold.ts`).
+  const readStanding = () => fetchEditStanding(client, "post", postId);
+  const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
+  const holdSettling = settling.hold;
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
   const attempt = useRef<SigningAttempt | null>(null);
@@ -220,13 +231,16 @@ export function PostEditRoute({
           backing.kind === "success" && backing.value !== null ? backing.value.rawSum : null,
         );
         dispatch({ type: "load", state: postEditOf(outcome.value.post) });
+        // The edit's own read says whether the last change landed: an
+        // unlanded edit, or a post not landed itself, leaves it PENDING.
+        if (isPending(outcome.value.post)) holdSettling();
         setLoaded({ kind: "ready" });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, postId]);
+  }, [client, guard, postId, holdSettling]);
 
   const rows = useMemo(
     () =>
@@ -411,6 +425,23 @@ export function PostEditRoute({
         unanswered(prepared);
         return;
       }
+      if (prepared.kind === "refused" && refusedAt(prepared.errors, "id")) {
+        // ONE EDIT IN FLIGHT (EditCompose.md:157-159): a refusal at the post's
+        // id holds the edit where the edit's own read finds the post or its
+        // last edit unlanded — never the bug notice, never Retry, everything
+        // chosen kept. A removed post is the same code's other meaning.
+        const reading = readingOf(await readStanding());
+        if (reading === "settling") {
+          end();
+          holdSettling();
+          return;
+        }
+        if (reading === "unread") {
+          end();
+          setFault(NO_ANSWER_LINE);
+          return;
+        }
+      }
       if (prepared.kind === "refused") {
         recordRefused = true;
         general = refused(prepared.errors);
@@ -559,7 +590,7 @@ export function PostEditRoute({
   }
 
   const press = async () => {
-    if (signing || count === 0 || postEditProblem(state) !== null || failedUploads > 0) return;
+    if (settling.held || signing || count === 0 || postEditProblem(state) !== null || failedUploads > 0) return;
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
@@ -731,6 +762,7 @@ export function PostEditRoute({
           referenceErrors={referenceErrors}
           busy={busy}
           held={held}
+          settling={settling.held}
           slow={slow}
           countChanged={countChanged}
           writeRuleRefused={writeRuleRefused}
