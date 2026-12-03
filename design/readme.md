@@ -13744,7 +13744,7 @@ no state, chip value or registry path is added, renamed or removed.
 - **Open:** words for 44, 45 and 65's two cases; facts for 56, 63, the
   report's `copy` = `failed`, 13's side question; the verification landing's
   no-answer words (366).
-- **Backlog:** 21 items closed, 16 ruled, 3 narrowed, 1 set after the MVP;
+- **Backlog:** 21 items closed, 15 ruled, 3 narrowed, 1 set after the MVP;
   356–366 filed.
 - **Registry** unchanged; every board renders byte-identical.
 ---
