@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -73,9 +75,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.TagPoint
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -204,6 +208,8 @@ internal fun RefsSheet(
     testTagPrefix: String,
     /** Over another sheet — a comment's tags and references, raised over the thread. */
     stacked: Boolean = false,
+    /** The registered sheet where a board draws one (`postDetail.refsSheet`); null keeps the prefix's tags. */
+    registered: DataNode? = null,
 ) {
     RefsSheetContent(
         topics = topics,
@@ -214,6 +220,7 @@ internal fun RefsSheet(
         onOpenPost = onOpenPost,
         testTagPrefix = testTagPrefix,
         stacked = stacked,
+        registered = registered,
     )
 }
 
@@ -229,6 +236,7 @@ internal fun RefsSheetContent(
     onOpenPost: (String) -> Unit,
     testTagPrefix: String,
     stacked: Boolean = false,
+    registered: DataNode? = null,
 ) {
     val late = rememberSlowAnswer(cited.references == null && !cited.failed)
     // THE SHEET IS THE DOOR, NOT THE DESTINATION — `CograOverflowMenu`'s own
@@ -258,12 +266,16 @@ internal fun RefsSheetContent(
             MaterialTheme.colorScheme,
             MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        modifier = Modifier.testTag("${testTagPrefix}_refs_sheet"),
+        // The board's grip is the registered sheet's `dragHandle` part.
+        dragHandle = { BottomSheetDefaults.DragHandle(Modifier.dataNode(registered?.div("dragHandle"))) },
+        modifier = Modifier.testTag(registered?.tag ?: "${testTagPrefix}_refs_sheet"),
     ) {
         Column(Modifier.fillMaxWidth()) {
             SheetTitle(
                 text = stringResource(R.string.content_refs_sheet_title),
-                modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x1),
+                modifier = Modifier
+                    .padding(horizontal = Space.x6, vertical = Space.x1)
+                    .dataNode(registered?.div("title")),
             )
             LazyColumn(
                 // `fill = false`: the sheet is sized by its rows up to the
@@ -276,9 +288,9 @@ internal fun RefsSheetContent(
                     item { SectionLabel(stringResource(R.string.content_refs_section_tags)) }
                 }
                 items(topics, key = { it.hashtag.id }) { claim ->
-                    TagRow(claim, openTopic, testTagPrefix)
+                    TagRow(claim, openTopic, testTagPrefix, registered)
                 }
-                citationRows(cited, late, openActor, openPost, testTagPrefix)
+                citationRows(cited, late, openActor, openPost, testTagPrefix, registered)
             }
         }
     }
@@ -304,14 +316,17 @@ private fun LazyListScope.citationRows(
     openActor: (String) -> Unit,
     openPost: (String) -> Unit,
     testTagPrefix: String,
+    registered: DataNode?,
 ) {
     val references = cited.references
     if (references != null) {
         if (references.isNotEmpty()) {
             item { ReferencesCaption(testTagPrefix) }
         }
-        items(references, key = { it.targetId }) { claim ->
-            CitationRow(claim, openActor, openPost, testTagPrefix)
+        // The board keys a reference row by its place from 1 (`nodeKey="1"`).
+        itemsIndexed(references, key = { _, claim -> claim.targetId }) { at, claim ->
+            val node = registered?.div("reference")?.keyed("${at + 1}")
+            CitationRow(claim, openActor, openPost, testTagPrefix, node)
         }
         return
     }
@@ -373,6 +388,7 @@ private fun TagRow(
     claim: TopicClaimView,
     onOpenTopic: (String) -> Unit,
     testTagPrefix: String,
+    registered: DataNode?,
 ) {
     val name = claim.hashtag.name.value.orEmpty()
     ReferenceRow(
@@ -385,6 +401,8 @@ private fun TagRow(
         // that tag's own page, which is already open ([LocalTagHere]).
         onOpen = if (name == LocalTagHere.current) null else ({ onOpenTopic(name) }),
         testTag = "${testTagPrefix}_refs_topic_$name",
+        // The board keys a tag row by its name (`nodeKey="photography"`).
+        node = registered?.div("tag")?.keyed(name),
     )
 }
 
@@ -401,6 +419,7 @@ private fun CitationRow(
     onOpenActor: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     testTagPrefix: String,
+    node: DataNode?,
 ) {
     val target = claim.target
     val removed = (target as? ReferenceTargetView.Content)?.removed == true
@@ -423,6 +442,7 @@ private fun CitationRow(
         pending = claim.pending,
         onOpen = open,
         testTag = "${testTagPrefix}_refs_reference_${claim.targetId}",
+        node = node,
         // RefsSheet.md:11: a removed target's mark stands in the name's place
         // in the system's voice, and the row opens nothing.
         removed = label.takeIf { removed },
@@ -460,7 +480,8 @@ private fun referenceMark(target: ReferenceTargetView?, label: String): (@Compos
         is ReferenceTargetView.Profile -> { modifier ->
             NodeMark(MarkKind.PERSON, target.displayName?.takeIf { it.isNotBlank() } ?: label, null, modifier)
         }
-        is ReferenceTargetView.Content -> if (target.removed) ({ modifier -> EmptyTile(modifier, ringed = true) }) else null
+        is ReferenceTargetView.Content ->
+            if (target.removed) ({ modifier -> EmptyTile(modifier, ringed = true) }) else null
         null -> { modifier -> EmptyTile(modifier, ringed = false) }
     }
 

@@ -10,10 +10,12 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.DataNode
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.testing.testContentTarget
@@ -47,7 +49,7 @@ class RefsSheetFinalHeightTest {
 
     private fun claims(n: Int) = (1..n).map { testReferenceClaim(testContentTarget("p$it")) }
 
-    private fun sheet(count: Int) {
+    private fun sheet(count: Int, registered: DataNode? = null) {
         compose.setContent {
             CompositionLocalProvider(LocalReferenceReads provides reads.reads) {
                 RefsSheet(
@@ -60,6 +62,7 @@ class RefsSheetFinalHeightTest {
                     onOpenActor = {},
                     onOpenPost = {},
                     testTagPrefix = "p",
+                    registered = registered,
                 )
             }
         }
@@ -130,6 +133,39 @@ class RefsSheetFinalHeightTest {
             .assert(heardAsKind("Post"))
         compose.onNodeWithText("Post", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Tag", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** nodes.json `postDetail.refsSheet.*`: the detail's sheet wears the board's paths, rows keyed as the board keys them. */
+    @Test
+    fun theDetailsSheetWearsTheRegisteredPaths() {
+        reads.answer = Outcome.Success(claims(2))
+        sheet(count = 2, registered = DataNode("postDetail.refsSheet"))
+        listOf(
+            "postDetail.refsSheet",
+            "postDetail.refsSheet.title",
+            "postDetail.refsSheet.dragHandle",
+            "postDetail.refsSheet.tag:saltmaps",
+            "postDetail.refsSheet.reference:1",
+            "postDetail.refsSheet.reference:2",
+        ).forEach { compose.onNodeWithTag(it, useUnmergedTree = true).assertExists() }
+        listOf("tag", "reference").forEach { row ->
+            listOf("mark", "name", "value").forEach { part ->
+                assertThat(
+                    compose.onAllNodesWithTag("postDetail.refsSheet.$row.$part", useUnmergedTree = true)
+                        .fetchSemanticsNodes(),
+                ).isNotEmpty()
+            }
+        }
+        compose.onNodeWithTag("p_refs_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun anUnregisteredSheetKeepsItsPrefixsTags() {
+        reads.answer = Outcome.Success(claims(1))
+        sheet(count = 1)
+        compose.onNodeWithTag("p_refs_sheet").assertExists()
+        compose.onNodeWithTag("p_refs_reference_l1-p1").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
