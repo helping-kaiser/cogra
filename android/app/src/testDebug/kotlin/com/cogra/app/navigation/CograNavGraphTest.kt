@@ -1459,14 +1459,17 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyCeremony>()).isTrue()
 
-        // Accept the backup: mint, attach, seal, show the code once.
+        // Accept the backup: the code shows once, and nothing exists yet
+        // (RecoveryCode.md:41; KeyCeremony.md "no key exists until the
+        // typed-back code confirms").
         compose.onNodeWithTag("backup_accept").performClick()
         waitForTag("recovery_code")
-        assertThat(identity.seed).isNotNull()
-        assertThat(onboarding.attachedKeys).hasSize(1)
-        assertThat(account.uploadedBackup).isNotNull()
+        assertThat(identity.seed).isNull()
+        assertThat(onboarding.attachedKeys).isEmpty()
+        assertThat(account.uploadedBackup).isNull()
 
-        // Confirming the code — by typing it back — pops into the Home shell.
+        // Confirming the code — by typing it back — keeps, attaches and
+        // uploads at that moment (RecoveryCode.md:33), then pops into the Home shell.
         val shown = compose.onNodeWithTag("recovery_code")
             .fetchSemanticsNode()
             .config[SemanticsProperties.Text]
@@ -1477,6 +1480,9 @@ class CograNavGraphTest {
         compose.waitUntil(timeoutMillis = 30_000) {
             navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
+        assertThat(identity.seed).isNotNull()
+        assertThat(onboarding.attachedKeys).hasSize(1)
+        assertThat(account.uploadedBackup).isNotNull()
     }
 
     // Cold-start deep links ride the same NavController.handleDeepLink
