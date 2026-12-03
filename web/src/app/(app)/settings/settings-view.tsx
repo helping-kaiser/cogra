@@ -108,6 +108,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 import { SignOutConfirm } from "./sign-out-confirm";
+import { signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -189,7 +190,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -507,6 +508,39 @@ export function SettingsView({
       return;
     }
     await endSession(path === "purge");
+  };
+
+  /**
+   * The dialog's `Sign out, keep them locked` (SignOutConfirm.md:19): the
+   * session ends, and the key, the draft and any kept picks stay here sealed
+   * until this account signs in here again — `sign-out-locked.ts`. The seen
+   * record is never part of a lock and goes, as on the remote path (PR-69).
+   * With no lock to seal under, nothing is touched and the reader stays, told
+   * that it didn't send.
+   */
+  const onKeepLocked = async () => {
+    setConfirmOpen(false);
+    const accountId = tokens.activeAccountId();
+    if (accountId === null) return;
+    setSigningOut(true);
+    const outcome = await signOutKeepingLocked({
+      account: accountId,
+      lock,
+      revoke: () => guard.run(() => revokeSession(client, null)),
+      clearTokens: () => tokens.clear(),
+    });
+    if (outcome === "stayed") {
+      setSigningOut(false);
+      setSnackbar(NO_ANSWER);
+      signOutRow.current?.focus();
+      return;
+    }
+    forgetRecents(accountId);
+    try {
+      await forgetSeenRecord(accountId);
+    } catch {
+      // a cache of the server's view log; the sealing is what must not fail
+    }
   };
 
   const onForget = async () => {
@@ -985,6 +1019,7 @@ export function SettingsView({
             setConfirmOpen(false);
             router.push("/settings/backup");
           }}
+          onLock={() => void onKeepLocked()}
           onErase={() => {
             setConfirmOpen(false);
             void endSession(true);
