@@ -1481,7 +1481,9 @@ class CograNavGraphTest {
             navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
         assertThat(identity.seed).isNotNull()
-        assertThat(onboarding.attachedKeys).hasSize(1)
+        // One key: the kicked poll's repair attach may send the same one
+        // again, since this fake's status still reads it unattached.
+        assertThat(onboarding.attachedKeys.toSet()).hasSize(1)
         assertThat(account.uploadedBackup).isNotNull()
         // Where the ceremony began, on the shell's own snackbar.
         waitForText("Key made and backed up.")
