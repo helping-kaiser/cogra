@@ -42,6 +42,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN Clo
 
 WHEN the closing is taken GIVEN the dialog was closed while it answered -> the line goes AND every application still waiting on that link leaves this list AND each person is told
 
-WHEN the closing does not go through GIVEN the dialog was closed while it answered -> the group and its rows on Invites stand as they were AND one line under the group's label reads That didn't sign. in the failure voice followed by Retry, which asks the whole closing again, AND NEVER a row carries a line of its own AND NEVER the snackbar carries the failure
+WHEN the closing does not go through GIVEN the dialog was closed while it answered -> the line under the group's label goes AND the group and its rows on Invites stand as they were AND the closing stands as one row on DidntSign, its Retry asking the whole closing again AND the feed's head carries its door card AND NEVER a row carries a line of its own AND NEVER the snackbar carries the failure
 
 ALWAYS the failed group closing says it once, in one line under the group's label where Close all stands, never once per row

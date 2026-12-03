@@ -46,9 +46,21 @@ WHEN tap Close, press outside the pad, press the system's Back or press Escape G
 
 WHEN the signing is taken GIVEN the pad was closed while it signed -> the ring goes AND the face on the target moves to the new opinion AND the snackbar confirms the signature
 
-WHEN the signing does not go through GIVEN the pad was closed while it signed -> the ring goes AND the face stays where it was AND the line under it reads That didn't sign. in the failure voice followed by Retry AND NEVER the snackbar carries the failure
+WHEN the signing does not go through GIVEN the pad was closed while it signed -> the ring goes AND the face stays where it was AND the pick stands as a row on DidntSign AND the feed's head carries its door card AND NEVER a line stands under the face AND NEVER the snackbar carries the failure
 
-WHEN tap Retry on the row line GIVEN the pad was closed while it signed -> the same pick is signed again AND the line goes AND the closed ring stands around the face while it signs AND NEVER the hold's +0.10 / +0.10 is signed in its place
+WHEN tap Retry on the pick's row on DidntSign -> the same pick is signed again AND NEVER the hold's +0.10 / +0.10 is signed in its place
+
+WHEN the pad's approval gets no word back -> the pad stays open on the same target AND the standing line, the pick and the landing line stay exactly as they were AND the line Can't reach the server — this may or may not have gone through. stands above the commit row AND an outlined Retry takes Set's slot AND Cancel reads Close
+
+ALWAYS the pad stays locked exactly as it is while Set signs, the field not moving and the pick not changing, GIVEN the approval got no word back
+
+WHEN press Retry GIVEN the approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second pick is signed
+
+WHEN the server answers that the attempt was taken GIVEN Retry asked it after no word back -> the pad closes back where it bloomed AND the face on the target moves to the new opinion AND the snackbar confirms the signature
+
+WHEN the server answers that the attempt was not taken GIVEN Retry asked it after no word back -> the same pick is signed again as Set signs it
+
+WHEN tap Close, press outside the pad, press the system's Back or press Escape GIVEN the approval got no word back -> the pad closes AND the pick stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the act is cancelled
 
 WHEN press Sign it GIVEN the reader's input is sliders or typed values -> Cancel reads Close in the same place from the press itself AND Sign it keeps its own label and refuses a second press
 

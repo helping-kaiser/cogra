@@ -1,5 +1,11 @@
 # ApplicantFeed · `spec:design:behavior-applicant-feed`
 
+ALWAYS feed.didntSign stands under the applicant's own cards, the last of the head cards, as on the member's feed, GIVEN the Didn't sign page holds at least one of the applicant's acts
+
+ALWAYS the registration's own handshake keeps its landing card and never becomes a row on DidntSign
+
+WHEN tap feed.didntSign.review -> DidntSign opens
+
 ALWAYS the feed reads from the view of the issuer of the invite link the applicant registered through
 
 ALWAYS the band reads Browsing from @mira's view. naming that issuer

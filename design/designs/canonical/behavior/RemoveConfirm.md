@@ -24,4 +24,14 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN pos
 
 WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -> the line goes AND the post stands as its mark, Removed by its author
 
-WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post's own row on its detail, under its words stands as it was AND says That didn't sign. in the failure voice followed by Retry, which asks the same act again, AND NEVER the snackbar carries the failure
+WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the line goes AND the post stands as it was AND the removal stands as a row on DidntSign, its Retry asking the same act again AND the feed's head carries its door card AND NEVER the snackbar carries the failure
+
+WHEN the removal's approval gets no word back -> postDetail.dialog stays up with its pair AND postDetail.dialog.line reads Can't reach the server — this may or may not have gone through. AND postDetail.dialog.remove reads Retry AND postDetail.dialog.keep reads Close AND NEVER the dialog unlocks before the attempt's fate is read
+
+WHEN press postDetail.dialog.remove GIVEN the removal's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second removal is signed
+
+WHEN the server answers that the attempt was taken GIVEN postDetail.dialog.remove asked it after no word back -> postDetail.dialog closes AND the post stands as its mark, Removed by its author
+
+WHEN the server answers that the attempt was not taken GIVEN postDetail.dialog.remove asked it after no word back -> the same removal is signed again as Remove signs it
+
+WHEN press postDetail.dialog.keep, tap the scrim, press the system's Back or press Escape GIVEN the removal's approval got no word back -> postDetail.dialog closes AND the removal stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the removal is cancelled

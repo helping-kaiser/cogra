@@ -55,7 +55,7 @@ ALWAYS feed.vouchCard stays away on every device the account signs in on GIVEN i
 
 WHEN a vouch-back is kept from the profile of the member who vouched the account in GIVEN feed.vouchCard was put away -> feed.vouchCard returns on the device that kept it AND NEVER it returns on another device
 
-ALWAYS the security notice stands first, then the key card, then feed.vouchCard GIVEN two or more of them stand at the feed's head
+ALWAYS the security notice stands first, then the key card, then feed.vouchCard, then the didn't-sign card GIVEN two or more of them stand at the feed's head
 
 ALWAYS vouching back stays open from the profile of the member who vouched the account in GIVEN the pair is incomplete, the card put away or not
 

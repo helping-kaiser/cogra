@@ -1,5 +1,15 @@
 # Feed · `spec:design:behavior-feed`
 
+ALWAYS feed.didntSign stands at the feed's head, titled 1 thing didn't sign. or {n} things didn't sign., GIVEN the Didn't sign page holds at least one row, and no control dismisses it
+
+ALWAYS feed.didntSign is the last of the head cards, after the security notice, the applicant's cards and the vouch card, directly above the feed's own lines and posts
+
+ALWAYS feed.didntSign keeps the feed card's ground with the brand ring and the mark, never the olive
+
+WHEN tap feed.didntSign.review -> DidntSign opens
+
+WHEN the Didn't sign page's last row leaves -> feed.didntSign goes from the feed's head
+
 ALWAYS at most one clip plays on the feed
 
 ALWAYS feed.card.media.frame competes for the feed's one stage GIVEN it holds a clip

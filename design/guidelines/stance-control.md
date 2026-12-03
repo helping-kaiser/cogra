@@ -354,7 +354,11 @@ did not sign leaves the face where it was, and the row says `That
 didn't sign.` with `Retry`. The snackbar never carries a failure.
 `Set` waits the same way: the pad stays open, `Setting…`, until the
 signature is taken, and a failure keeps it open at the pick with the
-fault above its commit row.
+fault above its commit row. No word back on the approval keeps it open
+too, locked as while it signs — `Close` in Cancel's place, the knob
+still — over `Can't reach the server — this may or may not have gone
+through.`, its `Retry` asking the server first (jakob 2026-11-30, 18a +
+20; `PadFailed`'s `no-word-back`).
 
 **Once Set is pressed the act is done: nothing cancels it** (jakob
 2026-11-11). The way out only closes the pad, so the reader need not
@@ -365,8 +369,11 @@ its label until 200ms pass and then reads `Setting…`. Close, a press
 outside, Back and Esc close the pad.
 Closed, the act goes on: the signing's wait moves to the target's row —
 the closed ring around the face as after a hold, `Signing…` spoken only (round 51 act 2), the anchor refusing a
-second hold, then the new face and the snackbar, or `That didn't sign.`
-with a `Retry` that asks the same pick again. A Set the reader regrets is
+second hold, then the new face and the snackbar, or, not signed, the face
+as it was and the pick a row on the `Didn't sign` page (`DidntSign`), whose
+`Retry` asks the same pick again (jakob 2026-11-30, 16b + 22). A hold is not
+a closed surface: its failure stays on the row, where the finger is. A Set
+the reader regrets is
 walked back afterwards. `PadFailed`'s `moment` chip draws it. The
 alternates, the walk-back and the empty sign take the same rule: from the
 press on their act, `Cancel` or `Keep it` reads `Close` and closes the

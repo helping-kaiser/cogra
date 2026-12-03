@@ -6,6 +6,22 @@ ALWAYS no answer at all reads That didn't send. Try again., an answered refusal 
 
 ALWAYS a refusal the signer on the device makes itself, with no server answer at all, reads as an answered refusal, That didn't go through. Try again.
 
+ALWAYS a signing surface has three states after its commit: it did not work, an answered refusal or no answer before the approval left, read in the lines above with Retry and the content free to change; still working, read in the commit's wait and the slow line with nothing free to change; and no word back on the approval, read as Can't reach the server — this may or may not have gone through. with Retry and nothing free to change
+
+WHEN the approval gets no word back -> the line Can't reach the server — this may or may not have gone through. takes the commit's place AND an outlined Retry stands under it AND Close stands under Retry AND the header's X is named Close
+
+ALWAYS the seal stays locked exactly as it is while it signs, Back reading Close and the fact rows not opening, GIVEN the approval got no word back
+
+WHEN press Retry GIVEN the approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second act is signed
+
+WHEN the server answers that the attempt was taken GIVEN Retry asked it after no word back -> the seal finishes as taken, as a signing that goes through finishes
+
+WHEN the server answers that the attempt was not taken GIVEN Retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads the original commit's in-flight label
+
+WHEN press Close GIVEN the approval got no word back -> the seal closes AND the act stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER the act is cancelled
+
+ALWAYS a pad, a dialog and an edit screen read no word back by their own fault shapes, the line in their fault's place, Retry in their commit's, and their way out reading Close
+
 WHEN the signing gets no answer at all -> the line That didn't send. Try again. takes the commit's place AND an outlined Retry stands under it AND Back stands under Retry
 
 ALWAYS the fault line is in the failure voice, the error colour, and announced as an alert
