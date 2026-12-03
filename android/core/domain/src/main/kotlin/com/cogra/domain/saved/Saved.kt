@@ -11,6 +11,7 @@ import com.cogra.domain.ModerationState
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileView
+import com.cogra.domain.RemovalAgent
 import java.time.Instant
 
 /** The Saved list over the contract. */
@@ -93,12 +94,18 @@ sealed interface CommentTarget {
         val moderation: ModerationState,
         /** Any of the payload's fields went: the post was removed. */
         val removed: Boolean,
+        /** Who removed it (`Post.removal.by`); null where no mark was served. */
+        val removedBy: RemovalAgent? = null,
     ) : CommentTarget
 
     data class Comment(
         override val id: String,
         val content: ModeratedField,
         val authorHandle: String?,
+        /** The comment was removed (`Comment.removal`, or its words went). */
+        val removed: Boolean = false,
+        /** Who removed it (`Comment.removal.by`); null where no mark was served. */
+        val removedBy: RemovalAgent? = null,
     ) : CommentTarget
 }
 

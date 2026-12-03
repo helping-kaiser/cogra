@@ -106,8 +106,10 @@ import com.cogra.domain.PostView
 import com.cogra.domain.ReferenceClaimView
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.TopicClaimView
 import com.cogra.domain.repo.ReferenceRepository
+import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 import com.cogra.feature.content.R
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -374,7 +376,12 @@ private fun ReferenceRow(
     testTagPrefix: String,
 ) {
     val target = claim.target
-    val label = referenceLabel(target)
+    // A passed proposal's removal reads the platform's line in the name's
+    // place (copy-voice, *Two removal marks, never interchangeable*; seam 546).
+    val moderated = target is ReferenceTargetView.Content &&
+        target.removed &&
+        target.removedBy == RemovalAgent.MODERATION
+    val label = if (moderated) REMOVED_BY_THE_PLATFORM else referenceLabel(target)
     val point = StancePoint(claim.relevance, claim.support)
     val reading = stringResource(
         R.string.content_refs_row_reference,

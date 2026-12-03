@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.RemovalAgent
 import com.cogra.feature.content.edit.label
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -52,6 +53,22 @@ class RemovedCitationTest {
         compose.onNodeWithContentDescription("Remove this citation: Post, Removed by its author").performClick()
         assertThat(edits).isEqualTo(1)
         assertThat(removes).isEqualTo(1)
+    }
+
+    /**
+     * Seam 546: the staged row cuts the platform's line at its width, so it is
+     * not written there; the row keeps what it reads for every agent until
+     * jakob answers (design backlog 352).
+     */
+    @Test
+    fun theStagedRowKeepsItsLineForATargetAPassedProposalRemoved() {
+        val moderated = row.copy(target = removedTarget().copy(removedBy = RemovalAgent.MODERATION))
+        compose.setContent { StagedReferenceRow(row = moderated, onEdit = {}, onRemove = {}, testTag = "edit_ref") }
+
+        compose.onNodeWithText("Removed by its author").assertExists()
+        compose.onNodeWithText("platform's rules", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove this citation: Post, Removed by its author").assertExists()
+        assertThat(moderated.label()).isEqualTo("Post, Removed by its author")
     }
 
     @Test
