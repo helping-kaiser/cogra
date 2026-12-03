@@ -1940,8 +1940,8 @@ Object.assign(FLOW_MARKERS, {
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button", all: true },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     // The `chronicle` chip's removed act (round 58) opens as the live one does.
     { n: 7, find: ">Removed by its author</span></span>", tag: "button" },
     ...nav(8),
@@ -1963,8 +1963,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button" },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     ...nav(8),
     { n: 13, find: ">Undo</button>", tag: "button" },
     // The landing's post card (round 49), the board's `tab` chip at `posts`.
