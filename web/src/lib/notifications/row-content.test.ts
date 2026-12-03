@@ -217,10 +217,13 @@ describe("notificationRow", () => {
     ["the account's deletion", "NORMAL"],
     ["moderation", "ILLEGAL"],
   ] as const;
+  const cases: [Notification["kind"], string, string][] = removers.flatMap(([by, status]) =>
+    (["MENTION", "CITATION"] as const).map((kind): [Notification["kind"], string, string] => [kind, by, status]),
+  );
 
   // Notifications.md:23: `in @mira's removed post`, never the title; a
   // pointer names no remover, so every remover reads the same.
-  it.each(removers.flatMap(([by, status]) => (["MENTION", "CITATION"] as const).map((kind) => [kind, by, status])))(
+  it.each(cases)(
     "a %s carried by a post removed by %s reads in @mira's removed post",
     (kind, _by, status) => {
       const got = notificationRow(row(kind, { subject: removedPost(status, mira) } as Partial<Notification>));
@@ -231,7 +234,7 @@ describe("notificationRow", () => {
   );
 
   // Notifications.md:15: the piece went with its deleted account.
-  it.each(removers.flatMap(([by, status]) => (["MENTION", "CITATION"] as const).map((kind) => [kind, by, status])))(
+  it.each(cases)(
     "a %s carried by a deleted account's post removed by %s reads in a deleted account's removed post",
     (kind, _by, status) => {
       const got = notificationRow(row(kind, { subject: removedPost(status, goneAuthor) } as Partial<Notification>));
