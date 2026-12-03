@@ -293,8 +293,8 @@ class SessionRefresher @Inject constructor(
             }
             is Outcome.Refused -> {
                 // Ending the session locally honors the account's
-                // "don't remember me" opt-in: locked, or a backed key
-                // purged — never asked (sign-out-custody §3.6).
+                // "don't remember me" opt-in: locked or kept, never erased
+                // and never asked (sign-out-custody §3.6).
                 if (outcome.has(ErrorCode.REFRESH_TOKEN_INVALID)) endLocalSession.end()
                 false
             }

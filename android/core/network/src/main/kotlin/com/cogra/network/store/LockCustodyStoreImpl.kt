@@ -10,8 +10,10 @@
 // each of them as a device-lock record under `locked:<id>:<name>`, bound to
 // the account and the name, and removes the plaintext in the same edit. A
 // handful of the slot's own names stay plaintext through a lock, because the
-// lock itself needs them: the opt-in flag, the lock's id, the pending mark,
-// and the `backed` flag. The secret goes in the lock's edit.
+// lock itself needs them: the opt-in flag, the lock's id and the pending mark.
+// The secret goes in the lock's edit. The key is locked with the rest, backed
+// or not: a lock keeps, it never erases (a session ended elsewhere, jakob
+// 2026-12-03); erasing is the person's own sign-out (`purgeCustodySet`).
 //
 // The values here are still sealed by the store's own Tink AEAD under the
 // Keystore master key; the device lock is the second layer that the app
@@ -50,11 +52,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
 
     private fun isControl(account: String, name: String) =
         name.removePrefix(slot(account)) in CONTROL_NAMES
-
-    private fun isKeyMaterial(account: String, name: String): Boolean {
-        val local = name.removePrefix(slot(account))
-        return local == SEED || local == PENDING_BLOB || local.startsWith(HANDSHAKE_PREFIX)
-    }
 
     /** The account's custody names as one transaction sees them — never the lock's own. */
     private fun EncryptedStore.Editor.custodyNames(account: String): List<String> =
@@ -132,19 +129,13 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
             // Never over an existing locked set: a second lock racing the
             // first would otherwise replace it with what an emptied slot reads.
             if (names(lockedPrefix(account)).isNotEmpty()) return@edit
-            val backed = scoped(account, BACKED) in this
             for (name in custodyNames(account)) {
-                if (backed && isKeyMaterial(account, name)) {
-                    // A backed key survives in its backup: purged, not locked.
+                // A value this transaction cannot open stays where it
+                // is — locked or not, it is never what a lock destroys.
+                get(name)?.let { plain ->
+                    val record = sealDeviceLockRecord(secret, bindingOf(account, name), plain)
+                    put(lockedPrefix(account) + name, record)
                     remove(name)
-                } else {
-                    // A value this transaction cannot open stays where it
-                    // is — locked or not, it is never what a lock destroys.
-                    get(name)?.let { plain ->
-                        val record = sealDeviceLockRecord(secret, bindingOf(account, name), plain)
-                        put(lockedPrefix(account) + name, record)
-                        remove(name)
-                    }
                 }
             }
             remove(scoped(account, LOCK_SECRET))
@@ -225,15 +216,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         }
     }
 
-    override suspend fun purgeBackedKeyMaterial(account: String) {
-        store.edit {
-            // Decided inside the edit, by the one fact that proves a backup:
-            // an unbacked key is the only copy and is never removed here.
-            if (scoped(account, BACKED) !in this) return@edit
-            names(slot(account)).filter { isKeyMaterial(account, it) }.forEach(::remove)
-        }
-    }
-
     override suspend fun removeLeftoverDraft(account: String) {
         store.edit {
             if (names(lockedPrefix(account)).isEmpty()) return@edit
@@ -260,9 +242,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         const val LOCKED_PREFIX = "locked:"
         const val KIND_IDENTITY = "identity"
         const val KIND_DRAFT = "draft"
-        const val SEED = "actor_seed"
-        const val PENDING_BLOB = "pending_backup_blob"
-        const val HANDSHAKE_PREFIX = "handshake:"
         const val FORGET = "forget_on_sign_out"
         const val LOCK_ID = "device_lock_id"
         const val LOCK_SECRET = "device_lock_secret"
@@ -270,6 +249,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         const val BACKED = "key_backed"
 
         /** The slot's names a lock leaves in plaintext: the lock itself needs them. */
-        val CONTROL_NAMES = setOf(FORGET, LOCK_ID, LOCK_SECRET, LOCK_PENDING, BACKED)
+        val CONTROL_NAMES = setOf(FORGET, LOCK_ID, LOCK_SECRET, LOCK_PENDING)
     }
 }

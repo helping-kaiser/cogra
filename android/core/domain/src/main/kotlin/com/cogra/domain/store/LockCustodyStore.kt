@@ -42,11 +42,12 @@ sealed interface StoredLockId {
  * The device lock's custody operations (sign-out-custody slice L2).
  *
  * A "don't remember" account keeps nothing usable on the device once its
- * session ends. With a backup, its key material is purged; without one, the
- * device holds the only copy of the key, so the account's custody set — its
- * whole identity slot, its draft and the draft's sealed copies — is LOCKED
- * instead: encrypted under a secret the server holds and releases only
- * behind the account's current password (seam 035 conditions 1-3).
+ * session ends. When it ends from elsewhere, nothing is erased, backed or
+ * not (jakob 2026-12-03): the account's custody set — its whole identity
+ * slot with the key, its draft and the draft's sealed copies — is LOCKED,
+ * encrypted under a secret the server holds and releases only behind the
+ * account's current password (seam 035 conditions 1-3). Erasing is the
+ * person's own sign-out, which is not a lock ([IdentityStore.purgeCustodySet]).
  *
  * EVERY CALL NAMES ITS ACCOUNT. A lock runs while the session is ending,
  * after the tokens were cleared, and an unlock runs before the fresh session
@@ -94,9 +95,8 @@ interface LockCustodyStore {
      * THE LOCK (sign-out-custody §3.5 LOCK steps 3-4), one edit: every custody
      * name of the account is read, encrypted under the held secret, written
      * as a locked record, and its plaintext removed, together with the secret
-     * itself. Where the backup is positively known (the account's `backed`
-     * flag) the key material — seed, pending blob, handshakes — is purged
-     * rather than locked: it survives in its backup.
+     * itself. The key material is locked like the rest, whether or not a
+     * backup exists: a lock never erases.
      *
      * Conditional: it locks only while the secret is held and no locked set
      * exists, and answers whether it did — so a second lock racing the first
@@ -123,13 +123,6 @@ interface LockCustodyStore {
      * never because the store could not be read.
      */
     suspend fun deleteDeadLockedSet(account: String)
-
-    /**
-     * Purges the key material of a slot whose backup is positively known, and
-     * nothing else — decided inside the edit by the `backed` flag, so an
-     * unbacked key is never what this removes.
-     */
-    suspend fun purgeBackedKeyMaterial(account: String)
 
     /**
      * Removes a plaintext draft (and sealed copies) that a LOCKED slot left

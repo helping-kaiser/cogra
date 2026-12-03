@@ -42,6 +42,7 @@ import com.cogra.domain.store.LockOpening
 import com.cogra.domain.store.StoredLockId
 import com.cogra.domain.testing.FakeDeviceLockRepository
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -442,24 +443,70 @@ class LockCustodyStoreTest {
     }
 
     @Test
-    fun `remote_end_purges_a_backed_key_but_locks_draft_and_kept_picks`() = runTest {
+    fun `remote_end_locks_a_backed_key_with_the_draft_and_never_purges_it`() = runTest {
+        // jakob 2026-12-03: a session ended elsewhere never erases a key,
+        // backed or not — the phone holds its bytes, so it is locked.
         val w = World()
-        w.forgetAccount(A, backed = true)
+        val seed = w.forgetAccount(A, backed = true)
         assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.LOCKED)
         val locked = w.encrypted.names("locked:$A:")
-        assertThat(locked).doesNotContain("locked:$A:acct:$A:actor_seed")
-        assertThat(locked).doesNotContain("locked:$A:acct:$A:pending_backup_blob")
-        assertThat(locked.none { it.contains(":handshake:") }).isTrue()
+        assertThat(locked).contains("locked:$A:acct:$A:actor_seed")
+        assertThat(locked).contains("locked:$A:acct:$A:pending_backup_blob")
+        assertThat(locked.any { it.contains(":handshake:") }).isTrue()
         assertThat(locked).contains("locked:$A:compose_draft:$A")
+        assertThat(w.encrypted.get("acct:$A:actor_seed")).isNull()
         assertThat(w.signInAgain(A, forget = true).ready).isTrue()
-        assertThat(w.identity.actorSeed()).isNull()
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
         assertThat(w.drafts.draft()?.body).isEqualTo("half a thought")
+    }
+
+    /**
+     * Every remote end (one code, `REFRESH_TOKEN_INVALID`) × {backed, not} ×
+     * {lock held, none}: what the slot holds after it, whether anything can
+     * sign meanwhile, and what the same account's next sign-in finds.
+     */
+    @Test
+    fun `remote_end_matrix_never_erases_and_the_next_sign_in_signs_with_the_same_key`() = runTest {
+        for (backed in listOf(false, true)) {
+            for (held in listOf(true, false)) {
+                val w = World()
+                val seed = w.forgetAccount(A, backed = backed, holdLock = held)
+                val expected = if (held) LocalSessionEnd.LOCKED else LocalSessionEnd.REFUSED
+                val case = assertWithMessage("backed=$backed held=$held")
+                case.that(w.endLocal.end()).isEqualTo(expected)
+                // Meanwhile nothing signs: no session names the account.
+                case.that(w.tokens.current()).isNull()
+                case.that(w.identity.actorSeed()).isNull()
+                // In the slot: sealed under the lock, or kept in plaintext — never gone.
+                val inSlot = if (held) {
+                    "locked:$A:acct:$A:actor_seed" in w.encrypted.names("locked:$A:")
+                } else {
+                    w.encrypted.get("acct:$A:actor_seed").contentEquals(seed)
+                }
+                case.that(inSlot).isTrue()
+                // The same account signs in again: the key is back and signs.
+                case.that(w.signInAgain(A, forget = true)).isEqualTo(SignInLeg(ready = true, lockLost = false))
+                val back = w.identity.actorSeed()
+                case.that(back).isEqualTo(seed)
+                case.that(ActorKey.fromSeed(back!!).address()).isEqualTo(ActorKey.fromSeed(seed).address())
+                case.that(w.identity.handshakeIds()).containsExactly("w1")
+            }
+        }
+    }
+
+    @Test
+    fun `the_persons_own_sign_out_still_erases_a_backed_key`() = runTest {
+        // The explicit sign-out's store edit, unchanged: the whole set goes.
+        val w = World()
+        w.forgetAccount(A, backed = true)
+        w.identity.purgeCustodySet()
+        assertThat(w.encrypted.get("acct:$A:actor_seed")).isNull()
+        assertThat(w.encrypted.names("locked:")).isEmpty()
     }
 
     @Test
     fun `remote_end_with_unknown_backup_state_locks`() = runTest {
-        // Android kept no local backup bit before this lane: a slot without
-        // the `backed` flag is unknown, and unknown locks rather than purges.
+        // A slot without the `backed` flag (an older install) locks the same.
         val w = World()
         w.forgetAccount(A)
         w.encrypted.remove("acct:$A:key_backed")
@@ -499,11 +546,12 @@ class LockCustodyStoreTest {
     }
 
     @Test
-    fun `a remote end without a lock still purges a backed key and keeps the draft`() = runTest {
+    fun `a remote end without a lock keeps a backed key and the draft`() = runTest {
         val w = World()
-        w.forgetAccount(A, backed = true, holdLock = false)
+        val seed = w.forgetAccount(A, backed = true, holdLock = false)
         assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.REFUSED)
-        assertThat(w.encrypted.get("acct:$A:actor_seed")).isNull()
+        assertThat(w.encrypted.get("acct:$A:actor_seed")).isEqualTo(seed)
+        assertThat(w.encrypted.get("acct:$A:pending_backup_blob")).isEqualTo(byteArrayOf(9))
         assertThat(w.encrypted.get("compose_draft:$A")).isNotNull()
     }
 
@@ -538,14 +586,6 @@ class LockCustodyStoreTest {
         seen.save(B, record)
         assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.KEPT)
         assertThat(seen.load(B)).isEqualTo(record)
-    }
-
-    @Test
-    fun `the backed-key purge never removes an unbacked key`() = runTest {
-        val w = World()
-        val seed = w.forgetAccount(A, holdLock = false)
-        w.custody.purgeBackedKeyMaterial(A)
-        assertThat(w.encrypted.get("acct:$A:actor_seed")).isEqualTo(seed)
     }
 
     // -------------------------------------------------------- UNLOCK (§3.5)
@@ -772,14 +812,14 @@ class LockCustodyStoreTest {
     }
 
     @Test
-    fun `a_backed_remote_end_purges_the_key_but_locks_the_carried_expectation_with_the_draft`() = runTest {
+    fun `a_backed_remote_end_locks_the_key_and_the_carried_expectation_with_the_draft`() = runTest {
         val w = World()
-        w.forgetAccount(A, backed = true)
+        val seed = w.forgetAccount(A, backed = true)
         w.identity.saveCarriedExpectation("c1", byteArrayOf(7, 7, 7))
         assertThat(w.endLocal.end()).isEqualTo(LocalSessionEnd.LOCKED)
         assertThat(w.encrypted.names("locked:$A:")).contains("locked:$A:acct:$A:carried:c1")
         assertThat(w.signInAgain(A, forget = true).ready).isTrue()
-        assertThat(w.identity.actorSeed()).isNull()
+        assertThat(w.identity.actorSeed()).isEqualTo(seed)
         assertThat(w.identity.carriedExpectation("c1")).isEqualTo(byteArrayOf(7, 7, 7))
     }
 
