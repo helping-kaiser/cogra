@@ -6970,7 +6970,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
         {kept !== "none" && <KeptApprovalRow shown={kept} />}
         <div style={{ display: shown ? shown.applications : "flex", flexDirection: "column", gap: 8, padding: "0 16px" }}>
           <ApplicationGroup label="Many uses" count={4} node="group" nodeKey={SOL_INVITE_LINK_OPEN.split("/").at(-1)} />
-          {closedFailed && (
+          {closedFailed && closedFailed.group !== "none" && (
             <div style={{ display: closedFailed.group, padding: "0 var(--space-4)" }}>
               <SigningPending row message="That didn't go through." onRetry={() => {}} />
             </div>
@@ -6987,7 +6987,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.imke}
           />
-          {closedFailed && (
+          {closedFailed && closedFailed.row !== "none" && (
             <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
               <SigningPending row message="That didn't go through." onRetry={() => {}} />
             </div>

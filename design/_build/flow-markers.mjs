@@ -3770,6 +3770,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close them</button>", tag: "button" },
     { n: 2, find: ">Keep them</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // Round 82: the closing failed after Close (`answer`'s `closedFailed`),
+    // the group's Retry, `FeedRemoveConfirm`'s fourth.
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   InvitesEmpty: [
     { n: 1, find: 'aria-label="Back to your profile"', tag: "a" },
@@ -3811,6 +3814,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Close it</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // Round 82: the closing failed after Close (`answer`'s `closedFailed`),
+    // its row's Retry, `FeedRemoveConfirm`'s fourth.
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
 });
 
