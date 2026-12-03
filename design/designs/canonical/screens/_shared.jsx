@@ -3561,10 +3561,12 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{signRestShown}}" }}>
               <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
             </div>
-            {/* `last` = settling (round 77): the commit visible and inert, a
-                drawn copy carrying no name, as the `recrop-failed` one. */}
-            <div style={{ display: "{{signSettlingShown}}" }}>
-              <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
+            {/* `last` = settling (round 77): the commit visible and inert,
+                named `sign` under the `last` chip's value (round 83, part c;
+                seam 566, #798) — the path carried no key rule here, so the
+                copy joins it without moving a registered name. */}
+            <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
+              <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>
               <Button style={{ width: "100%" }} busy busyLabel="Signing the edit…">Sign the edit</Button>
