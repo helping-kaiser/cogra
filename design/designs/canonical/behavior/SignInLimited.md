@@ -1,6 +1,6 @@
 # SignInLimited · `spec:design:behavior-sign-in-limited`
 
-WHEN the sign-in is refused by the login backoff -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed AND NEVER either field is marked
+WHEN the sign-in is refused by the login backoff or by the per-connection window, one answer the device cannot tell apart -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed AND NEVER either field is marked
 
 ALWAYS the line names no figure and no countdown
 

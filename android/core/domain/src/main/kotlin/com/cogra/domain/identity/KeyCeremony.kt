@@ -17,6 +17,7 @@ import com.cogra.crypto.openKeyBackup
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.crypto.signUpload
 import com.cogra.domain.AccountState
+import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.Outcome
 import com.cogra.domain.flatMap
 import com.cogra.domain.map
@@ -89,6 +90,21 @@ enum class CeremonyBackup {
 
 /** The public outputs of the ceremony — what `attachActorKey` carries. */
 data class ActorPublicIdentity(val publicKeyBase64: String, val realizationAddress: String)
+
+/** A seed's public key in the form the account's attached key is read in (base64). */
+private fun publicKeyOf(seed: ByteArray): String =
+    Base64.getEncoder().encodeToString(ActorKey.fromSeed(seed).publicKeyBytes())
+
+/**
+ * Whether this account's slot holds the key the account runs on: a key is
+ * held AND (none is attached yet OR it IS the attached one), the same
+ * reading as the applicant poll's. A slot key the account does not have
+ * reads as the key elsewhere (auth.md "Multi-account device custody").
+ */
+suspend fun IdentityStore.holdsAccountKey(attachedPubkey: String?): Boolean {
+    val seed = actorSeed() ?: return false
+    return attachedPubkey == null || attachedPubkey == publicKeyOf(seed)
+}
 
 class KeyCeremony @Inject constructor(
     private val identity: IdentityStore,
@@ -163,14 +179,33 @@ class KeyCeremony @Inject constructor(
         }
         val attached = attachActorKey()
         if (attached !is Outcome.Success) {
-            if (!approvedMeanwhile()) return attached.asCeremonyBackup()
-            // The new key was never attached and goes; the slot holds the
-            // key that stood before the ceremony, if there was one.
-            backup.before?.let { identity.saveActorSeed(it) }
-            return CeremonyBackup.APPROVED_MEANWHILE
+            val status = (onboarding.applicationStatus() as? Outcome.Success)?.value
+            when {
+                // An attach that landed with its answer lost: the account runs
+                // on this key now, whatever came after, so it stays and its
+                // backup goes up.
+                status?.actorPubkey == publicKeyOf(backup.seed) -> Unit
+                status != null && status.approved() -> {
+                    rollBack(backup)
+                    return CeremonyBackup.APPROVED_MEANWHILE
+                }
+                // An unread status is not proof: the same press again stays the answer.
+                else -> return attached.asCeremonyBackup()
+            }
         }
         identity.savePendingBackupBlob(backup.blob)
         return flushPending().asCeremonyBackup()
+    }
+
+    /**
+     * The new key was never attached and goes (RecoveryCode.md:37, :47): the
+     * slot holds the key that stood before the ceremony, or nothing when
+     * there was none. A slot that no longer holds the new key is left alone.
+     */
+    private suspend fun rollBack(backup: UnconfirmedBackup) {
+        if (identity.actorSeed()?.contentEquals(backup.seed) != true) return
+        val before = backup.before
+        if (before != null) identity.saveActorSeed(before) else identity.clearActorSeed()
     }
 
     private fun Outcome<Unit>.asCeremonyBackup(): CeremonyBackup = when (this) {
@@ -182,13 +217,10 @@ class KeyCeremony @Inject constructor(
     /**
      * Whether a refused attach was the approval's doing: the server answers
      * that refusal as a bare FORBIDDEN, which reads as a failed call here, so
-     * the status says which it was. An unread status is not proof — the
-     * same press again stays the answer.
+     * the status says which it was.
      */
-    private suspend fun approvedMeanwhile(): Boolean {
-        val status = (onboarding.applicationStatus() as? Outcome.Success)?.value ?: return false
-        return status.accountState == AccountState.MEMBER || status.application?.approvedAt != null
-    }
+    private fun ApplicationStatus.approved(): Boolean =
+        accountState == AccountState.MEMBER || application?.approvedAt != null
 
     /**
      * Uploads the parked blob — at the ceremony's confirming press, and

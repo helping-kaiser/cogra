@@ -210,10 +210,16 @@ export function Screen() {
         }
         stanceLine={
           <>
+            {/* THE FAILURE SAYS ITSELF IN THE PLATE'S WHITE (jakob 2026-12-03,
+                question 32), as the olive cards' fault lines wear their
+                ground's ink: the words and `Retry` say the failure, never the
+                error red. The white reads 5.7:1 on the plate over a white
+                frame and 21:1 over black; the red read 1.4:1 / 2.7:1 light
+                and 2.1:1 / 7.8:1 dark. */}
             <div style={{ display: "{{lineUnsigned}}" }} {...stateCopy("unsigned")}>
               <ReelPlate role="alert" node="stanceLine">
-                <span style={{ color: "var(--text-failure)" }}>That didn&apos;t sign.</span>
-                <InlineAction size="sm" onClick={() => {}} node="retry">
+                <span>That didn&apos;t sign.</span>
+                <InlineAction size="sm" onClick={() => {}} style={{ color: "inherit" }} node="retry">
                   Retry
                 </InlineAction>
               </ReelPlate>

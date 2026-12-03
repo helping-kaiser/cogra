@@ -39,3 +39,5 @@ WHEN the retried first page arrives -> its cards stand below profile.tabRow AND 
 WHEN the next page has not arrived 200ms after it was asked for -> Loading… stands where the next page will take its place AND NEVER a spinner appears
 
 WHEN the next page does not arrive -> profile.posts.moreFault, Couldn't load more with profile.posts.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
+
+ALWAYS a post of the reader's own removed under the platform's rules keeps its place, profile.posts.card.removalMark reading Removed under the platform's rules with the removal's date, its ⋮ your own removed post's menu as after your own removal

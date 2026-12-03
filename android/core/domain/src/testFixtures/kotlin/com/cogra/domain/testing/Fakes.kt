@@ -155,6 +155,10 @@ class FakeIdentityStore : IdentityStore {
         this.seed = seed
     }
 
+    override suspend fun clearActorSeed() {
+        seed = null
+    }
+
     override suspend fun pendingBackupBlob(): ByteArray? = pendingBlob
 
     override suspend fun savePendingBackupBlob(blob: ByteArray) {

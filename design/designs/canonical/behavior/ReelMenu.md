@@ -38,7 +38,9 @@ WHEN tap reel.menuSheet.hide GIVEN every clip in the stream is that person's, as
 
 ALWAYS reel.backDisc is the way out of a stream with no clip left, naming the list it was opened from, and reel.rail, reel.caption, reel.soundDisc and reel.seekLine stand nowhere on it
 
-WHEN tap Undo on the hide's snackbar -> that person is unhidden AND their clips come back in their places in the list AND the screen stays on the clip it shows
+WHEN tap Undo on the hide's snackbar GIVEN a clip still stands on the screen -> that person is unhidden AND their clips come back in their places in the list AND the screen stays on the clip it shows
+
+WHEN tap Undo on the hide's snackbar GIVEN every clip had left and reel.stage.empty stands -> that person is unhidden AND their clips come back in their places in the list AND the clip the hide was made from takes the screen
 
 WHEN an applicant taps Save or Hide on reel.menuSheet -> it answers as it does for a member
 
