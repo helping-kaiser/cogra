@@ -4286,7 +4286,7 @@ master itself recorded as unruled:
   whose post or comment has itself never landed (*blessed (jakob
   2026-12-03, question 48)*). The crop's `Next` carries it too while a
   profile or picture change settles, inert (jakob 2026-12-03, question
-  14; `AvatarCrop`, drawn in round 82). The hold lifts when the last change
+  14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
   it is kept (questions 52 and 53).
 
