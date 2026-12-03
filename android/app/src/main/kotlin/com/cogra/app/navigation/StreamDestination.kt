@@ -1,0 +1,139 @@
+// THE STREAM OVER THE LIST IT WAS OPENED FROM (Reel.md:3, :107-113): the
+// stream stands directly above its origin in the same tab's stack, so Back
+// closes it onto that list exactly as it was left, and the bar lights the
+// root that stack began in (Reel.md:21) — read off the graph like every
+// drill-in's.
+
+package com.cogra.app.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
+import com.cogra.app.ui.theme.CograTheme
+import com.cogra.domain.TaggedNode
+import com.cogra.feature.content.FeedViewModel
+import com.cogra.feature.content.HistoryViewModel
+import com.cogra.feature.content.POST_FROM_STREAM
+import com.cogra.feature.content.ReelDoors
+import com.cogra.feature.content.ReelRoute
+import com.cogra.feature.content.StreamOrigin
+import com.cogra.feature.content.StreamSource
+import com.cogra.feature.content.rememberFeedStream
+import com.cogra.feature.content.rememberHistoryStream
+import com.cogra.feature.content.rememberSavedStream
+import com.cogra.feature.profile.ProfileTab
+import com.cogra.feature.profile.ProfileViewModel
+import com.cogra.feature.profile.STREAM_ORIGIN
+import com.cogra.feature.saved.SavedViewModel
+import com.cogra.feature.topics.TopicViewModel
+
+/**
+ * The stream over its origin. IT READS THE ORIGIN'S OWN ViewModel, scoped to
+ * the origin's entry directly below the stream — Navigation's documented way
+ * for two destinations to share a ViewModel
+ * (developer.android.com/training/dependency-injection/hilt-jetpack#viewmodel-navigation,
+ * `hiltViewModel(backStackEntry)`). The entry is the one below THIS stream's
+ * own entry, not the one below the top: a detail or a profile the stream
+ * opens stands above it, and the stream's origin stays the list it was opened
+ * from. A stream with no such list under it (nothing reaches one today)
+ * closes.
+ *
+ * THE STREAM IS DRAWN DARK, as its board is (`Reel.jsx:95`, `data-theme`
+ * dark); the shell's bar around it keeps the app's theme (seam 513, G14).
+ */
+@Composable
+internal fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
+    val route = entry.toRoute<Reel>()
+    val origin = remember(route.from) { StreamOrigin.of(route.from) }
+    val originEntry = remember(entry) {
+        navController.entryBelow(entry)?.takeIf(origin::standsOn)
+    }
+    if (originEntry == null) {
+        LaunchedEffect(entry) { navController.navigateUp() }
+        return
+    }
+    val accountId by authState.accountId.collectAsStateWithLifecycle()
+    val source = streamSource(origin, originEntry)
+    CograTheme(darkTheme = true) {
+        ReelRoute(
+            postId = route.postId,
+            origin = origin,
+            source = source,
+            viewerId = accountId,
+            doors = ReelDoors(
+                onBack = { navController.navigateUp() },
+                onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
+                onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
+            ),
+        )
+    }
+}
+
+/** A stream clip's tap on a card of [origin]'s list: the stream opened on it, above the list. */
+internal fun NavController.openStream(origin: StreamOrigin): (String) -> Unit =
+    { postId -> navigate(Reel(postId, from = origin.token)) }
+
+/** The entry directly below [entry] on the back stack, the graph's own root entry aside. */
+private fun NavController.entryBelow(entry: NavBackStackEntry): NavBackStackEntry? {
+    val stack = currentBackStack.value
+    val at = stack.indexOfFirst { it.id == entry.id }
+    return if (at > 0) stack[at - 1] else null
+}
+
+/** Whether [entry] is the destination this origin's list stands on. */
+private fun StreamOrigin.standsOn(entry: NavBackStackEntry): Boolean = when (this) {
+    StreamOrigin.Feed -> entry.destination.hasRoute<Feed>()
+    StreamOrigin.Saved -> entry.destination.hasRoute<Saved>()
+    StreamOrigin.History -> entry.destination.hasRoute<History>()
+    is StreamOrigin.Profile -> entry.destination.hasRoute<Profile>()
+    is StreamOrigin.Tag -> entry.destination.hasRoute<Topic>()
+}
+
+/** The origin's list, read through its own destination's ViewModel. */
+@Composable
+private fun streamSource(origin: StreamOrigin, entry: NavBackStackEntry): StreamSource = when (origin) {
+    StreamOrigin.Feed -> rememberFeedStream(hiltViewModel<FeedViewModel>(entry))
+    StreamOrigin.Saved -> rememberSavedStream(hiltViewModel<SavedViewModel>(entry))
+    StreamOrigin.History -> rememberHistoryStream(hiltViewModel<HistoryViewModel>(entry))
+    is StreamOrigin.Profile -> rememberProfileStream(hiltViewModel<ProfileViewModel>(entry))
+    is StreamOrigin.Tag -> rememberTagStream(hiltViewModel<TopicViewModel>(entry))
+}
+
+/**
+ * A PROFILE'S POSTS (`ProfilePosts.md:69`, `:71`): the posts view's cards in
+ * the order the read serves, its next page and its tail's Retry; each clip
+ * that stands on the stage joins History by the stream's own report.
+ */
+@Composable
+private fun rememberProfileStream(origin: ProfileViewModel): StreamSource {
+    val profile by origin.state.collectAsStateWithLifecycle()
+    // Only the posts view's cards open the stream, so only its list streams.
+    val posts = if (profile.tab == ProfileTab.POSTS) profile.posts else emptyList()
+    return StreamSource(
+        posts = posts,
+        hasMore = profile.tab == ProfileTab.POSTS && profile.hasMore,
+        loading = profile.rowsLoading,
+        failed = profile.pageFailed,
+        onLoadMore = origin::onLoadMore,
+        onRetry = origin::onRetryPage,
+    )
+}
+
+/**
+ * A TAG'S PAGE (`TagPage.md:71`): the tagged posts in the page's order, the
+ * tag's own clips only. The page reads its list whole, so it holds no more;
+ * each clip that stands on the stage joins History by the stream's own report.
+ */
+@Composable
+private fun rememberTagStream(origin: TopicViewModel): StreamSource {
+    val topic by origin.state.collectAsStateWithLifecycle()
+    val posts = remember(topic.content) { topic.content.mapNotNull { (it.node as? TaggedNode.Post)?.post } }
+    return StreamSource(posts = posts)
+}

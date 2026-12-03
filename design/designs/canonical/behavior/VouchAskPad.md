@@ -22,7 +22,7 @@ WHEN release a drag on the field -> NEVER the pick is signed
 
 WHEN tap Set GIVEN the signing has not answered 200ms after the press -> Set reads Setting… AND the pad stays open AND NEVER a spinner appears
 
-WHEN tap Set GIVEN the signing is taken -> the vouch lands AND Invites opens with the person now this member's to have vouched in AND the snackbar reads Signed, still settling. Current opinion with the pick's face
+WHEN tap Set GIVEN the signing is taken -> the vouch is signed AND Invites opens with the person now this member's to have vouched in AND the snackbar reads Signed, still settling. Current opinion with the pick's face
 
 WHEN tap Set GIVEN the link turned unusable since the ask opened -> VouchAskUnusable opens with the case for the link's new state AND NEVER anything is signed
 
@@ -36,7 +36,7 @@ WHEN the asker finishes registering GIVEN a vouch was kept as a kept approval ->
 
 WHEN tap Set GIVEN the pick lands at exactly (0, 0) -> the dialog Sign an empty opinion? opens over the pad, which stays parked beneath it, its first line the vouch-in warning, as EmptySignConfirm draws it under its vouchIn chip AND NEVER the dialog Walk it all back? opens AND NEVER the pick is refused
 
-WHEN tap Set it anyway in that dialog -> the vouch lands as Set lands it AND the person is vouched in, starting out cut off AND NEVER the act is blocked
+WHEN tap Set it anyway in that dialog -> the vouch is signed as Set signs it AND the person is vouched in, starting out cut off AND NEVER the act is blocked
 
 WHEN tap Set GIVEN the signing does not go through -> the pad stays open at the pick, the fault above the commit row and Retry in Set's place, as PadFailed draws it
 

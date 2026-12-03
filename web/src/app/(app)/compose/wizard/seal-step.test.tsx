@@ -664,6 +664,31 @@ describe("SealStep", () => {
     expect(onRetryUploads).toHaveBeenCalledOnce();
   });
 
+  // ComposeSealUploading.md:17, :27 — a clip whose re-encode failed reads as a
+  // file the server refused: the fact alone in the error ink, no wait, no Retry.
+  it("reads The video didn't upload. alone, without Retry, for a clip whose re-encode failed", () => {
+    const crop = { x: 0, y: 0, zoom: 1, area: null, areaPercent: null };
+    renderStep({
+      mode: "media",
+      assets: [
+        {
+          id: "v",
+          file: new Blob(["v"], { type: "video/mp4" }),
+          kind: "video",
+          crop,
+          altText: "",
+          upload: { kind: "failed", message: "That video didn't upload.", retryable: false },
+        },
+      ],
+    });
+    const line = screen.getByTestId("wizard-seal-blocked");
+    expect(line).toHaveTextContent(/^The video didn't upload\.$/);
+    expect(line.querySelector(".text-error")).toHaveTextContent("The video didn't upload.");
+    expect(screen.queryByTestId("wizard-seal-blocked-retry")).toBeNull();
+    expect(screen.getByTestId("wizard-sign")).toBeDisabled();
+    expect(screen.getByTestId("wizard-back")).toBeInTheDocument();
+  });
+
   // What became of the commit (the failure pack).
   describe("the faults", () => {
     it("puts the offline fault, an outlined Retry and Back in the commit's place", () => {

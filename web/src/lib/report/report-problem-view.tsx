@@ -5,29 +5,43 @@
 // opened it — Settings' `Report a problem` row or a seal's bug notice — and it
 // carries nothing about where it was opened from (ReportProblem.md:3).
 //
-// A TASK PAGE (ReportProblem.md:13): the back arrow and no bottom bar. Then the
+// A TASK PAGE (ReportProblem.md:23): the back arrow and no bottom bar. Then the
 // headline, the lead, the one field `What happened` (four lines, growing a line
 // at a time — `TextField`'s growth law), the four facts read back in the seal's
 // fact list, the line saying nothing else travels, and `Send by email` — which
 // stands AFTER the read-back, the two-placement law's stated exception
 // (ReportProblem.jsx), so the reader sees everything that goes before the press.
 //
-// `Send by email` IS LIVE WHATEVER THE FIELD HOLDS (ReportProblem.md:19,
+// `Send by email` IS LIVE WHATEVER THE FIELD HOLDS (ReportProblem.md:29,
 // ReportProblemEmpty.md:5): the press commits nothing, it only hands the reader's
-// own mail a prefilled draft through a `mailto:` link (ReportProblem.md:23).
+// own mail a prefilled draft through a `mailto:` link (ReportProblem.md:33).
 //
-// THE WORDS ARE KEPT by Back and by the handoff (ReportProblem.md:29,31); an
-// empty field keeps nothing (ReportProblemEmpty.md:13). They are kept for the
+// THE WORDS ARE KEPT by Back and by the handoff (ReportProblem.md:39,41); an
+// empty field keeps nothing (ReportProblemEmpty.md:15). They are kept for the
 // account that typed them and shown only while it is the active one
 // (`report-problem.ts`).
+//
+// THE `To` ROW ENDS IN THE COPY GLYPH (ReportProblem.md:11-13,
+// ReportProblemEmpty.md:9): `Copy the address`, drawn as the board's
+// `ReportCopyGlyph` — `PayoutAddress`'s control, 32px of secondary ink with an
+// 18px `content_copy`, answering to 48px through `cg-hit`. The address lands on
+// the clipboard through `navigator.clipboard.writeText` (MDN, Clipboard API:
+// secure contexts only, a promise that rejects with `NotAllowedError` when the
+// write is refused; Firefox and Safari want the tap's transient activation, so
+// the write runs inside the click) and the snackbar says `Copied` only of a
+// copy that landed.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { DeletionBandSlot } from "@/lib/deletion/deletion-status";
+import { copyLink } from "@/lib/invites/queue";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { onAccountChange } from "@/lib/session/account-change";
 import { deviceLabel } from "@/lib/session/device-label";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
+import { part, type DataNode } from "@/lib/ui/data-node";
+import { Icon } from "@/lib/ui/icons";
+import { Snackbar } from "@/lib/ui/snackbar";
 import { FactRow } from "@/lib/ui2/fact-row";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
@@ -38,6 +52,8 @@ import {
   keepWords,
   readKeptWords,
   REPORT_ADDRESS,
+  REPORT_COPIED,
+  REPORT_COPY_LABEL,
   REPORT_FIELD_LABEL,
   REPORT_LEAD,
   REPORT_NOTE,
@@ -57,7 +73,7 @@ export function ReportProblemView({
   },
   accounts = tokenStore,
 }: {
-  /** The header's back arrow: the surface that opened the report returns (ReportProblem.md:31). */
+  /** The header's back arrow: the surface that opened the report returns (ReportProblem.md:41). */
   onBack: () => void;
   /** Test injection: the clock `Time` reads. */
   now?: () => Date;
@@ -99,13 +115,26 @@ export function ReportProblemView({
 
   const words = field.words;
 
+  const [copied, setCopied] = useState<{ token: number } | null>(null);
+  const dismissCopied = useCallback(() => setCopied(null), []);
+
+  const copyAddress = () => {
+    // A COPY THAT DOES NOT GO THROUGH SAYS NOTHING HERE, deliberately: the
+    // law's fault line (ReportProblem.md:17-19, `reportProblem.facts.copyFault`
+    // with Retry) is being withdrawn by the design round now under way, so it
+    // is not built — a refused write or a browser with no clipboard API leaves
+    // no line and no error, only no `Copied`, and the address stays selectable
+    // text in its row. A deviation from the text on main, named in its PR.
+    void copyLink(REPORT_ADDRESS).then((ok) => ok && setCopied((c) => ({ token: (c?.token ?? 0) + 1 })));
+  };
+
   const write = (next: string) => {
     setField({ owner: field.owner, words: next });
     keepWords(field.owner, next);
   };
 
   const send = () => {
-    // `Time` reads the moment of the press (ReportProblem.md:21).
+    // `Time` reads the moment of the press (ReportProblem.md:31).
     const pressed = reportTime(now());
     setTime(pressed);
     keepWords(field.owner, words);
@@ -135,7 +164,22 @@ export function ReportProblemView({
         </div>
 
         <div className="mt-6 flex flex-col" data-testid="reportProblem.facts">
-          <FactRow label="To" value={REPORT_ADDRESS} />
+          <FactRow
+            label="To"
+            value={REPORT_ADDRESS}
+            node={TO_ROW}
+            action={
+              <button
+                type="button"
+                aria-label={REPORT_COPY_LABEL}
+                onClick={copyAddress}
+                data-testid={part(TO_ROW, "copy").path}
+                className="cg-state cg-focus cg-hit grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-on-surface-variant"
+              >
+                <Icon name="content_copy" size={18} />
+              </button>
+            }
+          />
           <FactRow label="Version" value={version} />
           <FactRow label="Running on" value={runningOn} />
           <FactRow label="Time" value={time} last />
@@ -151,6 +195,15 @@ export function ReportProblemView({
           </PillButton>
         </div>
       </div>
+      <Snackbar
+        testId="reportProblem-snackbar"
+        message={copied === null ? null : REPORT_COPIED}
+        token={copied?.token}
+        onDismiss={dismissCopied}
+      />
     </main>
   );
 }
+
+/** The registered `To` row (nodes.json `reportProblem.facts.to`), whose part `copy` is the glyph. */
+const TO_ROW: DataNode = { path: "reportProblem.facts.to" };

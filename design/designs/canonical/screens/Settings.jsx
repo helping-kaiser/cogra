@@ -130,11 +130,10 @@
    never in the android app. Its tap raises the browser's own install prompt
    where there is one; elsewhere `SettingsInstallHelp`'s dialog.
 
-   THE `kept` CHIP DRAWS THE KEPT PICKS' BATCH FAILING AFTER CLOSE (round 41,
-   jakob 2026-11-11, S4 (a)): the Key backup row `4 kept picks waiting` reads
-   `That didn't sign.` in its second line with `Retry`, which signs the whole
-   batch again — the Handle row's failed form. While the batch signs, the wait
-   stands on each target's row (`KeptPicksSeal`), not here.
+   THE KEPT PICKS' BATCH AFTER CLOSE: while the batch signs, the Key backup
+   row `4 kept picks waiting` is gone and the wait is the closed ring on each
+   target's face (`KeptPicksSeal`); a batch that fails is one row on
+   `DidntSign`, never a line here (jakob 2026-11-30, 16b + 22).
 
    THE `forms` CHIP DRAWS A FORM'S SUBMIT FAILING AFTER CLOSE (round 43,
    jakob 2026-11-12, the re-ask's 9 (a)): Close on a signed-in plain form —
@@ -159,7 +158,19 @@
    THE FRAME FITS EVERY SETTING (backlog 175): 3103px, the page whole with the
    install row shown; the default draws 57px more surface under its last line.
    A second line costs a row nothing — a two-line row is 54px inside its 56px
-   minimum — so the handle and kept failures move nothing.
+   minimum — so the handle failure moves nothing.
+
+   THE ANSWERS OF 2026-12-03 (round 82), one chip each, each a drawn copy
+   beside the named row: `session`'s `failed` is a revoke that did not go
+   through (60), `That didn't go through.` last on the session's row with
+   `Retry` at its end; `unveil`'s `failed` the switch's write failing (66),
+   the switch back and the row's second line the comfort's revert with
+   `Retry`; `lock`'s `refused` a device lock the server would not issue as
+   the don't-remember switch asks for one (38, PROPOSAL: the place), the
+   switch back and the general too-many line in the row's second line, no
+   `Retry`; `delete`'s `locked` a funded applicant's refused deletion (61),
+   the row in its locked look and the snackbar drawn inline at the page's
+   foot, under the row it answers.
 
    REGISTERED under the `settings` prefix (design ⇄ impl seam 059/061, the Hide
    packet): the body names its parts, and `NODE` carries them onto the built
@@ -170,12 +181,15 @@ export const FRAME = { width: 390, height: 3103 };
 export const PROPS = {
   handle: { editor: "enum", options: ["rest", "changing", "failed", "taken"], default: "rest" },
   install: { editor: "enum", options: ["absent", "shown"], default: "absent" },
-  kept: { editor: "enum", options: ["waiting", "failed"], default: "waiting" },
   forms: { editor: "enum", options: ["rest", "password-changing", "password", "email-changing", "email-confirming", "email"], default: "rest" },
   help: { editor: "enum", options: ["closed", "opinion", "reading"], default: "closed" },
+  session: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+  unveil: { editor: "enum", options: ["rest", "failed"], default: "rest" },
+  lock: { editor: "enum", options: ["issued", "refused"], default: "issued" },
+  delete: { editor: "enum", options: ["open", "locked"], default: "open" },
 };
-export const VALS = `helpOpinionShown: this.props.help === "opinion" ? "block" : "none", helpReadingShown: this.props.help === "reading" ? "block" : "none", passwordRestShown: this.props.forms === "password" || this.props.forms === "password-changing" ? "none" : "block", passwordChangingShown: this.props.forms === "password-changing" ? "block" : "none", passwordFailedShown: this.props.forms === "password" ? "block" : "none", emailRestShown: ["email", "email-changing", "email-confirming"].includes(this.props.forms) ? "none" : "block", emailChangingShown: this.props.forms === "email-changing" ? "block" : "none", emailConfirmingShown: this.props.forms === "email-confirming" ? "block" : "none", emailFailedShown: this.props.forms === "email" ? "block" : "none", keptRestShown: this.props.kept === "failed" ? "none" : "block", keptFailedShown: this.props.kept === "failed" ? "block" : "none", installShown: this.props.install === "shown" ? "block" : "none",handleRestShown: this.props.handle === "rest" ? "block" : "none", handleChangingShown: this.props.handle === "changing" ? "block" : "none", handleFailedShown: this.props.handle === "failed" ? "block" : "none", handleTakenShown: this.props.handle === "taken" ? "block" : "none"`;
+export const VALS = `helpOpinionShown: this.props.help === "opinion" ? "block" : "none", helpReadingShown: this.props.help === "reading" ? "block" : "none", passwordRestShown: this.props.forms === "password" || this.props.forms === "password-changing" ? "none" : "block", passwordChangingShown: this.props.forms === "password-changing" ? "block" : "none", passwordFailedShown: this.props.forms === "password" ? "block" : "none", emailRestShown: ["email", "email-changing", "email-confirming"].includes(this.props.forms) ? "none" : "block", emailChangingShown: this.props.forms === "email-changing" ? "block" : "none", emailConfirmingShown: this.props.forms === "email-confirming" ? "block" : "none", emailFailedShown: this.props.forms === "email" ? "block" : "none", installShown: this.props.install === "shown" ? "block" : "none",handleRestShown: this.props.handle === "rest" ? "block" : "none", handleChangingShown: this.props.handle === "changing" ? "block" : "none", handleFailedShown: this.props.handle === "failed" ? "block" : "none", handleTakenShown: this.props.handle === "taken" ? "block" : "none", sessionRestShown: this.props.session === "failed" ? "none" : "block", sessionFailedShown: this.props.session === "failed" ? "block" : "none", unveilRestShown: this.props.unveil === "failed" ? "none" : "block", unveilFailedShown: this.props.unveil === "failed" ? "block" : "none", lockIssuedShown: this.props.lock === "refused" ? "none" : "block", lockRefusedShown: this.props.lock === "refused" ? "block" : "none", deleteOpacity: this.props.delete === "locked" ? "var(--state-disabled)" : "1", deleteLockedShown: this.props.delete === "locked" ? "block" : "none"`;
 
 export function Screen() {
-  return <SettingsBody handleChip keptChip formsChip helpChip keptPicks={KEPT_PICKS.length} install="{{installShown}}" />;
+  return <SettingsBody handleChip formsChip helpChip answersChip keptPicks={KEPT_PICKS.length} install="{{installShown}}" />;
 }

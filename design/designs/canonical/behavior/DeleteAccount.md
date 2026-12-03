@@ -20,6 +20,8 @@ WHEN press Send the confirmation link GIVEN User.deletionPath reads BY_LINK -> t
 
 WHEN press Send the confirmation link GIVEN no answer reaches the device -> the content-sweep choice stays as it was AND the line That didn't send. Try again. stands above Send the confirmation link AND Send the confirmation link stays, the retry AND NEVER a link is mailed
 
+WHEN press Send the confirmation link GIVEN the server answers INTERNAL -> the content-sweep choice stays as it was AND the line That didn't go through. Try again. stands above Send the confirmation link AND Send the confirmation link stays, the retry AND NEVER a link is mailed
+
 WHEN press Send the confirmation link GIVEN the deletion's mail budget is spent -> the line Too many tries. Wait a little, then try again. stands above Send the confirmation link AND Send the confirmation link stays AND NEVER a link is mailed
 
 WHEN press the header back arrow -> settings returns AND NEVER a link is mailed AND NEVER anything is deleted
@@ -33,6 +35,10 @@ WHEN Delete my account is pressed GIVEN User.deletionPath reads IMMEDIATE -> the
 ALWAYS the key, the draft and any picks kept pending stay on this device after an immediate deletion, exactly as Sign out, keep them locked leaves them
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and no answer reaches the device -> the line That didn't send. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
+
+WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server answers INTERNAL -> the line That didn't go through. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
+
+WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because an approval funded the address meanwhile -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 

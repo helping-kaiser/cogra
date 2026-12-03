@@ -60,6 +60,7 @@ import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -199,6 +200,23 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   const handle = target.author?.handle ?? null;
   const by = handle === null ? "" : `@${handle}`;
   if (target.__typename === "Comment") {
+    // A removed comment keeps its row: its author's handle over the removal
+    // mark's line where its words were, the tile empty, never its words
+    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
+    // line, seam 546).
+    if (
+      (target.removal !== null && target.removal !== undefined) ||
+      target.content?.status === "REDACTED"
+    ) {
+      return {
+        kind: "comment",
+        title: by,
+        sub: REMOVED_LINE[removalReason(target)],
+        cover: null,
+        removed: true,
+        label: handle === null ? "a removed comment" : `@${handle}'s removed comment`,
+      };
+    }
     return {
       kind: "comment",
       title: by,
@@ -746,7 +764,9 @@ export function CommentFeedCard({
                 // targetDetail.removed ? 400 : …`), the register `Deleted
                 // account` takes.
                 className={`truncate ${
-                  head.removed
+                  // A removed comment's title stays its author's handle; the
+                  // mark is its second line, already in the quiet ink.
+                  head.removed && head.kind === "post"
                     ? "text-label-large [font-weight:400] text-on-surface-variant"
                     : "text-label-large"
                 }`}
@@ -845,5 +865,13 @@ export function CommentFeedCard({
   // ProfileCommentsOwn.md:15, FeedKinds.md:25, History.md:41, Saved.md:19,
   // TagPage.md:17): the collapsed branch is the thread's own line, and the
   // card's door already opens the thread on this comment.
-  return card;
+  return (
+    <>
+      {card}
+      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (CommentRemoveConfirm.md:23-29):
+          under the comment's words, in the place FeedRemoveConfirm.jsx's
+          `closedFailed` draws it under a card in a list. */}
+      <RemovalLine node={comment.id} testId={`${testId}-removal-line`} underCard />
+    </>
+  );
 }

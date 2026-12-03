@@ -72,6 +72,14 @@ export function SeveranceConfirm({
      way out, back to the pick still parked on the pad. Additive — absent,
      the dialog renders exactly as before. */
   writeRule = false,
+  /* THE APPROVAL GOT NO WORD BACK (jakob 2026-11-30, 18a + 20; round 74,
+     *proposed*): the walk-back may or may not be taken, so the dialog stays
+     locked as while it signs — `Keep it` reads `Close` — the line `Can't
+     reach the server — this may or may not have gone through.` stands where
+     the fault line would, in the failure voice, and the act's slot reads
+     `Retry`, which asks the server first. Additive — absent, the dialog
+     renders exactly as before. */
+  noWordBack = false,
   onConfirm,
   onCancel,
   inline = false,
@@ -131,6 +139,11 @@ export function SeveranceConfirm({
             That didn&apos;t send. Try again.
           </p>
         ),
+        noWordBack && (
+          <p role="alert" style={{ margin: 0, color: "var(--text-failure)" }}>
+            Can&apos;t reach the server — this may or may not have gone through.
+          </p>
+        ),
         writeRule && (
           <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
             {WRITE_RULE_WORDS.dialog}
@@ -153,7 +166,7 @@ export function SeveranceConfirm({
             className={BUTTON_CLASS}
             style={buttonStyle({ variant: "text", disabled: alreadySevered || writeRule, busy })}
           >
-            {busy ? sever.busy ?? "Signing…" : failed ? "Retry" : sever.control}
+            {busy ? sever.busy ?? "Signing…" : failed || noWordBack ? "Retry" : sever.control}
           </button>
           {/* ONCE `Walk it back` IS PRESSED THE WALK-BACK IS DONE (jakob
               2026-11-11): nothing cancels it. While it signs, `Keep it` reads
@@ -167,7 +180,7 @@ export function SeveranceConfirm({
             className={BUTTON_CLASS}
             style={buttonStyle({ variant: "primary" })}
           >
-            {busy ? "Close" : "Keep it"}
+            {busy || noWordBack ? "Close" : "Keep it"}
           </button>
         </>
       }

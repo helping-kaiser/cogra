@@ -1305,7 +1305,7 @@ class Component extends DCLogic {
       : mode === "dark";
     const remoteGeek = this.state ? this.state.remoteGeek : null;
     const geek = remoteGeek ?? this.props.geek ?? "off";
-    return { theme: dark ? "dark" : "light", geek, typed: this.props.refusal === "length" ? "#salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third_" : "#salt maps", refusalLine: this.props.refusal === "length" ? "A tag name is at most 128 characters." : "A tag name is letters, digits, dot, dash and underscore." };
+    return { theme: dark ? "dark" : "light", geek, typed: this.props.refusal === "length" ? "#salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third_" : "#salt maps", refusalLine: this.props.refusal === "length" ? "A tag name is at most 128 characters." : "A tag name is plain letters (a–z), digits, dot, dash and underscore." };
   }
 }
 </script>

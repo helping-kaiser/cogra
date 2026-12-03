@@ -394,19 +394,25 @@ internal fun ReferenceTargetFields.toDomain(): ReferenceTargetView? {
     val comment = onComment
     val user = onUser
     return when {
+        // A removed target's words are never carried on: the sheet never
+        // says the removed name (RefPairEdit.md:21).
         post != null -> ReferenceTargetView.Content(
             kind = ReferenceContentKind.POST,
             id = post.id,
-            title = post.title.value,
-            snippet = post.content.value,
+            title = post.title.value.takeIf { post.removal == null },
+            snippet = post.content.value.takeIf { post.removal == null },
             authorHandle = post.author?.handle,
             authorDisplayName = post.author?.displayName?.value,
+            removed = post.removal != null,
+            removedBy = post.removal?.by?.toDomain(),
         )
         comment != null -> ReferenceTargetView.Content(
             kind = ReferenceContentKind.COMMENT,
             id = comment.id,
             title = null,
-            snippet = comment.content.value,
+            removed = comment.removal != null,
+            removedBy = comment.removal?.by?.toDomain(),
+            snippet = comment.content.value.takeIf { comment.removal == null },
             authorHandle = comment.author?.handle,
             authorDisplayName = comment.author?.displayName?.value,
             // The post that carries it, walked up: directly, or through

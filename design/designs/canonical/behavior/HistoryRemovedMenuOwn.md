@@ -4,6 +4,8 @@ WHEN tap history.card.menu GIVEN the card is the reader's own removed post -> hi
 
 ALWAYS history.menuSheet reads Save or Unsave, then Cite in a new post, then history.menuSheet.citedBy, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove
 
+ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+
 WHEN tap history.menuSheet.license -> the menu closes AND the terms the post was published under come up over History, as any post's do
 
 WHEN tap history.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes

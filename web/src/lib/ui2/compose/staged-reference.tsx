@@ -50,6 +50,17 @@ export function referenceKindWord(target: ReferenceTargetView): string | null {
   }
 }
 
+/**
+ * What a citation's controls and its pair's sheet call it: its label, or —
+ * for a target since removed — its kind and the mark, `Post, Removed by its
+ * author`, never the removed name (RefPairEdit.md:17-21).
+ */
+export function citationName(target: ReferenceTargetView): string {
+  if (!target.removed) return target.label;
+  const kind = referenceKindWord(target);
+  return kind === null ? target.label : `${kind}, ${target.label}`;
+}
+
 /** `NodeMark`'s kinds as a staged row draws them: a person is a circle, the rest tiles. */
 export type StagedMarkKind = "post" | "comment" | "person" | "topic";
 
@@ -227,6 +238,11 @@ export function StagedReference({
       markName={target.kind === "User" ? (target.displayName ?? target.handle ?? target.label) : undefined}
       sub={referenceKindWord(target)}
       src={target.kind === "User" ? null : (target.cover ?? null)}
+      // A standing citation whose target was removed wears the kept picks'
+      // removed-mark face, its controls named by the mark (EditCompose.md:55,
+      // CommentEdit.md:69; copy-voice "A standing citation whose target was
+      // removed").
+      removed={target.removed ? target.label : null}
       pair={{ pDirected: relevance, pInterest: support }}
       onRemove={onRemove}
       onEdit={onEdit}

@@ -2,7 +2,7 @@
 
 ALWAYS tagPicker.nameField wears the error ring GIVEN the typed name is refused
 
-ALWAYS tagPicker.refusal, A tag name is letters, digits, dot, dash and underscore., stands under tagPicker.nameField in place of tagPicker.rule GIVEN the typed name carries a character no name may carry
+ALWAYS tagPicker.refusal, A tag name is plain letters (a–z), digits, dot, dash and underscore., stands under tagPicker.nameField in place of tagPicker.rule GIVEN the typed name carries a character no name may carry
 
 ALWAYS tagPicker.refusal, A tag name is at most 128 characters., stands under tagPicker.nameField in place of tagPicker.rule GIVEN the typed name is longer than 128 characters
 

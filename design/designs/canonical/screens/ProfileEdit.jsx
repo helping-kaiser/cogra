@@ -52,10 +52,16 @@
      (`JoinErrors`) — this board drew no field refusal before. The name stays
      typed and Save still answers, as at `changed`. The errored field is a
      drawn copy beside the named one and carries no name, as `upload-refused`'s
-     line is, so no path moves. */
+     line is, so no path moves.
+   - `settling` is the edit opened while the last profile or picture change
+     has not landed (jakob 2026-11-30, 21: one change in flight at a time):
+     Save stays visible and inert and `Your last change is still settling.`
+     stands in the place `Nothing to sign yet` and `You can't sign right
+     now.` take, in the same quiet register, announced as a status — never
+     the bug notice. Named `settling` and its `line`. */
 export const NODE = "profileEdit";
-export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "upload-failed", "upload-refused", "refused", "name-reserved"], default: "rest" } };
-export const VALS = `nameShown: this.props.state === "name-reserved" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", monoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" ? "inline-flex" : "none", changeLabel: this.props.state === "picture" || this.props.state === "removed" ? "Change" : "Change picture", uploadFailedShown: this.props.state === "upload-failed" ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" ? "default" : "pointer"`;
+export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "upload-failed", "upload-refused", "refused", "name-reserved", "settling"], default: "rest" } };
+export const VALS = `nameShown: this.props.state === "name-reserved" ? "none" : "contents", nameReservedShown: this.props.state === "name-reserved" ? "contents" : "none", monoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "none" : "flex", photoShown: this.props.state === "picture" || this.props.state === "upload-failed" || this.props.state === "upload-refused" ? "flex" : "none", uploadRefusedShown: this.props.state === "upload-refused" ? "block" : "none", removeShown: this.props.state === "picture" ? "inline-flex" : "none", undoShown: this.props.state === "removed" ? "inline-flex" : "none", changeLabel: this.props.state === "picture" || this.props.state === "removed" ? "Change" : "Change picture", uploadFailedShown: this.props.state === "upload-failed" ? "block" : "none", nothingShown: this.props.state === "rest" || this.props.state === "picture" ? "flex" : "none", refusedShown: this.props.state === "refused" ? "flex" : "none", settlingShown: this.props.state === "settling" ? "flex" : "none", saveOpacity: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "settling" ? "var(--state-disabled)" : "1", saveCursor: this.props.state === "rest" || this.props.state === "picture" || this.props.state === "refused" || this.props.state === "settling" ? "default" : "pointer"`;
 
 const QUIET_LINE = {
   margin: 0,
@@ -98,7 +104,7 @@ export function Screen() {
         <div style={{ display: "{{nameReservedShown}}" }}>
           <TextField id="name-reserved" label="Display name" corner="Optional" kind="name" cap={50} value="CoGra" error={"That name isn't available."} />
         </div>
-        <TextField node="bio" label="Bio" corner="Optional" rows={3} cap={500} value="Field notes from the flats — salt, paper, and whatever the wind allows." />
+        <TextField node="bio" label="Bio" corner="Optional" rows={3} cap={500} value="Field notes from the flats. Salt, paper, and whatever the wind allows." />
         <TextField node="website" label="Website" corner="Optional" kind="url" autoComplete="url" enterKeyHint="go" cap={2048} value="solferreira.art" />
         <div style={{ flex: 1 }} />
         <div style={{ display: "{{nothingShown}}", flexDirection: "column" }}>
@@ -107,6 +113,9 @@ export function Screen() {
         <div role="status" style={{ display: "{{refusedShown}}", alignItems: "center", justifyContent: "center", gap: 4 }} data-node="refused">
           <p style={QUIET_LINE} data-node="line">You can&apos;t sign right now.</p>
           <HelpDot ariaLabel="Why signing waits" onOpen={() => {}} node="help" />
+        </div>
+        <div role="status" style={{ display: "{{settlingShown}}", alignItems: "center", justifyContent: "center" }} data-node="settling">
+          <p style={QUIET_LINE} data-node="line">Your last change is still settling.</p>
         </div>
         <Button style={{ width: "100%", opacity: "{{saveOpacity}}", cursor: "{{saveCursor}}" }} node="save">Save</Button>
       </div>

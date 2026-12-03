@@ -100,3 +100,5 @@ WHEN the knob crosses a zero line or meets the field's edge where the pick clamp
 WHEN the pick changes -> the readouts redraw at once AND NEVER the spoken readouts change before the pick has rested 500ms
 
 WHEN the pick has rested 500ms -> the spoken readouts say the pick and the landing once, politely, after whatever is being said AND NEVER they interrupt
+
+ALWAYS the pad's key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as PadKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep it pending, restore later, GIVEN the account can never sign again

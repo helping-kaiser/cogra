@@ -1,6 +1,6 @@
 # SignInLimited · `spec:design:behavior-sign-in-limited`
 
-WHEN the sign-in is refused by the login backoff -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed AND NEVER either field is marked
+WHEN the sign-in is refused by the login backoff or by the per-connection window, one answer the device cannot tell apart -> the line Too many tries in a row. Wait a moment, then try again. stands above Sign in AND the fields keep what was typed AND NEVER either field is marked
 
 ALWAYS the line names no figure and no countdown
 
@@ -47,6 +47,8 @@ WHEN the sign-in is taken GIVEN the backoff has passed -> the line goes AND the 
 WHEN the sign-in is refused for its email and password GIVEN the backoff has passed -> the line reads That email and password don't match. in the same place
 
 WHEN press Sign in GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands above Sign in AND Sign in stays, the retry
+
+WHEN press Sign in GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands above Sign in AND Sign in stays, the retry
 
 ALWAYS a line the server answered stands until the next press of Sign in, and only a field's local format line re-checks as the text changes
 

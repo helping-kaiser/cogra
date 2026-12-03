@@ -38,7 +38,7 @@ WHEN tap Change it GIVEN the new handle is taken or reserved -> the dialog close
 
 WHEN tap Change it GIVEN no answer reaches the device -> the dialog stays up AND the line That didn't send. Try again. stands in it AND Change it reads Retry AND NEVER the handle changes
 
-WHEN tap Change it GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the dialog stays up AND the line That didn't go through. Try again. stands in it AND Change it reads Retry AND NEVER the handle changes
+WHEN tap Change it GIVEN the server answers INTERNAL, FORBIDDEN or a BAD_INPUT naming no field -> the dialog stays up AND the line That didn't go through. Try again. stands in it AND Change it reads Retry AND NEVER the handle changes
 
 WHEN tap Keep it GIVEN Change it was not pressed -> the dialog closes onto the form with the new handle still typed AND focus returns to Change handle AND NEVER the handle changes
 

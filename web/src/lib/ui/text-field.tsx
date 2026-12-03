@@ -16,11 +16,14 @@
 
 import { useId } from "react";
 
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+
 export function TextField({
   label,
   value,
   onChange,
   testId,
+  node,
   type = "text",
   autoComplete,
   mono = false,
@@ -30,6 +33,8 @@ export function TextField({
   value: string;
   onChange: (value: string) => void;
   testId: string;
+  /** The registered field this is: its `label`, `input` and `support` then name the parts instead of `testId`. */
+  node?: DataNode;
   type?: "text" | "email" | "password";
   autoComplete?: string;
   mono?: boolean;
@@ -38,13 +43,17 @@ export function TextField({
   const id = useId();
   const errorId = `${id}-error`;
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={`text-label-large${error ? " text-error" : ""}`}>
+    <div className="flex flex-col gap-1" {...testAttributes(node)}>
+      <label
+        htmlFor={id}
+        className={`text-label-large${error ? " text-error" : ""}`}
+        {...testAttributes(part(node, "label"))}
+      >
         {label}
       </label>
       <input
         id={id}
-        data-testid={testId}
+        {...testAttributes(part(node, "input"), testId)}
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -56,7 +65,12 @@ export function TextField({
         }${mono ? " font-mono" : ""}`}
       />
       {error && (
-        <span id={errorId} role="alert" className="text-body-small text-error">
+        <span
+          id={errorId}
+          role="alert"
+          className="text-body-small text-error"
+          {...testAttributes(part(node, "support"))}
+        >
           {error}
         </span>
       )}

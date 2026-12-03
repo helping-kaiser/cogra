@@ -4,11 +4,12 @@
 // reel round) — the post card's action row turned on its side and laid over
 // the clip.
 //
-// THE ORDER IS RULED, top to bottom: author · opinion · comments · share · the
-// score (Reel.md:19). People lead; then the acts in the card's own order; THE
-// SCORE SITS LAST "because it is the door out of the stream: a thumb reaching
-// for the opinion never passes over the exit" (ReelRail.jsx:10-15). Topics,
-// the reference count and the reader's ⋮ are deliberately absent.
+// THE ORDER IS RULED, top to bottom: author · opinion · comments · share ·
+// score · ⋮ (Reel.md:25; ReelRail.jsx:10-21). People lead; then the acts in the
+// card's own order, then the score, the door to the post. THE ⋮ IS THE POST'S
+// MENU AND STANDS LOWEST, "as the dots end every such list" (Reel.md:27), named
+// as the card's is, `More on this post`. Topics and the reference count stay
+// absent: they belong to the detail the score opens.
 //
 // IT READS OVER ANY FRAME: every glyph white at 28px under one soft shadow on
 // the column (ReelRail.jsx:17-41, the measured K13 look), so nothing here takes
@@ -112,6 +113,7 @@ export function ReelRail({
   onOpenComments,
   share,
   score,
+  onOpenMenu,
   bottom,
   node,
   testId = "reel-rail",
@@ -126,6 +128,11 @@ export function ReelRail({
   /** Omitted where the browser has neither share door (`share.ts`). */
   share?: { onShare: () => void };
   score: { value?: string; settling: boolean; href: string; onOpen?: () => void };
+  /**
+   * The ⋮, `More on this post`: raises the post's menu over the stream
+   * (ReelRail.d.ts:46-47). Omitted, the ⋮ is not drawn.
+   */
+  onOpenMenu?: () => void;
   /** Distance from the surface's bottom edge; clears the bar and the caption. */
   bottom: string;
   node?: DataNode;
@@ -177,6 +184,15 @@ export function ReelRail({
         node={part(node, "score")}
         testId={`${testId}-score`}
       />
+      {onOpenMenu !== undefined && (
+        <ReelRailItem
+          label="More on this post"
+          glyph="more_vert"
+          onClick={onOpenMenu}
+          node={part(node, "menu")}
+          testId={`${testId}-menu`}
+        />
+      )}
     </div>
   );
 }

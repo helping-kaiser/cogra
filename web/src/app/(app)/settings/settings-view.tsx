@@ -48,7 +48,7 @@ import { forgetSeen } from "@/lib/history/seen-sync";
 import { forgetRecents } from "@/lib/search/recents";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
-import { useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
@@ -58,6 +58,7 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
 import {
@@ -76,8 +77,12 @@ import {
   carriedExpectationStore,
   type CarriedExpectationStore,
 } from "@/lib/signing/carried";
-import { useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
-import { useStanceInputMode, type StanceInputMode } from "@/lib/stance/input-mode";
+import { forgetConfirmMultiAction, useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
+import {
+  forgetStanceInputMode,
+  useStanceInputMode,
+  type StanceInputMode,
+} from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
 import { DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
@@ -104,6 +109,7 @@ import {
   signOutPath,
 } from "./settings-logic";
 import { SignOutConfirm } from "./sign-out-confirm";
+import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -185,7 +191,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -241,6 +247,8 @@ export function SettingsView({
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
+  const [lockFault, setLockFault] = useState<LockFault | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
@@ -448,9 +456,19 @@ export function SettingsView({
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
     if (accountId !== null) securityNotices.forget(accountId);
+    // The profile change's watch and its did-not-land notice are the same
+    // device-local tier (`profile/profile-change-fate.ts`).
+    if (accountId !== null) profileChangeFates.forget(accountId);
     // The report's kept words are this account's, as its draft is, and go
     // with it (`report/report-problem.ts`; seam 504 D2).
     if (accountId !== null) forgetKeptWords(accountId);
+    // The stance input and the multi-action confirmation are this account's
+    // choices kept on this device, and go with its other device material
+    // (`settings/account-preference.ts`; design/backlog.md item 20.10).
+    if (accountId !== null) {
+      forgetStanceInputMode(accountId);
+      forgetConfirmMultiAction(accountId);
+    }
   };
 
   const endSession = async (purge: boolean) => {
@@ -470,7 +488,18 @@ export function SettingsView({
 
   const onSignOut = async () => {
     if (signingOut) return;
-    const keyHere = keyOnDevice === "present";
+    // A tap before the key check answered waits for the answer, the row busy
+    // as any slow sign-out (Settings.md:187): "not known yet" must never read
+    // as "no key here", or an unbacked key goes without the dialog.
+    let key = keyOnDevice;
+    if (forget && key === "resolving") {
+      setSigningOut(true);
+      key = await store.actorKey().then(
+        (found): KeyOnDevice => (found === null ? "absent" : "present"),
+        (): KeyOnDevice => "unavailable",
+      );
+    }
+    const keyHere = key === "present";
     // A backup is positively known from the account's own read; without the
     // read, an absent retained seed still proves the upload happened
     // (`store.ts`), and anything else is unknown — which asks.
@@ -478,12 +507,48 @@ export function SettingsView({
     if (account === null && keyHere) {
       backed = await store.actorSeed().then((seed) => seed === null, () => false);
     }
-    const path = signOutPath({ forget, keyHere, backed });
+    const path = signOutPath({ forget, key, backed });
     if (path === "ask") {
+      setSigningOut(false);
+      setLockFault(null);
       setConfirmOpen(true);
       return;
     }
     await endSession(path === "purge");
+  };
+
+  /**
+   * The dialog's `Sign out, keep them locked` (SignOutConfirm.md:19): the
+   * session ends, and the key, the draft and any kept picks stay here sealed
+   * until this account signs in here again — `sign-out-locked.ts`. The seen
+   * record is never part of a lock and goes, as on the remote path (PR-69).
+   * With no lock to seal under, nothing is touched and the reader stays, the
+   * dialog up with the fault's line in it (NetworkError.md:67-69) — never
+   * on the snackbar.
+   */
+  const onKeepLocked = async () => {
+    if (signingOut) return;
+    const accountId = tokens.activeAccountId();
+    if (accountId === null) return;
+    setSigningOut(true);
+    const outcome = await signOutKeepingLocked({
+      account: accountId,
+      lock,
+      revoke: () => guard.run(() => revokeSession(client, null)),
+      clearTokens: () => tokens.clear(),
+    });
+    if (outcome.kind === "stayed") {
+      setSigningOut(false);
+      setLockFault(outcome.fault);
+      return;
+    }
+    setConfirmOpen(false);
+    forgetRecents(accountId);
+    try {
+      await forgetSeenRecord(accountId);
+    } catch {
+      // a cache of the server's view log; the sealing is what must not fail
+    }
   };
 
   const onForget = async () => {
@@ -962,6 +1027,9 @@ export function SettingsView({
             setConfirmOpen(false);
             router.push("/settings/backup");
           }}
+          onLock={() => void onKeepLocked()}
+          busy={signingOut}
+          fault={lockFault}
           onErase={() => {
             setConfirmOpen(false);
             void endSession(true);

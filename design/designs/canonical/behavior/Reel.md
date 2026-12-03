@@ -4,17 +4,43 @@ ALWAYS the stream carries every clip at least as tall as it is wide, portrait or
 
 ALWAYS no header labels the stream
 
-ALWAYS reel.stage runs the clip at its own full frame, edge to edge below the system status bar
+ALWAYS reel.stage shows the clip whole at its own shape, as large as the stage allows, centred on the stream's black, and never crops it
 
-ALWAYS the system status bar stays the system's, its strip never painted black or any colour by the stream, reel.washTop and reel.washBottom included
+ALWAYS a clip whose shape the post does not state streams like any other, shown whole at the shape the player reports, and never stays out of the stream for it
 
-ALWAYS the stream wears reel.soundDisc and reel.seekLine, and never a pause or the full transport
+ALWAYS the clip stands as wide as reel.stage with the stream's black above and below it, GIVEN the clip is less tall for its width than the stage, as a square or a 4:5 clip is, or a portrait clip on a screen taller than its shape
+
+ALWAYS the clip stands as tall as reel.stage with the stream's black beside it, GIVEN the clip is taller for its width than the stage
+
+ALWAYS reel.caption, reel.rail, reel.washTop and reel.washBottom keep their places over the stream's black, wherever the clip's edges fall
+
+ALWAYS reel.stage ends below the system status strip, the clip never running under it
+
+ALWAYS the system status strip shows the stream's dark ground with light icons while the stream stands, and the stream adds no paint of its own to it, reel.washTop included
+
+ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar every root wears, and never the stream's dark
+
+ALWAYS reel.stage and the stream's black end at reel.bottomBar's top edge, the bar's own hairline meeting the black
+
+ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never a pause or the full transport
+
+ALWAYS reel.seekLine stands nowhere while the first picture loads or while a clip cannot load, its cover or the black standing alone, there being nothing to seek yet
 
 ALWAYS reel.seekLine rides directly above reel.bottomBar, never on the screen's bottom edge
 
 ALWAYS reel.seekLine's ink stays a 3px line and its touch target is 48dp, rising from the track, with reel.caption standing clear above that target
 
 ALWAYS reel.caption.title stands on one line, cut at its end with …, reel.caption.handle above it and reel.caption.description below it in their places, GIVEN it is longer than the caption's line
+
+WHEN tap reel.caption.more -> reel.caption unfolds upward in its own column, clear of reel.rail on the right and of reel.seekLine's target below, AND reel.caption.more reads Less AND the clip plays on AND NEVER the stream pauses
+
+ALWAYS reel.caption stands at most half as tall as reel.stage, reel.caption.description scrolling inside it past that, GIVEN reel.caption is unfolded
+
+WHEN tap reel.caption.more GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines AND reel.caption.more reads More
+
+WHEN swipe to another clip GIVEN reel.caption is unfolded -> reel.caption folds back to its two lines
+
+ALWAYS the stream honours text scale and never caps it, every width on it scaling with the type, reel.caption.description keeping its two lines and reel.caption.title its one
 
 ALWAYS reel.bottomBar stays on the stream
 
@@ -68,11 +94,31 @@ WHEN swipe to another clip GIVEN the device suppresses autoplay -> that clip sta
 
 ALWAYS the stream never shows a clip's cover, its clip playing or paused on its own frame at its own shape
 
+ALWAYS the stream never shows a clip's cover while the clip can still load
+
+WHEN the stream waits for a clip's first picture -> reel.stage stands black AND NEVER the clip's cover stands in its place
+
+ALWAYS reel.stage.loading reads Loading… on the stream's plate, centred on reel.stage, GIVEN the wait for the clip's first picture is 200ms old
+
+ALWAYS reel.stage.loading reads Loading… on the stream's plate, centred on reel.stage over the frozen frame, GIVEN a playing clip has stalled for 200ms
+
+ALWAYS a wait on reel.stage shows no spinner and no progress
+
+ALWAYS a clip cannot load once the player itself reports that it cannot, and never after a time of the stream's own
+
 ALWAYS the clip's cover stands in the stream, whole at its own 4:5, centred on the stream's black, nothing cropped, GIVEN the clip itself cannot load and its cover has loaded
 
-WHEN the clip itself cannot load -> the outlined Retry stands alone on its cover AND NEVER a sentence stands with it
+WHEN the clip itself cannot load GIVEN its cover has loaded -> reel.stage.retry, the outlined Retry, stands alone on its cover AND NEVER a sentence stands with it
 
-WHEN press Retry on the cover of a clip that cannot load -> the clip is asked for again AND it plays in the cover's place once it loads
+WHEN the clip itself cannot load GIVEN its cover has not loaded either -> reel.stage.retry, the outlined Retry, stands alone centred on the stream's black AND NEVER a sentence stands with it
+
+WHEN press reel.stage.retry -> the clip is asked for again AND it plays in the place of its cover or of the black once it loads
+
+ALWAYS the post of a clip standing whole on reel.stage is seen once, veiled or not, however briefly it stands, and a clip only partly on screen during a swipe is not
+
+ALWAYS a clip keeps its position between a card and the stream, both ways, standing at the frame the other reached and never starting over
+
+WHEN the stream comes back from a post's page GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
@@ -86,7 +132,7 @@ WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the cli
 
 WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened -> the stream resumes the same clip at its position
 
-WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. in the failure voice followed by reel.rail.stanceLine.retry, Retry, on the stream's plate AND NEVER reel.snackbar carries the failure
+WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
 
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
@@ -102,12 +148,24 @@ WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands
 
 WHEN tap reel.rail.stance.anchor GIVEN the reader is signed out -> the join prompt opens over the paused clip
 
-WHEN tap reel.rail.author -> the author's profile opens AND its back arrow reads Back to the stream
+ALWAYS reel.rail.stance.anchor.face stands hollow in the locked look, GIVEN the reader is an applicant
+
+WHEN tap or press and hold reel.rail.stance.anchor GIVEN the reader is an applicant -> reel.snackbar reads You can give your opinion once you're in., as on the applicant's feed AND NEVER the pad opens AND NEVER a line stands beside the face
+
+ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applicant
+
+WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
+
+WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the reader's own profile opens in the stream's stack, on its posts tab, AND its back arrow reads Back to the stream
+
+ALWAYS the reader's own profile opened from the stream wears the header another person's profile has, the back arrow and the handle, the band with its gear, chats and bell gone, and keeps the reader's own row of Edit profile, Invites and ⋮
+
+WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
 
 WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -> the stream closes on the feed it narrowed
 
 WHEN press reel.backDisc GIVEN the stream was opened from anywhere else -> the stream closes onto where it was opened, the state the reader left exactly
 
-ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to with the tag's name from a tag page
+ALWAYS reel.backDisc reads Back to feed from the feed it narrowed, Back to Saved from Saved, Back to History from History, Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own and Back to #<thattag> from a tag's page
 
 ALWAYS reel.backDisc names the list the stream was opened from GIVEN the reader came back into the stream from a post's clip detail, the post never being where the stream was opened

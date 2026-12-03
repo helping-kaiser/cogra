@@ -38,7 +38,7 @@ export function Screen() {
           <ActsCard
             node="acts"
             rows={[
-              { label: "Edit", value: "The glovebox camera earns its keep — this is the print…", count: "1", countNoun: "edit" },
+              { label: "Edit", value: "The glovebox camera earns its keep. This is the print…", count: "1", countNoun: "edit" },
               { label: "Tags added", value: "#glovebox", count: "1", countNoun: "tag" },
               { label: "Tags withdrawn", value: "#coastroad", count: "1", countNoun: "tag" },
               { label: "Citations withdrawn", value: "Tide tables and the third headland — @juno", count: "2", countNoun: "thing" },

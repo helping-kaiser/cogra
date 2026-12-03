@@ -6,12 +6,11 @@
    AN ABSENT CONTROL EXPLAINS NOTHING ON ITS OWN (jakob 2026-09-03), so the
    tray carries the line this state needs: "A video is the whole post." It
    says why nothing else can join, in the space the controls left. Removing the clip (the tile's ×) gives the
-   step back. THE CAPTION IS THE SHAPE'S (jakob 2026-09-24, backlog item
-   104): a vertical clip skips the cover step — the shape keys the step, and
-   the device takes frame 1 silently (readme §13, the stored first frame) —
-   so a vertical clip's tray wears the trim "A video is the whole post."
-   instead: a promised step that never comes is a false sentence. This board
-   draws the landscape case.
+   step back. THE CAPTION IS ONE SENTENCE WHATEVER THE SHAPE (backlog item
+   104; round 42's shortenings, jakob 2026-11-12): a vertical clip skips the
+   cover step — the shape keys the step, and the device takes frame 1
+   silently (readme §13, the stored first frame) — and no clip's caption
+   promises one. This board draws the landscape case.
 
    NO "Show all": that sheet reorders a set and names its cover. One clip is
    not a set, and its cover is the next step's whole subject.

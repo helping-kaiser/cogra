@@ -259,15 +259,17 @@ lives in [api-spec.md](../implementation/api-spec.md).
    path** post-execution — payload removal is one-way, and the
    platform commits to the redaction once executed.
 
-**An applicant's deletion is immediate.** An applicant whose
-address is unfunded has nothing on L1 — nothing is on the graph to
-redact and no one's standing to protect — so the five steps do not
-apply: one in-app press deletes the account, credentials,
-application, staged acts and any key backup at once, with no mailed
-link and no grace period, and every session ends. A funded
-applicant cannot take that path: approval has already burned for
-its address and staged the Registration, so nothing may vanish
-under it. Until that Registration lands, no deletion opens; once it
+**An applicant's deletion is immediate.** An applicant whose signed
+approval of its Registration was never sent to L1 has nothing on L1
+— nothing is on the graph to redact and no one's standing to
+protect — so the five steps do not apply: one in-app press deletes
+the account, credentials, application, staged acts and any key
+backup at once, with no mailed link and no grace period, and every
+session ends. If an approval funded the address, the burn beneath
+L1 and the address's funding row stay — the address is never funded
+again — and the voucher's Opinion, which can no longer be ordered,
+is expired with the account. Once the Registration was sent, no
+deletion opens until it lands: it is an L1 fact on its way. Once it
 lands — vouched or not — the account has a node, and the member path
 above applies.
 

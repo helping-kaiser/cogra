@@ -64,12 +64,12 @@
     </plurals>
     <!-- THE TAGS-AND-REFERENCES SHEET (RefsSheet.jsx): what the counts
          open. Two groups, and one row per signed act — the leading mark
-         says the kind without a word beside it, so the kind is the row's
-         own second line and the pair rides its right edge. -->
+         says the kind without a word beside it; the kind is heard in the
+         row's spoken reading, never painted, and the pair rides its
+         right edge. -->
     <string name="content_refs_sheet_title">Tags &amp; references</string>
     <string name="content_refs_section_tags">Tags</string>
     <string name="content_refs_section_references">References</string>
-    <string name="content_refs_kind_tag">Tag</string>
     <!-- A citation at a person is a MENTION: the target's class is the
          whole distinction between quoting, embedding and mentioning. -->
     <string name="content_refs_kind_mention">Mention</string>
@@ -78,13 +78,6 @@
     <!-- A claim this instance cannot type is a reference and nothing
          more precise; it still counts, and still names its L1 id. -->
     <string name="content_refs_kind_reference">Reference</string>
-    <!-- The row, spoken: the object's or face's reading is lossy, so the
-         pair is spelled out beside it. A tag's word names a degree of
-         aboutness and is true of the row; a stance anchor's names a
-         feeling about a stance, which a citation is not — so the
-         citation's reading is its two axes and nothing else. -->
-    <string name="content_refs_row_tag">#%1$s, %2$s, relevance %3$s, confidence %4$s</string>
-    <string name="content_refs_row_reference">%1$s, %2$s, relevance %3$s, support %4$s</string>
 
     <!-- The affordance row. The comment count is spoken rather than
          drawn as a word — the row is glyph-plus-number, and the label
@@ -337,18 +330,15 @@
     <string name="content_upload_post_mixed_body">A post carries pictures or one video, not both.</string>
     <string name="content_upload_post_one_video">A post carries one video.</string>
     <string name="content_upload_comment_picture_count">That\'s more than a comment carries — up to four pictures.</string>
+    <!-- ComposePickedErrors.md:21, ReplyMediaErrors; copy-voice "Refused files". -->
+    <string name="content_upload_animated_gif">That GIF moves, and CoGra can\'t take a moving GIF here. A still one is fine.</string>
     <!-- Undrawn (a deviation candidate filed to design): the edits take no new clip yet, said as the web says it (pick.ts VIDEO_AT_EDIT). -->
     <string name="content_upload_video_at_edit">A video can\'t be added at an edit yet — post it on its own.</string>
 
-    <!-- The staged-clip tray caption for a VERTICAL clip: the shape whose
-         cover step is skipped (`ComposeWizardState.skipsCoverStep`), so the
-         full caption's second sentence — which previews that step — would
-         be a false promise. Blessed verbatim as the edit's own trim in
-         design/guidelines/copy-voice.md "Staging a video", extended to the
-         vertical pick by jakob 2026-09-24 (backlog item 104); see also
-         design/components/compose/PickTray.prompt.md "The clip caption is
-         the shape's." Non-vertical clips keep the full caption unchanged. -->
-    <string name="content_video_body_caption_vertical">A video is the whole post.</string>
+    <!-- The staged-clip tray caption, one line for every shape and for a
+         clip whose cover was chosen (`ComposePickVideo.md:7-9`,
+         `ComposePickVideoCover`; copy-voice "Staging a video"). -->
+    <string name="content_video_body_caption">A video is the whole post.</string>
 
     <!-- The comment an edit was opened on has since gone. -->
     <string name="content_comment_gone">That comment is no longer there.</string>
@@ -437,5 +427,9 @@
     <string name="content_reel_last_clip">That\'s the last clip here.</string>
     <string name="content_reel_loading">Loading…</string>
     <string name="content_reel_play">Play this video</string>
+    <string name="content_reel_back_tag">Back to #%1$s</string>
+    <string name="content_reel_more_failed">Couldn\'t load more</string>
+    <string name="content_reel_retry">Retry</string>
+    <string name="content_reel_retry_more">Retry loading more</string>
     <string name="content_back_stream">Back to the stream</string>
 </resources>

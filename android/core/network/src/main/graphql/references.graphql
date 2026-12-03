@@ -35,6 +35,12 @@ fragment ReferenceTargetFields on ReferenceTarget {
         value
       }
     }
+    # A cited post since removed keeps its citation and wears the removal
+    # mark where its name stood (RefsSheet.md:11, EditCompose.md:55). Its
+    # presence is what the face reads: AUTHOR and ACCOUNT read alike.
+    removal {
+      by
+    }
   }
   ... on Comment {
     id
@@ -48,6 +54,10 @@ fragment ReferenceTargetFields on ReferenceTarget {
       displayName {
         value
       }
+    }
+    # As the post's (RefsSheet.md:11, CommentEdit.md:69).
+    removal {
+      by
     }
     # A comment is read inside the post that carries it, and there is
     # no comment permalink — so the chip needs that post walked up

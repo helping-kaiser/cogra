@@ -84,6 +84,13 @@ interface IdentityStore {
 
     suspend fun saveActorSeed(seed: ByteArray)
 
+    /**
+     * Empties the active account's key slot. Only for a key the account
+     * never had: the ceremony's new key when the approval came first and
+     * the slot was empty before (RecoveryCode.md:37, :47).
+     */
+    suspend fun clearActorSeed()
+
     /** A sealed blob whose upload has not succeeded yet. */
     suspend fun pendingBackupBlob(): ByteArray?
 
@@ -194,9 +201,9 @@ interface IdentityStore {
     /**
      * Whether the active account's key is positively known to be backed up
      * on the server — set when an upload succeeds or the key was restored
-     * from its backup, cleared when a fresh key is minted. The device lock
-     * reads it as "backup positively known" (sign-out-custody §3.2 reading
-     * 1): absent is unknown, and unknown locks rather than purges.
+     * from its backup, cleared when a fresh key is minted. No custody
+     * decision reads it: a session ended elsewhere locks or keeps the key
+     * whatever it says, and the person's own sign-out asks the server.
      */
     suspend fun setKeyBacked(value: Boolean)
 

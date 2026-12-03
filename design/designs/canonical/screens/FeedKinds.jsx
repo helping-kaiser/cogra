@@ -79,7 +79,7 @@ export function Screen() {
           score="12.40"
           node="commentCard"
         />
-        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall — honey from the headland hives." score="11.70" node="profileCard" />
+        <ProfileFeedCard person={MIRA} src="inviter.jpg" bio="Runs the stand by the sea wall. Honey from the headland hives." score="11.70" node="profileCard" />
         <TagFeedCard id={SALTMAPS_TAG_ID} name="#saltmaps" through={["ada", "tobias"]} tagged={SALTMAPS_TAGGED} score="10.30" composeOpacity="{{lockOpacity}}" node="tagCard" />
         <PostCard {...SOL_POST} score="{{postScore}}" bundle={mkBundle(0.3, 0.45)} node="card" />
       </FeedList>

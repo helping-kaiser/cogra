@@ -193,6 +193,52 @@ describe("identity store", () => {
     expect(await store.pendingBackupBlob()).toBeNull();
   });
 
+  // The approved-meanwhile undo (RecoveryCode.md:37): the slot back exactly
+  // as it was read — a seedless (backed) key included, CryptoKey and all.
+  it("puts the key material back exactly as it was read", async () => {
+    await store.saveActor(randomBytes(32), true);
+    await store.clearActorSeed();
+    const before = (await store.actorKey())!;
+    const blob = randomBytes(64);
+    await store.savePendingBackupBlob(blob);
+    await store.saveHandshake("staged-1", await preSignedByAFreshKey());
+    const material = await store.keyMaterial();
+
+    await store.saveActor(randomBytes(32), true);
+    await store.clearPendingBackupBlob();
+    await store.clearHandshakes();
+    await store.saveHandshake("staged-new", await preSignedByAFreshKey());
+    await store.restoreKeyMaterial(material);
+
+    const restored = await store.actorKey();
+    expect(restored?.publicKeyBytes()).toEqual(before.publicKeyBytes());
+    const msg = new TextEncoder().encode("msg");
+    const signature = await restored!.signTagged(Tags.APPROVAL, msg);
+    expect(await verify(before.publicKeyBytes(), Tags.APPROVAL, msg, signature)).toBe(true);
+    expect(await store.actorSeed()).toBeNull();
+    expect(await store.pendingBackupBlob()).toEqual(blob);
+    expect(await store.handshakeIds()).toEqual(["staged-1"]);
+  });
+
+  it("puts an empty slot back as empty", async () => {
+    const material = await store.keyMaterial();
+    await store.saveActor(randomBytes(32), true);
+    await store.savePendingBackupBlob(randomBytes(64));
+    await store.saveHandshake("staged-1", await preSignedByAFreshKey());
+    await store.restoreKeyMaterial(material);
+    expect(await store.actorKey()).toBeNull();
+    expect(await store.pendingBackupBlob()).toBeNull();
+    expect(await store.handshakeIds()).toEqual([]);
+  });
+
+  it("never puts one account's material into another's slot", async () => {
+    const material = await store.keyMaterial();
+    account = ACCOUNT_B;
+    await store.saveActor(randomBytes(32), true);
+    await store.restoreKeyMaterial(material);
+    expect(await store.actorKey()).not.toBeNull();
+  });
+
   it("round-trips handshake material by staged-write id", async () => {
     const key = await ActorKey.generate();
     const pre = await key.preSign(sampleProposal(await key.address()));

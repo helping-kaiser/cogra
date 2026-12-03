@@ -13,13 +13,41 @@
    REGISTERED under the `verify` prefix (round 28, seam 254 A1), the
    verification family's surface `VerifyExpired` named: the brand mark `mark`
    (`ChangeEmailLinked`'s), `title`, `body`, and the way on `onward`. */
+/* THE `link` CHIP IS THE LINK'S CHECK (jakob 2026-12-03, question 59 (a)),
+   in `ResetNew`'s link-check shape: the line over an OUTLINED `Retry`, sized
+   to its word and leading the column, no mark and no heading, the email not
+   verified. `limited` is the check refused by its budget, `Too many tries.
+   Wait a little, then try again.`; `fault` the check with no answer, the
+   reset link's own `Can't reach the server — this link can't be checked
+   right now.` (PROPOSAL, round 82: the words, backlog 366). Named `fault`
+   and its `retry`, each copy keyed by the chip's value, as on `ResetNew`;
+   `verified` is the landing. */
 export const NODE = "verify";
+export const PROPS = { link: { editor: "enum", options: ["verified", "limited", "fault"], default: "verified" } };
+export const VALS = `verifiedShown: this.props.link === "verified" ? "flex" : "none", limitedShown: this.props.link === "limited" ? "block" : "none", faultShown: this.props.link === "fault" ? "block" : "none", checkShown: this.props.link === "verified" ? "none" : "flex"`;
+const FAULT = (message) => (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
+    <TransportError message={message} />
+    <Button variant="outline" size="sm" selfStart node="retry">
+      Retry
+    </Button>
+  </div>
+);
 export function Screen() {
   return (
+    <>
+    <div style={{ flex: 1, display: "{{checkShown}}", flexDirection: "column", padding: "32px 24px", overflow: "hidden" }}>
+      <div style={{ display: "{{limitedShown}}" }} data-node-chip="link" data-node-key="limited">
+        {FAULT("Too many tries. Wait a little, then try again.")}
+      </div>
+      <div style={{ display: "{{faultShown}}" }} data-node-chip="link" data-node-key="fault">
+        {FAULT("Can't reach the server — this link can't be checked right now.")}
+      </div>
+    </div>
     <div
       style={{
         flex: 1,
-        display: "flex",
+        display: "{{verifiedShown}}",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
@@ -62,5 +90,6 @@ export function Screen() {
         <Button variant="text" node="onward">Back to CoGra</Button>
       </div>
     </div>
+    </>
   );
 }

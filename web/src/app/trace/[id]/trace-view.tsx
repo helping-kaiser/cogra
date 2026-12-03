@@ -52,6 +52,7 @@ import {
   spokenPeople,
   spokenTrace,
   stepAge,
+  stepNoteTitle,
   stepPeople,
   stepSecondLine,
   stepTitle,
@@ -448,7 +449,8 @@ function StepLevel({
 }) {
   const step = steps[place - 1]!;
   const hop = carryingHop(step);
-  const title = stepTitle(path, step, context);
+  // THE NOTE KEEPS THE GIVER (RankHop.md:7); the row's giver-less title is not it.
+  const title = stepNoteTitle(path, step, context);
   const people = stepPeople(path, step, context);
   return (
     <>
@@ -461,7 +463,9 @@ function StepLevel({
           node={at("trace")}
         />
       </div>
-      <QuietNote node={at("note")}>{placeNote(title)}</QuietNote>
+      <QuietNote node={at("note")} lines={2}>
+        {placeNote(title)}
+      </QuietNote>
       <div className="flex flex-col">
         <FactRow
           label="What carries it"
@@ -484,18 +488,22 @@ function StepLevel({
 
 function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceStep; context: TraceContext }) {
   const hop = carryingHop(step);
+  // The opening line keeps the giver (RankRecords.md:3-5); each record says
+  // what it is in the words RankPath gives its step (RankRecords.md:15).
   const title = stepTitle(path, step, context);
   const pairs = memberPairs(path, step);
   const sum = memberSum(path, step);
   return (
     <>
-      <QuietNote node={at("note")}>{recordsNote(title, pairs.length)}</QuietNote>
+      <QuietNote node={at("note")} lines={2}>
+        {recordsNote(stepNoteTitle(path, step, context), pairs.length)}
+      </QuietNote>
       <div className="flex flex-col gap-2">
         {pairs.map(({ record, pDirected, pInterest }) => (
           <RecordRow
             key={record.id}
             record={record}
-            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:11).
+            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:15).
             what={title}
             when={recordAge(record, context.now)}
             pair={{ pDirected, pInterest }}

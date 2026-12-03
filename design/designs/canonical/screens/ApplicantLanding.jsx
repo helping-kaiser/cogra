@@ -26,10 +26,18 @@
    REGISTERED under the feed's own prefix (round 7), named as
    `ApplicantRejected` names the same shell: the card is `application`; the
    key-absent variant's door is `restore`, and its `body`, elements the
-   `keyAt` chip shows or hides: the card with the key here is its title alone. */
+   `keyAt` chip shows or hides: the card with the key here is its title alone.
+
+   THIS DEVICE REFUSED TO SIGN WHAT THE SERVER SENT (jakob 2026-11-30, 16d;
+   the feed-moments proposal's section 4b) is the `signing` chip's
+   `refused`: a refusal the device's own signer makes reads as an answered
+   refusal, and a card says it last on the card — `That didn't go through.`
+   with `Retry` at its end, the copy fault's form (`SigningPending row`, as
+   `ApplicantFeed`'s `attachFault`), in the ink the card's register scopes
+   (`TaskCard`, round 70). The title stays. Named `fault`. */
 export const NODE = "feed";
-export const PROPS = { keyAt: { editor: "enum", options: ["here", "elsewhere"], default: "here" } };
-export const VALS = `landingBody: this.props.keyAt === "elsewhere" ? "Your key was made on another device — open CoGra there, or restore the key to land here." : "", bodyShown: this.props.keyAt === "elsewhere" ? "block" : "none", restoreDoor: this.props.keyAt === "elsewhere" ? "inline-flex" : "none"`;
+export const PROPS = { keyAt: { editor: "enum", options: ["here", "elsewhere"], default: "here" }, signing: { editor: "enum", options: ["landing", "refused"], default: "landing" } };
+export const VALS = `refusedShown: this.props.signing === "refused" ? "block" : "none", landingBody: this.props.keyAt === "elsewhere" ? "Your key was made on another device — open CoGra there, or restore the key to land here." : "", bodyShown: this.props.keyAt === "elsewhere" ? "block" : "none", restoreDoor: this.props.keyAt === "elsewhere" ? "inline-flex" : "none"`;
 
 export function Screen() {
   return (
@@ -48,6 +56,11 @@ export function Screen() {
           <Button variant="outline" selfStart style={{ display: "{{restoreDoor}}" }} node="restore">
             Restore the key
           </Button>
+          <div style={{ display: "{{refusedShown}}" }} data-node-chip="signing" data-node-key="refused">
+            <div data-node="fault">
+              <SigningPending row message="That didn't go through." onRetry={() => {}} />
+            </div>
+          </div>
         </TaskCard>
         <PostCard {...ADA_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
         <PostCard {...TOBIAS_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />

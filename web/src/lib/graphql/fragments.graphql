@@ -321,6 +321,13 @@ fragment ReferenceClaimFields on ReferenceClaim {
       author {
         handle
       }
+      # A cited post since removed keeps its row and wears the removal
+      # mark in the name's place (RefsSheet.md:11, EditCompose.md:55,
+      # RefPairEdit.md:17). Its presence is what the face reads: AUTHOR and
+      # ACCOUNT both read `Removed by its author` (`RemovalAgent`).
+      removal {
+        by
+      }
     }
     ... on Comment {
       id
@@ -329,6 +336,10 @@ fragment ReferenceClaimFields on ReferenceClaim {
       }
       author {
         handle
+      }
+      # As the post's (RefsSheet.md:11, CommentEdit.md:69).
+      removal {
+        by
       }
       target {
         __typename

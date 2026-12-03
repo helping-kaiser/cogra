@@ -10,6 +10,7 @@ import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { writeReaderDefault } from "@/lib/feed/reader-default";
 import { atTheEnd, forgetStream, heldStream, streamBack } from "@/lib/reel/stream-session";
 import { createTokenStore } from "@/lib/session/token-store";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { streamRoot } from "@/app/reel/[id]/reel-view";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
@@ -137,6 +138,12 @@ function taggedComment(id: string, over: Record<string, unknown> = {}): Record<s
 }
 
 const REMOVED = { __typename: "Removal", at: "2026-11-18T10:00:00Z", by: "AUTHOR" };
+/** A passed proposal's removal (`RemovalAgent.MODERATION`), two hours ago as the board's `2h`. */
+const moderatedRemoval = () => ({
+  __typename: "Removal",
+  at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+  by: "MODERATION",
+});
 
 function hashtagDetail(name: string, taggedContent: unknown[] = []) {
   return {
@@ -227,6 +234,28 @@ describe("TopicView", () => {
     const card = screen.getByTestId(byNode("tagPage.card", "p1"));
     expect(header.compareDocumentPosition(actionRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(actionRow.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // design/readme.md §4, "Browse collapses, task pins": the topic page is in
+  // the Collapses column, and on web the collapsing surfaces adopt
+  // `CollapsingTop`. The header goes in it; the page's content never does.
+  it("collapses its header on the way down: the header rides the collapsing top, the content does not", async () => {
+    serve("rust", [row(postNode("p1", "About Rust"))]);
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const header = await screen.findByTestId("tagPage.header");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(header);
+    expect(top).not.toContainElement(screen.getByTestId("tagPage.actionRow"));
+    expect(top).not.toContainElement(screen.getByTestId(byNode("tagPage.card", "p1")));
+  });
+
+  it("collapses the header of the page that answers no, too", async () => {
+    server.use(gqlLink.query("HashtagDetail", () => HttpResponse.json({ data: { hashtag: null } })));
+    renderWithProviders(<TopicView name="salt maps" />, { writeSigner: fakeWriteSigner() });
+    const answer = await screen.findByTestId("topic-not-found");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(screen.getByTestId("topic-back"));
+    expect(top).not.toContainElement(answer);
   });
 
   it("renders the tagged posts, reusing PostCard", async () => {
@@ -678,11 +707,13 @@ describe("TopicView — the rows", () => {
       renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
       fireEvent.click(await screen.findByTestId(byNode("tagPage.card.tagsLine.counts", "p1")));
       const ownRow = await screen.findByTestId("topic-post-p1-refs-sheet-topic-rust");
+      // The row is the link (`ReferenceRow`), so an inert row is no link at all.
+      expect(ownRow.closest("a")).toBeNull();
       expect(within(ownRow).queryByRole("link")).toBeNull();
       expect(within(ownRow).getByText("rust")).toBeInTheDocument();
-      expect(
-        within(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm")).getByRole("link").getAttribute("href"),
-      ).toMatch(/^\/topics\/wasm\?from=/);
+      expect(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm").closest("a")?.getAttribute("href")).toMatch(
+        /^\/topics\/wasm\?from=/,
+      );
     });
   });
 
@@ -1030,6 +1061,77 @@ describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () =>
     expect(atTheEnd(session.snapshot)).toBe(true);
   });
 
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the page's list and the place, as the feed's memory.
+  it("back_from_the_stream_lands_on_the_tag_page_as_the_reader_left_it_its_list_and_its_place", async () => {
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    // Logs, then falls through to the page's own handler served above.
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = (from: string | null) =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <TopicView name="rust" from={from} />
+        </ScrollHostProvider>,
+        { writeSigner: fakeWriteSigner() },
+      );
+    const first = mount("search");
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    scroller.scrollTop = 640;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    expect(recallOrigin("tag:rust:search", null)?.place.offset).toBe(640);
+    first.unmount();
+    expect(reads).toEqual(["rust"]);
+
+    // The stream's back disc (`/topics/rust?from=search`): the list on the
+    // first frame and the place, read from nothing.
+    scroller.scrollTop = 0;
+    const back = mount("search");
+    expect(postCards()).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(scroller.scrollTop).toBe(640);
+    await act(async () => {});
+    expect(reads).toEqual(["rust"]);
+    back.unmount();
+
+    // Held one return long, and only for the page it left: the next arrival
+    // reads the tag afresh, at its top.
+    mount("search");
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
+  });
+
+  it("a_return_to_the_same_tag_from_another_origin_reads_it_afresh", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveMixed();
+    const reads: string[] = [];
+    server.use(
+      gqlLink.query("HashtagDetail", ({ variables }) => {
+        reads.push(variables.name as string);
+        return undefined;
+      }),
+    );
+    const first = renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p4"));
+    fireEvent.click(screen.getByTestId("topic-post-p4-stream-link"));
+    first.unmount();
+    renderWithProviders(<TopicView name="rust" from="feed" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(reads).toEqual(["rust", "rust"]));
+  });
+
   it("a_wide_clip_tap_on_the_tag_page_still_opens_the_post", async () => {
     serveMixed();
     renderWithProviders(<TopicView name="rust" from="search" />, { writeSigner: fakeWriteSigner() });
@@ -1089,6 +1191,78 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     expect(within(comment).getByTestId(byNode("tagPage.commentCard.authorChip", "c1"))).toHaveTextContent("@bob");
     expect(within(comment).getByTestId(byNode("tagPage.commentCard.target", "c1"))).toBeInTheDocument();
     expect(screen.getByTestId(byNode("tagPage.claim", "c1"))).toBeInTheDocument();
+  });
+
+  // TagPage.md:111 + LadderStates.md:21-25 (round 82, question 75): a row a
+  // passed proposal removed stands as the author's removal does, its mark the
+  // platform's — the line, the detail sentence, the removal's date under it —
+  // and never reads like the author's, which carries its date alone.
+  const moderatedPost = () => ({
+    ...postNode("p3", "Taken"),
+    title: moderated(null, "REDACTED"),
+    content: moderated(null, "REDACTED"),
+    removal: moderatedRemoval(),
+  });
+  const moderatedComment = () =>
+    taggedComment("c2", { content: moderated(null, "REDACTED"), removal: moderatedRemoval() });
+
+  it("with_removed_on_a_tagged_post_removed_under_the_platforms_rules_wears_the_platforms_mark_detail_and_date", async () => {
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    serve("rust", [row(moderatedPost()), row(removedPost())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const mark = await screen.findByTestId(byNode("tagPage.card.removalMark", "p3"));
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.line", "p3"))).toHaveTextContent(
+      /^Removed under the platform's rules$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.detail", "p3"))).toHaveTextContent(
+      /^A passed proposal removed it\. The decision is public\.$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.card.removalMark.when", "p3"))).toHaveTextContent(/^2h$/);
+    // Line, detail, then the date under them (LadderStates.md:23).
+    expect([...mark.children].map((part) => part.getAttribute("data-testid"))).toEqual([
+      "tagPage.card.removalMark.line",
+      "tagPage.card.removalMark.detail",
+      "tagPage.card.removalMark.when",
+    ]);
+    expect(screen.getByTestId(byNode("tagPage.card", "p3"))).not.toHaveTextContent("Taken");
+    expect(screen.getByTestId(byNode("tagPage.claim", "p3"))).toBeInTheDocument();
+    // The author's mark beside it never reads alike: no detail sentence.
+    expect(screen.getByTestId(byNode("tagPage.card.removalMark.line", "p1"))).toHaveTextContent(/^Removed by its author$/);
+    expect(screen.queryByTestId(byNode("tagPage.card.removalMark.detail", "p1"))).toBeNull();
+  });
+
+  it("with_removed_on_a_tagged_comment_removed_under_the_platforms_rules_wears_the_platforms_mark_detail_and_date", async () => {
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    serve("rust", [row(moderatedComment()), row(removedComment())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const comment = await screen.findByTestId(byNode("tagPage.commentCard", "c2"));
+    const mark = within(comment).getByTestId(byNode("tagPage.commentCard.removalMark", "c2"));
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.line", "c2"))).toHaveTextContent(
+      /^Removed under the platform's rules$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.detail", "c2"))).toHaveTextContent(
+      /^A passed proposal removed it\. The decision is public\.$/,
+    );
+    expect(within(mark).getByTestId(byNode("tagPage.commentCard.removalMark.when", "c2"))).toHaveTextContent(/^2h$/);
+    expect([...mark.children].map((part) => part.getAttribute("data-testid"))).toEqual([
+      "tagPage.commentCard.removalMark.line",
+      "tagPage.commentCard.removalMark.detail",
+      "tagPage.commentCard.removalMark.when",
+    ]);
+    // In the words' place, its author and its pointer kept (TagPage.md:57).
+    expect(comment).not.toHaveTextContent("nice crate");
+    expect(within(comment).getByTestId(byNode("tagPage.commentCard.authorChip", "c2"))).toHaveTextContent("@bob");
+    expect(within(comment).getByTestId(byNode("tagPage.commentCard.target", "c2"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("tagPage.claim", "c2"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("tagPage.commentCard.removalMark.detail", "c1"))).toBeNull();
+  });
+
+  it("with_removed_off_a_row_removed_under_the_platforms_rules_is_not_listed", async () => {
+    serve("rust", [row(moderatedPost()), row(postNode("p2", "More Rust")), row(moderatedComment())]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(postCards()).toEqual(["p2"]);
+    expect(screen.queryByTestId("tagPage.commentCard")).toBeNull();
   });
 
   it("the_readers_saved_default_with_removed_on_admits_it_where_no_filter_is_committed", async () => {
@@ -1190,6 +1364,12 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     row({ ...textPost(), content: moderated(null, "REDACTED"), removal: REMOVED }, 0.1, 1, true),
     row(taggedComment("c1", { content: moderated(null, "REDACTED"), removal: REMOVED }), 0.4, 0.9),
   ];
+  // The `post` and `comment` chips' `moderated` (round 82, question 75): the
+  // same rows removed under the platform's rules, the mark's detail line drawn.
+  const moderatedRows = () => [
+    row({ ...textPost(), content: moderated(null, "REDACTED"), removal: moderatedRemoval() }, 0.1, 1, true),
+    row(taggedComment("c1", { content: moderated(null, "REDACTED"), removal: moderatedRemoval() }), 0.4, 0.9),
+  ];
   // The `comment` chip's `pictures` and `clip` (round 62, seam 403.1): @ada's
   // tagged comment carrying the thread's two pictures, and its clip.
   const clip = () => ({
@@ -1240,6 +1420,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     const live = await census(liveRows());
     const media = await census(mediaRows());
     const removed = await census(removedRows(), true);
+    const platform = await census(moderatedRows(), true);
     // The `name` chip's `long` (round 63): a name the header's line cuts, so
     // the full-name heading stands — measured against stand-in widths.
     const lines = fakeLineLayout(332);
@@ -1248,7 +1429,8 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     );
     expect(longName.has("tagPage.name")).toBe(true);
     const missing = registered("TagPage").filter(
-      (path) => !live.has(path) && !media.has(path) && !removed.has(path) && !longName.has(path),
+      (path) =>
+        !live.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
     );
     expect(missing).toEqual([]);
   });

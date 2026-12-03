@@ -118,6 +118,26 @@ describe("CitedBySheet", () => {
     expect(only.querySelector('[data-testid="postDetail.citedBySheet.citation.mark"]')).toBeEmptyDOMElement();
   });
 
+  // Seam 546: a citing artifact a passed proposal removed reads the
+  // platform's line in the name's place (copy-voice, *Two removal marks*).
+  it.each([
+    ["AUTHOR", "Removed by its author"],
+    ["ACCOUNT", "Removed by its author"],
+    ["MODERATION", "Removed under the platform's rules"],
+  ])("names a citing post removed by %s by its own line", (by, line) => {
+    render(
+      <CitedBySheet
+        open
+        onClose={() => {}}
+        artifacts={[row("r", post("p-gone", "Gone", { removal: { at: "2026-10-01T00:00:00Z", by } } as never), 0.2, 0.2)]}
+        node={NODE}
+      />,
+    );
+    const only = screen.getByTestId(byNode("postDetail.citedBySheet.citation"));
+    expect(only).toHaveTextContent(line);
+    expect(only).not.toHaveTextContent("Gone");
+  });
+
   it("says the empty line rather than nothing — the comment's door is the only way here", () => {
     render(<CitedBySheet open onClose={() => {}} artifacts={[]} />);
     expect(screen.getByTestId("cited-by-sheet-empty")).toHaveTextContent(
