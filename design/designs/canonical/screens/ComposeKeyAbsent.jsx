@@ -26,7 +26,7 @@
    the way back, and there is nothing to commit until the key is here. What
    ends the column instead is the way out that keeps the draft.
 
-   THE `key` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
+   THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
    2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
    form): no recovery code and its only key lost. The read-back stands as
    here, and the notice's place says the standing card's own title and two
@@ -35,8 +35,8 @@
    nothing waits for a key that never comes. The header's back arrow and X
    are the ways out. The seal's generic door: every other seal's and
    edit's key-absent sidecar points here. */
-export const PROPS = { key: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
-export const VALS = `absentShown: this.props.key === "gone" ? "none" : "flex", goneShown: this.props.key === "gone" ? "flex" : "none"`;
+export const PROPS = { keyIs: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
+export const VALS = `absentShown: this.props.keyIs === "gone" ? "none" : "flex", goneShown: this.props.keyIs === "gone" ? "flex" : "none"`;
 export function Screen() {
   return (
     <>

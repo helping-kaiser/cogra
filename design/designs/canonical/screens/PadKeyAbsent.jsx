@@ -80,7 +80,7 @@
      account's current credentials (jakob, confirmed by the implementation
      side's security check). An invalidation ends the session; it is not a
      remote wipe. */
-/* THE `key` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
+/* THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
    2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
    form): no recovery code and its only key lost. The pad opens and the pick
    is made as here, and the key notice's place says the standing card's own
@@ -92,8 +92,8 @@
    unnamed, so no path moves; this is the generic door, and every other
    signing door's sidecar points here or at `ComposeKeyAbsent`'s. */
 export const NODE = "feed";
-export const PROPS = { key: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
-export const VALS = `absentShown: this.props.key === "gone" ? "none" : "contents", goneShown: this.props.key === "gone" ? "contents" : "none"`;
+export const PROPS = { keyIs: { editor: "enum", options: ["absent", "gone"], default: "absent" } };
+export const VALS = `absentShown: this.props.keyIs === "gone" ? "none" : "contents", goneShown: this.props.keyIs === "gone" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>

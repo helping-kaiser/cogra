@@ -7250,7 +7250,7 @@ or keep-the-draft answer (no new words; a kept pick or draft could only wait for
 comes); (b) one new line per door pointing at the card on the feed; (c) (a) with the keep-the-draft
 answers kept. Recommendation (a). His call.
 Ruled by jakob 2026-12-03, question 13 (a): each door says the standing card's own sentences, no keep-pending, no keep-the-draft (`FeedLockLost.md`, copy-voice, round 81). Drawn in round 82. His side question is 365.
-Round 82 draws the form as a PROPOSAL on the generic doors (`PadKeyAbsent`'s and `ComposeKeyAbsent`'s `key` = `gone`); the other doors' sidecars point to them.
+Round 82 draws the form as a PROPOSAL on the generic doors (`PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs` = `gone`); the other doors' sidecars point to them.
 
 ### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 

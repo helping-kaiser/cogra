@@ -2752,7 +2752,7 @@ says the card's own sentences in its key notice's place, and offers
 neither `Keep it pending, restore later` nor `Keep the draft`: nothing
 waits for a key that never comes (jakob 2026-12-03, question 13 (a)).
 **Drawn** on the generic doors, `PadKeyAbsent`'s and `ComposeKeyAbsent`'s
-`key` = `gone`: the card's title and both sentences in the key notice's
+`keyIs` = `gone`: the card's title and both sentences in the key notice's
 panel, no "?" and no control in it (*proposed*, round 82: the form).
 
 **No screen lock** (Android, in front of every reveal or replace):

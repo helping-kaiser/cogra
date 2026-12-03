@@ -13768,7 +13768,7 @@ row that leaves. Only words that already stand.
   mark, and the `moderated` value on `ProfilePosts`, `ProfileComments`,
   their own twins and `TagPage` (75).
 - **PROPOSALS:** the form of the dead-key door on the pad and the seal
-  (13: `PadKeyAbsent`'s and `ComposeKeyAbsent`'s `key`'s `gone`, the
+  (13: `PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs`'s `gone`, the
   standing card's words in the notice, no way to restore; the other doors
   point to them); the refused device lock's place on `Settings` (38,
   `lock`'s `refused`); the verification landing's no-answer words (59,
