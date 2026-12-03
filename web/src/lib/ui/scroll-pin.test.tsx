@@ -1,6 +1,8 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { ScrollHostProvider, useScrollHost } from "./scroll-host";
 
 import {
   anchorIn,
@@ -232,6 +234,70 @@ describe("holding the reader's place", () => {
   it("stands on the offset alone when the anchor is no longer in the list", () => {
     render(<Pinned place={{ offset: 1000, anchorId: "gone", anchorTop: 120 }} />);
     expect(scroller.scrollTop).toBe(1000);
+  });
+});
+
+// A COLD LOAD — a typed address, a reload — mounts the shell and the surface in
+// ONE commit. The scroller is the shell's element and the surface sits inside
+// it, so React attaches the shell's ref only after the surface's own layout
+// effects have run: in that commit the surface's layout effect sees no
+// scroller. After a client-side navigation the shell is already standing and
+// the ref is set; these tests pin that a cold load ends up the same.
+describe("on a cold load, where the shell and the surface mount in one commit", () => {
+  function Surface({ record }: { record: (place: ScrollPlace) => void }) {
+    usePinnedPlace({ host: useScrollHost(), place: null, record });
+    return (
+      <>
+        <div data-scroll-anchor="a" />
+        <div data-scroll-anchor="b" />
+      </>
+    );
+  }
+  function NextSurface() {
+    const host = useScrollHost();
+    useLayoutEffect(() => {
+      const scroller = host?.current;
+      if (!scroller) return;
+      scroller.scrollTop = 0;
+      fireEvent.scroll(scroller);
+    }, [host]);
+    return null;
+  }
+  /** The shell as `shell.tsx` builds it: the scroller is a ref on its own element. */
+  function Shell({ leaving = false, record }: { leaving?: boolean; record: (place: ScrollPlace) => void }) {
+    const scroller = useRef<HTMLDivElement>(null);
+    return (
+      <ScrollHostProvider value={scroller}>
+        <div ref={scroller} data-testid="app-scroller">
+          {leaving ? <NextSurface /> : <Surface record={record} />}
+        </div>
+      </ScrollHostProvider>
+    );
+  }
+  const twoFrames = () =>
+    act(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+  it("records where the reader scrolls the shell's scroller to", async () => {
+    const places: ScrollPlace[] = [];
+    render(<Shell record={(next) => places.push(next)} />);
+    const scroller = screen.getByTestId("app-scroller");
+    scroller.scrollTop = 1240;
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(places.at(-1)?.offset).toBe(1240));
+  });
+
+  it("still hears nothing the next surface does to the scroller as it swaps in", async () => {
+    const places: ScrollPlace[] = [];
+    const record = (next: ScrollPlace) => places.push(next);
+    const view = render(<Shell record={record} />);
+    const scroller = screen.getByTestId("app-scroller");
+    scroller.scrollTop = 1240;
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(places.at(-1)?.offset).toBe(1240));
+
+    view.rerender(<Shell leaving record={record} />);
+    await twoFrames();
+    expect(places.at(-1)?.offset).toBe(1240);
   });
 });
 
