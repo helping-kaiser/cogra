@@ -207,6 +207,42 @@ class HomeViewModelTest {
         assertThat(vm.state.value.vouchCardStands).isTrue()
     }
 
+    private fun publicOf(key: ActorKey) = java.util.Base64.getEncoder().encodeToString(key.publicKeyBytes())
+
+    /** The account's own key in the slot: no key card. */
+    @Test
+    fun aMemberHoldingTheAttachedKeyIsNoHusk() = homeTest {
+        account.profile = member().copy(actorPubkey = publicOf(actor))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.huskWarning).isFalse()
+        assertThat(vm.state.value.keyElsewhere).isFalse()
+    }
+
+    /**
+     * RecoveryCode.md:37 — a slot key the account does not have (approved
+     * meanwhile, the ceremony's key or an older one left behind) is the key
+     * elsewhere: the member's restore card stands.
+     */
+    @Test
+    fun aMemberHoldingAKeyTheAccountDoesNotHaveSeesTheKeyCard() = homeTest {
+        account.profile = member().copy(actorPubkey = publicOf(ActorKey.generate()))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.huskWarning).isTrue()
+        assertThat(vm.state.value.keyElsewhere).isTrue()
+    }
+
+    /** No key in the slot, the attached key known: the card stands. */
+    @Test
+    fun aMemberWithNoKeyHereSeesTheKeyCard() = homeTest {
+        identity.seed = null
+        account.profile = member().copy(actorPubkey = publicOf(actor))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.keyElsewhere).isTrue()
+    }
+
     @Test
     fun aCompletedPairShowsNoCardOnAFreshDevice() = homeTest {
         account.profile = member(hasReciprocated = true)
