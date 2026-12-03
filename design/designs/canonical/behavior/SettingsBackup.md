@@ -30,7 +30,7 @@ WHEN press Create a new recovery code GIVEN no answer reaches the device -> the 
 
 WHEN press Create a new recovery code GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Create a new recovery code AND Create a new recovery code stays, the retry AND NEVER the old backup changes
 
-WHEN the new code is typed back on the code screen -> the new backup uploads AND the old code stops working AND a notice of the replacement is mailed AND settings returns with the snackbar Your key is backed up with the new code.
+WHEN the new code is typed back on the code screen and its backup's upload lands -> the old code stops working AND a notice of the replacement is mailed AND settings returns with the snackbar Your key is backed up with the new code.
 
 WHEN the code screen is left before the new code is typed back -> the old backup stands exactly as it was AND the old code keeps working
 

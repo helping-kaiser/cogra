@@ -46,9 +46,13 @@ WHEN press I've written it down GIVEN the last upload was answered CHALLENGE_EXP
 
 WHEN press I've written it down GIVEN the last upload was answered SIGNATURE_INVALID -> the upload is signed again
 
-WHEN the tab is closed or the app is killed before the code confirms -> nothing this screen would make exists AND the next open shows what stood before the ceremony exactly as it was
+WHEN the tab is closed or the app is killed before the key is attached and before a new backup has landed -> nothing this screen would make exists AND the next open shows what stood before the ceremony exactly as it was
 
-ALWAYS the old code keeps working until the new one is confirmed GIVEN a code being replaced
+WHEN the tab is closed or the app is killed GIVEN the ceremony's key was attached and its backup's upload was refused or never answered -> the account stands exactly as after I accept the risk is taken, its key attached and kept with no backup and a recovery code to make in settings AND NEVER the code screen comes back
+
+ALWAYS an account reads as backed up, in every rule that asks whether its key is backed, only GIVEN this device saw the code typed back and the backup's upload land
+
+ALWAYS the old code keeps working until the new one is typed back and its backup has landed GIVEN a code being replaced
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
