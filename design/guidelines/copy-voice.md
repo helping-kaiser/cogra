@@ -4353,6 +4353,21 @@ before it is signed. The ask link's pad carries the same two lines. The
 pad's "?" is named `How vouching works`, and its text stands in place in
 the pad (*The "?" dialogs*).
 
+**After a fault behind an approval that was taken, the pad holds its
+pick** (jakob 2026-12-03, question 26 (a)). The approval fixes the
+opinion's values with it and the server takes no second approval, so the
+pick cannot move and `Retry` signs that vouch at the approved pick; the
+general pad rule (`Retry` signs the pick the pad shows) holds everywhere
+else. When the application turned unusable since the pad opened, `Set`
+closes the pad and the case answers in its own words, never a `Retry`
+that sends the refused approval again (question 65 (a)): the landed case
+opens `@noor is already in` (`VouchAskUnusable`), the not-registered case
+answers as its row does (`Not fully registered yet`, the snackbar `@imke
+has to finish registering before you can approve`). Approved or closed
+elsewhere, and can no longer be approved, have no words yet (backlog
+345). The vouch's own act is said as signed, never as landed: it lands
+with the applicant's registration (question 42).
+
 **The eighth notification reads `@rafa is ready for your approval`** —
 a state rather than an act, and the one row in that list that is. What
 happened is that a second proof landed, which is nothing a reader can
