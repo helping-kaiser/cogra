@@ -7,13 +7,24 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { PreparedKey } from "@/lib/identity/key-ceremony";
+import { ceremonyBackHref } from "@/lib/identity/key-custody-routes";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
 import { Button } from "@/lib/ui/button";
-import { Card } from "@/lib/ui/card";
-import { pressFaultLine, RecoveryCode } from "@/lib/ui/recovery-code";
+import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { TransportError } from "@/lib/ui/transport-error";
+import { DialogSurface } from "@/lib/ui2/dialog-surface";
+import { PillButton } from "@/lib/ui2/pill-button";
+import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
 
-export function KeyCeremonyView() {
+/** The ceremony's ending (RecoveryCode.md:33). */
+export const KEY_MADE_AND_BACKED_UP = "Key made and backed up.";
+
+/**
+ * `from` is the door the ceremony was opened by (`?from=settings` from a key
+ * row in settings, else the applicant's feed): where its end returns.
+ */
+export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   const ceremony = useKeyCeremony();
   const flow = useRegistrationFlow();
   const progress = useRegistrationProgress();
@@ -23,6 +34,7 @@ export function KeyCeremonyView() {
   const [prepared, setPrepared] = useState<PreparedKey | null>(null);
   const recoveryCode = prepared?.code ?? null;
   const [confirmingDecline, setConfirmingDecline] = useState(false);
+  const [askingReady, setAskingReady] = useState(false);
   const [attachError, setAttachError] = useState<"network" | "keyInUse" | null>(null);
 
   // Already attached and not mid-ceremony: nothing to do here.
@@ -69,10 +81,18 @@ export function KeyCeremonyView() {
     return true;
   };
 
-  // Mints and seals in memory only; the key is kept, attached and backed up
-  // at the typed-back press (RecoveryCode.md:33).
-  const onAccept = async () => {
+  // `Create my recovery code` asks first (KeyConfirm.md:3): nothing is made
+  // and no code shows until `Show my code` answers.
+  const onAccept = () => {
     if (inProgress || prepared !== null) return;
+    setAskingReady(true);
+  };
+
+  // Mints and seals in memory only; the key is kept, attached and backed up
+  // at the typed-back press (RecoveryCode.md:33, KeyConfirm.md:15).
+  const onShowCode = async () => {
+    if (inProgress || prepared !== null) return;
+    setAskingReady(false);
     setInProgress(true);
     setAttachError(null);
     const next = await ceremony.prepareBackedKey();
@@ -88,12 +108,41 @@ export function KeyCeremonyView() {
     finish();
   };
 
+  if (prepared !== null) {
+    return (
+      <RecoveryCodeScreen
+        testId="backup_code"
+        code={prepared.code}
+        onConfirmed={async () => {
+          const answer = await prepared.confirm();
+          switch (answer.kind) {
+            case "backedUp":
+              // RecoveryCode.md:33: back where the ceremony began, and the
+              // snackbar says so there — carried, since this screen is gone
+              // by the time it shows.
+              carrySnackbar(KEY_MADE_AND_BACKED_UP);
+              flow.ensureAdvancing();
+              router.replace(ceremonyBackHref(from));
+              return null;
+            case "approvedMeanwhile":
+              // RecoveryCode.md:37, KeyCeremony.md:33: the ceremony ends into
+              // the feed, whose head is the member's key-elsewhere card — no
+              // line, no Retry, no snackbar.
+              finish();
+              return null;
+            default:
+              return pressFaultLine(answer);
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-12">
       <h1 className="text-headline-small">Your key, your actor</h1>
 
-      {prepared === null ? (
-        <>
+      <>
           <p className="text-body-medium text-on-surface-variant">
             Your posts, relationships, and standing belong to a signing key that lives only on your
             devices — CoGra never holds it. A recovery code lets you restore that key if this
@@ -163,23 +212,28 @@ export function KeyCeremonyView() {
               </Button>
             </div>
           )}
-        </>
-      ) : (
-        <>
-          <Card>
-            <RecoveryCode
-              testId="backup_code"
-              code={prepared.code}
-              explainer="Write this code down and keep it somewhere safe. It is shown only this once — CoGra cannot recover it for you."
-              onConfirmed={async () => {
-                const answer = await prepared.confirm();
-                if (answer.kind !== "backedUp") return pressFaultLine(answer);
-                finish();
-                return null;
-              }}
-            />
-          </Card>
-        </>
+      </>
+      {askingReady && (
+        // KeyConfirm: Cancel, the scrim, Back and Escape close it with
+        // nothing made; `Show my code` is the filled answer.
+        <DialogSurface
+          title="Ready to record your code?"
+          body={[
+            "The next screen shows your recovery code — 26 characters, shown once, meant only for your eyes. Have somewhere safe ready to keep it, and you stay on that screen until the code is confirmed.",
+          ]}
+          onDismiss={() => setAskingReady(false)}
+          testId="key_confirm"
+          actions={
+            <>
+              <PillButton testId="key_confirm_cancel" variant="text" onClick={() => setAskingReady(false)}>
+                Cancel
+              </PillButton>
+              <PillButton testId="key_confirm_show" onClick={() => void onShowCode()}>
+                Show my code
+              </PillButton>
+            </>
+          }
+        />
       )}
     </main>
   );
