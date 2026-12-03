@@ -1,0 +1,50 @@
+# WHERE AN EDITED NODE STANDS: landed or still settling, and whether its
+# payload was removed — the two facts the edit's hold reads (EditCompose.md,
+# CommentEdit.md, ProfileEdit.md: "the last change ... has not landed").
+#
+# `landing` alone carries the hold: "An unlanded edit leaves its node PENDING,
+# because the text on screen is the pending version" (api-spec.md, `Landing`),
+# and a node that has not landed itself is PENDING the same way. `removal`
+# tells the refusal that names `id` for an edit in flight from the one that
+# names it for a removed node (EditCompose.md: "the same code refusing an edit
+# of a post removed while the edit stood open").
+#
+# A node read this small rather than the surface's own read: the post edit's
+# open read is the detail with its first comment page, and a hold re-reads
+# once per epoch until it lifts.
+query PostEditStanding($id: UUID!) {
+  post(id: $id) {
+    id
+    landing {
+      state
+    }
+    removal {
+      at
+      by
+    }
+  }
+}
+
+query CommentEditStanding($id: UUID!) {
+  comment(id: $id) {
+    id
+    landing {
+      state
+    }
+    removal {
+      at
+      by
+    }
+  }
+}
+
+# The viewer's own profile: PENDING while a profile or picture change is
+# unlanded (User.landing: "an unlanded update leaves it pending").
+query MyProfileStanding {
+  me {
+    id
+    landing {
+      state
+    }
+  }
+}
