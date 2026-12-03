@@ -646,7 +646,7 @@ class OnboardingViewModelsTest {
     }
 
     @Test
-    fun theDeclinePathsAttachRefusalsStayTheirOwn() = runTest(dispatcher) {
+    fun aKeyBoundElsewhereReadsLikeAnyOtherRefusal() = runTest(dispatcher) {
         onboarding.attachOutcome = Outcome.Refused(
             listOf(
                 UserError(
@@ -660,9 +660,11 @@ class OnboardingViewModelsTest {
         vm.onDeclineBackup()
         vm.onConfirmDecline()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.attachError).isEqualTo(AttachError.KEY_IN_USE)
+        // Its own line is retired (question 71): the general failure.
+        assertThat(vm.state.value.attachError).isEqualTo(AttachError.NETWORK)
+        assertThat(vm.state.value.recoveryCode).isNull()
 
-        // Any other refusal stays the transient story.
+        // Any other refusal reads the same.
         onboarding.attachOutcome = Outcome.Refused(
             listOf(UserError(code = ErrorCode.BAD_INPUT, message = "bad", field = null)),
         )

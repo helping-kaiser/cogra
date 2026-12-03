@@ -2,9 +2,7 @@ package com.cogra.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
-import com.cogra.domain.has
 import com.cogra.domain.identity.CeremonyBackup
 import com.cogra.domain.identity.KeyCeremony
 import com.cogra.domain.identity.UnconfirmedBackup
@@ -18,14 +16,11 @@ import kotlinx.coroutines.launch
 
 /** Why the attach did not land; the same choice retries it. */
 enum class AttachError {
-    /** Transport failed or the server refused for a transient reason. */
-    NETWORK,
-
     /**
-     * ACTOR_KEY_IN_USE: the key is bound to a different account — an
-     * address binds at most one account (auth.md §Application).
+     * Transport failed or the server refused — `ACTOR_KEY_IN_USE` included,
+     * whose own line is retired (seam 551, question 71).
      */
-    KEY_IN_USE,
+    NETWORK,
 }
 
 data class KeyCeremonyUiState(
@@ -85,8 +80,9 @@ class KeyCeremonyViewModel @Inject constructor(
         viewModelScope.launch {
             when (val ended = ceremony.confirmBackup(backup)) {
                 // The approval came first (RecoveryCode.md:37): the ceremony
-                // ends with no fault line and no snackbar, and the feed's poll
-                // shows the member's key-elsewhere card.
+                // ends with no fault line and no snackbar. With no key left on
+                // this device the feed's head shows the restore card
+                // (KeyRestoreBanner, the member husk).
                 CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE -> {
                     unconfirmed = null
                     _state.update {
@@ -112,7 +108,7 @@ class KeyCeremonyViewModel @Inject constructor(
             ceremony.createActorKey()
             val attached = ceremony.attachActorKey()
             if (attached !is Outcome.Success) {
-                _state.update { it.copy(inProgress = false, attachError = attached.asAttachError()) }
+                _state.update { it.copy(inProgress = false, attachError = AttachError.NETWORK) }
                 return@launch
             }
             _state.update { it.copy(inProgress = false) }
@@ -125,11 +121,4 @@ class KeyCeremonyViewModel @Inject constructor(
         registration.ensureAdvancing()
         _state.update { it.copy(done = true) }
     }
-
-    private fun Outcome<*>.asAttachError(): AttachError =
-        if (this is Outcome.Refused && has(ErrorCode.ACTOR_KEY_IN_USE)) {
-            AttachError.KEY_IN_USE
-        } else {
-            AttachError.NETWORK
-        }
 }

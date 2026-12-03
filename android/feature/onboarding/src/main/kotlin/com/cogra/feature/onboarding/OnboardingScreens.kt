@@ -111,7 +111,6 @@ fun KeyCeremonyScreen(
             Text(stringResource(R.string.backup_explainer))
             when (state.attachError) {
                 AttachError.NETWORK -> ErrorLine(R.string.error_transport, testTag = "ceremony_attach_error")
-                AttachError.KEY_IN_USE -> ErrorLine(R.string.error_key_in_use, testTag = "ceremony_key_in_use")
                 null -> Unit
             }
             if (state.inProgress) {
