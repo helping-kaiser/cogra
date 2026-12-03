@@ -1,21 +1,26 @@
 // The recovery-code flows Settings' Recovery code row opens.
 //
-// DRIFT (the YourKey-and-backup-replacement packet): `SettingsBackup`,
-// `SettingsBackupNone` and their states are that packet's boards. Until
-// it lands, this INTERIM route holds the backup surface the page used to
-// carry inline — enable late or replace the code — moved off the page
-// unchanged, so the rebuilt page keeps every door it had.
+// The replace screen — a code exists and the key is here — is the
+// `SettingsBackup` board's Android layout (`SettingsBackupBody` with `app`).
+// DRIFT (the YourKey-and-backup-replacement packet): `SettingsBackupNone`
+// and `SettingsBackupKeyAbsent` are that packet's boards. Until it lands,
+// this INTERIM offer holds those two cases — make a first code, or no key
+// here — as the page used to carry them inline.
 
 package com.cogra.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -33,27 +38,39 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.CograSnackbarHost
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.RecoveryCodeBackRefusal
 import com.cogra.core.designsystem.RecoveryCodeConfirm
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.TaskPage
+import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.dateLine
 import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.identity.recoveryCodePrefixDiverged
 import com.cogra.domain.identity.recoveryCodeTypedBack
+import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 data class BackupUiState(
     val actorPresent: Boolean = false,
+    /** The account read has answered (or failed): until then the body waits ([BackupViewModel] starts it false). */
+    val loaded: Boolean = true,
+    /** When the account's current recovery code was made; null when none is known. */
+    val backupMadeAt: Instant? = null,
     val busy: Boolean = false,
     /** A fresh backup code to display exactly once; never persisted. */
     val newBackupCode: String? = null,
@@ -68,7 +85,10 @@ data class BackupUiState(
     /** One-shot snackbar fault; consumed after display. */
     val fault: ErrorCode? = null,
     val transportFault: Boolean = false,
-)
+) {
+    /** The replace screen: a code exists to replace, and the key it seals is here. */
+    val replacing: Boolean get() = actorPresent && backupMadeAt != null
+}
 
 /**
  * Enable late or replace the code. The new code is made and shown with
@@ -82,8 +102,9 @@ data class BackupUiState(
 class BackupViewModel @Inject constructor(
     private val backup: BackupManager,
     private val identity: IdentityStore,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(BackupUiState())
+    private val _state = MutableStateFlow(BackupUiState(loaded = false))
     val state = _state.asStateFlow()
 
     /** The shown code's blob, until the press lands it. */
@@ -93,6 +114,10 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             val present = identity.actorSeed() != null
             _state.update { it.copy(actorPresent = present) }
+            // The replace screen names the current code's day (SettingsBackup's
+            // body); an unread account leaves the interim offer, which claims none.
+            val made = (settings.settingsAccount() as? Outcome.Success)?.value?.keyBackupCreatedAt
+            _state.update { it.copy(backupMadeAt = made, loaded = true) }
         }
     }
 
@@ -184,6 +209,18 @@ fun BackupScreen(
     val gate = rememberKeyGateRunner(keyGate)
     val replaceSubtitle = stringResource(R.string.key_gate_replace)
     KeyGateWarning(gate)
+    val made = state.backupMadeAt
+    if (state.newBackupCode == null && state.replacing && made != null) {
+        ReplacePage(
+            madeAt = made,
+            busy = state.busy,
+            onBack = onBack,
+            onCreate = { gate.run(replaceSubtitle, onCreateBackup) },
+            snackbar = snackbar,
+            deletionBand = deletionBand,
+        )
+        return
+    }
     // While the code shows, the typed-back confirmation is the only way out:
     // the header offers none and Back is answered (RecoveryCode.md:9, :11, :13).
     if (state.newBackupCode != null) RecoveryCodeBackRefusal(snackbar)
@@ -211,7 +248,9 @@ fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when (val code = state.newBackupCode) {
-                null -> BackupOffer(state, onCreate = { gate.run(replaceSubtitle, onCreateBackup) }, onExportKey)
+                null -> if (state.loaded) {
+                    BackupOffer(state, onCreate = { gate.run(replaceSubtitle, onCreateBackup) }, onExportKey)
+                }
                 else -> RecoveryCodeConfirm(
                     code = code,
                     explainer = stringResource(R.string.settings_backup_code_explainer),
@@ -228,7 +267,60 @@ fun BackupScreen(
     }
 }
 
-/** Today's offer, unchanged: enable or replace the code, and the way to the key. */
+private val Page = DataNode("settingsBackup")
+
+/**
+ * THE REPLACE SCREEN (`SettingsBackup`, Android's layout): the task page's
+ * anatomy with no field and no lost-code line (SettingsBackup.md:9) — the
+ * phone's own unlock is the proof. The consequence is said before the act:
+ * the old code keeps working until the new one is confirmed (:3). Nothing is
+ * lost by leaving, so the back arrow stays (:5); from 200ms after the press
+ * until its answer the commit reads `Creating a new recovery code…` (:27) and
+ * both ways out refuse a press, undimmed (:39).
+ */
+@Composable
+private fun ReplacePage(
+    madeAt: Instant,
+    busy: Boolean,
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+    snackbar: SnackbarHostState,
+    deletionBand: @Composable () -> Unit,
+) {
+    val held = rememberParticiple(busy)
+    BackHandler(enabled = held) {}
+    TaskPage(
+        node = Page,
+        backLabel = stringResource(R.string.back_to_settings),
+        onBack = { if (!held) onBack() },
+        title = stringResource(R.string.settings_backup_replace_title),
+        lead = stringResource(R.string.settings_backup_replace_body, dateLine(madeAt)),
+        snackbar = snackbar,
+        deletionBand = deletionBand,
+    ) {
+        Spacer(Modifier.height(32.dp))
+        WaitingCommit(
+            label = stringResource(R.string.settings_backup_create),
+            reason = null,
+            waiting = false,
+            onCommit = onCreate,
+            inFlight = busy,
+            inFlightLabel = stringResource(R.string.settings_backup_replace_creating),
+            node = Page / "commit",
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(R.string.settings_backup_replace_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .dataNode(Page / "note"),
+        )
+    }
+}
+
+/** The interim offer: a first code, or no key here (DRIFT above), and the way to the key. */
 @Composable
 private fun BackupOffer(state: BackupUiState, onCreate: () -> Unit, onExportKey: () -> Unit) {
     Text(
