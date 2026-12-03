@@ -9,6 +9,10 @@
     <string name="recovery_code_type_back">Type or paste the code to confirm</string>
     <string name="recovery_code_saved">I\'ve written it down</string>
     <string name="recovery_code_mismatch">That doesn\'t match the code above.</string>
+    <!-- RecoveryCode.md:39: the confirming press got no answer; the button stays, the retry. -->
+    <string name="recovery_code_not_sent">That didn\'t send. Try again.</string>
+    <!-- RecoveryCode.md:13: Android Back while the code shows. -->
+    <string name="recovery_code_back_refused">Type the code back to finish</string>
     <string name="pending_settling">Still settling</string>
 
     <!-- The borrowed-view band (design/readme.md §13, "Guest and applicant

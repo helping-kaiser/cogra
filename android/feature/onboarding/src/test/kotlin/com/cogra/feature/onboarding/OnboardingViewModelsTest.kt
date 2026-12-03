@@ -1,5 +1,7 @@
 package com.cogra.feature.onboarding
 
+import com.cogra.crypto.RecoveryCode
+import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.AuthTokens
@@ -496,55 +498,111 @@ class OnboardingViewModelsTest {
         FakeTokenStore(),
     )
 
+    /**
+     * Roads 4 and 5 (facts-63 A3, A4): RecoveryCode.md:41 — with the code on
+     * screen nothing exists yet, so a kill here (a fresh ViewModel) leaves
+     * the account exactly as it stood; KeyCeremony.md "no key exists until
+     * the typed-back code confirms".
+     */
     @Test
-    fun acceptingTheBackupMintsAttachesSealsAndUploads() = runTest(dispatcher) {
+    fun theShownCodeMakesNothingUntilItIsTypedBack() = runTest(dispatcher) {
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onAcceptBackup()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(checkNotNull(vm.state.value.recoveryCode)).matches("[-0-9A-Z]{30}")
+        assertThat(identity.seed).isNull()
+        assertThat(onboarding.attachedKeys).isEmpty()
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
+        assertThat(identity.keyBacked).isFalse()
+
+        // The process dies; the next open is the ask, as before the ceremony.
+        val reopened = KeyCeremonyViewModel(ceremony, flow())
+        assertThat(reopened.state.value.recoveryCode).isNull()
+        assertThat(identity.seed).isNull()
+    }
+
+    /** RecoveryCode.md:33 — the press keeps, attaches and uploads; only the landing marks it backed. */
+    @Test
+    fun theConfirmingPressKeepsAttachesUploadsAndFinishes() = runTest(dispatcher) {
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onAcceptBackup()
         dispatcher.scheduler.advanceUntilIdle()
         val code = checkNotNull(vm.state.value.recoveryCode)
-        assertThat(code).matches("[-0-9A-Z]{30}")
-        assertThat(identity.seed).isNotNull()
-        assertThat(onboarding.attachedKeys).hasSize(1)
-        // The blob uploaded immediately after the attach and is no
-        // longer parked.
-        assertThat(account.uploaded).isNotNull()
-        assertThat(identity.pendingBlob).isNull()
 
         vm.onCodeSaved()
         dispatcher.scheduler.advanceUntilIdle()
+        assertThat(identity.seed).isNotNull()
+        assertThat(onboarding.attachedKeys).hasSize(1)
+        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code)))
+            .isEqualTo(identity.seed)
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(identity.keyBacked).isTrue()
         assertThat(vm.state.value.done).isTrue()
         // Finishing kicked the app-scoped flow into an immediate poll.
         assertThat(onboarding.statusPolls).isAtLeast(1)
     }
 
+    /** RecoveryCode.md:39 — no answer: the code stays, the line stands, the press again lands. */
     @Test
-    fun aFailedUploadKeepsTheBlobParkedAndStillShowsTheCode() = runTest(dispatcher) {
+    fun aLostUploadKeepsTheCodeAndThePressRetries() = runTest(dispatcher) {
         account.failUpload = true
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onAcceptBackup()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.recoveryCode).isNotNull()
+        val code = vm.state.value.recoveryCode
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.recoveryCode).isEqualTo(code)
+        assertThat(vm.state.value.notSent).isTrue()
+        assertThat(vm.state.value.done).isFalse()
+        assertThat(identity.keyBacked).isFalse()
+        // Only the typed-back code's blob is parked for the poll.
         assertThat(identity.pendingBlob).isNotNull()
+
+        account.failUpload = false
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.notSent).isFalse()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(identity.keyBacked).isTrue()
     }
 
+    /** RecoveryCode.md:39 — an attach without answer at the press is the same retry; nothing is parked. */
     @Test
-    fun aFailedAttachSurfacesAndTheRetrySucceeds() = runTest(dispatcher) {
+    fun aFailedAttachAtThePressKeepsTheCodeAndThePressRetries() = runTest(dispatcher) {
         onboarding.attachOutcome = Outcome.Failed(IOException("offline"))
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onAcceptBackup()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.attachError).isEqualTo(AttachError.NETWORK)
-        assertThat(vm.state.value.recoveryCode).isNull()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.recoveryCode).isNotNull()
+        assertThat(vm.state.value.notSent).isTrue()
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
 
         onboarding.attachOutcome = Outcome.Success(Unit)
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(account.uploaded).isNotNull()
+    }
+
+    /** RecoveryCode.md:31 — a second press while the first runs is refused. */
+    @Test
+    fun aSecondPressWhileTheFirstRunsIsRefused() = runTest(dispatcher) {
+        val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onAcceptBackup()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.attachError).isNull()
-        assertThat(vm.state.value.recoveryCode).isNotNull()
+        vm.onCodeSaved()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(onboarding.attachedKeys).hasSize(1)
     }
 
     @Test
-    fun aKeyBoundElsewhereIsItsOwnRefusal() = runTest(dispatcher) {
+    fun theDeclinePathsAttachRefusalsStayTheirOwn() = runTest(dispatcher) {
         onboarding.attachOutcome = Outcome.Refused(
             listOf(
                 UserError(
@@ -555,16 +613,16 @@ class OnboardingViewModelsTest {
             ),
         )
         val vm = KeyCeremonyViewModel(ceremony, flow())
-        vm.onAcceptBackup()
+        vm.onDeclineBackup()
+        vm.onConfirmDecline()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.attachError).isEqualTo(AttachError.KEY_IN_USE)
-        assertThat(vm.state.value.recoveryCode).isNull()
 
         // Any other refusal stays the transient story.
         onboarding.attachOutcome = Outcome.Refused(
             listOf(UserError(code = ErrorCode.BAD_INPUT, message = "bad", field = null)),
         )
-        vm.onAcceptBackup()
+        vm.onConfirmDecline()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.attachError).isEqualTo(AttachError.NETWORK)
     }

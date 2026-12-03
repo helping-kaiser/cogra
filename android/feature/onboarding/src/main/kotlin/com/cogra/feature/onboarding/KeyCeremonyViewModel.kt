@@ -6,6 +6,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.has
 import com.cogra.domain.identity.KeyCeremony
+import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.signing.RegistrationFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -30,6 +31,10 @@ data class KeyCeremonyUiState(
     val inProgress: Boolean = false,
     /** The recovery code, displayed exactly once; never persisted. */
     val recoveryCode: String? = null,
+    /** `I've written it down` is running; a second press is refused (RecoveryCode.md:31). */
+    val confirming: Boolean = false,
+    /** The press did not get the backup onto the server; the code stays (RecoveryCode.md:39). */
+    val notSent: Boolean = false,
     /** The decline path asks for an explicit confirmation of the price. */
     val confirmingDecline: Boolean = false,
     val attachError: AttachError? = null,
@@ -38,11 +43,12 @@ data class KeyCeremonyUiState(
 
 /**
  * The key ceremony as a logged-in step (auth.md "Application" step 3):
- * mint the key and address on this device, attach the public halves,
- * and offer the backup in the same step — the sealed blob uploads
- * immediately after the attach; a failed upload parks it and the
- * app-scoped flow retries. The key stays replaceable until approval, so
- * a retry may simply mint again.
+ * the key and its code are made in memory and shown; the typed-back
+ * code's `I've written it down` keeps the key, attaches its public halves
+ * and uploads the sealed backup, all at that moment (RecoveryCode.md:33).
+ * A process death before the press leaves nothing (:41) — the code and the
+ * key live only in this ViewModel, never in saved state. The key stays
+ * replaceable until approval, so a later ceremony may simply mint again.
  */
 @HiltViewModel
 class KeyCeremonyViewModel @Inject constructor(
@@ -53,24 +59,34 @@ class KeyCeremonyViewModel @Inject constructor(
     private val _state = MutableStateFlow(KeyCeremonyUiState())
     val state = _state.asStateFlow()
 
+    /** The shown code's key and blob, until the press lands them. */
+    private var unconfirmed: UnconfirmedBackup? = null
+
     fun onAcceptBackup() {
         if (_state.value.inProgress || _state.value.recoveryCode != null) return
         _state.update { it.copy(inProgress = true, attachError = null) }
         viewModelScope.launch {
-            ceremony.createActorKey()
-            val attached = ceremony.attachActorKey()
-            if (attached !is Outcome.Success) {
-                _state.update { it.copy(inProgress = false, attachError = attached.asAttachError()) }
-                return@launch
-            }
-            val code = ceremony.createPendingBackup()
-            ceremony.uploadPendingBackup()
-            _state.update { it.copy(inProgress = false, recoveryCode = code) }
+            val backup = ceremony.mintWithCode()
+            unconfirmed = backup
+            _state.update { it.copy(inProgress = false, recoveryCode = backup.code) }
         }
     }
 
-    /** After the user confirms the code is written down. */
-    fun onCodeSaved() = finish()
+    /** `I've written it down`, the code typed back. */
+    fun onCodeSaved() {
+        val backup = unconfirmed ?: return
+        if (_state.value.confirming) return
+        _state.update { it.copy(confirming = true, notSent = false) }
+        viewModelScope.launch {
+            if (ceremony.confirmBackup(backup)) {
+                unconfirmed = null
+                _state.update { it.copy(confirming = false) }
+                finish()
+            } else {
+                _state.update { it.copy(confirming = false, notSent = true) }
+            }
+        }
+    }
 
     fun onDeclineBackup() = _state.update { it.copy(confirmingDecline = true) }
 
