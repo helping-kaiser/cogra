@@ -227,6 +227,15 @@
       "page": "entry"
     },
     {
+      "file": "FeedLockLost.dc.html",
+      "title": "Signed in · what was locked here is gone",
+      "x": 3360,
+      "y": 4240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "SignInLimited.dc.html",
       "title": "Sign in · too many tries",
       "x": 2400,
@@ -528,7 +537,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 6562,
+      "h": 6755,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -609,6 +618,15 @@
       "title": "Signing · after Close, where the act lands",
       "x": 2880,
       "y": 964,
+      "w": 390,
+      "h": 844,
+      "page": "patterns"
+    },
+    {
+      "file": "DidntSign.dc.html",
+      "title": "Didn't sign · everything that waits for you",
+      "x": 2880,
+      "y": 1928,
       "w": 390,
       "h": 844,
       "page": "patterns"

@@ -39,7 +39,45 @@
    `That didn't send. Try again.` — the submit itself being the retry (jakob
    2026-10-05), a pad keeps its pick with the fault above
    its commit row (`PadFailed`), and a hold, which has no surface to re-raise,
-   says it on the target's row (`RowSigning`). */
+   says it on the target's row (`RowSigning`).
+
+   THREE STATES ON EVERY SIGNING SURFACE (jakob 2026-11-30, 18a + 20: "on
+   'did not work' -> retry; on 'still working on it' -> state so and don't
+   allow change; on 'no word back' … -> state so and dont allow change").
+   It did not work — an answered refusal, or no answer before the approval
+   left, so nothing can have been taken: the lines above with `Retry`, and the
+   content may be changed. Still working: the wait and the slow line
+   (`SealSigningSlow`); nothing changes. No word back on the approval, so the
+   act may or may not be taken: the `answer` chip's `no-word-back`, the line
+   `Can't reach the server — this may or may not have gone through.` in the
+   commit's place over an outlined `Retry`, the seal locked exactly as while
+   it signs — the way out reads `Close`, the X is named so, and the fact rows
+   do not open. `Retry` first asks the server what became of the attempt,
+   then finishes as taken or signs the same act again; `Close` leaves, and the
+   act stands as a row on `DidntSign` in the same words.
+
+   A BATCH THAT LANDED IN PART (jakob 2026-11-30, 25; a PROPOSAL drawn) is
+   the `answer` chip's `part-landed`: the attempt read back after a fault
+   finds the post and its tags out and the two citations not. The acts card
+   marks each landed row `Landed` in its count's slot, the total counts the
+   rest (`2 things, signed together`), and the commit signs only the rest,
+   `Sign 2 things`; the way out reads `Close`, and after it the rest is one
+   row on `DidntSign`. The seal's promise in its "?", that the parts land
+   together or none does, stays as written: the L1 author has been asked. */
+export const PROPS = { answer: { editor: "enum", options: ["unsent", "no-word-back", "part-landed"], default: "unsent" } };
+export const VALS = `unsentShown: this.props.answer === "unsent" ? "contents" : "none", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none", partLandedShown: this.props.answer === "part-landed" ? "contents" : "none"`;
 export function Screen() {
-  return <ComposeSealBody state="offline" />;
+  return (
+    <>
+      <div style={{ display: "{{unsentShown}}" }}>
+        <ComposeSealBody state="offline" />
+      </div>
+      <div style={{ display: "{{noWordBackShown}}" }}>
+        <ComposeSealBody state="noWordBack" />
+      </div>
+      <div style={{ display: "{{partLandedShown}}" }}>
+        <ComposeSealBody state="partLanded" cited={2} />
+      </div>
+    </>
+  );
 }

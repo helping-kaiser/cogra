@@ -90,6 +90,8 @@ WHEN press Sign the edit GIVEN the count the signing prepared differs from the c
 
 WHEN press Sign the edit again GIVEN the count line stands under the acts footer -> the count line goes
 
+ALWAYS an upload has landed only once the server reports its file ready, so a file the server re-encodes after its bytes arrive reads as still uploading until then, its thumbnail keeping its ring and the gate line counting it among the uploads still running
+
 WHEN the last upload lands GIVEN Sign the edit was pressed while the uploads ran -> signing proceeds AND NEVER a second press is asked
 
 WHEN an upload fails GIVEN Sign the edit was pressed while the uploads ran -> the held press drops AND the gate line takes its fault reading AND Sign the edit reads Sign the edit again AND the header X is named as at rest again AND NEVER anything is signed
@@ -128,7 +130,7 @@ WHEN the signing is taken GIVEN the edit was opened off the thread, from History
 
 WHEN the signing gets no answer GIVEN the edit stands open -> commentEdit.fault reads That didn't send. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
 
-WHEN the signing is answered with a refusal GIVEN the edit stands open -> commentEdit.fault reads That didn't go through. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
+WHEN the signing is answered with a refusal GIVEN the edit stands open and the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> commentEdit.fault reads That didn't go through. Try again. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND everything the reader chose stays as it was
 
 WHEN press commentEdit.fault.retry -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit… AND the header's X is named Close
 
@@ -149,6 +151,22 @@ WHEN press Remove it under the tags -> the refused pick is unstaged as its chip'
 WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place AND Try again, Report a problem and Discard the edit stand with it
 
 WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
+
+ALWAYS one edit of a comment is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
+
+WHEN the edit opens GIVEN the last edit of this comment has not landed -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+
+WHEN the edit opens GIVEN the comment itself has not landed since it was signed, a proposal of round 77 for jakob -> the edit holds as when its last edit has not landed, commentEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
+
+ALWAYS commentEdit.settling is announced politely, as a status, and never takes the failure voice
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the comment or its last edit has not landed -> the edit holds as it opens while the last edit settles, commentEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
+
+ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the comment or its last edit not landed, the same code refusing an edit of a comment removed while the edit stood open
+
+WHEN the last edit lands GIVEN the edit stands open -> commentEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
+
+WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
 
 WHEN the stage opens -> focus lands on the stage's heading AND NEVER the keyboard rises before a field is tapped
 

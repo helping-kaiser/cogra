@@ -141,8 +141,9 @@ happen; the confirmation says what happened.**
 
 Sentence case everywhere. No title case, no all-caps, no exclamation
 marks outside a genuine welcome — and the one welcome drawn,
-`ApplicantLanding`'s `Approved — your registration is landing`, carries
-its warmth in an em dash instead. Em dashes carry asides; `…` marks work
+`ApplicantLanding`'s `Approved — your registration is landing` and the
+vouch card's `You're in.` it flips to, carries its warmth in an em dash
+and a full stop instead. Em dashes carry asides; `…` marks work
 in progress (*In-flight labels*).
 
 ## Emoji
@@ -856,9 +857,12 @@ recorded so the registry is whole.
   road" couldn't finish settling. Nothing was spent.`; `Your tag didn't
   land` over `#saltmaps on "The long way home" couldn't finish settling.
   Nothing was spent.`; `Your citation didn't land` over `Your citation of
-  "The long way home" couldn't finish settling. Nothing was spent.` —
-  each with `Dismiss` alone, no draft being promised (*new 2026-10-12,
-  drafted — their wording jakob's at review*).
+  "The long way home" couldn't finish settling. Nothing was spent.`;
+  `Your profile change didn't land` over `Your profile change couldn't
+  finish settling. Nothing was spent.` (the title jakob 2026-11-30, 21;
+  the body the family's own words) — each with `Dismiss` alone, no draft
+  being promised (*new 2026-10-12, drafted — their wording jakob's at
+  review*).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
@@ -897,8 +901,9 @@ DO, the way the sound toggle already does:
 **The stream and the viewer**:
 
 - `Back to feed` — the stream's way out when it was opened from the
-  feed (Saved, History or a profile's posts name that origin instead;
-  readme §13, *The nav-noun sweep*). Not "Close": the reader
+  feed (Saved, History, a profile's posts or a tag's page name that
+  origin instead, the tag's page as `Back to #<thattag>`; readme §13,
+  *The nav-noun sweep*). Not "Close": the reader
   is going back to the feed the stream narrowed, not shutting a layer. The
   feed takes no article anywhere in this vocabulary (jakob 2026-09-15):
   it is a named surface, like Explore and settings, rather than a common
@@ -1188,7 +1193,9 @@ a quick answer never flashes a word.
   late. **Drawn** on `RowSigning` (the closed ring). A pad's or a
   dialog's act after `Close` shut it (jakob 2026-11-11) waits the same
   way, the closed ring and the spoken status, no line (jakob 2026-11-17,
-  round 51 act 2). **Drawn** on `PadFailed`'s `closed`.
+  round 51 act 2). **Drawn** on `PadFailed`'s `closed`. The kept picks'
+  batch after its seal's `Close` waits the same way on each target (jakob
+  2026-11-30, 22.2: one vehicle).
 - `Close` — the way out of a signing surface once its commit is
   pressed (jakob 2026-11-11): the pad, the alternates, the walk-back,
   the empty sign, the handle change, every seal and edit, and the
@@ -1200,7 +1207,9 @@ a quick answer never flashes a word.
   what the press does: it shuts a layer (*The stream and the viewer*)
   so the reader need not wait. The commit's own in-flight label still
   waits the 200ms. A seal's or an edit's X is named `Close` too. The
-  wait and the answer pass to where the act lands (`SigningAfterClose`).
+  wait passes to where the act lands (`SigningAfterClose`), and a signed
+  act's failure to the `Didn't sign` page; a removal's stands on its own
+  card or row (below).
   **Drawn** on `PadFailed`'s `pressed` and `setting`,
   `SeveranceConfirm`'s `signing`, `EmptySignConfirm`'s `setting`,
   `SealSigning`, and the `signing`, `removing` and `closing` settings of
@@ -1210,29 +1219,37 @@ a quick answer never flashes a word.
   stand: the feed's head, the parent it answers, under the
   edited card, in the pending marker's quiet register. **Drawn** on
   `SigningAfterClose`.
-- `Your post didn't sign.` and `Your comment didn't sign.` — a post's or
-  a reply's failure after `Close`, in the failure voice with `Retry`,
-  where the card would have stood; built from the row's `That didn't
-  sign.` and the did-not-land notice's family titles (`Your post didn't
-  land`). An edit's failure is the row's own `That didn't sign.` under
-  the card. **Drawn** on `SigningAfterClose`. (*New 2026-11-11, round 37;
-  kept as drawn by jakob 2026-11-11 for now, S1.*) A reply and an edit keep
-  no draft: after their failure `Retry` is the way back (jakob 2026-11-11,
-  S2).
-- `That didn't sign.` with `Retry` — every other signed act's failure
-  after `Close`, on its own row: a profile or picture change under the
-  profile's head (`Profile`'s `change`), the kept picks' batch on the Key
-  backup row `4 kept picks waiting`, its `Retry` signing the whole batch
-  again (`Settings`' `kept`), a removal under the removed thing's card
-  (`FeedRemoveConfirm`'s `closedFailed`) and a closed application on its
-  row (jakob 2026-11-11, S3–S5, round 41). The dialogs' own failure while
-  they stand open keeps the in-place words: `That didn't send. Try again.`
-  with no answer, `That didn't go through. Try again.` for an answered
-  refusal (*One rule for a refused or failed act*).
+- `Didn't sign` — the page that holds every signed act whose surface was
+  closed while it signed and that did not go through (jakob 2026-11-30,
+  16b + 22): a post, a reply, an edit, a profile or picture change, an
+  opinion from a closed pad or dialog, a closed application and the kept
+  picks' batch. The wait ends, the place stands as it was, and the
+  act is one row there, its kind and age under what it was about —
+  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change`,
+  `Closed application` (*proposed, round 71*) — with its own `Retry`, which
+  asks the same signing again; its wait reads `Signing…` on the row, and a
+  second failure `That didn't sign.` with `Retry`. The kept picks' batch is
+  one row, `4 kept picks`. A post's row opens its draft; a reply and an
+  edit keep no draft, so `Retry` is their way back. A picture the server
+  refused after `Close` reads `One picture didn't upload.` on the profile
+  change's row, with no `Retry`. The page empty reads `Nothing here yet.`
+  **Drawn** on `DidntSign`. A failure while its surface still stands open
+  keeps that surface's own words (*One rule for a refused or failed act*),
+  and a press-and-hold keeps its row line, the row being where the finger
+  is.
+- `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
+  door to the page, a card at the feed's head, last of the head cards, as
+  long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
+  `ApplicantFeed`'s `didntSign`. *Jakob's words, 2026-11-30.*
 - `Changing handle…`, `That didn't go through.` with `Retry`, and `That
   handle is taken.` — the handle change's wait, failure and refusal on
   the Handle row after `Close`, the dialog's and the hidden-accounts
   row's own words. **Drawn** on `Settings`' `handle` chip.
+- `Removing…` and `That didn't go through.` with `Retry` — a removal's
+  wait and failure after `Close`, under the removed post's or comment's
+  words. A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  failure is the card's line, never a row on `Didn't sign` (*proposed,
+  round 74*). **Drawn** on `FeedRemoveConfirm`'s `closedFailed`.
 
 Every other commit follows the same construction and needs no separate
 entry: `Sign comment` becomes `Signing comment…`, `Sign in` becomes
@@ -1627,6 +1644,23 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
 - What is not a fault keeps its own vehicle: the write rule's and the
   budget's notices, a refused staged act's row, a field's own line, a
   refused file's line with `Remove it` alone.
+- Three states, on every signing surface — seal, edit screen, pad, dialog
+  (jakob 2026-11-30, 18a + 20). **It did not work**: an answered refusal, or
+  no answer before the approval left, so nothing can have been taken — the
+  lines above with `Retry`, and the content may be changed. **Still
+  working**: the commit's in-flight label and, past 5s, the slow line;
+  nothing may be changed. **No word back on the approval**, so the act may
+  or may not be taken: `Can't reach the server — this may or may not have
+  gone through.` in the fault's place, by the host's own shape, with `Retry`;
+  `Retry` first asks the server what became of the attempt, then finishes
+  as taken or signs the same act again. Until that is read the surface stays
+  locked exactly as while it signs: the way out reads `Close`, the fact rows
+  and fields do not open, a pad's field does not move. `Close` leaves, and
+  the act stands as a row on `DidntSign` in the same words, its `Retry`
+  asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
+  `SeveranceConfirm`'s and `EditCompose`'s `no-word-back`. A removal signs
+  nothing and asking it again answers the same, so its dialog has the
+  first state alone (round 74, *proposed*).
 
 Every line here is blessed (the failure pack's, the failure fixes' and
 the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 2026-10-02).
@@ -1648,11 +1682,20 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   the server — {what} can't load right now.` A whole surface's read sets
   it over an outlined `Retry`
   — `this profile`, `notifications`, `tags`, `results`, and the tag page's `this tag` (*blessed (jakob 2026-11-13, N10)*) (one rule, round
-  25: `ProfileUnreachable`, `Notifications`, the two pickers, search);
+  25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
+  the post's own page's `this post` (`PostUnreachable`), the references
+  sheet's `references` in its rows' place as the pickers set theirs
+  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), and the feed's
+  `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
+  *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
+  `posts`, which the filter can make untrue; a failed refresh with posts
+  on screen says the same line with `Retry` directly above the first post;
   a list's first page under a standing header sets it as the quiet row
   in the list's place, `Retry` inline ending the line — `posts`,
   `comments` (jakob 2026-11-12, question 19: `ProfileTabFirstPage` on
-  `ProfilePosts`, `ProfileComments` and their own twins);
+  `ProfilePosts`, `ProfileComments` and their own twins), the Everything
+  tab's `this activity` (`Profile`'s and `ProfileOther`'s `load`;
+  *blessed (jakob 2026-11-30, 10)*);
   the deletion mail's landing, whose act is a confirm, says `Can't reach
   the server — the deletion can't be confirmed right now.` over its `Try
   again` (`DeleteAccountConfirmed`); the reset link's landing, whose
@@ -1664,6 +1707,15 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   again.`, is `TransportError`'s fallback for a surface that names no
   noun and carries no Retry; no board draws it. A read with content on
   screen is written per surface (*Missing and unreachable*).
+
+**No word back on the approval** (not a code; the act may or may not be
+taken):
+
+- Seal, edit, pad or dialog: `Can't reach the server — this may or may not
+  have gone through.` with `Retry`, which asks the server first, the
+  surface locked until the answer is read (*One rule for a refused or failed
+  act*). **Drawn** on `NetworkError`, `PadFailed`, `SeveranceConfirm` and
+  `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the
@@ -1906,7 +1958,9 @@ already replaced was used again, which can mean someone else had a copy.
 If your password might be known to anyone, change it.` · `Change
 password` (blessed, the credential screen's commitment) · `Got it`
 (blessed, the waiting card's). *We*, because the service did it; *a
-sign-in*, never the token underneath it.
+sign-in*, never the token underneath it. When a lock the server can no
+longer open is told on the same sign-in, its notice stands under this one
+(*A lock that can no longer be opened*).
 
 **An ask that can't be taken up** (`VouchAskUnusable`), in `JoinInvalid`'s
 idiom, one pair per case:
@@ -2253,7 +2307,12 @@ and before `Privacy` and `Terms`, each one string for app and web:
   2026-10-05): the press only prefills a draft in the reader's own mail,
   which is no commit for the disabled-until-filled law to gate. `Time`
   reads the moment of the press. Leaving with Back keeps the words, and so
-  does the handoff, until the reader clears them.
+  does the handoff, until the reader clears them. The `To` row always ends
+  in the copy glyph, named `Copy the address` (the copy control's own
+  name; jakob 2026-11-30, 28d), so the address reaches whatever mail the
+  reader uses: a copy answers `Copied` in the browser and with Android's
+  own clip confirmation in the app, and one that does not go through reads
+  `That didn't go through.` with `Retry` under the row.
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
@@ -2620,6 +2679,32 @@ until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
 2026-10-07; the custody clause jakob 2026-10-09)*).
 
+**A lock that can no longer be opened** (`FeedLockLost`, jakob
+2026-11-30, 16a: "yes the words are fine"). The custody clause's lock
+was made when the account was signed out from another device and its
+release answers that it is gone: the sign-in completes and the account is
+told once, in the security notice's vehicle, `Got it` its one control.
+With no recovery code: `Your key is gone for good` / `This browser held
+the only copy of your key, and it has no recovery code. It was locked
+when this account was signed out from another device, and that lock
+can't be opened anymore. Your key, your draft and any opinions you kept
+pending here are gone — no one, including CoGra, can bring them back.`
+(the app's: `This app held the only copy …`). With a recovery code, the
+key was never in the lock: `What you kept here is gone` / `Your draft and
+any opinions you kept pending here were locked when this account was
+signed out from another device, and that lock can't be opened anymore, so
+they're gone.`, the key card under it saying how to restore. Every heavy
+phrase is the tree's own — the erase dialog's, the sign-out's three
+things, the pledge's. No line offers help from CoGra: helping would mean
+binding a new key, which the pledge rules out.
+
+**An account that can never sign again** (`FeedLockLost`'s standing
+card, in the key card's place): `This account can't sign anymore` / `Its
+only key is gone, and CoGra can never reissue it. You can still sign in
+and read, change your password and remove what you posted — or delete the
+account.` — `Delete account` (the Settings row's two words). *blessed
+(jakob 2026-11-30, 16a)*.
+
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your
 key or replace your recovery code. You can go on, or set a screen lock
@@ -2819,8 +2904,12 @@ profile, forever.
 **The vouch card and its pad claim no order** — a member may opine on
 others first while the card stands, so one wording is true in every
 state (jakob 2026-10-02, **blessed**). The card's body, on `VouchBack`
-and `VouchBackPad`: `Vouch back to open the way from your side — your
-opinion toward @mira, and your feed grows from it.` (`VouchBack`). The
+and `VouchBackPad`: `You're in. Vouch back to open the way from your
+side — your opinion toward @mira, and your feed grows from it.`
+(`VouchBack`). `You're in.` opens it (jakob 2026-11-30, 16c): the locked
+doors' own phrase (`You can post once you're in.`), true the moment the
+card stands, since the account has landed; the title says who brought the
+reader in, the first sentence what that means. The
 card's act is the stance face, and one line beside it teaches the tap:
 `Tap the face to vouch back.` — on the deleted voucher's card too, and
 with no first-opinion words, because the card stands while the member
@@ -3721,8 +3810,8 @@ piece of borrowed vocabulary and it is load-bearing: a step does not
 *have* a value, it conveys the post along itself, and no plainer verb
 says that.
 
-**What a step is, in words**: `Your opinion of @ada` · `@ada published
-it`, with `@ada's own opinion rides the post` under the second. A publish is
+**What a step is, in words**: `Your opinion of @ada` · `Published it`,
+with `@ada's own opinion rides the post` under the second. A publish is
 a step like any other, and what makes it one is the opinion the author
 signed with it — which the composer's seal already told them.
 
@@ -3759,7 +3848,8 @@ waits for (*new 2026-10-12, drafted — its wording jakob's at review*).
 view the paths start at the account the view is borrowed from, so the
 first person would be false. The trace speaks that account by handle, the
 band's grammar: `Every path here starts with an opinion @mira gave.`; a
-step `@mira's opinion of @ada`; the fold `@mira has given @ada two
+step row in the handle-less form, as `Opinion of @ada`, nothing reading
+`Your`; the one step's note `@mira's opinion of @ada`; the fold `@mira has given @ada two
 opinions. They add up to one, and that one is what carries.` — the pad's
 clause left out, the pad being the reader's; the floor `The two records
 behind @mira's opinion of @ada.`; spoken, `@mira, then @ada, then what
@@ -3767,15 +3857,20 @@ reached you` (*new 2026-10-12, drafted — their wording jakob's at
 review*).
 
 **A step in words, every family** (SR-G4/G5): one record is one step,
-however many legs it has, and it names what it passed through. An
-opinion `Your opinion of @ada` / `@ada's opinion of @tobias`; a publish
-`@ada published it`, a comment reached through its writing `@ada wrote
-it`; a comment passed through to what it answers `@ada replied to it`; a
-citation `@ada cited it in "The long way home"`; a tag `@ada tagged it
-#saltmaps`; a feeling about a topic `How you feel about #saltmaps` /
-`How @ada feels about #saltmaps` — the pad's own register, never the
-word *Affinity*. *It* is always the thing the path reached (*new
-2026-10-12, drafted — their wording jakob's at review*).
+however many legs it has, and it names what it passed through. On the
+path's step rows a step another person gave reads without that person's
+handle, since the faces above the steps say who gave it (jakob
+2026-11-30): an opinion `Your opinion of @ada` / `Opinion of @tobias`; a
+publish `Published it`, a comment reached through its writing `Wrote
+it`; a comment passed through to what it answers `Replied to it`; a
+citation `Cited it in "The long way home"`; a tag `Tagged it #saltmaps`;
+a feeling about a topic `How you feel about #saltmaps` / `How they feel
+about #saltmaps` — the pad's own register, never the word *Affinity*.
+The row is one line, cut at its end with "…". *It* is always the thing
+the path reached. Where a step stands alone, the one step's note and the
+records' line, the giver keeps their handle (`@ada's opinion of
+@tobias`, `The two records behind @mira's opinion of @ada.`), two lines
+at most, cut with "…" past that.
 
 **A step that hits the limit** (SR-G6): the fold sums, then stops at the
 limit an opinion can reach, so its records can add up past what the step
@@ -3855,6 +3950,15 @@ removed post`). Drawn on `FeedCommentShapes` (`answering`),
 `ProfileOther` (`aside`), `CommentEdit` (`post`), `Profile` (`act`),
 `RefsSheet` (`target`), `CitedBy` (`citing`) and `Notifications`
 (`piece`).
+
+**A one-line place under a passed proposal** (round 80; the two removal
+marks above): where a passed proposal removed the thing, a reference or
+citing row, a comment's head row and the chronicle's second line hold the
+platform's mark's first line, `Removed under the platform's rules`, where
+they hold `Removed by its author`, the way a removed message's quote holds
+a mark's first line. A pointer's words name no remover (`On @ada's removed
+post`) and stand for either removal. Drawn on `CitedBy` (`citing`),
+`RefsSheet` (`target`) and `FeedCommentShapes` (`answering`).
 
 **An untitled post** (jakob 2026-10-06): a words post is represented by
 its first line, the content itself, so a comment's head row shows its
@@ -4107,6 +4211,14 @@ master itself recorded as unruled:
   blessed total (`1 thing, signed`) rather than decided fresh. The short
   form and the long form are one sentence at two lengths and may not
   disagree about the plural.
+- `Your last change is still settling.` — Edit profile's Save, inert,
+  while the last profile or picture change has not landed: one change in
+  flight at a time, said in the zero's place and its quiet voice, never
+  the bug notice (`ProfileEdit`'s `settling`; *blessed (jakob 2026-11-30,
+  21)*). The same line, in the footer's place over `Sign the edit` inert,
+  on the edit of a post or a comment whose last edit has not landed
+  (`EditCompose`'s and `CommentEdit`'s `last` chip, round 77); on one whose
+  post or comment has itself never landed it is a proposal.
 
 ## Invites
 

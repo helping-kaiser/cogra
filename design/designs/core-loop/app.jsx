@@ -29,7 +29,7 @@ function Feed({ state, guest, bundles, taught, scrollHost, onOpen, onOpenComment
     <>
       <CollapsingTop scrollHost={scrollHost}><TopBar guest={guest} onJoin={onJoin} /></CollapsingTop>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "var(--space-4) var(--space-6) 96px" }}>
-        {state === "offline" && <TransportError message="Can't reach the server — new posts can't load right now." />}
+        {state === "offline" && <TransportError message="Can't reach the server — the feed can't load right now." />}
         {state === "loading" && <LoadingState />}
         {state === "empty" && <EmptyState title="Nothing here yet — write the first post." actionLabel="New post" onAction={guest ? onJoin : undefined} />}
         {state !== "loading" && state !== "empty" && posts.map((post) => (

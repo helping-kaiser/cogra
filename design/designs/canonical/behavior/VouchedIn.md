@@ -35,3 +35,5 @@ WHEN tap Go to your feed -> the member's own feed opens
 WHEN press Android Back -> the member's own feed opens AND NEVER the pad or the vouch card behind it returns
 
 WHEN the vouch-back expires instead of landing -> the ordinary did-not-land notice answers AND NEVER anything special to the ceremony answers
+
+ALWAYS the intro opens before the ceremony GIVEN both are due on the same arrival

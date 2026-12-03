@@ -38,6 +38,8 @@ WHEN tap The pad, Sliders or Typed values -> that input is how every opinion and
 
 WHEN tap Confirm multi-action submits -> the switch flips AND NEVER a dialog asks
 
+ALWAYS the Confirm multi-action submits choice stays on this device, as the input's and Show exact values' do, the account carrying no such preference
+
 ALWAYS the Default license row reads the account's default license in the license block's own words
 
 ALWAYS the What your feed shows row reads the default every feed opens with, in the filter pill's own words
@@ -202,9 +204,7 @@ WHEN tap settings.credentials.handle GIVEN its second line reads Changing handle
 
 ALWAYS settings.credentials.handle reads That didn't go through. with Retry in its trailing slot GIVEN a handle change was closed on and did not go through — a handle change's retry needs nothing typed again, unlike the password and email rows, whose tap reopens the form (jakob 2026-11-12)
 
-ALWAYS settings.backup.kept reads That didn't sign. in the failure voice in its second line followed by Retry in its trailing slot GIVEN the kept picks' batch was closed on while it signed and did not go through, the row inert apart from its Retry
-
-WHEN tap Retry on settings.backup.kept -> the whole batch is asked to sign again AND each target's row reads Signing… under its face until the batch answers AND NEVER part of the batch is signed alone
+ALWAYS settings.backup.kept is gone GIVEN the kept picks' batch was closed on and still signs, or was closed on and did not go through, its failure then standing as one row on DidntSign
 
 ALWAYS settings.credentials.password reads That didn't go through. in the failure voice in its second line, with no Retry, GIVEN a password change was closed on after its press and did not go through
 

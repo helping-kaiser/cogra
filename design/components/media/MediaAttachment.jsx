@@ -75,7 +75,7 @@ import { VideoTransport } from "./VideoControls.jsx";
      A clip's ratio is not chosen by an author the way a picture's crop is, so
      the crop vocabulary does not govern it: 16:9 and 1:1 clips display true, and
      anything taller than 4:5 CENTRE-CROPS to 4:5 in a card. Nothing here is ever
-     letterboxed — a clip fills the frame it is given, and the full 9:16 frame
+     letterboxed — a clip fills the frame it is given, and the whole clip
      lives on the surfaces built for it (the stream, the fullscreen viewer).
    · THE CONTROL LADDER (readme §13, the reel round). What a clip carries depends
      on the surface, and `controls` says which rung this tile is on: `"sound"` —
