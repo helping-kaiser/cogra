@@ -29,7 +29,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { fallbackMessage } from "@/lib/ui/error-messages";
-import { RecoveryCode } from "@/lib/ui/recovery-code";
+import { pressFaultLine, RecoveryCode } from "@/lib/ui/recovery-code";
 import { dateline } from "@/lib/ui/timestamp";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -164,10 +164,10 @@ export function BackupView({
                 // The upload is THIS press (SettingsBackup.md:31): until it is
                 // answered, the old backup and the seed stand as they were.
                 const uploaded = await newCode.upload();
-                if (uploaded.kind !== "uploaded") return false;
+                if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
                 setNewCode(null);
                 router.push("/settings?done=backup");
-                return true;
+                return null;
               }}
             />
           </Card>

@@ -10,8 +10,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { AttachActorKeyMutationVariables } from "@/__generated__/graphql";
 import { ActorKey } from "@/lib/crypto/actor-key";
 import { fromBase64, toBase64 } from "@/lib/crypto/bytes";
-import { addressOf } from "@/lib/crypto/hashing";
-import { openKeyBackup, RecoveryCode } from "@/lib/crypto/key-backup";
+import { addressOf, sha256Tagged, verify } from "@/lib/crypto/hashing";
+import { openKeyBackup, RecoveryCode, UPLOAD_PROOF_TAG } from "@/lib/crypto/key-backup";
 import type { AuthGuard } from "@/lib/session/guard";
 import { createKeyCeremony, type KeyCeremony } from "./key-ceremony";
 import { createIdentityStore, type IdentityStore } from "./store";
@@ -64,6 +64,54 @@ function uploadOk() {
       },
     }),
   );
+}
+
+/** A fresh challenge per call — the n-th is 32 bytes of n. */
+function challengeSeries() {
+  let n = 0;
+  return gqlLink.mutation("CreateKeyBackupChallenge", () => {
+    n += 1;
+    return HttpResponse.json({
+      data: {
+        createKeyBackupChallenge: {
+          __typename: "KeyBackupChallengePayload",
+          challenge: toBase64(new Uint8Array(32).fill(n)),
+          userErrors: [],
+        },
+      },
+    });
+  });
+}
+
+/** Refuses the first upload with `code`, takes the rest; records each. */
+function uploadRefusedOnce(code: string, uploads: { challenge: string; signature: string; blob?: string }[]) {
+  return gqlLink.mutation("UploadKeyBackup", ({ variables }) => {
+    const input = (variables as { input: { blob: string; challenge: string; signature: string } }).input;
+    uploads.push({ challenge: input.challenge, signature: input.signature, blob: input.blob });
+    if (uploads.length === 1) {
+      return HttpResponse.json({
+        data: {
+          uploadKeyBackup: {
+            __typename: "UploadKeyBackupPayload",
+            ok: null,
+            userErrors: [{ __typename: "UserError", message: "no", code, field: null }],
+          },
+        },
+      });
+    }
+    return HttpResponse.json({
+      data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
+    });
+  });
+}
+
+/** The server's check: does the upload's signature bind its challenge and blob? */
+async function signedOver(
+  upload: { challenge: string; signature: string; blob?: string },
+  publicKey: Uint8Array,
+): Promise<boolean> {
+  const digest = await sha256Tagged(UPLOAD_PROOF_TAG, [fromBase64(upload.challenge), fromBase64(upload.blob!)]);
+  return verify(publicKey, UPLOAD_PROOF_TAG, digest, fromBase64(upload.signature));
 }
 
 describe("key ceremony", () => {
@@ -162,7 +210,7 @@ describe("key ceremony", () => {
       }),
     );
     const prepared = await ceremony.prepareBackedKey();
-    expect(await prepared.confirm()).toBe(true);
+    expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
 
     const key = await store.actorKey();
     expect(key).not.toBeNull();
@@ -201,7 +249,7 @@ describe("key ceremony", () => {
     ["the attach fails", "AttachActorKey"],
     ["the challenge fails", "CreateKeyBackupChallenge"],
     ["the upload fails", "UploadKeyBackup"],
-  ])("when %s the press answers false, keeps the seed, and a retry goes through", async (_, operation) => {
+  ])("when %s the press answers the fault, keeps the seed, and a retry goes through", async (_, operation) => {
     let fail = true;
     let attaches = 0;
     server.use(
@@ -215,15 +263,37 @@ describe("key ceremony", () => {
       uploadOk(),
     );
     const prepared = await ceremony.prepareBackedKey();
-    expect(await prepared.confirm()).toBe(false);
+    expect((await prepared.confirm()).kind).toBe("failed");
     expect(await store.actorSeed()).not.toBeNull();
 
     fail = false;
-    expect(await prepared.confirm()).toBe(true);
+    expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
     expect(await store.actorSeed()).toBeNull();
     // An attach that went through is not sent twice.
     expect(attaches).toBe(1);
   });
+
+  // RecoveryCode.md:41-45: an answered refusal comes back with its code, and
+  // the next press asks a fresh challenge and signs the upload over it.
+  it.each(["CHALLENGE_EXPIRED", "SIGNATURE_INVALID"] as const)(
+    "after an upload answered %s the next press asks a fresh challenge and signs over it",
+    async (code) => {
+      const uploads: { challenge: string; signature: string }[] = [];
+      server.use(attachOk(), challengeSeries(), uploadRefusedOnce(code, uploads));
+      const prepared = await ceremony.prepareBackedKey();
+
+      const first = await prepared.confirm();
+      expect(first.kind).toBe("refused");
+      expect(first.kind === "refused" && first.errors[0]?.code).toBe(code);
+      expect(await store.actorSeed()).not.toBeNull();
+
+      expect(await prepared.confirm()).toEqual({ kind: "backedUp" });
+      expect(uploads).toHaveLength(2);
+      expect(uploads[1]?.challenge).not.toBe(uploads[0]?.challenge);
+      const key = await store.actorKey();
+      expect(await signedOver(uploads[1]!, key!.publicKeyBytes())).toBe(true);
+    },
+  );
 
   it("keeping the key at the press drops a blob parked under an older one", async () => {
     await ceremony.createActorKey();

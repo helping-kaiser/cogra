@@ -50,7 +50,7 @@ describe("KeyCeremonyView", () => {
   // RecoveryCode.md:39: a press that does not go through keeps the code and
   // the retry; the reader does not leave.
   it("keeps the code and the retry when the press does not go through", async () => {
-    const confirm = vi.fn(() => Promise.resolve(false));
+    const confirm = vi.fn(() => Promise.resolve({ kind: "failed" as const, cause: new Error("net") }));
     const ceremony = fakeCeremony({
       prepareBackedKey: vi.fn(() => Promise.resolve({ code: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE", confirm })),
     });
@@ -67,7 +67,7 @@ describe("KeyCeremonyView", () => {
 
   it("the typed-back press confirms, pokes the loop and goes home", async () => {
     const { flow } = fakeFlow();
-    const confirm = vi.fn(() => Promise.resolve(true));
+    const confirm = vi.fn(() => Promise.resolve({ kind: "backedUp" as const }));
     renderWithProviders(<KeyCeremonyView />, {
       store: signedInStore(),
       ceremony: fakeCeremony({

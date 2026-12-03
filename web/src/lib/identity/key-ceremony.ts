@@ -14,7 +14,7 @@ import type { ApolloClient } from "@apollo/client";
 
 import { attachActorKey } from "@/lib/api/onboarding-api";
 import { createKeyBackupChallenge, uploadKeyBackup } from "@/lib/api/auth-api";
-import type { Outcome } from "@/lib/api/outcome";
+import type { Outcome, UserError } from "@/lib/api/outcome";
 import type { ActorKey } from "@/lib/crypto/actor-key";
 import { fromBase64, randomBytes, toBase64 } from "@/lib/crypto/bytes";
 import { addressOf, CryptoUnavailableError, ed25519Available } from "@/lib/crypto/hashing";
@@ -28,16 +28,23 @@ export type ActorPublicIdentity = {
   realizationAddress: string;
 };
 
+/** What the typed-back press answers: through, or why not — the screen words it. */
+export type CeremonyAnswer =
+  | { readonly kind: "backedUp" }
+  | { readonly kind: "refused"; readonly errors: readonly UserError[] }
+  | { readonly kind: "failed"; readonly cause: unknown };
+
 /** A minted key and its sealed backup, in memory only — nothing is written yet. */
 export type PreparedKey = {
   /** The code's display form: shown once, never stored. */
   readonly code: string;
   /**
-   * The typed-back press: keep the key, attach it, upload its backup. True
-   * once the upload is answered; false on any fault, and the press may
-   * repeat — each step that went through is not taken twice.
+   * The typed-back press: keep the key, attach it, upload its backup. A fault
+   * is answered with its cause, and the press may repeat — each step that went
+   * through is not taken twice; the challenge is asked and the upload signed
+   * afresh on every press (RecoveryCode.md:43-45).
    */
-  confirm(): Promise<boolean>;
+  confirm(): Promise<CeremonyAnswer>;
 };
 
 export type KeyCeremony = {
@@ -121,11 +128,11 @@ export function createKeyCeremony(deps: {
       let attached = false;
       return {
         code: code.display(),
-        // EVERY FAULT IS `false`, never a throw: the caller is the code
-        // screen, and its answer to `false` is the retry with the code still
+        // EVERY FAULT IS AN ANSWER, never a throw: the caller is the code
+        // screen, and its answer to a fault is the retry with the code still
         // shown. A fault after the keep leaves the key kept with its seed and
         // no blob uploaded — never a wipe the reader could not undo.
-        async confirm() {
+        async confirm(): Promise<CeremonyAnswer> {
           try {
             if (kept === null) kept = await keep(seed);
             if (!attached) {
@@ -133,18 +140,18 @@ export function createKeyCeremony(deps: {
               const outcome = await guard.run(() =>
                 attachActorKey(client, identity.publicKeyBase64, identity.realizationAddress),
               );
-              if (outcome.kind !== "success") return false;
+              if (outcome.kind !== "success") return outcome;
               attached = true;
             }
             const challenge = await guard.run(() => createKeyBackupChallenge(client));
-            if (challenge.kind !== "success") return false;
+            if (challenge.kind !== "success") return challenge;
             const signature = await signUpload(kept, fromBase64(challenge.value), blob);
             const uploaded = await guard.run(() =>
               uploadKeyBackup(client, toBase64(blob), challenge.value, toBase64(signature)),
             );
-            if (uploaded.kind !== "success") return false;
-          } catch {
-            return false;
+            if (uploaded.kind !== "success") return uploaded;
+          } catch (cause) {
+            return { kind: "failed", cause };
           }
           // Landed under a code the reader typed back: custody is the
           // CryptoKey alone from here (web.md "Key custody"). Best-effort — a
@@ -155,7 +162,7 @@ export function createKeyCeremony(deps: {
           } catch {
             // Deliberately swallowed — the backup landed.
           }
-          return true;
+          return { kind: "backedUp" };
         },
       };
     },

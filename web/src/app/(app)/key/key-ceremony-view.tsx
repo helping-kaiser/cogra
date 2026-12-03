@@ -10,7 +10,7 @@ import type { PreparedKey } from "@/lib/identity/key-ceremony";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
 import { Button } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
-import { RecoveryCode } from "@/lib/ui/recovery-code";
+import { pressFaultLine, RecoveryCode } from "@/lib/ui/recovery-code";
 import { TransportError } from "@/lib/ui/transport-error";
 
 export function KeyCeremonyView() {
@@ -172,9 +172,10 @@ export function KeyCeremonyView() {
               code={prepared.code}
               explainer="Write this code down and keep it somewhere safe. It is shown only this once — CoGra cannot recover it for you."
               onConfirmed={async () => {
-                if (!(await prepared.confirm())) return false;
+                const answer = await prepared.confirm();
+                if (answer.kind !== "backedUp") return pressFaultLine(answer);
                 finish();
-                return true;
+                return null;
               }}
             />
           </Card>

@@ -28,11 +28,13 @@
 // once. The confirm button stays earned throughout: it enables only on
 // an exact match, never on a diverged prefix that a submit could excuse.
 
-// THE PRESS IS WHERE THE CODE BECOMES REAL (RecoveryCode.md:33-39): the
+// THE PRESS IS WHERE THE CODE BECOMES REAL (RecoveryCode.md:33-45): the
 // caller's `onConfirmed` does the upload, so the press refuses a second one
 // until its answer comes, never dims, and a fault keeps the code on screen
-// with `That didn't send. Try again.` above the button — the button stays,
-// the retry. Nothing leaves before this press, so leaving loses nothing.
+// with its line above the button — `That didn't send. Try again.` when no
+// answer came, `That didn't go through. Try again.` when the server answered
+// no (`pressFaultLine`) — and the button stays, the retry. Nothing leaves
+// before this press, so leaving loses nothing.
 //
 // THE SCREEN HOLDS ITS GROUND (RecoveryCode.md:11, :47; SettingsBackup.md:13):
 // the browser's back lands on an extra history entry — this same URL — and
@@ -46,12 +48,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { recoveryCodeTypedBack } from "@/lib/identity/recovery-code-confirmation";
 import { Button } from "@/lib/ui/button";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import type { UserError } from "@/lib/api/outcome";
+import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE, wholeActLine } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TextField } from "@/lib/ui/text-field";
 
 const MISMATCH = "That doesn't match the code above.";
 const TYPE_IT_BACK = "Type the code back to finish";
+
+/** A press that did not go through: answered no, or no answer at all. */
+export type PressFault =
+  | { readonly kind: "refused"; readonly errors: readonly UserError[] }
+  | { readonly kind: "failed"; readonly cause: unknown };
+
+/**
+ * The line a press that did not go through says above `I've written it down`.
+ * Every answered refusal is the not-through line (RecoveryCode.md:41 names
+ * INTERNAL, CHALLENGE_EXPIRED and SIGNATURE_INVALID; the server answered, so
+ * never the no-answer one); a transport fault is the no-answer line unless it
+ * carried an answer (`answeredFaultLine`, NetworkError.md).
+ */
+export function pressFaultLine(fault: PressFault): string {
+  if (fault.kind === "refused") return wholeActLine(fault.errors) ?? NOT_THROUGH_LINE;
+  return answeredFaultLine(fault.cause) ?? NO_ANSWER_LINE;
+}
 
 export function RecoveryCode({
   code,
@@ -62,12 +82,15 @@ export function RecoveryCode({
   code: string;
   explainer: string;
   testId: string;
-  /** The typed-back press's act; true once it went through and the screen may go. */
-  onConfirmed: () => Promise<boolean>;
+  /**
+   * The typed-back press's act: null once it went through and the screen may
+   * go, else the line to stand above the button (`pressFaultLine`).
+   */
+  onConfirmed: () => Promise<string | null>;
 }) {
   const [typedBack, setTypedBack] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
-  const [fault, setFault] = useState(false);
+  const [fault, setFault] = useState<string | null>(null);
   const [backNote, setBackNote] = useState<number | null>(null);
   const pressing = useRef(false);
 
@@ -88,15 +111,15 @@ export function RecoveryCode({
   const onDone = async () => {
     if (pressing.current) return;
     pressing.current = true;
-    setFault(false);
-    let through = false;
+    setFault(null);
+    let line: string | null;
     try {
-      through = await onConfirmed();
+      line = await onConfirmed();
     } catch {
-      through = false;
+      line = NO_ANSWER_LINE;
     }
     pressing.current = false;
-    if (!through) setFault(true);
+    if (line !== null) setFault(line);
   };
 
   const typed = RecoveryCodeCodec.normalize(typedBack);
@@ -139,9 +162,9 @@ export function RecoveryCode({
         error={diverged ? MISMATCH : undefined}
         mono
       />
-      {fault ? (
+      {fault !== null ? (
         <p role="alert" data-testid={`${testId}_fault`} className="text-body-medium text-error">
-          {NO_ANSWER_LINE}
+          {fault}
         </p>
       ) : null}
       <Button

@@ -80,11 +80,21 @@ describe("the recovery-code screens", () => {
     expect(upload).toHaveBeenCalledOnce();
   });
 
-  // RecoveryCode.md:39: no answer keeps the code on screen with the retry.
+  // RecoveryCode.md:39, :41: the code stays on screen with the retry, under
+  // the line its answer reads as.
   it.each([
-    ["no answer", { kind: "failed" as const, cause: new Error("net") }],
-    ["a refusal", { kind: "refused" as const, errors: [] }],
-  ])("keeps the code and the retry after %s at the press", async (_, answer) => {
+    ["no answer", { kind: "failed" as const, cause: new Error("net") }, "That didn't send. Try again."],
+    [
+      "CHALLENGE_EXPIRED",
+      { kind: "refused" as const, errors: [{ message: "no", code: "CHALLENGE_EXPIRED" as const, field: null }] },
+      "That didn't go through. Try again.",
+    ],
+    [
+      "SIGNATURE_INVALID",
+      { kind: "refused" as const, errors: [{ message: "no", code: "SIGNATURE_INVALID" as const, field: null }] },
+      "That didn't go through. Try again.",
+    ],
+  ])("keeps the code and the retry after %s at the press", async (_, answer, line) => {
     push.mockClear();
     const upload = vi.fn(() => Promise.resolve(answer));
     renderBackup({
@@ -95,9 +105,7 @@ describe("the recovery-code screens", () => {
     fireEvent.click(await screen.findByTestId("settings_backup_create"));
     fireEvent.change(await screen.findByTestId("settings_backup_code_typed_back"), { target: { value: CODE } });
     fireEvent.click(screen.getByTestId("settings_backup_code_saved"));
-    expect(await screen.findByTestId("settings_backup_code_fault")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
+    expect(await screen.findByTestId("settings_backup_code_fault")).toHaveTextContent(line);
     expect(screen.getByTestId("settings_backup_code")).toHaveTextContent(CODE);
     expect(push).not.toHaveBeenCalled();
   });

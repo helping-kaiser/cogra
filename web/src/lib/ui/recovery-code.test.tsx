@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { RecoveryCode } from "./recovery-code";
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
+
+import { pressFaultLine, RecoveryCode } from "./recovery-code";
 
 const CODE = "ABCDE-FGHJK-MNPQR-STVWX-YZ0123";
 
-function show(onConfirmed = vi.fn(() => Promise.resolve(true))) {
+function show(onConfirmed = vi.fn(() => Promise.resolve<string | null>(null))) {
   render(
     <RecoveryCode
       code={CODE}
@@ -16,6 +18,34 @@ function show(onConfirmed = vi.fn(() => Promise.resolve(true))) {
   );
   return onConfirmed;
 }
+
+// RecoveryCode.md:39 and :41: no answer is the no-answer line; an answered
+// INTERNAL, CHALLENGE_EXPIRED or SIGNATURE_INVALID is the not-through line,
+// on whichever tier it rode.
+describe("pressFaultLine", () => {
+  const refusal = (code: "INTERNAL" | "CHALLENGE_EXPIRED" | "SIGNATURE_INVALID") => ({
+    kind: "refused" as const,
+    errors: [{ message: "no", code, field: null }],
+  });
+
+  it.each(["INTERNAL", "CHALLENGE_EXPIRED", "SIGNATURE_INVALID"] as const)(
+    "reads an answered %s as That didn't go through. Try again.",
+    (code) => {
+      expect(pressFaultLine(refusal(code))).toBe("That didn't go through. Try again.");
+    },
+  );
+
+  it("reads an INTERNAL on the transport tier as the not-through line", () => {
+    const cause = new CombinedGraphQLErrors({ errors: [{ message: "no", extensions: { code: "INTERNAL" } }] });
+    expect(pressFaultLine({ kind: "failed", cause })).toBe("That didn't go through. Try again.");
+  });
+
+  it("reads no answer as That didn't send. Try again.", () => {
+    expect(pressFaultLine({ kind: "failed", cause: new TypeError("Failed to fetch") })).toBe(
+      "That didn't send. Try again.",
+    );
+  });
+});
 
 describe("RecoveryCode", () => {
   it("shows the code and keeps the confirmation closed", () => {
@@ -89,27 +119,34 @@ describe("RecoveryCode", () => {
   // RecoveryCode.md:31: the press refuses a second one until its answer comes,
   // and never dims.
   it("refuses a second press until the answer comes, undimmed", async () => {
-    let answer: (through: boolean) => void = () => {};
-    const onConfirmed = show(vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve))));
+    let answer: (line: string | null) => void = () => {};
+    const onConfirmed = show(vi.fn(() => new Promise<string | null>((resolve) => (answer = resolve))));
     typeItBack();
     fireEvent.click(screen.getByTestId("code_saved"));
     fireEvent.click(screen.getByTestId("code_saved"));
     expect(onConfirmed).toHaveBeenCalledOnce();
     expect(screen.getByTestId("code_saved")).not.toBeDisabled();
-    await act(async () => answer(true));
+    await act(async () => answer(null));
     expect(screen.queryByTestId("code_fault")).not.toBeInTheDocument();
   });
 
   // RecoveryCode.md:39: no answer keeps the code with the retry line above the
   // button, and the button stays the retry.
   it("keeps the code and offers the retry when the press does not go through", async () => {
-    const onConfirmed = show(vi.fn(() => Promise.resolve(false)));
+    const onConfirmed = show(vi.fn(() => Promise.resolve<string | null>("That didn't send. Try again.")));
     typeItBack();
     fireEvent.click(screen.getByTestId("code_saved"));
     expect(await screen.findByTestId("code_fault")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.getByTestId("code")).toHaveTextContent(CODE);
     fireEvent.click(screen.getByTestId("code_saved"));
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(2));
+  });
+
+  it("stands the line the press answered with", async () => {
+    show(vi.fn(() => Promise.resolve<string | null>("That didn't go through. Try again.")));
+    typeItBack();
+    fireEvent.click(screen.getByTestId("code_saved"));
+    expect(await screen.findByTestId("code_fault")).toHaveTextContent("That didn't go through. Try again.");
   });
 
   it("treats a thrown press as one that did not go through", async () => {
