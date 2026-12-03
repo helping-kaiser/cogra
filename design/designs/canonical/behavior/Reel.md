@@ -132,7 +132,7 @@ WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the cli
 
 WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened -> the stream resumes the same clip at its position
 
-WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. in the failure voice followed by reel.rail.stanceLine.retry, Retry, on the stream's plate AND NEVER reel.snackbar carries the failure
+WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
 
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
