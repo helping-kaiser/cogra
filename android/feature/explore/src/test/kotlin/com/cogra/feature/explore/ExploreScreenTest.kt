@@ -259,8 +259,9 @@ class ExploreScreenTest {
 
     private fun manyResults(): ExploreUiState {
         val filter = SearchFilter()
-        val hits = (1..40).map { post("p$it", "Salt maps $it") }.toTypedArray()
-        return member.copy(query = "salt", filter = filter, results = results("salt", filter, *hits))
+        val hits = (1..40).map { post("p$it", "Salt maps $it") }
+        val page = ExploreResults(hits, null, false, false, "salt", filter)
+        return member.copy(query = "salt", filter = filter, results = page)
     }
 
     /** ExploreSearch.md:5: the field and the trigger row leave together on the way down, as History's top does. */

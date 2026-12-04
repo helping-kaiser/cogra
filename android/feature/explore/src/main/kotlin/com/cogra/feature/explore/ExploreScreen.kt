@@ -235,23 +235,12 @@ fun ExploreScreen(
             onHelp = { help = HelpTopic.Searching },
         )
         if (state.searching) {
-            Box(Modifier.fillMaxSize().collapsingTop(collapsingTop)) {
-                Results(state, resultsList, doors, actions, now)
-            }
+            Results(state, resultsList, doors, actions, now, collapsingTop)
         } else {
             AtRest(state, restList, doors, actions)
         }
     }
-    // THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the trigger's new name in a polite region.
-    announced?.let { applied ->
-        val name = filterTriggerName(readingWords(applied.reading(state.defaultFilter)), purpose)
-        Box(
-            Modifier.semantics {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = name
-            },
-        )
-    }
+    announced?.let { applied -> AppliedAnnouncement(applied, state.defaultFilter, purpose) }
     if (sheetOpen) {
         ExploreFilterSheet(
             committed = state.filter,
@@ -360,6 +349,18 @@ private fun ExploreTop(
             }
         }
     }
+}
+
+/** THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the trigger's new name in a polite region. */
+@Composable
+private fun AppliedAnnouncement(applied: SearchFilter, default: SearchFilter, purpose: String) {
+    val name = filterTriggerName(readingWords(applied.reading(default)), purpose)
+    Box(
+        Modifier.semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = name
+        },
+    )
 }
 
 /** Explore at rest (Explore.md:3): the Sky's card, the door into Your topics, then Recent. No pull-down. */
@@ -537,6 +538,8 @@ private fun Results(
     doors: ExploreDoors,
     actions: ExploreActions,
     now: Instant,
+    /** Carries the search top's collapsing (ExploreSearch.md:5) onto the results' scroll. */
+    collapsingTop: CollapsingTop,
 ) {
     val items = rememberResultItems(state, now)
     val rowCount = items.count { it is ResultItem.Row }
@@ -546,7 +549,11 @@ private fun Results(
         onRefresh = actions.onPull,
         modifier = Modifier.fillMaxSize(),
     ) {
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize().testTag("explore_results")) {
+        // Inside the pull-down, as History nests it: the list's scroll reaches the top before the refresh.
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().collapsingTop(collapsingTop).testTag("explore_results"),
+        ) {
             resultsHead(state, rowCount, actions)
             if (state.rowsShown) {
                 items.forEach { item -> resultItem(item, doors, actions) }
