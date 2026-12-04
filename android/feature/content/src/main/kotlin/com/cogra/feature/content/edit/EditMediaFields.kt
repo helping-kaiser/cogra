@@ -67,6 +67,7 @@ import com.cogra.feature.content.wizard.formatDuration
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.text
 import com.cogra.feature.content.wizard.toFraming
+import com.cogra.feature.content.wizard.uploadsRefused
 
 /**
  * The write rule's fact at an edit: an edit keeps no draft, so the sentence
