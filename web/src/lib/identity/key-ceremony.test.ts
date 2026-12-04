@@ -542,9 +542,185 @@ describe("key ceremony", () => {
 
   it("declining is just never parking — the seed stays for a later backup", async () => {
     server.use(attachOk());
-    await ceremony.createActorKey();
-    await ceremony.attachActorKey();
+    const declined = await ceremony.createActorKey();
+    expect(await declined.attach()).toEqual({ kind: "attached" });
     expect(await store.pendingBackupBlob()).toBeNull();
     expect(await store.actorSeed()).not.toBeNull();
+  });
+
+  // W-DECLINE-RETRY-REMINTS: `I accept the risk` pressed again after an attach
+  // whose answer was lost. The attach may have landed, and an approval may
+  // have bound it since: a retry attaches the SAME key and reads the standing
+  // the way the typed-back press does (attachStanding, PR #796).
+  describe("the declined offer's retry", () => {
+    /**
+     * Every attach is recorded; `answer(n)` says what the n-th (1-based) gets:
+     * "lost" lands server-side with the answer lost, "forbidden" is the
+     * approval's bare refusal (nothing lands), "ok" lands and answers.
+     */
+    function attaches(attached: string[], answer: (n: number) => "lost" | "forbidden" | "ok") {
+      let n = 0;
+      return gqlLink.mutation("AttachActorKey", ({ variables }) => {
+        n += 1;
+        const key = (variables as AttachActorKeyMutationVariables).input.actorPubkey;
+        const what = answer(n);
+        if (what === "forbidden") {
+          return HttpResponse.json({ data: null, errors: [{ message: "forbidden", extensions: { code: "FORBIDDEN" } }] });
+        }
+        attached.push(key);
+        if (what === "lost") return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            attachActorKey: { __typename: "AttachActorKeyPayload", user: { __typename: "User", id: "u1" }, userErrors: [] },
+          },
+        });
+      });
+    }
+
+    /** The account as the server stands: `onServer()` is its attached key; unread while `unread()`. */
+    function standing(
+      onServer: () => string | null,
+      fields: () => { accountState: string; approvedAt: string | null },
+      unread: () => boolean = () => false,
+    ) {
+      return gqlLink.query("ApplicationStatus", () => {
+        if (unread()) return HttpResponse.error();
+        const actorPubkey = onServer();
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              accountState: fields().accountState,
+              actorPubkey,
+              application: {
+                __typename: "Application",
+                id: "app-1",
+                handle: "ada",
+                emailVerified: true,
+                keyAttached: actorPubkey !== null,
+                approvedAt: fields().approvedAt,
+                landedAt: null,
+                createdAt: "2026-12-01T00:00:00Z",
+              },
+              stagedWrites: { __typename: "StagedWriteConnection", edges: [] },
+            },
+          },
+        });
+      });
+    }
+
+    const slotKey = async () => {
+      const key = await store.actorKey();
+      return key === null ? null : toBase64(key.publicKeyBytes());
+    };
+
+    it("landed, answer lost, approved since: the retry keeps the bound key and mints nothing", async () => {
+      const attached: string[] = [];
+      let approved = false;
+      server.use(
+        attaches(attached, (n) => (n === 1 ? "lost" : "forbidden")),
+        standing(
+          () => attached.at(-1) ?? null,
+          () => ({ accountState: "APPLICANT", approvedAt: approved ? "2026-12-02T00:00:00Z" : null }),
+          () => !approved,
+        ),
+      );
+      const restore = vi.spyOn(store, "restoreKeyMaterial");
+      const declined = await ceremony.createActorKey();
+
+      expect((await declined.attach()).kind).toBe("failed");
+      approved = true;
+      expect(await declined.attach()).toEqual({ kind: "attached" });
+
+      expect(attached).toEqual([declined.publicKeyBase64]);
+      expect(await slotKey()).toBe(declined.publicKeyBase64);
+      expect(await store.actorSeed()).not.toBeNull();
+      expect(restore).not.toHaveBeenCalled();
+    });
+
+    it("an unread standing keeps the same key, and the next press attaches that key again", async () => {
+      const attached: string[] = [];
+      server.use(
+        attaches(attached, (n) => (n === 1 ? "lost" : "ok")),
+        standing(() => null, () => ({ accountState: "APPLICANT", approvedAt: null }), () => true),
+      );
+      const declined = await ceremony.createActorKey();
+
+      expect((await declined.attach()).kind).toBe("failed");
+      expect(await slotKey()).toBe(declined.publicKeyBase64);
+      expect(await declined.attach()).toEqual({ kind: "attached" });
+      expect(attached).toEqual([declined.publicKeyBase64, declined.publicKeyBase64]);
+      // Once through, a further press sends nothing.
+      expect(await declined.attach()).toEqual({ kind: "attached" });
+      expect(attached).toHaveLength(2);
+    });
+
+    it("approved meanwhile with another key bound: what stood before stands again, and the ceremony ends", async () => {
+      const earlier = await ceremony.createActorKey();
+      server.use(
+        attaches([], () => "forbidden"),
+        standing(() => earlier.publicKeyBase64, () => ({ accountState: "MEMBER", approvedAt: "2026-12-02T00:00:00Z" })),
+      );
+      const declined = await ceremony.createActorKey();
+      expect(await slotKey()).toBe(declined.publicKeyBase64);
+
+      expect(await declined.attach()).toEqual({ kind: "approvedMeanwhile" });
+      expect(await slotKey()).toBe(earlier.publicKeyBase64);
+      expect(await declined.attach()).toEqual({ kind: "approvedMeanwhile" });
+      expect(await slotKey()).toBe(earlier.publicKeyBase64);
+    });
+
+    // Another tab (or a switched account) replaced the slot between presses:
+    // the retry never points the account at a key this device no longer holds.
+    it("a slot replaced between presses is never attached over, nor put back", async () => {
+      const attached: string[] = [];
+      server.use(
+        attaches(attached, () => "lost"),
+        standing(() => null, () => ({ accountState: "APPLICANT", approvedAt: null }), () => true),
+      );
+      const declined = await ceremony.createActorKey();
+      expect((await declined.attach()).kind).toBe("failed");
+
+      const other = createKeyCeremony({ client: client(), guard: passthroughGuard, store });
+      const replaced = await other.createActorKey();
+      const answer = await declined.attach();
+      expect(answer.kind).toBe("failed");
+      expect(attached).toEqual([declined.publicKeyBase64]);
+      expect(await slotKey()).toBe(replaced.publicKeyBase64);
+    });
+  });
+
+  // The approved-meanwhile put-back leaves a slot alone that no longer holds
+  // the ceremony's key (Android's `rollBack`): another tab's key may be the
+  // one the approval bound.
+  it("the typed-back press's put-back never lands over another tab's key", async () => {
+    let other: string | null = null;
+    server.use(
+      gqlLink.mutation("AttachActorKey", async () => {
+        // The other tab keeps and attaches its key while this press is out.
+        other = (await createKeyCeremony({ client: client(), guard: passthroughGuard, store }).createActorKey())
+          .publicKeyBase64;
+        return HttpResponse.json({ data: null, errors: [{ message: "forbidden", extensions: { code: "FORBIDDEN" } }] });
+      }),
+      gqlLink.query("ApplicationStatus", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              accountState: "MEMBER",
+              actorPubkey: other,
+              application: null,
+              stagedWrites: { __typename: "StagedWriteConnection", edges: [] },
+            },
+          },
+        }),
+      ),
+    );
+    const prepared = await ceremony.prepareBackedKey();
+    expect(await prepared.confirm()).toEqual({ kind: "approvedMeanwhile" });
+    const key = await store.actorKey();
+    expect(toBase64(key!.publicKeyBytes())).toBe(other);
   });
 });
