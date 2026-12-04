@@ -132,6 +132,8 @@ private fun NotificationsQuery.Subject.toDomain(): NotificationSubject? {
                 moderation = comment.moderationStatus.toDomain(),
                 sensitiveReason = comment.sensitiveReason,
                 authorHandle = comment.author?.handle,
+                removedBy = comment.removal?.by?.toDomain(),
+                authorDeleted = comment.author?.displayName?.status?.toDomain() == FieldStatus.REDACTED,
                 post = comment.post?.let { post ->
                     ThreadPost(
                         id = post.id,

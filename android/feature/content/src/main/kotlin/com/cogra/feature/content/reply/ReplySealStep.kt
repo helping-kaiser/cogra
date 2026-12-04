@@ -51,6 +51,8 @@ import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
+import com.cogra.core.designsystem.v2.compose.UploadMedia
 import com.cogra.core.designsystem.v2.compose.UploadStatusLine
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.feature.content.ReferenceRow
@@ -172,7 +174,16 @@ internal fun ColumnScope.ReplySealActions(
     } else {
         // `ComposeSealUploading`: while this shows, the sign button is
         // held — nothing signs until the pictures it signs exist.
-        if (state.hasPictures && !state.uploadsComplete) {
+        if (state.uploadsRefused) {
+            // ReplySealUploading.md:17, ReplySealUploadFailed.md:7, :9: what
+            // no retry can change — a clip whose re-encode failed — reads the
+            // fact alone, no wait and no Retry; Back leads to Remove it.
+            UploadGateRefusedLine(
+                media = if (state.isVideoComment) UploadMedia.Video else UploadMedia.Pictures,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "reply_seal_upload_refused",
+            )
+        } else if (state.hasPictures && !state.uploadsComplete) {
             UploadStatusLine(
                 done = state.uploadsDone,
                 total = state.picked.size,
