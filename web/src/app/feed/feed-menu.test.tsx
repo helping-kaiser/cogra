@@ -303,7 +303,7 @@ describe("the feed's post menu", () => {
     const sheet = screen.getByTestId("postDetail.opinionsSheet") as HTMLDialogElement;
     expect(sheet.open).toBe(true);
     expect(sheet).toHaveTextContent("Opinions on this post");
-    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "bob"))).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "u-bob"))).toBeInTheDocument();
     expect(reads).toEqual(["p1"]);
   });
 
