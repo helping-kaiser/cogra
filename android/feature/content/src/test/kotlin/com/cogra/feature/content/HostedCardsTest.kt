@@ -404,14 +404,15 @@ class HostedCardsTest {
     }
 
     // ProfileComments.md:7, :9 — a removed comment keeps its place, its mark
-    // where its words were, its author chip, time and pointer, and its ⋮.
+    // where its words were, its author chip, time and pointer, and its ⋮;
+    // the author's mark carries no detail (CommentRemoved.md:5).
     @Test
     fun aRemovedCommentKeepsItsPlaceItsPointerAndItsMenu() {
         host { it.comment(comment(removal = Removal(now, RemovalAgent.AUTHOR)), cards, replies, null) }
         compose.onNodeWithTag("profile.comments.commentCard.removalMark.line", useUnmergedTree = true)
             .assertTextEquals("Removed by its author")
         compose.onNodeWithTag("profile.comments.commentCard.removalMark.detail", useUnmergedTree = true)
-            .assertTextEquals("The comment's place in the thread, and every response, remain.")
+            .assertDoesNotExist()
         assertThat(shown("profile.comments.commentCard.authorChip")).isTrue()
         assertThat(shown("profile.comments.commentCard.target")).isTrue()
         assertThat(shown("profile.comments.commentCard.menu")).isTrue()
