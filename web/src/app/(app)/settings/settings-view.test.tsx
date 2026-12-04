@@ -547,15 +547,15 @@ describe("the settings page", () => {
     renderSettings();
     await screen.findByText("Pixel 8");
     fireEvent.click(within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke"));
-    const row = byNode("settings.sessions.session", "2");
-    const line = await within(screen.getByTestId(row)).findByRole("alert");
+    const row = () => byNode("settings.sessions.session", "2");
+    const line = await within(row()).findByRole("alert");
     expect(line).toHaveTextContent(/^That didn't go through\.$/);
     expect(line.className).toMatch(/\btext-error\b/);
-    const status = within(screen.getByTestId(row)).getByTestId("settings.sessions.session.status");
+    const status = within(row()).getByTestId("settings.sessions.session.status");
     // Last on the row: the age first, then the line, then Retry at its end.
     expect(status.textContent).toBe("Last used 2dThat didn't go through. Retry");
     // Revoke gives way while the line stands.
-    expect(within(screen.getByTestId(row)).queryByTestId("settings.sessions.session.revoke")).toBeNull();
+    expect(within(row()).queryByTestId("settings.sessions.session.revoke")).toBeNull();
     // Never the snackbar.
     expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toMatch(/didn't/);
   });
