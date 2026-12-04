@@ -60,6 +60,16 @@ describe("KeyCeremonyView's press answers", () => {
     expect(screen.queryByText("Key made and backed up.")).not.toBeInTheDocument();
   });
 
+  // W-CEREMONY-RELOAD-REMINTS (interim ruling): the slot held the attached key,
+  // so nothing was kept — the view ends as it does for an attached key: home,
+  // no line, no snackbar.
+  it("a slot that already held the attached key ends home, saying nothing", async () => {
+    await pressWith({ kind: "alreadyAttached" }, "settings");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(screen.queryByTestId("backup_code_fault")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+  });
+
   // RecoveryCode.md:41: the server answered, so the not-through line.
   it.each(["INTERNAL", "CHALLENGE_EXPIRED", "SIGNATURE_INVALID"] as const)(
     "an answered %s stands That didn't go through. Try again. and the code stays",
@@ -236,7 +246,7 @@ describe("KeyCeremonyView", () => {
   function declinedKey(...answers: DeclineAnswer[]) {
     let n = 0;
     const attach = vi.fn(() => Promise.resolve(answers[Math.min(n++, answers.length - 1)]!));
-    return { publicKeyBase64: "cHVi", realizationAddress: "aa".repeat(20), attach };
+    return { attach };
   }
 
   const LOST: DeclineAnswer = { kind: "failed", cause: new Error("net") };
@@ -364,7 +374,7 @@ describe("KeyCeremonyView", () => {
     let answer: (a: DeclineAnswer) => void = () => {};
     const attach = vi.fn(() => new Promise<DeclineAnswer>((resolve) => (answer = resolve)));
     const ceremony = fakeCeremony({
-      createActorKey: vi.fn(() => Promise.resolve({ publicKeyBase64: "cHVi", realizationAddress: "aa".repeat(20), attach })),
+      createActorKey: vi.fn(() => Promise.resolve({ attach })),
     });
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
     decline();

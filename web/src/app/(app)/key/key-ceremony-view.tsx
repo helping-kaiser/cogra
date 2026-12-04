@@ -180,6 +180,14 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
             case "approvedMeanwhile":
               endIntoFeed();
               return null;
+            case "alreadyAttached":
+              // The slot already held the key the account runs on, so nothing
+              // was kept and nothing uploaded. INTERIM: it ends as this view
+              // ends for an account whose key is attached (the bounce above);
+              // whether a line must say the code just noted backs nothing is
+              // design's to rule.
+              router.replace("/");
+              return null;
             default:
               return pressFaultLine(answer);
           }
