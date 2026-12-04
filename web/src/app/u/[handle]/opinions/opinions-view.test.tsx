@@ -116,14 +116,14 @@ describe("OpinionsScreen", () => {
   it("draws each row as a person, the face leading and the pair spoken (:9)", async () => {
     server.use(theirProfile(), userOpinions("on", [theBoardsFive()]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    const first = await screen.findByTestId(byNode("profileStances.list.row", "tobias"));
+    const first = await screen.findByTestId(byNode("profileStances.list.row", "u-tobias"));
     // nodes.json: the rows stand in `list`, each keyed by the named person's handle.
     expect(screen.getByTestId(byNode("profileStances.list"))).toContainElement(first);
     expect(first).toHaveTextContent("Tobias Lindqvist");
     expect(first).toHaveTextContent("@tobias");
-    expect(within(first).getByTestId(byNode("profileStances.list.row.handle", "tobias"))).toHaveTextContent("@tobias");
+    expect(within(first).getByTestId(byNode("profileStances.list.row.handle", "u-tobias"))).toHaveTextContent("@tobias");
     expect(within(first).getByRole("img", { name: "Like this, +0.70 / +0.40" })).toBeInTheDocument();
-    expect(within(screen.getByTestId(byNode("profileStances.list.row", "mira"))).getByRole("img")).toHaveAccessibleName(
+    expect(within(screen.getByTestId(byNode("profileStances.list.row", "u-mira"))).getByRole("img")).toHaveAccessibleName(
       "Show me more, +0.40 / +0.50",
     );
   });
@@ -131,7 +131,7 @@ describe("OpinionsScreen", () => {
   it("wears 🤔 at exactly one zero, spoken Interested, never a table face (:11)", async () => {
     server.use(theirProfile(), userOpinions("on", [theBoardsFive()]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    const kel = await screen.findByTestId(byNode("profileStances.list.row", "kel"));
+    const kel = await screen.findByTestId(byNode("profileStances.list.row", "u-kel"));
     const value = within(kel).getByRole("img");
     expect(value).toHaveAccessibleName("Interested, no side taken, +0.00 / +0.35");
     expect(value).toHaveTextContent("🤔");
@@ -149,7 +149,7 @@ describe("OpinionsScreen", () => {
   it("stands the rows strongest first, down past nothing into the ones held against (:15)", async () => {
     server.use(theirProfile(), userOpinions("on", [theBoardsFive()]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "juno"));
+    await screen.findByTestId(byNode("profileStances.list.row", "u-juno"));
     expect(rowNames()).toEqual(["Tobias Lindqvist", "Sol Ferreira", "Mira Voss", "Kel Moreau", "Juno Baptiste"]);
   });
 
@@ -160,7 +160,7 @@ describe("OpinionsScreen", () => {
       userOpinions("on", [[opinionRecord("sol", 0.6, 0.3, { displayName: "Sol Ferreira" })]], (id) => asked.push(id)),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    expect(await screen.findByTestId(byNode("profileStances.list.row", "sol"))).toHaveTextContent("Sol Ferreira");
+    expect(await screen.findByTestId(byNode("profileStances.list.row", "u-sol"))).toHaveTextContent("Sol Ferreira");
     expect(asked).toEqual(["u-ada"]);
   });
 
@@ -172,9 +172,9 @@ describe("OpinionsScreen", () => {
       userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2, { displayName: "Rafa Quintero" })]], (id) => asked.push(id)),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "sol"));
+    await screen.findByTestId(byNode("profileStances.list.row", "u-sol"));
     fireEvent.click(screen.getByTestId(byNode("profileStances.tabRow.byTab")));
-    await waitFor(() => expect(screen.getByTestId(byNode("profileStances.list.row", "rafa"))).toHaveTextContent("Rafa Quintero"));
+    await waitFor(() => expect(screen.getByTestId(byNode("profileStances.list.row", "u-rafa"))).toHaveTextContent("Rafa Quintero"));
     expect(screen.queryByText("Sol Ferreira")).not.toBeInTheDocument();
     expect(asked).toEqual(["u-ada"]);
     expect(screen.getByTestId(byNode("profileStances.tabRow.byTab"))).toHaveAttribute("aria-pressed", "true");
@@ -184,7 +184,7 @@ describe("OpinionsScreen", () => {
   it("opens on By them when the address says so", async () => {
     server.use(theirProfile(), userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2)]]));
     renderWithProviders(<OpinionsScreen handle="ada" tab="by" />);
-    expect(await screen.findByTestId(byNode("profileStances.list.row", "rafa"))).toHaveTextContent("@rafa");
+    expect(await screen.findByTestId(byNode("profileStances.list.row", "u-rafa"))).toHaveTextContent("@rafa");
     expect(screen.getByTestId(byNode("profileStances.tabRow.byTab"))).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -195,17 +195,17 @@ describe("OpinionsScreen", () => {
       userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2)]]),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    expect(await screen.findByTestId(byNode("profileStances.list.row", "tobias"))).toHaveAttribute("href", "/u/tobias?from=opinions%3Aada");
+    expect(await screen.findByTestId(byNode("profileStances.list.row", "u-tobias"))).toHaveAttribute("href", "/u/tobias?from=opinions%3Aada");
     fireEvent.click(screen.getByTestId(byNode("profileStances.tabRow.byTab")));
     await waitFor(() =>
-      expect(screen.getByTestId(byNode("profileStances.list.row", "rafa"))).toHaveAttribute("href", "/u/rafa?from=opinions.by%3Aada"),
+      expect(screen.getByTestId(byNode("profileStances.list.row", "u-rafa"))).toHaveAttribute("href", "/u/rafa?from=opinions.by%3Aada"),
     );
   });
 
   it("carries the page's own origin on its rows, so the person keeps the page's root (:51; round 26)", async () => {
     server.use(theirProfile(), userOpinions("on", [theBoardsFive()]));
     renderWithProviders(<OpinionsScreen handle="ada" from="saved" />);
-    expect(await screen.findByTestId(byNode("profileStances.list.row", "tobias"))).toHaveAttribute(
+    expect(await screen.findByTestId(byNode("profileStances.list.row", "u-tobias"))).toHaveAttribute(
       "href",
       "/u/tobias?from=opinions%3Aada%2Fsaved",
     );
@@ -252,7 +252,7 @@ describe("OpinionsScreen", () => {
       ]),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    const row = await screen.findByTestId(byNode("profileStances.list.row", "mira"));
+    const row = await screen.findByTestId(byNode("profileStances.list.row", "u-mira"));
     expect(screen.getAllByTestId(byNode("profileStances.list.row"))).toHaveLength(1);
     expect(within(row).getByRole("img")).toHaveAccessibleName(/\+0\.40 \/ \+0\.35$/);
   });
@@ -271,7 +271,7 @@ describe("OpinionsScreen", () => {
       ),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "sol"));
+    await screen.findByTestId(byNode("profileStances.list.row", "u-sol"));
     expect(after).toEqual([null, "p1"]);
     // Kel's two records sum past Sol's one: the second page moved the order.
     expect(rowNames()).toEqual(["Kel Moreau", "Sol Ferreira"]);
@@ -283,9 +283,9 @@ describe("OpinionsScreen", () => {
       userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2), opinionGiven("rafa", 0.2, 0.1), opinionGiven("wren", 0.1, 0.1)]]),
     );
     renderWithProviders(<OpinionsScreen handle="ada" tab="by" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "wren"));
+    await screen.findByTestId(byNode("profileStances.list.row", "u-wren"));
     expect(screen.getAllByTestId(byNode("profileStances.list.row"))).toHaveLength(2);
-    expect(within(screen.getByTestId(byNode("profileStances.list.row", "rafa"))).getByRole("img")).toHaveAccessibleName(/\+0\.50 \/ \+0\.30$/);
+    expect(within(screen.getByTestId(byNode("profileStances.list.row", "u-rafa"))).getByRole("img")).toHaveAccessibleName(/\+0\.50 \/ \+0\.30$/);
   });
 
   // WHICH (0, 0) THE ROW SPEAKS IS THE ROW'S DATA (StanceRow `severed`, round 20).
@@ -301,7 +301,7 @@ describe("OpinionsScreen", () => {
       ]),
     );
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "nadia"));
+    await screen.findByTestId(byNode("profileStances.list.row", "u-nadia"));
     const names = screen
       .getAllByTestId(byNode("profileStances.list.row.value"))
       .map((value) => value.getAttribute("aria-label"));
@@ -431,16 +431,16 @@ describe("OpinionsScreen", () => {
       userOpinions("on", [[opinionRecord("me", 0.5, 0.5, { displayName: "Me" }), opinionRecord("sol", 0.6, 0.3, { displayName: "Sol Ferreira" })]]),
     );
     renderWithProviders(<OpinionsScreen handle={null} />, { store: signedInStore() });
-    await screen.findByTestId(byNode("profileStances.list.row", "sol"));
-    expect(screen.queryByTestId(byNode("profileStances.list.row", "me"))).toBeNull();
+    await screen.findByTestId(byNode("profileStances.list.row", "u-sol"));
+    expect(screen.queryByTestId(byNode("profileStances.list.row", "u-me"))).toBeNull();
     expect(screen.getAllByTestId(byNode("profileStances.list.row"))).toHaveLength(1);
   });
 
   it("keeps an opinion the person holds on themselves on another's page", async () => {
     server.use(theirProfile(), userOpinions("on", [[opinionRecord("ada", 0.5, 0.5), opinionRecord("sol", 0.6, 0.3)]]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
-    await screen.findByTestId(byNode("profileStances.list.row", "sol"));
-    expect(screen.getByTestId(byNode("profileStances.list.row", "ada"))).toBeInTheDocument();
+    await screen.findByTestId(byNode("profileStances.list.row", "u-sol"));
+    expect(screen.getByTestId(byNode("profileStances.list.row", "u-ada"))).toBeInTheDocument();
   });
 
   it("names the reader's own tabs On you and By you (ProfileStances.md:11)", async () => {
@@ -505,7 +505,7 @@ describe("OpinionsScreen", () => {
     expect(await screen.findByTestId("opinions-transport-error")).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByTestId("opinions-retry"));
-    expect(await screen.findByTestId(byNode("profileStances.list.row", "sol"))).toHaveTextContent("@sol");
+    expect(await screen.findByTestId(byNode("profileStances.list.row", "u-sol"))).toHaveTextContent("@sol");
   });
 
   describe("pulling down at the top (:29)", () => {
@@ -532,14 +532,14 @@ describe("OpinionsScreen", () => {
           <OpinionsScreen handle="ada" />
         </ScrollHostProvider>,
       );
-      await screen.findByTestId(byNode("profileStances.list.row", "sol"));
+      await screen.findByTestId(byNode("profileStances.list.row", "u-sol"));
       expect(reads).toBe(1);
       fireEvent(scroller, touch("touchstart", 100));
       fireEvent(scroller, touch("touchmove", 100 + PULL_THRESHOLD));
       fireEvent(scroller, touch("touchend", 100 + PULL_THRESHOLD));
       await waitFor(() => expect(reads).toBe(2));
       // The list already on screen stays while the read is out.
-      expect(screen.getByTestId(byNode("profileStances.list.row", "sol"))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("profileStances.list.row", "u-sol"))).toBeInTheDocument();
       scroller.remove();
     });
   });
