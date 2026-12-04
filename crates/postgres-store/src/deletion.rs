@@ -373,11 +373,10 @@ pub struct Closed {
 /// Closes an execution, in one transaction under the account lock:
 ///
 /// 1. the private per-user state is deleted outright — the seen-list,
-///    bookmarks, the account's own hide list, chat read pointers and
-///    preferences (erasure.md §2; layers.md §4's carve-outs; ruling
-///    ER-G13 for the seen-list). **Not** the account's own notification
-///    list (`user_notifications`, `user_notification_state`): whether it
-///    goes is open with jakob, and its delete belongs here, beside these;
+///    bookmarks, the account's own hide list, chat read pointers,
+///    preferences, and the account's own notification list with its seen
+///    pointer (erasure.md §2; layers.md §4's carve-outs; ruling ER-G13
+///    for the seen-list);
 /// 2. any profile row still unblanked — the registration seed, which
 ///    carries the handle and which no act owns — is blanked, and the
 ///    avatars it named are held when no live placement is left;
@@ -442,10 +441,12 @@ pub async fn close(pool: &PgPool, execution: &Execution) -> Result<Closed, sqlx:
 }
 
 /// The private per-user state an executed account loses outright — rows
-/// that feed only its own frontend and carry no graph structure. Other
-/// readers' rows naming the account stay: their hides of it, their
-/// bookmarks of it, their notifications about it (data-model.md
-/// "User-scoped FKs are defense-in-depth").
+/// that feed only its own frontend and carry no graph structure. Its own
+/// notification list goes with them: only the account ever reads it, and
+/// nobody signs in as the account again. Other readers' rows naming the
+/// account stay: their hides of it, their bookmarks of it, their
+/// notifications about it (data-model.md "User-scoped FKs are
+/// defense-in-depth").
 async fn delete_private_state(conn: &mut PgConnection, user_id: Uuid) -> Result<(), sqlx::Error> {
     sqlx::query!("DELETE FROM user_view_log WHERE user_id = $1", user_id)
         .execute(&mut *conn)
@@ -465,6 +466,15 @@ async fn delete_private_state(conn: &mut PgConnection, user_id: Uuid) -> Result<
     sqlx::query!("DELETE FROM user_preferences WHERE user_id = $1", user_id)
         .execute(&mut *conn)
         .await?;
+    sqlx::query!("DELETE FROM user_notifications WHERE user_id = $1", user_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query!(
+        "DELETE FROM user_notification_state WHERE user_id = $1",
+        user_id
+    )
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 

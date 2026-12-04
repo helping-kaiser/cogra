@@ -35,11 +35,7 @@ export function fakeFlow(initial: RegistrationProgress | null = null) {
 export function fakeCeremony(overrides: Partial<KeyCeremony> = {}): KeyCeremony {
   return {
     createActorKey: vi.fn(() =>
-      Promise.resolve({
-        publicKeyBase64: "cHVi",
-        realizationAddress: "aa".repeat(20),
-        attach: vi.fn(() => Promise.resolve({ kind: "attached" as const })),
-      }),
+      Promise.resolve({ attach: vi.fn(() => Promise.resolve({ kind: "attached" as const })) }),
     ),
     publicIdentity: vi.fn(() => Promise.resolve(null)),
     attachActorKey: vi.fn(() => Promise.resolve({ kind: "success" as const, value: true as const })),

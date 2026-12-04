@@ -1600,11 +1600,11 @@ describe("clearing data (B6)", () => {
 });
 
 describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)", () => {
-  const JUNO = { id: "j", handle: "juno", displayName: "Juno Baptiste", hiddenAt: ago(3) };
-  const ADA = { id: "a", handle: "ada", displayName: "Ada Okonkwo", hiddenAt: ago(14) };
+  const JUNO = { id: "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f", handle: "juno", displayName: "Juno Baptiste", hiddenAt: ago(3) };
+  const ADA = { id: "7e9d2b4a-1c3f-4a6e-8b5d-9f0e1d2c3b4a", handle: "ada", displayName: "Ada Okonkwo", hiddenAt: ago(14) };
 
-  /** The Unhide of the row keyed `handle`. */
-  const unhideOf = (handle: string) => byNode("settings.hiddenSheet.list.account.trailing.unhide", handle);
+  /** The Unhide of the row keyed by the person's id. */
+  const unhideOf = (id: string) => byNode("settings.hiddenSheet.list.account.trailing.unhide", id);
 
   it("hidden_row_reads_the_count_and_opens_the_sheet_titled_with_no_count", async () => {
     server.use(...hiddenHandlers(hiddenLog(), { entries: [JUNO, ADA] }));
@@ -1624,12 +1624,12 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     const keys = screen
       .getAllByTestId("settings.hiddenSheet.list.account")
       .map((row) => row.getAttribute("data-testid-key"));
-    expect(keys).toEqual(["juno", "ada"]);
-    const juno = byNode("settings.hiddenSheet.list.account", "juno");
+    expect(keys).toEqual([JUNO.id, ADA.id]);
+    const juno = byNode("settings.hiddenSheet.list.account", JUNO.id);
     expect(juno).toHaveTextContent("Juno Baptiste");
     expect(juno).toHaveTextContent("@juno");
     expect(juno).toHaveTextContent("Hidden 3d");
-    expect(unhideOf("juno")).toHaveTextContent("Unhide");
+    expect(unhideOf(JUNO.id)).toHaveTextContent("Unhide");
   });
 
   it("unhide_takes_the_row_and_the_snackbar_offers_undo_which_puts_it_back_in_place", async () => {
@@ -1639,18 +1639,18 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("2"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     expect(screen.getAllByTestId("settings.hiddenSheet.list.account")).toHaveLength(1);
     expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent(
       "@juno is unhidden.",
     );
-    await waitFor(() => expect(log.unhides).toEqual(["j"]));
+    await waitFor(() => expect(log.unhides).toEqual([JUNO.id]));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     // Back in its place, with its own age (the restore passes the row's hiddenAt).
     expect(
       screen.getAllByTestId("settings.hiddenSheet.list.account").map((row) => row.getAttribute("data-testid-key")),
-    ).toEqual(["juno", "ada"]);
-    await waitFor(() => expect(log.hides).toEqual([{ actor: "j", at: JUNO.hiddenAt }]));
+    ).toEqual([JUNO.id, ADA.id]);
+    await waitFor(() => expect(log.hides).toEqual([{ actor: JUNO.id, at: JUNO.hiddenAt }]));
   });
 
   it("unhiding_the_last_closes_onto_settings_reading_none", async () => {
@@ -1659,7 +1659,7 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("1"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("None"));
     await waitFor(() =>
       expect((screen.getByTestId("settings.hiddenSheet") as HTMLDialogElement).open).toBe(false),
@@ -1673,12 +1673,12 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("2"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     await waitFor(() =>
-      expect(byNode("settings.hiddenSheet.list.account", "juno")).toHaveTextContent("That didn't go through."),
+      expect(byNode("settings.hiddenSheet.list.account", JUNO.id)).toHaveTextContent("That didn't go through."),
     );
-    fireEvent.click(screen.getByTestId("settings-hidden-j-retry"));
-    await waitFor(() => expect(log.unhides).toEqual(["j", "j"]));
+    fireEvent.click(screen.getByTestId(`settings-hidden-${JUNO.id}-retry`));
+    await waitFor(() => expect(log.unhides).toEqual([JUNO.id, JUNO.id]));
   });
 
   it("a_deleted_accounts_row_reads_deleted_account_keyed_by_its_id", async () => {
