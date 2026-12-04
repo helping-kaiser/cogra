@@ -2,7 +2,7 @@
 // (`keyUsable`; auth.md "Multi-account device custody"; Android's
 // `holdsAccountKey`, #794): a slot key the account does not run on reads as
 // not here. An attached key that cannot be read leaves the answer at "here"
-// (the orchestrator's ruling, 2026-12-04).
+// (the orchestrator's ruling, pending design's law (seam 575 point 6)).
 
 import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";

@@ -66,8 +66,7 @@ export function useKeyOnDeviceState(store: IdentityStore = identityStore): KeyOn
  *
  * An attached key that cannot be read (offline, a status fault) leaves the
  * slot's answer standing: signing re-checks it before anything is signed, and
- * an offline reader is not shown a restore on a guess (jakob's ruling via the
- * orchestrator, 2026-12-04).
+ * an offline reader is not shown a restore on a guess.
  */
 export function useKeyOnDevice(store: IdentityStore = identityStore): boolean | null {
   const client = useApolloClient();

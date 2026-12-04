@@ -783,7 +783,7 @@ describe("write signer", () => {
   // W-HUSK-COMPARE-ATTACHED: `hasKey` answers through the same predicate the
   // signature checks (`keyUsable`), so a pad never offers a signing the signer
   // refuses; an attached key that cannot be read stays "here" (the
-  // orchestrator's ruling, 2026-12-04).
+  // orchestrator's ruling, pending design's law (seam 575 point 6)).
   describe("hasKey", () => {
     it("is true for the attached key", async () => {
       expect(await signer.hasKey?.()).toBe(true);

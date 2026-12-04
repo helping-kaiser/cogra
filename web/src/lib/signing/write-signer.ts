@@ -595,8 +595,8 @@ export function createWriteSigner(deps: {
     // slot key the account has not attached is not here, so every pad and
     // row that asks agrees with what the signature will check. An attached
     // key that cannot be read (offline, a status fault) leaves the answer at
-    // "here" — signing re-checks it before anything is signed (jakob's
-    // ruling via the orchestrator, 2026-12-04).
+    // "here" — signing re-checks it before anything is signed, and an offline
+    // reader is not shown a restore on a guess.
     hasKey() {
       return accountKey().then(
         (answer) => answer.kind === "key" || answer.kind === "unknown",
