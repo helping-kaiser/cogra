@@ -186,11 +186,6 @@ export function ProfileHeader({
   invitesOpacity,
   redacted = false,
   showHandle = true,
-  /* THE HANDLE'S DISPLAY AS A HOLE, for a board whose chip draws the same
-     page both as a tab's root and as a drill-in titled @handle (round 83:
-     `Profile`'s `from`). Additive — absent, the line renders exactly as
-     before. */
-  handleDisplay,
   /* THE NAME'S FITTED SIZE, the result of the two-line rule below: the size
      and leading the rule gives this name (`nameFitSize`), unset at the
      role's own 22px / 28px. A client computes them by the rule; a static
@@ -322,7 +317,7 @@ export function ProfileHeader({
               rest of the head keep theirs. Two lines are the hard cap and the size has no
               floor: the name shrinks until it holds them (jakob 2026-11-13). `ProfileOther`'s `name` setting draws it. */}
           {showHandle && !redacted && (
-            <span style={{ ...(handleDisplay ? { display: handleDisplay } : null), fontSize: "var(--text-body-small)", letterSpacing: "var(--text-body-small--letter-spacing)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "handle"}>
+            <span style={{ fontSize: "var(--text-body-small)", letterSpacing: "var(--text-body-small--letter-spacing)", fontWeight: "var(--text-body-small--font-weight)", lineHeight: "var(--text-body-small--line-height)", color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node={node && "handle"}>
               @{handle}
             </span>
           )}

@@ -158,9 +158,7 @@ ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applic
 
 WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
 
-WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the reader's own profile opens in the stream's stack, on its posts tab, AND its back arrow reads Back to the stream
-
-ALWAYS the reader's own profile opened from the stream wears the header another person's profile has, the back arrow and the handle, the band with its gear, chats and bell gone, and keeps the reader's own row of Edit profile, Invites and ⋮
+WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the Profile tab opens at its root, on its posts tab, as Profile.md's doors rule AND NEVER the reader's own profile opens in the stream's stack AND NEVER a back arrow reads Back to the stream
 
 WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
 

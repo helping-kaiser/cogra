@@ -47,16 +47,6 @@
    reach the server — this activity can't load right now.` with `Retry`. Its
    values other than `loaded` show the Everything tab.
 
-   THE `from` CHIP DRAWS YOUR OWN PROFILE FROM THE STREAM (jakob 2026-12-03,
-   question 49 (a); `Reel.md`): `tab` is the page as the tab's root, the
-   band with its gear, chats and bell; `stream` is the page opened from your
-   own face on the stream's rail, in the stream's stack, wearing another
-   person's profile's header — `Back to the stream` and `@sol` — the band
-   gone, your own row kept, the stack's bar with Feed lit, on Posts
-   (`ProfileOwnBody`); titled @sol, the head repeats no handle, as every
-   drill-in titled @handle (`ProfileHeader`'s showHandle, jakob 2026-09-01). `ProfileOther`'s `from` chip draws another person's
-   profile from the stream.
-
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), the
    surface every profile board shares: the body names its parts, and `NODE`
    carries them onto the built board and into `nodes.json`. */
@@ -67,9 +57,8 @@ export const PROPS = {
   ...CHRONICLE_CHIP,
   ...ACT_CHIP,
   ...CHRONICLE_LOAD_CHIP,
-  from: { editor: "enum", options: ["tab", "stream"], default: "tab" },
 };
-export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", bandShown: this.props.from === "stream" ? "none" : "contents", streamHeaderShown: this.props.from === "stream" ? "contents" : "none", ownHandleShown: this.props.from === "stream" ? "none" : "block", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
+export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
 const HEAD_LINE = { padding: "var(--space-2) var(--space-4) var(--space-3)" };
 export function Screen() {
   return (
@@ -78,7 +67,6 @@ export function Screen() {
       chronicle={CHRONICLE_OWN_FIRST}
       act
       load
-      from
       headLine={
         <>
           <div style={{ display: "{{changeSigningShown}}", ...HEAD_LINE }}>
