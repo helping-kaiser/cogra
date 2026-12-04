@@ -13880,6 +13880,36 @@ comments of `Settings`, `DeleteAccount` and the shared settings body.
 funding row that stays (a CONTRADICTION, backlog 378). No board's render
 changed. *Registry:* unchanged.
 
+**Part f**, the redraws from jakob's answers of the evening of 2026-12-04
+(questions 1-7, 19, 24, 27, 28, 34). *Blessed and stamped:* the failed
+vouch's row on `DidntSign` reads its own kind, `Vouch` (1 (b)); the tag
+page's quiet line and its "?" as drawn, with the singular `1 removed thing
+isn't shown.` (2 (a), 3 (a)); a hold's no-word-back line on a card (4).
+*One row-line slot per card* (4, 19 (a)): the stance's row line and the
+removal's after its dialog closed stand inside the card under the action
+row, the face level with the other actions (`PostCard`'s slot,
+`StanceControl`'s `lineBelow` and `StanceRowLine`); `RowSigning`,
+`RowWriteRule` and `FeedRemoveConfirm`'s `closedRemoving` and
+`closedFailed` redrawn, `RowSigning.md` and the sidecars that placed the
+line under the face rewritten. *The stream:* a hold that got no word back
+becomes a row on `Didn't sign`, its `Retry` asking first (`DidntSign`'s
+`stream-hold`); `Reel`'s `no-word-back` left. *One's own profile is the
+Profile tab's root from every door* (6): `Profile`'s `from` = `stream` left,
+`Profile.md` and `Reel.md` say so. *Law:* a refused copy of the key export
+is silent (7); the withdrawn lines stay while an edit is held, `EditCompose`
+and `CommentEdit` at `settling` redrawn with them (24); the dead lock's
+no-code body drops its cause clause (28 (b)), a browser's dead lock is told
+by `What you kept here is gone` alone (27 (a), `FeedLockLost`'s `code` =
+`made` at `wording` = `browser`), and `FeedLockLost.md:3` names auth.md's
+three ways a lock dies. *PROPOSAL of place:* the void recovery code's
+snackbar, `That code doesn't work for this account. You can make a new one
+in settings.` (34; `ApplicantWaiting`'s `ending`). *Filed:* the pending
+marker that still lifts the face (379), the void code's place and the
+decline over a backed key (380), the stream's signal for a new row (381).
+*Registry:* nothing added; gone, each round 83's own and absent from main:
+`profile.header`, `.back`, `.title` on `Profile`, and the `no-word-back`
+keys of `reel.rail.stanceLine` and its `retry`.
+
 
 ## 14. The canvases
 
