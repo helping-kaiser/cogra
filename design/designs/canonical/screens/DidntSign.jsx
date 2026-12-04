@@ -54,7 +54,7 @@
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
    act closed on with `no-word-back`, its `Retry` asking the server first; a
-   `vouch` left behind a taken approval (question 14, its kind a PROPOSAL); and
+   `vouch` left behind a taken approval, its kind `Vouch`; and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
@@ -76,10 +76,10 @@ const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
    `ApprovePad.md`): the approval was taken, its vouch did not sign, and the
    pad was left, so the vouch stands here, the applicant's handle and
    monogram as their application's row wears them, its `Retry` signing that
-   vouch at the approved pick. The kind `Opinion` is a PROPOSAL (round 83):
-   a vouch is an opinion toward the applicant, and the page's kinds need no
-   new word; the other option is a kind of its own, `Vouch`. */
-const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Opinion · now" };
+   vouch at the approved pick. Its kind is its own, `Vouch` (blessed, jakob
+   2026-12-04, question 1 (b): "it is a bit more important (especially for
+   the friend you are trying to vouch in)"). */
+const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now" };
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },

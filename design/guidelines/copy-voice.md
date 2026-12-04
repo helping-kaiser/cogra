@@ -1239,10 +1239,12 @@ a quick answer never flashes a word.
   16b + 22): a post, a reply, an edit, a profile or picture change, an
   opinion from a closed pad or dialog and the kept picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change` — with its own `Retry`, which
+  `Post`, `Comment`, `Edit`, `Opinion`, `Vouch`, `Profile change` — with its own `Retry`, which
   asks the same signing again; its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
-  one row, `4 kept picks`. A post's row opens its draft; a reply and an
+  one row, `4 kept picks`. A vouch left behind a taken approval is a row
+  of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
+  2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
   refused after `Close` reads `One picture didn't upload.` on the profile
   change's row, with no `Retry`. The page empty reads `Nothing here yet.`
