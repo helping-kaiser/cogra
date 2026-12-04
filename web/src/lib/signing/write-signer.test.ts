@@ -780,6 +780,44 @@ describe("write signer", () => {
     expect(result.kind).toBe("failed");
   });
 
+  // W-HUSK-COMPARE-ATTACHED: `hasKey` answers through the same predicate the
+  // signature checks (`keyUsable`), so a pad never offers a signing the signer
+  // refuses; an attached key that cannot be read stays "here" (the
+  // orchestrator's ruling, pending design's law (seam 575 point 6)).
+  describe("hasKey", () => {
+    it("is true for the attached key", async () => {
+      expect(await signer.hasKey?.()).toBe(true);
+    });
+
+    it("is false for a slot key the account has not attached", async () => {
+      const other = await ActorKey.generate();
+      server.use(meAnswering(toBase64(other.publicKeyBytes())));
+      expect(await signer.hasKey?.()).toBe(false);
+    });
+
+    it("is true before any key is attached", async () => {
+      server.use(meAnswering(null));
+      expect(await signer.hasKey?.()).toBe(true);
+    });
+
+    it("stays true when the attached key cannot be read", async () => {
+      server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      expect(await signer.hasKey?.()).toBe(true);
+    });
+
+    it("is false with no key in the slot", async () => {
+      globalThis.indexedDB = new IDBFactory();
+      const keyless = createWriteSigner({
+        client: client(),
+        guard: passthroughGuard,
+        store: createIdentityStore({ activeAccountId: () => "acct-1" }),
+        carried,
+        sleep: () => Promise.resolve(),
+      });
+      expect(await keyless.hasKey?.()).toBe(false);
+    });
+  });
+
   // WCRYPT-04: the slot-versus-attached invariant, on the post-membership
   // path. A slot filled by another account's restore must not sign — and
   // it must say so rather than fail quietly, because the fix is a restore

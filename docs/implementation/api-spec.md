@@ -6074,7 +6074,8 @@ type RemoveContentPayload { records: [Record!]! }
 "Begin account deletion (identity-only by default; opt into
  content-level redaction with includeContent). What remains after
  execution is the L1 husk: structural records, standing, and title
- persist; identity association, display content, and payloads go
+ persist; identity association, private per-user state (the
+ notification list among it), display content, and payloads go
  (erasure.md). Answers only on `User.deletionPath == BY_LINK`: a member,
  or an applicant whose Registration has landed, vouched or not; any
  other account refuses FORBIDDEN, re-checked under the account lock.
