@@ -42,17 +42,10 @@ import { OpinionsSheet } from "./opinions-sheet";
 import { MenuSheet } from "./overflow-menu";
 import { postMenuItems, type PostMenuRow } from "./post-menu";
 import { RemoveConfirm } from "./remove-confirm";
-import { ReportConfirm } from "./report-confirm";
+import { ReportConfirm, useReportCommit } from "./report-confirm";
 
 /** The report went out (ReportConfirm.md:11). */
 export const REPORTED = "Reported.";
-
-/**
- * A report that was refused or got no answer (ReportConfirm.md:13-15; item 95's
- * shared no-answer line): the sheet stays, and this is the snackbar — never
- * `Reported.`.
- */
-export const REPORT_NOT_SENT = "That didn't send. Try again.";
 
 /** What one host registers of the shared menu. */
 export type PostMenuHostNodes = {
@@ -146,7 +139,6 @@ export function PostMenuHost({
   // menu's own post may move on (another card's ⋮) while the dialog is up.
   const [removing, setRemoving] = useState<PostView | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // The two readings over a list, each null until raised and its rows null
   // while the read is out — so the empty line never shows before the answer.
@@ -247,20 +239,18 @@ export function PostMenuHost({
         });
 
   // THE COMMIT SENDS THE MAIL (ruling 75). Gone through: the sheet closes and
-  // the snackbar says so. Refused — the day's reports spent, the thing gone —
-  // or unanswered: the sheet stays so the reader can try again, and the
-  // snackbar never claims a report that did not go out (FC-G15).
-  const report = async () => {
-    if (post === null || sending) return;
-    setSending(true);
-    const outcome = await guard.run(() => sendReport(client, post.id));
-    setSending(false);
-    if (outcome.kind === "success") {
+  // the snackbar says so. Otherwise the sheet stays with its line, and the
+  // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
+  const reportCommit = useReportCommit(
+    () => (post === null ? null : guard.run(() => sendReport(client, post.id))),
+    () => {
       setReportOpen(false);
       notify(REPORTED);
-    } else {
-      notify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReportOpen(false);
+    reportCommit.clear();
   };
 
   return (
@@ -324,9 +314,10 @@ export function PostMenuHost({
       )}
       <ReportConfirm
         open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        onReport={() => void report()}
-        sending={sending}
+        onClose={closeReport}
+        onReport={() => void reportCommit.commit()}
+        sending={reportCommit.sending}
+        fault={reportCommit.fault}
         node={nodes.reportSheet}
         testId={`${testId}-report-sheet`}
       />

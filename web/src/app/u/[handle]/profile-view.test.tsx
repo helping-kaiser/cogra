@@ -830,6 +830,19 @@ describe("ProfileScreen", () => {
       expect(await screen.findByText("Report this account?")).toBeInTheDocument();
     });
 
+    // ReportConfirm.md:11 — a person's report that gets no answer keeps its
+    // sheet up with the line above the pair and Retry, never the snackbar.
+    it("a_persons_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry", async () => {
+      server.use(meHandler(), other(), recordsHandler([]), gqlLink.mutation("SendReport", () => HttpResponse.error()));
+      renderWithProviders(<ProfileScreen handle="ada" />, { store: signedInStore() });
+      fireEvent.click(await screen.findByTestId("profile.identity.actionRow.menu"));
+      fireEvent.click(screen.getByTestId("profile.menuSheet.report"));
+      fireEvent.click(await screen.findByTestId("profile-report-sheet-report"));
+      expect(await screen.findByTestId("profile-report-sheet-line")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+      expect(screen.getByTestId("profile-report-sheet-report")).toHaveTextContent(/^Retry$/);
+      expect((screen.getByTestId("profile-report-sheet") as HTMLDialogElement).open).toBe(true);
+    });
+
     it("save_from_a_profile_keeps_the_person_and_snackbars_saved", async () => {
       const log = bookmarkLog();
       server.use(meHandler(), other(), recordsHandler([]), ...bookmarkHandlers(log));
