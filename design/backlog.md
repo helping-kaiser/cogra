@@ -7306,7 +7306,7 @@ holding 86 of its 200 files; (c) leave it undrawn, the square showing the same f
 file. His call.
 Ruled by jakob 2026-12-03, question 21 (a): the existing comment picture. Drawn in round 83.
 
-### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03** · **closed 2026-12-04**
 
 Round 73, item 7. The reader's own avatar on the rail opens their own profile in the stream's stack,
 on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
@@ -7321,6 +7321,7 @@ Invites, ⋮) kept [lean: the band law]; (b) the own band kept whole, the back a
 wordmark; (c) the arrow in the wordmark's place, the gear kept as the band's trailing control. For
 jakob.
 Ruled by jakob 2026-12-03, question 49 (a): another person's header, the back arrow and the handle, the band gone, the own row kept (`Reel.md`, round 81). Drawn in round 83.
+Closed by jakob 2026-12-04, question 6, which replaces 49 (a): one's own profile, tapped from anywhere, opens as the Profile tab's root, Profile lit, the default header, the handle under the name, no back arrow (`Profile.md`, `Reel.md`); `Profile`'s `from` = `stream` left before the merge (round 83 part f).
 
 ### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
@@ -7703,7 +7704,7 @@ rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 dra
 line unchanged.
 Closed by round 82: `Notifications`' `piece` = `answers-removed`, the comment row's line `Removed by its author`, the reply row's `Removed under the platform's rules`.
 
-### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03**
+### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest thing that still stands
 (`FeedTagShapes.md`, copy-voice, round 81). Round 82 draws one state of `Feed · the tag card's shapes`
@@ -7711,6 +7712,7 @@ where the newest thing was removed, the glimpse naming the next. Not settled by 
 drawing round to propose: whether the how-many-more count leaves the removed thing out, and what the card
 reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
+Narrowed by jakob 2026-12-04, questions 2 (a) and 3 (a): the quiet line and the "?" blessed as drawn, the singular `1 removed thing isn't shown.` (`TagPage.md`, copy-voice, round 83 part f). Still open: the card with nothing standing.
 
 ### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03**
 
@@ -7729,12 +7731,13 @@ remainder. Round 83 draws one page shape (a title, the text scrolling, Back) wit
 for both doors on `Join · @mira invited you`; his text drops in later. Waits for: round 83, then his text.
 Drawn by round 83 (part b): `Terms` and `Privacy`, one reading page with placeholder paragraphs, the Join doors and the Settings rows wired to them. Waits for: his text, and his answers on a dated version line, in-page anchors and a contact block.
 
-### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03**
+### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 jakob 2026-12-03, question 36 (a), "but yeah lets have a look. i mean error states must not look perfect
 buuut they should look acceptable". The row line reads `Can't reach the server — this may or may not have
 gone through.` with a `Retry` that asks the server first, on `RowSigning` and every host of the hold.
 Waits for: round 83's drawing (two lines under a face), then his look. Not law yet.
+Closed by jakob 2026-12-04, question 4: on a card the sentence stands, wrapping in the card's one row-line slot under the action row, the face level with the other actions (`RowSigning.md`); on the stream the hold becomes a row on `Didn't sign`, its `Retry` asking first (`Reel.md`, `DidntSign`'s `stream-hold`); `Reel`'s `no-word-back` left (round 83 part f). Whether every failure line leaves the stream's rail (his "4b") is open.
 
 ### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
 
@@ -7828,7 +7831,7 @@ change that expires while it signs (today the bug notice; lean: the feed card, a
 stands when a post and its tag fail in one batch (lean: the post's alone). The profile family's card is
 ruled (`ComposeExpired.md:13`) and not drawn. Waits for: jakob's picks.
 
-### 372 · The edit hold's open points · *design* · **filed 2026-12-03**
+### 372 · The edit hold's open points · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Round 83 part c, seam 566 (#798). The withdrawn lines while an edit is held (`EditCompose.jsx:127-129`
 and the VALS hide them; `EditCompose.md:157` keeps "everything the reader chose"): a contradiction put
@@ -7838,8 +7841,9 @@ is open (lean: yes, the hold reads only their own last change). `CommentEdit`'s 
 now named (`commentEdit.sign`, `last` = `settling`); `EditCompose`'s is not, because naming it changes
 `postEdit.sign`'s registered key rule. Waits for: jakob's answers; the `EditCompose` name for round 84's
 breaking change.
+Narrowed by jakob 2026-12-04, question 24 (a): the withdrawn lines stay while an edit is held; `EditCompose` and `CommentEdit` at `settling` draw them (round 83 part f). The other points were answered the same evening (16, 17, 23) and go to part g and round 84.
 
-### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03**
+### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Round 83 part c, seam 566 (#799). `FeedRemoveConfirm` draws `Removing…` (`closedRemoving`) and the
 failure (`closedFailed`) under the card. Open: the stream's closed road (`ReelMenu.md:45`; lean: the
@@ -7848,6 +7852,7 @@ rail's row line); the post's page and the thread (ruled in `RemoveConfirm.md:23-
 the comfort line inside `PostCard` and the removal's beneath it (lean: one slot, inside); the dialog closed
 after a failure it showed (lean: as built, nothing removed, no line); the dialog raised again over a
 removal still out (lean: as built). Waits for: jakob's picks.
+Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
 
 ### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
 
@@ -7858,7 +7863,7 @@ copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTER
 pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
 network error answers", which names no shape. Waits for: jakob's reading.
 
-### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03**
+### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part d, the cure's part 1 (auth.md, Device lock: "an account left with no key on the device
 is told so once"). CONTRADICTION: `FeedLockLost.md:3` tells every dead lock, and `:15`-`:17` give an
@@ -7870,6 +7875,7 @@ notice narrowed to an account left with no key. Also: `:3` names one dead cause,
 gone, no lock id held, the secret not opening it); and `:13`'s `It was locked when this account was
 signed out from another device` is untrue when the reader's own `Sign out, keep them locked` made the
 lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
+Closed by jakob 2026-12-04, questions 27 (a) and 28 (b): in a browser a dead lock is told by `What you kept here is gone` alone, no key card under it (`FeedLockLost`'s `code` = `made`, `wording` = `browser`); the no-code body drops its cause clause; `FeedLockLost.md:3` names auth.md's three ways a lock dies (round 83 part f). auth.md's "told so once" sentence is the docs loop's to widen.
 
 ### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03**
 
@@ -7899,3 +7905,30 @@ again" and `erasure.md:268-269` "the burn beneath L1 and the address's funding r
 IMMEDIATE applicant may be one an approval funded. Options: (a) the rule gains "save the funding row of an
 address an approval funded" [lean]; (b) the server drops the row too; (c) the rule stays as a statement about the
 person only. Waits for: jakob.
+
+### 379 · The pending marker still lifts the face off the action row · *design* · **filed 2026-12-04**
+
+Round 83 part f. jakob 2026-12-04, question 4: the face must stay "in one line with the other actions".
+The row lines now stand in the card's slot under the action row (`PostCard`'s `rowLine`), but the
+pending marker (`Waiting for your key`, `Waiting for your review`) still stands in the stance column under
+the face, so the face rises above the other actions on `PadPending` and `PadPendingReview`. Options: (a)
+the marker moves to the same slot under the action row [lean: his rule, one slot]; (b) it stays, a marker
+being no row line. Nothing changed. Waits for: jakob.
+
+### 380 · The void recovery code's line: its place, and the decline over a backed key · *design* · **filed 2026-12-04**
+
+Round 83 part f, question 34 (words blessed "as rec"); seam 575 point 5 and seam 578. The snackbar `That
+code doesn't work for this account. You can make a new one in settings.` is drawn as a PROPOSAL of place
+on `ApplicantWaiting`'s `ending` = `void-code`, where `Key made and backed up.` would stand at the
+ceremony's end. Waits for: jakob's look. Also (seam 578, point 2): where the key already on the device has
+a backup, the decline's `Key made — no backup yet. You can make a code in settings.` is untrue; no drawn
+line covers that ending. Nothing changed; options for him: (a) a line of its own (new words); (b) the
+ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
+
+### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04**
+
+Round 83 part f, question 4. A hold on the stream with no word back becomes a row on `Didn't sign`
+(`Reel.md`); the law's only signal is the door card at the feed's head (`Feed.md:3`), which the stream
+does not show. Options: (a) nothing on the stream, the door card at the next feed visit; (b) the
+stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
+leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
