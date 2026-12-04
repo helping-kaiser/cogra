@@ -3,6 +3,7 @@ package com.cogra.domain.notifications
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.saved.SavedNode
 import com.cogra.domain.saved.ThreadPost
 import com.google.common.truth.Truth.assertThat
@@ -70,7 +71,7 @@ class NotificationRowsTest {
             NotificationKind.MENTION to "@ada mentioned you",
             NotificationKind.CITATION to "@ada cited your post",
             NotificationKind.APPLICATION_APPROVABLE to "@ada is ready for your approval",
-            NotificationKind.INVITE_LANDED to "@ada landed through your invite",
+            NotificationKind.INVITE_LANDED to "@ada landed through your vouch",
             NotificationKind.APPLICATION_APPROVED to "@ada approved your application",
             NotificationKind.APPLICATION_REJECTED to "@ada closed your application",
             NotificationKind.PROFILE_OPINION_WITHDRAWN to "@ada walked back their opinion on you",
@@ -101,9 +102,24 @@ class NotificationRowsTest {
             NotificationSubject.Content(post("p3", null, "Sunday at the tide market\nmore words")),
         )
         assertThat(notificationRow(untitled).second).isEqualTo("in Sunday at the tide market")
-        // NT-G3(a): a comment carrying it reads its thread's post.
-        val byComment = row(NotificationKind.MENTION, NotificationSubject.Content(comment("c2", "hey")))
-        assertThat(notificationRow(byComment).second).isEqualTo("in Salt maps of the coast road")
+    }
+
+    /** Notifications.md:25: a standing comment that carries it reads its own first words, never `in <title>`. */
+    @Test
+    fun `mention and citation rows a standing comment carries read its first words`() {
+        listOf(NotificationKind.MENTION, NotificationKind.CITATION).forEach { kind ->
+            val got = notificationRow(
+                row(kind, NotificationSubject.Content(comment("c2", "Look at this, @me —\nthe third light."))),
+            )
+            assertWithMessage("%s", kind).that(got.second).isEqualTo("Look at this, @me — the third light.")
+        }
+        // NT-G3(d): a sensitive comment's reason stands in its words' place, as on the comment row.
+        val sensitive = comment("c3", "words").copy(moderation = ModerationState.SENSITIVE, sensitiveReason = "Gore")
+        val sensitiveRow = notificationRow(row(NotificationKind.MENTION, NotificationSubject.Content(sensitive)))
+        assertThat(sensitiveRow.second).isEqualTo("Gore")
+        // NT-G3(c): a wordless comment carries no second line.
+        val wordless = notificationRow(row(NotificationKind.CITATION, NotificationSubject.Content(comment("c4", ""))))
+        assertThat(wordless.second).isNull()
     }
 
     @Test
@@ -120,7 +136,7 @@ class NotificationRowsTest {
         assertThat(opinion.title).doesNotContainMatch("\\d")
     }
 
-    // Notifications.md:21: 🤷 where a picture would go, no digits, no second line —
+    // Notifications.md:35: 🤷 where a picture would go, no digits, no second line —
     // even for an actor with a picture, and whatever pair the record says.
     @Test
     fun `the withdrawal row wears the walked back face with no digits and no second line`() {
@@ -184,7 +200,7 @@ class NotificationRowsTest {
 
     private val carried = listOf(NotificationKind.MENTION, NotificationKind.CITATION)
 
-    /** Notifications.md:23: `in @mira's removed post`, never the title; a pointer names no remover. */
+    /** Notifications.md:31: `in @mira's removed post`, never the title; a pointer names no remover. */
     @Test
     fun `a mention or citation carried by a removed post points at its author for every remover`() {
         removers.forEach { (by, state) ->
@@ -215,15 +231,58 @@ class NotificationRowsTest {
         assertThat(got.second).isEqualTo("Removed by its author")
     }
 
-    /** Outside this change (seam 548, 2b and 2c): the removed comment's lines keep what stands. */
+    private fun removedComment(by: RemovalAgent?) =
+        comment("c3", "x").copy(content = text(null, FieldStatus.REDACTED), removedBy = by)
+
+    /** Notifications.md:21: a removed comment's or reply's row reads the mark's first line by who removed it. */
     @Test
-    fun `a removed comment's lines keep what stands`() {
-        val removed = comment("c3", "x").copy(content = text(null, FieldStatus.REDACTED))
-        listOf(NotificationKind.MENTION, NotificationKind.CITATION, NotificationKind.COMMENT, NotificationKind.REPLY)
-            .forEach { kind ->
-                val got = notificationRow(row(kind, NotificationSubject.Content(removed)))
-                assertWithMessage("%s", kind).that(got.second).isEqualTo("Removed by its author")
+    fun `a removed comment's row reads its mark by who removed it`() {
+        val marks = mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+            null to "Removed by its author",
+        )
+        listOf(NotificationKind.COMMENT, NotificationKind.REPLY).forEach { kind ->
+            marks.forEach { (by, mark) ->
+                val got = notificationRow(row(kind, NotificationSubject.Content(removedComment(by))))
+                assertWithMessage("%s removed by %s", kind, by).that(got.second).isEqualTo(mark)
             }
+        }
+        // A removal mark served over words still standing reads the mark, never the words.
+        val marked = comment("c5", "still here").copy(removedBy = RemovalAgent.MODERATION)
+        assertThat(notificationRow(row(NotificationKind.COMMENT, NotificationSubject.Content(marked))).second)
+            .isEqualTo("Removed under the platform's rules")
+    }
+
+    /** Notifications.md:29: `in @tobias's removed comment`, never its words, whoever removed it. */
+    @Test
+    fun `a mention or citation carried by a removed comment points at its author for every remover`() {
+        listOf(NotificationKind.MENTION, NotificationKind.CITATION).forEach { kind ->
+            listOf(RemovalAgent.AUTHOR, RemovalAgent.ACCOUNT, RemovalAgent.MODERATION, null).forEach { by ->
+                val got = notificationRow(row(kind, NotificationSubject.Content(removedComment(by))))
+                assertWithMessage("%s removed by %s", kind, by).that(got.second)
+                    .isEqualTo("in @tobias's removed comment")
+            }
+        }
+    }
+
+    /** Notifications.md:29: once the comment's author's account is gone, `in a deleted account's removed comment`. */
+    @Test
+    fun `a mention or citation carried by a deleted account's removed comment names a deleted account`() {
+        val gone = removedComment(RemovalAgent.ACCOUNT).copy(authorDeleted = true)
+        listOf(NotificationKind.MENTION, NotificationKind.CITATION).forEach { kind ->
+            assertWithMessage("%s", kind).that(notificationRow(row(kind, NotificationSubject.Content(gone))).second)
+                .isEqualTo("in a deleted account's removed comment")
+        }
+    }
+
+    /** No law names a pointer without an author: the removal's words, as the post's pointer keeps them. */
+    @Test
+    fun `a removed comment whose author does not resolve keeps the removal words`() {
+        val unknown = removedComment(RemovalAgent.AUTHOR).copy(authorHandle = null)
+        assertThat(notificationRow(row(NotificationKind.MENTION, NotificationSubject.Content(unknown))).second)
+            .isEqualTo("Removed by its author")
     }
 
     @Test
@@ -234,7 +293,7 @@ class NotificationRowsTest {
             .isEqualTo(NotificationTarget.Post("p2"))
         val people = listOf(
             NotificationKind.PROFILE_OPINION,
-            // Notifications.md:43: the profile of the person who walked it back.
+            // Notifications.md:59: the profile of the person who walked it back.
             NotificationKind.PROFILE_OPINION_WITHDRAWN,
             NotificationKind.INVITE_LANDED,
             NotificationKind.APPLICATION_APPROVED,
