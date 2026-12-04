@@ -4081,9 +4081,15 @@ the glimpse: it names the newest thing that still stands (jakob
 still there, their content redacted (jakob 2026-12-03, question 16: "we
 should keep them in the count. there were posts there.. in fact they
 still are just their content is redacted"). The tag page, whose list
-follows the feed's `Removed` switch, says why its list is shorter
-(*proposed*, round 83: a quiet line under the last standing thing and a
-sentence in a "?", both on `TagPage`'s `leftOut` chip).
+follows the feed's `Removed` switch, says why its list is shorter: a
+quiet line under the last standing thing, `2 removed things aren't
+shown.`, one left out reading `1 removed thing isn't shown.` (the house's
+singular, the numeral kept, as `1 kept pick waiting`), with a "?" at its end,
+`Removed things`: `A removed post or comment still carries its tag. Its
+content is gone, but the thing is still there, so the tag counts it.` and
+`This list follows your feed's filter: while Removed is off there, removed
+things are left out here.` *Blessed (jakob 2026-12-04, questions 2 (a) and
+3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip.
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.

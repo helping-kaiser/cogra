@@ -6084,10 +6084,11 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
    good ofcourse but i think the quite line below the non removed ones also
    makes a lot of sense"). While the feed's `Removed` is off, the page lists
    what still stands, and a quiet line under the last of it says how many
-   removed things it leaves out, a "?" at its end opening the reason. BOTH
-   THE WORDS ARE A PROPOSAL (round 83), the line's and the dialog's;
-   `TagPage`'s `leftOut` chip draws them (`line`, and `help` with the dialog
-   open). */
+   removed things it leaves out, a "?" at its end opening the reason. The
+   line's words and the dialog's are blessed (jakob 2026-12-04, questions 2
+   (a) and 3 (a)); one left out reads `1 removed thing isn't shown.`, the
+   house's singular with the numeral kept. `TagPage`'s `leftOut` chip draws
+   them (`line`, and `help` with the dialog open), at the count of two. */
 const TAG_LEFT_OUT_LINE = "2 removed things aren't shown.";
 const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
 const TAG_LEFT_OUT_HELP = [

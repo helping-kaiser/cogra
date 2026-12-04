@@ -176,7 +176,8 @@
    opinion on the page — @tobias's post, the face the member's fixture draws —
    and none on the topic, @sol's post or @ada's comment, which wear the hollow
    face; every anchor is spoken `@genesis_mod's opinion on …` (point 8 (a)). */
-/* THE `leftOut` CHIP, A PROPOSAL (round 83; jakob 2026-12-03, question 16):
+/* THE `leftOut` CHIP (jakob 2026-12-03, question 16; its words blessed
+   2026-12-04, questions 2 (a) and 3 (a)):
    the tag's count keeps removed things, and with the feed's `Removed` off
    this list leaves them out. `line` draws the quiet line under the last
    standing thing, `2 removed things aren't shown.`, a "?" at its end;
