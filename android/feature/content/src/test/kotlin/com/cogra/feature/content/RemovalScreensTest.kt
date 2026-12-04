@@ -233,7 +233,8 @@ class RemovalScreensTest {
         compose.onNode(isNode("postDetail.dialog")).assertDoesNotExist()
         compose.onNode(isDetailCard()).assertExists()
         compose.onNodeWithText(AUTHOR_MARK).assertExists()
-        compose.onNodeWithText(POST_DETAIL_LINE).assertExists()
+        // The author's mark carries only its line and the removal's date (Removed.md:7).
+        compose.onNodeWithText(POST_DETAIL_LINE).assertDoesNotExist()
         compose.onNodeWithText("2h").assertExists()
         // The words, the pictures and the title went with the payload.
         compose.onNodeWithText("Body p1").assertDoesNotExist()
@@ -443,7 +444,8 @@ class RemovalScreensTest {
 
         compose.onNode(isNode("postDetail.dialog")).assertDoesNotExist()
         compose.onNodeWithText(AUTHOR_MARK).assertExists()
-        compose.onNodeWithText(COMMENT_LINE).assertExists()
+        // Nothing under the line but the removal's date (CommentRemoved.md:5).
+        compose.onNodeWithText(COMMENT_LINE).assertDoesNotExist()
         compose.onNodeWithText("Comment c1").assertDoesNotExist()
         compose.onNodeIn(threadCard("c1"), threadPart("authorChip")).assertExists()
         compose.onNodeIn(threadCard("c1"), threadPart("menu")).assertExists()
