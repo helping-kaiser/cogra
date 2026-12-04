@@ -4,9 +4,11 @@
 
    WHAT HAPPENED. An account that ticked "don't remember me" had what this
    device held for it locked — by a session ended from elsewhere, or by its
-   own `Sign out, keep them locked` — and the lock's release now answers that
-   it is gone. The sign-in completes, the dead ciphertext is deleted, and the
-   account is told so once, here. A session ended from elsewhere never erases
+   own `Sign out, keep them locked` — and the lock can no longer open: its
+   release answers that it is gone, the device holds the set but no lock
+   id, or the released secret does not open it (auth.md, Device lock). The
+   sign-in completes, the dead ciphertext is deleted, and the account is
+   told so once, here. A session ended from elsewhere never erases
    a key (jakob 2026-12-03, "1. as rec."; auth.md, Sign-out): a key is lost
    here only with a lock that can no longer open.
 
@@ -21,13 +23,16 @@
    TWO BODIES, BY THE RECOVERY CODE (the `code` chip). An account with no code
    held its only key here, so the key went with the lock: `Your key is gone
    for good`, with the key, the draft and the kept opinions named as gone, in
-   the erase dialog's own words. An account with a code: `What you kept here
-   is gone`, and the key card under it (`KeyElsewhere`'s, unwired here) keeps
-   saying how to restore. In the app its key was locked with the rest and went
-   with the lock. A browser never locks a backed key (it holds no bytes to
-   seal): it stays in place, refused until the account signs in here again,
-   so a dead lock there leaves the key — and auth.md tells only an account
-   left with no key (round 83 part d: a contradiction listed for jakob). `Got it` is the card's one control, outlined
+   the erase dialog's own words; the body names no cause, true whether a
+   session ended elsewhere or the reader's own `Sign out, keep them locked`
+   made the lock (jakob 2026-12-04, question 28 (b)). An account with a code:
+   `What you kept here is gone`. In the app its key was locked with the rest
+   and went with the lock, so the key card under the notice (`KeyElsewhere`'s,
+   unwired here) keeps saying how to restore (`wording` = `app`). A browser
+   never locks a backed key (it holds no bytes to seal): it stays in place,
+   so a dead lock there loses the draft and the kept picks only, and the
+   notice stands alone, no key card under it (`wording` = `browser`; jakob
+   2026-12-04, question 27 (a)). `Got it` is the card's one control, outlined
    as on the security notice: nothing else can be offered.
 
    THE STANDING CARD FOR AN ACCOUNT THAT CAN NEVER SIGN AGAIN (no code, the
@@ -49,7 +54,7 @@ export const PROPS = {
   code: { editor: "enum", options: ["none", "made"], default: "none" },
   wording: { editor: "enum", options: ["browser", "app"], default: "browser" },
 };
-export const VALS = `lockLostTitle: this.props.code === "made" ? "What you kept here is gone" : "Your key is gone for good", lockLostBody: this.props.code === "made" ? "Your draft and any opinions you kept pending here were locked when this account was signed out from another device, and that lock can't be opened anymore, so they're gone." : this.props.wording === "app" ? "This app held the only copy of your key, and it has no recovery code. It was locked when this account was signed out from another device, and that lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back." : "This browser held the only copy of your key, and it has no recovery code. It was locked when this account was signed out from another device, and that lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.", keyGoneShown: this.props.code === "made" ? "none" : "block", keyElsewhereShown: this.props.code === "made" ? "block" : "none", keyTitle: this.props.wording === "app" ? "Your key isn't in this app" : "Your key isn't on this browser"`;
+export const VALS = `lockLostTitle: this.props.code === "made" ? "What you kept here is gone" : "Your key is gone for good", lockLostBody: this.props.code === "made" ? "Your draft and any opinions you kept pending here were locked when this account was signed out from another device, and that lock can't be opened anymore, so they're gone." : this.props.wording === "app" ? "This app held the only copy of your key, and it has no recovery code. That lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back." : "This browser held the only copy of your key, and it has no recovery code. That lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.", keyGoneShown: this.props.code === "made" ? "none" : "block", keyElsewhereShown: this.props.code === "made" && this.props.wording === "app" ? "block" : "none", keyTitle: this.props.wording === "app" ? "Your key isn't in this app" : "Your key isn't on this browser"`;
 
 export function Screen() {
   return (

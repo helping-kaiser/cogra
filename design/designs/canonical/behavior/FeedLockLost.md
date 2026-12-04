@@ -1,6 +1,6 @@
 # FeedLockLost · `spec:design:behavior-feed-lock-lost`
 
-WHEN a sign-in's lock release answers that the lock is gone -> the sign-in completes AND what the lock held is deleted from this device AND feed.lockLostNotice stands at the feed's head AND NEVER the sign-in is refused for it
+WHEN a sign-in finds the locked set dead, its lock release answering that the lock is gone, the device holding the set but no lock id, or the released secret not opening it -> the sign-in completes AND what the lock held is deleted from this device AND feed.lockLostNotice stands at the feed's head AND NEVER the sign-in is refused for it
 
 ALWAYS feed.lockLostNotice is the security notice's vehicle: the olive account-notice register, the brand ring and the mark, standing until feed.lockLostNotice.dismiss is pressed, after leaving the feed and coming back and across an app restart
 
@@ -10,7 +10,7 @@ ALWAYS feed.lockLostNotice stands after feed.securityNotice and before KeyElsewh
 
 ALWAYS feed.lockLostNotice.title reads Your key is gone for good GIVEN the account has no recovery code
 
-ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your key, and it has no recovery code. It was locked when this account was signed out from another device, and that lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back. on the web, and This app held the only copy of your key … in the app, GIVEN the account has no recovery code
+ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your key, and it has no recovery code. That lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back. on the web, and This app held the only copy of your key … in the app, GIVEN the account has no recovery code
 
 ALWAYS feed.lockLostNotice.title reads What you kept here is gone GIVEN the account has a recovery code
 
@@ -20,7 +20,9 @@ ALWAYS feed.lockLostNotice carries feed.lockLostNotice.dismiss alone, outlined, 
 
 WHEN press feed.lockLostNotice.dismiss -> feed.lockLostNotice goes AND NEVER feed.lockLostNotice returns
 
-ALWAYS KeyElsewhere's card stands under the notice, its restore working, GIVEN the account has a recovery code
+ALWAYS KeyElsewhere's card stands under the notice, its restore working, GIVEN the account has a recovery code and the lock was the app's, its key locked with the rest
+
+ALWAYS feed.lockLostNotice stands alone, What you kept here is gone with no key card under it, GIVEN the account has a recovery code and the lock was a browser's, a browser never locking a backed key, so only the draft and the kept picks are gone and the key stays (jakob 2026-12-04, question 27 (a))
 
 ALWAYS feed.keyCard stands where KeyElsewhereNoBackup's card stands, reading This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., GIVEN the account has no recovery code and its only key went with a lock on this device that can no longer open, the lock made by a session ended from elsewhere or by the reader's own Sign out, keep them locked, since a session ended from elsewhere never erases a key
 

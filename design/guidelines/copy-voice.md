@@ -2763,21 +2763,25 @@ including CoGra — can bring them back.` (*blessed (jakob
 **A lock that can no longer be opened** (`FeedLockLost`, jakob
 2026-11-30, 16a: "yes the words are fine"). A lock made by the reader's
 own `Sign out, keep them locked`, or when the account was signed out from
-another device (which never erases a key, jakob 2026-12-03), answers at
-release that it is gone: the sign-in completes and the account is
-told once, in the security notice's vehicle, `Got it` its one control.
-With no recovery code: `Your key is gone for good` / `This browser held
-the only copy of your key, and it has no recovery code. It was locked
-when this account was signed out from another device, and that lock
-can't be opened anymore. Your key, your draft and any opinions you kept
-pending here are gone — no one, including CoGra, can bring them back.`
-(the app's: `This app held the only copy …`). With a recovery code (in
-the app the key was locked with the rest; a browser keeps a backed key out
-of every lock, in place and refused, and whether its dead lock is told is
-open, round 83 part d): `What you kept here is gone` / `Your draft and
+another device (which never erases a key, jakob 2026-12-03), can no
+longer open: its release answers that it is gone, the device holds the
+set but no lock id, or the released secret does not open it (auth.md,
+Device lock). The sign-in completes and the account is told once, in the
+security notice's vehicle, `Got it` its one control. With no recovery
+code: `Your key is gone for good` / `This browser held the only copy of
+your key, and it has no recovery code. That lock can't be opened anymore.
+Your key, your draft and any opinions you kept pending here are gone — no
+one, including CoGra, can bring them back.` (the app's: `This app held
+the only copy …`); the body names no cause, one body for both makers of
+the lock (jakob 2026-12-04, question 28 (b)). With a recovery code, whose
+lock only a session ended elsewhere makes (the reader's own sign-out with
+a backup clears instead): `What you kept here is gone` / `Your draft and
 any opinions you kept pending here were locked when this account was
 signed out from another device, and that lock can't be opened anymore, so
-they're gone.`, the key card under it saying how to restore. Every heavy
+they're gone.` In the app the key was locked with the rest, so the key
+card under it says how to restore; a browser keeps a backed key out of
+every lock, so there the notice stands alone, no key card under it (jakob
+2026-12-04, question 27 (a)). Every heavy
 phrase is the tree's own — the erase dialog's, the sign-out's three
 things, the pledge's. No line offers help from CoGra: helping would mean
 binding a new key, which the pledge rules out.
