@@ -808,4 +808,69 @@ class OnboardingViewModelsTest {
         assertThat(onboarding.attachedKeys).hasSize(1)
         assertThat(vm.state.value.done).isFalse()
     }
+
+    // ----------------------------------------------------------------
+    // The first keep over a held key (A-CEREMONY-NEVER-KEEPS-OVER-UNREAD-KEY)
+    // ----------------------------------------------------------------
+
+    /** A declined key whose attach may have landed, then Go back and the code: no keep over it unread. */
+    @Test
+    fun theCodeRoadAfterADeclineNeverKeepsOverTheDeclinedKeyUnread() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        val declined = identity.seed
+        assertThat(declined).isNotNull()
+
+        vm.onAcceptBackup()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(identity.seed).isEqualTo(declined)
+        assertThat(vm.state.value.notSent).isTrue()
+        assertThat(vm.state.value.recoveryCode).isNotNull()
+        assertThat(onboarding.attachedKeys.map { it.first }.distinct()).containsExactly(publicOf(declined))
+        assertThat(account.uploaded).isNull()
+    }
+
+    /** The ceremony left and entered again: its new key is never kept over the held one unread. */
+    @Test
+    fun aReenteredDeclineNeverMintsOverTheHeldKeyUnread() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        KeyCeremonyViewModel(ceremony, flow()).decline()
+        val held = identity.seed
+
+        val again = KeyCeremonyViewModel(ceremony, flow())
+        again.decline()
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(again.state.value.attachError).isEqualTo(AttachError.NETWORK)
+        assertThat(onboarding.attachedKeys.map { it.first }.distinct()).containsExactly(publicOf(held))
+
+        // Read at last: the held key is the attached one — the decline goes on as attached.
+        onboarding.status = standing(approved = true, attached = publicOf(held), state = AccountState.MEMBER)
+        again.decline()
+        assertThat(again.state.value.done).isTrue()
+        assertThat(again.state.value.attachError).isNull()
+        assertThat(identity.seed).isEqualTo(held)
+    }
+
+    /** The code road over the attached key: no keep, no upload, the ceremony ends with no snackbar. */
+    @Test
+    fun aReenteredCodeRoadOverTheAttachedKeyKeepsAndUploadsNothing() = runTest(dispatcher) {
+        val bound = ActorKey.generate().seed()
+        identity.seed = bound
+        onboarding.status = standing(approved = true, attached = publicOf(bound), state = AccountState.MEMBER)
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onAcceptBackup()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onCodeSaved()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(identity.seed).isEqualTo(bound)
+        assertThat(onboarding.attachedKeys).isEmpty()
+        assertThat(account.uploaded).isNull()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(vm.state.value.backedUp).isFalse()
+    }
 }

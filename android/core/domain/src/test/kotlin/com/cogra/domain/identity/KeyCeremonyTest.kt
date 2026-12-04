@@ -73,14 +73,28 @@ internal class AttachRecorder : ThrowingOnboardingRepository() {
     val attached = mutableListOf<Pair<String, String>>()
     var outcome: Outcome<Unit> = Outcome.Success(Unit)
     var status: Outcome<ApplicationStatus> = Outcome.Failed(IOException("offline"))
+    var statusReads = 0
 
     override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
         attached += actorPubkeyBase64 to realizationAddress
         return outcome
     }
 
-    override suspend fun applicationStatus(): Outcome<ApplicationStatus> = status
+    override suspend fun applicationStatus(): Outcome<ApplicationStatus> {
+        statusReads += 1
+        return status
+    }
 }
+
+/** The application still open, [attached] the account's attached key (null: none). */
+internal fun openStanding(attached: String? = null) = Outcome.Success(
+    ApplicationStatus(
+        accountState = AccountState.APPLICANT,
+        application = ApplicationView("ada", true, attached != null, null, null),
+        stagedRegistration = null,
+        actorPubkey = attached,
+    ),
+)
 
 class KeyCeremonyTest {
 
@@ -259,6 +273,10 @@ class KeyCeremonyTest {
         identity.seed = earlier
         val backup = ceremony.mintWithCode()
         onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        // The earlier key reads free, so the first press keeps the new one;
+        // its attach lands with the answer lost and the standing is unread.
+        onboarding.status = openStanding()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
         onboarding.status = approvedElsewhere(attached = publicOf(backup.seed))
         assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.seed).isEqualTo(backup.seed)
@@ -397,6 +415,8 @@ class KeyCeremonyTest {
 
         // Pre-approval the attached key is replaceable; the parked
         // blob's proof would never verify against the new key.
+        // The old key reads free: another key attached, nothing approved.
+        onboarding.status = openStanding(attached = "another")
         ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.pendingBlob).isNull()
     }
@@ -753,6 +773,7 @@ class KeyCeremonyTest {
         assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
         // A fresh key has no backup until one uploads.
+        onboarding.status = openStanding(attached = "another")
         ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.keyBacked).isFalse()
     }
