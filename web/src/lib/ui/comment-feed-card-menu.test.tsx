@@ -297,15 +297,19 @@ describe("Report on a comment off the thread", () => {
     await waitFor(() => expect((screen.getByTestId("card-report-sheet") as HTMLDialogElement).open).toBe(false));
   });
 
-  // ReportConfirm.md:15 — refused: the sheet stays, NEVER Reported.
-  it("a_refused_report_keeps_the_sheet_and_never_reads_reported", async () => {
+  // ReportConfirm.md:13 — refused: the sheet stays with its line and Retry,
+  // NEVER the snackbar.
+  it("a_refused_report_keeps_the_sheet_with_its_line_and_never_notifies", async () => {
     server.use(reportHandler("refused").handler);
     const notify = vi.fn();
     mount({ notify });
     fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.report"));
     fireEvent.click(await screen.findByTestId("card-report-sheet-report"));
-    await waitFor(() => expect(notify).toHaveBeenCalledWith("That didn't send. Try again."));
-    expect(notify).not.toHaveBeenCalledWith("Reported.");
+    expect(await screen.findByTestId("card-report-sheet-line")).toHaveTextContent(
+      /^That didn't go through. Try again.$/,
+    );
+    expect(screen.getByTestId("card-report-sheet-report")).toHaveTextContent(/^Retry$/);
+    expect(notify).not.toHaveBeenCalled();
     expect((screen.getByTestId("card-report-sheet") as HTMLDialogElement).open).toBe(true);
   });
 

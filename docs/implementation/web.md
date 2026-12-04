@@ -300,7 +300,8 @@ The route map (Android parity per surface):
 
 Everything else 404. `/join`, `/vouch`, `/verify`, `/reset`,
 `/email-change`, and `/delete-account` are the doc-fixed link URLs
-([auth.md "Link URLs"](auth.md#link-urls)).
+([auth.md "Link URLs"](auth.md#link-urls)). The web app serves a
+`robots.txt` that disallows every crawler from the whole site.
 
 Content reads are public — the per-surface decision "Links
 unfurl" above defers: the graph is continuously readable by

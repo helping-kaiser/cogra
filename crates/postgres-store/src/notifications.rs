@@ -29,6 +29,14 @@
 //! winner is chosen inside an epoch and on conflict across epochs alike,
 //! so the outcome never depends on which record landed first.
 //!
+//! # Deleted accounts
+//!
+//! An account whose deletion executed has no list: the execution deletes
+//! its rows and its seen pointer (`deletion::close`), and no writer
+//! addresses it afterwards, so a reply to a post it left standing, a
+//! mention of its profile or a late decision on its application refills
+//! nothing nobody can read. Rows naming it in other readers' lists stand.
+//!
 //! # Revisions and withdrawals
 //!
 //! Every stance record toward a standing pair reports (PR-59): a revised
@@ -284,6 +292,8 @@ pub async fn write_for_epoch(conn: &mut PgConnection, epoch: i64) -> Result<u64,
                FROM candidates cand
                JOIN actors addressee ON addressee.id = cand.user_id AND addressee.kind = 'user'
                WHERE cand.user_id <> cand.actor_id
+                 AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                                 WHERE d.user_id = cand.user_id AND d.executed_at IS NOT NULL)
                ORDER BY cand.user_id, cand.dedup_key, cand.rank DESC, cand.ord DESC
            )
            INSERT INTO user_notifications
@@ -335,6 +345,8 @@ pub async fn write_approvable(
            AND ap.approver_id <> ap.account_id
            AND NOT EXISTS (SELECT 1 FROM auth_applications o
                            WHERE o.account_id = ap.account_id AND o.landed_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = ap.approver_id AND d.executed_at IS NOT NULL)
          ON CONFLICT (user_id, dedup_key) DO NOTHING",
         account_id,
     )
@@ -358,6 +370,8 @@ pub async fn write_approved(conn: &mut PgConnection, staged_id: Uuid) -> Result<
          JOIN auth_application_vouches v ON v.act_id = s.act_id
          JOIN auth_applications ap ON ap.id = v.application_id
          WHERE s.id = $1 AND ap.account_id <> v.voucher_id
+           AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = ap.account_id AND d.executed_at IS NOT NULL)
          ON CONFLICT (user_id, dedup_key) DO NOTHING",
         staged_id,
     )
@@ -383,7 +397,10 @@ pub async fn write_landed(
     Ok(sqlx::query!(
         "INSERT INTO user_notifications
              (user_id, kind, actor_id, subject_id, record_id, application_id, dedup_key)
-         VALUES ($1, 'invite_landed', $2, $2, $3, $4, 'landed:' || $4::uuid)
+         SELECT $1::uuid, 'invite_landed', $2::uuid, $2::uuid, $3::text, $4::uuid,
+                'landed:' || $4::uuid
+         WHERE NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = $1::uuid AND d.executed_at IS NOT NULL)
          ON CONFLICT (user_id, dedup_key) DO NOTHING",
         voucher_id,
         account_id,
@@ -412,6 +429,8 @@ pub async fn write_rejected(
          FROM auth_applications ap
          WHERE ap.id = ANY($1) AND ap.rejected_at IS NOT NULL
            AND ap.account_id <> ap.approver_id
+           AND NOT EXISTS (SELECT 1 FROM auth_account_deletions d
+                           WHERE d.user_id = ap.account_id AND d.executed_at IS NOT NULL)
          ON CONFLICT (user_id, dedup_key) DO NOTHING",
         application_ids,
     )
