@@ -525,13 +525,69 @@ describe("the settings page", () => {
     expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("Signed out of Pixel 8.");
   });
 
-  it("revoke_offline_opens_network_error_and_keeps_the_row", async () => {
-    server.use(gqlLink.mutation("RevokeSession", () => HttpResponse.error()));
+  // Settings.md:111 — no answer and an answered refusal alike: the row stays,
+  // its line last on it in the failure voice with Retry, never the snackbar.
+  it.each([
+    ["no answer", () => HttpResponse.error()],
+    [
+      "an answered refusal",
+      () =>
+        HttpResponse.json({
+          data: {
+            revokeSession: {
+              __typename: "RevokeSessionPayload",
+              session: null,
+              userErrors: [{ __typename: "UserError", code: "NOT_FOUND", message: "no such session", field: ["id"] }],
+            },
+          },
+        }),
+    ],
+  ])("a_revoke_with_%s_keeps_the_row_with_its_line_and_retry", async (_, answer) => {
+    server.use(gqlLink.mutation("RevokeSession", answer));
     renderSettings();
     await screen.findByText("Pixel 8");
     fireEvent.click(within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke"));
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(screen.getByText("Pixel 8")).toBeInTheDocument();
+    const row = byNode("settings.sessions.session", "2");
+    const line = await within(screen.getByTestId(row)).findByRole("alert");
+    expect(line).toHaveTextContent(/^That didn't go through\.$/);
+    expect(line.className).toMatch(/\btext-error\b/);
+    const status = within(screen.getByTestId(row)).getByTestId("settings.sessions.session.status");
+    // Last on the row: the age first, then the line, then Retry at its end.
+    expect(status.textContent).toBe("Last used 2dThat didn't go through. Retry");
+    // Revoke gives way while the line stands.
+    expect(within(screen.getByTestId(row)).queryByTestId("settings.sessions.session.revoke")).toBeNull();
+    // Never the snackbar.
+    expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toMatch(/didn't/);
+  });
+
+  // Settings.md:113 — Retry asks the same revoke again; its wait reads Revoking….
+  it("retry_on_a_failed_revoke_asks_again_and_waits_as_revoking", async () => {
+    let calls = 0;
+    server.use(
+      gqlLink.mutation("RevokeSession", async () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        await delay(400);
+        return HttpResponse.json({
+          data: {
+            revokeSession: {
+              __typename: "RevokeSessionPayload",
+              session: { __typename: "Session", id: "s2" },
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    renderSettings();
+    await screen.findByText("Pixel 8");
+    fireEvent.click(within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke"));
+    fireEvent.click(await screen.findByTestId("settings-session-s2-retry"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const revoke = within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke");
+    await waitFor(() => expect(revoke).toHaveTextContent("Revoking…"));
+    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("Signed out of Pixel 8.");
+    expect(calls).toBe(2);
   });
 
   it("sign_out_everywhere_else_keeps_this_device", async () => {
@@ -679,9 +735,9 @@ describe("sensitive content (B5)", () => {
     renderSettings();
     const group = await screen.findByTestId("settings.sensitive");
     expect(screen.getByTestId("settings.sensitive.label")).toHaveTextContent("Sensitive content");
-    expect(screen.getByTestId("settings.sensitive.footnote")).toHaveTextContent(
-      "This choice follows your account to every device.",
-    );
+    // Settings.md:61 — no footnote: a setting that follows the account never says so.
+    expect(screen.queryByTestId("settings.sensitive.footnote")).toBeNull();
+    expect(group).not.toHaveTextContent("follows your account");
     const people = screen.getByTestId("settings.people");
     const backup = screen.getByTestId("settings.backup");
     expect(people.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -699,9 +755,8 @@ describe("sensitive content (B5)", () => {
     expect(screen.getByTestId("settings.sensitive.unveil.label")).toHaveTextContent(
       "Always unveil sensitive content",
     );
-    expect(screen.getByTestId("settings.sensitive.unveil.status")).toHaveTextContent(
-      "Off, the veil stays until you tap it.",
-    );
+    // Settings.md:59 — no second line, on or off.
+    expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
   });
 
   it("unveil_switch_flips_without_a_dialog_and_saves_to_the_account", async () => {
@@ -716,10 +771,7 @@ describe("sensitive content (B5)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }]));
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
-    // The On line (seam 132, G10), verbatim.
-    expect(screen.getByTestId("settings.sensitive.unveil.status").textContent).toBe(
-      "On, sensitive content stands unveiled wherever you read.",
-    );
+    expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
 
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-checked", "false");
@@ -751,16 +803,65 @@ describe("sensitive content (B5)", () => {
     expect(screen.getByTestId("settings.sensitive.unveil")).toHaveAttribute("aria-checked", "false");
   });
 
-  it("unveil_save_without_an_answer_reverts_with_the_no_answer_snackbar", async () => {
-    server.use(gqlLink.mutation("SetPreferences", () => HttpResponse.error()));
+  // Settings.md:57 — no answer and an answered refusal alike: the switch goes
+  // back, the row's second line reads the revert with Retry, never the snackbar.
+  it.each([
+    ["no answer", () => HttpResponse.error()],
+    [
+      "an answered refusal",
+      () =>
+        HttpResponse.json({
+          data: {
+            setPreferences: {
+              __typename: "SetPreferencesPayload",
+              preferences: null,
+              userErrors: [{ __typename: "UserError", code: "INTERNAL", message: "no", field: null }],
+            },
+          },
+        }),
+    ],
+  ])("an_unveil_save_with_%s_goes_back_with_its_line_and_retry", async (_, answer) => {
+    server.use(gqlLink.mutation("SetPreferences", answer));
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(row).toHaveAttribute("aria-checked", "false");
+    const line = await within(screen.getByTestId("settings.sensitive")).findByRole("alert");
+    expect(line).toHaveTextContent(/^That didn't go through\.$/);
+    expect(line.className).toMatch(/\btext-error\b/);
+    expect(screen.getByTestId("settings.sensitive.unveil.status").textContent).toBe("That didn't go through. Retry");
     expect(accountFilterLevel()).toBeNull();
+    // Never the snackbar.
+    expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toMatch(/didn't/);
+  });
+
+  it("retry_on_a_failed_unveil_asks_the_same_write_again", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      gqlLink.mutation("SetPreferences", ({ variables }) => {
+        sent.push(variables.input);
+        if (sent.length === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            setPreferences: {
+              __typename: "SetPreferencesPayload",
+              preferences: { __typename: "UserPreferences", defaultLicense: null, contentFilteringSeverityLevel: 0 },
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    fireEvent.click(await screen.findByTestId("settings-unveil-retry"));
+    await waitFor(() => expect(accountFilterLevel()).toBe(0));
+    // The same write, asked again.
+    expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }, { contentFilteringSeverityLevel: 0 }]);
+    expect(screen.getByTestId("settings.sensitive.unveil")).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
