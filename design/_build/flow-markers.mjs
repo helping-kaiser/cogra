@@ -3592,7 +3592,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 16, find: ">Retry</button>", tag: "button" },
     // The `comment` chip's clip (round 62): its sound, the next free number.
     { n: 17, find: 'aria-label="Turn sound on"', tag: "button" },
-    // The `leftOut` chip (round 83, a proposal): the quiet line's "?", its
+    // The `leftOut` chip (round 83; blessed 2026-12-04): the quiet line's "?", its
     // dialog's Close and scrim, Settings' section-help numbers' pattern.
     { n: 19, find: 'aria-label="Removed things"', tag: "button" },
     { n: 20, find: ">Close</button>", tag: "button" },
