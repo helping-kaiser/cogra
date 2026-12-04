@@ -7,6 +7,7 @@ package com.cogra.network
 
 import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.notifications.NotificationSubject
 import com.cogra.domain.saved.SavedNode
@@ -86,6 +87,49 @@ class NotificationRemovedPostMappingTest {
 
         assertThat(posts.map { it.authorHandle to it.authorDeleted })
             .containsExactly("mira" to false, "mira" to true, null to false)
+            .inOrder()
+    }
+
+    /** A mention row whose subject is a comment with [removal] (a JSON object, or `null`) by [author]. */
+    private fun commentMention(id: String, removal: String, author: String) = """
+        {"__typename":"NotificationEdge","cursor":"$id","node":{"__typename":"Notification",
+         "id":"$id","kind":"MENTION","createdAt":"2026-12-03T10:00:00Z","readAt":null,
+         "actor":{"__typename":"User","id":"a1","handle":"ada",
+           "displayName":{"__typename":"ModeratedText","value":"Ada","status":"NORMAL"},"avatar":null},
+         "subject":{"__typename":"Comment","id":"c-$id","content":$redacted,"attachments":[],
+           "moderationStatus":"NORMAL","sensitiveReason":null,"removal":$removal,
+           "author":$author,"post":null},
+         "context":null,"record":null,"application":null}}
+    """.trimIndent()
+
+    private fun commentAuthor(status: String) =
+        """{"__typename":"User","id":"u4","handle":"tobias",
+           "displayName":{"__typename":"ModeratedText","value":null,"status":"$status"}}"""
+
+    private fun removal(by: String) = """{"__typename":"Removal","at":"2026-12-02T09:00:00Z","by":"$by"}"""
+
+    /** Notifications.md:21, :29: a comment's remover and its author's deletion ride the wire to the row. */
+    @Test
+    fun `a removed comment's remover and deleted author reach the row`() = runTest {
+        val edges = listOf(
+            commentMention("n1", removal("MODERATION"), commentAuthor("NORMAL")),
+            commentMention("n2", removal("AUTHOR"), commentAuthor("REDACTED")),
+            commentMention("n3", "null", "null"),
+        )
+        val body = """{"data":{"me":{"__typename":"User","id":"me","notifications":{
+           "__typename":"NotificationConnection","edges":[${edges.joinToString(",")}],
+           "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}"""
+        server.enqueue(MockResponse().setBody(body).addHeader("Content-Type", "application/json"))
+
+        val page = checkNotNull((repo().page(null) as Outcome.Success).value)
+        val comments = page.notifications.map { (it.subject as NotificationSubject.Content).node as SavedNode.Comment }
+
+        assertThat(comments.map { Triple(it.authorHandle, it.authorDeleted, it.removedBy) })
+            .containsExactly(
+                Triple("tobias", false, RemovalAgent.MODERATION),
+                Triple("tobias", true, RemovalAgent.AUTHOR),
+                Triple(null, false, null),
+            )
             .inOrder()
     }
 }
