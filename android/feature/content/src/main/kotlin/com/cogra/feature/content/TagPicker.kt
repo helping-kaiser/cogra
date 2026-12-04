@@ -77,7 +77,7 @@ internal const val TAG_PICKER_FAULT = "Can't reach the server — tags can't loa
 
 /** The refusal under the field, in the rule line's place (TagPickerRefused.md). */
 internal fun TagNameRefusal.words(): String = when (this) {
-    TagNameRefusal.CHARSET -> "A tag name is letters, digits, dot, dash and underscore."
+    TagNameRefusal.CHARSET -> "A tag name is plain letters (a–z), digits, dot, dash and underscore."
     TagNameRefusal.LENGTH -> "A tag name is at most $MAX_TAG_NAME_BYTES characters."
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -100,6 +101,21 @@ class PostEditAddPathsScreenTest {
             .assertTextContains("Remove it", substring = true)
         compose.onNode(isNode("postEdit.gate"))
             .assertTextContains("One picture didn't upload. Signing waits for it.", substring = true)
+        compose.onNode(isNode("postEdit.sign")).assertIsNotEnabled()
+    }
+
+    /**
+     * EditCompose.md:101, :109, :115: a picture the server would not serve reads
+     * as refused — `Remove it` alone under the row, the fact alone on the gate.
+     */
+    @Test
+    fun aRefusedPictureReadsRemoveItAloneAndTheGatesFactAlone() {
+        val refused = AssetUpload.Failed(UploadFailure.REFUSED_PICTURE, retryable = false)
+        render(edit(pictures(PickedAsset("a.jpg", upload = refused))))
+
+        compose.onNodeWithTag("postEdit.body.uploadError").performScrollTo()
+            .assertTextEquals("One picture didn't upload. Remove it")
+        compose.onNode(isNode("postEdit.gate")).assertTextEquals("One picture didn't upload.")
         compose.onNode(isNode("postEdit.sign")).assertIsNotEnabled()
     }
 
