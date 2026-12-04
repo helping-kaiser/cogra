@@ -28,13 +28,34 @@ export type ActorPublicIdentity = {
   realizationAddress: string;
 };
 
+/** A press that did not go through: the server's refusal, or no answer at all. */
+type PressFault =
+  | { readonly kind: "refused"; readonly errors: readonly UserError[] }
+  | { readonly kind: "failed"; readonly cause: unknown };
+
 /** What the typed-back press answers: through, or why not — the screen words it. */
 export type CeremonyAnswer =
   | { readonly kind: "backedUp" }
   /** The attach was refused because the application was approved meanwhile (RecoveryCode.md:37). */
   | { readonly kind: "approvedMeanwhile" }
-  | { readonly kind: "refused"; readonly errors: readonly UserError[] }
-  | { readonly kind: "failed"; readonly cause: unknown };
+  | PressFault;
+
+/** What the declined offer's attach answers. */
+export type DeclineAnswer =
+  | { readonly kind: "attached" }
+  /** The attach was refused because the application was approved meanwhile (KeyCeremony.md:33). */
+  | { readonly kind: "approvedMeanwhile" }
+  | PressFault;
+
+/**
+ * The key the declined offer minted and kept, seed retained (no blob exists).
+ * Its `attach` may repeat: every press attaches THIS key again and never
+ * mints another, because an attach whose answer was lost may have landed —
+ * and if an approval followed, this key is the only copy of the bound one.
+ */
+export type DeclinedKey = ActorPublicIdentity & {
+  attach(): Promise<DeclineAnswer>;
+};
 
 /** A minted key and its sealed backup, in memory only — nothing is written yet. */
 export type PreparedKey = {
@@ -54,9 +75,10 @@ export type KeyCeremony = {
    * The declined offer (`I accept the risk`): mints and persists a fresh
    * actor, seed retained (no blob exists). Pre-approval this overwrites
    * any earlier unbound key — the attached key is replaceable until
-   * approval binds the address.
+   * approval binds the address. A retry is the returned key's `attach`,
+   * never a second call.
    */
-  createActorKey(): Promise<ActorPublicIdentity>;
+  createActorKey(): Promise<DeclinedKey>;
   publicIdentity(): Promise<ActorPublicIdentity | null>;
   /** Attaches the persisted key's public halves to the account. */
   attachActorKey(): Promise<Outcome<true>>;
@@ -131,10 +153,95 @@ export function createKeyCeremony(deps: {
     return "unknown";
   }
 
+  /** Whether this account's slot holds the key `publicKeyBase64` names. */
+  async function slotHolds(publicKeyBase64: string): Promise<boolean> {
+    const key = await store.actorKey();
+    return key !== null && toBase64(key.publicKeyBytes()) === publicKeyBase64;
+  }
+
+  /**
+   * ONE ceremony key from its keep to its attach — the same on both roads,
+   * the typed-back press and `I accept the risk`. The seed is minted once,
+   * by the caller; every press after the first attaches the SAME key again
+   * (an attach whose answer was lost may have landed), and a fault is read
+   * by `attachStanding` before anything is put back. Two guards hold the
+   * slot against another tab or a switched account (Android's `rollBack`):
+   * a key the slot no longer holds is never attached — the account must
+   * never be pointed at a key this device cannot sign with — and the slot
+   * is put back only while it still holds the new key.
+   */
+  function keptAttachment(seed: Uint8Array) {
+    let kept: ActorKey | null = null;
+    // What stood in this account's slot before the keep: the one thing the
+    // approved-meanwhile answer puts back. Read once, at the keep.
+    let before: KeyMaterial | null = null;
+    let attached = false;
+    let ended = false;
+
+    async function keepOnce(): Promise<ActorKey> {
+      // An ended ceremony put the slot back; keeping again would undo that.
+      if (ended) throw new Error("the ceremony ended without its key");
+      if (kept === null) {
+        before ??= await store.keyMaterial();
+        kept = await keep(seed);
+      }
+      return kept;
+    }
+
+    return {
+      keep: keepOnce,
+      async attach(): Promise<DeclineAnswer> {
+        if (ended) return { kind: "approvedMeanwhile" };
+        const identity = await identityOf(await keepOnce());
+        if (attached) return { kind: "attached" };
+        if (!(await slotHolds(identity.publicKeyBase64))) {
+          return { kind: "failed", cause: new Error("this account's slot no longer holds the ceremony's key") };
+        }
+        const outcome = await guard.run(() =>
+          attachActorKey(client, identity.publicKeyBase64, identity.realizationAddress),
+        );
+        if (outcome.kind !== "success") {
+          const standing = await attachStanding(identity.publicKeyBase64);
+          if (standing === "approved") {
+            // The new key was never attached and never will be: it goes,
+            // and the slot holds again exactly what stood before the keep —
+            // the key, its parked blob and its handshakes, or nothing — so
+            // the feed decides key-elsewhere on that.
+            if (before !== null && (await slotHolds(identity.publicKeyBase64))) {
+              await store.restoreKeyMaterial(before);
+            }
+            kept = null;
+            ended = true;
+            return { kind: "approvedMeanwhile" };
+          }
+          if (standing === "unknown") return outcome;
+          // "landed": the attach went through and only its answer was lost —
+          // on this press or an earlier one. The account runs on this key
+          // now: it stays.
+        }
+        attached = true;
+        return { kind: "attached" };
+      },
+    };
+  }
+
   return {
     async createActorKey() {
       await probe();
-      return identityOf(await keep(randomBytes(32)));
+      const attachment = keptAttachment(randomBytes(32));
+      const identity = await identityOf(await attachment.keep());
+      return {
+        ...identity,
+        // EVERY FAULT IS AN ANSWER, never a throw: the caller's answer to a
+        // fault is the same press again, over this same key.
+        async attach() {
+          try {
+            return await attachment.attach();
+          } catch (cause) {
+            return { kind: "failed", cause };
+          }
+        },
+      };
     },
 
     publicIdentity,
@@ -150,12 +257,8 @@ export function createKeyCeremony(deps: {
       const seed = randomBytes(32);
       const code = RecoveryCode.generate();
       const blob = await sealKeyBackup(seed, code);
-      let kept: ActorKey | null = null;
-      // What stood in this account's slot before the keep: the one thing the
-      // approved-meanwhile answer puts back. Read once, at the first press.
-      let before: KeyMaterial | null = null;
-      let attached = false;
-      let ended = false;
+      // Kept at the first press, not here: nothing exists before it.
+      const attachment = keptAttachment(seed);
       return {
         code: code.display(),
         // EVERY FAULT IS AN ANSWER, never a throw: the caller is the code
@@ -163,36 +266,11 @@ export function createKeyCeremony(deps: {
         // shown. A fault after the keep leaves the key kept with its seed and
         // no blob uploaded — never a wipe the reader could not undo.
         async confirm(): Promise<CeremonyAnswer> {
-          if (ended) return { kind: "approvedMeanwhile" };
           try {
-            if (kept === null) {
-              before ??= await store.keyMaterial();
-              kept = await keep(seed);
-            }
-            if (!attached) {
-              const identity = await identityOf(kept);
-              const outcome = await guard.run(() =>
-                attachActorKey(client, identity.publicKeyBase64, identity.realizationAddress),
-              );
-              if (outcome.kind !== "success") {
-                const standing = await attachStanding(identity.publicKeyBase64);
-                if (standing === "approved") {
-                  // The new key was never attached and never will be: it
-                  // goes, and the slot holds again exactly what stood before
-                  // the press — the key, its parked blob and its handshakes,
-                  // or nothing — so the feed decides key-elsewhere on that.
-                  if (before !== null) await store.restoreKeyMaterial(before);
-                  kept = null;
-                  ended = true;
-                  return { kind: "approvedMeanwhile" };
-                }
-                if (standing === "unknown") return outcome;
-                // "landed": the attach went through and only its answer was
-                // lost — on this press or an earlier one. The account runs on
-                // this key now: it stays, and its backup goes up.
-              }
-              attached = true;
-            }
+            const step = await attachment.attach();
+            if (step.kind !== "attached") return step;
+            // Attached (or landed with its answer lost): its backup goes up.
+            const kept = await attachment.keep();
             const challenge = await guard.run(() => createKeyBackupChallenge(client));
             if (challenge.kind !== "success") return challenge;
             const signature = await signUpload(kept, fromBase64(challenge.value), blob);
