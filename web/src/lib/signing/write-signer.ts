@@ -591,9 +591,15 @@ export function createWriteSigner(deps: {
       return signChecked(writes, expected);
     },
 
+    // THE SAME PREDICATE AS SIGNING (`keyUsable`, through `accountKey`): a
+    // slot key the account has not attached is not here, so every pad and
+    // row that asks agrees with what the signature will check. An attached
+    // key that cannot be read (offline, a status fault) leaves the answer at
+    // "here" — signing re-checks it before anything is signed (jakob's
+    // ruling via the orchestrator, 2026-12-04).
     hasKey() {
-      return store.actorKey().then(
-        (key) => key !== null,
+      return accountKey().then(
+        (answer) => answer.kind === "key" || answer.kind === "unknown",
         () => false,
       );
     },

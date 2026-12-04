@@ -240,7 +240,13 @@ export function askCheckAnswer(
   };
 }
 
-export function meHandler(accountState: "APPLICANT" | "MEMBER", id = "u1", handle = "ada") {
+/** `actorPubkey` is the account's attached key (null: none attached yet). */
+export function meHandler(
+  accountState: "APPLICANT" | "MEMBER",
+  id = "u1",
+  handle = "ada",
+  actorPubkey: string | null = null,
+) {
   return gqlLink.query("Me", () =>
     HttpResponse.json({
       data: {
@@ -249,7 +255,7 @@ export function meHandler(accountState: "APPLICANT" | "MEMBER", id = "u1", handl
           id,
           handle,
           displayName: { __typename: "ModeratedText", value: null },
-          actorPubkey: null,
+          actorPubkey,
           accountState,
           hasReciprocated: true,
           vouchBackDismissed: false,
