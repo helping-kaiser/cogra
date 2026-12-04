@@ -52,7 +52,9 @@ WHEN tap a staged tag chip -> the tag's pair opens in a sheet over the edit
 
 WHEN tap a staged citation's row -> the citation's pair opens in a sheet over the edit
 
-ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood
+ALWAYS a standing citation whose target was removed keeps its row, wearing the removed-mark face in place of a live preview, with Removed by its author where the name stood GIVEN its author removed it
+
+ALWAYS postEdit.references.stagedReference.name reads Removed under the platform's rules, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the target
 
 ALWAYS a standing citation whose target was removed keeps its pair, its sheet and its ×, and adds nothing to the batch by standing
 
@@ -154,6 +156,8 @@ WHEN the edit opens GIVEN the post itself has not landed since it was signed -> 
 
 ALWAYS postEdit.settling is announced politely, as a status, and never takes the failure voice
 
+ALWAYS postEdit.tags.withdrawn and postEdit.references.withdrawn stand while the edit holds for its last edit, each with its Undo, as at any other time (jakob 2026-12-04, question 24)
+
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as it opens while the last edit settles, postEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
 
 ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the post or its last edit not landed, the same code refusing an edit of a post removed while the edit stood open
@@ -165,6 +169,8 @@ WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AN
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND the footer reads the batch as it stands AND Sign the edit answers as the batch says
 
 WHEN a change is staged GIVEN the last edit has not landed -> the change is kept AND postEdit.settling.line stays in the footer's place AND Sign the edit stays inert until the hold lifts AND NEVER the staged change lifts the hold
+
+WHEN the server drops this edit, not yet signed, because the same post's edit was prepared somewhere else GIVEN the edit stands open -> postEdit.elsewhere.line reads This edit was opened somewhere else. It can't be signed from here, but your text stays to copy. in the footer's place AND Sign the edit stays visible and inert AND every field keeps what was typed, its text selectable to copy AND NEVER the did-not-land card Your edit didn't land answers it AND NEVER Retry appears
 
 WHEN an edit that was taken never lands -> the did-not-land card Your edit didn't land arrives in the feed, ComposeExpired's family
 

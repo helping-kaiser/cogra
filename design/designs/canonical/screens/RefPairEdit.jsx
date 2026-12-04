@@ -84,7 +84,7 @@ export const PROPS = {
   opener: { editor: "enum", options: ["post", "comment"], default: "post" },
   target: { editor: "enum", options: ["live", "removed"], default: "live" },
 };
-export const VALS = `signedWith: this.props.opener === "comment" ? "Signed with the comment, as its own action." : "Signed with the post, as its own action.", refName: this.props.target === "removed" ? "Post, Removed by its author" : "The long way home — @ada", liveShown: this.props.target === "removed" ? "none" : "block", removedShown: this.props.target === "removed" ? "block" : "none"`;
+export const VALS = `signedWith: this.props.opener === "comment" ? "Signed with the comment, as its own action." : "Signed with the post, as its own action.", refName: this.props.target === "removed" ? "Post, Removed by its author" : "The long way home — @ada", liveShown: this.props.target === "removed" ? "none" : "block", removedShown: this.props.target === "removed" ? "block" : "none", moderatedShown: "none"`;
 
 /* The citation's family: the four poles and two questions `RefPair` names, and
    the two bundle labels a record that is not an opinion reads under. */

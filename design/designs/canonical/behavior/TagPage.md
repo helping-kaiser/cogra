@@ -58,6 +58,10 @@ WHEN the tag page is next derived GIVEN the feed's filter has Removed on -> a re
 
 WHEN the tag page is next derived GIVEN the feed's filter keeps Removed off -> a removed tagged post or comment is not listed AND NEVER the tag page carries a switch of its own
 
+ALWAYS tagPage.leftOut.line stands under the last listed thing in the quiet register, reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., with tagPage.leftOut.help at its end, GIVEN the feed's filter keeps Removed off and at least one tagged thing is removed
+
+WHEN tap tagPage.leftOut.help -> a plain dialog titled Removed things opens over the page with the two paragraphs copy-voice gives it (the tag's glimpse line) and Close as its one answer
+
 ALWAYS every row carries the claim above it, its exact pair painting only in geek mode
 
 ALWAYS the tag page shows no count of people or of uses

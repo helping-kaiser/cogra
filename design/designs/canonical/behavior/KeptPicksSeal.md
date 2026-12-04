@@ -12,7 +12,9 @@ ALWAYS the acts card carries no all-or-nothing line, the seal's "?" How signing 
 
 ALWAYS nothing on the seal is removable
 
-ALWAYS a pick whose target was removed reads back by its removal mark where the name stood, Removed by its author in the system's voice, over the pair it still signs
+ALWAYS a pick whose target was removed reads back by its removal mark where the name stood, Removed by its author in the system's voice, over the pair it still signs GIVEN its author removed it
+
+ALWAYS keptPicksSeal.acts.actRow.value reads Removed under the platform's rules where the name stood, wrapping to a second line and the row growing, never cut GIVEN a passed proposal removed the pick's target
 
 ALWAYS a pick whose target's read gets no answer reads back by its kind alone where the name stood, A post, A comment or A person, over the pair it still signs
 

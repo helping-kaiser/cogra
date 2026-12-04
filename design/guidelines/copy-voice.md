@@ -397,6 +397,19 @@ these: `Everything you publish is signed by a key only you hold.` — no
 noun, one string for both (jakob 2026-10-01, the bare "device" retired;
 the wording **blessed (jakob 2026-10-02)**).
 
+**A copy on Android.** On Android 13 and later the system's own
+confirmation answers a copy, and no snackbar of ours stands beside it
+(jakob 2026-12-03, question 13: "android has their own thingy for that no
+need to show a snackbar"). The snackbars it silences there: `Link copied`
+(the invite link, the fresh link's sheet, the ask link on the applicant's
+cards and profile, the Reel's share without a share sheet) and `Copied`
+(the report's address, the key export's two copies). They stand in the
+browser, and on Android before 13, which shows no confirmation of its
+own. The recovery code's `Code copied` is a line, the browser's alone.
+Drawn on the boards as they stand: `Reel`'s `Link copied` and
+`ReportProblem`'s `Copied` (its `copy` chip's `copied`) are the browser's
+reading.
+
 ## The "?" dialogs
 
 Compose keeps captions to one short line; the full explanation lives
@@ -1226,17 +1239,20 @@ a quick answer never flashes a word.
   16b + 22): a post, a reply, an edit, a profile or picture change, an
   opinion from a closed pad or dialog and the kept picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Profile change` — with its own `Retry`, which
+  `Post`, `Comment`, `Edit`, `Opinion`, `Vouch`, `Profile change` — with its own `Retry`, which
   asks the same signing again; its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
-  one row, `4 kept picks`. A post's row opens its draft; a reply and an
+  one row, `4 kept picks`. A vouch left behind a taken approval is a row
+  of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
+  2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
   refused after `Close` reads `One picture didn't upload.` on the profile
   change's row, with no `Retry`. The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
-  is.
+  is, save a hold on the stream that got no word back, which is a row here
+  (jakob 2026-12-04, question 4).
 - `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
   door to the page, a card at the feed's head, last of the head cards, as
   long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
@@ -1247,10 +1263,11 @@ a quick answer never flashes a word.
   row's own words. **Drawn** on `Settings`' `handle` chip.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
   wait and failure after `Close`, under the removed post's or comment's
-  words. A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  words; on a card, in its row-line slot under the action row (jakob
+  2026-12-04, question 19 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s
-  `closedFailed`.
+  `closedRemoving` and `closedFailed`.
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1616,7 +1633,10 @@ stands, and the rest of the surface stays readable.
 - **On the row** — a cited post that never landed is said on its
   citation's row, with `Remove it` and no Retry (`SealFaultRow`). A
   hold, which has no surface of its own, says its fault on the target's
-  row (`RowSigning`).
+  row (`RowSigning`). On a card that row line has one slot, inside the
+  card under the action row, whether it is one line or wraps, and the face
+  never leaves the action row's line (jakob 2026-12-04, questions 4 and 19
+  (a)).
 - **On the field** — a field's own line (*Field errors*, *Caps and
   their refusals*).
 - **The surface** — a fault that leaves nothing to act on takes the
@@ -1730,6 +1750,17 @@ taken):
   surface locked until the answer is read (*One rule for a refused or failed
   act*). **Drawn** on `NetworkError`, `PadFailed`, `SeveranceConfirm` and
   `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
+- A hold's row on a card: the same sentence with `Retry`, which asks the
+  server first, the line wrapping in the card's row-line slot under the
+  action row, the face level with the other actions (*blessed (jakob
+  2026-12-04, question 4)*). **Drawn** on `RowSigning`'s `failure` =
+  `no-word-back`.
+- A hold on the stream: the rail's plate cannot hold the sentence, so the
+  hold stands as an opinion's row on `Didn't sign` in the same words, its
+  `Retry` asking the server first, then gone if the hold was taken or
+  signed again if it was not (jakob 2026-12-04, question 4). **Drawn** on
+  `DidntSign`'s `stream-hold`. The stream's other hold lines stay on the
+  plate.
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the
@@ -1764,7 +1795,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   the line over an outlined `Retry` in the screen's place, no mark and no
   heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
   `link` = `limited`, and with no answer the reset link's own line,
-  `link` = `fault`, *proposed* in round 82), and the email change's
+  `link` = `fault`, *blessed (jakob 2026-12-03)*), and the email change's
   request and resend once the account's mail budget is spent (jakob
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
@@ -1776,7 +1807,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   `SignIn`'s and `Restore`'s `lock` = `refused`). The Settings switch
   that asks for one goes back and its row's second line reads the same
   line in its sentence's place, no `Retry` (`Settings`' `lock` =
-  `refused`; *proposed*, round 82: the place).
+  `refused`; the place *blessed (jakob 2026-12-03)*).
   The eleventh report of a day reads the same general line in the
   report's sheet, `Report` keeping its word and no `Retry` (question 37;
   **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
@@ -2066,6 +2097,14 @@ round*; every one blessed (jakob 2026-10-02).
   confirm answers with where the ceremony began (`RecoveryCode`), for
   the reason `KeyDecline`'s line exists: the task card leaves, and a
   silent close reads as nothing happened. *Blessed (jakob 2026-10-05).*
+- `That code doesn't work for this account. You can make a new one in
+  settings.` — the snackbar the code road answers with in its place when
+  the ceremony finds that the account already runs on the key this device
+  holds (an earlier try landed, its answer lost): the code just written
+  down will never open anything, and a noted code that silently does not
+  work is the worst case for a recovery code (*blessed (jakob 2026-12-04,
+  question 34, "as rec")*; its place a *proposal*, drawn on
+  `ApplicantWaiting`'s `ending` = `void-code`).
 - The key boards' platform noun is the `wording` chip `KeyElsewhere`
   and `Restore` already carry (`KeyCeremony`, `KeyConfirm`,
   `KeyDecline`, `YourKey`, `YourKeyAbsent`). The app renderings: the
@@ -2353,9 +2392,12 @@ and before `Privacy` and `Terms`, each one string for app and web:
   does the handoff, until the reader clears them. The `To` row always ends
   in the copy glyph, named `Copy the address` (the copy control's own
   name; jakob 2026-11-30, 28d), so the address reaches whatever mail the
-  reader uses: a copy answers `Copied` in the browser and with Android's
-  own clip confirmation in the app, and one that does not go through reads
-  `That didn't go through.` with `Retry` under the row.
+  reader uses: a copy answers `Copied`, or Android's own clip
+  confirmation alone (*A copy on Android*). A copy the browser refuses
+  shows no `Copied` and nothing else: the address stays selectable text,
+  with no line and no `Retry`, which could not cure it (jakob 2026-12-03,
+  question 12; the drawn `copy` = `failed` leaves with its path in round
+  84).
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
@@ -2398,7 +2440,11 @@ control is named for what it copies — `Copy the PEM block`, `Copy the
 raw hex` — because two controls reading "Copy" a thumb apart tell a
 listener the verb and not the object. Under them:
 `Nothing here is sent anywhere — the key is read from this browser and
-shown.`
+shown.` A copy the browser refuses is silent: no `Copied`, no line and no
+`Retry`; the key stays on screen to copy by hand (jakob 2026-12-04,
+question 7: "if they notice that it failed they will just manually copy").
+The recovery code's refused copy keeps its own line (`RecoveryCode`'s
+`copy-failed`).
 
 ## The settings subpages
 
@@ -2723,20 +2769,27 @@ including CoGra — can bring them back.` (*blessed (jakob
 2026-10-07; the custody clause jakob 2026-10-09)*).
 
 **A lock that can no longer be opened** (`FeedLockLost`, jakob
-2026-11-30, 16a: "yes the words are fine"). The custody clause's lock
-was made when the account was signed out from another device and its
-release answers that it is gone: the sign-in completes and the account is
-told once, in the security notice's vehicle, `Got it` its one control.
-With no recovery code: `Your key is gone for good` / `This browser held
-the only copy of your key, and it has no recovery code. It was locked
-when this account was signed out from another device, and that lock
-can't be opened anymore. Your key, your draft and any opinions you kept
-pending here are gone — no one, including CoGra, can bring them back.`
-(the app's: `This app held the only copy …`). With a recovery code, the
-key was never in the lock: `What you kept here is gone` / `Your draft and
+2026-11-30, 16a: "yes the words are fine"). A lock made by the reader's
+own `Sign out, keep them locked`, or when the account was signed out from
+another device (which never erases a key, jakob 2026-12-03), can no
+longer open: its release answers that it is gone, the device holds the
+set but no lock id, or the released secret does not open it (auth.md,
+Device lock). The sign-in completes and the account is told once, in the
+security notice's vehicle, `Got it` its one control. With no recovery
+code: `Your key is gone for good` / `This browser held the only copy of
+your key, and it has no recovery code. That lock can't be opened anymore.
+Your key, your draft and any opinions you kept pending here are gone — no
+one, including CoGra, can bring them back.` (the app's: `This app held
+the only copy …`); the body names no cause, one body for both makers of
+the lock (jakob 2026-12-04, question 28 (b)). With a recovery code, whose
+lock only a session ended elsewhere makes (the reader's own sign-out with
+a backup clears instead): `What you kept here is gone` / `Your draft and
 any opinions you kept pending here were locked when this account was
 signed out from another device, and that lock can't be opened anymore, so
-they're gone.`, the key card under it saying how to restore. Every heavy
+they're gone.` In the app the key was locked with the rest, so the key
+card under it says how to restore; a browser keeps a backed key out of
+every lock, so there the notice stands alone, no key card under it (jakob
+2026-12-04, question 27 (a)). Every heavy
 phrase is the tree's own — the erase dialog's, the sign-out's three
 things, the pledge's. No line offers help from CoGra: helping would mean
 binding a new key, which the pledge rules out.
@@ -2753,7 +2806,7 @@ neither `Keep it pending, restore later` nor `Keep the draft`: nothing
 waits for a key that never comes (jakob 2026-12-03, question 13 (a)).
 **Drawn** on the generic doors, `PadKeyAbsent`'s and `ComposeKeyAbsent`'s
 `keyIs` = `gone`: the card's title and both sentences in the key notice's
-panel, no "?" and no control in it (*proposed*, round 82: the form).
+panel, no "?" and no control in it (the form *blessed (jakob 2026-12-03)*).
 
 **No screen lock** (Android, in front of every reveal or replace):
 `This phone has no screen lock` / `Anyone who picks it up could see your
@@ -3685,15 +3738,15 @@ argues with a decision the reader has made.
 row, no footnote: the chevron promises a surface, and `DeleteAccount`
 says what goes, what stays and how it is confirmed (jakob 2026-11-12).
 Whether the row is open is read from `User.deletionPath` and never from
-the application. An applicant whose address is funded but
-whose Registration has not landed (`LOCKED`) meets the row in the
-applicant locked look, and its tap answers `You can delete your account
-once your registration lands.` — the moment deletion opens, which can
-come before the vouch lets them in, so `You can vouch once you're in.`'s
-construction does not fit here (*new 2026-10-13, drafted — wording
-jakob's at review; his direction 2026-10-13*). The same snackbar answers a
-deletion refused because an approval funded the address meanwhile, the
-request closing onto Settings (jakob 2026-12-03, question 61 (a));
+the application. An applicant whose Registration was sent and has not
+landed (`LOCKED`) meets the row in the applicant locked look, and its
+tap answers `You can delete your account once your registration lands.`
+— the moment deletion opens, which can come before the vouch lets them
+in, so `You can vouch once you're in.`'s construction does not fit here
+(*new 2026-10-13, drafted — wording jakob's at review; his direction
+2026-10-13*). The same snackbar answers a deletion refused because the
+Registration was sent meanwhile, the request closing onto Settings
+(jakob 2026-12-03, question 61 (a));
 **drawn** on `Settings`' `delete` = `locked`.
 
 **The request screen says what goes before what stays, and says both.**
@@ -4051,7 +4104,19 @@ only: search never matches the stand-in.
 newest thing's name, its author, then how many more stand behind it; with
 nothing more, the author alone. A removed newest thing never stands in
 the glimpse: it names the newest thing that still stands (jakob
-2026-12-03, question 79 (a)).
+2026-12-03, question 79 (a)). The count keeps removed things: they are
+still there, their content redacted (jakob 2026-12-03, question 16: "we
+should keep them in the count. there were posts there.. in fact they
+still are just their content is redacted"). The tag page, whose list
+follows the feed's `Removed` switch, says why its list is shorter: a
+quiet line under the last standing thing, `2 removed things aren't
+shown.`, one left out reading `1 removed thing isn't shown.` (the house's
+singular, the numeral kept, as `1 kept pick waiting`), with a "?" at its end,
+`Removed things`: `A removed post or comment still carries its tag. Its
+content is gone, but the thing is still there, so the tag counts it.` and
+`This list follows your feed's filter: while Removed is off there, removed
+things are left out here.` *Blessed (jakob 2026-12-04, questions 2 (a) and
+3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip.
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.
@@ -4306,6 +4371,14 @@ master itself recorded as unruled:
   14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
   it is kept (questions 52 and 53).
+- `This edit was opened somewhere else. It can't be signed from here, but
+  your text stays to copy.` — the open edit of a post or a comment that
+  the server dropped, unsigned, because the same edit was prepared in
+  another tab or on another device: in the footer's place, its quiet
+  voice, `Sign the edit` visible and inert, no `Retry`, and the fields
+  keeping what was typed for copying; never the did-not-land card's
+  words (*blessed (jakob 2026-12-03, question 45)*; **drawn** on
+  `EditCompose`'s `opened` chip).
 
 ## Invites
 
@@ -4438,9 +4511,14 @@ closes the pad and the case answers in its own words, never a `Retry`
 that sends the refused approval again (question 65 (a)): the landed case
 opens `@noor is already in` (`VouchAskUnusable`), the not-registered case
 answers as its row does (`Not fully registered yet`, the snackbar `@imke
-has to finish registering before you can approve`). Approved or closed
-elsewhere, and can no longer be approved, have no words yet (backlog
-345). The vouch's own act is said as signed, never as landed: it lands
+has to finish registering before you can approve`). Every other case,
+approved or closed elsewhere or no longer approvable, closes the pad
+onto Invites with one snackbar, `@rafa's application isn't waiting
+anymore.`; an applicant who deleted their account has no handle left,
+and it reads `That application isn't waiting anymore.` *blessed (jakob
+2026-12-03, question 65).* A deleted applicant's row leaves the queue and
+the server refuses its approval (decision D, the implementation loop's
+choice, left to it by jakob 2026-12-03). The vouch's own act is said as signed, never as landed: it lands
 with the applicant's registration (question 42).
 
 **The eighth notification reads `@rafa is ready for your approval`** —

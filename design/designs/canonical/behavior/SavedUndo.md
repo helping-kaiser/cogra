@@ -10,7 +10,7 @@ ALWAYS the cards left stay fully live, and the first row of each one's ⋮ reads
 
 WHEN tap Undo -> the card that went comes back AND Saved stands as it was before the unsave
 
-WHEN tap Undo GIVEN the undo does not go through -> the card that came back stays AND the line under its face reads That didn't go through. with Retry
+WHEN tap Undo GIVEN the undo does not go through -> the card that came back stays AND its row line reads That didn't go through. with Retry
 
 WHEN tap Retry on the returned card's failure line -> the restore is asked again
 

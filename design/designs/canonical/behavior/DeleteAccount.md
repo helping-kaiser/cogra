@@ -32,13 +32,15 @@ WHEN the board opens GIVEN User.deletionPath reads IMMEDIATE -> the body reads N
 
 WHEN Delete my account is pressed GIVEN User.deletionPath reads IMMEDIATE -> the account and its application are deleted at once AND the reader lands signed out on the bare view AND the snackbar reads Your account is deleted. AND NEVER a confirmation link is mailed AND NEVER the seven-day grace runs AND NEVER the deletion band stands AND NEVER DeleteAccountConfirmed opens AND NEVER anything is erased from this device
 
+ALWAYS CoGra's servers keep nothing of an applicant deleted before anything of theirs landed, the moment of the deletion included GIVEN User.deletionPath reads IMMEDIATE
+
 ALWAYS the key, the draft and any picks kept pending stay on this device after an immediate deletion, exactly as Sign out, keep them locked leaves them
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and no answer reaches the device -> the line That didn't send. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
 
 WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server answers INTERNAL -> the line That didn't go through. Try again. stands above Delete my account AND Delete my account stays, the retry AND NEVER the account is deleted
 
-WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because an approval funded the address meanwhile -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
+WHEN press Delete my account GIVEN User.deletionPath reads IMMEDIATE and the server refuses it because the applicant's Registration was sent meanwhile and has not landed -> the screen closes onto Settings AND the Delete account row wears its locked look AND the snackbar reads You can delete your account once your registration lands. AND NEVER the account is deleted
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 

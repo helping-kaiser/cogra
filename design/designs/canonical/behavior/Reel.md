@@ -134,6 +134,8 @@ WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened
 
 WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
 
+WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.anchor.face stays where it was AND the hold stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER reel.rail.stanceLine carries it AND NEVER reel.snackbar carries the failure
+
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
 ALWAYS a line on the stream's plate stands until it is answered, another act is made on the same face or the clip leaves the screen, and never fades on a timer
@@ -144,7 +146,7 @@ ALWAYS the comments sheet the stream raises is postDetail.threadSheet, the threa
 
 WHEN tap reel.rail.share -> the platform's own share sheet opens with the post's link
 
-WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied, at the house snackbar's place above reel.bottomBar
+WHEN tap reel.rail.share GIVEN the platform has no share sheet -> the link lands on the clipboard AND reel.snackbar reads Link copied at the house snackbar's place above reel.bottomBar, save on Android 13 and later, where the system's own confirmation answers alone and reel.snackbar stays away
 
 WHEN tap reel.rail.stance.anchor GIVEN the reader is signed out -> the join prompt opens over the paused clip
 
@@ -156,9 +158,7 @@ ALWAYS reel.rail.score stays the door to the post, GIVEN the reader is an applic
 
 WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profile opens in the stream's stack AND its back arrow reads Back to the stream
 
-WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the reader's own profile opens in the stream's stack, on its posts tab, AND its back arrow reads Back to the stream
-
-ALWAYS the reader's own profile opened from the stream wears the header another person's profile has, the back arrow and the handle, the band with its gear, chats and bell gone, and keeps the reader's own row of Edit profile, Invites and ⋮
+WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the Profile tab opens at its root, on its posts tab, as Profile.md's doors rule AND NEVER the reader's own profile opens in the stream's stack AND NEVER a back arrow reads Back to the stream
 
 WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
 

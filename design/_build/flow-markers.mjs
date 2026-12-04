@@ -629,6 +629,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 16, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 83, question 74): the same row, the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 16, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
     // Round 53 act 2: the `recrop-failed` line's Retry and the gate's come
@@ -1651,6 +1654,8 @@ Object.assign(FLOW_MARKERS, {
     // The clip, at either shape the `shape` chip draws (round 73).
     { n: 9, find: 'alt="A man standing at the edge', tag: "img" },
     { n: 9, find: 'alt="Two hands turning a bunch of grapes', tag: "img" },
+    // The `shape` chip's 4:5 clip (round 83, question 21).
+    { n: 9, find: 'alt="A person holding a film camera"', tag: "img" },
     { n: 10, find: 'aria-label="Seek"', tag: "div" },
     ...nav(11),
     // The slice-3 round's faces (jakob 2026-10-12): the card's play disc under
@@ -1940,8 +1945,8 @@ Object.assign(FLOW_MARKERS, {
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button", all: true },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     // The `chronicle` chip's removed act (round 58) opens as the live one does.
     { n: 7, find: ">Removed by its author</span></span>", tag: "button" },
     ...nav(8),
@@ -1963,8 +1968,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button" },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     ...nav(8),
     { n: 13, find: ">Undo</button>", tag: "button" },
     // The landing's post card (round 49), the board's `tab` chip at `posts`.
@@ -2627,10 +2632,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: "Don&#x27;t remember this account on this device", tag: "label", all: true },
     { n: 4, find: ">Restore the key</button>", tag: "button", all: true },
   ],
+  // Round 83 part c: the `state` chip's copies of the card carry the same
+  // three controls, so each marker tags every copy.
   RecoveryCode: [
-    { n: 1, find: ">Copy</button>", tag: "button" },
-    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div" },
-    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button" },
+    { n: 1, find: ">Copy</button>", tag: "button", all: true },
+    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div", all: true },
+    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button", all: true },
   ],
 });
 
@@ -3025,6 +3032,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 9, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 83, question 74): the same row, the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 9, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 16, find: "+ Add pictures · 2 of 10", tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
@@ -3574,6 +3584,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 16, find: ">Retry</button>", tag: "button" },
     // The `comment` chip's clip (round 62): its sound, the next free number.
     { n: 17, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The `leftOut` chip (round 83; blessed 2026-12-04): the quiet line's "?", its
+    // dialog's Close and scrim, Settings' section-help numbers' pattern.
+    { n: 19, find: 'aria-label="Removed things"', tag: "button" },
+    { n: 20, find: ">Close</button>", tag: "button" },
+    { n: 21, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* The page a moment after a hide (item 83): the same body, so the same
      markers; the snackbar's Undo takes the next free number. */
@@ -3839,6 +3854,9 @@ Object.assign(FLOW_MARKERS, {
     // edge covers them all.
     { n: 2, find: "aria-expanded=", tag: "button", all: true },
   ],
+  // The legal pair's reading pages (round 83, question 31): the way out alone.
+  Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
 });
 
 const introCard = (forward) => [

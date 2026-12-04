@@ -7574,15 +7574,19 @@ key, with nothing on screen saying so.
   don't-remember opt-in exists for shared devices and a shared device
   needs a clean exit. The handle change is the rule's other named
   instance; its dialog is drawn with the handle's own round.
-- **A session ended from elsewhere never destroys the only key** (jakob,
-  confirmed by the implementation side's security check). On an account
-  set to forget this device, `Sign out everywhere else`, a password
-  changed or reset elsewhere, or a reused token caught keeps an unbacked
-  key and any picks kept pending on the device, sealed — unusable until
-  this device signs in again, online, with the account's current
-  credentials. This bends only the don't-remember opt-in: for every
-  other account nothing was ever purged. An invalidation ends the
-  session; it is not a remote wipe.
+- **A session ended from elsewhere never erases a key** (jakob,
+  confirmed by the implementation side's security check; widened to a
+  backed key by jakob 2026-12-03, "1. as rec."; auth.md, Sign-out). On an
+  account set to forget this device, `Sign out everywhere else`, a
+  session revoked from another device, a password changed or reset, a
+  reused token caught or an expired session keeps the key, backed or
+  not, and any picks kept pending on the device — sealed where the device
+  can seal them, and a backed key on the web, which no lock can seal,
+  kept in place and refused — unusable until this account signs in on
+  this device again, online, with its current credentials. The reader's
+  own sign-out clears as `SignOutConfirm` says. This bends only the don't-remember
+  opt-in: for every other account nothing was ever purged. An
+  invalidation ends the session; it is not a remote wipe.
 - **The recovery-code screen stays screenshot-able** (jakob, overruling
   the audit). The key export keeps `FLAG_SECURE`; the code screen does
   not, because readers new to keys keep their code as a screenshot, and
@@ -13767,7 +13771,8 @@ row that leaves. Only words that already stand.
   frame and 21:1 over black (32); the removal's date under every card
   mark, and the `moderated` value on `ProfilePosts`, `ProfileComments`,
   their own twins and `TagPage` (75).
-- **PROPOSALS:** the form of the dead-key door on the pad and the seal
+- **PROPOSALS, blessed by jakob 2026-12-03 (the second and third at
+  ~17:17, the first at ~17:43):** the form of the dead-key door on the pad and the seal
   (13: `PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs`'s `gone`, the
   standing card's words in the notice, no way to restore; the other doors
   point to them); the refused device lock's place on `Settings` (38,
@@ -13776,6 +13781,134 @@ row that leaves. Only words that already stand.
 - **Not drawn:** the tag card's glimpse (79), left out of this round's
   brief.
 - **Registry:** 8 paths added, none gone.
+
+### Round 83, jakob's answers of the evening of 2026-12-03 — 2026-12-03
+
+His answers of ~17:17, ~17:43 and ~17:52 as law, and the small states
+whose words are his.
+
+- **Law:** round 82's three proposals blessed; the recovery code's two
+  rules, an attach without a landed backup standing as `I accept the
+  risk` and "backed up" only once the code was typed back and the upload
+  landed (63); one snackbar for an application that isn't waiting
+  anymore, a deleted applicant's row leaving the queue (65, decision D);
+  the edit opened elsewhere, on `EditCompose` and pointed at from the
+  other edits (45); a refused copy shows no `Copied`, and on Android 13
+  and later the system's own confirmation answers a copy (12, 13); the
+  failed vouch behind a taken approval becomes a `Didn't sign` row (14);
+  the tag card's count keeps removed things (16, 79); the stamps on 15,
+  17 and 8 / 70; `SignOutConfirm`'s failure lines and `SettingsBackup`'s
+  replace press scoped to the browser.
+- **Drawn:** `Invites`' `afterPad` (`not-waiting`, `deleted-asker`),
+  `EditCompose`'s `opened` = `elsewhere`, and `ProfileOther`'s older post
+  under a title of its own.
+- **PROPOSALS:** the vouch row's kind `Opinion` (`DidntSign`'s `rows` =
+  `vouch`); the tag page's quiet line `2 removed things aren't shown.` and
+  its `?`, `Removed things` (`TagPage`'s `leftOut`).
+- **Retired, still drawn until round 84:** `Invites`' `asker` = `deleted`
+  and `ReportProblem`'s `copy` = `failed`; their registry paths leave
+  with them.
+- **Waiting** for the implementation loop's wording: decision A (the
+  delete row's lock) and the cure's part 1 (a session ended elsewhere
+  never erases a key). Question 11 is options only (backlog 367).
+- **Registry:** 7 paths added, none gone.
+
+**Part b**, the five drawings his answers ruled. A 4:5 clip on the stream
+on the comment picture (`Reel`'s `shape` = `four-five`, 21); the `Terms`
+and `Privacy` reading pages with placeholder paragraphs, the Join doors and
+the Settings rows wired to them (31); both profiles reached from the
+stream's rail, your own wearing another person's header (`Profile`'s and
+`ProfileOther`'s `from` = `stream`, 49); the platform's mark wrapping in
+the staged citation row and the kept picks' rows (`EditCompose`'s and
+`CommentEdit`'s `target` = `moderated`, the kept picks' `target`, 74).
+**PROPOSAL** for his look: a hold that got no word back (`RowSigning`'s
+`failure` and `Reel`'s `state`, each `no-word-back`, 36); on the card the
+line wraps under the face, on the rail its one-line plate runs past the
+screen's edge. The placeholder text is a drawing aid, replaced before
+release. Copy-voice's `TagPage` chip is named `leftOut`.
+
+**Part c**, what the implementation loop found undrawn or unregistered
+(seam 564, 566), no new words. *Registered:* `ComposeExpired` under the
+feed's names (`feed.didntLand`, its `dismiss` and `openDraft`),
+`KeyConfirm`'s dialog (`keyCeremony.dialog`, `cancel`, `show`), and
+`CommentEdit`'s held `Sign the edit` (`commentEdit.sign` under `last` =
+`settling`); each render pixel-identical. *Drawn* from words the law had:
+`ReportProblem`'s `Copied` (`copy` = `copied`); `SignOutConfirm`'s three
+failure lines (`answer` = `failed`, `refused`, `limited`); the recovery
+code's answers (`RecoveryCode`'s `state`: `Code copied`, the refused copy's
+line, the press's two faults, the back snackbar; the master's `copied` and
+`fault`); `FeedRemoveConfirm`'s `Removing…` under the card (`answer` =
+`closedRemoving`, in the round-74 proposal's place). *Answered from the
+law:* `NetworkError.md:5` and `:35` cover the forms silent on `INTERNAL`,
+and five sidecars now say so (`ChangeEmailConfirm`, `DeleteAccountMail`,
+`DeleteAccountConfirmed`, `VerifyExpired`, `YourKeyGate`; `YourKey` asks no
+server); an answered first read is question 64 (a)'s; the trace's step rows
+were already drawn. *Listed* for jakob: the reads with content on screen,
+the trace's notes, the sign-out dialog's wait, the did-not-land order and
+batch, the edit hold, the removal closed on beyond the feed, the deletion
+link's `INTERNAL` (backlog 368-374), with one contradiction quoted, the
+withdrawn lines while an edit is held. `EditCompose`'s held `Sign the edit`
+stays unnamed: naming it changes a registered key rule, round 84's to do.
+*Registry:* 17 paths added, none gone.
+
+**Part d**, the cure's part 1 as law, after the implementation loop's
+wording reached main (auth.md, Sign-out and Device lock, PR #800): a
+session ended from elsewhere never erases a key, backed or not; the
+reader's own sign-out clears as before. *Aligned:* the readme's rule (*A
+session ended from elsewhere never erases a key*), `ChangePassword.md:21`,
+`SignInExpired.md:9`, copy-voice's lost-lock prose, and the comments of
+`FeedLockLost` and `SignOutConfirm`; `FeedLockLost`'s standing card names
+its causes, a dead lock made by a session ended elsewhere or by the
+reader's own `Sign out, keep them locked`. *Still true, left:*
+`SignOutConfirm.md:35`, `PadKeyAbsent.md:49`, `:53`, `Settings.md:193`.
+*Answered from the law:* the web's kept backed key needs no surface, the
+account being signed out until `SignInExpired.md:41` signs it in with its
+key here. *Listed* for jakob, no word changed: the dead lock's notice
+against auth.md's "told so once" (a CONTRADICTION), the notice's cause
+clause, the forget box's line (backlog 375, 376), and `RejectConfirm`'s
+closed road against its locked dialog (a CONTRADICTION, 377). No board's
+render changed. *Registry:* unchanged.
+
+**Part e**, the Delete account lock as the merged rule has it (auth.md,
+An applicant's deletion is immediate and in-app, PR #804): the lock is
+the window between the Registration's send and its landing, and a funded
+applicant whose Registration was never sent deletes at once. *Aligned:*
+`DeleteAccount.md:43` (the refusal), `Settings.md` (two rules for
+`LOCKED` and `IMMEDIATE`), copy-voice's settings-row paragraph, and the
+comments of `Settings`, `DeleteAccount` and the shared settings body.
+*Listed* for jakob, no word changed: `DeleteAccount.md:35` against the
+funding row that stays (a CONTRADICTION, backlog 378). No board's render
+changed. *Registry:* unchanged.
+
+**Part f**, the redraws from jakob's answers of the evening of 2026-12-04
+(questions 1-7, 19, 24, 27, 28, 34). *Blessed and stamped:* the failed
+vouch's row on `DidntSign` reads its own kind, `Vouch` (1 (b)); the tag
+page's quiet line and its "?" as drawn, with the singular `1 removed thing
+isn't shown.` (2 (a), 3 (a)); a hold's no-word-back line on a card (4).
+*One row-line slot per card* (4, 19 (a)): the stance's row line and the
+removal's after its dialog closed stand inside the card under the action
+row, the face level with the other actions (`PostCard`'s slot,
+`StanceControl`'s `lineBelow` and `StanceRowLine`); `RowSigning`,
+`RowWriteRule` and `FeedRemoveConfirm`'s `closedRemoving` and
+`closedFailed` redrawn, `RowSigning.md` and the sidecars that placed the
+line under the face rewritten. *The stream:* a hold that got no word back
+becomes a row on `Didn't sign`, its `Retry` asking first (`DidntSign`'s
+`stream-hold`); `Reel`'s `no-word-back` left. *One's own profile is the
+Profile tab's root from every door* (6): `Profile`'s `from` = `stream` left,
+`Profile.md` and `Reel.md` say so. *Law:* a refused copy of the key export
+is silent (7); the withdrawn lines stay while an edit is held, `EditCompose`
+and `CommentEdit` at `settling` redrawn with them (24); the dead lock's
+no-code body drops its cause clause (28 (b)), a browser's dead lock is told
+by `What you kept here is gone` alone (27 (a), `FeedLockLost`'s `code` =
+`made` at `wording` = `browser`), and `FeedLockLost.md:3` names auth.md's
+three ways a lock dies. *PROPOSAL of place:* the void recovery code's
+snackbar, `That code doesn't work for this account. You can make a new one
+in settings.` (34; `ApplicantWaiting`'s `ending`). *Filed:* the pending
+marker that still lifts the face (379), the void code's place and the
+decline over a backed key (380), the stream's signal for a new row (381).
+*Registry:* nothing added; gone, each round 83's own and absent from main:
+`profile.header`, `.back`, `.title` on `Profile`, and the `no-word-back`
+keys of `reel.rail.stanceLine` and its `retry`.
 
 
 ## 14. The canvases

@@ -1539,6 +1539,12 @@ function ChronicleRows({ load = false, children }) {
     </>
   );
 }
+/* YOUR OWN PROFILE IS ALWAYS THE PROFILE TAB'S ROOT (jakob 2026-12-04,
+   question 6: "whenever we click our own profile we should actually arive
+   on our profile and light up the profile bottom nav item"): reached from
+   the stream, a card, a thread or a mention, it opens as the tab's root,
+   the band with its gear, chats and bell, the handle under the name,
+   Profile lit; never a drill-in in another tab's stack (`Profile.md`). */
 function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle = false, act = false, load = false }) {
   return (
     <>
@@ -1665,7 +1671,7 @@ function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "A
               ) : (
                 <ContentRow variant="chronicle" chevron={false} face={{ pDirected: 0.6, pInterest: 0.3 }} title="Gave an opinion" titleAside="on @tobias" trailing="2d" inert node="act" nodeKey="3" />
               )}
-              <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="5d" second="Took the coast road instead of the tunnel. Four hours longer, worth every minute." onOpen={() => {}} node="act" nodeKey="4" />
+              <ChronicleAct removed={chronicle} variant="chronicle" chevron={false} glyph="dynamic_feed" title="Published a post" trailing="5d" second="Fog over the north pier" onOpen={() => {}} node="act" nodeKey="4" />
               <ContentRow variant="chronicle" chevron={false} glyph="person" title="Updated their profile" trailing="7d" inert node="act" nodeKey="5" />
             </ChronicleRows></ChronicleList>
           }
@@ -3009,6 +3015,11 @@ function EditCitationRow({ holes, removedProps, ...props }) {
       <div style={{ display: "{{removedShown}}" }} {...chipCopy("target", "removed")}>
         <StagedReference {...row} {...removedProps} removed="Removed by its author" />
       </div>
+      {/* `moderated` (jakob 2026-12-03, question 74 (a)): a passed proposal
+          removed the target; the platform's mark wraps and the row grows. */}
+      <div style={{ display: "{{moderatedShown}}" }} {...chipCopy("target", "moderated")}>
+        <StagedReference {...row} {...removedProps} removed="Removed under the platform's rules" />
+      </div>
     </>
   );
 }
@@ -3096,7 +3107,23 @@ function editFootCount({ unchanged, faultHoles }) {
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
       <EditSettlingLine />
+      <EditElsewhereLine />
     </>
+  );
+}
+
+/* AN EDIT OPENED SOMEWHERE ELSE (jakob 2026-12-03, question 45): the open
+   edit the server dropped, unsigned, because the same edit was prepared in
+   another tab or on another device. The settling line's shape, in the
+   footer's place and its quiet voice, announced as a status; `Sign the edit`
+   stands inert beside it (the settling copy), and the fields keep what was
+   typed for copying. `EditCompose`'s `opened` chip draws it; named
+   `elsewhere` and its `line`. */
+function EditElsewhereLine() {
+  return (
+    <div role="status" style={{ display: "{{elsewhereShown}}", alignItems: "center", justifyContent: "center" }} data-node="elsewhere">
+      <QuietNote node="line">This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.</QuietNote>
+    </div>
   );
 }
 
@@ -3106,8 +3133,9 @@ function editFootCount({ unchanged, faultHoles }) {
    while the last edit of this post or comment has not landed keeps `Sign the
    edit` visible and inert, and the line stands in the place the footer's
    `Nothing to sign yet` takes (`EditComposeUnchanged`), in its quiet voice,
-   announced as a status — never the bug notice. The edit opens with nothing
-   staged, so no `Withdrawn:` line stands. The `last` chip's `settling` draws
+   announced as a status — never the bug notice. The edit's `Withdrawn:`
+   lines stand while it is held, as in every state (jakob 2026-12-04,
+   question 24; `EditCompose.md`). The `last` chip's `settling` draws
    it on `EditCompose` and `CommentEdit`; named `settling` and its `line`, as
    the profile's. */
 function EditSettlingLine() {
@@ -3118,8 +3146,9 @@ function EditSettlingLine() {
   );
 }
 
-/* The withdrawn line's wrapper on the boards that draw the `last` chip: at
-   `settling` the edit stands as it opens, nothing staged. */
+/* The withdrawn line's wrapper on the boards that draw the `last` chip,
+   shown at every value: the lines stay while the edit is held (jakob
+   2026-12-04, question 24). */
 function editWithdrawn(holes, line) {
   return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
 }
@@ -3504,10 +3533,12 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{signRestShown}}" }}>
               <Button style={{ width: "100%" }} node="sign">Sign the edit</Button>
             </div>
-            {/* `last` = settling (round 77): the commit visible and inert, a
-                drawn copy carrying no name, as the `recrop-failed` one. */}
-            <div style={{ display: "{{signSettlingShown}}" }}>
-              <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
+            {/* `last` = settling (round 77): the commit visible and inert,
+                named `sign` under the `last` chip's value (round 83, part c;
+                seam 566, #798) — the path carried no key rule here, so the
+                copy joins it without moving a registered name. */}
+            <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
+              <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>
               <Button style={{ width: "100%" }} busy busyLabel="Signing the edit…">Sign the edit</Button>
@@ -4301,6 +4332,71 @@ function WhatsNewBody({ newer }) {
   );
 }
 
+/* THE LEGAL PAIR'S PAGE (jakob 2026-12-03, question 31 (a): "draw the page
+   now (a title, the text scrolling, Back) with placeholder paragraphs"; his
+   text follows). `Terms` and `Privacy` are one shape: a plain reading page,
+   the header's back arrow and the title, the text scrolling under the pinned
+   header, nothing else — no "?", no bottom bar, a task page like every page
+   Settings opens (`About`, `WhatsNew`). The title is the Settings row's own
+   word; the join form's door reads `Privacy Policy` for the second (listed
+   for jakob, round 83). The board draws the settings origin, `Back to
+   settings`, as `About` does; from the join form the arrow is a plain `Back`.
+
+   THE PARAGRAPHS ARE PLACEHOLDER, NOT COPY: a drawing aid replaced before
+   release by jakob's text. The type roles are `About`'s: a section's heading
+   in `title-small` on the surface's ink, its text in `body-medium` in the
+   secondary ink.
+
+   REGISTERED under the board's own prefix (`terms`, `privacy`): the header
+   and the `text` that scrolls under it. */
+const LEGAL_PLACEHOLDER = "Placeholder text. The text of this page is being written.";
+const LEGAL_PLACEHOLDER_SECTIONS = [
+  { heading: "Placeholder heading 1", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
+  { heading: "Placeholder heading 2", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`, LEGAL_PLACEHOLDER] },
+  { heading: "Placeholder heading 3", paragraphs: [`${LEGAL_PLACEHOLDER} ${LEGAL_PLACEHOLDER}`] },
+];
+
+function LegalPageBody({ title }) {
+  return (
+    <>
+      <PageHeader title={title} backHref="/settings" backLabel="Back to settings" node="header" />
+      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--space-4)", padding: "8px 24px 32px" }} data-node="text">
+        {LEGAL_PLACEHOLDER_SECTIONS.map((section) => (
+          <section key={section.heading} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <h2
+              style={{
+                margin: 0,
+                color: "var(--on-surface)",
+                fontSize: "var(--text-title-small)",
+                lineHeight: "var(--text-title-small--line-height)",
+                fontWeight: "var(--text-title-small--font-weight)",
+                letterSpacing: "var(--text-title-small--letter-spacing)",
+              }}
+            >
+              {section.heading}
+            </h2>
+            {section.paragraphs.map((line, i) => (
+              <p
+                key={i}
+                style={{
+                  margin: 0,
+                  fontSize: "var(--text-body-medium)",
+                  fontWeight: "var(--text-body-medium--font-weight)",
+                  lineHeight: "var(--text-body-medium--line-height)",
+                  letterSpacing: "var(--text-body-medium--letter-spacing)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {line}
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /* THE HANDLE CHANGE, whole (`ChangeHandle`'s anatomy, shared the moment its
    confirm dialog drew it a second time). `value` is what the field holds. */
 /* A COMMIT WAITING ON ITS FIELDS — the disabled-until-filled law drawn
@@ -4396,8 +4492,10 @@ function ChangeHandleBody({ value = "" } = {}) {
    REGISTERED under `reportProblem` (seam 505): the band `header`, the field
    `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
    `.time` with the copy control `facts.to.copy` and its fault
-   `facts.copyFault`, the line under them `note`, and `Send by email`
-   `commit`. The headline and the lead are the page's words, unnamed. */
+   `facts.copyFault`, the line under them `note`, `Send by email`
+   `commit`, and the copy's `Copied` the page's `snackbar` (`copied`, drawn
+   on `ReportProblem` alone). The headline and the lead are the page's
+   words, unnamed. */
 function ReportCopyGlyph({ node }) {
   return (
     <button
@@ -4425,7 +4523,7 @@ function ReportCopyGlyph({ node }) {
   );
 }
 
-function ReportProblemBody({ words, copyFailed }) {
+function ReportProblemBody({ words, copyFailed, copied }) {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" node="header" />
@@ -4482,6 +4580,11 @@ function ReportProblemBody({ words, copyFailed }) {
           <Button style={{ width: "100%" }} node="commit">Send by email</Button>
         </div>
       </div>
+      {copied && (
+        <span style={{ display: copied }}>
+          <Snackbar message="Copied" offset={16} node="snackbar" />
+        </span>
+      )}
     </>
   );
 }
@@ -4914,9 +5017,11 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             and never again, and there is none here — every row's label already
             says exactly what it opens.
 
-            PRIVACY AND TERMS ARE ROWS AND NOTHING ELSE. They open static legal
-            documents, which are written rather than designed; a board drawing
-            one would be a drawing of text nobody in this repo writes.
+            PRIVACY AND TERMS ARE DOORS ONTO PLAIN READING PAGES (jakob
+            2026-12-03, question 31 (a)): `Privacy` and `Terms`, a title, the
+            text scrolling, Back — the shape drawn with placeholder paragraphs
+            until jakob's text drops in. The join form's two doors open the
+            same pages.
 
             THE SUPPORT STACK JOINS IT (jakob, 2026-10-01): `What's new`,
             whose value is the version running here and which opens the
@@ -4950,7 +5055,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             />
           </div>
           {/* A DEVICE LOCK THE SERVER WOULD NOT ISSUE (jakob 2026-12-03,
-              question 38; PROPOSAL, round 82, the place): turning the switch
+              question 38; the place blessed by jakob 2026-12-03): turning the switch
               on asks for a lock, and a refusal reads as a comfort's failed
               switch does: the switch goes back and the row's second line
               reads the general too-many line, in the failure voice, with no
@@ -4993,8 +5098,8 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           <div style={{ opacity: answersChip ? "{{deleteOpacity}}" : undefined }}>
             <SettingsRow label="Delete account" status={deleting ? "Deletion in 6 days" : undefined} onOpen={() => {}} node="delete" />
           </div>
-        </SettingsGroup>        {/* A FUNDED APPLICANT'S REFUSED DELETION (jakob 2026-12-03, question
-            61 (a); `DeleteAccount`): the request closes onto this page, the
+        </SettingsGroup>        {/* AN APPLICANT'S DELETION REFUSED WHILE THE REGISTRATION IS SENT AND
+            NOT LANDED (jakob 2026-12-03, question 61 (a); `DeleteAccount`): the request closes onto this page, the
             row wears its locked look and the snackbar answers. Drawn inline
             at the page's foot, where the row it answers ends the page, so it
             covers nothing. */}
@@ -5828,7 +5933,7 @@ function TagFullName({ name, display, size = "var(--text-title-large)", lineHeig
     </p>
   );
 }
-function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
+function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
   /* A guest's page (`vantageHoles`, the `reader` chip): the topic hollow for
      both readers, @tobias's post held for both (the view holds the member's
      opinion there), @sol's post and @ada's comment held for the member and
@@ -5909,6 +6014,12 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
             </>
           ) : commentRemoved === "ada" ? adaRemoved : adaLive}
         </TaggedRow>
+        {leftOut && (
+          <div style={{ display: "{{leftOutShown}}", alignItems: "center", gap: 8, padding: "4px 16px 0" }} data-node="leftOut">
+            <QuietNote node="line">{TAG_LEFT_OUT_LINE}</QuietNote>
+            <HelpDot ariaLabel={TAG_LEFT_OUT_HELP_TITLE} onOpen={() => {}} node="help" />
+          </div>
+        )}
       </div>
   );
   /* `scrolledBy` keeps the reader where they stood when they opened the
@@ -5931,9 +6042,31 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, rem
           {list}
         </>
       )}
+      {leftOut && (
+        <div style={{ display: "{{leftOutHelpShown}}" }}>
+          <DialogSurface onScrimPress={() => {}} title={TAG_LEFT_OUT_HELP_TITLE} body={TAG_LEFT_OUT_HELP} actions={<Button>Close</Button>} />
+        </div>
+      )}
     </>
   );
 }
+/* WHY THE TAG'S COUNT AND THIS LIST DIFFER (jakob 2026-12-03, question 16:
+   removed things stay in the tag's count, "there were posts there.. in fact
+   they still are just their content is redacted"; and "in the '?' sounds
+   good ofcourse but i think the quite line below the non removed ones also
+   makes a lot of sense"). While the feed's `Removed` is off, the page lists
+   what still stands, and a quiet line under the last of it says how many
+   removed things it leaves out, a "?" at its end opening the reason. The
+   line's words and the dialog's are blessed (jakob 2026-12-04, questions 2
+   (a) and 3 (a)); one left out reads `1 removed thing isn't shown.`, the
+   house's singular with the numeral kept. `TagPage`'s `leftOut` chip draws
+   them (`line`, and `help` with the dialog open), at the count of two. */
+const TAG_LEFT_OUT_LINE = "2 removed things aren't shown.";
+const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
+const TAG_LEFT_OUT_HELP = [
+  "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",
+  "This list follows your feed's filter: while Removed is off there, removed things are left out here.",
+];
 /* Where the tagged comment's row stands once the reader scrolled to it: its
    flag 8px under the header (the row starts at 1010 on a page whose header
    ends at 56). One number, so the four comment-menu boards agree. */
@@ -6998,7 +7131,9 @@ function KeptApprovalRow({ shown }) {
      has no handle left to key by, so it is `redactedApplication`, keyed by
      the asker's actor id, the hidden-accounts sheet's rule. The data does
      not serve this yet: the application carries no redaction signal today
-     (seam 248, an API field owed by the implementation side).
+     (seam 248, an API field owed by the implementation side). Retired by
+     decision D (2026-12-03): such a row leaves the queue; the value stays
+     drawn only until round 84's breaking change deletes its paths.
    - `letIn` — THE PEOPLE YOU LET IN (round 38, jakob's J3). `none` draws
      no section, the state until someone is let in; `people` the section
      with two people, newest first; `deleted` the second one's account
@@ -7146,6 +7281,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
               />
             </div>
           )}
+          <div style={{ display: shown && shown.rafa ? shown.rafa : "flex", flexDirection: "column", gap: 8 }}>
           <ApplicationGroup label="Single use" count={1} node="group" nodeKey={SOL_INVITE_USED_ID} />
           <ContentRow
             variant="chronicle"
@@ -7174,6 +7310,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             node="application"
             nodeKey={ASKER_IDS.rafa}
           />
+          </div>
           </div>
         </div>
         </div>
@@ -7324,6 +7461,24 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
 
         <div style={{ flex: 1 }} />
       </div>
+      {/* AN APPLICATION THAT ISN'T WAITING ANYMORE (jakob 2026-12-03,
+          question 65; decision D): the approval pad closed onto this page
+          because the server refused the approval, and every case without
+          words of its own answers in one snackbar, the row gone from the
+          queue. `Invites`' `afterPad` chip: `not-waiting` names the applicant
+          (@rafa, approved or closed elsewhere or no longer approvable);
+          `deleted-asker` has no handle left to name. The page has no bar, so
+          the snackbar rests 16px off its foot (`SettingsUnhidden`'s). */}
+      {shown && shown.notWaiting && (
+        <>
+          <div style={{ display: shown.notWaiting }} data-node-chip="afterPad" data-node-key="not-waiting">
+            <Snackbar message="@rafa's application isn't waiting anymore." offset={16} node="snackbar" />
+          </div>
+          <div style={{ display: shown.deletedAsker }} data-node-chip="afterPad" data-node-key="deleted-asker">
+            <Snackbar message="That application isn't waiting anymore." offset={16} node="snackbar" />
+          </div>
+        </>
+      )}
     </>
   );
 }

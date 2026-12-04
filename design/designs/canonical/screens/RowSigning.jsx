@@ -7,10 +7,12 @@
 
    A HOLD HAS NO SURFACE TO RE-RAISE. A failed Set keeps its pad and a failed
    seal keeps its seal; a press-and-hold opens nothing, so the only place its
-   fault can stand is where the gesture was given — the target's own row,
-   under the face, in the slot the pending marker already uses (`PadPending`).
-   A snackbar would have been the other place, and the Snackbar charter keeps
-   it for confirmations only.
+   fault can stand is where the gesture was given — the target's own card,
+   in its one row-line slot, inside the card under the action row (jakob
+   2026-12-04, questions 4 and 19 (a)): the face never leaves the action
+   row's line, level with the other actions, whether the line is one line
+   or wraps. A snackbar would have been the other place, and the Snackbar
+   charter keeps it for confirmations only.
 
    THE FIRST CARD IS STILL SIGNING. Signed acts wait for their signature, so
    the face has not moved: Tobias's post still wears the resting face of a
@@ -34,7 +36,7 @@
    that fails reverts and says so in the same place"; jakob 2026-10-01,
    backlog item 117). Save, unsave, hide, undo and unhide answer at the tap;
    when the answer is no, the change reverts — here Sol's post, saved from
-   its menu, is unsaved again — and the row under the face says `That didn't
+   its menu, is unsaved again — and the row line says `That didn't
    go through.` in the failure voice with `Retry`, which asks the comfort
    again, never a signature. The face never moved, because a comfort is not
    an opinion. The plate grows to hold the third card.
@@ -44,10 +46,26 @@
    300 of the 500ms gone — and the ring around the face stands three-fifths
    full, `primary`, clockwise from twelve o'clock. Lift before it closes and
    nothing spends; let it close and the card is the `signing` state this
-   board draws by default. */
+   board draws by default.
+
+   THE `failure` CHIP'S `no-word-back` (jakob 2026-12-03, question 36; on a
+   card blessed 2026-12-04, question 4: "i visually do not mind it on the
+   card.. the only thing that annoys me there visually is that the face is
+   not in one line with the other actions anymore"). The second card's hold
+   got no word back, so the signature may or may not have been taken: its
+   row line reads the house's no-word-back sentence, `Can't reach the server
+   — this may or may not have gone through.`, with a `Retry` that asks the
+   server what became of the hold first, as on every other signing surface.
+   The sentence is longer than one line, so the line wraps in the slot under
+   the action row and the card grows beneath the row. On the stream a hold
+   that got no word back stands as a row on `Didn't sign` instead
+   (`Reel.md`, `DidntSign`'s `no-word-back`). */
 export const FRAME = { width: 390, height: 1600 };
-export const PROPS = { hold: { editor: "enum", options: ["signing", "holding"], default: "signing" } };
-export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block"`;
+export const PROPS = {
+  hold: { editor: "enum", options: ["signing", "holding"], default: "signing" },
+  failure: { editor: "enum", options: ["didnt-sign", "no-word-back"], default: "didnt-sign" },
+};
+export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "no-word-back" ? "none" : "block", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -60,7 +78,12 @@ export function Screen() {
         <div style={{ display: "{{signShown}}" }}>
           <PostCard {...TOBIAS_POST} stanceSigning="held" />
         </div>
-        <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="failed" />
+        <div style={{ display: "{{didntSignShown}}" }}>
+          <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="failed" />
+        </div>
+        <div style={{ display: "{{noWordBackShown}}" }}>
+          <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="noWordBack" />
+        </div>
         <PostCard {...SOL_POST} stanceSigning="comfortFailed" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
