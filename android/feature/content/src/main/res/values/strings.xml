@@ -253,8 +253,6 @@
     <string name="content_remove_removing">Removing…</string>
     <!-- Not through (RemoveConfirm.md:13): above the pair; Remove reads Retry. -->
     <string name="content_remove_not_sent">That didn\'t send. Try again.</string>
-    <!-- A removed comment's second line (CommentRemoved.md:5; REMOVED_COMMENT_NOTE). -->
-    <string name="content_removed_comment_note">The comment\'s place in the thread, and every response, remain.</string>
     <string name="content_error_empty_body">The post needs a body.</string>
     <string name="content_error_title_too_long">A title is at most 100 characters.</string>
     <string name="content_error_description_too_long">A description is at most 500 characters.</string>

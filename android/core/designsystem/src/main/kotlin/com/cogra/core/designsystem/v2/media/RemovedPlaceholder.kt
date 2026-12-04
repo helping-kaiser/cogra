@@ -51,11 +51,6 @@ fun RemovedPlaceholder(
     shape: Shape = MaterialTheme.shapes.medium,
     testTag: String? = null,
     /**
-     * Replaces the second line where a case needs its own wording — a
-     * comment's (`REMOVED_COMMENT_NOTE`: the noun swaps, the mark does not).
-     */
-    note: String? = null,
-    /**
      * The mark's data-node on a registered screen
      * (`profile.identity.removalMark`): it and its `line`, `detail` and
      * `when` then wear the registered paths in place of [testTag].
@@ -64,11 +59,12 @@ fun RemovedPlaceholder(
 ) {
     val headline = reason.headline()
     // Each reason's own second line (`REASONS`, SensitiveVeil.jsx): the
-    // author's says what went and what stays, the verdict's that it was
-    // decided in public, the deleted account's what still credits them.
-    val detail = note ?: when (reason) {
-        RemovalReason.Author ->
-            "The words and pictures are gone. The post's place in the thread, and every response, remain."
+    // verdict's that it was decided in public, the deleted account's what
+    // still credits them. THE AUTHOR'S MARK CARRIES NO DETAIL — the line and
+    // the removal's date alone, a post's and a comment's alike
+    // (LadderStates.md:21, Removed.md:7, FeedRemoved.md:7, CommentRemoved.md:5).
+    val detail = when (reason) {
+        RemovalReason.Author -> null
         RemovalReason.Platform -> "A passed proposal removed it. The decision is public."
         RemovalReason.Account ->
             "Their name and profile are gone. What they signed stays on the graph and still credits them."
@@ -91,12 +87,14 @@ fun RemovedPlaceholder(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.fillMaxWidth().dataNode(node?.div("line")),
         )
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().dataNode(node?.div("detail")),
-        )
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().dataNode(node?.div("detail")),
+            )
+        }
         // Part of the surviving skeleton: a removal never hides when it
         // happened. The removal's own moment in the one age ladder
         // (`ageLadder` of `Removal.at`), never the content's age.
