@@ -160,7 +160,7 @@ async function pickThroughCrop() {
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), {
     target: { files: [pickFace()] },
   });
-  fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+  fireEvent.click(await screen.findByTestId("avatarCrop.next"));
   await screen.findByTestId("profile-edit");
 }
 
@@ -274,12 +274,12 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
 
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-edit")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your picture" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("avatar-crop-next"));
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
     expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
   });
 
@@ -309,7 +309,7 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
-    fireEvent.click(await screen.findByLabelText("Back a step"));
+    fireEvent.click(await screen.findByLabelText("Back to the edit"));
 
     await screen.findByTestId("profile-edit");
     expect(screen.queryByTestId("profile-edit-avatar-undo")).not.toBeInTheDocument();

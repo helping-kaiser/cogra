@@ -1346,6 +1346,17 @@ export function CommentsSheet({
           postId={post.id}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): the edit
+          // closes onto the post's page, the comment wearing its mark — here,
+          // when the thread stands on that page; otherwise the page opens.
+          onRemoved={(removal) => {
+            markRemoved(editing.comment.id, removal);
+            if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
+            else {
+              setEditing(null);
+              router.push(`/posts/${post.id}`);
+            }
+          }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the
           // sheet comes back up with it and the snackbar reads over it.
           //
