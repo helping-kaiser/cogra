@@ -975,24 +975,38 @@ async fn execution_deletes_the_own_notification_list(pool: PgPool) {
     comment(&rig, &kel, &sols, "And went out.").await;
     let kels = post(&rig, &kel, "Salt flats.").await;
     comment(&rig, &sol, &kels, "Bright ones.").await;
-    sqlx::query("INSERT INTO user_notification_state (user_id, seen_at) VALUES ($1, NOW()), ($2, NOW())")
-        .bind(sol.id)
-        .bind(kel.id)
-        .execute(&rig.pool)
-        .await
-        .expect("seen pointers");
+    sqlx::query(
+        "INSERT INTO user_notification_state (user_id, seen_at) VALUES ($1, NOW()), ($2, NOW())",
+    )
+    .bind(sol.id)
+    .bind(kel.id)
+    .execute(&rig.pool)
+    .await
+    .expect("seen pointers");
     let own = "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1";
     let naming = "SELECT COUNT(*) FROM user_notifications WHERE actor_id = $1";
     let pointer = "SELECT COUNT(*) FROM user_notification_state WHERE user_id = $1";
-    assert_eq!(count(&rig, own, sol.id).await, 1, "kel's comment reached sol");
-    assert_eq!(count(&rig, naming, sol.id).await, 1, "sol's comment reached kel");
+    assert_eq!(
+        count(&rig, own, sol.id).await,
+        1,
+        "kel's comment reached sol"
+    );
+    assert_eq!(
+        count(&rig, naming, sol.id).await,
+        1,
+        "sol's comment reached kel"
+    );
     confirmed(&rig, &sol.token, &sol.email, false).await;
     pass_deadline(&rig, sol.id).await;
 
     assert_eq!(tick(&rig).await.executed, vec![sol.id]);
 
     assert_eq!(count(&rig, own, sol.id).await, 0, "the own list is deleted");
-    assert_eq!(count(&rig, pointer, sol.id).await, 0, "its seen pointer too");
+    assert_eq!(
+        count(&rig, pointer, sol.id).await,
+        0,
+        "its seen pointer too"
+    );
     let kels_row_naming_sol: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1 AND actor_id = $2",
     )
@@ -1005,7 +1019,11 @@ async fn execution_deletes_the_own_notification_list(pool: PgPool) {
         kels_row_naming_sol, 1,
         "another reader's row naming the account stands"
     );
-    assert_eq!(count(&rig, pointer, kel.id).await, 1, "and its seen pointer");
+    assert_eq!(
+        count(&rig, pointer, kel.id).await,
+        1,
+        "and its seen pointer"
+    );
 }
 
 /// The execution leaves no list to refill: a comment landing after it on
@@ -1308,7 +1326,11 @@ async fn an_executed_approver_gathers_no_queue_rows(pool: PgPool) {
     onboarding::attach_actor_key(&rig.pool, ivy.id, key.public_key_bytes(), key.address())
         .await
         .expect("attaches");
-    assert_eq!(count(&rig, own, mira.id).await, 0, "no APPLICATION_APPROVABLE");
+    assert_eq!(
+        count(&rig, own, mira.id).await,
+        0,
+        "no APPLICATION_APPROVABLE"
+    );
 
     let path = application_of(&rig, ivy.id).await;
     let mut conn = rig.pool.acquire().await.expect("conn");
