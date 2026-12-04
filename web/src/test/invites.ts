@@ -5,6 +5,9 @@
 import { HttpResponse } from "msw/http";
 
 import { gqlLink } from "./msw";
+import { toBase64 } from "@/lib/crypto/bytes";
+
+import { OTHER_DEVICE_PUBLIC_KEY } from "./identity";
 
 export type ApplicationFixture = {
   id: string;
@@ -265,4 +268,12 @@ export function meHandler(
       },
     }),
   );
+}
+
+/**
+ * The account whose attached key was made on ANOTHER device: the fake slot's
+ * key (`fakeIdentityStore`) is not it, so every "key here" reads not here.
+ */
+export function meAttachedElsewhere(accountState: "APPLICANT" | "MEMBER" = "MEMBER", id = "u1", handle = "ada") {
+  return meHandler(accountState, id, handle, toBase64(OTHER_DEVICE_PUBLIC_KEY));
 }

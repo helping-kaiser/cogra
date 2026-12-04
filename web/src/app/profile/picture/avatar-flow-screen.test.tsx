@@ -18,6 +18,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -267,6 +268,16 @@ describe("the picture's seal in its flow", () => {
     // AvatarSeal.md:37 "the profile shows the change": the head wears the new
     // picture — and no other field — until its next read answers.
     expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (AvatarSeal.md, the key-absent notice): a slot key
+  // the account has not attached is no key here, and nothing signs.
+  it("puts the key-absent notice there when this browser's key is not the account's attached key", async () => {
+    server.use(meAttachedElsewhere());
+    const signer = await toSeal();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatar-seal-key-absent")).toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
   it("brings the crop back, one stage behind, from Back and the arrow (AvatarSeal.md:41-43)", async () => {
