@@ -407,7 +407,29 @@ describe("ProfileEditPage", () => {
   // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
   // the account has not attached is no key here, and nothing signs.
   it("puts the key-absent notice on the seal when this browser's key is not the account's attached key", async () => {
-    server.use(myProfileHandler(), meAttachedElsewhere());
+    server.use(
+      myProfileHandler(),
+      meAttachedElsewhere(),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w1",
+                  family: "REGISTRATION",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
     const signer = fakeWriteSigner();
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
     fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "" } });
