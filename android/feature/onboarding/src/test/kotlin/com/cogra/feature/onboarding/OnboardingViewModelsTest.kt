@@ -752,7 +752,7 @@ class OnboardingViewModelsTest {
         vm.decline()
         val sent = publicOf(identity.seed)
         // Read at the press again: the standing names the key the first press sent.
-        onboarding.status = standing(approved = true, attached = sent)
+        onboarding.status = standing(approved = true, attached = sent, state = AccountState.MEMBER)
         vm.decline()
         assertThat(vm.state.value.attachError).isNull()
         assertThat(vm.state.value.done).isTrue()
@@ -769,7 +769,7 @@ class OnboardingViewModelsTest {
         val earlier = ActorKey.generate().seed()
         identity.seed = earlier
         onboarding.attachOutcome = Outcome.Failed(IOException("forbidden"))
-        onboarding.status = standing(approved = true, attached = "elsewhere")
+        onboarding.status = standing(approved = true, attached = "elsewhere", state = AccountState.MEMBER)
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.decline()
         assertThat(identity.seed).isEqualTo(earlier)
@@ -799,6 +799,8 @@ class OnboardingViewModelsTest {
         val restored = ActorKey.generate().seed()
         identity.seed = restored
         onboarding.attachOutcome = Outcome.Success(Unit)
+        // Terminal, so a press that wrongly finishes ends the poll loop it starts.
+        onboarding.status = standing(approved = true, attached = "elsewhere", state = AccountState.MEMBER)
 
         vm.decline()
         assertThat(identity.seed).isEqualTo(restored)
