@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
@@ -747,6 +748,20 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED, ComposeKeyAbsent (KeyElsewhere.md: the seal asks
+  // for the key): a slot key the account has not attached is no key here.
+  it("offers the restore route when this browser's key is not the account's attached key", async () => {
+    server.use(meAttachedElsewhere());
+    render(fakeDrafts(), true);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+
+    expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
   });
 
   // CW-40: the graph draws ComposeKeyAbsent's keep-draft edge as a terminal

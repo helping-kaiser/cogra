@@ -9,7 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { securityNotices } from "@/lib/session/security-notices";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { createTokenStore } from "@/lib/session/token-store";
-import { fakeIdentityStore } from "@/test/identity";
+import { toBase64 } from "@/lib/crypto/bytes";
+import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere, meHandler as sharedMeHandler } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
@@ -682,6 +684,28 @@ describe("FeedView", () => {
     });
     const restore = await screen.findByTestId("feed.keyCard.restore");
     expect(screen.getByTestId("collapsing-top")).toContainElement(restore);
+  });
+
+  // W-HUSK-COMPARE-ATTACHED, KeyElsewhere.md:3 ("signed in on a device the key
+  // is not on"): a member whose slot holds a key the account has NOT attached
+  // gets the key card; the attached key in the slot gets none.
+  it.each([
+    ["holds a key the account has not attached", true],
+    ["holds the account's attached key", false],
+  ])("a member whose browser %s: key card %s", async (_, elsewhere) => {
+    server.use(...rankedFeed([post("p1", "First")]));
+    server.use(
+      elsewhere
+        ? meAttachedElsewhere("MEMBER", "acct-1")
+        : sharedMeHandler("MEMBER", "acct-1", "ada", toBase64(FAKE_SLOT_PUBLIC_KEY)),
+    );
+    renderWithProviders(<FeedView store={fakeIdentityStore({ keyOnDevice: true })} />, { store: signedInStore() });
+    expect(await screen.findByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    if (elsewhere) {
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+    } else {
+      await waitFor(() => expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument());
+    }
   });
 
   it("names the genesis moderator's view to a signed-out reader, with the way in", async () => {
