@@ -38,6 +38,7 @@ import com.cogra.core.designsystem.v2.compose.DescribeSubject
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.UploadErrorLine
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
+import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
 import com.cogra.core.designsystem.v2.compose.UploadMedia
 import com.cogra.core.designsystem.v2.compose.UploadStatusLine
 import com.cogra.core.designsystem.v2.compose.failedPicturesLine
@@ -251,6 +252,15 @@ internal fun EditUploadGate(
 ) {
     val media = if (gallery.clip != null) UploadMedia.Cover else UploadMedia.Pictures
     when {
+        // EditCompose.md:101, :109; CommentEdit.md:95, :103: what no retry can
+        // change reads the fact alone, no wait and no Retry; Remove it under
+        // the row takes it out.
+        gallery.uploads.uploadsRefused() -> UploadGateRefusedLine(
+            media = media,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = testTag,
+            node = if (keyByState) node?.keyed("refused") else node,
+        )
         gallery.uploadsFailed > 0 -> UploadGateFailedLine(
             onRetry = onRetry,
             media = media,
@@ -275,7 +285,8 @@ internal fun EditUploadGate(
  * The failure under a pictures row (`ComposeUploading`; EditCompose.md): the
  * failed tiles are marked, and one line under the row counts them — `One
  * picture didn't upload.`, from two up `3 pictures didn't upload.` — with
- * `Retry` and `Remove it` / `Remove them`.
+ * `Retry` and `Remove it` / `Remove them`. What no retry can change keeps
+ * `Remove it` alone (EditCompose.md:115, CommentEdit.md:109).
  */
 @Composable
 internal fun EditUploadErrorLine(
@@ -285,11 +296,12 @@ internal fun EditUploadErrorLine(
     testTag: String,
     node: DataNode? = null,
 ) {
-    val failed = gallery.pictures.count { it is EditPicture.Added && it.asset.upload is AssetUpload.Failed }
+    val failures = gallery.pictures.mapNotNull { (it as? EditPicture.Added)?.asset?.upload as? AssetUpload.Failed }
+    val failed = failures.size
     if (failed == 0) return
     UploadErrorLine(
         message = failedPicturesLine(failed),
-        onRetry = onRetry,
+        onRetry = onRetry.takeIf { failures.any { it.retryable } },
         onRemove = onRemove,
         removeLabel = removeFailedLabel(failed),
         testTag = testTag,

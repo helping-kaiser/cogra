@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -813,6 +814,39 @@ class ReplyWizardScreenTest {
             .assertTextContains("That video didn't upload.", substring = true)
             .assertTextContains("Retry", substring = true)
             .assertTextContains("Remove it", substring = true)
+    }
+
+    /** The composer with a clip whose re-encode failed: the server took the bytes and could not serve them. */
+    private fun reencodeFailedClip() = composerWithClip().let { state ->
+        state.copy(
+            picked = state.picked.map {
+                it.copy(upload = AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, retryable = false))
+            },
+        )
+    }
+
+    /** ReplyVideoFailed.md:19, ReplySealUploading.md:17: the refused line under the clip, Remove it alone. */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheRefusalWithRemoveItAlone() {
+        compose.setContent { Wizard(reencodeFailedClip()) }
+        compose.onNodeWithTag("reply_clip_failed").assertTextEquals("That video didn't upload. Remove it")
+    }
+
+    /**
+     * ReplySealUploadFailed.md:9, ReplySealUploading.md:17: on the seal's gate
+     * the fact alone, `The video didn't upload.` — no wait, no Retry, no "try
+     * again" line — Sign comment disabled and Back the way out.
+     */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheFactAloneOnTheSealsGate() {
+        compose.setContent { Wizard(reencodeFailedClip().copy(step = ReplyStep.Seal)) }
+        compose.onNodeWithTag("reply_seal_upload_refused").assertTextEquals("The video didn't upload.")
+        compose.onNodeWithText("Signing waits", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("try again", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("reply_problem").assertDoesNotExist()
+        compose.onNodeWithTag("reply_sign").assertIsNotEnabled()
+        compose.onNodeWithTag("reply_seal_back").assertIsEnabled()
     }
 
     @Test

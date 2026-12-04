@@ -64,6 +64,7 @@ import com.cogra.core.designsystem.v2.compose.LicenseAxis
 import com.cogra.core.designsystem.v2.compose.LicenseAxisLabel
 import com.cogra.core.designsystem.v2.compose.ProvenanceTiers
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
+import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
 import com.cogra.core.designsystem.v2.compose.UploadMedia
 import com.cogra.core.designsystem.v2.compose.UploadStatusLine
 import com.cogra.core.designsystem.v2.compose.licenseSummary
@@ -281,6 +282,14 @@ private fun UploadGate(state: ComposeWizardState, onRetryUploads: () -> Unit) {
     if (state.mode != BodyMode.Media || state.picked.isEmpty()) return
     val media = if (state.isVideoPost) UploadMedia.Video else UploadMedia.Pictures
     when {
+        // ComposeSealUploading.md:17, :25, :27: what no retry can change —
+        // a clip whose re-encode failed — reads the fact alone, with no wait
+        // and no Retry; Back is the way out, to the row that holds Remove it.
+        state.uploadsRefused -> UploadGateRefusedLine(
+            media = media,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "wizard_seal_upload_refused",
+        )
         state.uploadsFailed -> UploadGateFailedLine(
             onRetry = onRetryUploads,
             media = media,
