@@ -21,7 +21,7 @@
     "@apollo/client-integration-nextjs": "^0.14.5",
     "apollo-upload-client": "^20.0.0",
     "graphql": "^17.1.0",
-    "mediabunny": "1.66.3",
+    "mediabunny": "1.66.5",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -30,11 +30,11 @@
   },
   "devDependencies": {
     "@graphql-codegen/cli": "^8.0.0",
-    "@graphql-codegen/client-preset": "^7.0.0",
+    "@graphql-codegen/client-preset": "^7.0.1",
     "@material/material-color-utilities": "^0.4.0",
     "@material/web": "^2.5.0",
     "@tailwindcss/postcss": "^4",
-    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24",
     "@types/react": "^19",
@@ -44,10 +44,10 @@
     "eslint-config-next": "16.4.6",
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",
-    "msw": "^3.0.7",
+    "msw": "^3.0.8",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

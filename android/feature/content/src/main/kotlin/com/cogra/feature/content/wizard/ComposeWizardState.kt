@@ -180,6 +180,18 @@ sealed interface AssetUpload {
 }
 
 /**
+ * Something failed, and every failure is one no retry can change (a clip
+ * whose re-encode failed, `retryable` false): a seal's gate reads the
+ * refusal's fact alone, with no `Signing waits for it.` and no `Retry`
+ * (ComposeSealUploading.md:17, :27; ReplySealUploadFailed.md:9). A mixed set
+ * keeps the fault reading, whose Retry still has work to do.
+ */
+internal fun List<PickedAsset>.uploadsRefused(): Boolean {
+    val failures = mapNotNull { it.upload as? AssetUpload.Failed }
+    return failures.isNotEmpty() && failures.none { it.retryable }
+}
+
+/**
  * Whether this asset is still on its way.
  *
  * One predicate rather than a chain repeated at every reading: a clip
@@ -534,6 +546,9 @@ data class ComposeWizardState(
         get() = picked.firstNotNullOfOrNull { it.upload.percentOrNull }
 
     val uploadsFailed: Boolean get() = picked.any { it.upload is AssetUpload.Failed }
+
+    /** Every failure is one no retry can change: the seal's gate reads the fact alone. */
+    val uploadsRefused: Boolean get() = picked.uploadsRefused()
 
     /**
      * Every pick has an id: the gallery can be attached as it stands.
