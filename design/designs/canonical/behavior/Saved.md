@@ -50,7 +50,7 @@ WHEN tap Unsave on a card's ⋮ -> the sheet closes AND the card leaves the list
 
 WHEN a card's unsave lands -> focus moves to the next card, else the previous, else the empty state
 
-WHEN tap Unsave on a card's ⋮ GIVEN the unsave does not go through -> the card comes back in its place AND the line under its face reads That didn't go through. with Retry AND the first row of its ⋮ still reads Unsave AND NEVER the snackbar carries the failure
+WHEN tap Unsave on a card's ⋮ GIVEN the unsave does not go through -> the card comes back in its place AND its row line reads That didn't go through. with Retry AND the first row of its ⋮ still reads Unsave AND NEVER the snackbar carries the failure
 
 WHEN tap Retry on a card's failure line -> the unsave is asked again AND the card leaves the list again
 

@@ -7,10 +7,12 @@
 
    A HOLD HAS NO SURFACE TO RE-RAISE. A failed Set keeps its pad and a failed
    seal keeps its seal; a press-and-hold opens nothing, so the only place its
-   fault can stand is where the gesture was given — the target's own row,
-   under the face, in the slot the pending marker already uses (`PadPending`).
-   A snackbar would have been the other place, and the Snackbar charter keeps
-   it for confirmations only.
+   fault can stand is where the gesture was given — the target's own card,
+   in its one row-line slot, inside the card under the action row (jakob
+   2026-12-04, questions 4 and 19 (a)): the face never leaves the action
+   row's line, level with the other actions, whether the line is one line
+   or wraps. A snackbar would have been the other place, and the Snackbar
+   charter keeps it for confirmations only.
 
    THE FIRST CARD IS STILL SIGNING. Signed acts wait for their signature, so
    the face has not moved: Tobias's post still wears the resting face of a
@@ -34,7 +36,7 @@
    that fails reverts and says so in the same place"; jakob 2026-10-01,
    backlog item 117). Save, unsave, hide, undo and unhide answer at the tap;
    when the answer is no, the change reverts — here Sol's post, saved from
-   its menu, is unsaved again — and the row under the face says `That didn't
+   its menu, is unsaved again — and the row line says `That didn't
    go through.` in the failure voice with `Retry`, which asks the comfort
    again, never a signature. The face never moved, because a comfort is not
    an opinion. The plate grows to hold the third card.
@@ -46,17 +48,18 @@
    nothing spends; let it close and the card is the `signing` state this
    board draws by default.
 
-   THE `failure` CHIP'S `no-word-back` IS A PROPOSAL, DRAWN FOR JAKOB'S LOOK
-   (jakob 2026-12-03, question 36: "as rec but yeah lets have a look. i mean
-   error states must not look perfect buuut they should look acceptable").
-   The second card's hold got no word back, so the signature may or may not
-   have been taken: its row line reads the house's no-word-back sentence,
-   `Can't reach the server — this may or may not have gone through.`, with a
-   `Retry` that asks the server what became of the hold first, as on every
-   other signing surface. The sentence is longer than the row's one line, so
-   the line wraps under the face and the card grows; on the stream's rail,
-   where the line has no row to grow into, `Reel`'s `state` = `no-word-back`
-   draws what it does there. */
+   THE `failure` CHIP'S `no-word-back` (jakob 2026-12-03, question 36; on a
+   card blessed 2026-12-04, question 4: "i visually do not mind it on the
+   card.. the only thing that annoys me there visually is that the face is
+   not in one line with the other actions anymore"). The second card's hold
+   got no word back, so the signature may or may not have been taken: its
+   row line reads the house's no-word-back sentence, `Can't reach the server
+   — this may or may not have gone through.`, with a `Retry` that asks the
+   server what became of the hold first, as on every other signing surface.
+   The sentence is longer than one line, so the line wraps in the slot under
+   the action row and the card grows beneath the row. On the stream a hold
+   that got no word back stands as a row on `Didn't sign` instead
+   (`Reel.md`, `DidntSign`'s `no-word-back`). */
 export const FRAME = { width: 390, height: 1600 };
 export const PROPS = {
   hold: { editor: "enum", options: ["signing", "holding"], default: "signing" },

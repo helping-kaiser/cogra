@@ -26,4 +26,6 @@ WHEN the removal is taken GIVEN feed.dialog was closed while it answered -> the 
 
 WHEN the removal does not go through GIVEN feed.dialog was closed while it answered -> the card stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
 
+ALWAYS the removal's line after the close stands in the card's row-line slot, inside the card under feed.card.actionRow, the face level with the other actions (jakob 2026-12-04, question 19 (a))
+
 WHEN tap Retry under the card's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer

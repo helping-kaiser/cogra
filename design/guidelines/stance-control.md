@@ -348,14 +348,16 @@ never show again.
 failure pack). A gesture that stages a priced act must never be
 silent: silence reads as failure and invites the same act again. The
 anchor goes inert at the hold, and the ring that filled during the
-hold stays closed around the face while the signing runs — no line
-under the face, so the card never grows; past 200ms a visually hidden
+hold stays closed around the face while the signing runs — no row
+line, so the card never grows; past 200ms a visually hidden
 status speaks `Signing…` (jakob 2026-11-17, impl 354). Once the
 signature is taken, the ring goes, the resting target updates to the
 new opinion and a snackbar confirms it — before
 the record lands, which is what `Still settling` is for. A hold that
 did not sign leaves the face where it was, and the row says `That
-didn't sign.` with `Retry`. The snackbar never carries a failure.
+didn't sign.` with `Retry`; on a card that line stands inside the card
+under the action row, the face level with the other actions (jakob
+2026-12-04, questions 4 and 19 (a)). The snackbar never carries a failure.
 `Set` waits the same way: the pad stays open, `Setting…`, until the
 signature is taken, and a failure keeps it open at the pick with the
 fault above its commit row. No word back on the approval keeps it open

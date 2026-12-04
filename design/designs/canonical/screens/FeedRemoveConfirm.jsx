@@ -18,10 +18,13 @@
    dialog and the removal goes on, its wait and its answer on the removed
    thing's own row. The copy is drawn unnamed, so no path moves. */
 /* THE `answer` CHIP'S `closedFailed` IS THAT REMOVAL FAILING AFTER CLOSE
-   (round 74, *proposed*): a removal signs nothing (`api-spec.md`,
+   (round 74; its words blessed by jakob 2026-12-03, question 20, its
+   place 2026-12-04, question 19 (a)): a removal signs nothing (`api-spec.md`,
    `removeContent`), so it is no row on `DidntSign`. The dialog is gone, the
-   card stands as it was, and the line under its words reads `That didn't go
-   through.` with `Retry` at its end, which asks the same removal again —
+   card stands as it was, and its row line, in the card's one slot under the
+   action row (jakob 2026-12-04, question 19 (a); `PostCard`'s `rowLine`),
+   reads `That didn't go through.` with `Retry` at its end, which asks the
+   same removal again —
    the house line for an act on a card (copy-voice, *One rule for a refused
    or failed act*), the handle change's row line on `Settings`. The dialog's
    own failure while it stands open keeps its words, `That didn't send. Try
@@ -31,8 +34,8 @@ export const NODE = "feed";
    CLOSE (round 83, part c; seam 566, #799): `FeedRemoveConfirm.md`'s
    `Removing…` under the card's words, in the pending marker's quiet
    register (`SigningPending`'s `quiet`, no Retry), in `closedFailed`'s
-   place and scroll — the place round 74 proposed, so it moves with that
-   proposal's answer. A drawn copy, carrying no name. */
+   place and scroll, the card's row-line slot. A drawn copy, carrying no
+   name. */
 export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing", "closedRemoving", "closedFailed"], default: "asking" } };
 export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none", closedShown: ["closedRemoving", "closedFailed"].includes(this.props.answer) ? "block" : "none", closedRemovingShown: this.props.answer === "closedRemoving" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none"`;
 const OWN_CARD_ROWS = OWN_POST_MENU.filter((row) => row !== LICENSE_ROW);
@@ -42,18 +45,28 @@ export function Screen() {
       <CograBand trailing={<FeedFilter node="filterTrigger" />} node="band" />
       <FeedList>
         {/* `closedFailed` draws the feed scrolled 96px (`FeedScrolled`'s
-            way, the list carried up past its start), so the line under the
-            card stands whole above the bottom bar; at rest @sol's card alone
+            way, the list carried up past its start), so the card's row line
+            stands whole above the bottom bar; at rest @sol's card alone
             reaches the bar. A 0-high spacer shown for that value alone, its
             margin taking back the list's 8px gap, so no other value moves. */}
         <div style={{ display: "{{closedShown}}", height: 0, marginTop: -104 }} />
-        <PostCard {...SOL_POST} menuItems={OWN_CARD_ROWS} bundle={mkBundle(0.1, 1)} node="card" />
-        <div style={{ display: "{{closedFailedShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
-          <SigningPending row message="That didn't go through." onRetry={() => {}} />
-        </div>
-        <div style={{ display: "{{closedRemovingShown}}", padding: "var(--space-2) var(--space-4) var(--space-3)" }}>
-          <SigningPending row quiet message="Removing…" />
-        </div>
+        <PostCard
+          {...SOL_POST}
+          menuItems={OWN_CARD_ROWS}
+          bundle={mkBundle(0.1, 1)}
+          rowLineShown="{{closedShown}}"
+          rowLine={
+            <>
+              <div style={{ display: "{{closedFailedShown}}" }}>
+                <SigningPending row message="That didn't go through." onRetry={() => {}} />
+              </div>
+              <div style={{ display: "{{closedRemovingShown}}" }}>
+                <SigningPending row quiet message="Removing…" />
+              </div>
+            </>
+          }
+          node="card"
+        />
         <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} node="card" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />

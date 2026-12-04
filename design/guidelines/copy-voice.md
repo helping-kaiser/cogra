@@ -1262,10 +1262,11 @@ a quick answer never flashes a word.
   row's own words. **Drawn** on `Settings`' `handle` chip.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
   wait and failure after `Close`, under the removed post's or comment's
-  words. A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  words; on a card, in its row-line slot under the action row (jakob
+  2026-12-04, question 19 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s
-  `closedFailed`.
+  `closedRemoving` and `closedFailed`.
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1631,7 +1632,10 @@ stands, and the rest of the surface stays readable.
 - **On the row** — a cited post that never landed is said on its
   citation's row, with `Remove it` and no Retry (`SealFaultRow`). A
   hold, which has no surface of its own, says its fault on the target's
-  row (`RowSigning`).
+  row (`RowSigning`). On a card that row line has one slot, inside the
+  card under the action row, whether it is one line or wraps, and the face
+  never leaves the action row's line (jakob 2026-12-04, questions 4 and 19
+  (a)).
 - **On the field** — a field's own line (*Field errors*, *Caps and
   their refusals*).
 - **The surface** — a fault that leaves nothing to act on takes the
@@ -1745,11 +1749,11 @@ taken):
   surface locked until the answer is read (*One rule for a refused or failed
   act*). **Drawn** on `NetworkError`, `PadFailed`, `SeveranceConfirm` and
   `EditCompose`, each by its `no-word-back`. *Jakob's words, 2026-11-30.*
-- A hold's row: the same sentence with `Retry`, which asks the server
-  first, the line wrapping under the face (*proposed*, round 83, question
-  36, drawn for jakob's look on `RowSigning`'s `failure` and `Reel`'s
-  `state`, each `no-word-back`; on the stream's rail the plate's one line
-  does not fit).
+- A hold's row on a card: the same sentence with `Retry`, which asks the
+  server first, the line wrapping in the card's row-line slot under the
+  action row, the face level with the other actions (*blessed (jakob
+  2026-12-04, question 4)*). **Drawn** on `RowSigning`'s `failure` =
+  `no-word-back`.
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the

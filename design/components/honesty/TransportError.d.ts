@@ -29,8 +29,8 @@ export interface SigningPendingProps {
    */
   quiet?: boolean;
   /**
-   * The row line wraps under the face, the row growing — a hold that got no
-   * word back (round 83, a PROPOSAL for jakob's look).
+   * The row line wraps, the card growing under its action row — a hold that
+   * got no word back (on a card blessed, jakob 2026-12-04, question 4).
    */
   wrap?: boolean;
   /** The row line's Retry. Omit where retrying cannot change the answer. */
