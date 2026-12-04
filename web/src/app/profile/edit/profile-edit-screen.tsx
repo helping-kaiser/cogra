@@ -355,6 +355,7 @@ export function ProfileEditScreen({
         }}
         onBack={() => setCropping(null)}
         onLeave={() => router.push("/profile")}
+        opener="edit"
       />
     );
   }

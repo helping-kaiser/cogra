@@ -13,6 +13,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -922,6 +923,25 @@ describe("PostEditRoute — signing", () => {
     expect(prepared).toBe(false);
   });
 
+  // W-HUSK-COMPARE-ATTACHED: the key-absent seal stands for a slot key the
+  // account has not attached as for none.
+  it("stands the key-absent seal when this browser's key is not the account's attached key", async () => {
+    let prepared = false;
+    serve(editablePost());
+    server.use(
+      meAttachedElsewhere(),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared = true;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    draw({ keyOnDevice: true });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(prepared).toBe(false);
+  });
+
   // NetworkError.md:13 — the server's FORBIDDEN refuses the whole edit: the
   // not-through line, never "You can't do that here." and never on a chip.
   it("reads a FORBIDDEN prepare as That didn't go through., the whole edit's line, nothing signed", async () => {
@@ -1742,6 +1762,38 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     expect(prepares).toBe(1);
   });
 
+  // EditCompose.md:161 — BAD_INPUT at id for a post removed while the edit
+  // stood open closes the edit onto the post's page, its mark standing:
+  // nothing signed, no Retry, no bug notice.
+  it("closes onto the post's page when the post was removed while the edit stood open", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
   it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
     let tagPrepares = 0;
     serve(editablePost());
@@ -1765,9 +1817,9 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
           },
         }),
       ),
-      // The edit's own read finds the post removed: the refusal is that one,
-      // never the hold (EditCompose.md:159).
-      standing({ landed: true, removed: true }),
+      // The edit's own read finds the post landed and whole: the refusal is
+      // the general one, never the hold (EditCompose.md:159).
+      standing({ landed: true }),
       gqlLink.mutation("PrepareTag", () => {
         tagPrepares += 1;
         return HttpResponse.json({

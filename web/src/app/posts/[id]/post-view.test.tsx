@@ -803,9 +803,9 @@ describe("PostView", () => {
     await waitFor(() => expect(sheet.open).toBe(false));
   });
 
-  // ReportConfirm.md:15 (FC-G15): a refusal keeps the sheet up and never
-  // claims the report went out.
-  it("a_rate_limited_report_answers_with_the_no_answer_snackbar", async () => {
+  // ReportConfirm.md:15: the day's reports spent keeps the sheet up with the
+  // too-many line in it, Report keeping its word, never the snackbar.
+  it("a_rate_limited_report_says_too_many_tries_in_the_sheet_and_keeps_report", async () => {
     server.use(
       ...thread("someone-else", []),
       gqlLink.mutation("SendReport", () =>
@@ -822,10 +822,13 @@ describe("PostView", () => {
     fireEvent.click(await screen.findByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.report"));
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
-    expect(await screen.findByTestId("postDetail.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
+    const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      /^Too many tries. Wait a little, then try again.$/,
     );
-    expect((screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement).open).toBe(true);
+    expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("postDetail.snackbar.message")).toBeNull();
   });
 
   // THE NARROW PHONE'S MENU HOLDS THE SHARE IT TOOK (design/readme.md, jakob
@@ -1784,8 +1787,9 @@ describe("PostView", () => {
         expect(reports).toEqual(["c1"]);
       });
 
-      // ReportConfirm.md:15 — refused: the sheet stays, NEVER Reported.
-      it("a_refused_comment_report_keeps_the_confirm_up", async () => {
+      // ReportConfirm.md:13 — refused: the sheet stays with its line and Retry,
+      // NEVER the snackbar.
+      it("a_refused_comment_report_keeps_the_confirm_up_with_its_line_and_retry", async () => {
         server.use(...thread("u1", [{ id: "c1", body: "Theirs", authorId: "u2" }]), sendReport("refused"));
         renderWithProviders(<PostView postId="p1" />, {
           store: storeFor("acct-1"),
@@ -1796,9 +1800,11 @@ describe("PostView", () => {
         fireEvent.click(within(openMenuSheet()).getByTestId("postDetail.menuSheet.report"));
         const confirm = openReport();
         fireEvent.click(within(confirm).getByTestId("postDetail.reportSheet.report"));
-        expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent(
-          "That didn't send. Try again.",
+        expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+          /^That didn't go through. Try again.$/,
         );
+        expect(within(confirm).getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Retry$/);
+        expect(screen.queryByTestId("postDetail.snackbar.message")).toBeNull();
         expect(confirm.open).toBe(true);
       });
 
@@ -2378,6 +2384,54 @@ describe("PostView", () => {
     // The editor closes and the in-flight notice shows.
     expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument();
     expect(screen.getByTestId("postDetail.snackbar")).toBeInTheDocument();
+  });
+
+  // CommentEdit.md:169 — the comment removed while the edit stood open: the
+  // edit closes onto the post's page, the comment wearing its mark, and
+  // nothing is signed.
+  it("closes a comment edit onto the thread with the comment's mark when it was removed meanwhile", async () => {
+    window.history.replaceState(null, "", "/posts/p1");
+    server.use(
+      ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
+      gqlLink.mutation("PrepareCommentEdit", () =>
+        HttpResponse.json({
+          data: {
+            prepareCommentEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("CommentEditStanding", () =>
+        HttpResponse.json({
+          data: {
+            comment: {
+              __typename: "Comment",
+              id: "c1",
+              landing: { __typename: "Landing", state: "LANDED" },
+              removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await waitFor(() => expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument());
+    expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
+    expect(screen.queryByText("old words")).not.toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    // The thread stands on the post's own page: nothing navigates.
+    expect(routerPush).not.toHaveBeenCalledWith("/posts/p1");
   });
 
   describe("leaving a comment edit (CommentEdit, DiscardConfirm): the edit keeps no draft", () => {

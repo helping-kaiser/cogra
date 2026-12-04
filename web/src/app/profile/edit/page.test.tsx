@@ -11,6 +11,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { readSignedProfile } from "@/lib/profile/signed-profile";
@@ -159,7 +160,7 @@ async function pickThroughCrop() {
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), {
     target: { files: [pickFace()] },
   });
-  fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+  fireEvent.click(await screen.findByTestId("avatarCrop.next"));
   await screen.findByTestId("profile-edit");
 }
 
@@ -273,12 +274,12 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
 
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-edit")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your picture" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("avatar-crop-next"));
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
     expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
   });
 
@@ -308,7 +309,7 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
-    fireEvent.click(await screen.findByLabelText("Back a step"));
+    fireEvent.click(await screen.findByLabelText("Back to the edit"));
 
     await screen.findByTestId("profile-edit");
     expect(screen.queryByTestId("profile-edit-avatar-undo")).not.toBeInTheDocument();
@@ -401,6 +402,41 @@ describe("ProfileEditPage", () => {
 
     await waitFor(() => expect(seen.input).toBeDefined());
     expect(screen.queryByTestId("profile-edit-empty-name")).toBeNull();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
+  // the account has not attached is no key here, and nothing signs.
+  it("puts the key-absent notice on the seal when this browser's key is not the account's attached key", async () => {
+    server.use(
+      myProfileHandler(),
+      meAttachedElsewhere(),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w1",
+                  family: "REGISTRATION",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    expect(await screen.findByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
   it("signs the update and returns to the profile; a blanked bio clears", async () => {

@@ -24,6 +24,8 @@
 
 import type { ReactNode } from "react";
 
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { SettlingLine } from "@/lib/ui2/compose/edit-acts";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { CropFrame } from "@/lib/ui2/media/crop-frame";
@@ -34,6 +36,26 @@ import { PINNED_PAGE } from "@/lib/ui2/screen-layer";
 export const AVATAR_CROP_TITLE = "Your picture";
 export const AVATAR_CROP_LEAVE = "Leave";
 
+/** The back arrow's name, by entrance (AvatarCrop.md:35-37). */
+export const AVATAR_CROP_BACK = { edit: "Back to the edit", badge: "Back to your profile" } as const;
+
+/** The registered screen (nodes.json `avatarCrop`). */
+const NODE: DataNode = { path: "avatarCrop" };
+const SETTLING = part(NODE, "settling");
+const NEXT = part(NODE, "next");
+
+/**
+ * A picture the crop refuses: its line in the error voice, `avatarCrop.refusal`,
+ * no Retry and no Remove it (AvatarCrop.md:47-49; the board's label-small line).
+ */
+export function AvatarCropRefusal({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" {...testAttributes(part(NODE, "refusal"), "avatar-crop-refused")} className="m-0 text-label-small text-error">
+      {children}
+    </p>
+  );
+}
+
 export function AvatarCrop({
   src,
   crop,
@@ -42,6 +64,8 @@ export function AvatarCrop({
   onBack,
   onLeave,
   problem,
+  settling = false,
+  opener,
 }: {
   /** The picked picture, as an object URL. */
   src: string;
@@ -55,15 +79,24 @@ export function AvatarCrop({
   onLeave: () => void;
   /** What stopped Next, standing over it; nothing stands there otherwise. */
   problem?: ReactNode;
+  /**
+   * The last profile or picture change has not landed (AvatarCrop.md:23-29):
+   * Next stays visible and inert under `Your last change is still settling.`,
+   * the quiet line announced as a status. Only the badge's opener holds.
+   */
+  settling?: boolean;
+  /** Which door opened the crop: it names the back arrow. */
+  opener: keyof typeof AVATAR_CROP_BACK;
 }) {
   return (
     <main
-      data-testid="avatar-crop"
+      {...testAttributes(NODE, "avatar-crop")}
       className={`mx-auto flex ${PINNED_PAGE} w-full max-w-2xl flex-col bg-surface text-on-surface`}
     >
       <HeaderBar
         title={AVATAR_CROP_TITLE}
-        backLabel="Back a step"
+        backLabel={AVATAR_CROP_BACK[opener]}
+        node={part(NODE, "header")}
         onBack={onBack}
         onLeave={onLeave}
         leaveLabel={AVATAR_CROP_LEAVE}
@@ -71,10 +104,11 @@ export function AvatarCrop({
         focusTitle
       />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto *:shrink-0 px-6 pb-4 pt-2">
-        <CropFrame src={src} shape="avatar" crop={crop} onChange={onCrop} zoomSlider testId="avatar-crop-frame" />
+        <CropFrame src={src} shape="avatar" crop={crop} onChange={onCrop} zoomSlider testId="avatar-crop-frame" node={NODE} />
         <div className="flex-1" />
         {problem}
-        <PillButton testId="avatar-crop-next" full onClick={onNext}>
+        {settling && <SettlingLine node={SETTLING} />}
+        <PillButton testId="avatar-crop-next" node={NEXT} full disabled={settling} onClick={onNext}>
           Next
         </PillButton>
       </div>
