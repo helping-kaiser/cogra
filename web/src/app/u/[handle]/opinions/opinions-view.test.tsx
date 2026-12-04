@@ -337,7 +337,7 @@ describe("OpinionsScreen", () => {
     const order = [...screen.getByTestId(byNode("profileStances.list")).children].map((el) =>
       el.getAttribute("data-testid-key"),
     );
-    expect(order).toEqual(["tobias", DELETED_ID, "juno"]);
+    expect(order).toEqual(["u-tobias", DELETED_ID, "u-juno"]);
     expect(within(row).getByTestId(byNode("profileStances.list.redactedRow.name", DELETED_ID))).toHaveTextContent(
       "Deleted account",
     );
