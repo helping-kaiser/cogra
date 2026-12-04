@@ -2097,6 +2097,14 @@ round*; every one blessed (jakob 2026-10-02).
   confirm answers with where the ceremony began (`RecoveryCode`), for
   the reason `KeyDecline`'s line exists: the task card leaves, and a
   silent close reads as nothing happened. *Blessed (jakob 2026-10-05).*
+- `That code doesn't work for this account. You can make a new one in
+  settings.` — the snackbar the code road answers with in its place when
+  the ceremony finds that the account already runs on the key this device
+  holds (an earlier try landed, its answer lost): the code just written
+  down will never open anything, and a noted code that silently does not
+  work is the worst case for a recovery code (*blessed (jakob 2026-12-04,
+  question 34, "as rec")*; its place a *proposal*, drawn on
+  `ApplicantWaiting`'s `ending` = `void-code`).
 - The key boards' platform noun is the `wording` chip `KeyElsewhere`
   and `Restore` already carry (`KeyCeremony`, `KeyConfirm`,
   `KeyDecline`, `YourKey`, `YourKeyAbsent`). The app renderings: the
