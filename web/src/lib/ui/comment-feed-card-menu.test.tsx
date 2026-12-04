@@ -372,6 +372,30 @@ describe("Edit on your own comment off the thread", () => {
     expect(routerPush).not.toHaveBeenCalled();
   });
 
+  // CommentEdit.md:169 — the comment removed while the edit stood open: off the
+  // thread, the edit leaves and the post's page opens, its read carrying the mark.
+  it("an_edit_of_a_comment_removed_meanwhile_closes_onto_the_posts_page", async () => {
+    const notify = vi.fn();
+    mount({
+      reader: "u-ada",
+      notify,
+      editor: ({ onRemoved }) => (
+        <button
+          type="button"
+          data-testid="stub-removed"
+          onClick={() => onRemoved({ __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" })}
+        >
+          removed
+        </button>
+      ),
+    });
+    fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.edit"));
+    fireEvent.click(await screen.findByTestId("stub-removed"));
+    expect(screen.queryByTestId("stub-removed")).toBeNull();
+    expect(routerPush).toHaveBeenCalledWith("/posts/p1");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   // Seam 316 item 7, design's lean (a) at jakob as question 21: the edit
   // returns to the host it was opened from, the card settling in place with
   // the thread's settling snackbar — NEVER a trip into the thread.

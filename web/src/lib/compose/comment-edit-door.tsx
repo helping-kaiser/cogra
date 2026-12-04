@@ -15,6 +15,9 @@
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { createContext, useCallback, useContext, useState, type ComponentType, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+
+import type { Removal } from "@/lib/api/removal-api";
 
 /** The settling line an edit's signing ends on, in the thread and off it. */
 export const COMMENT_SETTLING = "Signed — it's in the thread now, still settling.";
@@ -32,9 +35,17 @@ export type CommentEditRequest = {
   readonly onLeave: () => void;
   /** The signing was taken. */
   readonly onSigned: () => void;
+  /**
+   * The comment was removed while the edit stood open (CommentEdit.md:169):
+   * the edit closes onto the post's page, the comment wearing its mark.
+   */
+  readonly onRemoved: (removal: Removal) => void;
 };
 
-type Open = (request: CommentEditRequest) => void;
+/** What a card asks the door for: the door itself answers a removal. */
+export type CommentEditAsk = Omit<CommentEditRequest, "onRemoved">;
+
+type Open = (request: CommentEditAsk) => void;
 
 const Door = createContext<Open | null>(null);
 
@@ -49,7 +60,8 @@ export function CommentEditDoor({
   editor: ComponentType<CommentEditRequest>;
   children: ReactNode;
 }) {
-  const [request, setRequest] = useState<CommentEditRequest | null>(null);
+  const router = useRouter();
+  const [request, setRequest] = useState<CommentEditAsk | null>(null);
   const open = useCallback<Open>((asked) => setRequest(asked), []);
   return (
     <Door.Provider value={open}>
@@ -65,6 +77,13 @@ export function CommentEditDoor({
           onSigned={() => {
             setRequest(null);
             request.onSigned();
+          }}
+          // Off the thread there is no post page under the edit: it leaves,
+          // and the post's page opens, its read carrying the mark.
+          onRemoved={() => {
+            setRequest(null);
+            request.onLeave();
+            router.push(`/posts/${request.postId}`);
           }}
         />
       )}

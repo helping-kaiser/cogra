@@ -1742,6 +1742,38 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     expect(prepares).toBe(1);
   });
 
+  // EditCompose.md:161 — BAD_INPUT at id for a post removed while the edit
+  // stood open closes the edit onto the post's page, its mark standing:
+  // nothing signed, no Retry, no bug notice.
+  it("closes onto the post's page when the post was removed while the edit stood open", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
   it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
     let tagPrepares = 0;
     serve(editablePost());
@@ -1765,9 +1797,9 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
           },
         }),
       ),
-      // The edit's own read finds the post removed: the refusal is that one,
-      // never the hold (EditCompose.md:159).
-      standing({ landed: true, removed: true }),
+      // The edit's own read finds the post landed and whole: the refusal is
+      // the general one, never the hold (EditCompose.md:159).
+      standing({ landed: true }),
       gqlLink.mutation("PrepareTag", () => {
         tagPrepares += 1;
         return HttpResponse.json({

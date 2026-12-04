@@ -198,6 +198,7 @@ function draw(target: CommentView) {
       postId="p1"
       targetLabel="The long way home"
       onLeave={vi.fn()}
+      onRemoved={vi.fn()}
       onSigned={onSigned}
     />,
     { store: signedInStore(), writeSigner: signer },

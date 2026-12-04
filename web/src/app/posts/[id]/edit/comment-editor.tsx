@@ -22,7 +22,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
-import { useRouter } from "next/navigation";
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { fetchCommentSelfMark, isPending, prepareCommentEdit } from "@/lib/api/content-api";
@@ -187,10 +186,10 @@ type CommentEditorProps = {
   onSigned: () => void;
   /**
    * The comment was removed while the edit stood open (CommentEdit.md:169):
-   * the host shows it wearing its mark on the post's page. Without one, the
-   * edit leaves and the post's page opens.
+   * the host closes the edit onto the post's page, the comment wearing its
+   * mark.
    */
-  onRemoved?: (removal: Removal) => void;
+  onRemoved: (removal: Removal) => void;
   /** Test injection: the custody that holds this edit's handshake material. */
   store?: IdentityStore;
   /** Test injection: how often a held edit asks whether the last change landed. */
@@ -233,7 +232,6 @@ function LoadedCommentEditor({
   settlingPollMs = SETTLING_POLL_MS,
 }: Omit<CommentEditorProps, "comment"> & { comment: EditedComment }) {
   const client = useApolloClient();
-  const router = useRouter();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   // THE HOLD (CommentEdit.md:159-169): the comment as the edit opens on it
@@ -573,11 +571,7 @@ function LoadedCommentEditor({
           // the edit can be tried again, so it closes onto the post's page,
           // the comment wearing its mark.
           end();
-          if (onRemoved !== undefined) onRemoved(read.value.removal);
-          else {
-            onLeave();
-            router.push(`/posts/${postId}`);
-          }
+          onRemoved(read.value.removal);
           return;
         }
         if (reading === "unread") {
