@@ -42,6 +42,13 @@ export const OPINIONS_TITLE = {
  */
 export const NO_OPINIONS = "No opinions yet";
 
+/** A row's node under the sheet's (nodes.json `postDetail.opinionsSheet`). */
+function opinionNode(node: DataNode | undefined, opinion: HeldOpinionView): DataNode | undefined {
+  const id = opinion.holder.actorId;
+  if (opinion.holder.redacted && id !== null) return instance(node, "redactedOpinion", id);
+  return instance(node, "opinion", id ?? opinion.holderId);
+}
+
 export function OpinionsSheet({
   open,
   onClose,
@@ -62,8 +69,10 @@ export function OpinionsSheet({
   stacked?: boolean;
   /**
    * The sheet's node on the detail (`postDetail.opinionsSheet`, nodes.json
-   * PostOpinions): each row an `opinion` keyed by its holder's handle without
-   * @ (an address no account fronts, by that address).
+   * PostOpinions): each row an `opinion` keyed by its holder's id, the
+   * lowercase UUID the wire carries, so the key outlives a handle change; a
+   * deleted account a `redactedOpinion` by that same id; an address no
+   * account fronts, having no account id, an `opinion` by that address.
    */
   node?: DataNode;
   /**
@@ -104,7 +113,7 @@ export function OpinionsSheet({
           // followed, so Back lands where the reader opened it from.
           onOpen={onClose}
           from={from}
-          node={instance(node, "opinion", opinion.holder.handle ?? opinion.holderId)}
+          node={opinionNode(node, opinion)}
           testId={`${testId}-row-${index + 1}`}
         />
       ))}
