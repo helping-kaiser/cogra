@@ -53,11 +53,65 @@ class UnconfirmedBackup internal constructor(
     internal val seed: ByteArray,
     internal val blob: ByteArray,
     val code: String,
-    /** The slot's key before the ceremony, put back if the ceremony must end unmade. */
-    internal val before: ByteArray? = null,
 ) {
+    internal val keep = KeptSlot()
+
     /** Never prints the code, the seed or the blob. */
     override fun toString(): String = "UnconfirmedBackup"
+}
+
+/**
+ * The decline's key (KeyDecline.md): made in memory at the first press and
+ * held by the ceremony for every press after it, so a retry attaches the
+ * SAME key — a fresh one could land over a key the lost answer bound.
+ */
+class DeclinedKey internal constructor(internal val seed: ByteArray) {
+    internal val keep = KeptSlot()
+
+    /** Never prints the seed. */
+    override fun toString(): String = "DeclinedKey"
+}
+
+/**
+ * What one ceremony key's first keep found in the slot, in memory only:
+ * whether the keep has happened, and the key it replaced — put back only if
+ * the ceremony must end unmade.
+ */
+internal class KeptSlot {
+    var kept: Boolean = false
+    var before: ByteArray? = null
+}
+
+/** How a ceremony key's attach ended, for either road. */
+private sealed interface AttachEnd {
+    /** The account runs on the ceremony's key. */
+    data object Landed : AttachEnd
+
+    /** Approved meanwhile with another key bound: the slot holds what stood before. */
+    data object ApprovedMeanwhile : AttachEnd
+
+    /**
+     * No proof either way: what was kept stays and the same press again is
+     * the answer — [refused] when the server answered, else no answer came.
+     */
+    data class Fault(val refused: Boolean) : AttachEnd
+}
+
+private fun Outcome<*>.asFault(): AttachEnd.Fault = AttachEnd.Fault(refused = this is Outcome.Refused)
+
+/** How the decline's `I accept the risk` ended (KeyDecline.md:15-21). */
+enum class DeclineEnd {
+    /** The key is attached and kept with no backup. */
+    ATTACHED,
+
+    /** No answer reached the device; the same key stays for the press again. */
+    NOT_SENT,
+
+    /** The server refused; the same key stays for the press again. */
+    NOT_THROUGH,
+
+    /** Approved meanwhile: nothing attached, the slot as it stood before. */
+    APPROVED_MEANWHILE,
 }
 
 /**
@@ -113,23 +167,24 @@ class KeyCeremony @Inject constructor(
 ) {
 
     /**
-     * Generates and stores a fresh actor key, returning its public
-     * outputs. Pre-approval only: overwrites any earlier unbound key —
-     * the attached key is replaceable until approval binds the address.
+     * The decline's key, in memory only: nothing is kept or sent until
+     * [confirmDecline]. The ceremony mints it ONCE and hands the same one to
+     * every press.
      */
-    suspend fun createActorKey(): ActorPublicIdentity {
-        val key = ActorKey.generate()
-        identity.saveActorSeed(key.seed())
-        // A fresh key has no backup until one uploads.
-        identity.setKeyBacked(false)
-        // A blob parked under the superseded key would never upload:
-        // its proof verifies against the key the account now has.
-        identity.clearPendingBackupBlob()
-        return ActorPublicIdentity(
-            publicKeyBase64 = Base64.getEncoder().encodeToString(key.publicKeyBytes()),
-            realizationAddress = key.address(),
-        )
-    }
+    fun mintDeclined(): DeclinedKey = DeclinedKey(ActorKey.generate().seed())
+
+    /**
+     * `I accept the risk` (KeyDecline.md:13-21): the key is kept with no
+     * backup and attached. Every press runs the same [keepAndAttach] as the
+     * typed-back code's, so a retry re-attaches this key and a fault is read
+     * through the account's standing before anything is replaced.
+     */
+    suspend fun confirmDecline(declined: DeclinedKey): DeclineEnd =
+        when (val end = keepAndAttach(declined.seed, declined.keep)) {
+            AttachEnd.Landed -> DeclineEnd.ATTACHED
+            AttachEnd.ApprovedMeanwhile -> DeclineEnd.APPROVED_MEANWHILE
+            is AttachEnd.Fault -> if (end.refused) DeclineEnd.NOT_THROUGH else DeclineEnd.NOT_SENT
+        }
 
     /** The stored key's public outputs; null when no key exists. */
     suspend fun publicIdentity(): ActorPublicIdentity? = identity.actorSeed()?.let { seed ->
@@ -158,7 +213,7 @@ class KeyCeremony @Inject constructor(
     suspend fun mintWithCode(): UnconfirmedBackup {
         val key = ActorKey.generate()
         val code = RecoveryCode.generate()
-        return UnconfirmedBackup(key.seed(), sealKeyBackup(key.seed(), code), code.display(), identity.actorSeed())
+        return UnconfirmedBackup(key.seed(), sealKeyBackup(key.seed(), code), code.display())
     }
 
     /**
@@ -170,30 +225,55 @@ class KeyCeremony @Inject constructor(
      * the account refused could otherwise be signed by a later restored
      * key.
      */
-    suspend fun confirmBackup(backup: UnconfirmedBackup): CeremonyBackup {
-        if (identity.actorSeed()?.contentEquals(backup.seed) != true) {
-            identity.clearPendingBackupBlob()
-            identity.setKeyBacked(false)
-            identity.saveActorSeed(backup.seed)
-        }
-        val attached = attachActorKey()
-        if (attached !is Outcome.Success) {
-            val status = (onboarding.applicationStatus() as? Outcome.Success)?.value
-            when {
-                // An attach that landed with its answer lost: the account runs
-                // on this key now, whatever came after, so it stays and its
-                // backup goes up.
-                status?.actorPubkey == publicKeyOf(backup.seed) -> Unit
-                status != null && status.approved() -> {
-                    rollBack(backup)
-                    return CeremonyBackup.APPROVED_MEANWHILE
-                }
-                // An unread status is not proof: the same press again stays the answer.
-                else -> return attached.asCeremonyBackup()
+    suspend fun confirmBackup(backup: UnconfirmedBackup): CeremonyBackup =
+        when (val end = keepAndAttach(backup.seed, backup.keep)) {
+            AttachEnd.Landed -> {
+                identity.savePendingBackupBlob(backup.blob)
+                flushPending().asCeremonyBackup()
             }
+            AttachEnd.ApprovedMeanwhile -> CeremonyBackup.APPROVED_MEANWHILE
+            is AttachEnd.Fault -> if (end.refused) CeremonyBackup.NOT_THROUGH else CeremonyBackup.NOT_SENT
         }
-        identity.savePendingBackupBlob(backup.blob)
-        return flushPending().asCeremonyBackup()
+
+    /**
+     * The one keep-and-attach both roads press (auth.md "Multi-account device
+     * custody"): the key is kept ONCE, the slot's earlier key noted; every
+     * press attaches that same key, and only while the slot still holds it —
+     * a slot rewritten since is never attached over. A fault is read through
+     * the account's standing before anything is replaced:
+     * - the attached key IS this one (the answer was lost): the account runs
+     *   on it, whatever came after — it stays;
+     * - approved or a member with another key bound: this key was never
+     *   attached, so what stood before is put back;
+     * - an unread standing is no proof: the key stays for the press again.
+     */
+    private suspend fun keepAndAttach(seed: ByteArray, keep: KeptSlot): AttachEnd {
+        val slot = identity.actorSeed()
+        if (!keep.kept) {
+            if (slot?.contentEquals(seed) != true) {
+                // A fresh key has no backup until one uploads, and a blob
+                // parked under the superseded key would never upload.
+                identity.clearPendingBackupBlob()
+                identity.setKeyBacked(false)
+                identity.saveActorSeed(seed)
+            }
+            keep.before = slot
+            keep.kept = true
+        } else if (slot?.contentEquals(seed) != true) {
+            return AttachEnd.Fault(refused = false)
+        }
+        val key = ActorKey.fromSeed(seed)
+        val attached = onboarding.attachActorKey(publicKeyOf(seed), key.address())
+        if (attached is Outcome.Success) return AttachEnd.Landed
+        val status = (onboarding.applicationStatus() as? Outcome.Success)?.value
+        return when {
+            status?.actorPubkey == publicKeyOf(seed) -> AttachEnd.Landed
+            status != null && status.approved() -> {
+                rollBack(seed, keep)
+                AttachEnd.ApprovedMeanwhile
+            }
+            else -> attached.asFault()
+        }
     }
 
     /**
@@ -201,9 +281,9 @@ class KeyCeremony @Inject constructor(
      * slot holds the key that stood before the ceremony, or nothing when
      * there was none. A slot that no longer holds the new key is left alone.
      */
-    private suspend fun rollBack(backup: UnconfirmedBackup) {
-        if (identity.actorSeed()?.contentEquals(backup.seed) != true) return
-        val before = backup.before
+    private suspend fun rollBack(seed: ByteArray, keep: KeptSlot) {
+        if (identity.actorSeed()?.contentEquals(seed) != true) return
+        val before = keep.before
         if (before != null) identity.saveActorSeed(before) else identity.clearActorSeed()
     }
 

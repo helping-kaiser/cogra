@@ -94,20 +94,102 @@ class KeyCeremonyTest {
 
     private fun restorer() = ActorRestorer(identity, account, restoreTokens, DeviceLock(custody, restoreTokens, locks))
 
+    /** KeyDecline.md:15 — the declined key is kept with no backup and its public halves attached. */
     @Test
-    fun theCeremonyCreatesAndStoresTheKey() = runTest {
-        val public = ceremony.createActorKey()
+    fun theDeclineKeepsTheKeyAndAttachesItsPublicHalves() = runTest {
+        val declined = ceremony.mintDeclined()
+        // Minting makes nothing: the slot is untouched until the press.
+        assertThat(identity.seed).isNull()
+        assertThat(onboarding.attached).isEmpty()
+        assertThat(declined.toString()).isEqualTo("DeclinedKey")
+
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.ATTACHED)
         val stored = ActorKey.fromSeed(checkNotNull(identity.seed))
+        assertThat(onboarding.attached)
+            .containsExactly(Base64.getEncoder().encodeToString(stored.publicKeyBytes()) to stored.address())
+        assertThat(identity.keyBacked).isFalse()
+        val public = checkNotNull(ceremony.publicIdentity())
         assertThat(public.realizationAddress).isEqualTo(stored.address())
-        assertThat(Base64.getDecoder().decode(public.publicKeyBase64))
-            .isEqualTo(stored.publicKeyBytes())
     }
 
+    /** The poll's repair attach sends the slot key's public halves. */
     @Test
     fun theAttachSendsTheStoredKeysPublicHalves() = runTest {
-        val public = ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
+        val public = checkNotNull(ceremony.publicIdentity())
         assertThat(ceremony.attachActorKey()).isEqualTo(Outcome.Success(Unit))
         assertThat(onboarding.attached).containsExactly(public.publicKeyBase64 to public.realizationAddress)
+    }
+
+    /** An unread standing after a fault: the same key stays kept and the press again attaches it. */
+    @Test
+    fun aDeclineFaultWithAnUnreadStandingKeepsTheSameKeyForThePressAgain() = runTest {
+        val declined = ceremony.mintDeclined()
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(declined.seed)
+
+        onboarding.outcome = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "refused", null)))
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_THROUGH)
+        assertThat(identity.seed).isEqualTo(declined.seed)
+
+        onboarding.outcome = Outcome.Success(Unit)
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.ATTACHED)
+        assertThat(onboarding.attached.map { it.first }.distinct()).containsExactly(publicOf(declined.seed))
+    }
+
+    /** Landed with its answer lost, approved since: the account runs on the key, it stays. */
+    @Test
+    fun aDeclineWhoseAttachLandedStaysEvenWhenApproved() = runTest {
+        val declined = ceremony.mintDeclined()
+        onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER, attached = publicOf(declined.seed))
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.ATTACHED)
+        assertThat(identity.seed).isEqualTo(declined.seed)
+    }
+
+    /** Approved meanwhile with another key bound: the slot's earlier key is put back. */
+    @Test
+    fun aDeclineApprovedMeanwhilePutsTheEarlierKeyBack() = runTest {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        val declined = ceremony.mintDeclined()
+        onboarding.outcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = approvedElsewhere()
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(earlier)
+    }
+
+    /** A slot rewritten after the keep is never attached over and never put back over. */
+    @Test
+    fun aDeclineNeverAttachesOverASlotRewrittenSinceTheKeep() = runTest {
+        val declined = ceremony.mintDeclined()
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_SENT)
+        val restored = ActorKey.generate().seed()
+        identity.seed = restored
+
+        onboarding.outcome = Outcome.Success(Unit)
+        onboarding.status = approvedElsewhere()
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(restored)
+        assertThat(onboarding.attached).hasSize(1)
+    }
+
+    /** The typed-back road shares the guard: a rewritten slot is never attached over. */
+    @Test
+    fun theCodeRoadNeverAttachesOverASlotRewrittenSinceTheKeep() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        val restored = ActorKey.generate().seed()
+        identity.seed = restored
+
+        onboarding.outcome = Outcome.Success(Unit)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(restored)
+        assertThat(onboarding.attached).hasSize(1)
+        assertThat(account.uploaded).isNull()
     }
 
     /** RecoveryCode.md:7, :47; KeyCeremony.md "no key exists until the typed-back code confirms". */
@@ -369,7 +451,7 @@ class KeyCeremonyTest {
 
     @Test
     fun theFlushProvesPossessionOfTheActorKey() = runTest {
-        ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
         val blob = byteArrayOf(9)
         identity.pendingBlob = blob
 
@@ -389,7 +471,7 @@ class KeyCeremonyTest {
 
     @Test
     fun aRefusedChallengeKeepsTheBlobParked() = runTest {
-        ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
         identity.pendingBlob = byteArrayOf(9)
         account.failChallenge = true
 
@@ -404,7 +486,7 @@ class KeyCeremonyTest {
 
         // Pre-approval the attached key is replaceable; the parked
         // blob's proof would never verify against the new key.
-        ceremony.createActorKey()
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.pendingBlob).isNull()
     }
 
@@ -760,7 +842,7 @@ class KeyCeremonyTest {
         assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
         // A fresh key has no backup until one uploads.
-        ceremony.createActorKey()
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.keyBacked).isFalse()
     }
 
