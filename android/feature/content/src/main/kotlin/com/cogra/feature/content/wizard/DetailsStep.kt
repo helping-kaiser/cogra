@@ -315,8 +315,9 @@ private fun UploadFailures(
             // A FAULT reads the board's line (`ComposeUploading`: `One picture
             // didn't upload.`; copy-voice: `That video didn't upload.`) — Retry
             // stands beside it, so it never says "try again" twice. A
-            // REFUSAL no retry can change keeps its own reason, the server's
-            // words where it gave any.
+            // REFUSAL keeps its own reason — a clip whose re-encode failed
+            // reads the refused `That video didn't upload.`
+            // (ComposeDetailsVideo.md:35), never the server's failureReason.
             message = if (failure.reason == UploadFailure.TRANSPORT) {
                 if (asset.isVideo) "That video didn't upload." else "One picture didn't upload."
             } else {
