@@ -48,8 +48,9 @@ data class KeyCeremonyUiState(
  * code's `I've written it down` keeps the key, attaches its public halves
  * and uploads the sealed backup, all at that moment (RecoveryCode.md:33).
  * A process death before the press leaves nothing (:47) — the code and the
- * key live only in this ViewModel, never in saved state. The key stays
- * replaceable until approval, so a later ceremony may simply mint again.
+ * key live only in this ViewModel, never in saved state. A later ceremony
+ * mints again only over a slot whose key the account's standing shows free:
+ * the first keep over a held key reads it first (KeyCeremony.keepAndAttach).
  */
 @HiltViewModel
 class KeyCeremonyViewModel @Inject constructor(
@@ -87,7 +88,11 @@ class KeyCeremonyViewModel @Inject constructor(
                 // ends with no fault line and no snackbar. With no key left on
                 // this device the feed's head shows the restore card
                 // (KeyRestoreBanner, the member husk).
-                CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE -> {
+                // The slot's own key was the attached one (read before the
+                // keep): nothing was kept, so the ceremony ends the way it
+                // does for an account whose key is attached — no line, no
+                // snackbar.
+                CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE, CeremonyBackup.ALREADY_ATTACHED -> {
                     unconfirmed = null
                     _state.update {
                         it.copy(confirming = false, backedUp = ended == CeremonyBackup.BACKED_UP)

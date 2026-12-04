@@ -91,6 +91,13 @@ private sealed interface AttachEnd {
     data object ApprovedMeanwhile : AttachEnd
 
     /**
+     * Read before the first keep: the slot's own key IS the account's
+     * attached key, so the ceremony's key was never kept and the slot's
+     * stands — a key whose attach landed is never minted over.
+     */
+    data object SlotKeyAttached : AttachEnd
+
+    /**
      * No proof either way: what was kept stays and the same press again is
      * the answer — [refused] when the server answered, else no answer came.
      */
@@ -154,6 +161,13 @@ enum class CeremonyBackup {
 
     /** The application was approved meanwhile: the ceremony ends, nothing attached or uploaded. */
     APPROVED_MEANWHILE,
+
+    /**
+     * The slot's own key is the account's attached key, read before the
+     * keep: the ceremony ends with nothing kept, attached or uploaded, as
+     * for an account whose key is attached.
+     */
+    ALREADY_ATTACHED,
 }
 
 /** The public outputs of the ceremony — what `attachActorKey` carries. */
@@ -195,7 +209,9 @@ class KeyCeremony @Inject constructor(
      */
     suspend fun confirmDecline(declined: DeclinedKey): DeclineEnd =
         when (val end = keepAndAttach(declined.seed, declined.keep)) {
-            AttachEnd.Landed -> DeclineEnd.ATTACHED
+            // The slot's key is the attached one: the decline goes on as
+            // attached, with that key (KeyDecline.md:15).
+            AttachEnd.Landed, AttachEnd.SlotKeyAttached -> DeclineEnd.ATTACHED
             AttachEnd.ApprovedMeanwhile -> DeclineEnd.APPROVED_MEANWHILE
             is AttachEnd.Fault -> if (end.refused) DeclineEnd.NOT_THROUGH else DeclineEnd.NOT_SENT
         }
@@ -246,12 +262,16 @@ class KeyCeremony @Inject constructor(
                 flushPending().asCeremonyBackup()
             }
             AttachEnd.ApprovedMeanwhile -> CeremonyBackup.APPROVED_MEANWHILE
+            // No keep and no upload: the shown code seals a key the account
+            // does not run on.
+            AttachEnd.SlotKeyAttached -> CeremonyBackup.ALREADY_ATTACHED
             is AttachEnd.Fault -> if (end.refused) CeremonyBackup.NOT_THROUGH else CeremonyBackup.NOT_SENT
         }
 
     /**
      * The one keep-and-attach both roads press (auth.md "Multi-account device
-     * custody"): the key is kept ONCE, the slot's earlier key noted; every
+     * custody"): the key is kept ONCE — over a held key only once that key's
+     * standing is read ([slotStanding]) — the slot's earlier key noted; every
      * press attaches that same key, and only while the slot still holds it —
      * a slot rewritten since is never attached over. A fault is read through
      * the account's standing before anything is replaced:
@@ -264,6 +284,9 @@ class KeyCeremony @Inject constructor(
     private suspend fun keepAndAttach(seed: ByteArray, keep: KeptSlot): AttachEnd {
         val slot = identity.actorSeed()
         if (!keep.kept) {
+            if (slot != null && !slot.contentEquals(seed)) {
+                slotStanding(slot)?.let { return it }
+            }
             if (slot?.contentEquals(seed) != true) {
                 // A fresh key has no backup until one uploads, and a blob
                 // parked under the superseded key would never upload.
@@ -287,6 +310,26 @@ class KeyCeremony @Inject constructor(
                 AttachEnd.ApprovedMeanwhile
             }
             else -> attached.asFault()
+        }
+    }
+
+    /**
+     * The standing of the key a first keep would replace, read before the
+     * keep: its earlier attach may have landed with the answer lost, and the
+     * key it would replace lives nowhere else. Null when the slot's key is
+     * free to replace (read, neither attached nor the account approved);
+     * otherwise the press's end, with nothing kept:
+     * - the slot's key IS the attached one → [AttachEnd.SlotKeyAttached];
+     * - approved or a member with another key bound → [AttachEnd.ApprovedMeanwhile];
+     * - an unread standing → the fault, the slot untouched, read again at the next press.
+     */
+    private suspend fun slotStanding(slot: ByteArray): AttachEnd? {
+        val read = onboarding.applicationStatus()
+        val status = (read as? Outcome.Success)?.value ?: return read.asFault()
+        return when {
+            status.actorPubkey == publicKeyOf(slot) -> AttachEnd.SlotKeyAttached
+            status.approved() -> AttachEnd.ApprovedMeanwhile
+            else -> null
         }
     }
 

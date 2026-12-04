@@ -127,4 +127,89 @@ class KeyCeremonyKeepTest {
         assertThat(onboarding.attached).hasSize(1)
         assertThat(account.uploaded).isNull()
     }
+
+    // ----------------------------------------------------------------
+    // The first keep over a held key reads its standing first
+    // (A-CEREMONY-NEVER-KEEPS-OVER-UNREAD-KEY)
+    // ----------------------------------------------------------------
+
+    /** An empty slot needs no read: the first keep goes ahead at once. */
+    @Test
+    fun aFirstKeepOverAnEmptySlotReadsNothing() = runTest {
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+        identity.seed = null
+        assertThat(ceremony.confirmBackup(ceremony.mintWithCode())).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(onboarding.statusReads).isEqualTo(0)
+    }
+
+    /** Unknown: nothing is made, the slot untouched, the press again reads again. */
+    @Test
+    fun anUnreadStandingOfTheSlotKeyMakesNothingOnEitherRoad() = runTest {
+        val held = ActorKey.generate().seed()
+        identity.seed = held
+        val declined = ceremony.mintDeclined()
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_SENT)
+        onboarding.status = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "refused", null)))
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.NOT_THROUGH)
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_THROUGH)
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(onboarding.attached).isEmpty()
+        assertThat(account.uploaded).isNull()
+        assertThat(onboarding.statusReads).isEqualTo(3)
+
+        // Read at last and free: the same press keeps and attaches.
+        onboarding.status = openStanding()
+        assertThat(ceremony.confirmDecline(declined)).isEqualTo(DeclineEnd.ATTACHED)
+        assertThat(identity.seed).isEqualTo(declined.seed)
+    }
+
+    /** Free: the slot's key is neither attached nor the account approved — kept over as today. */
+    @Test
+    fun aFreeSlotKeyIsReplacedAsToday() = runTest {
+        identity.seed = ActorKey.generate().seed()
+        onboarding.status = openStanding(attached = "another")
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(onboarding.attached.map { it.first }).containsExactly(publicOf(backup.seed))
+    }
+
+    /** Approved with another key bound: no keep, the ceremony ends as approved meanwhile. */
+    @Test
+    fun anApprovedAccountEndsWithNoKeepOnEitherRoad() = runTest {
+        val held = ActorKey.generate().seed()
+        identity.seed = held
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER)
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.APPROVED_MEANWHILE)
+        assertThat(ceremony.confirmBackup(ceremony.mintWithCode())).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(onboarding.attached).isEmpty()
+        assertThat(account.uploaded).isNull()
+    }
+
+    /** Landed: the slot's key IS the attached one — never minted over, on either road. */
+    @Test
+    fun aSlotKeyThatIsTheAttachedKeyIsNeverMintedOver() = runTest {
+        val bound = ActorKey.generate().seed()
+        identity.seed = bound
+        identity.keyBacked = true
+        onboarding.status = approvedElsewhere(attached = publicOf(bound))
+
+        // The decline goes on as attached, with that key.
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+        // The code road: no keep, no upload.
+        assertThat(ceremony.confirmBackup(ceremony.mintWithCode())).isEqualTo(CeremonyBackup.ALREADY_ATTACHED)
+
+        assertThat(identity.seed).isEqualTo(bound)
+        assertThat(identity.keyBacked).isTrue()
+        assertThat(onboarding.attached).isEmpty()
+        assertThat(account.uploaded).isNull()
+        assertThat(identity.pendingBlob).isNull()
+
+        // Also before any approval: the attached key is the account's.
+        onboarding.status = openStanding(attached = publicOf(bound))
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+        assertThat(identity.seed).isEqualTo(bound)
+    }
 }

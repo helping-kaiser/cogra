@@ -39,7 +39,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-private class ScriptedOnboarding : ThrowingOnboardingRepository() {
+internal class ScriptedOnboarding : ThrowingOnboardingRepository() {
     var check: Outcome<InviteCheck?> =
         Outcome.Success(InviteCheck(usable = true, inviterHandle = "inviter", expiresAt = Instant.MAX))
     var registerOutcome: Outcome<AuthTokens> = Outcome.Success(AuthTokens("access", "refresh", "u1"))
@@ -81,7 +81,7 @@ private class ScriptedOnboarding : ThrowingOnboardingRepository() {
     }
 }
 
-private class UploadingAccount : ThrowingAccountRepository() {
+internal class UploadingAccount : ThrowingAccountRepository() {
     var uploaded: ByteArray? = null
     var failUpload = false
 
