@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CeremonyAnswer } from "@/lib/identity/key-ceremony";
+import type { CeremonyAnswer, DeclineAnswer } from "@/lib/identity/key-ceremony";
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { renderWithProviders } from "@/test/providers";
@@ -231,31 +231,64 @@ describe("KeyCeremonyView", () => {
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
   }
 
-  it("a failed attach on the declined offer surfaces, and a retry mints again", async () => {
+  /** A declined key whose attach answers `answers` in turn, the last one repeating. */
+  function declinedKey(...answers: DeclineAnswer[]) {
+    let n = 0;
+    const attach = vi.fn(() => Promise.resolve(answers[Math.min(n++, answers.length - 1)]!));
+    return { publicKeyBase64: "cHVi", realizationAddress: "aa".repeat(20), attach };
+  }
+
+  const LOST: DeclineAnswer = { kind: "failed", cause: new Error("net") };
+
+  // W-DECLINE-RETRY-REMINTS: the attach may have landed with its answer lost,
+  // and an approval may have bound it since; a fresh mint would replace the
+  // only copy of the bound key. The retry is the SAME key's attach.
+  it("a failed attach on the declined offer surfaces, and the retry attaches the same key, never a new one", async () => {
+    const key = declinedKey(LOST, { kind: "attached" });
     const ceremony = fakeCeremony({
-      attachActorKey: vi.fn(() => Promise.resolve({ kind: "failed" as const, cause: new Error("net") })),
+      createActorKey: vi.fn(() => Promise.resolve(key)),
+      attachActorKey: vi.fn(() => Promise.resolve(LOST as { kind: "failed"; cause: unknown })),
     });
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    const { flow } = fakeFlow();
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony, flow });
     decline();
     expect(await screen.findByTestId("ceremony_attach_error")).toBeInTheDocument();
-    // A retry mints again — the key is replaceable until approval.
     decline();
-    await waitFor(() => expect(ceremony.createActorKey).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(ceremony.createActorKey).toHaveBeenCalledOnce();
+    expect(key.attach).toHaveBeenCalledTimes(2);
+    expect(flow.ensureAdvancing).toHaveBeenCalled();
+  });
+
+  // KeyCeremony.md:33: approved meanwhile, the ceremony ends into the feed —
+  // no fault line, no Retry.
+  it("the declined offer's attach refused for an approval meanwhile ends into the feed, saying nothing", async () => {
+    const ceremony = fakeCeremony({
+      createActorKey: vi.fn(() => Promise.resolve(declinedKey({ kind: "approvedMeanwhile" }))),
+    });
+    const { flow } = fakeFlow();
+    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony, flow });
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(flow.ensureAdvancing).toHaveBeenCalled();
+    expect(screen.queryByTestId("ceremony_attach_error")).not.toBeInTheDocument();
   });
 
   it("a key bound to another account gets its own explanation", async () => {
     const ceremony = fakeCeremony({
-      attachActorKey: vi.fn(() =>
-        Promise.resolve({
-          kind: "refused" as const,
-          errors: [
-            {
-              message: "the key already belongs to another account",
-              code: "ACTOR_KEY_IN_USE" as const,
-              field: ["actorPubkey"],
-            },
-          ],
-        }),
+      createActorKey: vi.fn(() =>
+        Promise.resolve(
+          declinedKey({
+            kind: "refused" as const,
+            errors: [
+              {
+                message: "the key already belongs to another account",
+                code: "ACTOR_KEY_IN_USE" as const,
+                field: ["actorPubkey"],
+              },
+            ],
+          }),
+        ),
       ),
     });
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
@@ -265,15 +298,16 @@ describe("KeyCeremonyView", () => {
   });
 
   it("decline asks for confirmation, then still mints and attaches", async () => {
-    const ceremony = fakeCeremony();
+    const key = declinedKey({ kind: "attached" });
+    const ceremony = fakeCeremony({ createActorKey: vi.fn(() => Promise.resolve(key)) });
     const { flow } = fakeFlow();
     renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony, flow });
     fireEvent.click(screen.getByTestId("backup_decline"));
     expect(screen.getByTestId("backup_decline_consequence")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    expect(ceremony.createActorKey).toHaveBeenCalled();
-    expect(ceremony.attachActorKey).toHaveBeenCalled();
+    expect(ceremony.createActorKey).toHaveBeenCalledOnce();
+    expect(key.attach).toHaveBeenCalledOnce();
     expect(ceremony.prepareBackedKey).not.toHaveBeenCalled();
     expect(flow.ensureAdvancing).toHaveBeenCalled();
   });

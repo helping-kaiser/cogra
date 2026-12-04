@@ -4,9 +4,9 @@
 // KeyCeremonyScreen).
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import type { PreparedKey } from "@/lib/identity/key-ceremony";
+import type { DeclineAnswer, DeclinedKey, PreparedKey } from "@/lib/identity/key-ceremony";
 import { ceremonyBackHref } from "@/lib/identity/key-custody-routes";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
 import { Button } from "@/lib/ui/button";
@@ -64,21 +64,35 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     router.replace("/");
   };
 
+  // The declined offer's key, minted at its first press and held for every
+  // retry: an attach whose answer was lost may have landed, and a fresh mint
+  // would replace what may already be the account's only bound key.
+  const declined = useRef<DeclinedKey | null>(null);
+
   const mintAndAttach = async (): Promise<boolean> => {
     setInProgress(true);
     setAttachError(null);
-    await ceremony.createActorKey();
-    const outcome = await ceremony.attachActorKey();
-    if (outcome.kind !== "success") {
-      setInProgress(false);
-      setAttachError(
-        outcome.kind === "refused" && outcome.errors.some((e) => e.code === "ACTOR_KEY_IN_USE")
-          ? "keyInUse"
-          : "network",
-      );
-      return false;
+    let answer: DeclineAnswer;
+    try {
+      declined.current ??= await ceremony.createActorKey();
+      answer = await declined.current.attach();
+    } catch (cause) {
+      answer = { kind: "failed", cause };
     }
-    return true;
+    switch (answer.kind) {
+      case "attached":
+      // KeyCeremony.md:33: the ceremony ends into the feed — no line, no Retry.
+      case "approvedMeanwhile":
+        return true;
+      default:
+        setInProgress(false);
+        setAttachError(
+          answer.kind === "refused" && answer.errors.some((e) => e.code === "ACTOR_KEY_IN_USE")
+            ? "keyInUse"
+            : "network",
+        );
+        return false;
+    }
   };
 
   // `Create my recovery code` asks first (KeyConfirm.md:3): nothing is made
