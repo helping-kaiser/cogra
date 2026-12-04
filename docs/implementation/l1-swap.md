@@ -155,6 +155,12 @@ An Actor's address is the frame binding into the burn map — opaque,
 permanent for the life of the graph, and not a signing key
 (``def:comparator:frame-binding``, R5,
 [§1.1](../primitive/layer1-interface.md#11-the-burn-interface-and-requirements-r1r11)).
+A burned amount never moves to another identifier, and a landed act
+keeps its recorded author: nothing deletes it or undoes its cost.
+Only a host refusing an act before it lands keeps it out. The L1 team
+confirmed (2026-12-04) that which key speaks for an Actor is the
+deployment's own rule; the text prescribes none and does not comment
+on key loss or theft.
 
 **CoGra today.** Address, author atom and signing key coincide: the
 address is computed from the Ed25519 key (`crypto.rs:129-135`). The
@@ -175,7 +181,19 @@ tie is checked in five places:
 The address is also what the admission burn funds (auth.md
 "Application" step 3), what key export lets a holder act as "even if
 CoGra disappears" ([auth.md "Key export"](auth.md#key-export)), and the
-author component of every act identifier CoGra stores.
+author component of every act identifier CoGra stores. There is no
+change of key ([auth.md "Key recovery"](auth.md#key-recovery)).
+
+**A key change, required for the swap** (jakob, 2026-12-04). A
+person's identity outlives their key: through a change of key they
+keep the Actor identifier, the burned amount, the standing and the
+history. The old key authorizes a planned change; a separate recovery
+secret, made at key creation and kept off the device, authorizes one
+after theft or loss, and the recovery secret wins over the old key.
+The login never authorizes a change of key, and other people's
+confirmation is not part of the rule. It is built at the swap, not on
+the stand-in; until then no new code assumes that the address is
+computed from the current key.
 
 **At the swap.**
 
@@ -198,8 +216,10 @@ Asked of the L1 team (2026-11-23): whether the closure alone accepts
 an act signed by any well-formed key; whether a host may keep refusing
 at sealing under the deployment's own rule without declaring a case;
 whether a deployment can be its own second party; and which case and
-address format the network will declare. Signature scheme and key
-rotation: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation).
+address format the network will declare. The signature scheme,
+whether a freeze may be triggered by the login, whether a Collective
+creator's key follows the person's rule, and the form of a key
+change: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation).
 
 ### 3.2 The handshake the clients speak
 
@@ -678,7 +698,7 @@ Nothing here builds Layer 1 into the stand-in.
 | Item | Blocks | Tracked |
 |---|---|---|
 | Where the key ↔ address rule lives; the network's address; how accounts and device keys move | §3.1, §3.9, §3.10 | [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap); asked of the L1 team (2026-11-23) |
-| Signature scheme and key rotation | §3.1 | [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation) |
+| Signature scheme; a freeze by the login; a Collective creator's key; the form of a key change | §3.1 | [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation) |
 | Whether the record carries the two pre-digests; one key for both signatures | §3.3 | [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature); asked of the L1 team (2026-11-23) |
 | Whether CoGra claims the courtesy handshake, its request intent, forget-based removal and the rendering default | §3.2, §3.4 | [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
 | Whether the network's host claims the courtesy handshake and accepts a body with no extension; absence; addressing; non-adoption | §3.2 | asked of the L1 team (2026-11-23) |

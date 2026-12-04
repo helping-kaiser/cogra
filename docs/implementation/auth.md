@@ -106,6 +106,17 @@ Rules the posture hangs on:
   the newest blob. Where custody wipes the raw seed after
   upload (web — [web.md "Key custody"](web.md#key-custody--webcrypto)),
   replacing re-proves the current code first.
+- **There is no change of key.** An account has one signing key,
+  and the recovery code restores that same key. A stolen key, or a
+  lost one without a code, means a new account: the burned amount,
+  standing and history stay with the old address, and a copied key
+  keeps signing for it. A person's identity outliving their key is a
+  requirement for the swap
+  ([l1-swap.md §3.1](l1-swap.md#31-identity-and-who-may-sign-for-an-actor)).
+  A freeze is decided for soon after the launch and not built yet:
+  the key signs "stop accepting me", and from then on CoGra's host
+  refuses every act under it, also signed acts that have not landed;
+  nothing is reassigned.
 - **Theft needs both factors.** The code alone is useless
   without the blob behind the user's login; the blob is useless
   without the code. Users can therefore keep redundant copies
