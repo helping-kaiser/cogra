@@ -20,6 +20,8 @@ WHEN press Copy the PEM block -> the PEM block lands on the clipboard AND the sn
 
 WHEN press Copy the raw hex -> the raw hex lands on the clipboard AND the snackbar reads Copied, save on Android 13 and later, where the system's own confirmation answers alone
 
+WHEN press either copy GIVEN the browser refuses the copy -> nothing is said AND NEVER the snackbar reads Copied AND NEVER a line or a Retry appears, the key staying on screen to copy by hand (jakob 2026-12-04, question 7)
+
 WHEN press either copy GIVEN Android -> the clip is flagged sensitive AND the system's own clip confirmation masks the key
 
 ALWAYS the window keeps FLAG_SECURE GIVEN Android, so neither a screenshot nor the recents thumbnail shows the key

@@ -2432,7 +2432,11 @@ control is named for what it copies — `Copy the PEM block`, `Copy the
 raw hex` — because two controls reading "Copy" a thumb apart tell a
 listener the verb and not the object. Under them:
 `Nothing here is sent anywhere — the key is read from this browser and
-shown.`
+shown.` A copy the browser refuses is silent: no `Copied`, no line and no
+`Retry`; the key stays on screen to copy by hand (jakob 2026-12-04,
+question 7: "if they notice that it failed they will just manually copy").
+The recovery code's refused copy keeps its own line (`RecoveryCode`'s
+`copy-failed`).
 
 ## The settings subpages
 
