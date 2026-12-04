@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Open in discussion with the L1 team. |
+| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are the scheme, a freeze by the login, a Collective creator's key and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
 | 2b. Erasure slice | 1 | **Q53** | What a redaction marks — the usage or the asset row. The direction is ruled; what stays open is the carrier for a per-usage mark, the junction tables having no redaction columns today, and what the bytes-are-the-problem case does to an asset's other parents. |
@@ -100,8 +100,10 @@ questions are closed.
 [collectives.md §2](instances/collectives.md#2-custody) (custody),
 [substrate.md §6](primitive/substrate.md#6-authoring-path-and-admission)
 (client-signed authoring),
-[auth.md "Key recovery"](implementation/auth.md#key-recovery)
-**Status:** open (in discussion with the L1 team)
+[auth.md "Key recovery"](implementation/auth.md#key-recovery),
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+**Status:** open (the signature scheme and the points below; the key
+change's direction is ruled — jakob, 2026-12-04)
 
 ### Context
 
@@ -134,8 +136,20 @@ migration deployment concerns, and says nothing about rotation
 (``post:graph:act-authentication-requirements``,
 ``rem:graph:authentication-realization-out-of-scope``;
 [layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-Both questions stay open, now aimed at that postulate's
-realization rather than at silence.
+The scheme question stays open, aimed at that postulate's
+realization.
+
+**Key change is CoGra's own rule.** The L1 team answered
+(2026-12-04) that which key speaks for an Actor is the deployment's
+own rule; the text prescribes none and does not comment on key loss
+or theft. A burned amount never moves to another identifier, and a
+landed act keeps its author. The direction is ruled and recorded in
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+and [auth.md "Key recovery"](implementation/auth.md#key-recovery):
+no key change at launch; a person's identity outlives their key, a
+requirement built at the swap; the old key or a separate recovery
+secret authorizes a change, the secret winning, never the login; and
+a freeze by the key itself, soon after the launch.
 
 **Interim realization (stand-in only).** The L1 stand-in's
 handshake runs on Ed25519 signatures, SHA-256 salted hash
@@ -143,8 +157,19 @@ commitments, and canonical CBOR serialization
 (`common::l1::crypto`) — the Schnorr-family lean this question
 already records, chosen so slice work can sign records today.
 A stand-in-scoped deployment choice, not a Q30 resolution: the
-real substrate's schemes replace it at the swap, and rotation
-remains unaddressed.
+real substrate's schemes replace it at the swap.
+
+### The question
+
+- Which signature scheme the network verifies (above).
+- Whether a freeze may also be triggered by the login. It helps a
+  person who no longer holds the key, and gives CoGra's operator the
+  power to silence an account.
+- Whether a Collective creator's key follows a person's rule or needs
+  its own.
+- The form of a key change: its messages, where the key history is
+  published, how the recovery secret relates to the recovery code,
+  and its screens.
 
 ---
 
@@ -1024,7 +1049,9 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; asked of the L1 team 2026-11-23)
+swap; asked of the L1 team 2026-11-23; their answer of 2026-12-04
+leaves which key speaks for an Actor to the deployment, and which
+rule and address format the network declares is unanswered)
 
 ### Context
 
@@ -1073,6 +1100,15 @@ address on the network, and what happens to existing accounts?
     with its backup blob and device custody renewed.
   - **Start over.** Accounts re-run the ceremony on the new network
     (Q72).
+
+A requirement narrows it (jakob, 2026-12-04;
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)):
+the Actor identifier outlives the key, so through a change of key a
+person keeps it with the burned amount, standing and history. The
+address therefore cannot be a function of the current signing key,
+and the rule cannot be that a key must give the author's address.
+"Re-key every account" with a new address does not keep the
+identifier, and a burned amount never moves to another one.
 
 ### Related
 
