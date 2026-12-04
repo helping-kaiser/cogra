@@ -339,4 +339,44 @@ class CollapsingTopTest {
         dragUpBy(60f)
         compose.onNodeWithTag("top_region").assertDoesNotExist()
     }
+
+    /** A band riding the top in one state only: [still] keeps it standing; otherwise it collapses. */
+    @Composable
+    private fun BandUnderTest(still: Boolean) {
+        val top = rememberCollapsingTop()
+        Column(Modifier.fillMaxSize()) {
+            CollapsingTopBand(top, still = still) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("band"),
+                )
+            }
+            LazyColumn(
+                Modifier
+                    .fillMaxSize()
+                    .collapsingTop(top)
+                    .testTag("list"),
+            ) {
+                items(50) { Box(Modifier.fillMaxWidth().height(80.dp)) }
+            }
+        }
+    }
+
+    /** ExploreSearch.md:5 at rest: a still band stands whatever the scroll. */
+    @Test
+    fun aStillBandStandsWhateverTheScroll() {
+        compose.setContent { BandUnderTest(still = true) }
+        compose.onNodeWithTag("list").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("band").assertExists()
+    }
+
+    /** The same band, live, leaves with the flow scrolling down. */
+    @Test
+    fun aLiveBandLeavesOnTheWayDown() {
+        compose.setContent { BandUnderTest(still = false) }
+        compose.onNodeWithTag("list").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("band").assertDoesNotExist()
+    }
 }

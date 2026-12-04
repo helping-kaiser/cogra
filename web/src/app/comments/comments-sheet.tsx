@@ -80,8 +80,8 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { sendReport } from "@/lib/api/report-api";
 import { COMMENT_SETTLING } from "@/lib/compose/comment-edit-door";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -293,7 +293,6 @@ export function CommentsSheet({
   // the comment it names is held from the tap, as the removal's is.
   const [reporting, setReporting] = useState<ThreadComment | null>(null);
   const [reportAsked, setReportAsked] = useState(false);
-  const [reportSending, setReportSending] = useState(false);
   // Stable, so the snackbar's own timer is not restarted by every render of
   // the thread underneath it.
   const dismissCommentSigned = useCallback(() => setCommentSigned(false), []);
@@ -761,21 +760,21 @@ export function CommentsSheet({
     });
 
   /**
-   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:11-17), the post menu's rule:
-   * gone through, the sheet closes and the thread's snackbar says so; refused
-   * or unanswered, the sheet stays and the snackbar never claims a report.
+   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:9-15), the post menu's rule:
+   * gone through, the sheet closes and the thread's snackbar says so;
+   * otherwise the sheet stays with its line and the snackbar never claims a
+   * report.
    */
-  const commitReport = async () => {
-    if (reporting === null || reportSending) return;
-    setReportSending(true);
-    const outcome = await guard.run(() => sendReport(client, reporting.id));
-    setReportSending(false);
-    if (outcome.kind === "success") {
+  const reportCommit = useReportCommit(
+    () => (reporting === null ? null : guard.run(() => sendReport(client, reporting.id))),
+    () => {
       setReporting(null);
       notify(REPORTED);
-    } else {
-      notify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReporting(null);
+    reportCommit.clear();
   };
 
   /**
@@ -1311,9 +1310,10 @@ export function CommentsSheet({
       {reportAsked && (
         <ReportConfirm
           open={reporting !== null}
-          onClose={() => setReporting(null)}
-          onReport={() => void commitReport()}
-          sending={reportSending}
+          onClose={closeReport}
+          onReport={() => void reportCommit.commit()}
+          sending={reportCommit.sending}
+          fault={reportCommit.fault}
           title={REPORT_COMMENT_TITLE}
           node={node === undefined ? undefined : { path: "postDetail.reportSheet" }}
           stacked

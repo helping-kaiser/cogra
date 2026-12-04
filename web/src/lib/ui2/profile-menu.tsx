@@ -42,8 +42,8 @@ import type { DataNode } from "@/lib/ui/data-node";
 import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
 
 export type ProfileMenuKind = "own" | "other" | "deleted";
 
@@ -84,7 +84,6 @@ export function ProfileMenu({
   const applicant = useReaderIsApplicant();
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
 
   const prefix = feed?.testId ?? "profile-menu";
@@ -179,19 +178,18 @@ export function ProfileMenu({
     else items = feed === undefined ? [save, mention, shareRow, hide, report] : [save, mention, hide, report];
   }
 
-  // THE COMMIT SENDS THE MAIL; refused or unanswered, the sheet stays and the
+  // THE COMMIT SENDS THE MAIL; otherwise the sheet stays with its line and the
   // snackbar never claims a report that did not go out (the post menu's rule).
-  const commitReport = async () => {
-    if (sending) return;
-    setSending(true);
-    const outcome = await guard.run(() => sendReport(client, profile.id));
-    setSending(false);
-    if (outcome.kind === "success") {
+  const reportCommit = useReportCommit(
+    () => guard.run(() => sendReport(client, profile.id)),
+    () => {
       setReportOpen(false);
       notify(REPORTED);
-    } else {
-      notify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReportOpen(false);
+    reportCommit.clear();
   };
 
   return (
@@ -219,9 +217,10 @@ export function ProfileMenu({
       {kind !== "own" && (
         <ReportConfirm
           open={reportOpen}
-          onClose={() => setReportOpen(false)}
-          onReport={() => void commitReport()}
-          sending={sending}
+          onClose={closeReport}
+          onReport={() => void reportCommit.commit()}
+          sending={reportCommit.sending}
+          fault={reportCommit.fault}
           // THE TITLE NAMES THE PERSON, and a deleted account by no handle.
           title={kind === "deleted" ? "Report this account?" : `Report @${profile.handle}?`}
           testId={feed === undefined ? "profile-report-sheet" : `${prefix}-report-sheet`}

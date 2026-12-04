@@ -76,9 +76,9 @@ import {
   type RemovalReason,
 } from "@/lib/ui2/media/removed-placeholder";
 import { MenuSheet, OverflowTrigger, menuHostOf, menuSheetNodes } from "@/lib/ui2/overflow-menu";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
 import { RemoveConfirm } from "@/lib/ui2/remove-confirm";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { ActorChip } from "./actor-chip";
 import { buttonClassName } from "./button";
 import { Card } from "./card";
@@ -345,7 +345,6 @@ export function CommentFeedCard({
   // first ask on so its exit is drawn; a guest is asked to join instead.
   const [reportAsked, setReportAsked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // THE OWN COMMENT'S REMOVAL, OFF THE THREAD (RM-G9's build word: the
   // `OWN_COMMENT_MENU` rows, and the card standing as its mark in place). The
@@ -453,19 +452,18 @@ export function CommentFeedCard({
       ? undefined
       : () => openEditWith(comment);
 
-  // THE COMMIT SENDS THE MAIL; refused or unanswered, the sheet stays and the
-  // snackbar never claims a report that did not go out (ReportConfirm.md:13-17).
-  const commitReport = async () => {
-    if (sending) return;
-    setSending(true);
-    const outcome = await guard.run(() => sendReport(client, comment.id));
-    setSending(false);
-    if (outcome.kind === "success") {
+  // THE COMMIT SENDS THE MAIL; otherwise the sheet stays with its line and the
+  // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
+  const reportCommit = useReportCommit(
+    () => guard.run(() => sendReport(client, comment.id)),
+    () => {
       setReportOpen(false);
       onNotify(REPORTED);
-    } else {
-      onNotify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReportOpen(false);
+    reportCommit.clear();
   };
 
   // THE OPEN SHEET WEARS ITS HOST'S NODES (`history.menuSheet.citedBy`): every
@@ -644,9 +642,10 @@ export function CommentFeedCard({
             {reportAsked && (
               <ReportConfirm
                 open={reportOpen}
-                onClose={() => setReportOpen(false)}
-                onReport={() => void commitReport()}
-                sending={sending}
+                onClose={closeReport}
+                onReport={() => void reportCommit.commit()}
+                sending={reportCommit.sending}
+                fault={reportCommit.fault}
                 title={REPORT_COMMENT_TITLE}
                 testId={`${testId}-report-sheet`}
               />

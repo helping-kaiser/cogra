@@ -303,7 +303,7 @@ describe("the feed's post menu", () => {
     const sheet = screen.getByTestId("postDetail.opinionsSheet") as HTMLDialogElement;
     expect(sheet.open).toBe(true);
     expect(sheet).toHaveTextContent("Opinions on this post");
-    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "bob"))).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "u-bob"))).toBeInTheDocument();
     expect(reads).toEqual(["p1"]);
   });
 
@@ -498,44 +498,86 @@ describe("the feed's post menu", () => {
     await waitFor(() => expect(sheet.open).toBe(false));
   });
 
-  // ReportConfirm.md:15 — the day's reports spent (FC-G15).
-  it("a_rate_limited_report_answers_with_the_no_answer_snackbar", async () => {
-    const report = reportHandler("rate-limited");
-    server.use(...rankedFeed([post("p1")]), report.handler);
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    const sheet = await openReport();
-    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
-    expect(sheet.open).toBe(true);
-    expect(snackbar()).not.toHaveTextContent("Reported.");
-  });
-
-  // ReportConfirm.md:15 — the thing gone (FC-G15).
-  it("a_refused_report_keeps_the_sheet_and_snackbars_that_didnt_send", async () => {
-    const report = reportHandler("not-found");
-    server.use(...rankedFeed([post("p1")]), report.handler);
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    const sheet = await openReport();
-    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
-    expect(sheet.open).toBe(true);
-  });
-
-  // ReportConfirm.md:13 — no answer reaches the device.
-  it("a_report_with_no_answer_keeps_the_sheet_and_snackbars_that_didnt_send", async () => {
+  // FeedReportConfirm.md:11 — no answer: the line in the sheet above the pair,
+  // the commit reading Retry, never the snackbar.
+  it("a_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry", async () => {
     const report = reportHandler("no-answer");
     server.use(...rankedFeed([post("p1")]), report.handler);
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't send. Try again.$/);
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
     expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+    // The line stands above the pair, inside the sheet.
+    const line = within(sheet).getByRole("alert");
+    expect(line.compareDocumentPosition(screen.getByTestId("feed.reportSheet.cancel")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // FeedReportConfirm.md:13 — refused or the thing gone.
+  it("a_refused_report_keeps_the_sheet_with_the_not_through_line_and_retry_never_reported", async () => {
+    const report = reportHandler("not-found");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't go through. Try again.$/);
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+  });
+
+  // FeedReportConfirm.md:15 — the day's reports spent: Report keeps its word.
+  it("a_rate_limited_report_says_too_many_tries_and_keeps_report_never_retry", async () => {
+    const report = reportHandler("rate-limited");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      /^Too many tries. Wait a little, then try again.$/,
+    );
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
+    expect(within(sheet).queryByText("Retry")).toBeNull();
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+  });
+
+  it("retry_sends_again_and_a_report_that_goes_out_closes_onto_reported", async () => {
+    let calls = 0;
+    server.use(
+      ...rankedFeed([post("p1")]),
+      gqlLink.mutation("SendReport", () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: { sendReport: { __typename: "SendReportPayload", reportedAt: "2026-10-13T12:00:00Z", userErrors: [] } },
+        });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    await within(sheet).findByRole("alert");
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent("Reported.");
+    await waitFor(() => expect(sheet.open).toBe(false));
+    expect(calls).toBe(2);
+  });
+
+  it("a_report_sheet_raised_again_after_a_failure_asks_afresh", async () => {
+    const report = reportHandler("no-answer");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    let sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    await within(sheet).findByRole("alert");
+    fireEvent.click(screen.getByTestId("feed.reportSheet.cancel"));
+    await waitFor(() => expect(sheet.open).toBe(false));
+    sheet = await openReport();
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
   });
 
   // ReportConfirm.md:21
