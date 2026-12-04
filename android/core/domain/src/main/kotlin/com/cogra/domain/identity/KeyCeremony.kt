@@ -99,6 +99,20 @@ private sealed interface AttachEnd {
 
 private fun Outcome<*>.asFault(): AttachEnd.Fault = AttachEnd.Fault(refused = this is Outcome.Refused)
 
+private fun Outcome<Unit>.asCeremonyBackup(): CeremonyBackup = when (this) {
+    is Outcome.Success -> CeremonyBackup.BACKED_UP
+    is Outcome.Refused -> CeremonyBackup.NOT_THROUGH
+    is Outcome.Failed -> CeremonyBackup.NOT_SENT
+}
+
+/**
+ * Whether a refused attach was the approval's doing: the server answers
+ * that refusal as a bare FORBIDDEN, which reads as a failed call here, so
+ * the status says which it was.
+ */
+private fun ApplicationStatus.approved(): Boolean =
+    accountState == AccountState.MEMBER || application?.approvedAt != null
+
 /** How the decline's `I accept the risk` ended (KeyDecline.md:15-21). */
 enum class DeclineEnd {
     /** The key is attached and kept with no backup. */
@@ -286,20 +300,6 @@ class KeyCeremony @Inject constructor(
         val before = keep.before
         if (before != null) identity.saveActorSeed(before) else identity.clearActorSeed()
     }
-
-    private fun Outcome<Unit>.asCeremonyBackup(): CeremonyBackup = when (this) {
-        is Outcome.Success -> CeremonyBackup.BACKED_UP
-        is Outcome.Refused -> CeremonyBackup.NOT_THROUGH
-        is Outcome.Failed -> CeremonyBackup.NOT_SENT
-    }
-
-    /**
-     * Whether a refused attach was the approval's doing: the server answers
-     * that refusal as a bare FORBIDDEN, which reads as a failed call here, so
-     * the status says which it was.
-     */
-    private fun ApplicationStatus.approved(): Boolean =
-        accountState == AccountState.MEMBER || application?.approvedAt != null
 
     /**
      * Uploads the parked blob — at the ceremony's confirming press, and
