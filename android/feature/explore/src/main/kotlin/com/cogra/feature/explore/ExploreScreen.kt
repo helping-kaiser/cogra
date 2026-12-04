@@ -46,6 +46,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,10 +70,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cogra.core.designsystem.CollapsingTop
+import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.RootReselectEffect
+import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
@@ -212,9 +217,14 @@ fun ExploreScreen(
     BackHandler(enabled = state.searching) { actions.onClear() }
     val reading = readingWords(state.filter.reading(state.defaultFilter))
     val purpose = stringResource(R.string.explore_filter_purpose)
+    // THE SEARCH TOP COLLAPSES AS ONE (ExploreSearch.md:5), History's own
+    // collapsing top: each search starts with its top standing, never with a
+    // hidden state an earlier search left behind.
+    val collapsingTop = key(state.searching) { rememberCollapsingTop() }
     Column(modifier.fillMaxSize().dataNodeSurface()) {
         ExploreTop(
             state = state,
+            collapsingTop = collapsingTop,
             bell = bell,
             onChats = onChats,
             actions = actions,
@@ -225,7 +235,9 @@ fun ExploreScreen(
             onHelp = { help = HelpTopic.Searching },
         )
         if (state.searching) {
-            Results(state, resultsList, doors, actions, now)
+            Box(Modifier.fillMaxSize().collapsingTop(collapsingTop)) {
+                Results(state, resultsList, doors, actions, now)
+            }
         } else {
             AtRest(state, restList, doors, actions)
         }
@@ -268,10 +280,13 @@ fun ExploreScreen(
  * The top: at rest the band holds the field (`explore.band`, Explore.jsx);
  * searching, the band gives way and the trigger row stands under the field
  * (`SearchTriggerRow`: `0 16 8`, the trigger and the "?" on the far edge).
+ * Searching, the field and the trigger row leave together on the way down
+ * and return together on the way up (ExploreSearch.md:5); at rest they stand.
  */
 @Composable
 private fun ExploreTop(
     state: ExploreUiState,
+    collapsingTop: CollapsingTop,
     bell: BandBell?,
     onChats: (() -> Unit)?,
     actions: ExploreActions,
@@ -286,9 +301,7 @@ private fun ExploreTop(
     val keyboard = LocalSoftwareKeyboardController.current
     val field = stringResource(R.string.explore_field_name)
     Column {
-        if (state.searching) {
-            Spacer(Modifier.height(Space.x3))
-        } else {
+        if (!state.searching) {
             // The band is the 48dp row (`CograBand`); the field rides under it.
             Row(
                 modifier = Modifier
@@ -306,36 +319,44 @@ private fun ExploreTop(
                 }
             }
         }
-        SearchBar(
-            query = state.query,
-            onQueryChange = actions.onQueryChange,
-            placeholder = stringResource(R.string.explore_placeholder),
-            label = field,
-            node = EXPLORE / "searchField",
-            onClear = actions.onClear,
-            // THE ACTION KEY ONLY DISMISSES THE KEYBOARD (Explore.md:25), and the query joins the recents.
-            onAction = {
-                keyboard?.hide()
-                focus.clearFocus()
-                actions.onAction()
-            },
-        )
-        if (state.searching) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = Space.x4, end = Space.x4, bottom = Space.x2),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterTrigger(
-                    reading = reading,
-                    purpose = purpose,
-                    onOpen = onOpenSheet,
-                    expanded = sheetOpen,
-                    node = EXPLORE / "filterTrigger",
+        // One element at rest and searching (still at rest), so the first
+        // keystroke's field is never remounted (Explore.md:9).
+        CollapsingTopBand(collapsingTop, still = !state.searching) {
+            Column {
+                // Searching, the band gives way to the field's own top inset, which leaves with it.
+                if (state.searching) Spacer(Modifier.height(Space.x3))
+                SearchBar(
+                    query = state.query,
+                    onQueryChange = actions.onQueryChange,
+                    placeholder = stringResource(R.string.explore_placeholder),
+                    label = field,
+                    node = EXPLORE / "searchField",
+                    onClear = actions.onClear,
+                    // THE ACTION KEY ONLY DISMISSES THE KEYBOARD (Explore.md:25), and the query joins the recents.
+                    onAction = {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        actions.onAction()
+                    },
                 )
-                HelpDot(onHelp, stringResource(R.string.explore_help), testTag = (EXPLORE / "help").tag)
+                if (state.searching) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = Space.x4, end = Space.x4, bottom = Space.x2),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterTrigger(
+                            reading = reading,
+                            purpose = purpose,
+                            onOpen = onOpenSheet,
+                            expanded = sheetOpen,
+                            node = EXPLORE / "filterTrigger",
+                        )
+                        HelpDot(onHelp, stringResource(R.string.explore_help), testTag = (EXPLORE / "help").tag)
+                    }
+                }
             }
         }
     }
