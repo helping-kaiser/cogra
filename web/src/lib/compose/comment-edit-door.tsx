@@ -15,7 +15,6 @@
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { createContext, useCallback, useContext, useState, type ComponentType, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 
 import type { Removal } from "@/lib/api/removal-api";
 
@@ -55,12 +54,17 @@ const Door = createContext<Open | null>(null);
  */
 export function CommentEditDoor({
   editor: Editor,
+  openPost,
   children,
 }: {
   editor: ComponentType<CommentEditRequest>;
+  /**
+   * Opens a post's page — the shell's router. Where none is handed in, a
+   * comment removed under its edit only leaves the edit.
+   */
+  openPost?: (postId: string) => void;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const [request, setRequest] = useState<CommentEditAsk | null>(null);
   const open = useCallback<Open>((asked) => setRequest(asked), []);
   return (
@@ -83,7 +87,7 @@ export function CommentEditDoor({
           onRemoved={() => {
             setRequest(null);
             request.onLeave();
-            router.push(`/posts/${request.postId}`);
+            openPost?.(request.postId);
           }}
         />
       )}

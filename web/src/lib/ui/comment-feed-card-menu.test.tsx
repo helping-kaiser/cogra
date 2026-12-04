@@ -86,7 +86,9 @@ function mount({
     />
   );
   return renderWithProviders(
-    editor === undefined ? card : <CommentEditDoor editor={editor}>{card}</CommentEditDoor>,
+    editor === undefined ? card : <CommentEditDoor editor={editor} openPost={(postId) => routerPush(`/posts/${postId}`)}>
+        {card}
+      </CommentEditDoor>,
     {
       store: reader === null ? createTokenStore() : signedIn(reader),
       writeSigner: fakeWriteSigner(),
