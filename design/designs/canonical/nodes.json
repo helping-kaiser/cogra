@@ -14134,9 +14134,6 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
-        "profile.header": [],
-        "profile.header.back": [],
-        "profile.header.title": [],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -17839,12 +17836,10 @@
         "reel.rail.stance.anchor.face": [],
         "reel.rail.stanceLine": [
           "unsigned",
-          "refused",
-          "no-word-back"
+          "refused"
         ],
         "reel.rail.stanceLine.retry": [
-          "unsigned",
-          "no-word-back"
+          "unsigned"
         ],
         "reel.seekLine": [],
         "reel.snackbar": [],
