@@ -18,6 +18,8 @@ import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
@@ -1056,6 +1058,29 @@ describe("ProfileScreen", () => {
     );
     renderWithProviders(<ProfileScreen handle="nobody" />);
     expect(await screen.findByTestId("profile-not-found")).toBeInTheDocument();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (KeyElsewhere.md: the key card stands until the key
+  // is restored here): on the own profile, a slot key the account has not
+  // attached is no key here, and the restore card stands; the attached key is.
+  it.each([
+    ["is not the account's attached key", true],
+    ["is the only key the account knows (none attached elsewhere)", false],
+  ])("stands the restore card on the own profile when this browser's key %s", async (_, elsewhere) => {
+    server.use(
+      elsewhere ? meAttachedElsewhere() : meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: signedInStore(),
+    });
+    expect(await screen.findByTestId(byNode("profile.identity.actionRow.edit"))).toBeInTheDocument();
+    if (elsewhere) {
+      expect(await screen.findByText("Your key isn't on this browser")).toBeInTheDocument();
+    } else {
+      await waitFor(() => expect(screen.queryByText("Your key isn't on this browser")).toBeNull());
+    }
   });
 
   it("offers edit, settings, and invites on the own profile", async () => {

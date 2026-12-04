@@ -392,16 +392,17 @@ the web without the app.
    there is no applicant-side token, no parallel auth surface.
    The account is pure L2 state; **nothing touches L1 before
    approval.**
-3. **The key ceremony, as a logged-in step.** The app generates
-   the applicant's signing key and address locally and
-   attaches the public key and address to the account. This runs
-   before approval because approval funds a burn **to the
-   applicant's own address** — the address must exist before
-   anyone can fund it. In the same step the app offers the
-   key-backup choice: generate the recovery code and seal the
-   blob on the device — or decline, with the consequence stated
-   ("Key recovery" above). The sealed blob uploads immediately
-   after the attach — the account it hangs off already exists.
+3. **The key ceremony, as a logged-in step.** The app offers the
+   key-backup choice first: a recovery code with the blob sealed
+   on the device — or decline, with the consequence stated ("Key
+   recovery" above). The applicant's signing key and address are
+   generated locally; the key is kept, and the public key and
+   address attached to the account, only when the recovery code is
+   typed back or the risk accepted. The sealed blob uploads in the
+   same step, immediately after the attach — the account it hangs
+   off already exists. This runs before approval because approval
+   funds a burn **to the applicant's own address** — the address
+   must exist before anyone can fund it.
    The attached key is replaceable until the address is funded —
    a device lost before approval costs nothing but a re-run of
    the ceremony — and immutable once it is, because the funding

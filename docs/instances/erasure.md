@@ -99,9 +99,11 @@ mechanism itself is the same one-way transition either way.
 - **The identity association is forgotten.** The person ↔ actor
   map is CoGra service state, never graph state; deleting it is a
   genuine deletion of operational data. No credential CoGra holds
-  links the person to the actor afterward.
+  links the person to the actor afterward; the retention archive
+  keeps the removed profile under its hold (§4), and backups keep
+  everything until they age out (about 30 days).
 - **The Registration bundle's payloads are removed.** Profile
-  content — bio, display name, avatar and cover digests — rides
+  content — bio, display name and avatar digests — rides
   the actor's Registration payloads
   ([nodes.md §1](../primitive/nodes.md#1-l1-node-types-the-shared-graph));
   removal drops every record in the bundle to its reduced
@@ -113,9 +115,9 @@ mechanism itself is the same one-way transition either way.
   values are removed and archived per §4. The handle is account
   state rather than a profile field, so `actors.handle` is the one
   value redacted in place, to the unique form below.
-- **The avatar and cover assets** in blob storage are removed and
-  archived; their digests remain committed in the (now removed)
-  witnessed payloads.
+- **The avatar asset** in blob storage is moved to the
+  operator-only held store and kept under its hold; its digest
+  remains committed in the (now removed) witnessed payloads.
 - **Private per-user state** (preferences, bookmarks,
   hidden-actor lists, the seen-list, chat read state, the
   notification list and its seen pointer) is
@@ -214,7 +216,7 @@ self-service path triggered the removal:
   evidence-retention window otherwise. The requester cannot
   shorten it: removal hides, the archive remembers, and only
   hold expiry destroys.
-- **Ordinary profile PII** (display name, bio, avatar, cover,
+- **Ordinary profile PII** (display name, bio, avatar,
   prior profile revisions) — typically a short or zero hold,
   expirable on user request per DSGVO storage minimization.
 
