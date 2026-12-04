@@ -164,6 +164,8 @@ WHEN the edit opens GIVEN the comment itself has not landed since it was signed 
 
 ALWAYS commentEdit.settling is announced politely, as a status, and never takes the failure voice
 
+ALWAYS commentEdit.tags.withdrawn and commentEdit.references.withdrawn stand while the edit holds for its last edit, each with its Undo, as at any other time (jakob 2026-12-04, question 24)
+
 WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the comment or its last edit has not landed -> the edit holds as it opens while the last edit settles, commentEdit.settling.line in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND NEVER anything is signed AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER the bug notice answers
 
 ALWAYS BAD_INPUT at id answers the held edit only GIVEN the edit's own read finds the comment or its last edit not landed, the same code refusing an edit of a comment removed while the edit stood open

@@ -3133,8 +3133,9 @@ function EditElsewhereLine() {
    while the last edit of this post or comment has not landed keeps `Sign the
    edit` visible and inert, and the line stands in the place the footer's
    `Nothing to sign yet` takes (`EditComposeUnchanged`), in its quiet voice,
-   announced as a status — never the bug notice. The edit opens with nothing
-   staged, so no `Withdrawn:` line stands. The `last` chip's `settling` draws
+   announced as a status — never the bug notice. The edit's `Withdrawn:`
+   lines stand while it is held, as in every state (jakob 2026-12-04,
+   question 24; `EditCompose.md`). The `last` chip's `settling` draws
    it on `EditCompose` and `CommentEdit`; named `settling` and its `line`, as
    the profile's. */
 function EditSettlingLine() {
@@ -3145,8 +3146,9 @@ function EditSettlingLine() {
   );
 }
 
-/* The withdrawn line's wrapper on the boards that draw the `last` chip: at
-   `settling` the edit stands as it opens, nothing staged. */
+/* The withdrawn line's wrapper on the boards that draw the `last` chip,
+   shown at every value: the lines stay while the edit is held (jakob
+   2026-12-04, question 24). */
 function editWithdrawn(holes, line) {
   return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
 }
