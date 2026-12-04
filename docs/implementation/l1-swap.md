@@ -162,12 +162,12 @@ tie is checked in five places:
 
 - the stand-in refuses to seal a proposal whose key does not give the
   stated author (`seal.rs:147-153`);
-- the shared submission check does the same (`proposal/mod.rs:332-337`);
+- the shared submission check does the same (`proposal/mod.rs:333-337`);
 - the stand-in verifies the approval under the key stored at sealing
   (`seal.rs:327-337`), and the relay does so before holding a witness
-  (`relay.rs:329-352`);
+  (`relay.rs:399-422`);
 - the key ceremony refuses an address the key does not give
-  (`crates/api/src/onboarding.rs:377-387`);
+  (`crates/api/src/onboarding.rs:387-397`);
 - `actors.actor_pubkey` and `actors.realization_address` are each
   unique, "key and address are 1:1"
   ([data-model.md](data-model.md), the `actors` table).
