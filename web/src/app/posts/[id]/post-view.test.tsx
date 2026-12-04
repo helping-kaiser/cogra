@@ -2380,6 +2380,54 @@ describe("PostView", () => {
     expect(screen.getByTestId("postDetail.snackbar")).toBeInTheDocument();
   });
 
+  // CommentEdit.md:169 — the comment removed while the edit stood open: the
+  // edit closes onto the post's page, the comment wearing its mark, and
+  // nothing is signed.
+  it("closes a comment edit onto the thread with the comment's mark when it was removed meanwhile", async () => {
+    window.history.replaceState(null, "", "/posts/p1");
+    server.use(
+      ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
+      gqlLink.mutation("PrepareCommentEdit", () =>
+        HttpResponse.json({
+          data: {
+            prepareCommentEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("CommentEditStanding", () =>
+        HttpResponse.json({
+          data: {
+            comment: {
+              __typename: "Comment",
+              id: "c1",
+              landing: { __typename: "Landing", state: "LANDED" },
+              removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await waitFor(() => expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument());
+    expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
+    expect(screen.queryByText("old words")).not.toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    // The thread stands on the post's own page: nothing navigates.
+    expect(routerPush).not.toHaveBeenCalledWith("/posts/p1");
+  });
+
   describe("leaving a comment edit (CommentEdit, DiscardConfirm): the edit keeps no draft", () => {
     const ask = () => screen.getByTestId("comment-edit-discard-confirm");
 
