@@ -5,6 +5,9 @@
 import { HttpResponse } from "msw/http";
 
 import { gqlLink } from "./msw";
+import { toBase64 } from "@/lib/crypto/bytes";
+
+import { OTHER_DEVICE_PUBLIC_KEY } from "./identity";
 
 export type ApplicationFixture = {
   id: string;
@@ -240,7 +243,13 @@ export function askCheckAnswer(
   };
 }
 
-export function meHandler(accountState: "APPLICANT" | "MEMBER", id = "u1", handle = "ada") {
+/** `actorPubkey` is the account's attached key (null: none attached yet). */
+export function meHandler(
+  accountState: "APPLICANT" | "MEMBER",
+  id = "u1",
+  handle = "ada",
+  actorPubkey: string | null = null,
+) {
   return gqlLink.query("Me", () =>
     HttpResponse.json({
       data: {
@@ -249,7 +258,7 @@ export function meHandler(accountState: "APPLICANT" | "MEMBER", id = "u1", handl
           id,
           handle,
           displayName: { __typename: "ModeratedText", value: null },
-          actorPubkey: null,
+          actorPubkey,
           accountState,
           hasReciprocated: true,
           vouchBackDismissed: false,
@@ -259,4 +268,12 @@ export function meHandler(accountState: "APPLICANT" | "MEMBER", id = "u1", handl
       },
     }),
   );
+}
+
+/**
+ * The account whose attached key was made on ANOTHER device: the fake slot's
+ * key (`fakeIdentityStore`) is not it, so every "key here" reads not here.
+ */
+export function meAttachedElsewhere(accountState: "APPLICANT" | "MEMBER" = "MEMBER", id = "u1", handle = "ada") {
+  return meHandler(accountState, id, handle, toBase64(OTHER_DEVICE_PUBLIC_KEY));
 }

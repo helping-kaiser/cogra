@@ -13,6 +13,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -916,6 +917,25 @@ describe("PostEditRoute — signing", () => {
       }),
     );
     draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(prepared).toBe(false);
+  });
+
+  // W-HUSK-COMPARE-ATTACHED: the key-absent seal stands for a slot key the
+  // account has not attached as for none.
+  it("stands the key-absent seal when this browser's key is not the account's attached key", async () => {
+    let prepared = false;
+    serve(editablePost());
+    server.use(
+      meAttachedElsewhere(),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared = true;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    draw({ keyOnDevice: true });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
