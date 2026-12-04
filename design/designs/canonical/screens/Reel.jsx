@@ -85,9 +85,11 @@
    the trace's fetch found no paths, jakob 2026-10-12); `end` (the last clip's
    line at the caption's head, RL-G4); `fault` (the load that did not come, the
    clip still playing, RL-G13); `unsigned` and `refused` (a hold's row line
-   beside the face, RL-G8); `no-word-back` (a hold that got no word back, a
-   PROPOSAL for jakob's look, round 83, question 36). Every line stands on
-   the stream's plate. `copied`
+   beside the face, RL-G8). Every line stands on the stream's plate. A hold
+   that got no word back stands on no plate: it becomes a row on `Didn't
+   sign` (jakob 2026-12-04, question 4: "the field in the middle of the
+   stream looks janky anyway so these could move into the Didn't sign box";
+   `DidntSign`'s `no-word-back`). `copied`
    draws the share's answer where the platform has no share sheet: the link is
    copied and the house snackbar says `Link copied` at its house place (readme
    §13, the audit answers' share fallback; drawn once, on the existing board).
@@ -119,14 +121,14 @@ export const NODE = "reel";
 export const PROPS = {
   state: {
     editor: "enum",
-    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "copied", "unloaded", "unloaded-bare", "loading", "no-word-back"],
+    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "copied", "unloaded", "unloaded-bare", "loading"],
     default: "playing",
   },
   shape: { editor: "enum", options: ["portrait", "square", "four-five"], default: "portrait" },
   caption: { editor: "enum", options: ["folded", "unfolded"], default: "folded" },
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", lineUnsigned: this.props.state === "unsigned" ? "block" : "none", lineRefused: this.props.state === "refused" ? "block" : "none", lineNoWordBack: this.props.state === "no-word-back" ? "block" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", lineUnsigned: this.props.state === "unsigned" ? "block" : "none", lineRefused: this.props.state === "refused" ? "block" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
@@ -241,22 +243,6 @@ export function Screen() {
             <div style={{ display: "{{lineRefused}}" }} {...stateCopy("refused")}>
               <ReelPlate node="stanceLine">
                 <span style={{ color: "var(--text-secondary)" }}>You can&apos;t sign right now.</span>
-              </ReelPlate>
-            </div>
-            {/* `no-word-back`, A PROPOSAL FOR JAKOB'S LOOK (jakob 2026-12-03,
-                question 36): the hold got no word back, so the plate reads
-                the house's no-word-back sentence with a `Retry` that asks
-                the server first, in the plate's white as `unsigned`. The
-                plate is one line beside the face, and the sentence is wider
-                than the stage left of the rail: drawn as it would stand,
-                running past the screen's left edge. The words are never
-                shortened; the ways out are question 36's options. */}
-            <div style={{ display: "{{lineNoWordBack}}" }} {...stateCopy("no-word-back")}>
-              <ReelPlate role="alert" node="stanceLine">
-                <span>Can&apos;t reach the server — this may or may not have gone through.</span>
-                <InlineAction size="sm" onClick={() => {}} style={{ color: "inherit" }} node="retry">
-                  Retry
-                </InlineAction>
               </ReelPlate>
             </div>
           </>

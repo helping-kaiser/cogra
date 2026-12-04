@@ -1251,7 +1251,8 @@ a quick answer never flashes a word.
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
-  is.
+  is, save a hold on the stream that got no word back, which is a row here
+  (jakob 2026-12-04, question 4).
 - `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
   door to the page, a card at the feed's head, last of the head cards, as
   long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
@@ -1754,6 +1755,12 @@ taken):
   action row, the face level with the other actions (*blessed (jakob
   2026-12-04, question 4)*). **Drawn** on `RowSigning`'s `failure` =
   `no-word-back`.
+- A hold on the stream: the rail's plate cannot hold the sentence, so the
+  hold stands as an opinion's row on `Didn't sign` in the same words, its
+  `Retry` asking the server first, then gone if the hold was taken or
+  signed again if it was not (jakob 2026-12-04, question 4). **Drawn** on
+  `DidntSign`'s `stream-hold`. The stream's other hold lines stay on the
+  plate.
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the

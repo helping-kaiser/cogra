@@ -378,7 +378,10 @@ the closed ring around the face as after a hold, `Signing…` spoken only (round
 second hold, then the new face and the snackbar, or, not signed, the face
 as it was and the pick a row on the `Didn't sign` page (`DidntSign`), whose
 `Retry` asks the same pick again (jakob 2026-11-30, 16b + 22). A hold is not
-a closed surface: its failure stays on the row, where the finger is. A Set
+a closed surface: its failure stays on the row, where the finger is, save
+a hold on the stream that got no word back, which stands as a row on
+`Didn't sign`, its `Retry` asking the server first (jakob 2026-12-04,
+question 4). A Set
 the reader regrets is
 walked back afterwards. `PadFailed`'s `moment` chip draws it. The
 alternates, the walk-back and the empty sign take the same rule: from the

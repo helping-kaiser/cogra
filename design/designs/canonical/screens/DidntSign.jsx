@@ -13,8 +13,9 @@
    feed's head carrying the door card (`Feed`'s `didntSign`) as long as a row
    is here. A failure while its surface is still open keeps its own line on
    that surface; a press-and-hold keeps its row line (`RowSigning`), the row
-   being where the finger is; a signed act that expired keeps its did-not-land
-   card (`ComposeExpired`).
+   being where the finger is, save a hold on the stream that got no word
+   back, which is a row here (jakob 2026-12-04, question 4); a signed act
+   that expired keeps its did-not-land card (`ComposeExpired`).
 
    THE TWIN IS `KeptPicksReview`: its header, its row's anatomy and its
    spacing. A row is the staged row's shape (`StagedReference`): the mark of
@@ -24,7 +25,8 @@
    the trailing slot, where the review's × stands — the Settings row's
    failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
    never a fresh one. The kinds are the retired lines' own nouns: a post, a
-   comment, an edit, an opinion, a profile change, and the kept picks. A
+   comment, an edit, an opinion, a vouch, a profile change, and the kept
+   picks. A
    removal signs nothing, so it is no row here: its failure after `Close`
    is its card's own line (round 74; blessed, jakob 2026-12-03, question
    20). Nor does closing an application: its failure is the line under its
@@ -54,6 +56,8 @@
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
    act closed on with `no-word-back`, its `Retry` asking the server first; a
+   `stream-hold`, a hold on the stream that got no word back, an opinion's
+   row on the clip's post in the same words, its `Retry` asking first; a
    `vouch` left behind a taken approval, its kind `Vouch`; and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
@@ -65,9 +69,9 @@
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "vouch", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -80,6 +84,14 @@ const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
    2026-12-04, question 1 (b): "it is a bit more important (especially for
    the friend you are trying to vouch in)"). */
 const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now" };
+/* A HOLD ON THE STREAM THAT GOT NO WORD BACK (jakob 2026-12-04, question
+   4: on the stream the rail's plate cannot hold the sentence, "the field in
+   the middle of the stream looks janky anyway so these could move into the
+   Didn't sign box"): the hold is an opinion on the clip's post, so its row
+   is an opinion's, the post's cover and title as a post's row wears them,
+   the no-word-back sentence under its kind, its `Retry` asking the server
+   first. */
+const DIDNT_SIGN_STREAM_HOLD = { kind: "post", name: MIRA_CLIP_POST.title, sub: "Opinion · now", src: "clip-lakeside.jpg", state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } };
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
@@ -187,6 +199,7 @@ export function Screen() {
         <DidntSignList value="retrying" hole="retryingShown" rows={[{ ...DIDNT_SIGN_POST, retry: false, state: { tone: "quiet", text: "Signing…" } }]} />
         <DidntSignList value="failed-again" hole="failedAgainShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "That didn't sign." } }]} />
         <DidntSignList value="no-word-back" hole="noWordBackShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } }]} />
+        <DidntSignList value="stream-hold" hole="streamHoldShown" rows={[DIDNT_SIGN_STREAM_HOLD]} />
         <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />

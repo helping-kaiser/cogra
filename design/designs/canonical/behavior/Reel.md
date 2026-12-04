@@ -134,7 +134,7 @@ WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened
 
 WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
 
-WHEN the hold's signing gets no word back -> reel.rail.stanceLine beside the face reads Can't reach the server — this may or may not have gone through. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, as RowSigning's row line, its Retry asking the server first (a PROPOSAL for jakob's look, round 83, question 36; the plate's one line runs past the screen's left edge as drawn) AND NEVER the words are shortened
+WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.anchor.face stays where it was AND the hold stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER reel.rail.stanceLine carries it AND NEVER reel.snackbar carries the failure
 
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
