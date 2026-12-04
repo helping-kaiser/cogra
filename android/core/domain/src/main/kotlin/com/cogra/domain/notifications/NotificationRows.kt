@@ -122,24 +122,23 @@ private fun predicate(row: Notification): String = when (row.kind) {
 
 private fun contentOf(row: Notification): SavedNode? = (row.subject as? NotificationSubject.Content)?.node
 
+/**
+ * The second line. A comment's or a reply's row (Notifications.md:19, :21): a
+ * removed comment reads the removal mark's first line by who removed it —
+ * AUTHOR and ACCOUNT `Removed by its author`, a passed proposal `Removed under
+ * the platform's rules`; with no mark served, the author's line. A standing
+ * one carries its words.
+ */
 private fun secondLine(row: Notification): String? = when (row.kind) {
-    NotificationKind.COMMENT, NotificationKind.REPLY -> (contentOf(row) as? SavedNode.Comment)?.let(::commentRowLine)
+    NotificationKind.COMMENT, NotificationKind.REPLY -> (contentOf(row) as? SavedNode.Comment)?.let { comment ->
+        if (comment.removed) removalMark(comment.removedBy) ?: REMOVED_BY_AUTHOR else commentWords(comment)
+    }
     NotificationKind.MENTION, NotificationKind.CITATION -> contentOf(row)?.let(::carryingLine)
     else -> null
 }
 
 /** The comment was removed: its words went, or a removal mark was served (`Comment.removal`). */
-private fun SavedNode.Comment.removed(): Boolean = content.redacted() || removedBy != null
-
-/**
- * A comment's or a reply's row (Notifications.md:19, :21): a removed comment
- * reads the removal mark's first line by who removed it — AUTHOR and ACCOUNT
- * `Removed by its author`, a passed proposal `Removed under the platform's
- * rules`; with no mark served, the author's line. A standing one carries its
- * words.
- */
-private fun commentRowLine(comment: SavedNode.Comment): String? =
-    if (comment.removed()) removalMark(comment.removedBy) ?: REMOVED_BY_AUTHOR else commentWords(comment)
+private val SavedNode.Comment.removed: Boolean get() = content.redacted() || removedBy != null
 
 /**
  * A standing comment's words as a second line: one line of them, a sensitive
@@ -183,7 +182,7 @@ private fun removedPostPointer(post: SavedNode.Post): String = when {
  * the removal's words, as the post's pointer does.
  */
 private fun commentCarryingLine(node: SavedNode.Comment): String? = when {
-    !node.removed() -> commentWords(node)
+    !node.removed -> commentWords(node)
     node.authorDeleted -> "in a deleted account's removed comment"
     node.authorHandle != null -> "in @${node.authorHandle}'s removed comment"
     else -> REMOVED_BY_AUTHOR
