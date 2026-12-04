@@ -166,11 +166,14 @@ internal suspend fun uploadFirstFrame(
  * send the identical bytes into the identical answer. UNKNOWN — a
  * server state this build was not shipped knowing about — is treated
  * the same way, conservatively.
+ *
+ * A FAILED RE-ENCODE READS AS A FILE THE SERVER REFUSED
+ * (ComposeUploading.md:27): the refusal's own drawn words, never the
+ * server's `failureReason`, which is developer-facing text.
  */
 internal fun MediaAssetView.toResolvedUpload(refused: UploadFailure): AssetUpload = when (state) {
     MediaAssetState.READY -> AssetUpload.Done(id, known())
-    MediaAssetState.FAILED, MediaAssetState.UNKNOWN ->
-        AssetUpload.Failed(refused, failureReason, retryable = false)
+    MediaAssetState.FAILED, MediaAssetState.UNKNOWN -> AssetUpload.Failed(refused, retryable = false)
     MediaAssetState.PROCESSING -> error("awaitReady never returns Success while PROCESSING")
 }
 
