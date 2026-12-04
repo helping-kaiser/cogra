@@ -72,7 +72,7 @@ describe("AvatarCrop", () => {
   });
 
   it("says a refusal in the error voice on its registered line", () => {
-    render(<AvatarCropRefusal>That file isn't a picture CoGra can read.</AvatarCropRefusal>);
+    render(<AvatarCropRefusal>{"That file isn't a picture CoGra can read."}</AvatarCropRefusal>);
     const line = screen.getByTestId("avatarCrop.refusal");
     expect(line).toHaveAttribute("role", "alert");
     expect(line.className).toMatch(/\btext-label-small\b/);
