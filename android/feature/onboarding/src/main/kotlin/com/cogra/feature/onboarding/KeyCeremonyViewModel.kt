@@ -2,8 +2,9 @@ package com.cogra.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cogra.domain.Outcome
 import com.cogra.domain.identity.CeremonyBackup
+import com.cogra.domain.identity.DeclineEnd
+import com.cogra.domain.identity.DeclinedKey
 import com.cogra.domain.identity.KeyCeremony
 import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.signing.RegistrationFlow
@@ -62,6 +63,9 @@ class KeyCeremonyViewModel @Inject constructor(
     /** The shown code's key and blob, until the press lands them. */
     private var unconfirmed: UnconfirmedBackup? = null
 
+    /** The decline's key, held for its retries until the press lands it. */
+    private var declined: DeclinedKey? = null
+
     fun onAcceptBackup() {
         if (_state.value.inProgress || _state.value.recoveryCode != null) return
         _state.update { it.copy(inProgress = true, attachError = null) }
@@ -100,19 +104,27 @@ class KeyCeremonyViewModel @Inject constructor(
 
     fun onCancelDecline() = _state.update { it.copy(confirmingDecline = false) }
 
-    /** The stated price accepted: no backup, the key exists only here. */
+    /**
+     * The stated price accepted: no backup, the key exists only here. The key
+     * is minted at the first press and every press after it attaches that
+     * same key — never a new one over a key whose attach may have landed.
+     */
     fun onConfirmDecline() {
         if (_state.value.inProgress) return
         _state.update { it.copy(inProgress = true, confirmingDecline = false, attachError = null) }
         viewModelScope.launch {
-            ceremony.createActorKey()
-            val attached = ceremony.attachActorKey()
-            if (attached !is Outcome.Success) {
-                _state.update { it.copy(inProgress = false, attachError = AttachError.NETWORK) }
-                return@launch
+            val key = declined ?: ceremony.mintDeclined().also { declined = it }
+            when (ceremony.confirmDecline(key)) {
+                // Approved meanwhile (KeyDecline.md:21): the ceremony ends with
+                // no fault line, the slot as it stood before.
+                DeclineEnd.ATTACHED, DeclineEnd.APPROVED_MEANWHILE -> {
+                    declined = null
+                    _state.update { it.copy(inProgress = false) }
+                    finish()
+                }
+                DeclineEnd.NOT_SENT, DeclineEnd.NOT_THROUGH ->
+                    _state.update { it.copy(inProgress = false, attachError = AttachError.NETWORK) }
             }
-            _state.update { it.copy(inProgress = false) }
-            finish()
         }
     }
 
