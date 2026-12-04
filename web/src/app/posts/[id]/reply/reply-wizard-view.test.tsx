@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -1000,6 +1001,16 @@ describe("the reply wizard", () => {
       expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("reply-restore-key"));
       expect(push).toHaveBeenCalledWith("/restore");
+    });
+
+    // W-HUSK-COMPARE-ATTACHED, ReplySealKeyAbsent.md: a slot key the account has
+    // not attached is no key here.
+    it("tells a browser whose key is not the account's attached key to restore", async () => {
+      server.use(meAttachedElsewhere());
+      draw({ keyed: true });
+      await toSeal();
+      await waitFor(() => expect(screen.getByTestId("reply-key-absent")).toBeInTheDocument());
+      expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
     });
   });
 

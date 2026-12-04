@@ -317,9 +317,13 @@
     <string name="content_upload_unreadable_video">That file could not be read as a video.</string>
     <string name="content_upload_unreadable_file">That file isn\'t a picture or a video CoGra can read.</string>
     <string name="content_upload_unreadable_cover">That picture could not be read as a cover.</string>
-    <string name="content_upload_refused_picture">The server would not take that picture.</string>
-    <string name="content_upload_refused_video">The server would not take that video.</string>
-    <string name="content_upload_refused_cover">The server would not take that cover.</string>
+    <!-- A file the server refused, or a clip whose re-encode failed
+         (copy-voice *A picture the server refuses at upload*;
+         ComposeUploading.md:11, :27). The cover being one picture, its
+         refusal keeps the one-picture line (CommentEditVideo.md:59). -->
+    <string name="content_upload_refused_picture">One picture didn\'t upload.</string>
+    <string name="content_upload_refused_video">That video didn\'t upload.</string>
+    <string name="content_upload_refused_cover">One picture didn\'t upload.</string>
     <string name="content_upload_picture_too_big">That picture is too big — a picture can be up to 10 MB.</string>
     <string name="content_upload_post_video_too_big">That video is too big — a post\'s video can be up to 100 MB.</string>
     <string name="content_upload_comment_video_too_big">That video is too big — a comment\'s video can be up to 50 MB.</string>

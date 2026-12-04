@@ -11,6 +11,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { readSignedProfile } from "@/lib/profile/signed-profile";
@@ -401,6 +402,41 @@ describe("ProfileEditPage", () => {
 
     await waitFor(() => expect(seen.input).toBeDefined());
     expect(screen.queryByTestId("profile-edit-empty-name")).toBeNull();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
+  // the account has not attached is no key here, and nothing signs.
+  it("puts the key-absent notice on the seal when this browser's key is not the account's attached key", async () => {
+    server.use(
+      myProfileHandler(),
+      meAttachedElsewhere(),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w1",
+                  family: "REGISTRATION",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    expect(await screen.findByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
   it("signs the update and returns to the profile; a blanked bio clears", async () => {

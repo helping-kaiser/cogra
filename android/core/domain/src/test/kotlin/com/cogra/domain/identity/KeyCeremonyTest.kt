@@ -37,7 +37,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Base64
 
-private class StubAccount : ThrowingAccountRepository() {
+internal class StubAccount : ThrowingAccountRepository() {
     val challenge = ByteArray(32) { 0x71 }
     var uploaded: ByteArray? = null
     var uploadedChallenge: ByteArray? = null
@@ -69,18 +69,32 @@ private class StubAccount : ThrowingAccountRepository() {
     }
 }
 
-private class AttachRecorder : ThrowingOnboardingRepository() {
+internal class AttachRecorder : ThrowingOnboardingRepository() {
     val attached = mutableListOf<Pair<String, String>>()
     var outcome: Outcome<Unit> = Outcome.Success(Unit)
     var status: Outcome<ApplicationStatus> = Outcome.Failed(IOException("offline"))
+    var statusReads = 0
 
     override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
         attached += actorPubkeyBase64 to realizationAddress
         return outcome
     }
 
-    override suspend fun applicationStatus(): Outcome<ApplicationStatus> = status
+    override suspend fun applicationStatus(): Outcome<ApplicationStatus> {
+        statusReads += 1
+        return status
+    }
 }
+
+/** The application still open, [attached] the account's attached key (null: none). */
+internal fun openStanding(attached: String? = null) = Outcome.Success(
+    ApplicationStatus(
+        accountState = AccountState.APPLICANT,
+        application = ApplicationView("ada", true, attached != null, null, null),
+        stagedRegistration = null,
+        actorPubkey = attached,
+    ),
+)
 
 class KeyCeremonyTest {
 
@@ -94,18 +108,11 @@ class KeyCeremonyTest {
 
     private fun restorer() = ActorRestorer(identity, account, restoreTokens, DeviceLock(custody, restoreTokens, locks))
 
-    @Test
-    fun theCeremonyCreatesAndStoresTheKey() = runTest {
-        val public = ceremony.createActorKey()
-        val stored = ActorKey.fromSeed(checkNotNull(identity.seed))
-        assertThat(public.realizationAddress).isEqualTo(stored.address())
-        assertThat(Base64.getDecoder().decode(public.publicKeyBase64))
-            .isEqualTo(stored.publicKeyBytes())
-    }
-
+    /** The poll's repair attach sends the slot key's public halves. */
     @Test
     fun theAttachSendsTheStoredKeysPublicHalves() = runTest {
-        val public = ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
+        val public = checkNotNull(ceremony.publicIdentity())
         assertThat(ceremony.attachActorKey()).isEqualTo(Outcome.Success(Unit))
         assertThat(onboarding.attached).containsExactly(public.publicKeyBase64 to public.realizationAddress)
     }
@@ -266,6 +273,10 @@ class KeyCeremonyTest {
         identity.seed = earlier
         val backup = ceremony.mintWithCode()
         onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        // The earlier key reads free, so the first press keeps the new one;
+        // its attach lands with the answer lost and the standing is unread.
+        onboarding.status = openStanding()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
         onboarding.status = approvedElsewhere(attached = publicOf(backup.seed))
         assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.seed).isEqualTo(backup.seed)
@@ -369,7 +380,7 @@ class KeyCeremonyTest {
 
     @Test
     fun theFlushProvesPossessionOfTheActorKey() = runTest {
-        ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
         val blob = byteArrayOf(9)
         identity.pendingBlob = blob
 
@@ -389,7 +400,7 @@ class KeyCeremonyTest {
 
     @Test
     fun aRefusedChallengeKeepsTheBlobParked() = runTest {
-        ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
         identity.pendingBlob = byteArrayOf(9)
         account.failChallenge = true
 
@@ -404,7 +415,9 @@ class KeyCeremonyTest {
 
         // Pre-approval the attached key is replaceable; the parked
         // blob's proof would never verify against the new key.
-        ceremony.createActorKey()
+        // The old key reads free: another key attached, nothing approved.
+        onboarding.status = openStanding(attached = "another")
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.pendingBlob).isNull()
     }
 
@@ -760,7 +773,8 @@ class KeyCeremonyTest {
         assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
         // A fresh key has no backup until one uploads.
-        ceremony.createActorKey()
+        onboarding.status = openStanding(attached = "another")
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.keyBacked).isFalse()
     }
 
