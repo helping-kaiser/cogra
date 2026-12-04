@@ -1,9 +1,11 @@
 package com.cogra.feature.onboarding
 
+import com.cogra.crypto.ActorKey
 import com.cogra.crypto.RecoveryCode
 import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.ApplicationStatus
+import com.cogra.domain.ApplicationView
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.InviteCheck
@@ -23,6 +25,7 @@ import com.cogra.domain.testing.ThrowingWriteRepository
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
 import java.time.Instant
+import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -658,6 +661,8 @@ class OnboardingViewModelsTest {
                 ),
             ),
         )
+        // The standing reads the application still open: the refusal is not the approval's.
+        onboarding.status = standing(approved = false, attached = null)
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onDeclineBackup()
         vm.onConfirmDecline()
@@ -693,5 +698,112 @@ class OnboardingViewModelsTest {
         assertThat(identity.pendingBlob).isNull()
         assertThat(vm.state.value.recoveryCode).isNull()
         assertThat(vm.state.value.backedUp).isFalse()
+    }
+
+    // ----------------------------------------------------------------
+    // The decline's retry (KeyDecline.md; A-DECLINE-RETRY-REMINTS)
+    // ----------------------------------------------------------------
+
+    private fun standing(approved: Boolean, attached: String?, state: AccountState = AccountState.APPLICANT) =
+        Outcome.Success(
+            ApplicationStatus(
+                accountState = state,
+                application = ApplicationView("ada", true, attached != null, Instant.EPOCH.takeIf { approved }, null),
+                stagedRegistration = null,
+                actorPubkey = attached,
+            ),
+        )
+
+    private fun publicOf(seed: ByteArray?) =
+        Base64.getEncoder().encodeToString(ActorKey.fromSeed(checkNotNull(seed)).publicKeyBytes())
+
+    private fun KeyCeremonyViewModel.decline() {
+        onDeclineBackup()
+        onConfirmDecline()
+        dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** An unread standing after a fault: the press again attaches the SAME key, never a new one. */
+    @Test
+    fun aDeclineRetryAttachesTheSameKeyNeverANewOne() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("offline"))
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        assertThat(vm.state.value.attachError).isEqualTo(AttachError.NETWORK)
+        val first = identity.seed
+        assertThat(first).isNotNull()
+
+        vm.decline()
+        assertThat(identity.seed).isEqualTo(first)
+        assertThat(onboarding.attachedKeys.map { it.first }.distinct()).containsExactly(publicOf(first))
+        assertThat(onboarding.attachedKeys).hasSize(2)
+    }
+
+    /**
+     * The attach landed with its answer lost and the application was approved
+     * after it: the account runs on this key, so the decline goes on as attached.
+     */
+    @Test
+    fun aDeclineWhoseAttachLandedWithItsAnswerLostGoesOnAsAttached() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        val sent = publicOf(identity.seed)
+        // Read at the press again: the standing names the key the first press sent.
+        onboarding.status = standing(approved = true, attached = sent)
+        vm.decline()
+        assertThat(vm.state.value.attachError).isNull()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(publicOf(identity.seed)).isEqualTo(sent)
+    }
+
+    /**
+     * Approved meanwhile with another key bound: the new key was never
+     * attached, so what stood before is put back and the ceremony ends with
+     * no fault line (KeyDecline.md:21).
+     */
+    @Test
+    fun aDeclineApprovedMeanwhilePutsBackWhatStoodBefore() = runTest(dispatcher) {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        onboarding.attachOutcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = standing(approved = true, attached = "elsewhere")
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        assertThat(identity.seed).isEqualTo(earlier)
+        assertThat(vm.state.value.attachError).isNull()
+        assertThat(vm.state.value.done).isTrue()
+    }
+
+    /** Approved meanwhile on a device that held no key: the slot is empty again. */
+    @Test
+    fun aDeclineApprovedMeanwhileOnAKeylessDeviceLeavesTheSlotEmpty() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = standing(approved = true, attached = "elsewhere", state = AccountState.MEMBER)
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        assertThat(identity.seed).isNull()
+        assertThat(vm.state.value.attachError).isNull()
+        assertThat(vm.state.value.done).isTrue()
+    }
+
+    /** A slot rewritten between presses is never attached over and never minted over. */
+    @Test
+    fun aDeclineRetryNeverAttachesOverASlotRewrittenBetweenPresses() = runTest(dispatcher) {
+        onboarding.attachOutcome = Outcome.Failed(IOException("offline"))
+        onboarding.status = Outcome.Failed(IOException("offline"))
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.decline()
+        val restored = ActorKey.generate().seed()
+        identity.seed = restored
+        onboarding.attachOutcome = Outcome.Success(Unit)
+
+        vm.decline()
+        assertThat(identity.seed).isEqualTo(restored)
+        assertThat(onboarding.attachedKeys.map { it.first }).doesNotContain(publicOf(restored))
+        assertThat(onboarding.attachedKeys).hasSize(1)
+        assertThat(vm.state.value.done).isFalse()
     }
 }
