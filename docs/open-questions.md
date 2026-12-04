@@ -1106,7 +1106,8 @@ A requirement narrows it (jakob, 2026-12-04;
 the Actor identifier outlives the key, so through a change of key a
 person keeps it with the burned amount, standing and history. The
 address therefore cannot be a function of the current signing key,
-and the rule cannot be that a key must give the author's address.
+and the rule cannot refuse every key that does not give the author's
+address.
 "Re-key every account" with a new address does not keep the
 identifier, and a burned amount never moves to another one.
 
