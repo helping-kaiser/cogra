@@ -54,7 +54,7 @@ describe("AvatarCrop", () => {
     const handlers = draw({ settling: true });
     const settling = screen.getByTestId("avatarCrop.settling");
     expect(settling).toHaveAttribute("role", "status");
-    expect(screen.getByTestId("avatarCrop.settling.line")).toHaveTextContent(/^Your last change is still settling.$/);
+    expect(screen.getByTestId("avatarCrop.settling.line")).toHaveTextContent(/^Your last change is still settling\.$/);
     expect(screen.getByTestId("avatarCrop.settling.line").className).not.toMatch(/text-error/);
     const next = screen.getByTestId("avatarCrop.next");
     expect(next).toBeVisible();
@@ -75,7 +75,7 @@ describe("AvatarCrop", () => {
     render(<AvatarCropRefusal>That file isn't a picture CoGra can read.</AvatarCropRefusal>);
     const line = screen.getByTestId("avatarCrop.refusal");
     expect(line).toHaveAttribute("role", "alert");
-    expect(line.className).toMatch(/text-label-small/);
-    expect(line.className).toMatch(/text-error/);
+    expect(line.className).toMatch(/\btext-label-small\b/);
+    expect(line.className).toMatch(/\btext-error\b/);
   });
 });
