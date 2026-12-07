@@ -6001,8 +6001,8 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
       <TopicStanceRow name="#saltmaps" bundle={bundle} stanceOpen={stanceOpen} stanceDefaultPick={stanceDefaultPick} vantageHoles={topicHoles} node={named ? "actionRow" : undefined} />
     </>
   );
-  const list = (
-      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 8, padding: "4px 0 0" }}>
+  const rows = (
+      <>
         <TaggedRow pair={{ pDirected: 0.1, pInterest: 1 }} pending node={claim} nodeKey={TOBIAS_POST.id}>
           {removed === "tobias" ? tobiasRemoved : removed === "hole" ? (
             <>
@@ -6032,6 +6032,27 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
             </>
           ) : commentRemoved === "ada" ? adaRemoved : adaLive}
         </TaggedRow>
+      </>
+  );
+  /* EVERY TAGGED THING REMOVED, `Removed` OFF (round 83 part h; jakob
+     2026-12-07, point 4 (b), "removed is right"): the list stands empty, so
+     `TagPageEmpty`'s place and inset carry this case's own sentence, `Only
+     removed things carry this tag right now.`, and the quiet line with its
+     "?" stands under it, the line's own words. `TagPage`'s `leftOut` = `all`
+     draws it; `Nothing carries this tag right now.` stays the line for a
+     name nothing carries at all. */
+  const list = (
+      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 8, padding: "4px 0 0" }}>
+        {leftOut ? <div style={{ display: "{{tagRowsShown}}" }}>{rows}</div> : rows}
+        {leftOut && (
+          <div style={{ display: "{{tagOnlyRemovedShown}}", flexDirection: "column", padding: "0 24px" }} {...copy("leftOut", "all")}>
+            <EmptyState title={TAG_ONLY_REMOVED} node="empty" />
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }} data-node="leftOut">
+              <QuietNote node="line">{TAG_LEFT_OUT_LINE}</QuietNote>
+              <HelpDot ariaLabel={TAG_LEFT_OUT_HELP_TITLE} onOpen={() => {}} node="help" />
+            </div>
+          </div>
+        )}
         {leftOut && (
           <div style={{ display: "{{leftOutShown}}", alignItems: "center", gap: 8, padding: "4px 16px 0" }} data-node="leftOut">
             <QuietNote node="line">{TAG_LEFT_OUT_LINE}</QuietNote>
@@ -6080,6 +6101,7 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
    house's singular with the numeral kept. `TagPage`'s `leftOut` chip draws
    them (`line`, and `help` with the dialog open), at the count of two. */
 const TAG_LEFT_OUT_LINE = "2 removed things aren't shown.";
+const TAG_ONLY_REMOVED = "Only removed things carry this tag right now.";
 const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
 const TAG_LEFT_OUT_HELP = [
   "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",

@@ -181,7 +181,10 @@
    the tag's count keeps removed things, and with the feed's `Removed` off
    this list leaves them out. `line` draws the quiet line under the last
    standing thing, `2 removed things aren't shown.`, a "?" at its end;
-   `help` that "?" open, `Removed things` (`TagPageBody`'s note). */
+   `help` that "?" open, `Removed things` (`TagPageBody`'s note). `all`
+   (round 83 part h; jakob 2026-12-07, point 4 (b)) is a tag whose every
+   tagged thing is removed: the list empty, `Only removed things carry this
+   tag right now.` in its place and the quiet line with its "?" under it. */
 const LONG_NAME ="salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third";
 const MIDDLE_NAME = LONG_NAME.slice(0, 85);
 
@@ -192,10 +195,10 @@ export const PROPS = {
   post: { editor: "enum", options: ["live", "removed", "moderated"], default: "live" },
   comment: { editor: "enum", options: ["live", "removed", "moderated", "pictures", "clip"], default: "live" },
   name: { editor: "enum", options: ["short", "middle", "long", "long-hyphens"], default: "short" },
-  leftOut: { editor: "enum", options: ["none", "line", "help"], default: "none" },
+  leftOut: { editor: "enum", options: ["none", "line", "help", "all"], default: "none" },
   ...READER_CHIP,
 };
-export const VALS = `leftOutShown: this.props.leftOut === "none" ? "none" : "flex", leftOutHelpShown: this.props.leftOut === "help" ? "block" : "none", loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
+export const VALS = `leftOutShown: this.props.leftOut === "none" || this.props.leftOut === "all" ? "none" : "flex", tagRowsShown: this.props.leftOut === "all" ? "none" : "contents", tagOnlyRemovedShown: this.props.leftOut === "all" ? "flex" : "none", leftOutHelpShown: this.props.leftOut === "help" ? "block" : "none", loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
   ["readerTopicName", "#saltmaps", undefined, undefined],
   ["readerTobiasName", "this post", mkBundle(0.1, 0.1), mkBundle(0.1, 0.1)],
   ["readerSolName", "this post", mkBundle(0.1, 0.1), undefined],

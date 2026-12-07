@@ -60,6 +60,8 @@ WHEN the tag page is next derived GIVEN the feed's filter keeps Removed off -> a
 
 ALWAYS tagPage.leftOut.line stands under the last listed thing in the quiet register, reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., with tagPage.leftOut.help at its end, GIVEN the feed's filter keeps Removed off and at least one tagged thing is removed
 
+ALWAYS tagPage.empty reads Only removed things carry this tag right now. in the rows' place, tagPage.leftOut.line under it reading {n} removed things aren't shown., with tagPage.leftOut.help at its end, GIVEN every tagged thing is removed and the feed's filter keeps Removed off (jakob 2026-12-07, point 4 (b))
+
 WHEN tap tagPage.leftOut.help -> a plain dialog titled Removed things opens over the page with the two paragraphs copy-voice gives it (the tag's glimpse line) and Close as its one answer
 
 ALWAYS every row carries the claim above it, its exact pair painting only in geek mode

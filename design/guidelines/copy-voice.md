@@ -4075,7 +4075,12 @@ not fit ellipsizes, `ActorChip`'s truncation law ("…").
 
 **The empty tag's line**: `Nothing carries this tag right now.` — blessed
 (jakob 2026-10-01). Where the glimpse would stand when nothing carries the
-tag, `TagPageEmpty`'s own first sentence.
+tag, `TagPageEmpty`'s own first sentence. Where every tagged thing is
+removed and the feed's `Removed` is off, the line is `Only removed things
+carry this tag right now.`, with `2 removed things aren't shown.` and its
+"?" under it (*blessed (jakob 2026-12-07, point 4 (b), and "removed is
+right")*). **Drawn** on
+`TagPage`'s `leftOut` = `all`.
 
 **A comment's head row, over a removed post**: `Removed by its author` in
 the title's place, the removal mark's own line in the system's voice, over
