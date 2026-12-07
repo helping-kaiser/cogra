@@ -67,9 +67,12 @@ import { AFFINITY_AXES } from "@/lib/ui/stance-format";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TaggedRow } from "@/lib/ui/tagged-row";
 import { TransportError } from "@/lib/ui/transport-error";
+import { DialogSurface } from "@/lib/ui2/dialog-surface";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { QuietNote } from "@/lib/ui2/quiet-note";
 
 /** The page's registered prefix (nodes.json `TagPage`, round 60). */
 const NODE = "tagPage";
@@ -83,6 +86,27 @@ export const TAG_NOT_FOUND = "This tag doesn't exist.";
 /** A legal name nothing carries (TagPageEmpty.md:3). */
 export const TAG_EMPTY = "Nothing carries this tag right now.";
 
+/**
+ * The quiet line under the last standing thing: how many removed things the
+ * feed's filter leaves out of this list (TagPage.md:61; copy-voice, the tag's
+ * glimpse). One reads in the house's singular, the numeral kept.
+ */
+export const tagLeftOutLine = (count: number) =>
+  count === 1 ? "1 removed thing isn't shown." : `${count} removed things aren't shown.`;
+/** The "?" dialog's title, which is also the dot's accessible name (TagPage.jsx `HelpDot`). */
+export const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
+/** The "?" dialog's two paragraphs (`TAG_LEFT_OUT_HELP`, _shared.jsx). */
+export const TAG_LEFT_OUT_HELP = [
+  "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",
+  "This list follows your feed's filter: while Removed is off there, removed things are left out here.",
+] as const;
+
+/**
+ * The page's read plus how many removed things the feed's filter left out of
+ * it, kept together so a return from the stream restores the line with the list.
+ */
+type TagRead = HashtagDetail & { readonly leftOut: number };
+
 export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
   const client = useApolloClient();
   const host = useScrollHost();
@@ -92,9 +116,10 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the page as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
   // — this tag's page, opened from the same origin.
-  const origin = useOriginPlace<HashtagDetail>(`tag:${name}:${from ?? ""}`, reader, host);
+  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host);
   const returned = origin.returned;
-  const [hashtag, setHashtag] = useState<HashtagDetail | null>(returned);
+  const [hashtag, setHashtag] = useState<TagRead | null>(returned);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
@@ -126,9 +151,14 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         // own menus stands as its mark until the next read. A removed post
         // and a removed comment alike (round 58).
         const feedFilter = readCommittedFeedFilter(reader) ?? readReaderDefault(reader);
+        // The count is what this filter left out of the read, taken here so a
+        // thing removed from the page's own menu (a mark until the next read)
+        // never joins it.
+        const standing = outcome.value.taggedContent.filter(({ node }) => admitsRemoved(feedFilter, node));
         setHashtag({
           ...outcome.value,
-          taggedContent: outcome.value.taggedContent.filter(({ node }) => admitsRemoved(feedFilter, node)),
+          taggedContent: standing,
+          leftOut: outcome.value.taggedContent.length - standing.length,
         });
       }
     });
@@ -426,6 +456,33 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           })}
         </ul>
       </StageHost>
+      {/* THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:61; the
+          board's `leftOut` row, 8px gap, 4px 16px 0): there only while the
+          feed's Removed is off and the read left something out, with the "?"
+          at its end opening the reason. */}
+      {hashtag.leftOut > 0 && (
+        <div className="flex items-center gap-2 px-4 pt-1" data-testid={`${NODE}.leftOut`}>
+          <QuietNote node={{ path: `${NODE}.leftOut.line` }}>{tagLeftOutLine(hashtag.leftOut)}</QuietNote>
+          <HelpDot
+            ariaLabel={TAG_LEFT_OUT_HELP_TITLE}
+            onOpen={() => setHelpOpen(true)}
+            node={{ path: `${NODE}.leftOut.help` }}
+          />
+        </div>
+      )}
+      {helpOpen && (
+        <DialogSurface
+          title={TAG_LEFT_OUT_HELP_TITLE}
+          body={TAG_LEFT_OUT_HELP}
+          onDismiss={() => setHelpOpen(false)}
+          testId="topic-left-out-dialog"
+          actions={
+            <Button testId="topic-left-out-close" onClick={() => setHelpOpen(false)}>
+              Close
+            </Button>
+          }
+        />
+      )}
       {/* One region for the list: a copied link, a menu's aftermath. */}
       <Snackbar
         testId="topic-snackbar"

@@ -1169,7 +1169,7 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     expect(screen.queryByTestId("tagPage.commentCard")).toBeNull();
     // NEVER a switch of its own: no Removed control stands on the page.
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryByText(/removed/i)).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("with_removed_on_a_removed_tagged_post_stands_as_the_feeds_removed_card_and_a_comment_with_its_mark", async () => {
@@ -1263,6 +1263,85 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     await screen.findByTestId(byNode("tagPage.card", "p2"));
     expect(postCards()).toEqual(["p2"]);
     expect(screen.queryByTestId("tagPage.commentCard")).toBeNull();
+  });
+
+  // TagPage.md:61-63: the quiet line under the last standing thing, and its "?".
+  const line = () => screen.queryByTestId("tagPage.leftOut.line");
+
+  it("the_quiet_line_says_how_many_removed_things_the_filter_left_out_and_the_singular_keeps_the_numeral", async () => {
+    serveTag();
+    const view = renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(line()).toHaveTextContent(/^2 removed things aren't shown.$/);
+    // Under the last standing thing: after the list, in the same column.
+    expect(screen.getByTestId("topic-content-list").compareDocumentPosition(screen.getByTestId("tagPage.leftOut"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    view.unmount();
+    serve("rust", [row(removedPost()), row(postNode("p2", "More Rust"))]);
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(line()).toHaveTextContent(/^1 removed thing isn't shown.$/);
+  });
+
+  it("with_nothing_left_out_or_removed_on_there_is_no_line", async () => {
+    serve("rust", [row(postNode("p2", "More Rust"))]);
+    const view = renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(line()).toBeNull();
+    expect(screen.queryByTestId("tagPage.leftOut.help")).toBeNull();
+    view.unmount();
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    serveTag();
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("tagPage.card", "p2"));
+    expect(postCards()).toEqual(["p1", "p2"]);
+    expect(line()).toBeNull();
+  });
+
+  it("the_question_mark_opens_the_removed_things_dialog_with_both_paragraphs_and_close_closes_it", async () => {
+    serveTag();
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const help = await screen.findByTestId("tagPage.leftOut.help");
+    expect(help).toHaveAccessibleName("Removed things");
+    expect(screen.queryByTestId("topic-left-out-dialog")).toBeNull();
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("topic-left-out-dialog");
+    expect(dialog).toHaveAccessibleName("Removed things");
+    expect(within(dialog).getAllByText(/./).map((element) => element.textContent)).toEqual(
+      expect.arrayContaining([
+        "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",
+        "This list follows your feed's filter: while Removed is off there, removed things are left out here.",
+      ]),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("topic-left-out-dialog")).toBeNull();
+  });
+
+  it("a_thing_removed_from_the_pages_own_menu_stands_as_its_mark_and_does_not_change_the_count", async () => {
+    // Own post p2 (author u1); p1 is left out by the filter.
+    const own = { ...postNode("p2", "More Rust"), id: "p2" };
+    serve("rust", [row(removedPost()), row(own)]);
+    const at = new Date(Date.now() - 60_000).toISOString();
+    server.use(
+      gqlLink.mutation("RemoveContent", () =>
+        HttpResponse.json({
+          data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+        }),
+      ),
+      gqlLink.query("PostRemoval", ({ variables }) =>
+        HttpResponse.json({
+          data: { post: { __typename: "Post", id: variables.id, removal: { __typename: "Removal", at, by: "AUTHOR" } } },
+        }),
+      ),
+    );
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    expect(await screen.findByTestId("tagPage.leftOut.line")).toHaveTextContent("1 removed thing isn't shown.");
+    fireEvent.click(await screen.findByTestId(byNode("tagPage.card.menu", "p2")));
+    fireEvent.click(await screen.findByTestId("tagPage.menuSheet.remove"));
+    fireEvent.click(await screen.findByTestId("topic-menu-remove-confirm-remove"));
+    expect(await screen.findByTestId(byNode("tagPage.card.removalMark", "p2"))).toBeInTheDocument();
+    expect(line()).toHaveTextContent(/^1 removed thing isn't shown.$/);
   });
 
   it("the_readers_saved_default_with_removed_on_admits_it_where_no_filter_is_committed", async () => {
@@ -1419,6 +1498,9 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
   it("every_path_the_registry_gives_TagPage_stands_on_the_page", async () => {
     const live = await census(liveRows());
     const media = await census(mediaRows());
+    // The filter's default (Removed off) leaves the removed rows out: the line.
+    const leftOut = await census([...liveRows(), ...removedRows()]);
+    expect(leftOut.has("tagPage.leftOut")).toBe(true);
     const removed = await census(removedRows(), true);
     const platform = await census(moderatedRows(), true);
     // The `name` chip's `long` (round 63): a name the header's line cuts, so
@@ -1430,7 +1512,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     expect(longName.has("tagPage.name")).toBe(true);
     const missing = registered("TagPage").filter(
       (path) =>
-        !live.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
+        !live.has(path) && !leftOut.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
     );
     expect(missing).toEqual([]);
   });
