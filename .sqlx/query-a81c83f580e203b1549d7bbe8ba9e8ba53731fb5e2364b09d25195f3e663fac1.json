@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH RECURSIVE chain AS (\n               SELECT id, successor_id, revoked_reason\n               FROM auth_refresh_tokens WHERE id = $1 AND user_id = $2\n             UNION ALL\n               SELECT t.id, t.successor_id, t.revoked_reason\n               FROM auth_refresh_tokens t JOIN chain c ON t.id = c.successor_id\n               WHERE c.revoked_reason = 'rotated'\n           )\n           UPDATE auth_refresh_tokens\n           SET revoked_at = NOW(), revoked_reason = 'owner'\n           WHERE id IN (SELECT id FROM chain) AND revoked_at IS NULL\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a81c83f580e203b1549d7bbe8ba9e8ba53731fb5e2364b09d25195f3e663fac1"
+}
