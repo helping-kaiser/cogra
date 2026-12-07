@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,7 +9,21 @@ import { AvatarCrop, AvatarCropRefusal } from "./avatar-crop";
 
 function draw(extra: { opener?: "badge" | "edit"; settling?: boolean } = {}) {
   const handlers = { onCrop: vi.fn(), onNext: vi.fn(), onBack: vi.fn(), onLeave: vi.fn() };
-  render(<AvatarCrop src="blob:face" crop={CENTERED} opener={extra.opener ?? "badge"} settling={extra.settling} {...handlers} />);
+  render(<AvatarCrop picked={{ kind: "fine", src: "blob:face" }} crop={CENTERED} opener={extra.opener ?? "badge"} settling={extra.settling} {...handlers} />);
+  return handlers;
+}
+
+function drawRefused(extra: { opener?: "badge" | "edit"; settling?: boolean } = {}) {
+  const handlers = { onCrop: vi.fn(), onNext: vi.fn(), onBack: vi.fn(), onLeave: vi.fn() };
+  render(
+    <AvatarCrop
+      picked={{ kind: "refused", line: "That file isn't a picture CoGra can read." }}
+      crop={CENTERED}
+      opener={extra.opener ?? "badge"}
+      settling={extra.settling}
+      {...handlers}
+    />,
+  );
   return handlers;
 }
 
@@ -69,6 +86,77 @@ describe("AvatarCrop", () => {
     draw();
     expect(screen.queryByTestId("avatarCrop.settling")).toBeNull();
     expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+  });
+
+  // AvatarCrop.md:49-51, :61 — a refused pick: the circle empty, the line
+  // under it in the error voice, Next standing dimmed and moving nothing on,
+  // no zoom, no Retry, no Remove it; the back arrow the way out.
+  it.each(["badge", "edit"] as const)("opens empty under the refusal's line from the %s", (opener) => {
+    const handlers = drawRefused({ opener });
+    expect(screen.getByTestId("avatar-crop-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.viewport")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByTestId("avatarCrop.zoom")).toBeNull();
+    const line = screen.getByTestId("avatarCrop.refusal");
+    expect(line).toHaveTextContent(/^That file isn't a picture CoGra can read\.$/);
+    expect(line).toHaveAttribute("role", "alert");
+    expect(line.className).toMatch(/\btext-error\b/);
+    // Under the circle, in the zoom's place: before the column's spacer and Next.
+    expect(screen.getByTestId("avatar-crop-empty").nextElementSibling).toBe(line);
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeVisible();
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(handlers.onNext).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /retry|remove it/i })).toBeNull();
+    fireEvent.click(screen.getByTestId("avatarCrop.header.back"));
+    expect(handlers.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the empty circle on the crop's own stage, between its gutters", () => {
+    drawRefused();
+    const stage = screen.getByTestId("avatar-crop-empty");
+    expect(stage.style.aspectRatio).toBe("390 / 390");
+    expect(stage).toHaveAttribute("aria-hidden", "true");
+    expect(stage.className).toMatch(/-mx-6/);
+    const circle = stage.firstElementChild as HTMLElement;
+    expect(circle.style.inset).toBe("24px");
+    expect(circle.className).toMatch(/\brounded-full\b/);
+    expect(circle.className).toMatch(/\bbg-surface-container-highest\b/);
+  });
+
+  // The board draws `picked` and `last` as independent chips: both lines
+  // stand, the refusal under the circle and the settling line over Next.
+  it("keeps the settling line over Next when a refused pick meets a settling change", () => {
+    drawRefused({ settling: true });
+    const refusal = screen.getByTestId("avatarCrop.refusal");
+    const settling = screen.getByTestId("avatarCrop.settling");
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(refusal.compareDocumentPosition(settling) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(settling.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(next).toBeDisabled();
+  });
+
+  // nodes.json `AvatarCrop`: every registered path stands in the state that
+  // draws it — the picture's state for the frame and the hold, the refused
+  // pick's for the refusal.
+  it("wears every path the registry gives AvatarCrop", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    const paths = Object.keys(registry.screens.AvatarCrop!.nodes);
+    expect(paths.length).toBeGreaterThan(0);
+    const worn = new Set<string>();
+    const collect = () =>
+      document.querySelectorAll("[data-testid]").forEach((element) => worn.add(element.getAttribute("data-testid")!));
+    const fine = render(
+      <AvatarCrop picked={{ kind: "fine", src: "blob:face" }} crop={CENTERED} opener="badge" settling onCrop={vi.fn()} onNext={vi.fn()} onBack={vi.fn()} onLeave={vi.fn()} />,
+    );
+    collect();
+    fine.unmount();
+    drawRefused();
+    collect();
+    expect(paths.filter((path) => !worn.has(path))).toEqual([]);
   });
 
   it("says a refusal in the error voice on its registered line", () => {

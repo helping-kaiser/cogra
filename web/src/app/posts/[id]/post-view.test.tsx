@@ -824,7 +824,7 @@ describe("PostView", () => {
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
     const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^Too many tries. Wait a little, then try again.$/,
+      /^Too many tries\. Wait a little, then try again\.$/,
     );
     expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(sheet.open).toBe(true);
@@ -1801,7 +1801,7 @@ describe("PostView", () => {
         const confirm = openReport();
         fireEvent.click(within(confirm).getByTestId("postDetail.reportSheet.report"));
         expect(await within(confirm).findByRole("alert")).toHaveTextContent(
-          /^That didn't go through. Try again.$/,
+          /^That didn't go through\. Try again\.$/,
         );
         expect(within(confirm).getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Retry$/);
         expect(screen.queryByTestId("postDetail.snackbar.message")).toBeNull();

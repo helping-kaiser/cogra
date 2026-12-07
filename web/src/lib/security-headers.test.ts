@@ -30,6 +30,12 @@ describe("security headers", () => {
     expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   });
 
+  it("tells crawlers not to index any route", async () => {
+    const headers = await everyRouteHeaders();
+    expect(headers.has("X-Robots-Tag")).toBe(true);
+    expect(headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
   it("pins the non-script Content-Security-Policy directives", async () => {
     const csp = (await everyRouteHeaders()).get("Content-Security-Policy");
     expect(csp).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'");

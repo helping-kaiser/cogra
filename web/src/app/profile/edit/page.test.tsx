@@ -372,6 +372,54 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.click(screen.getByTestId("profile-edit-avatar-undo"));
     expect(screen.getByTestId("profile-edit-avatar-remove")).toHaveTextContent("Remove");
   });
+
+  // AvatarCrop.md:49-63 — the refusal holds for Change picture too: the crop
+  // opens empty under the line, Next dimmed, the arrow back to the edit.
+  it("opens the crop empty under the refusal for a picked video, and frames the next good pick", async () => {
+    installEncoder();
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
+    const clip = new File([new Uint8Array([0, 0, 0, 0x18]) as BlobPart], "clip.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [clip] } });
+
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe("That file isn't a picture CoGra can read.");
+    expect(screen.getByTestId("avatar-crop-empty")).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Zoom" })).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(screen.queryByTestId("profile-edit")).toBeNull();
+
+    // The arrow is the way out; the edit comes back as it was, nothing picked.
+    fireEvent.click(screen.getByLabelText("Back to the edit"));
+    expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
+    expect(screen.queryByTestId("profile-edit-avatar-undo")).toBeNull();
+
+    // Picking again: a picture this time stands in the circle.
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
+    expect(await screen.findByRole("slider", { name: "Zoom" })).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
+    expect(await screen.findByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+  });
+
+  it("opens the crop empty under the moving GIF's line", async () => {
+    installEncoder();
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const header = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0];
+    const frame = [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0x00];
+    const wave = new File([new Uint8Array([...header, ...frame, ...frame, 0x3b]) as BlobPart], "wave.gif", {
+      type: "image/gif",
+    });
+    fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [wave] } });
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe(
+      "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+    );
+    expect(screen.getByTestId("avatarCrop.next")).toBeDisabled();
+  });
 });
 
 describe("ProfileEditPage", () => {

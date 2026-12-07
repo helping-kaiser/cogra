@@ -506,7 +506,7 @@ describe("the feed's post menu", () => {
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't send. Try again.$/);
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't send\. Try again\.$/);
     expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
     expect(sheet.open).toBe(true);
     expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
@@ -522,7 +522,7 @@ describe("the feed's post menu", () => {
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't go through. Try again.$/);
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
     expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
     expect(sheet.open).toBe(true);
     expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
@@ -536,7 +536,7 @@ describe("the feed's post menu", () => {
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^Too many tries. Wait a little, then try again.$/,
+      /^Too many tries\. Wait a little, then try again\.$/,
     );
     expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(within(sheet).queryByText("Retry")).toBeNull();
