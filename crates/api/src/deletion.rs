@@ -34,9 +34,9 @@
 //! the profile tombstone, the content tombstones read `by: ACCOUNT`.
 
 use common::l1::census::Family;
+use postgres_store::PgPool;
 use postgres_store::deletion::{self as store, Execution};
 use postgres_store::removal::ACCOUNT_REMOVAL;
-use postgres_store::{PgPool, auth as auth_store};
 use uuid::Uuid;
 
 use crate::l1::L1Boundary;
@@ -231,23 +231,6 @@ pub async fn executor_loop<B: L1Boundary>(
                 "account deletions executed"
             ),
             Err(e) => tracing::error!(error = %e, "the account-deletion executor tick failed"),
-        }
-    }
-}
-
-/// Whether a request's access token still speaks for an account with a
-/// login. An access token outlives a deletion's claim by up to its TTL;
-/// the request resolution drops it, so nothing can be signed, written or
-/// read as the executed account from the claim on. A store fault keeps
-/// the viewer: every resolver behind it reads the same store and fails on
-/// its own, and treating an outage as a sign-out would sign every client
-/// out.
-pub async fn viewer_has_login(pool: &PgPool, user_id: Uuid) -> bool {
-    match auth_store::has_login(pool, user_id).await {
-        Ok(live) => live,
-        Err(e) => {
-            tracing::warn!(error = %e, "viewer login check failed; keeping the viewer");
-            true
         }
     }
 }
