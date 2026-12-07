@@ -66,6 +66,8 @@
    `ProfileTabFirstPage`'s, as on `ProfilePosts`. Its `more` is the next
    page that did not come while the cards stand (round 68),
    `ProfileTabNextPage`'s row below the last card, `Notifications`' `more`.
+   Its `refresh-failed` is the pull that did not come with cards on screen,
+   `ProfileTabRefreshFault`'s line above the first card (round 83 part h).
 
    AN APPLICANT'S REPLY (the `reader` chip; jakob 2026-11-13, seam 320-2, 3b —
    this tab is the ruling's model): every card's `Reply` wears the locked
@@ -77,11 +79,11 @@ const ADA_COMMENT_ID = "5e8a1c3d-2b4f-4c6a-9d7e-3f1a2b3c4d5e";
 const ADA_SECOND_COMMENT_ID = "c4d2e6f8-1a3b-4d5c-8e9f-6a7b8c9d0e1f";
 export const PROPS = {
   comments: { editor: "enum", options: ["some", "none", "removed", "moderated", "settling", "settling-two", "pictures", "clip"], default: "some" },
-  load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
+  load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
   reader: { editor: "enum", options: ["member", "applicant"], default: "member" },
   target: { editor: "enum", options: ["live", "removed", "deleted", "swept"], default: "live" },
 };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.comments !== "none" ? "flex" : "none", noneShown: this.props.load === "loaded" && this.props.comments === "none" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", secondLive: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "settling" || this.props.comments === "settling-two" || this.props.comments === "pictures" || this.props.comments === "clip" ? "none" : "contents", secondPictures: this.props.comments === "pictures" ? "contents" : "none", secondClip: this.props.comments === "clip" ? "contents" : "none", secondRemoved: this.props.comments === "removed" ? "contents" : "none", secondModerated: this.props.comments === "moderated" ? "contents" : "none", secondSettling: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", firstLive: this.props.comments === "settling-two" ? "none" : "contents", firstSettling: this.props.comments === "settling-two" ? "contents" : "none", lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" ? "block" : "none", targetLine: this.props.target === "removed" ? "@sol's removed post" : this.props.target === "deleted" ? "“Salt maps of the coast road” — Deleted account" : this.props.target === "swept" ? "a deleted account's removed post" : "“Salt maps of the coast road” — @sol"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" && this.props.comments !== "none" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.comments !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.comments === "none" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", secondLive: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "settling" || this.props.comments === "settling-two" || this.props.comments === "pictures" || this.props.comments === "clip" ? "none" : "contents", secondPictures: this.props.comments === "pictures" ? "contents" : "none", secondClip: this.props.comments === "clip" ? "contents" : "none", secondRemoved: this.props.comments === "removed" ? "contents" : "none", secondModerated: this.props.comments === "moderated" ? "contents" : "none", secondSettling: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", firstLive: this.props.comments === "settling-two" ? "none" : "contents", firstSettling: this.props.comments === "settling-two" ? "contents" : "none", lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" ? "block" : "none", targetLine: this.props.target === "removed" ? "@sol's removed post" : this.props.target === "deleted" ? "“Salt maps of the coast road” — Deleted account" : this.props.target === "swept" ? "a deleted account's removed post" : "“Salt maps of the coast road” — @sol"`;
 
 export function Screen() {
   return (
@@ -107,6 +109,7 @@ export function Screen() {
         </div>
         <TabBar ariaLabel={CHRONICLE_TABS_LABEL} value="comments" tabs={CHRONICLE_TABS} node="tabRow" />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }} data-node="comments">
+        <ProfileTabRefreshFault pad="8px 16px 0" />
         <div style={{ flex: 1, overflow: "hidden", display: "{{someShown}}", flexDirection: "column", gap: 8, padding: "8px 0 0" }}>
           {/* The second comment still settling, at the head of the list: the
               thread's landed reply (`ReplySettled`, `CommentsThreadSheet`'s

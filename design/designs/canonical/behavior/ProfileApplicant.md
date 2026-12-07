@@ -17,7 +17,7 @@ ALWAYS Invites wears the locked look, visibly inactive at the disabled opacity a
 
 WHEN tap Invites -> the snackbar reads You can invite once you're in. AND NEVER a gate screen opens AND NEVER Invites opens
 
-WHEN tap the ask link's copy control -> the ask link lands on the clipboard AND the snackbar reads Link copied
+WHEN tap the ask link's copy control -> the ask link lands on the clipboard AND the snackbar reads Link copied, save on Android 13 and later, where the system's own confirmation answers alone
 
 ALWAYS the page lands with profile.tabRow.postsTab lit, as every profile does, profile.posts.empty reading Nothing here yet.
 
@@ -34,6 +34,8 @@ WHEN tap the bell -> Notifications opens
 WHEN tap the ⋮ -> the sheet holding Saved, History and Share your profile opens over the profile
 
 WHEN tap the gear -> Settings opens
+
+WHEN tap Edit profile GIVEN the reader's Registration has not landed -> the profile edit opens as on a member's profile, its hold looking only at the reader's own last change (jakob 2026-12-04, question 16)
 
 WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
 

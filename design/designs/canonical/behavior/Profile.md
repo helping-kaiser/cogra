@@ -24,6 +24,8 @@ ALWAYS profile.tabRow reads Posts, Comments and Everything, by glyph, each named
 
 WHEN the reader's own profile opens, from any door -> it lands with profile.tabRow.postsTab lit and profile.posts below it as post cards AND NEVER it lands on Everything or Comments
 
+WHEN the reader's own profile is tapped from anywhere, the stream's rail, a card's author, a thread's author, a mention, a search result or a list of people included -> the Profile tab opens at its root, profile.bottomBar.profileSlot lit, profile.band with its gear, chats and bell, profile.identity.handle under profile.identity.name AND NEVER it opens as a drill-in in another tab's stack AND NEVER a back arrow stands over it (jakob 2026-12-04, question 6)
+
 WHEN tap profile.tabRow.everythingTab -> the chronicle stands below profile.tabRow AND the header above stays as it was
 
 ALWAYS the chronicle stands one act to a card, newest first, each card leading with its act's disc, then its verb and snippet, its age on the trailing edge
@@ -94,13 +96,21 @@ WHEN press Android's system Back GIVEN the Profile tab's root is showing -> Feed
 
 WHEN pull down GIVEN the profile stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit and acts stand on screen -> profile.chronicle.refreshFault stands above the first act, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry AND the acts on screen stay readable and live under it, as the feed's failed refresh leaves its posts (jakob 2026-12-04, question 10)
+
+WHEN tap profile.chronicle.refreshFault.retry -> the profile refreshes again AND profile.chronicle.refreshFault goes once the refresh arrives
+
 ALWAYS the system draws no refresh indicator of its own
 
 ALWAYS a return to the profile keeps the list below profile.tabRow and its place as they were left, and reads profile.identity's facts again beneath them, so a signed edit or a changed handle shows on arrival, and the list never moves under the returning reader
 
 ALWAYS a line under the head reads Signing… in the pending marker's quiet register GIVEN a profile or picture change was closed on while it signs, the head standing as it was until the change is taken
 
-WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER the profile edit or the crop opens
+WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER anything happens, the profile edit and the crop included
+
+ALWAYS Edit profile and profile.identity.changeBadge look as they do at rest, never at the disabled opacity, GIVEN the line under the head reads Signing… (jakob 2026-12-04, question 17)
+
+ALWAYS the hold on Edit profile and profile.identity.changeBadge looks only at the reader's own last profile or picture change, never at whether their Registration has landed, so an applicant edits their profile as a member does (jakob 2026-12-04, question 16)
 
 ALWAYS one profile or picture change is in flight at a time, and a change in flight is never answered with the bug notice
 

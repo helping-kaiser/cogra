@@ -33,16 +33,39 @@
    if it does not go through, the post stands as it was and the line under
    its words reads `That didn't go through.` with `Retry`, the act on a
    card's form (round 74, *proposed*; `FeedRemoveConfirm`'s `closedFailed`
-   draws it). The copy is drawn unnamed, so no path moves. */
+   draws it). The copy is drawn unnamed, so no path moves.
+
+   ITS `closedRemoving` AND `closedFailed` ARE THAT ROAD ON THE POST'S PAGE
+   (round 83, part g; jakob 2026-12-04, questions 18 and 19 (a)): the dialog
+   gone, the post's row line stands in the card's one slot under its action
+   row, `FeedRemoveConfirm`'s two lines word for word — `Removing…` quiet
+   while the removal is out, `That didn't go through.` with `Retry` when it
+   fails. Drawn copies carrying no name, as the feed's are. */
 export const NODE = "postDetail";
-export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing"], default: "asking" } };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none"`;
+export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "removing", "closedRemoving", "closedFailed"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", removingShown: this.props.answer === "removing" ? "block" : "none", closedShown: ["closedRemoving", "closedFailed"].includes(this.props.answer) ? "block" : "none", closedRemovingShown: this.props.answer === "closedRemoving" ? "block" : "none", closedFailedShown: this.props.answer === "closedFailed" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
       <DetailHeader items={OWN_POST_MENU} node="header" />
       <DetailColumn>
-        <PostCard {...SOL_POST} variant="detail" bundle={mkBundle(0.1, 1)} node="card" />
+        <PostCard
+          {...SOL_POST}
+          variant="detail"
+          bundle={mkBundle(0.1, 1)}
+          rowLineShown="{{closedShown}}"
+          rowLine={
+            <>
+              <div style={{ display: "{{closedFailedShown}}" }}>
+                <SigningPending row message="That didn't go through." onRetry={() => {}} />
+              </div>
+              <div style={{ display: "{{closedRemovingShown}}" }}>
+                <SigningPending row quiet message="Removing…" />
+              </div>
+            </>
+          }
+          node="card"
+        />
       </DetailColumn>
       <div style={{ display: "{{askingShown}}" }} data-node-chip="answer" data-node-key="asking">
         <RemoveDialog kind="post" node="dialog" />

@@ -1630,6 +1630,143 @@ describe("ProfileScreen", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
   });
 
+  // ProfileOther.md:113 (Profile.md:99) WHEN the pull's refresh does not arrive
+  // GIVEN profile.tabRow.everythingTab is lit and acts stand on screen ->
+  // profile.chronicle.refreshFault stands above the first act, reading Can't
+  // reach the server — this profile can't load right now. with
+  // profile.chronicle.refreshFault.retry AND the acts on screen stay readable
+  // and live under it. :115 (:101) WHEN tap profile.chronicle.refreshFault.retry
+  // -> the profile refreshes again AND profile.chronicle.refreshFault goes once
+  // the refresh arrives.
+  describe("a pull over Everything that did not arrive", () => {
+    const law = "Can't reach the server — this profile can't load right now.";
+
+    async function pulledOverActs(failWith: "list" | "profile") {
+      let profileReads = 0;
+      let profileFails = false;
+      server.use(
+        gqlLink.query("UserProfile", () => {
+          profileReads += 1;
+          return profileFails ? HttpResponse.error() : HttpResponse.json({ data: { user: profile("u2", "ada") } });
+        }),
+        recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]),
+      );
+      const scroller = document.createElement("div");
+      document.body.append(scroller);
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <ProfileScreen handle="ada" />
+        </ScrollHostProvider>,
+      );
+      await openEverything();
+      await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+      if (failWith === "list") server.use(gqlLink.query("ProfileChronicle", () => HttpResponse.error()));
+      else profileFails = true;
+      const { pullsAtTop } = await import("@/test/media-env");
+      pullsAtTop(scroller, PULL_THRESHOLD);
+      return {
+        scroller,
+        profileReads: () => profileReads,
+        heal: () => {
+          profileFails = false;
+          server.use(recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]));
+        },
+      };
+    }
+
+    it("ProfileOther:113 / Profile:99 says the profile's line with Retry above the first act, the acts staying", async () => {
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+      for (const board of ["Profile", "ProfileOther"]) {
+        expect(
+          readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+        ).toContain(
+          `profile.chronicle.refreshFault stands above the first act, reading ${law} with profile.chronicle.refreshFault.retry`,
+        );
+        // Unkeyed, as the chronicle's `loading` and `moreFault` are.
+        expect(registry.screens[board]!.nodes["profile.chronicle.refreshFault"]).toEqual([]);
+        expect(registry.screens[board]!.nodes["profile.chronicle.refreshFault.retry"]).toEqual([]);
+      }
+      const { scroller } = await pulledOverActs("list");
+      const fault = await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      expect(fault).toHaveTextContent(law);
+      expect(within(fault).getByRole("alert").className).toContain("text-error");
+      const retry = within(fault).getByTestId(byNode("profile.chronicle.refreshFault.retry"));
+      expect(retry).toHaveTextContent("Retry");
+      expect(retry.className).toContain("border-outline");
+      // Above the first act, inside the chronicle.
+      const first = screen.getByTestId(byNode("profile.chronicle.act", "1"));
+      expect(screen.getByTestId(byNode("profile.chronicle"))).toContainElement(fault);
+      expect(fault.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The acts stay; never the next page's line, never the first page's fault.
+      expect(first).toBeInTheDocument();
+      expect(screen.queryByTestId("profile-rows-failed")).not.toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("says the same line when the pull's profile read reached no server", async () => {
+      const { scroller, profileReads } = await pulledOverActs("profile");
+      await waitFor(() => expect(profileReads()).toBe(2));
+      expect(await screen.findByTestId(byNode("profile.chronicle.refreshFault"))).toHaveTextContent(law);
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("profile.identity.name"))).toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("ProfileOther:115 / Profile:101 Retry refreshes again: the line stands through a second failure and goes once the refresh arrives", async () => {
+      for (const board of ["Profile", "ProfileOther"]) {
+        expect(
+          readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+        ).toContain(
+          "WHEN tap profile.chronicle.refreshFault.retry -> the profile refreshes again AND profile.chronicle.refreshFault goes once the refresh arrives",
+        );
+      }
+      const { scroller, profileReads, heal } = await pulledOverActs("list");
+      const fault = await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      fireEvent.click(within(fault).getByTestId(byNode("profile.chronicle.refreshFault.retry")));
+      await waitFor(() => expect(profileReads()).toBe(3));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.getByTestId(byNode("profile.chronicle.refreshFault"))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      heal();
+      fireEvent.click(screen.getByTestId(byNode("profile.chronicle.refreshFault.retry")));
+      await waitFor(() => expect(profileReads()).toBe(4));
+      await waitFor(() =>
+        expect(screen.queryByTestId(byNode("profile.chronicle.refreshFault"))).not.toBeInTheDocument(),
+      );
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("leaving Everything takes the line with it", async () => {
+      server.use(
+        gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+        recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]),
+      );
+      const scroller = document.createElement("div");
+      document.body.append(scroller);
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <ProfileScreen handle="ada" />
+        </ScrollHostProvider>,
+      );
+      await openEverything();
+      await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+      server.use(gqlLink.query("ProfileChronicle", () => HttpResponse.error()));
+      const { pullsAtTop } = await import("@/test/media-env");
+      pullsAtTop(scroller, PULL_THRESHOLD);
+      await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      // Leaving Everything takes the line with it; it never follows the reader.
+      fireEvent.click(screen.getByTestId(byNode("profile.tabRow.postsTab")));
+      expect(screen.queryByTestId(byNode("profile.chronicle.refreshFault"))).not.toBeInTheDocument();
+      scroller.remove();
+    });
+  });
+
   // ProfileOther.md:125 (Profile.md:117) WHEN tap profile.chronicle.moreFault.retry
   // -> the first page is read again AND Loading… stands in the row's place once
   // the read is 200ms late.

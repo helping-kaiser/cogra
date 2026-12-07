@@ -94,9 +94,9 @@
    THE DELETION ROW READS `User.deletionPath` (OS-15, seam 140/162; ER-G18):
    one server-computed value, never a pair and never derived from
    `application.*` fields. `BY_LINK` (a member, or an applicant whose
-   Registration landed) opens the request; `IMMEDIATE` (an applicant never
-   funded) the in-app confirm; `LOCKED` (funded, Registration not yet landed)
-   wears the locked look, its tap answering `You can delete your account once your
+   Registration landed) opens the request; `IMMEDIATE` (an applicant
+   whose Registration was never sent, funded or not) the in-app confirm;
+   `LOCKED` (Registration sent, not yet landed) wears the locked look, its tap answering `You can delete your account once your
    registration lands.` — the moment the path turns `BY_LINK`, which can
    come before the vouch lets them in. The group carries no footnote: the
    row's chevron promises the next screen, which says it all (jakob
@@ -166,10 +166,10 @@
    `Retry` at its end; `unveil`'s `failed` the switch's write failing (66),
    the switch back and the row's second line the comfort's revert with
    `Retry`; `lock`'s `refused` a device lock the server would not issue as
-   the don't-remember switch asks for one (38, PROPOSAL: the place), the
+   the don't-remember switch asks for one (38; the place blessed by jakob 2026-12-03), the
    switch back and the general too-many line in the row's second line, no
-   `Retry`; `delete`'s `locked` a funded applicant's refused deletion (61),
-   the row in its locked look and the snackbar drawn inline at the page's
+   `Retry`; `delete`'s `locked` an applicant's deletion refused while the
+   Registration is sent and not landed (61), the row in its locked look and the snackbar drawn inline at the page's
    foot, under the row it answers.
 
    REGISTERED under the `settings` prefix (design ⇄ impl seam 059/061, the Hide

@@ -146,7 +146,9 @@ WHEN tap Report a problem GIVEN no words were kept -> the report opens with its 
 
 WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
 
-WHEN tap Privacy or Terms -> the written document opens
+WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
+
+WHEN tap Terms -> the Terms page opens, its back arrow reading Back to settings
 
 ALWAYS the don't-remember switch's line reads Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out. on the web
 
@@ -197,6 +199,10 @@ WHEN the sign-out has not answered 200ms after the press -> Sign out reads Signi
 ALWAYS the deletion group carries no footnote
 
 ALWAYS the Delete account row's state reads User.deletionPath, the one value the server computes, and never the application's fields
+
+ALWAYS User.deletionPath reads LOCKED GIVEN the applicant's Registration was sent and has not landed
+
+ALWAYS User.deletionPath reads IMMEDIATE GIVEN the applicant's Registration was never sent, whether or not an approval funded the address
 
 WHEN tap Delete account GIVEN User.deletionPath reads IMMEDIATE or BY_LINK and no deletion is in its grace -> the deletion's request screen opens AND NEVER anything is deleted from the row
 

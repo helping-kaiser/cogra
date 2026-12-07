@@ -4,7 +4,7 @@ ALWAYS a signed act whose surface was closed while it signed, and that did not g
 
 ALWAYS didntSign.unsigned rows stand newest first
 
-ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion or Profile change, the age in the house's ladder
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change, the age in the house's ladder
 
 ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
 
@@ -12,7 +12,11 @@ ALWAYS the rest of a batch that landed in part stands as one row, named for what
 
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
-ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here
+ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here, save a hold on the stream that got no word back
+
+ALWAYS a hold on the stream that got no word back stands as one didntSign.unsigned row, an opinion's, named for the hold's target, didntSign.unsigned.state reading Can't reach the server — this may or may not have gone through. (jakob 2026-12-04, question 4)
+
+WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got no word back -> the server is asked what became of the hold first AND the row leaves once the hold proves taken AND the same hold is signed again once it proves not taken AND NEVER a second hold is signed
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 

@@ -7233,7 +7233,7 @@ and the server expires an unfinished act by itself. Options:
 kept picks' review's idiom (`KeptPicksReview`, no confirm, no undo). His call.
 Closed by jakob 2026-12-03, question 12 (as recommended): no control gives a row up; as drawn.
 
-### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 317 · The signing doors of an account that can never sign again: their words · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 72, item 1 (jakob 2026-11-30, 16a). An account with no recovery code whose lock was lost has no
 key anywhere; `FeedLockLost`'s standing card says so. Ruled: every signing door answers as the
@@ -7251,6 +7251,7 @@ comes); (b) one new line per door pointing at the card on the feed; (c) (a) with
 answers kept. Recommendation (a). His call.
 Ruled by jakob 2026-12-03, question 13 (a): each door says the standing card's own sentences, no keep-pending, no keep-the-draft (`FeedLockLost.md`, copy-voice, round 81). Drawn in round 82. His side question is 365.
 Round 82 draws the form as a PROPOSAL on the generic doors (`PadKeyAbsent`'s and `ComposeKeyAbsent`'s `keyIs` = `gone`); the other doors' sidecars point to them.
+Closed by jakob 2026-12-03 (~17:43): "proposal 1 now works and is blessed".
 
 ### 318 · The picture's seal while the last profile change settles · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
@@ -7305,7 +7306,7 @@ holding 86 of its 200 files; (c) leave it undrawn, the square showing the same f
 file. His call.
 Ruled by jakob 2026-12-03, question 21 (a): the existing comment picture. Drawn in round 83.
 
-### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03** · **closed 2026-12-04**
 
 Round 73, item 7. The reader's own avatar on the rail opens their own profile in the stream's stack,
 on Posts, with `Back to the stream` (`Reel.md`, the stack law of 2026-09-10). `Profile` is drawn
@@ -7320,6 +7321,7 @@ Invites, ⋮) kept [lean: the band law]; (b) the own band kept whole, the back a
 wordmark; (c) the arrow in the wordmark's place, the gear kept as the band's trailing control. For
 jakob.
 Ruled by jakob 2026-12-03, question 49 (a): another person's header, the back arrow and the handle, the band gone, the own row kept (`Reel.md`, round 81). Drawn in round 83.
+Closed by jakob 2026-12-04, question 6, which replaces 49 (a): one's own profile, tapped from anywhere, opens as the Profile tab's root, Profile lit, the default header, the handle under the name, no back arrow (`Profile.md`, `Reel.md`); `Profile`'s `from` = `stream` left before the merge (round 83 part f).
 
 ### 324 · Which clip stands after `Undo` on an emptied stream · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
@@ -7503,7 +7505,7 @@ limiting*), a visible `RATE_LIMITED` whose words copy-voice gives ("the token co
 `ResetNew`'s link-check shape, the line over an outlined `Retry` in the screen's place [lean]; (b) the line
 under the heading; (c) a silent retry. A no-answer reading needs words too. For jakob.
 Ruled by jakob 2026-12-03, question 59 (a) (`Verified.md`, `VerifiedApp.md`, round 81). Drawn in round 82. The no-answer reading's words are 366.
-Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a) as a proposal.
+Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a), blessed by jakob 2026-12-03.
 
 ### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
@@ -7534,7 +7536,7 @@ writes the blob). Options: (a) the answered-refusal line in place [lean]; (b) th
 jakob.
 Closed by jakob 2026-12-03, question 62 (a): it reads as a refusal that names no field (`RecoveryCode.md`, copy-voice, round 81).
 
-### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
+### 343 · A key attached whose backup never uploaded · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 78, found on item 3. From the ceremony, `I've written it down` attaches the key and then uploads the
 backup, and the upload needs the attached key (`uploadKeyBackup` refuses an account with no key). A refused
@@ -7543,6 +7545,7 @@ or unanswered upload followed by a closed tab leaves the key attached with no ba
 `I accept the risk` (`KeyDecline`): key made, no backup yet [lean]; (b) the code screen comes back with a
 fresh code; (c) the implementation side's word first on undoing the attach. For jakob.
 Narrowed by jakob 2026-12-03, question 63: "get some research by impl in"; his requirement, extracted: "we need to make sure that users never have their account made un-usable because they started code creation and then the internet or server droppe for a while and now they are stuck." Impl's facts are in (seam 552, C1); the answer waits for his evening with them.
+Closed by jakob 2026-12-03 (~17:17), questions 4 and 5 ("as rec", "jep"): option (a), and an account reads as backed up only once this device saw the code typed back and the upload land (`RecoveryCode.md`, `KeyCeremony.md`, `SettingsBackup.md`, round 83).
 
 ### 344 · An answered fault on a read has no words · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7553,7 +7556,7 @@ answered-refusal line (round 78). Options: (a) the read's no-answer line for bot
 read alike [lean]; (b) `That didn't go through.` with `Retry` in the read's place. For jakob.
 Closed by jakob 2026-12-03, question 64 (a): a read's two answers read alike (copy-voice, `ResetNew.md`, round 81).
 
-### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02** · **narrowed 2026-12-03**
+### 345 · The approval pad when its application turned unusable since it opened · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
 Round 79, item 4, a PROPOSAL not drawn (audit B9; seam 537, point 10). `approveApplicants` refuses
 `BAD_INPUT` pinned to the entry (`approvals.<i>.application`): already approved, already rejected, the
@@ -7570,6 +7573,7 @@ jakob's for the rest [lean: the ask path's ruled shape]; (b) the row leaves the 
 onto Invites, the queue read again, silent or with a snackbar in new words; (c) a line in the pad in
 place of the landing line, new words. In every option no `Retry` re-sends the refused approval. For jakob.
 Narrowed by jakob 2026-12-03, question 65 (a): Set closes the pad and each case answers in its own words, never a resend (`ApprovePad.md`, copy-voice, round 81). Open: the words for approved or closed elsewhere and for can no longer be approved, drafts for him to bless.
+Closed by jakob 2026-12-03 (~17:17), "9. as rec": one snackbar for every case without words, `@rafa's application isn't waiting anymore.` (`ApprovePad.md`, copy-voice; drawn on `Invites`' `afterPad`, round 83).
 
 ### 346 · `Always unveil sensitive content`'s failed write has no reading · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7700,15 +7704,17 @@ rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 dra
 line unchanged.
 Closed by round 82: `Notifications`' `piece` = `answers-removed`, the comment row's line `Removed by its author`, the reply row's `Removed under the platform's rules`.
 
-### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03**
+### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest thing that still stands
 (`FeedTagShapes.md`, copy-voice, round 81). Round 82 draws one state of `Feed · the tag card's shapes`
 where the newest thing was removed, the glimpse naming the next. Not settled by his answer, for the
 drawing round to propose: whether the how-many-more count leaves the removed thing out, and what the card
 reads when nothing that carries the tag still stands.
+Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
+Narrowed by jakob 2026-12-04, questions 2 (a) and 3 (a): the quiet line and the "?" blessed as drawn, the singular `1 removed thing isn't shown.` (`TagPage.md`, copy-voice, round 83 part f). Still open: the card with nothing standing.
 
-### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03**
+### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03**
 
 jakob 2026-12-03, on `Settings · report a problem` (`copy` = `failed`): "why should there be an error to a
 copy to clipboard.. and retry would not fix anything either no? as this is only on the device. i think this
@@ -7716,40 +7722,47 @@ should never happen?" Impl's facts (seam 552, C5): on Android the write document
 unreachable); on the web it can be refused (no focus, a denying policy, an in-app browser) and `Retry`
 would not cure it. Waits for his word on the facts; the design session's recommendation (seam 553): drop
 the state, a refused copy shows no `Copied` and the address stays selectable text. Nothing changed.
+Ruled by jakob 2026-12-03 (~17:17), "12. as rec": the rule is written (`ReportProblem.md`, copy-voice, round 83). The drawn `copy` = `failed` and its path `reportProblem.facts.copyFault` leave in round 84's breaking change (a registered path may not stop rendering).
 
 ### 359 · The Terms page and the Privacy Policy page · *design* · **filed 2026-12-03**
 
 jakob 2026-12-03, question 31 (a): "31 as rec. i will do a session this eve for some." Backlog 23's
 remainder. Round 83 draws one page shape (a title, the text scrolling, Back) with placeholder paragraphs
 for both doors on `Join · @mira invited you`; his text drops in later. Waits for: round 83, then his text.
+Drawn by round 83 (part b): `Terms` and `Privacy`, one reading page with placeholder paragraphs, the Join doors and the Settings rows wired to them. Waits for: his text, and his answers on a dated version line, in-page anchors and a contact block.
+jakob 2026-12-04, chat question 5: the full name, `Privacy Policy`, on Join, Settings and the page's title; drawn in the launch round.
 
-### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03**
+### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 jakob 2026-12-03, question 36 (a), "but yeah lets have a look. i mean error states must not look perfect
 buuut they should look acceptable". The row line reads `Can't reach the server — this may or may not have
 gone through.` with a `Retry` that asks the server first, on `RowSigning` and every host of the hold.
 Waits for: round 83's drawing (two lines under a face), then his look. Not law yet.
+Closed by jakob 2026-12-04, question 4: on a card the sentence stands, wrapping in the card's one row-line slot under the action row, the face level with the other actions (`RowSigning.md`); on the stream the hold becomes a row on `Didn't sign`, its `Retry` asking first (`Reel.md`, `DidntSign`'s `stream-hold`); `Reel`'s `no-word-back` left (round 83 part f). Whether every failure line leaves the stream's rail (his "4b") is open.
+Answered by jakob 2026-12-07 (4b): only the no-word-back line leaves the stream's rail; `That didn't sign.` with `Retry` and `You can't sign right now.` stay on the plate. He may think again after testing on the phone.
 
 ### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
 
 jakob 2026-12-03, question 44 (a): a text that covers both causes (a limit, an account that cannot pay).
 Waits for: new words drafted for him to bless.
 
-### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03**
+### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
 jakob 2026-12-03, question 45 (a): the open screen says so in a line of its own and keeps the text for
 copying. Waits for: the line's words, drafted for him to bless; then round 82 draws it on `Edit post` and
 `Edit comment`.
+Closed by jakob 2026-12-03 (~17:17), "10. as rec": `This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.` (the five edits' sidecars, copy-voice; drawn on `EditCompose`'s `opened`, round 83).
 
-### 363 · An application whose asker deleted their account · *design + contract* · **filed 2026-12-03**
+### 363 · An application whose asker deleted their account · *design + contract* · **filed 2026-12-03** · **closed 2026-12-03**
 
 jakob 2026-12-03, question 56, asked back: whether an applicant is already a full L1 actor; "if the
 account was only existing on l2 in this phase then nothing point at it". Impl's fact (seam 552, C3): while
 the application waits, account, key and address exist on L2 only. The recommendation put to him (seam 553):
 the row leaves the queue and the server refuses the approval; an open pad answers as 345's "can no longer
 be approved" case. Waits for: his word.
+Closed 2026-12-03: decision D, left by jakob to the implementation loop ("we do whatever is easiest for impl here"), which chose the row leaving the queue and the approval refused (seam 566); an open pad answers `That application isn't waiting anymore.` (`Invites.md`, `ApprovePad.md`, round 83). `Invites`' `asker` = `deleted` and `invites.redactedApplication` leave in round 84's breaking change.
 
-### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03**
+### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03** · **narrowed 2026-12-03**
 
 jakob 2026-12-03, question 70: "i think we should/must keep times of when things were deleted. even for
 legal reason this might be necessary. and i like to be able to show it.." `ProfileDeleted`'s rule keeps
@@ -7757,6 +7770,7 @@ legal reason this might be necessary. and i like to be able to show it.." `Profi
 (`Removal.at`); a member's deletion time is stored and served nowhere (no contract field, `User.removal`,
 the husk's shape); an applicant deleted before funding keeps no time. Waits for: impl, after the MVP; the
 applicant's case is his legal call.
+Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 writes don't need anything stored (legally)" (`DeleteAccount.md`, round 83). The item is the member's deletion time alone, after the MVP.
 
 ### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03**
 
@@ -7765,11 +7779,206 @@ whether `Sign out everywhere else` could require the key. Impl's facts (seam 552
 session's recommendation (seam 553: keep it on a session alone, build the sign-out dialog's third
 answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
 account was signed out from another device". Waits for: his word on the facts.
+Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
+a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
+reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
 
-### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03**
+### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
 Round 81, on question 59. `Verified` and `VerifiedApp` now read the budget's refusal in the reset link
 check's shape, but no answer at all has no words there. The reset link's own are `Can't reach the server
 — this link can't be checked right now.` (`ResetNew`). Options: (a) the same line [lean: the same kind
 of landing, words already blessed]; (b) words of its own. For jakob.
 Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
+Closed by jakob 2026-12-03 (~17:17), round 82's proposal 3 "as rec": the drawn `fault` stands.
+
+### 367 · An account whose balance can't cover an act · *design + contract* · **filed 2026-12-03**
+
+jakob 2026-12-03 (~17:52), question 11: "you can draw it already (as we will need it for when we swap
+our stand-in for the real L1 where top ups exist) but it is low prio as we do not need it right now."
+Impl's facts (seam 558): both clients read `You can't sign right now` for one refusal code that covers
+the budgets (waiting cures them) and the balance (never cured in the stand-in; a top-up on the real L1).
+Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
+its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
+then his pick and the words. Beside 361.
+jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed, drawn in a later round; it still waits for the server's distinct refusal above.
+
+### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part c, seam 564 (2). Three reads have no line: the feed's next page (`Feed.md` is silent; the
+web still reads `… new posts can't load right now.`), a refresh of the post's page with the post on screen
+(`PostDetail.md`), and a pull of a profile's Everything with acts on screen (`Profile.md:95`). Options in
+round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the feed's next page, as
+`Saved.md:121`; the feed's refresh shape with `this post` and `this profile`). An answered first read is
+decided (question 64 (a)). Waits for: jakob's pick.
+Closed by jakob 2026-12-04, questions 8, 9 and 10, all (a): `Feed`'s `load` = `more`, `PostDetail`'s `read` = `refresh-failed`, and `Profile`'s and `ProfileOther`'s `load` = `refresh-failed` draw them (round 83 part g).
+
+### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+
+Round 83 part c, seam 564 (1). The step rows are ruled and drawn (`RankPath.md:19-37`, `RankPath.jsx:70`).
+`RankHop.md:7` and `RankRecords.md:5` give the note over a step and the records' line only for an
+opinion: the publish, comment, citation, tag and feeling families, a deleted giver, and a row whose object
+is not the reached thing have no example. Option (a), the row's words with the giver's handle in front
+(as the build shows), is the lean. Waits for: jakob's word.
+Narrowed by jakob 2026-12-04, question 11 (a): the note over a step of every family is the row's words with the giver's handle in front, a deleted giver standing as `a deleted account` (`RankHop.md`, copy-voice, round 83 part g). Left: the records' line for the other families and the note over the reader's own step of the other families (no words in the law).
+
+### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part c, seam 564 (4). The dialog's three failures are drawn (`SignOutConfirm`'s `answer`); the
+pressed answer's face while the lock is taken has no word. Options: (a) `Signing out…`, the row's blessed
+word (`Settings.md:197`) [lean]; (b) the face unchanged; (c) words of its own. Waits for: jakob's pick.
+Closed by jakob 2026-12-04, question 12 (a): the pressed answer reads `Signing out…` (`SignOutConfirm`'s `answer` = `signing`, round 83 part g).
+
+### 371 · The did-not-land cards: order, an expiry while signing, a batch · *design* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part c, seam 564 (7). `ComposeExpired` is registered (`feed.didntLand`). Unruled: the order of
+two cards at once (built: the post's first; both stand above `feed.didntSign`, `Feed.md:5`); a profile
+change that expires while it signs (today the bug notice; lean: the feed card, as a post's); which notice
+stands when a post and its tag fail in one batch (lean: the post's alone). The profile family's card is
+ruled (`ComposeExpired.md:13`) and not drawn. Waits for: jakob's picks.
+Closed by jakob 2026-12-04, questions 13, 14 and 15, all (a): the cards stand newest first; a profile change that expires before its signing is taken closes the seal into `Your profile change didn't land` (`ProfileEditSeal.md`); a post and its tag failing together leave the post's notice alone (`ComposeExpired.md`, round 83 part g).
+
+### 372 · The edit hold's open points · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+
+Round 83 part c, seam 566 (#798). The withdrawn lines while an edit is held (`EditCompose.jsx:127-129`
+and the VALS hide them; `EditCompose.md:157` keeps "everything the reader chose"): a contradiction put
+to jakob, not resolved. `Edit profile` and the badge while `Signing…` (`Profile.md:105`) are undrawn
+(lean: as built, unchanged). Whether an applicant may edit their profile before their Registration lands
+is open (lean: yes, the hold reads only their own last change). `CommentEdit`'s held `Sign the edit` is
+now named (`commentEdit.sign`, `last` = `settling`); `EditCompose`'s is not, because naming it changes
+`postEdit.sign`'s registered key rule. Waits for: jakob's answers; the `EditCompose` name for round 84's
+breaking change.
+Narrowed by jakob 2026-12-04, question 24 (a): the withdrawn lines stay while an edit is held; `EditCompose` and `CommentEdit` at `settling` draw them (round 83 part f). The other points were answered the same evening (16, 17, 23) and go to part g and round 84.
+Narrowed again in round 83 part g: questions 16 and 17 (a) are law (`Profile.md`, `ProfileApplicant.md`: an applicant edits before the Registration lands; `Edit profile` and the badge look unchanged while `Signing…` and a tap does nothing). Left: question 23, `EditCompose`'s held `Sign the edit` is named in round 84's breaking change.
+
+### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-07**
+
+Round 83 part c, seam 566 (#799). `FeedRemoveConfirm` draws `Removing…` (`closedRemoving`) and the
+failure (`closedFailed`) under the card. Open: the stream's closed road (`ReelMenu.md:45`; lean: the
+rail's row line); the post's page and the thread (ruled in `RemoveConfirm.md:23-27` and
+`CommentRemoveConfirm.md:23-27`, undrawn until the next point is settled); the card's two row-line places,
+the comfort line inside `PostCard` and the removal's beneath it (lean: one slot, inside); the dialog closed
+after a failure it showed (lean: as built, nothing removed, no line); the dialog raised again over a
+removal still out (lean: as built). Waits for: jakob's picks.
+Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
+Closed in round 83 part g on jakob's answers of 2026-12-04, questions 18, 20 and 21 (a): the stream's closed road stands on the rail's row line (`ReelMenu`'s `whose` = `own-removing`, `own-remove-failed`); the post's page draws it in the card's slot (`RemoveConfirm`'s `closedRemoving`, `closedFailed`); a dialog closed after a failure removes nothing and leaves no line; a dialog raised again over a removal still out shows `Removing…` and `Close`. The thread waits on a comment card's slot (item 382).
+
+### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
+
+Round 83 part c, seam 564 (5). `DeleteAccountConfirmed`'s link check is listed with the reads in
+copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTERNAL` the no-answer line,
+`Can't reach the server — the deletion can't be confirmed right now.`; but it is also an act, where
+`NetworkError.md:35` says an `INTERNAL` line never says the server can't be reached. Left without a
+pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
+network error answers", which names no shape. Waits for: jakob's reading.
+
+### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part d, the cure's part 1 (auth.md, Device lock: "an account left with no key on the device
+is told so once"). CONTRADICTION: `FeedLockLost.md:3` tells every dead lock, and `:15`-`:17` give an
+account with a code `What you kept here is gone` with `KeyElsewhere`'s card under it; a browser never
+locks a backed key, so a dead lock there leaves the key, and the web tells nothing (PR #800). Options:
+(a) the web tells it too, the `What you kept here is gone` notice alone with no key card, auth.md widened
+[lean: the words exist and the lost draft and picks are worth one notice]; (b) silence on the web, the
+notice narrowed to an account left with no key. Also: `:3` names one dead cause, auth.md three (the lock
+gone, no lock id held, the secret not opening it); and `:13`'s `It was locked when this account was
+signed out from another device` is untrue when the reader's own `Sign out, keep them locked` made the
+lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
+Closed by jakob 2026-12-04, questions 27 (a) and 28 (b): in a browser a dead lock is told by `What you kept here is gone` alone, no key card under it (`FeedLockLost`'s `code` = `made`, `wording` = `browser`); the no-code body drops its cause clause; `FeedLockLost.md:3` names auth.md's three ways a lock dies (round 83 part f). auth.md's "told so once" sentence is the docs loop's to widen.
+
+### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+
+Round 83 part d. `Your key, your draft, any kept picks and what you've seen are cleared from this
+browser when you sign out.` (`Settings.md:153`, `:155`) is still true of the reader's own sign-out and
+says nothing of a session ended elsewhere, which now keeps the key (on the web a backed key in place,
+refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a sentence for the remote
+end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
+refused, with no way to drop it. Waits for: jakob's word.
+Narrowed by jakob 2026-12-04, chat question 29 (a): the line stays as it is. Left: the kept backed key of an account that never signs in here again (w-keepkey).
+
+### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part d, census-8182. CONTRADICTION: `RejectConfirm.md:15` "the dialog stays up until the closing
+answers" against `:31`-`:33` (`Keep it` reads `Close` from the press; tapping it closes the dialog and the
+closing goes on, `Closing it…` on the row); the same pair in `RejectAllConfirm.md:23` against `:39`-`:41`.
+Both clients built `:15` only. The remove dialogs carry the same pair (`RemoveConfirm.md:7`, `:21`-`:23`)
+and #799 built their closed road. Options: (a) the closed road rules and `:15` reads "until the closing
+answers or the reader closes it" [lean: the remove dialogs' built reading]; (b) `:15` rules, the closed
+road leaves. Waits for: jakob's pick.
+Closed by jakob 2026-12-04, question 30 (a): `RejectConfirm.md:15`, `RejectAllConfirm.md:23`, `RemoveConfirm.md:7` and `FeedRemoveConfirm.md:7` read "until the closing (the removal) answers or the reader closes it" (round 83 part g).
+
+### 378 · An immediate deletion keeps nothing, yet the funding row stays · *design* · **filed 2026-12-03** · **closed 2026-12-04**
+
+Round 83 part e, CONTRADICTION: `DeleteAccount.md:35` "CoGra's servers keep nothing of an applicant deleted before
+anything of theirs landed, the moment of the deletion included GIVEN User.deletionPath reads IMMEDIATE" against
+main's `auth.md:701-702` "the funding row and the burn beneath L1 stay with the address, which is never funded
+again" and `erasure.md:268-269` "the burn beneath L1 and the address's funding row stay". Since the merged rule an
+IMMEDIATE applicant may be one an approval funded. Options: (a) the rule gains "save the funding row of an
+address an approval funded" [lean]; (b) the server drops the row too; (c) the rule stays as a statement about the
+person only. Waits for: jakob.
+Closed by jakob 2026-12-04, question 31 (a): `DeleteAccount.md:35` names what stays, the funding row and the burn beneath L1 of an address an approval funded, and the nightly backups until they age out (seven dailies and four weeklies, about thirty days, `deploy/env/backup.env.example`) (round 83 part g).
+
+### 379 · The pending marker still lifts the face off the action row · *design* · **filed 2026-12-04** · **closed 2026-12-07**
+
+Round 83 part f. jakob 2026-12-04, question 4: the face must stay "in one line with the other actions".
+The row lines now stand in the card's slot under the action row (`PostCard`'s `rowLine`), but the
+pending marker (`Waiting for your key`, `Waiting for your review`) still stands in the stance column under
+the face, so the face rises above the other actions on `PadPending` and `PadPendingReview`. Options: (a)
+the marker moves to the same slot under the action row [lean: his rule, one slot]; (b) it stays, a marker
+being no row line. Nothing changed. Waits for: jakob.
+Closed by jakob 2026-12-07, point 2 (a): the marker stands in the post card's row-line slot under the action row, the face level with the other actions (`StanceControl` places it there under `lineBelow`, still named `stance.pending`; `PostCard` keeps its height). `PadPending`, `PadPendingReview`, and the post cards of `PostDetail`, `History` and `Saved` under `pick` draw it (round 83 part g). A comment card has no row-line slot yet; filed as item 382.
+
+### 380 · The void recovery code's line: its place, and the decline over a backed key · *design* · **filed 2026-12-04** · **closed 2026-12-07**
+
+Round 83 part f, question 34 (words blessed "as rec"); seam 575 point 5 and seam 578. The snackbar `That
+code doesn't work for this account. You can make a new one in settings.` is drawn as a PROPOSAL of place
+on `ApplicantWaiting`'s `ending` = `void-code`, where `Key made and backed up.` would stand at the
+ceremony's end. Waits for: jakob's look. Also (seam 578, point 2): where the key already on the device has
+a backup, the decline's `Key made — no backup yet. You can make a code in settings.` is untrue; no drawn
+line covers that ending. Nothing changed; options for him: (a) a line of its own (new words); (b) the
+ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
+Closed by jakob 2026-12-07, points 1 (a) and 4 (c): the void code's place is blessed (the PROPOSAL markers leave `ApplicantWaiting`, `RecoveryCode` and copy-voice); the decline over a backed key reads `Key made and backed up.` (`KeyDecline.md`) (round 83 part g).
+
+### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07**
+
+Round 83 part f, question 4. A hold on the stream with no word back becomes a row on `Didn't sign`
+(`Reel.md`); the law's only signal is the door card at the feed's head (`Feed.md:3`), which the stream
+does not show. Options: (a) nothing on the stream, the door card at the next feed visit; (b) the
+stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
+leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
+Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.
+
+### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07** · **closed 2026-12-07**
+
+Round 83 part g. jakob 2026-12-04, question 19 (a), and 2026-12-07, point 2 (a): a card's row line and
+its pending marker stand in one slot inside the card under the action row, "breaking the alignement of
+the ation row always looks janky". `PostCard` has the slot (part f; the marker joined it in part g).
+`CommentCard`'s action row centres its items too (`CommentCard.jsx`, `alignItems: "center"`), and its
+`StanceControl` takes no `lineBelow`: a kept pick's `Waiting for your key` / `Waiting for your review`
+and a hold's row line still stand under the face, lifting it, on `History`, `Saved` (`commentPick`),
+`ReplyEntry` (`pick`) and the feed's comment cards. The removal's closed line in a thread
+(`CommentRemoveConfirm.md:23`, `:27`) waits on the same slot. Options: (a) `CommentCard` gets the same
+slot, the marker and the row lines in it, `postDetail.threadSheet.commentCard.actionRow.stance.pending`
+and its kin keeping their names [lean: one rule for every card]; (b) a comment's row stays as it is.
+Waits for: jakob.
+Closed by jakob 2026-12-07, point 5 (a): `CommentCard` has `PostCard`'s slot under its action row; the kept pick's marker stands first in it (still named `stance.pending`) and every row line under it, the face level with the other actions (`History`, `Saved`, `ReplyEntry` under `pick`); the thread draws the removal closed on there (`CommentRemoveConfirm`'s `closedRemoving`, `closedFailed`) (round 83 part h).
+
+### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07**
+
+jakob 2026-12-07, points 3 (a) and 2, and his look at `Settings · signing out without a backup` ("still
+missing my choice of showing the user the key he is about to loose"). Two surfaces, one step: the
+sign-out dialog for a key without a backup (`SignOutConfirm`) shows the key itself before it can be
+locked or erased, not only a door to `Show my key`; and the deletion shows the key in the deletion
+process itself and on the seven days' waiting screens (`DeleteAccount`, `DeleteAccountPending`). Drawn in
+the launch round with the deletion's key step, one step for both (new words: proposals on the boards).
+Waits for: the launch round.
+
+### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07**
+
+jakob 2026-12-07, points 10 ("as rec"), 1 (a) and 2. After an applicant's press of `Delete my account`, a
+"don't remember" device removes the account's key, draft and picks, and a remembered account's key stays,
+both clients alike; the step before the press says this device will not keep the key. The export step is
+always shown and never blocks, going on without the key being an explicit second choice; the key is shown
+in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
+is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
+stand. Waits for: the launch round.

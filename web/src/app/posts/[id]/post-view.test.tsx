@@ -4651,9 +4651,91 @@ describe("PostView — opened from the feed", () => {
     });
 
     read.release();
-    expect(await screen.findByTestId("post-thread-transport-error")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.refreshFault"))).toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.card.title"))).toHaveTextContent("The title");
     expect(screen.queryByTestId("post-transport-error")).not.toBeInTheDocument();
+  });
+
+  // PostDetail.md:15 WHEN a refresh does not arrive GIVEN the post is on screen
+  // -> postDetail.refreshFault stands directly above postDetail.card, reading
+  // Can't reach the server — this post can't load right now. with
+  // postDetail.refreshFault.retry AND postDetail.card stays readable and live under it.
+  it("PostDetail:15 a failed refresh says the post's line with Retry directly above the card", async () => {
+    const law = "Can't reach the server — this post can't load right now.";
+    expect(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "PostDetail.md"), "utf8"),
+    ).toContain(`postDetail.refreshFault stands directly above postDetail.card, reading ${law} with postDetail.refreshFault.retry`);
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(Object.keys(registry.screens.PostDetail!.nodes)).toEqual(
+      expect.arrayContaining(["postDetail.refreshFault", "postDetail.refreshFault.retry"]),
+    );
+    const data = detail("u1", []);
+    server.use(gqlLink.query("PostDetail", () => HttpResponse.error()));
+    renderWithProviders(<PostView postId="p1" />, {
+      writeSigner: fakeWriteSigner(),
+      cache: feedCache(feedNode(data, 0)),
+    });
+    const fault = await screen.findByTestId(byNode("postDetail.refreshFault"));
+    expect(fault).toHaveTextContent(law);
+    // The failure voice, as the feed's failed refresh says it.
+    expect(within(fault).getByRole("alert").className).toContain("text-error");
+    const retry = within(fault).getByTestId(byNode("postDetail.refreshFault.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    expect(retry.className).toContain("border-outline");
+    // Directly above the card: the next thing the page draws is the post.
+    const card = screen.getByTestId(byNode("postDetail.card"));
+    expect(fault.parentElement?.nextElementSibling?.contains(card) ?? false).toBe(true);
+    expect(fault.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The card stays, and no nothing-loaded page stands in its place.
+    expect(screen.getByTestId(byNode("postDetail.card.title"))).toHaveTextContent("The title");
+    expect(screen.queryByTestId("post-transport-error")).not.toBeInTheDocument();
+  });
+
+  // PostDetail.md:17 WHEN tap postDetail.refreshFault.retry -> the post is read
+  // again AND postDetail.refreshFault goes once the read arrives.
+  it("PostDetail:17 Retry reads the post again; the line holds until the read arrives, and through a second failure", async () => {
+    expect(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "PostDetail.md"), "utf8"),
+    ).toContain("WHEN tap postDetail.refreshFault.retry -> the post is read again AND postDetail.refreshFault goes once the read arrives");
+    const data = detail("u1", []);
+    let asked = 0;
+    let answer: "fail" | "ok" = "fail";
+    let release: () => void = () => {};
+    server.use(
+      gqlLink.query("PostDetail", async () => {
+        asked += 1;
+        if (asked > 1)
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        return answer === "fail" ? HttpResponse.error() : HttpResponse.json({ data });
+      }),
+    );
+    renderWithProviders(<PostView postId="p1" />, {
+      writeSigner: fakeWriteSigner(),
+      cache: feedCache(feedNode(data, 0)),
+    });
+    await screen.findByTestId(byNode("postDetail.refreshFault"));
+    // A second failure: the line stands, Retry still offered.
+    fireEvent.click(screen.getByTestId(byNode("postDetail.refreshFault.retry")));
+    await waitFor(() => expect(asked).toBe(2));
+    expect(screen.getByTestId(byNode("postDetail.refreshFault"))).toBeInTheDocument();
+    act(() => release());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId(byNode("postDetail.refreshFault.retry"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.card.title"))).toHaveTextContent("The title");
+    // The read arrives: the line goes.
+    answer = "ok";
+    fireEvent.click(screen.getByTestId(byNode("postDetail.refreshFault.retry")));
+    await waitFor(() => expect(asked).toBe(3));
+    expect(screen.getByTestId(byNode("postDetail.refreshFault"))).toBeInTheDocument();
+    act(() => release());
+    await waitFor(() => expect(screen.queryByTestId(byNode("postDetail.refreshFault"))).not.toBeInTheDocument());
+    expect(screen.getByTestId(byNode("postDetail.card.title"))).toHaveTextContent("The title");
   });
 
   it("turns the cached card to not-found when the post no longer resolves", async () => {

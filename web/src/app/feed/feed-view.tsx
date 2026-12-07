@@ -60,6 +60,7 @@ import {
   SIGN_IN_OR_JOIN,
 } from "@/lib/ui/borrowed-view-band";
 import { Button } from "@/lib/ui/button";
+import { InlineAction } from "@/lib/ui2/inline-action";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { notificationsHref } from "@/lib/notifications/origin";
@@ -276,6 +277,11 @@ const NOTHING: DataNode = { path: "feed.nothing" };
 export const FEED_FAULT = "Can't reach the server — the feed can't load right now.";
 const FAULT: DataNode = { path: "feed.fault" };
 const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
+/** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
+export const COULDNT_LOAD_MORE = "Couldn't load more";
+const MORE_FAULT: DataNode = { path: "feed.moreFault" };
+/** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
+export const MORE_LOADING_AFTER_MS = 200;
 export const SHOWING_NOTHING = "Everything is switched off.";
 export const SHOW_POSTS_AGAIN = "Show posts again";
 
@@ -524,6 +530,10 @@ export function FeedView({
   );
   const [loading, setLoading] = useState(remembered === null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Which next-page read is out, and which one has run 200ms late: the timer
+  // marks the read it was started for, so an answered read is never shown late.
+  const [moreRead, setMoreRead] = useState(0);
+  const [lateMore, setLateMore] = useState<number | null>(null);
   const [transportFault, setTransportFault] = useState<TransportFault | null>(null);
   // THE FEED'S ONE SNACKBAR (`feed.snackbar`): a copied link, and the
   // aftermath of what the card menus did.
@@ -815,6 +825,7 @@ export function FeedView({
     const feed = feedRef.current;
     if (loadingMore || !hasNextPage || endCursor === null || feed === null) return;
     const mine = ask.current;
+    setMoreRead((read) => read + 1);
     setLoadingMore(true);
     const outcome = await feed.window(Number(endCursor), io);
     if (!alive.current) return;
@@ -842,6 +853,16 @@ export function FeedView({
     onReach: loadMore,
     enabled: hasNextPage && transportFault !== "append",
   });
+  useEffect(() => {
+    if (!loadingMore) return;
+    const timer = window.setTimeout(() => setLateMore(moreRead), MORE_LOADING_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [loadingMore, moreRead]);
+  const moreLate = loadingMore && lateMore === moreRead;
+  // A failed page's row holds through the first 200ms of its Retry, so a
+  // quick answer never flashes it; past that `Loading…` stands in its place.
+  const moreFaultShown = hasNextPage && transportFault === "append" && !moreLate;
+  const moreLoadingShown = loadingMore && (transportFault !== "append" || moreLate);
   // WHAT IS DRAWN: the held pages less the hidden people's rows (FeedHidden.md
   // :3) — they leave, the rows behind move up, and nothing marks the space.
   // The pages themselves keep them, so Undo stands the feed as it was (:11)
@@ -1163,29 +1184,25 @@ export function FeedView({
           ))}
         </ul>
       </StageHost>
+      {/* A NEXT PAGE THAT DID NOT ARRIVE ends the list (Feed.md:25; `Feed`'s
+          `load` = `more`, `ProfileMoreFailed`'s row): the posts on screen
+          stay, and the quiet line with its inline Retry stands where the page
+          would have — never the error colour, never the top-of-page fault. */}
+      {moreFaultShown && (
+        <div className="px-3">
+          <p role="alert" className="m-0 px-1 pb-4 pt-2 text-body-medium text-on-surface-variant" {...testAttributes(MORE_FAULT)}>
+            {COULDNT_LOAD_MORE} <span aria-hidden="true">—</span>{" "}
+            <InlineAction size="sm" node={part(MORE_FAULT, "retry")} onClick={() => void loadMore()}>
+              Retry
+            </InlineAction>
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-4 px-6 pt-4">
         {/* The slot the next page fills. At rest it is empty — the page comes
             because the reader kept going. In flight it is the list's own
-            loading line, and a page that did not arrive stands here with its
-            way back (`ProfileMoreFailed`, the drawn twin of this row). */}
-        {hasNextPage && transportFault === "append" && (
-          <div className="flex items-center justify-center gap-3">
-            <TransportError
-              testId="feed-load-more-error"
-              message="Can't reach the server — new posts can't load right now."
-            />
-            <Button
-              testId="feed-load-more-retry"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadMore()}
-              disabled={loadingMore}
-            >
-              Retry
-            </Button>
-          </div>
-        )}
-        {loadingMore && (
+            loading line. */}
+        {moreLoadingShown && (
           <p
             role="status"
             aria-live="polite"

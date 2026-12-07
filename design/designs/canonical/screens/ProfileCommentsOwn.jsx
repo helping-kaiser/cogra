@@ -12,7 +12,9 @@
    re-ask's sixteenth): only `Everything` carries the applicant's sentence.
    The `load` chip draws the first page's wait and failure,
    `ProfileTabFirstPage`'s, as on `ProfileComments`, and its `more` the next
-   page that did not come, `ProfileTabNextPage`'s (round 68).
+   page that did not come, `ProfileTabNextPage`'s (round 68), and its
+   `refresh-failed` the pull that did not come with cards on screen,
+   `ProfileTabRefreshFault`'s line above the first card (round 83 part h).
 
    YOUR REMOVED COMMENT KEEPS ITS PLACE (round 57; jakob 2026-11-18,
    profiles (a), no toggle) — the `comments` chip's `removed`: @sol's comment
@@ -37,12 +39,13 @@
 export const NODE = "profile";
 export const PROPS = {
   comments: { editor: "enum", options: ["some", "none", "removed", "moderated", "settling", "settling-two"], default: "some" },
-  load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
+  load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
 };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.comments !== "none" ? "contents" : "none", noneShown: this.props.load === "loaded" && this.props.comments === "none" ? "block" : "none", liveShown: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "settling" || this.props.comments === "settling-two" ? "none" : "contents", removedShown: this.props.comments === "removed" ? "contents" : "none", moderatedShown: this.props.comments === "moderated" ? "contents" : "none", settlingShown: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.comments === "settling-two" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" && this.props.comments !== "none" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.comments !== "none" ? "contents" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.comments === "none" ? "block" : "none", liveShown: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "settling" || this.props.comments === "settling-two" ? "none" : "contents", removedShown: this.props.comments === "removed" ? "contents" : "none", moderatedShown: this.props.comments === "moderated" ? "contents" : "none", settlingShown: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.comments === "settling-two" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
 export function Screen() {
   return (
     <ProfileTabTop own tab="comments">
+      <ProfileTabRefreshFault />
       <div style={{ display: "{{someShown}}" }}>
       <div style={{ display: "{{liveShown}}" }} data-node-chip="comments" data-node-key="some">
       <CommentCard
