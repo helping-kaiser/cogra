@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -108,8 +109,10 @@ class FeedMenuReportTest {
         openReport()
         compose.onAllNodesWithTag("feed.menuSheet").assertCountEquals(0)
         compose.onNodeWithTag("feed.reportSheet.title").assertTextEquals("Report this post?")
-        compose.onNodeWithTag("feed.reportSheet.body")
-            .assertTextEquals("It goes to the people who run CoGra for a look.")
+        // `ReportPostSheet` draws the title and the pair, nothing more.
+        compose.onAllNodesWithTag("feed.reportSheet.body").assertCountEquals(0)
+        compose.onAllNodesWithTag("feed_report_sheet_line").assertCountEquals(0)
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Report")
         assertThat(reports.targets).isEmpty()
     }
 
@@ -125,7 +128,7 @@ class FeedMenuReportTest {
         compose.onAllNodesWithTag("feed.snackbar").assertCountEquals(0)
     }
 
-    /** ReportConfirm.md:11 — the commit sends the mail (ruling 75). */
+    /** ReportConfirm.md:9 — the commit sends the mail (ruling 75). */
     @Test
     fun report_confirm_sends_the_mail_and_snackbars_reported() {
         renderFeed()
@@ -137,49 +140,69 @@ class FeedMenuReportTest {
         compose.onAllNodesWithTag("feed.reportSheet").assertCountEquals(0)
     }
 
-    /** ReportConfirm.md:15 — the day's reports spent (FC-G15). */
-    @Test
-    fun a_rate_limited_report_answers_with_the_no_answer_snackbar() {
-        reports.answers += Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "rate limited")))
+    /** Press the commit once with [answer] scripted; the sheet must still stand. */
+    private fun pressReportAnswered(answer: Outcome<java.time.Instant>) {
+        reports.answers += answer
         renderFeed()
         openReport()
         compose.onNodeWithTag("feed.reportSheet.report").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("feed.snackbar.message", useUnmergedTree = true)
-            .assertTextEquals("That didn't send. Try again.")
-        // The sheet stays, so the reader can try again.
         compose.onNodeWithTag("feed.reportSheet").assertExists()
+        // NEVER the snackbar: not the failure, and not `Reported.`.
+        compose.onAllNodesWithTag("feed.snackbar").assertCountEquals(0)
     }
 
-    /** ReportConfirm.md:15 — the thing gone (FC-G15). */
+    /** FeedReportConfirm.md:11 — no answer: the line in the sheet, the commit reads Retry. */
     @Test
-    fun a_refused_report_keeps_the_sheet_and_snackbars_that_didnt_send() {
-        reports.answers += Outcome.Refused(listOf(UserError(ErrorCode.NOT_FOUND, "gone", listOf("target"))))
-        renderFeed()
-        openReport()
-        compose.onNodeWithTag("feed.reportSheet.report").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("feed.snackbar.message", useUnmergedTree = true)
-            .assertTextEquals("That didn't send. Try again.")
-        compose.onNodeWithTag("feed.reportSheet").assertExists()
+    fun a_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry() {
+        pressReportAnswered(Outcome.Failed(java.io.IOException("offline")))
+        compose.onNodeWithTag("feed_report_sheet_line").assertTextEquals("That didn't send. Try again.")
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Retry")
     }
 
-    /** ReportConfirm.md:13 — no answer reaches the device. */
+    /** FeedReportConfirm.md:13 — refused or the thing gone: its own line, Retry. */
     @Test
-    fun a_report_with_no_answer_keeps_the_sheet_and_snackbars_that_didnt_send() {
-        reports.answers += Outcome.Failed(java.io.IOException("offline"))
-        renderFeed()
-        openReport()
+    fun a_refused_report_keeps_the_sheet_with_its_line_and_retry() {
+        pressReportAnswered(Outcome.Refused(listOf(UserError(ErrorCode.NOT_FOUND, "gone", listOf("target")))))
+        compose.onNodeWithTag("feed_report_sheet_line").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Retry")
+    }
+
+    /** FeedReportConfirm.md:15 — the day's reports spent: its line, Report keeps its word. */
+    @Test
+    fun a_rate_limited_report_keeps_the_sheet_and_report_keeps_its_word() {
+        pressReportAnswered(Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "rate limited"))))
+        compose.onNodeWithTag("feed_report_sheet_line")
+            .assertTextEquals("Too many tries. Wait a little, then try again.")
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Report")
+        compose.onAllNodesWithText("Retry").assertCountEquals(0)
+    }
+
+    /** ReportConfirm.md:11 then :9 — Retry asks the same report again, and gone out it closes as Reported. */
+    @Test
+    fun retry_sends_the_same_report_again_and_closes_on_reported() {
+        pressReportAnswered(Outcome.Failed(java.io.IOException("offline")))
         compose.onNodeWithTag("feed.reportSheet.report").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("feed.snackbar.message", useUnmergedTree = true)
-            .assertTextEquals("That didn't send. Try again.")
-        compose.onNodeWithTag("feed.reportSheet").assertExists()
+        assertThat(reports.targets).containsExactly("p1", "p1").inOrder()
+        compose.onNodeWithTag("feed.snackbar.message", useUnmergedTree = true).assertTextEquals("Reported.")
+        compose.onAllNodesWithTag("feed.reportSheet").assertCountEquals(0)
+    }
+
+    /** The board's default state is `asking`: closed and raised again, the sheet asks afresh. */
+    @Test
+    fun a_closed_sheet_raised_again_asks_afresh() {
+        pressReportAnswered(Outcome.Failed(java.io.IOException("offline")))
+        compose.onNodeWithTag("feed.reportSheet.cancel").performClick()
+        compose.waitForIdle()
+        openReport()
+        compose.onAllNodesWithTag("feed_report_sheet_line").assertCountEquals(0)
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Report")
     }
 
     /**
-     * ReportConfirm.md:3-11 on the detail, the board that registers the sheet:
-     * it wears `postDetail.reportSheet` and its title, body, report and cancel.
+     * ReportConfirm.md:3-9 on the detail, the board that registers the sheet:
+     * it wears `postDetail.reportSheet` and its title, report and cancel.
      */
     @Test
     fun the_detail_confirm_wears_the_registered_report_sheet() {
@@ -197,8 +220,7 @@ class FeedMenuReportTest {
         }
         compose.onNodeWithTag("postDetail.reportSheet").assertExists()
         compose.onNodeWithTag("postDetail.reportSheet.title").assertTextEquals("Report this post?")
-        compose.onNodeWithTag("postDetail.reportSheet.body")
-            .assertTextEquals("It goes to the people who run CoGra for a look.")
+        compose.onAllNodesWithTag("postDetail.reportSheet.body").assertCountEquals(0)
         compose.onNodeWithTag("postDetail.reportSheet.cancel").assertExists()
         compose.onNodeWithTag("postDetail.reportSheet.report").performClick()
         compose.waitForIdle()

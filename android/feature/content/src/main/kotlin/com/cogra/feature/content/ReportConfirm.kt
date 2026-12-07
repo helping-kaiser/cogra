@@ -1,7 +1,7 @@
 // REPORT, CONFIRMED BEFORE IT GOES (design/designs/canonical/screens/
 // ReportConfirm.jsx; ruling 75). What a menu's tail row opens: one sheet
-// naming the thing, one body line saying what happens, and the pair
-// Report / Cancel.
+// naming the thing and the pair Report / Cancel. A press that does not go
+// out keeps the sheet up with its fault line above the pair.
 //
 // A SHEET, NOT A THINK-TWICE DIALOG. Reporting destroys nothing, so it takes
 // the sheet's grammar: the menu closes and this rises in its place, the
@@ -30,6 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,10 +42,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.report.ReportRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,8 +57,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** How a report came out, for the thing it named. */
-data class ReportOutcome(val target: String, val sent: Boolean)
+/**
+ * Why a press did not go out (ReportConfirm.md:11-15; `_shared.jsx`
+ * `REPORT_FAULT_LINES`): no answer, refused or gone, or the day's reports
+ * spent. The first two turn the commit into `Retry`; a spent day keeps
+ * `Report`, since asking again at once meets the same answer.
+ */
+enum class ReportFault(@StringRes internal val line: Int, internal val retries: Boolean) {
+    Failed(R.string.content_report_not_sent, retries = true),
+    Refused(R.string.content_report_not_through, retries = true),
+    Limited(R.string.content_report_limited, retries = false),
+    ;
+
+    companion object {
+        /** The fault an answer reads as, or null when the report went out. */
+        fun of(outcome: Outcome<*>): ReportFault? = when (outcome) {
+            is Outcome.Success -> null
+            is Outcome.Failed -> Failed
+            is Outcome.Refused -> if (outcome.errors.any { it.code == ErrorCode.RATE_LIMITED }) Limited else Refused
+        }
+    }
+}
+
+/** The commit's word after this fault: `Retry` where asking again may answer, else `Report`. */
+@StringRes
+private fun ReportFault?.commitWord(): Int =
+    if (this?.retries == true) R.string.content_report_retry else R.string.content_report_report
+
+/** How a report came out, for the thing it named: [fault] null means it went out. */
+data class ReportOutcome(val target: String, val fault: ReportFault?)
 
 data class ReportUiState(
     /** The report in flight, if any: the commit stands down so one tap sends one mail. */
@@ -79,8 +111,8 @@ class ReportViewModel @Inject constructor(
         if (_state.value.sending != null) return
         _state.update { it.copy(sending = target) }
         viewModelScope.launch {
-            val sent = reports.sendReport(target) is Outcome.Success
-            _state.update { ReportUiState(sending = null, outcome = ReportOutcome(target, sent)) }
+            val fault = ReportFault.of(reports.sendReport(target))
+            _state.update { ReportUiState(sending = null, outcome = ReportOutcome(target, fault)) }
         }
     }
 
@@ -129,9 +161,10 @@ private fun GuestReport(onRequireAccount: () -> Unit, onDismiss: () -> Unit) {
  * its aftermath on that surface's snackbar through [notify].
  *
  * Gone through: the sheet closes and the snackbar says `Reported.`
- * (ReportConfirm.md:11). Refused — the day's reports spent, the thing gone —
- * or unanswered: the sheet stays so the reader can try again, and the
- * snackbar reads the shared no-answer line and NEVER `Reported.` (:13-15).
+ * (ReportConfirm.md:9). Otherwise the sheet stays with its [ReportFault]'s
+ * line above the pair, and the snackbar NEVER carries the failure (:11-15).
+ * The fault lives as long as this sheet: closed and opened again, it asks
+ * afresh, as the board's default `asking` state draws it.
  *
  * [notify] belongs to the host, not to this sheet: a snackbar raised in the
  * sheet's own scope would be cancelled by the sheet closing on success.
@@ -147,22 +180,22 @@ fun ReportSheetRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sentLine = stringResource(R.string.content_report_sent)
-    val notSentLine = stringResource(R.string.content_report_not_sent)
+    var fault by rememberSaveable(ask.target) { mutableStateOf<ReportFault?>(null) }
     LaunchedEffect(state.outcome) {
         val outcome = state.outcome ?: return@LaunchedEffect
         viewModel.outcomeConsumed()
         // An answer about another thing — a report this sheet did not send —
         // is not this sheet's to tell.
         if (outcome.target != ask.target) return@LaunchedEffect
-        if (outcome.sent) {
+        fault = outcome.fault
+        if (outcome.fault == null) {
             notify(sentLine)
             onDismiss()
-        } else {
-            notify(notSentLine)
         }
     }
     ReportConfirmSheet(
         kind = ask.kind,
+        fault = fault,
         sending = state.sending != null,
         onReport = { viewModel.send(ask.target) },
         onDismiss = onDismiss,
@@ -172,15 +205,18 @@ fun ReportSheetRoute(
 }
 
 /**
- * The sheet itself: the heading naming the thing (ReportConfirm.md:5), the
- * one body line (:7), and the pair. It covers the surface beneath, whose
- * stage stops until it drops (Feed.md:31).
+ * The sheet itself, as `_shared.jsx` `ReportPostSheet` draws it: the heading
+ * naming the thing (ReportConfirm.md:5), the [fault]'s line when the last
+ * press did not go out, and the pair — nothing more about where a report
+ * goes, so no body line and no registered `body` node. It covers the surface
+ * beneath, whose stage stops until it drops (Feed.md:31).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReportConfirmSheet(
     kind: ReportKind,
     sending: Boolean,
+    fault: ReportFault? = null,
     onReport: () -> Unit,
     onDismiss: () -> Unit,
     testTag: String,
@@ -208,15 +244,15 @@ internal fun ReportConfirmSheet(
                     .padding(top = Space.x4, bottom = Space.x2)
                     .testTag(node?.div("title")?.tag ?: "${testTag}_title"),
             )
-            Text(
-                text = stringResource(R.string.content_report_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(horizontal = Space.x6)
-                    .padding(bottom = Space.x2)
-                    .testTag(node?.div("body")?.tag ?: "${testTag}_body"),
-            )
+            // The board draws the fault line unnamed, so the tag is the host's
+            // test tag and no registered path moves.
+            if (fault != null) {
+                ErrorLine(
+                    text = fault.line,
+                    testTag = "${testTag}_line",
+                    modifier = Modifier.padding(horizontal = Space.x6).padding(top = Space.x2),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,7 +271,7 @@ internal fun ReportConfirmSheet(
                     enabled = !sending,
                     modifier = Modifier.testTag(node?.div("report")?.tag ?: "${testTag}_report"),
                 ) {
-                    Text(stringResource(R.string.content_report_report))
+                    Text(stringResource(fault.commitWord()))
                 }
             }
         }
