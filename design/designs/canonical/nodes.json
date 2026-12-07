@@ -5644,6 +5644,7 @@
         "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -5772,6 +5773,12 @@
         ],
         "feed.loading": [
           "loading"
+        ],
+        "feed.moreFault": [
+          "more"
+        ],
+        "feed.moreFault.retry": [
+          "more"
         ],
         "feed.refreshFault": [
           "refresh-failed"
@@ -13572,7 +13579,8 @@
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "postDetail.refreshFault": "the read chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -13666,7 +13674,13 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
-        "postDetail.newerVersion": []
+        "postDetail.newerVersion": [],
+        "postDetail.refreshFault": [
+          "refresh-failed"
+        ],
+        "postDetail.refreshFault.retry": [
+          "refresh-failed"
+        ]
       }
     },
     "PostDetailHidden": {
@@ -14134,6 +14148,8 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
+        "profile.chronicle.refreshFault": [],
+        "profile.chronicle.refreshFault.retry": [],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -15839,6 +15855,8 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
+        "profile.chronicle.refreshFault": [],
+        "profile.chronicle.refreshFault.retry": [],
         "profile.header": [],
         "profile.header.back": [],
         "profile.header.title": [],
@@ -17887,24 +17905,34 @@
         "reel.caption": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.description": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.handle": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.more": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.title": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.menuSheet": [],
         "reel.menuSheet.cite": [
@@ -17946,52 +17974,72 @@
         "reel.rail": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.author": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.comments": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.menu": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.score": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.score.value": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.share": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance.anchor": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance.anchor.face": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.seekLine": [],
         "reel.snackbar": [
@@ -23081,16 +23129,19 @@
         "settings.credentials.password.label": [],
         "settings.credentials.password.status": [],
         "settings.dialog": [
+          "signing",
           "failed",
           "refused",
           "limited"
         ],
         "settings.dialog.body": [
+          "signing",
           "failed",
           "refused",
           "limited"
         ],
         "settings.dialog.erase": [
+          "signing",
           "failed",
           "refused",
           "limited"
@@ -23101,16 +23152,19 @@
           "limited"
         ],
         "settings.dialog.lock": [
+          "signing",
           "failed",
           "refused",
           "limited"
         ],
         "settings.dialog.recovery": [
+          "signing",
           "failed",
           "refused",
           "limited"
         ],
         "settings.dialog.title": [
+          "signing",
           "failed",
           "refused",
           "limited"
