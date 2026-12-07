@@ -12,6 +12,10 @@ ALWAYS postDetail.newerVersion stands in the page's flow and scrolls with it, fu
 
 WHEN tap postDetail.newerVersion -> postDetail.card swaps in place to the newest version of the post, its tags and its citations AND postDetail.newerVersion goes
 
+WHEN a refresh does not arrive GIVEN the post is on screen -> postDetail.refreshFault stands directly above postDetail.card, reading Can't reach the server — this post can't load right now. with postDetail.refreshFault.retry AND postDetail.card stays readable and live under it, as the feed's refresh fault leaves its posts (jakob 2026-12-04, question 9)
+
+WHEN tap postDetail.refreshFault.retry -> the post is read again AND postDetail.refreshFault goes once the read arrives
+
 WHEN a fresh read finds the post or any of its parts redacted -> the redaction shows in postDetail.card at once, with its mark AND NEVER it waits behind postDetail.newerVersion
 
 ALWAYS postDetail.card.actionRow reads postDetail.card.actionRow.stance, then postDetail.card.actionRow.score, then postDetail.card.actionRow.comments, then postDetail.card.actionRow.share
