@@ -2,7 +2,7 @@
 
 ALWAYS the anchor wears the kept pick's face, never the bundle's resting face, GIVEN a pick is kept pending on the target and the key is not on this device
 
-ALWAYS the quiet line Waiting for your key stands in the card's row-line slot under the action row, the face level with the other actions (jakob 2026-12-07, point 2 (a)) GIVEN the key is not on this device
+ALWAYS the quiet line Waiting for your key stands in the card's row-line slot under feed.card.actionRow, the face level with the other actions (jakob 2026-12-07, point 2 (a)) GIVEN the key is not on this device
 
 ALWAYS a kept pick's line never reads Still settling
 

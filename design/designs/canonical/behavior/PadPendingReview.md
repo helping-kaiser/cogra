@@ -2,7 +2,7 @@
 
 ALWAYS the anchor wears the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
 
-ALWAYS the quiet line Waiting for your review stands in the card's row-line slot under the action row, the face level with the other actions (jakob 2026-12-07, point 2 (a)) GIVEN the key is on this device and the review was left unsigned
+ALWAYS the quiet line Waiting for your review stands in the card's row-line slot under feed.card.actionRow, the face level with the other actions (jakob 2026-12-07, point 2 (a)) GIVEN the key is on this device and the review was left unsigned
 
 ALWAYS the line never reads Waiting for your key and never Still settling GIVEN the key is on this device
 

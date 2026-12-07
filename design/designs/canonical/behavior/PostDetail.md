@@ -12,7 +12,7 @@ ALWAYS postDetail.newerVersion stands in the page's flow and scrolls with it, fu
 
 WHEN tap postDetail.newerVersion -> postDetail.card swaps in place to the newest version of the post, its tags and its citations AND postDetail.newerVersion goes
 
-WHEN a refresh does not arrive GIVEN the post is on screen -> postDetail.refreshFault stands directly above postDetail.card, reading Can't reach the server — this post can't load right now. with postDetail.refreshFault.retry AND postDetail.card stays readable and live under it, as the feed's refresh fault leaves its posts (jakob 2026-12-04, question 9)
+WHEN a refresh does not arrive GIVEN the post is on screen -> postDetail.refreshFault stands directly above postDetail.card, reading Can't reach the server — this post can't load right now. with postDetail.refreshFault.retry AND postDetail.card stays readable and live under it, as the feed's failed refresh leaves its posts (jakob 2026-12-04, question 9)
 
 WHEN tap postDetail.refreshFault.retry -> the post is read again AND postDetail.refreshFault goes once the read arrives
 

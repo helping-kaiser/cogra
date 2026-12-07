@@ -110,7 +110,7 @@ WHEN a link to the profile opens GIVEN the app was already open -> the profile o
 
 WHEN pull down GIVEN the profile stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
-WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit and acts stand on screen -> profile.chronicle.refreshFault stands above the first act, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry AND the acts on screen stay readable and live under it, as the feed's refresh fault leaves its posts (jakob 2026-12-04, question 10)
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit and acts stand on screen -> profile.chronicle.refreshFault stands above the first act, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry AND the acts on screen stay readable and live under it, as the feed's failed refresh leaves its posts (jakob 2026-12-04, question 10)
 
 WHEN tap profile.chronicle.refreshFault.retry -> the profile refreshes again AND profile.chronicle.refreshFault goes once the refresh arrives
 

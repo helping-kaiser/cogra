@@ -134,9 +134,9 @@ WHEN tap the back arrow -> the reader's own profile comes back, in the state it 
 
 ALWAYS the back arrow reads Back to your profile
 
-ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your key, the post card's in its row-line slot under saved.card.actionRow, the face level with the other actions (jakob 2026-12-07, point 2 (a)), and the comment card's under the kept pick's face GIVEN a pick is kept pending on the card's thing and the key is not on this device
+ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your key, the post card's in its row-line slot under saved.card.actionRow, the face level with the other actions (jakob 2026-12-07, point 2 (a)), and saved.commentCard's under the kept pick's face GIVEN a pick is kept pending on the card's thing and the key is not on this device
 
-ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your review, the post card's in its row-line slot under saved.card.actionRow and the comment card's under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your review, the post card's in its row-line slot under saved.card.actionRow and saved.commentCard's under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
 
 WHEN the edit of a comment of the reader's own, opened from its menu on Saved, is signed -> Saved comes back as it was left AND the comment's card settles in place wearing Still settling AND NEVER the thread opens
 
