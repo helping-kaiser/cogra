@@ -46,6 +46,19 @@ query MyProfile {
   }
 }
 
+# WHETHER THE VIEWER'S LAST PROFILE OR PICTURE CHANGE HAS LANDED: the
+# crop's hold reads it (AvatarCrop.md:29-33). `User.landing` stays PENDING
+# while an update is unlanded; a read this small because the hold re-reads
+# it once per epoch close until the change lands.
+query MyProfileStanding {
+  me {
+    id
+    landing {
+      state
+    }
+  }
+}
+
 # THE EVERYTHING TAB: the person's chronicle (`User.chronicle`), one act
 # to a row. Its order is the server's (Profile.md:31, ProfileOther.md:27):
 # the posts and comments still settling lead, newest signed first, then

@@ -948,6 +948,9 @@ open class ThrowingProfileRepository : ProfileRepository {
         throw UnsupportedOperationException()
     override suspend fun myProfile(): Outcome<ProfileView?> =
         throw UnsupportedOperationException()
+
+    /** Landed: the rest state every flow that reads it stands in unless a test holds it. */
+    override suspend fun myProfileLanded(): Outcome<Boolean?> = Outcome.Success(true)
     override suspend fun chronicle(
         authorId: String,
         first: Int,
