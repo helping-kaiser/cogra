@@ -3958,7 +3958,9 @@ arithmetic, the geek round's rule for a sentence about pairs: it has to
 hold for a reader who has never turned the digits on.
 
 **The floor's two lines**: `The two records behind your opinion of @ada.`
-and `These records are public. Anyone can run the same sum and land on
+(an opinion's alone: a publish, comment, citation or tag step has one
+record and no line over it, its row saying what it is; *jakob
+2026-12-07, point 7 (a)*) and `These records are public. Anyone can run the same sum and land on
 the same number.` The second is the sentence the whole drill-down exists
 for, and it is a fact rather than a boast — the spec binds every
 implementation to compute the sum exactly rather than sample it, which is
