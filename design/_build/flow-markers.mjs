@@ -2832,6 +2832,12 @@ FLOW_MARKERS.Feed.push({ n: 22, find: 'data-node="feed.moreFault.retry"', tag: "
 FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button" });
 FLOW_MARKERS.Profile.push({ n: 27, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 FLOW_MARKERS.ProfileOther.push({ n: 25, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
+// Round 83 part h: the Posts and Comments tabs' failed pull (`load` =
+// `refresh-failed`), each Retry the board's next free number.
+FLOW_MARKERS.ProfilePostsOwn.push({ n: 26, find: 'data-node="profile.posts.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfilePosts.push({ n: 25, find: 'data-node="profile.posts.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileCommentsOwn.push({ n: 24, find: 'data-node="profile.comments.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileComments.push({ n: 24, find: 'data-node="profile.comments.refreshFault.retry"', tag: "button" });
 Object.assign(FLOW_MARKERS, {
   ApplicantEmail: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -3599,7 +3605,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 17, find: 'aria-label="Turn sound on"', tag: "button" },
     // The `leftOut` chip (round 83; blessed 2026-12-04): the quiet line's "?", its
     // dialog's Close and scrim, Settings' section-help numbers' pattern.
-    { n: 19, find: 'aria-label="Removed things"', tag: "button" },
+    // `all`: the `all` value's copy under its empty sentence (round 83 part h).
+    { n: 19, find: 'aria-label="Removed things"', tag: "button", all: true },
     { n: 20, find: ">Close</button>", tag: "button" },
     { n: 21, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
