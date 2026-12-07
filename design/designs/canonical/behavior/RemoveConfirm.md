@@ -27,3 +27,5 @@ WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -
 WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
 
 WHEN tap Retry under the post's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
+
+WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the system's Back or Escape, GIVEN postDetail.dialog.line reads That didn't send. Try again. or That didn't go through. Try again. -> postDetail.dialog closes as postDetail.dialog.keep closes it AND nothing is removed AND NEVER a line stands under the post (jakob 2026-12-04, question 20)
