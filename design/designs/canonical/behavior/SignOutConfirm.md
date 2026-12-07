@@ -22,6 +22,8 @@ ALWAYS the words typed into Report a problem, the input mode and the security no
 
 WHEN tap Erase them and sign out -> the session ends AND the key, the draft and any picks kept pending are erased from this device for good AND the sign-in screen opens
 
+WHEN the sign-out has not answered 200ms after the press of Sign out, keep them locked or Erase them and sign out -> the pressed answer reads Signing out… in its own place, the Settings row's word for the same act AND NEVER a spinner appears (jakob 2026-12-04, question 12)
+
 WHEN tap Sign out, keep them locked or Erase them and sign out GIVEN no answer reaches the device -> the dialog stays up with its three answers AND the line That didn't send. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
 
 WHEN tap Sign out, keep them locked or Erase them and sign out GIVEN the server answers with a refusal -> the dialog stays up with its three answers AND the line That didn't go through. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends

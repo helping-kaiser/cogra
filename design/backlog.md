@@ -7818,11 +7818,12 @@ is not the reached thing have no example. Option (a), the row's words with the g
 (as the build shows), is the lean. Waits for: jakob's word.
 Narrowed by jakob 2026-12-04, question 11 (a): the note over a step of every family is the row's words with the giver's handle in front, a deleted giver standing as `a deleted account` (`RankHop.md`, copy-voice, round 83 part g). Left: the records' line for the other families and the note over the reader's own step of the other families (no words in the law).
 
-### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03**
+### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part c, seam 564 (4). The dialog's three failures are drawn (`SignOutConfirm`'s `answer`); the
 pressed answer's face while the lock is taken has no word. Options: (a) `Signing out…`, the row's blessed
 word (`Settings.md:197`) [lean]; (b) the face unchanged; (c) words of its own. Waits for: jakob's pick.
+Closed by jakob 2026-12-04, question 12 (a): the pressed answer reads `Signing out…` (`SignOutConfirm`'s `answer` = `signing`, round 83 part g).
 
 ### 371 · The did-not-land cards: order, an expiry while signing, a batch · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 

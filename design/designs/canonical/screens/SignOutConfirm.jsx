@@ -56,10 +56,14 @@
    issued, `Too many tries. Wait a little, then try again.`, the lock
    answer keeping its word. `asking`, the default, is the dialog as it
    always stood and keeps its names unkeyed; each failure is a chip copy,
-   its line `dialog.line`. */
+   its line `dialog.line`. `signing` (round 83, part g; jakob 2026-12-04,
+   question 12) is the wait while the lock is taken: the pressed answer
+   reads `Signing out…` in its own place, the Settings row's word for the
+   same act (`Settings.md`), drawn on `Sign out, keep them locked` as the
+   failures draw their `Retry`; no line stands. */
 export const NODE = "settings";
-export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "limited"], default: "asking" } };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none"`;
+export const PROPS = { answer: { editor: "enum", options: ["asking", "signing", "failed", "refused", "limited"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none"`;
 const SIGN_OUT_BODY = "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
 function SignOutDialog({ line, lockLabel = "Sign out, keep them locked" }) {
   return (
@@ -92,6 +96,9 @@ export function Screen() {
       </div>
       <div style={{ display: "{{askingShown}}" }}>
         <SignOutDialog />
+      </div>
+      <div style={{ display: "{{signingShown}}" }} data-node-chip="answer" data-node-key="signing">
+        <SignOutDialog lockLabel="Signing out…" />
       </div>
       <div style={{ display: "{{failedShown}}" }} data-node-chip="answer" data-node-key="failed">
         <SignOutDialog line="That didn't send. Try again." lockLabel="Retry" />
