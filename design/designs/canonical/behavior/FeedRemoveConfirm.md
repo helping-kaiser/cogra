@@ -4,7 +4,7 @@ ALWAYS feed.dialog is the post detail's removal dialog on the feed, feed.dialog.
 
 ALWAYS feed.dialog.keep is the filled answer and feed.dialog.remove the quiet one, in no error colour
 
-WHEN press feed.dialog.remove -> feed.dialog stays up on Remove until the removal answers AND feed.dialog.remove refuses a second press AND NEVER feed.dialog.remove dims
+WHEN press feed.dialog.remove -> feed.dialog stays up on Remove until the removal answers or the reader closes it AND feed.dialog.remove refuses a second press AND NEVER feed.dialog.remove dims
 
 WHEN the removal has not answered 200ms after the press -> feed.dialog.remove reads Removing… AND NEVER a spinner appears
 

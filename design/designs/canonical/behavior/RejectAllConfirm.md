@@ -20,7 +20,7 @@ ALWAYS the dialog carries no error colour and no deletion language
 
 ALWAYS the invites list beneath the scrim stays inert while the dialog is up
 
-WHEN press Close them -> the dialog stays up until the closing answers AND Close them refuses a second press AND NEVER Close them dims
+WHEN press Close them -> the dialog stays up until the closing answers or the reader closes it AND Close them refuses a second press AND NEVER Close them dims
 
 WHEN the closing has not answered 200ms after the press -> Close them reads Closing them… AND NEVER a spinner appears
 

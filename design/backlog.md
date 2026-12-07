@@ -7886,7 +7886,7 @@ refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a s
 end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
 refused, with no way to drop it. Waits for: jakob's word.
 
-### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03**
+### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part d, census-8182. CONTRADICTION: `RejectConfirm.md:15` "the dialog stays up until the closing
 answers" against `:31`-`:33` (`Keep it` reads `Close` from the press; tapping it closes the dialog and the
@@ -7895,6 +7895,7 @@ Both clients built `:15` only. The remove dialogs carry the same pair (`RemoveCo
 and #799 built their closed road. Options: (a) the closed road rules and `:15` reads "until the closing
 answers or the reader closes it" [lean: the remove dialogs' built reading]; (b) `:15` rules, the closed
 road leaves. Waits for: jakob's pick.
+Closed by jakob 2026-12-04, question 30 (a): `RejectConfirm.md:15`, `RejectAllConfirm.md:23`, `RemoveConfirm.md:7` and `FeedRemoveConfirm.md:7` read "until the closing (the removal) answers or the reader closes it" (round 83 part g).
 
 ### 378 · An immediate deletion keeps nothing, yet the funding row stays · *design* · **filed 2026-12-03**
 

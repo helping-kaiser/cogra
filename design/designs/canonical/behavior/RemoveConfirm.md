@@ -4,7 +4,7 @@ ALWAYS postDetail.dialog.keep is the filled answer and postDetail.dialog.remove 
 
 ALWAYS postDetail.dialog.remove carries no error colour
 
-WHEN press postDetail.dialog.remove -> postDetail.dialog stays up on Remove until the removal answers AND postDetail.dialog.remove refuses a second press AND NEVER postDetail.dialog.remove dims
+WHEN press postDetail.dialog.remove -> postDetail.dialog stays up on Remove until the removal answers or the reader closes it AND postDetail.dialog.remove refuses a second press AND NEVER postDetail.dialog.remove dims
 
 WHEN the removal has not answered 200ms after the press -> postDetail.dialog.remove reads Removing… AND NEVER a spinner appears
 
