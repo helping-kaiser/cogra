@@ -30,4 +30,4 @@ ALWAYS every feed.card.actionRow.stance.anchor wears the locked look, visibly in
 
 WHEN tap Profile on the bar -> the applicant's own profile opens
 
-WHEN the key ceremony's code road ends here because the account already runs on the key this device holds -> the snackbar reads That code doesn't work for this account. You can make a new one in settings. (the words blessed, jakob 2026-12-04, question 34; this place a PROPOSAL, RecoveryCode.md)
+WHEN the key ceremony's code road ends here because the account already runs on the key this device holds -> the snackbar reads That code doesn't work for this account. You can make a new one in settings. (the words blessed, jakob 2026-12-04, question 34; the place blessed, jakob 2026-12-07, RecoveryCode.md)

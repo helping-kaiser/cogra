@@ -47,8 +47,9 @@
    `ApplicantRejected` names the same shell: the card is `application`, its ask
    link `link`, and `Got it` is `dismiss`, as on the vouch-back card. */
 export const NODE = "feed";
-/* THE `ending` CHIP'S `void-code` IS A PROPOSAL OF PLACEMENT (jakob
-   2026-12-04, question 34, the words blessed "as rec"; seam 575 point 5):
+/* THE `ending` CHIP'S `void-code` (jakob 2026-12-04, question 34, the
+   words blessed "as rec"; the place blessed jakob 2026-12-07, "as rec";
+   seam 575 point 5):
    on the code road the ceremony found that the account already runs on the
    key this device holds (an earlier try landed, its answer lost), so the
    code just written down and typed back will never open anything. The

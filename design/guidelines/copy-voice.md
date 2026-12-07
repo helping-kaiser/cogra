@@ -2105,8 +2105,8 @@ round*; every one blessed (jakob 2026-10-02).
   holds (an earlier try landed, its answer lost): the code just written
   down will never open anything, and a noted code that silently does not
   work is the worst case for a recovery code (*blessed (jakob 2026-12-04,
-  question 34, "as rec")*; its place a *proposal*, drawn on
-  `ApplicantWaiting`'s `ending` = `void-code`).
+  question 34, "as rec")*; its place *blessed (jakob 2026-12-07, "as
+  rec")*, drawn on `ApplicantWaiting`'s `ending` = `void-code`).
 - The key boards' platform noun is the `wording` chip `KeyElsewhere`
   and `Restore` already carry (`KeyCeremony`, `KeyConfirm`,
   `KeyDecline`, `YourKey`, `YourKeyAbsent`). The app renderings: the
