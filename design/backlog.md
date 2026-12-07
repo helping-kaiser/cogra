@@ -7730,6 +7730,7 @@ jakob 2026-12-03, question 31 (a): "31 as rec. i will do a session this eve for 
 remainder. Round 83 draws one page shape (a title, the text scrolling, Back) with placeholder paragraphs
 for both doors on `Join · @mira invited you`; his text drops in later. Waits for: round 83, then his text.
 Drawn by round 83 (part b): `Terms` and `Privacy`, one reading page with placeholder paragraphs, the Join doors and the Settings rows wired to them. Waits for: his text, and his answers on a dated version line, in-page anchors and a contact block.
+jakob 2026-12-04, chat question 5: the full name, `Privacy Policy`, on Join, Settings and the page's title; drawn in the launch round.
 
 ### 360 · A press-and-hold that got no word back · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7738,6 +7739,7 @@ buuut they should look acceptable". The row line reads `Can't reach the server �
 gone through.` with a `Retry` that asks the server first, on `RowSigning` and every host of the hold.
 Waits for: round 83's drawing (two lines under a face), then his look. Not law yet.
 Closed by jakob 2026-12-04, question 4: on a card the sentence stands, wrapping in the card's one row-line slot under the action row, the face level with the other actions (`RowSigning.md`); on the stream the hold becomes a row on `Didn't sign`, its `Retry` asking first (`Reel.md`, `DidntSign`'s `stream-hold`); `Reel`'s `no-word-back` left (round 83 part f). Whether every failure line leaves the stream's rail (his "4b") is open.
+Answered by jakob 2026-12-07 (4b): only the no-word-back line leaves the stream's rail; `That didn't sign.` with `Retry` and `You can't sign right now.` stay on the plate. He may think again after testing on the phone.
 
 ### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
 
@@ -7799,6 +7801,7 @@ the budgets (waiting cures them) and the balance (never cured in the stand-in; a
 Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
 its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
 then his pick and the words. Beside 361.
+jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed, drawn in a later round; it still waits for the server's distinct refusal above.
 
 ### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7883,7 +7886,7 @@ signed out from another device` is untrue when the reader's own `Sign out, keep 
 lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
 Closed by jakob 2026-12-04, questions 27 (a) and 28 (b): in a browser a dead lock is told by `What you kept here is gone` alone, no key card under it (`FeedLockLost`'s `code` = `made`, `wording` = `browser`); the no-code body drops its cause clause; `FeedLockLost.md:3` names auth.md's three ways a lock dies (round 83 part f). auth.md's "told so once" sentence is the docs loop's to widen.
 
-### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03**
+### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Round 83 part d. `Your key, your draft, any kept picks and what you've seen are cleared from this
 browser when you sign out.` (`Settings.md:153`, `:155`) is still true of the reader's own sign-out and
@@ -7891,6 +7894,7 @@ says nothing of a session ended elsewhere, which now keeps the key (on the web a
 refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a sentence for the remote
 end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
 refused, with no way to drop it. Waits for: jakob's word.
+Narrowed by jakob 2026-12-04, chat question 29 (a): the line stays as it is. Left: the kept backed key of an account that never signs in here again (w-keepkey).
 
 ### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
