@@ -24,7 +24,7 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { stanceHandlers } from "@/test/stance";
 import { tagPageHandlers, type TaggedCommentsLog } from "@/test/tag-page";
-import { TAG_EMPTY, TAG_NOT_FOUND, TAG_UNREACHABLE, TopicView } from "./topic-view";
+import { TAG_EMPTY, TAG_NOT_FOUND, TAG_ONLY_REMOVED, TAG_UNREACHABLE, TopicView } from "./topic-view";
 
 /*
  * A STAND-IN LAYOUT FOR THE FULL-NAME HEADING. jsdom lays nothing out, so the
@@ -1472,7 +1472,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
   const COMMENT = { ...NICE, kind: "comment" } as const;
   const cardStances = { "p-text": NICE, "p-gallery": NICE, c1: COMMENT, "c-pictures": COMMENT, "c-clip": COMMENT };
 
-  async function census(rows: unknown[], removedOn = false, name = "rust"): Promise<Set<string | null>> {
+  async function census(rows: unknown[], removedOn = false, name = "rust", listed = true): Promise<Set<string | null>> {
     if (removedOn) writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
     server.use(...stanceHandlers(cardStances));
     serve(name, rows);
@@ -1481,6 +1481,13 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
       writeSigner: fakeWriteSigner(),
     });
     await screen.findByTestId("tagPage.header");
+    // An all-removed page lists nothing: its empty place stands in the rows' place.
+    if (!listed) {
+      await screen.findByTestId("tagPage.empty");
+      const seenEmpty = rendered();
+      view.unmount();
+      return seenEmpty;
+    }
     await screen.findAllByTestId("tagPage.claim");
     // Each card's anchor draws its exact pair once its own stance read answers,
     // which races the page's reads: count the page only once every card's has.
@@ -1502,6 +1509,8 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     const leftOut = await census([...liveRows(), ...removedRows()]);
     expect(leftOut.has("tagPage.leftOut")).toBe(true);
     const removed = await census(removedRows(), true);
+    // `leftOut` = `all`: every tagged thing removed, the filter's Removed off.
+    const allRemoved = await census(removedRows(), false, "rust", false);
     const platform = await census(moderatedRows(), true);
     // The `name` chip's `long` (round 63): a name the header's line cuts, so
     // the full-name heading stands — measured against stand-in widths.
@@ -1512,7 +1521,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     expect(longName.has("tagPage.name")).toBe(true);
     const missing = registered("TagPage").filter(
       (path) =>
-        !live.has(path) && !leftOut.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
+        !live.has(path) && !leftOut.has(path) && !allRemoved.has(path) && !media.has(path) && !removed.has(path) && !platform.has(path) && !longName.has(path),
     );
     expect(missing).toEqual([]);
   });
@@ -1562,6 +1571,42 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     expect(empty.parentElement?.className).toContain("px-6");
     const seen = rendered();
     expect(registered("TagPageEmpty").filter((path) => !seen.has(path))).toEqual([]);
+  });
+
+  // TagPage.md:63: every tagged thing removed and Removed off — the empty
+  // place's own sentence, the quiet line and its "?" under it.
+  it("when_every_tagged_thing_is_removed_and_removed_is_off_the_empty_place_says_so_with_the_line_under_it", async () => {
+    serve("rust", removedRows());
+    renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
+    const empty = await screen.findByTestId("tagPage.empty");
+    expect(within(empty).getByTestId("tagPage.empty.title")).toHaveTextContent(TAG_ONLY_REMOVED);
+    expect(screen.queryByText(TAG_EMPTY)).toBeNull();
+    const line = screen.getByTestId("tagPage.leftOut");
+    expect(within(line).getByTestId("tagPage.leftOut.line")).toHaveTextContent("2 removed things aren't shown.");
+    expect(within(line).getByTestId("tagPage.leftOut.help")).toBeInTheDocument();
+    // The line stands under the empty place, in its inset.
+    expect(empty.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("tagPage.claim")).toBeNull();
+  });
+
+  it("a_tag_nothing_carries_keeps_its_own_sentence_and_shows_no_line", async () => {
+    serve("nevertagged", []);
+    renderWithProviders(<TopicView name="nevertagged" />, { writeSigner: fakeWriteSigner() });
+    const empty = await screen.findByTestId("tagPage.empty");
+    expect(within(empty).getByTestId("tagPage.empty.title")).toHaveTextContent(TAG_EMPTY);
+    expect(screen.queryByText(TAG_ONLY_REMOVED)).toBeNull();
+    expect(screen.queryByTestId("tagPage.leftOut")).toBeNull();
+  });
+
+  it("with_removed_on_the_removed_things_are_listed_and_no_empty_place_or_line_shows", async () => {
+    writeCommittedFeedFilter("u1", { ...FEED_FILTER_DEFAULT, also: ["settling", "removed"] });
+    server.use(...stanceHandlers(cardStances));
+    serve("rust", removedRows());
+    renderWithProviders(<TopicView name="rust" />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    await screen.findAllByTestId("tagPage.claim");
+    expect(screen.queryByTestId("tagPage.empty")).toBeNull();
+    expect(screen.queryByText(TAG_ONLY_REMOVED)).toBeNull();
+    expect(screen.queryByTestId("tagPage.leftOut")).toBeNull();
   });
 
   it("the_share_stays_tagPage_actionRow_share_and_the_header_stays_tagPage_header", async () => {

@@ -85,6 +85,8 @@ export const TAG_UNREACHABLE = "Can't reach the server — this tag can't load r
 export const TAG_NOT_FOUND = "This tag doesn't exist.";
 /** A legal name nothing carries (TagPageEmpty.md:3). */
 export const TAG_EMPTY = "Nothing carries this tag right now.";
+/** Every thing that carries the tag is removed and the feed's Removed is off (TagPage.md:63). */
+export const TAG_ONLY_REMOVED = "Only removed things carry this tag right now.";
 
 /**
  * The quiet line under the last standing thing: how many removed things the
@@ -285,6 +287,19 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   const tagName = hashtag.name.value;
+  // Nothing stands in the list because the filter left every tagged thing
+  // out, not because nothing carries the tag (TagPage.md:63).
+  const onlyRemoved = hashtag.taggedContent.length === 0 && hashtag.leftOut > 0;
+  const leftOutLine = (className: string) => (
+    <div className={className} data-testid={`${NODE}.leftOut`}>
+      <QuietNote node={{ path: `${NODE}.leftOut.line` }}>{tagLeftOutLine(hashtag.leftOut)}</QuietNote>
+      <HelpDot
+        ariaLabel={TAG_LEFT_OUT_HELP_TITLE}
+        onOpen={() => setHelpOpen(true)}
+        node={{ path: `${NODE}.leftOut.help` }}
+      />
+    </div>
+  );
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:71;
   // Reel.md:3, "a tag page's list, whose clips are the ones tagged with that
   // tag"): the posts this page lists, in its order, narrowed by the stream's
@@ -366,9 +381,17 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       {hashtag.taggedContent.length === 0 && (
         // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
         // board's 4px 24px 0 wrapper around it is the page's, unregistered
-        // (TagPageEmpty.jsx).
-        <div className="px-6 pt-1">
-          <EmptyState title={TAG_EMPTY} testId="topic-empty" node={{ path: `${NODE}.empty` }} />
+        // (TagPageEmpty.jsx). When every tagged thing is removed and the
+        // feed's Removed is off, the empty place carries its own sentence and
+        // the quiet line stands inside the same inset, 8px under it
+        // (`TagPageBody`'s `all`, _shared.jsx).
+        <div className={`px-6 pt-1${onlyRemoved ? " flex flex-col gap-2" : ""}`}>
+          <EmptyState
+            title={onlyRemoved ? TAG_ONLY_REMOVED : TAG_EMPTY}
+            testId="topic-empty"
+            node={{ path: `${NODE}.empty` }}
+          />
+          {onlyRemoved && leftOutLine("flex items-center gap-2")}
         </div>
       )}
       {/* THE TAG PAGE'S ONE STAGE: "ALWAYS at most one clip plays on the tag
@@ -460,16 +483,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           board's `leftOut` row, 8px gap, 4px 16px 0): there only while the
           feed's Removed is off and the read left something out, with the "?"
           at its end opening the reason. */}
-      {hashtag.leftOut > 0 && (
-        <div className="flex items-center gap-2 px-4 pt-1" data-testid={`${NODE}.leftOut`}>
-          <QuietNote node={{ path: `${NODE}.leftOut.line` }}>{tagLeftOutLine(hashtag.leftOut)}</QuietNote>
-          <HelpDot
-            ariaLabel={TAG_LEFT_OUT_HELP_TITLE}
-            onOpen={() => setHelpOpen(true)}
-            node={{ path: `${NODE}.leftOut.help` }}
-          />
-        </div>
-      )}
+      {hashtag.leftOut > 0 && !onlyRemoved && leftOutLine("flex items-center gap-2 px-4 pt-1")}
       {helpOpen && (
         <DialogSurface
           title={TAG_LEFT_OUT_HELP_TITLE}
