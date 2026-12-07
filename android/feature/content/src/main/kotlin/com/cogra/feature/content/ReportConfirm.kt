@@ -79,6 +79,11 @@ enum class ReportFault(@StringRes internal val line: Int, internal val retries: 
     }
 }
 
+/** The commit's word after this fault: `Retry` where asking again may answer, else `Report`. */
+@StringRes
+private fun ReportFault?.commitWord(): Int =
+    if (this?.retries == true) R.string.content_report_retry else R.string.content_report_report
+
 /** How a report came out, for the thing it named: [fault] null means it went out. */
 data class ReportOutcome(val target: String, val fault: ReportFault?)
 
@@ -266,8 +271,7 @@ internal fun ReportConfirmSheet(
                     enabled = !sending,
                     modifier = Modifier.testTag(node?.div("report")?.tag ?: "${testTag}_report"),
                 ) {
-                    val word = if (fault?.retries == true) R.string.content_report_retry else R.string.content_report_report
-                    Text(stringResource(word))
+                    Text(stringResource(fault.commitWord()))
                 }
             }
         }
