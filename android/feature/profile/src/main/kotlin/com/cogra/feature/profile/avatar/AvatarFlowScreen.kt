@@ -2,6 +2,7 @@ package com.cogra.feature.profile.avatar
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,9 +13,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.media.CropFraming
@@ -37,6 +43,13 @@ import com.cogra.feature.profile.SEAL_PICTURE
 
 /** The seal's registered prefix (nodes.json `avatarSeal`). */
 internal val AVATAR_SEAL = DataNode("avatarSeal")
+
+/** The crop's registered prefix (nodes.json `avatarCrop`). */
+internal val AVATAR_CROP = DataNode("avatarCrop")
+
+internal const val AVATAR_BACK_TO_PROFILE = "Back to your profile"
+internal const val AVATAR_BACK_TO_EDIT = "Back to the edit"
+internal const val AVATAR_SETTLING_LINE = "Your last change is still settling."
 
 internal const val AVATAR_SEAL_HEAD = "Your profile picture"
 internal const val AVATAR_ROW_LABEL = "Picture"
@@ -70,6 +83,8 @@ fun AvatarFlowScreen(
     onSign: () -> Unit,
     onRetryUpload: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opened from Change picture on the profile edit, rather than from the avatar's badge. */
+    fromEdit: Boolean = false,
     onNotNow: () -> Unit = {},
     onRestoreKey: () -> Unit = {},
     /** The bug notice's `Report a problem`. */
@@ -112,11 +127,13 @@ fun AvatarFlowScreen(
         WizardHeader(
             title = "Your picture",
             onBack = onBack,
+            // The arrow names the screen it returns to (AvatarCrop.md:35-37).
+            backContentDescription = if (fromEdit) AVATAR_BACK_TO_EDIT else AVATAR_BACK_TO_PROFILE,
             // Shortened on this flow: there is no post draft to promise
             // back, so the label says only what the control does.
             onLeave = onLeave,
             leaveContentDescription = "Leave",
-            testTag = "avatar_header",
+            node = AVATAR_CROP / "header",
         )
         Column(
             modifier = Modifier
@@ -169,33 +186,48 @@ private fun ColumnScope.CropStage(
     )
     SideEffect { onCropCommitted(spec) }
 
+    // `AvatarCrop.jsx` draws the stage and the zoom alone: no line under them.
     MediaCrop(
         item = MediaItem(uri, state.sourceRatio ?: 0f, null),
         shape = MediaShape.Square,
         state = crop,
-        caption = "Drag to move, pinch to zoom.",
-        testTag = "avatar_crop",
+        caption = null,
+        node = AVATAR_CROP,
         // `AvatarCrop`: the 342 circle at 24 in the square 390 stage (AvatarCrop.md:7).
         kind = CropKind.Avatar,
-    )
-    Text(
-        text = "One picture, shown everywhere you appear.",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
     // `AvatarCrop` closes on the spacer and the pill: the forward action
     // is at the bottom here too, so the X keeps the corner it had on the
     // stage before (jakob 2026-09-01).
     Spacer(Modifier.weight(1f))
+    if (state.settling) {
+        // Over Next, in the quiet voice, announced politely as a status and
+        // never in the failure voice (AvatarCrop.md:29-31).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .dataNode(AVATAR_CROP / "settling"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = AVATAR_SETTLING_LINE,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.dataNode(AVATAR_CROP / "settling" / "line"),
+            )
+        }
+    }
     CograButton(
         text = "Next",
         onClick = onNext,
-        enabled = state.uri != null,
+        // Visible and inert while the last change settles, dimmed as a disabled commit is.
+        enabled = state.uri != null && !state.settling,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = Space.x4),
-        testTag = "avatar_crop_next",
+        testTag = (AVATAR_CROP / "next").tag,
     )
 }
 

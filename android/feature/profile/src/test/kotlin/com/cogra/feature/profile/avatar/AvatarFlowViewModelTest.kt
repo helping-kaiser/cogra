@@ -88,6 +88,15 @@ class AvatarFlowViewModelTest {
 
         override suspend fun myProfile(): Outcome<ProfileView?> = mine
 
+        /** Where the last change stands, one answer per read; empty means landed. */
+        val standings = ArrayDeque<Outcome<Boolean?>>()
+        var standingReads = 0
+
+        override suspend fun myProfileLanded(): Outcome<Boolean?> {
+            standingReads += 1
+            return standings.removeFirstOrNull() ?: Outcome.Success(true)
+        }
+
         override suspend fun prepareProfileUpdate(
             displayName: String,
             bio: String?,
@@ -165,6 +174,56 @@ class AvatarFlowViewModelTest {
 
     @After
     fun resetDispatcher() = Dispatchers.resetMain()
+
+    // -- The badge's crop holds while the last change settles (AvatarCrop.md:27-33) --
+
+    @Test
+    fun theBadgesCropHoldsWhileTheLastChangeSettlesAndNextOpensNoSeal() = runTest(dispatcher) {
+        profiles.standings += Outcome.Success(false)
+        val vm = viewModel()
+        vm.onPicked("content://pick/1")
+        vm.watchSettling()
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(vm.state.value.settling).isTrue()
+        vm.onNext()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Crop)
+        assertThat(media.calls).isEqualTo(0)
+    }
+
+    @Test
+    fun theHoldLiftsOnceTheChangeLandsAndNextAnswers() = runTest(dispatcher) {
+        profiles.standings += Outcome.Success(false)
+        // A read with no answer says nothing: the hold stands and asks again.
+        profiles.standings += Outcome.Failed(IOException("offline"))
+        profiles.standings += Outcome.Success(true)
+        val vm = viewModel()
+        vm.onPicked("content://pick/1")
+        vm.watchSettling()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.settling).isTrue()
+
+        dispatcher.scheduler.advanceTimeBy(SETTLING_POLL_MS + 1)
+        assertThat(vm.state.value.settling).isTrue()
+        dispatcher.scheduler.advanceTimeBy(SETTLING_POLL_MS + 1)
+        assertThat(vm.state.value.settling).isFalse()
+        assertThat(profiles.standingReads).isEqualTo(3)
+
+        vm.onNext()
+        assertThat(vm.state.value.step).isEqualTo(AvatarStep.Seal)
+    }
+
+    @Test
+    fun aLandedProfileNeverHoldsAndIsReadOnce() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onPicked("content://pick/1")
+        vm.watchSettling()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.settling).isFalse()
+        assertThat(profiles.standingReads).isEqualTo(1)
+    }
 
     // -- The stages --
 
