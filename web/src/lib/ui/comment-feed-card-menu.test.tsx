@@ -308,7 +308,7 @@ describe("Report on a comment off the thread", () => {
     fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.report"));
     fireEvent.click(await screen.findByTestId("card-report-sheet-report"));
     expect(await screen.findByTestId("card-report-sheet-line")).toHaveTextContent(
-      /^That didn't go through. Try again.$/,
+      /^That didn't go through\. Try again\.$/,
     );
     expect(screen.getByTestId("card-report-sheet-report")).toHaveTextContent(/^Retry$/);
     expect(notify).not.toHaveBeenCalled();
