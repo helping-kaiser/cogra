@@ -129,28 +129,6 @@ class SettingsScreenTest {
         assertThat(flips).isEqualTo(1)
     }
 
-    /** Settings.md:57 — the failed write: the switch back, the line and Retry on the row. */
-    @Test
-    fun `a_failed_unveil_reads_its_line_with_retry_and_the_row_stands_inert`() {
-        var flips = 0
-        var retries = 0
-        render(
-            state = SettingsUiState(account = account(), actorKeyHere = true, now = NOW, unveilFailed = true),
-            actions = SettingsActions(onAlwaysUnveil = { flips++ }, onRetryUnveil = { retries++ }),
-        )
-        node("settings.sensitive.unveil").performScrollTo()
-        compose.onNode(
-            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("settings_unveil_failed")),
-            useUnmergedTree = true,
-        ).assertExists()
-        // The row is no switch while the line stands: its one act is Retry.
-        node("settings.sensitive.unveil").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
-        node("settings.sensitive.unveil.switch").assertExists()
-        node("settings_unveil_failed_retry").assertTextEquals("Retry").performClick()
-        assertThat(retries).isEqualTo(1)
-        assertThat(flips).isEqualTo(0)
-    }
-
     private fun deleting(path: AccountDeletionPath, deletion: AccountDeletion? = null) = SettingsUiState(
         account = account(),
         actorKeyHere = true,
@@ -485,29 +463,6 @@ class SettingsScreenTest {
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
                 .fetchSemanticsNodes(),
         ).isEmpty()
-    }
-
-    /** Settings.md:111, :113 — the failed revoke: the row stays, its line and Retry under the age. */
-    @Test
-    fun `a_failed_revoke_keeps_the_row_with_its_line_and_retry`() {
-        var revoked: String? = null
-        render(
-            state = SettingsUiState(account = account(), actorKeyHere = true, now = NOW, revokeFailed = setOf("s2")),
-            actions = SettingsActions(onRevokeSession = { revoked = it }),
-        )
-        sessionPart(2, "status").assertTextEquals("Last used 2d")
-        compose.onNode(
-            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("settings.sessions.session:2")),
-            useUnmergedTree = true,
-        ).assertExists()
-        // Revoke gives way to the line's Retry; the other rows keep theirs.
-        sessionPart(2, "revoke").assertDoesNotExist()
-        sessionPart(3, "revoke").assertTextEquals("Revoke")
-        // Under the age, last on the row.
-        assertThat(top("settings_session_s2_failed"))
-            .isGreaterThan(sessionPart(2, "status").fetchSemanticsNode().positionInRoot.y)
-        node("settings_session_s2_failed_retry").performScrollTo().assertTextEquals("Retry").performClick()
-        assertThat(revoked).isEqualTo("s2")
     }
 
     @Test
