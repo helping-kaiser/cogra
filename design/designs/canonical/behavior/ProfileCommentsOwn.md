@@ -40,7 +40,7 @@ WHEN the next page has not arrived 200ms after it was asked for -> Loading… st
 
 WHEN the next page does not arrive -> profile.comments.moreFault, Couldn't load more with profile.comments.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
 
-WHEN the pull's refresh does not arrive GIVEN comments stand on screen -> profile.comments.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the Everything tab's failed refresh leaves its acts (jakob 2026-12-07, point 9 (a))
+WHEN the pull's refresh does not arrive GIVEN comments stand on screen -> profile.comments.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
 
 WHEN tap profile.comments.refreshFault.retry -> the profile refreshes again AND profile.comments.refreshFault goes once the refresh arrives
 
