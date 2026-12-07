@@ -10,6 +10,8 @@ WHEN the deletion mail's link is opened GIVEN the deletion was canceled -> the s
 
 WHEN the deletion mail's link is opened GIVEN no answer reaches the device -> deleteAccount.fault holds the house fault's noun form, Can't reach the server — the deletion can't be confirmed right now., over deleteAccount.fault.retry, outlined and reading Try again AND NEVER the deletion is confirmed AND NEVER the grace starts
 
+WHEN the deletion mail's link is opened GIVEN the server answers INTERNAL -> deleteAccount.fault reads the same no-answer line, Can't reach the server — the deletion can't be confirmed right now., over the same deleteAccount.fault.retry, the link's check being a read AND NEVER the deletion is confirmed AND NEVER the grace starts (jakob 2026-12-04, question 22)
+
 WHEN the deletion mail's link is opened GIVEN the confirm is refused by its budget -> deleteAccount.fault reads Too many tries. Wait a little, then try again. over the same deleteAccount.fault.retry AND NEVER the deletion is confirmed AND NEVER the grace starts
 
 WHEN tap deleteAccount.fault.retry GIVEN either line stands -> the same link is checked again AND the landing answers as the check does

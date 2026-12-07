@@ -1730,7 +1730,9 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   *blessed (jakob 2026-11-30, 10)*);
   the deletion mail's landing, whose act is a confirm, says `Can't reach
   the server — the deletion can't be confirmed right now.` over its `Try
-  again` (`DeleteAccountConfirmed`); the reset link's landing, whose
+  again` (`DeleteAccountConfirmed`), an `INTERNAL` answer there reading
+  the same line, the link's check being a read (*blessed (jakob
+  2026-12-04, question 22)*); the reset link's landing, whose
   check signs nothing, says `Can't reach the server — this link can't
   be checked right now.` over `Retry` (`ResetNew`'s `link` chip; *blessed (jakob
   2026-11-13, N9)*). A
