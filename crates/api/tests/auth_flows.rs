@@ -479,6 +479,65 @@ async fn a_revocation_racing_a_refresh_leaves_nothing_live(pool: PgPool) {
     }
 }
 
+/// An applicant deleting itself while one of its sessions rotates
+/// completes, and so does the rotation. The interleaving is forced: a
+/// third transaction holds the session's token row, so the rotation
+/// queues on it first and the deletion's cascade second. Unserialized,
+/// the rotation then holds the token row and waits for the actor row the
+/// deletion holds, while the deletion waits for the token row — a lock
+/// cycle PostgreSQL breaks by aborting one of them.
+///
+/// An applicant's deletion and a rotation of its session, queued on the same token row, both complete.
+/// ´claim:auth:an-applicant-deletion-and-a-rotation-both-complete´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_applicant_deletion_and_a_rotation_both_complete(pool: PgPool) {
+    let cfg = AuthConfig::ephemeral().expect("cfg");
+    let user = seed_user(&pool, "noa", "noa@example.com", "a strong password").await;
+    sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
+        .bind(user)
+        .execute(&pool)
+        .await
+        .expect("an applicant");
+    let session = auth::issue_session(&pool, &cfg, user, None)
+        .await
+        .expect("issues");
+
+    let mut holder = pool.begin().await.expect("tx");
+    sqlx::query("SELECT id FROM auth_refresh_tokens WHERE id = $1 FOR UPDATE")
+        .bind(session.session_id)
+        .fetch_one(&mut *holder)
+        .await
+        .expect("holds the token row");
+    let rotating = tokio::spawn({
+        let (pool, cfg, token) = (pool.clone(), cfg.clone(), session.refresh_token.clone());
+        async move { auth::refresh_session(&pool, &cfg, &token).await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let deleting = tokio::spawn({
+        let pool = pool.clone();
+        async move { store::delete_applicant_account(&pool, user).await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    holder.commit().await.expect("releases");
+
+    let rotated = rotating.await.expect("joins");
+    assert!(
+        matches!(rotated, Ok(_) | Err(RefreshError::Invalid)),
+        "the rotation answered without a fault: {:?}",
+        rotated.as_ref().err()
+    );
+    assert_eq!(
+        deleting.await.expect("joins").expect("the deletion ran"),
+        store::ApplicantDeletion::Deleted
+    );
+    assert!(
+        store::sessions_for(&pool, user)
+            .await
+            .expect("list")
+            .is_empty()
+    );
+}
+
 /// A reset token is consumed exactly once — a second consumption fails,
 /// as do expired ones — and the reset path rotates the password hash and
 /// revokes every session.
