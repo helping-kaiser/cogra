@@ -7800,7 +7800,7 @@ Round 83 put the notice's options to him (a standing band on the feed [lean], th
 its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
 then his pick and the words. Beside 361.
 
-### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03**
+### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part c, seam 564 (2). Three reads have no line: the feed's next page (`Feed.md` is silent; the
 web still reads `… new posts can't load right now.`), a refresh of the post's page with the post on screen
@@ -7808,6 +7808,7 @@ web still reads `… new posts can't load right now.`), a refresh of the post's 
 round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the feed's next page, as
 `Saved.md:121`; the feed's refresh shape with `this post` and `this profile`). An answered first read is
 decided (question 64 (a)). Waits for: jakob's pick.
+Closed by jakob 2026-12-04, questions 8, 9 and 10, all (a): `Feed`'s `load` = `more`, `PostDetail`'s `read` = `refresh-failed`, and `Profile`'s and `ProfileOther`'s `load` = `refresh-failed` draw them (round 83 part g).
 
 ### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 

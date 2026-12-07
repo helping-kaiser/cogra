@@ -1724,7 +1724,10 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   on screen says the same line with `Retry` directly above the first post,
   and the post's own page says `this post` there, directly above the post
   (*blessed (jakob 2026-12-04, question 9)*; `PostDetail`'s `read` =
-  `refresh-failed`);
+  `refresh-failed`), and a profile's pull with acts on its Everything tab
+  says `this profile` above the first act, one's own and another's alike
+  (*blessed (jakob 2026-12-04, question 10)*; `Profile`'s and
+  `ProfileOther`'s `load` = `refresh-failed`);
   a list's first page under a standing header sets it as the quiet row
   in the list's place, `Retry` inline ending the line — `posts`,
   `comments` (jakob 2026-11-12, question 19: `ProfileTabFirstPage` on

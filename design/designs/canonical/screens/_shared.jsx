@@ -1517,14 +1517,27 @@ function ChronicleTargetActs() {
    `Retry` ending the line, never `--error`. A `load` other than `loaded`
    shows the Everything tab (`TAB_LOAD_VALS`). Named as the posts tab names
    its own, under the chronicle: `loading`, `moreFault` and its `retry`.
+   `refresh-failed` (round 83, part g; jakob 2026-12-04, question 10) is a
+   pull that did not come with acts on screen: the feed's refresh shape
+   with copy-voice's noun, `Can't reach the server — this profile can't
+   load right now.` with `Retry`, above the first row, the acts on screen
+   staying; one rule for the reader's own profile and another's, both
+   pulled the same way (`Profile.md`, `ProfileOther.md`). Named
+   `refreshFault` and its `retry`, the feed's names, under the chronicle.
    `load` false draws the acts bare, as every other board has them. */
-const CHRONICLE_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
-const CHRONICLE_LOAD_VALS = `chronicleRowsShown: this.props.load === "loaded" ? "contents" : "none", chronicleLoadingShown: this.props.load === "loading" ? "block" : "none", chronicleFailedShown: this.props.load === "failed" ? "block" : "none"`;
+const CHRONICLE_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed", "refresh-failed"], default: "loaded" } };
+const CHRONICLE_LOAD_VALS = `chronicleRowsShown: this.props.load === "loaded" || this.props.load === "refresh-failed" ? "contents" : "none", chronicleRefreshFailedShown: this.props.load === "refresh-failed" ? "flex" : "none", chronicleLoadingShown: this.props.load === "loading" ? "block" : "none", chronicleFailedShown: this.props.load === "failed" ? "block" : "none"`;
 const TAB_LOAD_VALS = `tabPostsShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "none" : "flex", tabEverythingShown: this.props.tab === "everything" || this.props.load !== "loaded" ? "flex" : "none"`;
 function ChronicleRows({ load = false, children }) {
   if (!load) return children;
   return (
     <>
+      <div style={{ display: "{{chronicleRefreshFailedShown}}", alignItems: "center", gap: 12 }} data-node="refreshFault">
+        <TransportError message="Can't reach the server — this profile can't load right now." />
+        <Button variant="outline" size="sm" node="retry">
+          Retry
+        </Button>
+      </div>
       <div style={{ display: "{{chronicleRowsShown}}" }}>{children}</div>
       <div style={{ display: "{{chronicleLoadingShown}}" }}>
         <div data-node="loading">
