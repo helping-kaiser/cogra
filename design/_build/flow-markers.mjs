@@ -1704,6 +1704,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Remove</button>", tag: "button" },
     // `emptied` (round 73): the hide's snackbar, its Undo.
     { n: 12, find: ">Undo</button>", tag: "button" },
+    // `own-remove-failed` (round 83 part g): the closed removal's Retry on the rail.
+    { n: 13, find: ">Retry</button>", tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.
