@@ -2248,8 +2248,14 @@ pub async fn session(pool: &PgPool, id: Uuid) -> Result<Option<Session>, sqlx::E
 /// foreign key needs the successor row to exist. Returns false when a
 /// concurrent refresh consumed the row first — the caller re-reads and
 /// takes the replay path instead of erroring.
+///
+/// It runs under the account's session-chain lock
+/// ([`lock_session_chains`]), as every revocation does: a revocation that
+/// raced a rotation would otherwise miss the successor, which its
+/// statement's snapshot cannot see.
 pub async fn rotate_session(
     pool: &PgPool,
+    user_id: Uuid,
     old_id: Uuid,
     new_id: Uuid,
     new_token_hash: &[u8],
@@ -2257,6 +2263,7 @@ pub async fn rotate_session(
     successor_enc: &[u8],
 ) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
+    lock_session_chains(&mut tx, user_id).await?;
     let Some(row) = sqlx::query!(
         "UPDATE auth_refresh_tokens
          SET revoked_at = NOW(), last_used_at = NOW(),
@@ -2314,44 +2321,116 @@ pub async fn sessions_for(pool: &PgPool, user_id: Uuid) -> Result<Vec<Session>, 
     .collect()
 }
 
-/// Revokes one of the user's sessions; false when it is not theirs.
-/// Always owner-initiated — sign-out and the session list are the only
-/// callers.
-pub async fn revoke_session(pool: &PgPool, id: Uuid, user_id: Uuid) -> Result<bool, sqlx::Error> {
-    Ok(sqlx::query!(
-        "UPDATE auth_refresh_tokens
-         SET revoked_at = NOW(), revoked_reason = 'owner'
-         WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
+/// The advisory-lock class of the session-chain lock: the first key of
+/// the two-key `pg_advisory_xact_lock`, so the lock shares no key space
+/// with any other advisory lock (PostgreSQL "Advisory Locks").
+const SESSION_CHAIN_LOCK_CLASS: i32 = 0x5e55_1011;
+
+/// Serializes, for the caller's transaction, every write to one
+/// account's session chains: rotation, each revocation, and the deletion
+/// claim's.
+///
+/// A rotation consumes its row and inserts the successor; a revocation's
+/// `UPDATE … WHERE revoked_at IS NULL` that waited on the consumed row
+/// re-checks only the rows its snapshot saw (PostgreSQL "Transaction
+/// Isolation", Read Committed), so without this the successor slips past
+/// it and the session lives on. An advisory lock rather than the
+/// account's credentials row: approvals hold that row across a call to
+/// the boundary, and a refresh must not wait on one.
+///
+/// The second key is 32 bits of the account id; two accounts that share
+/// them only serialize, which costs nothing but a wait.
+pub async fn lock_session_chains(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    let bytes = user_id.as_bytes();
+    let key = i32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock($1, $2)"#,
+        SESSION_CHAIN_LOCK_CLASS,
+        key,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(())
+}
+
+/// Revokes one of the user's sessions and returns the row it revoked;
+/// None when the session is not theirs or has already ended. Always
+/// owner-initiated — sign-out and the session list are the only callers.
+///
+/// The id may name any token of the session's chain: a device whose
+/// access token predates its last rotation, or a session list read
+/// before the other device refreshed, names a rotated row. The chain is
+/// followed to the token that is still live, under the session-chain lock
+/// so no rotation can move it meanwhile.
+pub async fn revoke_session(
+    pool: &PgPool,
+    id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    lock_session_chains(&mut tx, user_id).await?;
+    let revoked = sqlx::query_scalar!(
+        r#"WITH RECURSIVE chain AS (
+               SELECT id, successor_id, revoked_reason
+               FROM auth_refresh_tokens WHERE id = $1 AND user_id = $2
+             UNION ALL
+               SELECT t.id, t.successor_id, t.revoked_reason
+               FROM auth_refresh_tokens t JOIN chain c ON t.id = c.successor_id
+               WHERE c.revoked_reason = 'rotated'
+           )
+           UPDATE auth_refresh_tokens
+           SET revoked_at = NOW(), revoked_reason = 'owner'
+           WHERE id IN (SELECT id FROM chain) AND revoked_at IS NULL
+           RETURNING id"#,
         id,
         user_id,
     )
-    .execute(pool)
-    .await?
-    .rows_affected()
-        == 1)
+    .fetch_optional(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(revoked)
 }
 
-/// Revokes every session except `keep` (password change, "revoke all
-/// others"). Pass None to revoke all (reset, reuse detection, deletion).
-/// The reason decides how a later replay of the revoked tokens is read
-/// (auth.md "Reuse detection").
+/// Revokes every session except the one `keep` belongs to (password
+/// change, "revoke all others"). Pass None to revoke all (reset, reuse
+/// detection). The reason decides how a later replay of the revoked
+/// tokens is read (auth.md "Reuse detection").
+///
+/// `keep` may name a rotated token of the kept session's chain, as
+/// [`revoke_session`]'s id may; the chain's live token is what survives.
 pub async fn revoke_sessions(
     pool: &PgPool,
     user_id: Uuid,
     keep: Option<Uuid>,
     reason: RevokedReason,
 ) -> Result<u64, sqlx::Error> {
-    Ok(sqlx::query!(
-        "UPDATE auth_refresh_tokens
-         SET revoked_at = NOW(), revoked_reason = $3
-         WHERE user_id = $1 AND revoked_at IS NULL AND ($2::uuid IS NULL OR id <> $2)",
+    let mut tx = pool.begin().await?;
+    lock_session_chains(&mut tx, user_id).await?;
+    let revoked = sqlx::query!(
+        r#"WITH RECURSIVE kept AS (
+               SELECT id, successor_id, revoked_reason
+               FROM auth_refresh_tokens WHERE id = $2 AND user_id = $1
+             UNION ALL
+               SELECT t.id, t.successor_id, t.revoked_reason
+               FROM auth_refresh_tokens t JOIN kept k ON t.id = k.successor_id
+               WHERE k.revoked_reason = 'rotated'
+           )
+           UPDATE auth_refresh_tokens
+           SET revoked_at = NOW(), revoked_reason = $3
+           WHERE user_id = $1 AND revoked_at IS NULL
+             AND id NOT IN (SELECT id FROM kept)"#,
         user_id,
         keep,
         reason.as_str(),
     )
-    .execute(pool)
+    .execute(&mut *tx)
     .await?
-    .rows_affected())
+    .rows_affected();
+    tx.commit().await?;
+    Ok(revoked)
 }
 
 /// Stamps the account's reuse-detection mark (auth.md "Reuse
@@ -3276,7 +3355,10 @@ pub enum ApplicantDeletion {
 ///
 /// It answers only on [`DeletionPath::Immediate`], read by
 /// [`deletion_path`] under, in this order: the account lock every
-/// approval takes ([`lock_account`]); the account's staged rows, which
+/// approval takes ([`lock_account`]); the session-chain lock
+/// ([`lock_session_chains`]), so a rotation in flight finishes first —
+/// it holds its token row and then needs the actor row, which the
+/// cascade below would otherwise meet the other way round; the account's staged rows, which
 /// the relay's send mark (`staged::mark_approval_sent`) contends for, so
 /// a send marked first reads `Locked` and one marked after finds the row
 /// gone and sends nothing; the voucher Opinions depending on them; and
@@ -3299,6 +3381,7 @@ pub async fn delete_applicant_account(
     if !lock_account(&mut tx, account_id).await? {
         return Ok(ApplicantDeletion::Gone);
     }
+    lock_session_chains(&mut tx, account_id).await?;
     let acts = sqlx::query_scalar!(
         "SELECT act_id FROM staged_writes WHERE actor_id = $1 FOR UPDATE",
         account_id,

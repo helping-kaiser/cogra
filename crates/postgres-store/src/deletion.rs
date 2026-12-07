@@ -164,7 +164,8 @@ pub async fn claim(pool: &PgPool, user_id: Uuid) -> Result<Option<Execution>, sq
 ///   verification token and reuse stamp to NULL; the row stays, keyed by
 ///   the actor (data-model.md "User-scoped FKs are defense-in-depth");
 /// - every live session is revoked as the owner's own act (auth.md
-///   "Sessions"), so a replay reads benignly;
+///   "Sessions"), so a replay reads benignly — under the session-chain
+///   lock, so a rotation racing the claim cannot leave a live successor;
 /// - the mailed capabilities still open — an email change, which carries
 ///   the new address, and a password reset — are deleted;
 /// - the key backup and its challenge, and every device lock, are
@@ -184,6 +185,7 @@ async fn forget_identity(conn: &mut PgConnection, user_id: Uuid) -> Result<(), s
     )
     .execute(&mut *conn)
     .await?;
+    auth::lock_session_chains(&mut *conn, user_id).await?;
     sqlx::query!(
         "UPDATE auth_refresh_tokens SET revoked_at = NOW(), revoked_reason = $2
          WHERE user_id = $1 AND revoked_at IS NULL",

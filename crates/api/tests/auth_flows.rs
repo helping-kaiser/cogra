@@ -359,15 +359,17 @@ async fn revocations_scope_to_their_target(pool: PgPool) {
         .await
         .expect("issues");
 
-    assert!(
+    assert_eq!(
         store::revoke_session(&pool, mine.session_id, user)
             .await
-            .expect("revokes")
+            .expect("revokes"),
+        Some(mine.session_id)
     );
-    assert!(
-        !store::revoke_session(&pool, theirs.session_id, user)
+    assert_eq!(
+        store::revoke_session(&pool, theirs.session_id, user)
             .await
-            .expect("query")
+            .expect("query"),
+        None
     );
     let kept = auth::issue_session(&pool, &cfg, user, Some("kept"))
         .await
@@ -387,6 +389,94 @@ async fn revocations_scope_to_their_target(pool: PgPool) {
             .len(),
         1
     );
+}
+
+/// A session is its chain of tokens, so a revocation that names a token
+/// the session has since rotated away from still ends the session: the
+/// single revoke reaches the live successor, and revoke-others keeps the
+/// kept session's live successor, never revoking the caller's own chain.
+///
+/// A revocation naming a rotated token reaches the session's live token, and revoke-others keeps the kept session's live token.
+/// ´claim:auth:a-revocation-follows-the-session-to-its-live-token´
+#[sqlx::test(migrations = "../../migrations")]
+async fn revocations_follow_the_session_to_its_live_token(pool: PgPool) {
+    let cfg = AuthConfig::ephemeral().expect("cfg");
+    let user = seed_user(&pool, "alice", "a@example.com", "a strong password").await;
+
+    let first = auth::issue_session(&pool, &cfg, user, Some("phone"))
+        .await
+        .expect("issues");
+    let second = auth::refresh_session(&pool, &cfg, &first.refresh_token)
+        .await
+        .expect("rotates");
+    assert_eq!(
+        store::revoke_session(&pool, first.session_id, user)
+            .await
+            .expect("revokes"),
+        Some(second.session_id)
+    );
+    assert!(
+        store::sessions_for(&pool, user)
+            .await
+            .expect("list")
+            .is_empty()
+    );
+
+    let kept = auth::issue_session(&pool, &cfg, user, Some("laptop"))
+        .await
+        .expect("issues");
+    let kept_now = auth::refresh_session(&pool, &cfg, &kept.refresh_token)
+        .await
+        .expect("rotates");
+    auth::issue_session(&pool, &cfg, user, Some("tablet"))
+        .await
+        .expect("issues");
+    let revoked = store::revoke_sessions(&pool, user, Some(kept.session_id), RevokedReason::Owner)
+        .await
+        .expect("revokes others");
+    assert_eq!(revoked, 1);
+    let sessions = store::sessions_for(&pool, user).await.expect("list");
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].id, kept_now.session_id);
+}
+
+/// A revocation and a refresh of the same session racing each other
+/// never leave a live successor behind, whichever wins: a rotation that
+/// committed while the revocation waited is serialized ahead of it, so
+/// the revocation sees the successor. Run in rounds, because without the
+/// serialization the loss depends on the interleaving.
+///
+/// A revocation racing a refresh of the same session leaves no live token of it, whichever commits first.
+/// ´claim:auth:a-revocation-racing-a-refresh-leaves-nothing-live´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_revocation_racing_a_refresh_leaves_nothing_live(pool: PgPool) {
+    let cfg = AuthConfig::ephemeral().expect("cfg");
+    let user = seed_user(&pool, "alice", "a@example.com", "a strong password").await;
+    for round in 0..20 {
+        let session = auth::issue_session(&pool, &cfg, user, None)
+            .await
+            .expect("issues");
+        if round % 2 == 0 {
+            let (_, revoked) = tokio::join!(
+                auth::refresh_session(&pool, &cfg, &session.refresh_token),
+                store::revoke_sessions(&pool, user, None, RevokedReason::Security),
+            );
+            revoked.expect("revokes all");
+        } else {
+            let (_, revoked) = tokio::join!(
+                auth::refresh_session(&pool, &cfg, &session.refresh_token),
+                store::revoke_session(&pool, session.session_id, user),
+            );
+            revoked.expect("revokes one");
+        }
+        assert!(
+            store::sessions_for(&pool, user)
+                .await
+                .expect("list")
+                .is_empty(),
+            "round {round} left a live token"
+        );
+    }
 }
 
 /// A reset token is consumed exactly once — a second consumption fails,

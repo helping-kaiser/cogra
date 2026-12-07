@@ -400,6 +400,7 @@ pub async fn refresh_session(
     let sealed = seal_successor(refresh_token, &secret.token)?;
     if !store::rotate_session(
         pool,
+        session.user_id,
         session.id,
         new_id,
         &secret.hash,
