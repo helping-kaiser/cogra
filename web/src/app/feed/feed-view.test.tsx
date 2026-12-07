@@ -221,7 +221,10 @@ function windowOf(nodes: readonly PostNode[], ids: readonly string[]) {
 function rankedFeed(
   nodes: readonly PostNode[] | (() => readonly PostNode[]),
   reads: FeedReads = feedReads(),
-  { failWindow }: { failWindow?: (call: number) => boolean } = {},
+  {
+    failWindow,
+    holdWindow,
+  }: { failWindow?: (call: number) => boolean; holdWindow?: (call: number) => Promise<void> | undefined } = {},
 ) {
   let current: readonly PostNode[] = typeof nodes === "function" ? [] : nodes;
   return [
@@ -230,10 +233,12 @@ function rankedFeed(
       if (typeof nodes === "function") current = nodes();
       return HttpResponse.json({ data: rankingOf(current) });
     }),
-    gqlLink.query("Feed", ({ variables }) => {
+    gqlLink.query("Feed", async ({ variables }) => {
       const ids = variables.orderedIds as string[];
       reads.windows.push(ids);
-      if (failWindow?.(reads.windows.length)) return HttpResponse.error();
+      const call = reads.windows.length;
+      await holdWindow?.(call);
+      if (failWindow?.(call)) return HttpResponse.error();
       return HttpResponse.json({ data: windowOf(current, ids) });
     }),
   ];
@@ -1055,11 +1060,11 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    expect(await screen.findByTestId("feed-load-more-error")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
 
     intersect(true);
     await waitFor(() => expect(reads.windows).toHaveLength(2));
-    expect(screen.getByTestId("feed-load-more-retry")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.moreFault.retry"))).toBeInTheDocument();
   });
 
   // HT-2. The restore ask and the key ceremony are different accounts'
@@ -1513,28 +1518,77 @@ describe("FeedView", () => {
     expect(screen.queryByTestId(byNode("feed.refreshFault"))).toBeNull();
   });
 
-  it("keeps loaded posts readable and faults at the load-more slot when a page fetch fails", async () => {
+  // Feed.md:25 WHEN the feed's next page does not arrive -> the posts on
+  // screen stay AND feed.moreFault ends the list, reading Couldn't load more
+  // with feed.moreFault.retry, Retry ... AND NEVER the line takes the error colour.
+  it(":25 a next page that did not arrive ends the list with the quiet Couldn't load more and its Retry", async () => {
+    expect(lawOf("Feed")).toContain(
+      "feed.moreFault ends the list, reading Couldn't load more with feed.moreFault.retry, Retry",
+    );
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(Object.keys(registry.screens.Feed!.nodes)).toEqual(
+      expect.arrayContaining(["feed.moreFault", "feed.moreFault.retry"]),
+    );
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call > 1 }));
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    expect(await screen.findByTestId("feed-load-more-error")).toBeInTheDocument();
-    // The fault surfaces where the failed fetch was requested — where the page
-    // would have been, not the top-of-page banner.
+    const fault = await screen.findByTestId(byNode("feed.moreFault"));
+    expect(fault).toHaveTextContent(/^Couldn't load more — Retry$/);
+    expect(fault.className).toContain("text-on-surface-variant");
+    expect(fault.className).not.toContain("text-error");
+    const retry = within(fault).getByTestId(byNode("feed.moreFault.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    // Inline, never the outlined button the whole list's fault wears.
+    expect(retry.className).not.toContain("border-outline");
+    // It ends the list: after the last post on screen, never at the top.
+    const last = screen.getByTestId(byNode("feed.card", "p20"));
+    expect(last.compareDocumentPosition(fault) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId("feed-transport-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.refreshFault"))).toBeNull();
+    // The posts on screen stay.
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
-  it("holds the load-more error through a failed retry instead of flashing", async () => {
-    server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call > 1 }));
+  // Feed.md:27 WHEN tap feed.moreFault.retry -> the next page is asked for
+  // again AND Loading… stands in the row's place once the read is 200ms late.
+  it(":27 a Retry asks the page again, and Loading… takes the row's place only once the read is 200ms late", async () => {
+    expect(lawOf("Feed")).toContain(
+      "WHEN tap feed.moreFault.retry -> the next page is asked for again AND Loading… stands in the row's place once the read is 200ms late",
+    );
+    const reads = feedReads();
+    let release: () => void = () => {};
+    server.use(
+      ...rankedFeed(posts(25), reads, {
+        failWindow: (call) => call > 1,
+        holdWindow: (call) =>
+          call === 3
+            ? new Promise<void>((resolve) => {
+                release = resolve;
+              })
+            : undefined,
+      }),
+    );
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    await screen.findByTestId("feed-load-more-error");
-    fireEvent.click(screen.getByTestId("feed-load-more-retry"));
-    expect(screen.getByTestId("feed-load-more-error")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("feed-load-more-retry")).toBeEnabled());
-    expect(screen.getByTestId("feed-load-more-error")).toBeInTheDocument();
+    await screen.findByTestId(byNode("feed.moreFault"));
+    fireEvent.click(screen.getByTestId(byNode("feed.moreFault.retry")));
+    await waitFor(() => expect(reads.windows).toHaveLength(3));
+    expect(reads.windows[2]).toEqual(reads.windows[1]);
+    // Inside the first 200ms the row holds: a quick answer never flashes it.
+    expect(screen.getByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
+    expect(screen.queryByTestId("feed-loading-more")).not.toBeInTheDocument();
+    // Past 200ms Loading… stands in the row's place.
+    expect(await screen.findByTestId("feed-loading-more", {}, { timeout: 1000 })).toHaveTextContent("Loading…");
+    expect(screen.queryByTestId(byNode("feed.moreFault"))).not.toBeInTheDocument();
+    // A second failure brings the row back, the posts still standing.
+    act(() => release());
+    expect(await screen.findByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
+    expect(screen.queryByTestId("feed-loading-more")).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
   it("holds the banner through a failed retry instead of flashing", async () => {
@@ -1549,15 +1603,15 @@ describe("FeedView", () => {
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
   });
 
-  it("clears the load-more error when a retried page fetch succeeds", async () => {
+  it("a retried next page that arrives takes the row away and stands its posts", async () => {
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call === 2 }));
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    await screen.findByTestId("feed-load-more-error");
-    fireEvent.click(screen.getByTestId("feed-load-more-retry"));
+    await screen.findByTestId(byNode("feed.moreFault"));
+    fireEvent.click(screen.getByTestId(byNode("feed.moreFault.retry")));
     expect(await screen.findByTestId(byNode("feed.card", "p21"))).toBeInTheDocument();
-    expect(screen.queryByTestId("feed-load-more-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.moreFault"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 });
