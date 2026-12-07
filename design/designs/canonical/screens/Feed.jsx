@@ -28,8 +28,10 @@
    2026-12-04, question 8): the posts on screen stay and `Couldn't load
    more — Retry` ends the list, the line Saved and the profile's chronicle
    say for the same moment (`Saved.md`, `Profile.md`; `ProfileMoreFailed`'s
-   row, its quiet rung and inset), never `--error`. The board shows the
-   list scrolled to its end, the last post over the row. Named `moreFault`
+   row, its quiet rung and inset), never `--error`. The row ends the list,
+   the last post over it, on screen; the list's top stands where `loaded`
+   stands, and only a list taller than the screen (the head cards over it)
+   is drawn scrolled to its end. Named `moreFault`
    and its `retry` under the `load` chip's value `more`, as `Notifications`
    keys its own; `ApplicantFeed` keeps the shared chip's five values. */
 export const NODE = "feed";
@@ -51,6 +53,12 @@ export function Screen() {
             Couldn&apos;t load more <span aria-hidden="true">—</span> <InlineAction size="sm" node="retry">Retry</InlineAction>
           </p>
         </div>
+        {/* THE LIST'S END NEVER MOVES ITS TOP (round 83 part h; jakob
+            2026-12-07, his look at `more`): a list shorter than the screen
+            stands from the top, as `loaded` stands, this spacer taking the
+            free room under the row (its -8px takes back the column's gap);
+            only a list taller than the screen is drawn scrolled to its end. */}
+        <div aria-hidden="true" style={{ flex: "1 0 0", marginTop: -8 }} />
       </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

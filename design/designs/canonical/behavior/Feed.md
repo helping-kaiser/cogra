@@ -22,7 +22,7 @@ WHEN a refresh does not arrive GIVEN posts are on screen -> feed.refreshFault st
 
 WHEN tap feed.refreshFault.retry -> the feed refreshes AND feed.refreshFault goes once the refresh arrives
 
-WHEN the feed's next page does not arrive -> the posts on screen stay AND feed.moreFault ends the list, reading Couldn't load more with feed.moreFault.retry, Retry, as Saved's and the profile's next page read AND NEVER the line takes the error colour (jakob 2026-12-04, question 8)
+WHEN the feed's next page does not arrive -> the posts on screen stay AND feed.moreFault ends the list, reading Couldn't load more with feed.moreFault.retry, Retry, as Saved's and the profile's next page read AND NEVER the line takes the error colour (jakob 2026-12-04, question 8) AND NEVER the line moves what stands above it (jakob 2026-12-07)
 
 WHEN tap feed.moreFault.retry -> the next page is asked for again AND Loading… stands in the row's place once the read is 200ms late
 
