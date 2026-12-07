@@ -208,7 +208,8 @@ const COMFORT_FAILED_ROW = "That didn't go through.";
 const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
 /* THE ROW LINE IN A HOST'S SLOT (jakob 2026-12-04, questions 4 and 19 (a)):
    the line a row-side `signing` value carries, drawn by a host that set
-   `lineBelow` (`PostCard`, inside the card under the action row). The same
+   `lineBelow` (`PostCard` and `CommentCard`, inside the card under the action
+   row; the comment's since jakob 2026-12-07, point 5 (a)). The same
    words and vehicle as the control's own; nothing for a value that draws no
    line. */
 export function StanceRowLine({ signing, onRetry = () => {} }) {

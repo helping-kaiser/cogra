@@ -7948,7 +7948,7 @@ stream's snackbar points at the page (new words); (c) the face's ring and a quie
 leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
 Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.
 
-### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07**
+### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07** · **closed 2026-12-07**
 
 Round 83 part g. jakob 2026-12-04, question 19 (a), and 2026-12-07, point 2 (a): a card's row line and
 its pending marker stand in one slot inside the card under the action row, "breaking the alignement of
@@ -7961,6 +7961,7 @@ and a hold's row line still stand under the face, lifting it, on `History`, `Sav
 slot, the marker and the row lines in it, `postDetail.threadSheet.commentCard.actionRow.stance.pending`
 and its kin keeping their names [lean: one rule for every card]; (b) a comment's row stays as it is.
 Waits for: jakob.
+Closed by jakob 2026-12-07, point 5 (a): `CommentCard` has `PostCard`'s slot under its action row; the kept pick's marker stands first in it (still named `stance.pending`) and every row line under it, the face level with the other actions (`History`, `Saved`, `ReplyEntry` under `pick`); the thread draws the removal closed on there (`CommentRemoveConfirm`'s `closedRemoving`, `closedFailed`) (round 83 part h).
 
 ### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07**
 

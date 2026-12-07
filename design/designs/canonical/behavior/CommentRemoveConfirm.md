@@ -33,3 +33,5 @@ WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the syst
 WHEN the comment's Remove is tapped again GIVEN its removal is still out after postDetail.dialog was closed -> postDetail.dialog opens showing postDetail.dialog.remove reading Removing… and postDetail.dialog.keep reading Close AND NEVER a second removal is asked (jakob 2026-12-04, question 21)
 
 WHEN the removal is taken GIVEN postDetail.dialog was opened again over it -> postDetail.dialog closes AND the comment gives way to its mark, Removed by its author, in its own place
+
+ALWAYS the removal's line after the close stands in the row-line slot inside postDetail.threadSheet.commentCard, under postDetail.threadSheet.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, point 5 (a))

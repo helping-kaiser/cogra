@@ -1264,10 +1264,11 @@ a quick answer never flashes a word.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
   wait and failure after `Close`, under the removed post's or comment's
   words; on a card, in its row-line slot under the action row (jakob
-  2026-12-04, question 19 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  2026-12-04, question 19 (a); a comment card's, 2026-12-07, point 5 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
   failure is the card's line, never a row on `Didn't sign` (*blessed
-  (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s
-  `closedRemoving` and `closedFailed`.
+  (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s,
+  `RemoveConfirm`'s and `CommentRemoveConfirm`'s `closedRemoving` and
+  `closedFailed`.
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -2674,10 +2675,9 @@ seal, when the key left mid-write (`ReplySealKeyAbsent`): `A reply
 can't wait as pending — restore the key to sign this one.` with
 `Discard the reply` under it. *Blessed, jakob 2026-10-01.*
 
-**A pick kept pending** wears `Waiting for your key` in the post card's
-row-line slot under its action row, the face level with the other actions
-(*jakob 2026-12-07, point 2 (a)*; on a comment card, under the anchor),
-in `PendingMarker`'s quiet type — never `Still settling`, which
+**A pick kept pending** wears `Waiting for your key` in its card's
+row-line slot under the action row, a post's or a comment's, the face level
+with the other actions (*jakob 2026-12-07, points 2 (a) and 5 (a)*), in `PendingMarker`'s quiet type — never `Still settling`, which
 means signed and not yet ordered. Once the key is back and the review
 waits unsigned, the same line reads `Waiting for your review`, spoken in
 the anchor's name as `waiting for your review` (jakob 2026-10-02, kept

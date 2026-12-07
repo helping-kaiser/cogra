@@ -3836,7 +3836,10 @@ const NESTED_LIST = { margin: 0, padding: 0, listStyle: "none" };
    C2 (a)): @tobias's comment as its mark, removed by him, its two replies
    unfolded under it and readable (`CommentRemoved.md`), as `removed` draws
    @sol's own. */
-function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, node }) {
+/* `solRowLine` AND `solRowLineShown` HAND @SOL'S OWN COMMENT ITS ROW LINE
+   (round 83 part h; jakob 2026-12-07, point 5 (a)): the comment card's slot
+   under its action row, for the removal closed on (`CommentRemoveConfirm`). */
+function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, removed = false, removedOther = false, footOpacity, replyOpacity, shown, pick = false, solRowLine, solRowLineShown, node }) {
   const card = node && "commentCard";
   /* A REPLY SENT AND CLOSED ON (round 37, `SigningAfterClose`): the branch
      opens as a landing opens it, and where the new card settles on its
@@ -3871,6 +3874,8 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
       {...solComment}
       menuItems={removed ? OWN_REMOVED_COMMENT_CARD_MENU : OWN_THREAD_MENU}
       redacted={removed ? { reason: "author", when: "now" } : undefined}
+      rowLine={solRowLine}
+      rowLineShown={solRowLineShown}
       node={card}
     />
   );

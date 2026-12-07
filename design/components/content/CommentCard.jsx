@@ -4,7 +4,7 @@ import { Button } from "../core/Button.jsx";
 import { ActorChip } from "../people/ActorChip.jsx";
 import { PendingMarker, EditedMarker } from "../honesty/PendingMarker.jsx";
 import { LICENSE_MENU_LABEL } from "../forms/LicenseChooser.jsx";
-import { StanceControl } from "../stance/StanceControl.jsx";
+import { StanceControl, StanceRowLine } from "../stance/StanceControl.jsx";
 import { ExplainableNumber } from "../proposed/ExplainableNumber.jsx";
 import { OverflowMenu } from "./OverflowMenu.jsx";
 import { Icon, NODE_GLYPHS } from "../navigation/Icon.jsx";
@@ -100,6 +100,16 @@ export function CommentCard({
      (round 27, seam 252). Additive: absent, the card renders as before. */
   stancePendingPick,
   stancePendingReview,
+  /* THE CARD'S ROW LINE (jakob 2026-12-07, point 5 (a)): `PostCard`'s one
+     slot, inside the card under the action row, so the face never leaves the
+     row's line. The stance's own row line stands there (`StanceRowLine`,
+     from `stanceSigning`); `rowLine` hands the slot a line of the host's own
+     (a removal's after its dialog closed, `CommentRemoveConfirm`),
+     `rowLineShown` its display hole. Additive: given none, the card renders
+     as before. */
+  stanceSigning,
+  rowLine,
+  rowLineShown,
   /* A GUEST'S BORROWED VIEW (round 63), `PostCard`'s pass-throughs to
      `StanceControl`'s `vantage` and `vantageHoles`. */
   stanceVantage,
@@ -227,6 +237,9 @@ export function CommentCard({
   /* The thread shape needs its detail and its door; without either the card
      falls back to the line, so a half-specified head row never draws. */
   const shape = target && onOpenTarget && targetDetail ? targetShape : "line";
+  // The stance's row line, drawn in the card's slot under the action row
+  // (`StanceControl`'s `lineBelow`), as on `PostCard`.
+  const stanceLine = showStance ? StanceRowLine({ signing: stanceSigning }) : null;
   const [unfolded, setUnfolded] = React.useState(false);
   const folds = Boolean(clampLines) && String(content ?? "").length > clampLines * (shape === "thread" ? 45 : 51);
   const words = (
@@ -453,7 +466,7 @@ export function CommentCard({
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: "var(--space-2)", rowGap: "var(--space-1)", width: "100%" }} data-node={node && "actionRow"}>
           {/* Owned by the shell — see PostCard. Named as PostCard names its
               row (seam 248): `stance`, `score`, `reply`, `share`. */}
-          {showStance && <StanceControl targetLabel={targetLabel} bundle={bundle ?? undefined} signedIn={signedIn} taught={taught} onCommit={onCommit} pendingPick={stancePendingPick} pendingReview={stancePendingReview} vantage={stanceVantage} vantageHoles={stanceVantageHoles} node={node && "stance"} />}
+          {showStance && <StanceControl targetLabel={targetLabel} bundle={bundle ?? undefined} signedIn={signedIn} taught={taught} onCommit={onCommit} pendingPick={stancePendingPick} pendingReview={stancePendingReview} signing={stanceSigning} vantage={stanceVantage} vantageHoles={stanceVantageHoles} lineBelow node={node && "stance"} />}
           {score !== undefined && (
             <ExplainableNumber glyph="graph" label="Feed score" value={score} onOpenDetail={onOpenScore ?? (() => {})} node={node && "score"} />
           )}
@@ -468,6 +481,18 @@ export function CommentCard({
           {onShare && <ShareButton targetLabel={targetLabel} onShare={onShare} node={node && "share"} />}
           {actions}
         </div>
+        )}
+        {/* THE ROW LINE'S ONE SLOT, `PostCard`'s (jakob 2026-12-07, point 5
+            (a)): under the action row, inside the card, at the stance
+            column's own 4px from the row (the card's gap taken back). A kept
+            pick's marker stands first in it: the stance control places it
+            there and the card keeps its line's height here, so the row above
+            never moves; a row line under the same card stands below it. */}
+        {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
+        {(rowLine ?? stanceLine) && (
+          <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
+            {rowLine ?? stanceLine}
+          </div>
         )}
       </Card>
       {children}
