@@ -210,6 +210,90 @@ describe("the crop, opened from the head's change badge", () => {
   });
 });
 
+// AvatarCrop.md:49-63 — a picked file refused at the pick opens the crop
+// empty, its line under the circle, Next dimmed and moving nothing on.
+describe("a pick refused at the pick, from the badge", () => {
+  function clip() {
+    return new File([new Uint8Array([0, 0, 0, 0x18]) as BlobPart], "clip.mp4", { type: "video/mp4" });
+  }
+  function movingGif() {
+    const header = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0];
+    const frame = [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0x00];
+    return new File([new Uint8Array([...header, ...frame, ...frame, 0x3b]) as BlobPart], "wave.gif", { type: "image/gif" });
+  }
+  function undecodable() {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => {
+        throw new DOMException("The source image could not be decoded.", "InvalidStateError");
+      }),
+    );
+    return new File([new Uint8Array([1, 2, 3]) as BlobPart], "face.heic", { type: "image/heic" });
+  }
+
+  it.each([
+    ["a video", () => clip(), "That file isn't a picture CoGra can read."],
+    ["a moving GIF", () => movingGif(), "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine."],
+    ["a file this browser cannot decode", () => undecodable(), "That file isn't a picture CoGra can read."],
+  ])("opens the crop empty under the line for %s, uploading nothing", async (_kind, picked, line) => {
+    installEncoder();
+    holdPicture(picked());
+    const upload = vi.fn();
+    server.use(
+      myProfileHandler(),
+      gqlLink.mutation("UploadMedia", () => {
+        upload();
+        return HttpResponse.json({ data: { uploadMedia: null } });
+      }),
+    );
+    draw();
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe(line);
+    expect(screen.getByTestId("avatar-crop-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.viewport")).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Zoom" })).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("avatar-seal")).toBeNull();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the profile from the arrow, the refused pick let go", async () => {
+    installEncoder();
+    holdPicture(clip());
+    server.use(myProfileHandler());
+    draw();
+    await screen.findByTestId("avatarCrop.refusal");
+    fireEvent.click(screen.getByLabelText("Back to your profile"));
+    expect(push).toHaveBeenCalledWith("/profile");
+    expect(heldPicture()).toBeNull();
+  });
+
+  it("frames a good pick made after a refused one", async () => {
+    installEncoder();
+    holdPicture(clip());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
+    const first = renderWithProviders(<AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: signedInStore(),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId("avatarCrop.refusal");
+    fireEvent.click(screen.getByLabelText("Back to your profile"));
+    first.unmount();
+    // The badge again, a picture this time.
+    holdPicture(face());
+    draw();
+    expect(await screen.findByTestId("avatarCrop.viewport")).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    expect(screen.queryByTestId("avatar-crop-empty")).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    expect(await screen.findByTestId("avatar-seal")).toBeInTheDocument();
+  });
+});
+
 describe("the avatar-only prepare", () => {
   it("stages the picture alone: no name, bio or website on the wire", async () => {
     installEncoder();
