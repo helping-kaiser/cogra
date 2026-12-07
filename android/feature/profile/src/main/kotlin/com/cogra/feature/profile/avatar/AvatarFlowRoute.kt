@@ -36,6 +36,13 @@ fun AvatarFlowRoute(
         viewModel.onPicked(uri)
     }
 
+    // Only the badge's crop opens the picture's own seal, so only it holds
+    // while the last change settles; the edit's crop just returns the framing.
+    val fromEdit = onFramed != null
+    LaunchedEffect(fromEdit) {
+        if (!fromEdit) viewModel.watchSettling()
+    }
+
     LaunchedEffect(state.saved) {
         if (state.saved) {
             viewModel.onSavedConsumed()
@@ -45,6 +52,7 @@ fun AvatarFlowRoute(
 
     AvatarFlowScreen(
         state = state,
+        fromEdit = fromEdit,
         onNext = {
             if (onFramed != null) onFramed(state.crop?.window) else viewModel.onNext()
         },

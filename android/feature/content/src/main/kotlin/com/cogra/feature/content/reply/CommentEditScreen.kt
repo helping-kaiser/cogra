@@ -55,6 +55,7 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.content.MAX_COMMENT_BODY_CHARS
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MAX_ALT_TEXT_CHARS
+import com.cogra.domain.removal.RemovedWhileOpen
 import com.cogra.feature.content.InertReferencePicker
 import com.cogra.feature.content.InertTagPicker
 import com.cogra.feature.content.PickerInPlace
@@ -116,6 +117,12 @@ fun CommentEditRoute(
     parentTitle: String,
     onSaved: () -> Unit,
     onLeave: () -> Unit,
+    /**
+     * The comment was removed while the edit stood open: the caller closes
+     * onto the post's page — [RemovedWhileOpen.postId], its thread's post —
+     * the comment wearing its mark (CommentEdit.md:169).
+     */
+    onRemoved: (RemovedWhileOpen) -> Unit,
     modifier: Modifier = Modifier,
     /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
     onReportProblem: () -> Unit = {},
@@ -130,6 +137,12 @@ fun CommentEditRoute(
             viewModel.onSavedConsumed()
             onSaved()
         }
+    }
+
+    LaunchedEffect(state.removed) {
+        val removed = state.removed ?: return@LaunchedEffect
+        viewModel.onRemovedConsumed()
+        onRemoved(removed)
     }
 
     // Never shut at the cap: a fifth picture is refused in words, which a
