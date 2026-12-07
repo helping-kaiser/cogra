@@ -847,8 +847,22 @@ export function StanceControl({
           </button>
         )}
       </div>
-      {/* Named `pending` under the control's own name (seam 248). */}
-      {pendingPick && <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />}
+      {/* Named `pending` under the control's own name (seam 248). UNDER A
+          HOST'S ROW (`lineBelow`, jakob 2026-12-07, point 2 (a): "breaking
+          the alignement of the ation row always looks janky") the marker
+          stands in the host's row-line slot, under the action row, the face
+          level with the other actions: it leaves the column's flow and is
+          placed the slot's 4px below the row, the host keeping its height in
+          the slot (`PostCard`). It stays inside the control, so its name
+          stays `stance.pending`. */}
+      {pendingPick &&
+        (lineBelow ? (
+          <div style={{ position: "absolute", left: 0, top: "calc(100% + var(--space-1))", whiteSpace: "nowrap" }}>
+            <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />
+          </div>
+        ) : (
+          <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />
+        ))}
       {/* THE ROW LINE (vehicle (b)): a failure, in the failure voice with
           the way to ask again. The row's wait — a hold's or a closed pad's —
           draws no line: the closed ring is its sign, and `Signing…` is spoken

@@ -7913,7 +7913,7 @@ address an approval funded" [lean]; (b) the server drops the row too; (c) the ru
 person only. Waits for: jakob.
 Closed by jakob 2026-12-04, question 31 (a): `DeleteAccount.md:35` names what stays, the funding row and the burn beneath L1 of an address an approval funded, and the nightly backups until they age out (seven dailies and four weeklies, about thirty days, `deploy/env/backup.env.example`) (round 83 part g).
 
-### 379 · The pending marker still lifts the face off the action row · *design* · **filed 2026-12-04**
+### 379 · The pending marker still lifts the face off the action row · *design* · **filed 2026-12-04** · **closed 2026-12-07**
 
 Round 83 part f. jakob 2026-12-04, question 4: the face must stay "in one line with the other actions".
 The row lines now stand in the card's slot under the action row (`PostCard`'s `rowLine`), but the
@@ -7921,6 +7921,7 @@ pending marker (`Waiting for your key`, `Waiting for your review`) still stands 
 the face, so the face rises above the other actions on `PadPending` and `PadPendingReview`. Options: (a)
 the marker moves to the same slot under the action row [lean: his rule, one slot]; (b) it stays, a marker
 being no row line. Nothing changed. Waits for: jakob.
+Closed by jakob 2026-12-07, point 2 (a): the marker stands in the post card's row-line slot under the action row, the face level with the other actions (`StanceControl` places it there under `lineBelow`, still named `stance.pending`; `PostCard` keeps its height). `PadPending`, `PadPendingReview`, and the post cards of `PostDetail`, `History` and `Saved` under `pick` draw it (round 83 part g). A comment card has no row-line slot yet; filed as item 382.
 
 ### 380 · The void recovery code's line: its place, and the decline over a backed key · *design* · **filed 2026-12-04** · **closed 2026-12-07**
 
@@ -7941,3 +7942,17 @@ does not show. Options: (a) nothing on the stream, the door card at the next fee
 stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
 leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
 Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.
+
+### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07**
+
+Round 83 part g. jakob 2026-12-04, question 19 (a), and 2026-12-07, point 2 (a): a card's row line and
+its pending marker stand in one slot inside the card under the action row, "breaking the alignement of
+the ation row always looks janky". `PostCard` has the slot (part f; the marker joined it in part g).
+`CommentCard`'s action row centres its items too (`CommentCard.jsx`, `alignItems: "center"`), and its
+`StanceControl` takes no `lineBelow`: a kept pick's `Waiting for your key` / `Waiting for your review`
+and a hold's row line still stand under the face, lifting it, on `History`, `Saved` (`commentPick`),
+`ReplyEntry` (`pick`) and the feed's comment cards. The removal's closed line in a thread
+(`CommentRemoveConfirm.md:23`, `:27`) waits on the same slot. Options: (a) `CommentCard` gets the same
+slot, the marker and the row lines in it, `postDetail.threadSheet.commentCard.actionRow.stance.pending`
+and its kin keeping their names [lean: one rule for every card]; (b) a comment's row stays as it is.
+Waits for: jakob.

@@ -2674,8 +2674,10 @@ seal, when the key left mid-write (`ReplySealKeyAbsent`): `A reply
 can't wait as pending — restore the key to sign this one.` with
 `Discard the reply` under it. *Blessed, jakob 2026-10-01.*
 
-**A pick kept pending** wears `Waiting for your key` under the post's
-anchor, in `PendingMarker`'s quiet type — never `Still settling`, which
+**A pick kept pending** wears `Waiting for your key` in the post card's
+row-line slot under its action row, the face level with the other actions
+(*jakob 2026-12-07, point 2 (a)*; on a comment card, under the anchor),
+in `PendingMarker`'s quiet type — never `Still settling`, which
 means signed and not yet ordered. Once the key is back and the review
 waits unsigned, the same line reads `Waiting for your review`, spoken in
 the anchor's name as `waiting for your review` (jakob 2026-10-02, kept

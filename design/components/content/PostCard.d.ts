@@ -235,7 +235,9 @@ export interface PostCardProps {
    * The card's one row-line slot, inside the card under the action row (jakob
    * 2026-12-04, questions 4 and 19 (a)): the stance's own row line stands
    * there from `stanceSigning`; `rowLine` hands it a line of the host's own
-   * (a removal's after its dialog closed). The action row keeps its one line.
+   * (a removal's after its dialog closed). A kept pick's `Waiting for your
+   * key` or `Waiting for your review` stands first in the same slot (jakob
+   * 2026-12-07, point 2 (a)). The action row keeps its one line.
    * Additive.
    */
   rowLine?: React.ReactNode;

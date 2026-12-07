@@ -666,6 +666,11 @@ export function PostCard({
           the stance column's own 4px from the row (the card's gap taken
           back), so the line reads as the row's; one line or wrapped, the row
           above it never moves. */}
+      {/* A KEPT PICK'S MARKER stands in the same slot (jakob 2026-12-07,
+          point 2 (a)): the stance control places it there and the card keeps
+          its line's height here, so the row above never moves; a row line
+          under the same card stands below it. */}
+      {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
       {(rowLine ?? stanceLine) && (
         <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
           {rowLine ?? stanceLine}
