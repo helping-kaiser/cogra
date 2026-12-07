@@ -7809,13 +7809,14 @@ round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the
 `Saved.md:121`; the feed's refresh shape with `this post` and `this profile`). An answered first read is
 decided (question 64 (a)). Waits for: jakob's pick.
 
-### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03**
+### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
 Round 83 part c, seam 564 (1). The step rows are ruled and drawn (`RankPath.md:19-37`, `RankPath.jsx:70`).
 `RankHop.md:7` and `RankRecords.md:5` give the note over a step and the records' line only for an
 opinion: the publish, comment, citation, tag and feeling families, a deleted giver, and a row whose object
 is not the reached thing have no example. Option (a), the row's words with the giver's handle in front
 (as the build shows), is the lean. Waits for: jakob's word.
+Narrowed by jakob 2026-12-04, question 11 (a): the note over a step of every family is the row's words with the giver's handle in front, a deleted giver standing as `a deleted account` (`RankHop.md`, copy-voice, round 83 part g). Left: the records' line for the other families and the note over the reader's own step of the other families (no words in the law).
 
 ### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03**
 

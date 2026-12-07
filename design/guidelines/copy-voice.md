@@ -4000,7 +4000,13 @@ The row is one line, cut at its end with "…". *It* is always the thing
 the path reached. Where a step stands alone, the one step's note and the
 records' line, the giver keeps their handle (`@ada's opinion of
 @tobias`, `The two records behind @mira's opinion of @ada.`), two lines
-at most, cut with "…" past that.
+at most, cut with "…" past that. The one step's note for the other
+families is the row's words with the giver's handle in front: `@ada
+published it`, `@ada wrote it`, `@ada replied to it`, `@ada cited it in
+"…"`, `@ada tagged it #saltmaps`, `How @ada feels about #saltmaps`
+(*blessed (jakob 2026-12-04, question 11)*); a giver whose account is
+gone stands there as `a deleted account` (*Naming a removed or deleted
+thing*), `A deleted account published it` at the head of the note.
 
 **A step that hits the limit** (SR-G6): the fold sums, then stops at the
 limit an opinion can reach, so its records can add up past what the step
