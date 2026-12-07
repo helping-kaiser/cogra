@@ -13950,6 +13950,34 @@ backed up.` (point 4); the stream's other plate lines stay (4b). *Closed:*
 `ProfileOther`), and keys for the new chip values on `SignOutConfirm` and
 `ReelMenu`; nothing gone.
 
+**Part h**, jakob's ten points of 2026-12-07 and his look at part g.
+*Drawn:* the comment card has the post card's row-line slot under its
+action row (point 5 (a)): `CommentCard` sets `lineBelow`, keeps the
+marker's height in the slot and takes `rowLine`, `rowLineShown` and
+`stanceSigning` as `PostCard` does, so `Waiting for your key` and `Waiting
+for your review` stand under the row, the face level (`History`, `Saved`
+and `ReplyEntry` at `pick`), and the thread draws the removal closed on
+there (`CommentRemoveConfirm`'s `closedRemoving`, `closedFailed`); the
+feed's `more` keeps the list's top where `loaded` has it, the
+end-justified column having pushed a list shorter than the screen 12.8px
+down, a spacer now taking the free room (his look at part g); a failed
+pull on a profile's Posts and Comments tabs, Everything's line above the
+first card, the cards staying, both profiles (point 9 (a); the four tab
+boards' `load` = `refresh-failed`); a tag whose every tagged thing is
+removed with `Removed` off, `Only removed things carry this tag right
+now.` with the quiet line and its "?" under it (point 4 (b), "removed is
+right"; `TagPage`'s `leftOut` = `all`). *Law:* the trace's note for the
+reader's own steps of the other families, `You published it` and its kin
+(point 6 (a)); no line over a single record (point 7 (a)); a kept pick's
+marker and another act's row line stand together, the marker first, and
+one act never shows a failure and a wait at once (point 8). *Closed:*
+382; *filed:* the key shown before it is lost, at the sign-out and the
+deletion (383), and what an applicant's deletion does to the device, with
+the export step (384). *Registry:* added only: `profile.posts.refreshFault`
+and `profile.comments.refreshFault` with their `retry` (on the four tab
+boards), `tagPage.empty` and its `title` on `TagPage`, and the keys of the
+new chip values; nothing gone.
+
 
 ## 14. The canvases
 
