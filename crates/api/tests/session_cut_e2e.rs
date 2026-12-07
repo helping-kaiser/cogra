@@ -60,6 +60,17 @@ async fn log_in(rig: &WireRig, password: &str) -> Login {
     login_from(&data["logIn"]["auth"])
 }
 
+async fn log_in_as(rig: &WireRig, email: &str) -> Login {
+    let data = rig
+        .gql(
+            None,
+            LOG_IN,
+            json!({ "input": { "email": email, "password": MEMBER_PASSWORD } }),
+        )
+        .await;
+    login_from(&data["logIn"]["auth"])
+}
+
 async fn refresh(rig: &WireRig, refresh: &str) -> Option<Login> {
     let data = rig
         .gql(
@@ -309,6 +320,109 @@ async fn sign_out_everywhere_else_with_an_older_token_keeps_the_caller(pool: PgP
     assert!(signed_in(&rig, &second.access).await);
     assert!(!signed_in(&rig, &other.access).await);
     assert!(refresh(&rig, &second.refresh).await.is_some());
+}
+
+/// The account's live sessions, as the session list reads them.
+async fn live_sessions(rig: &WireRig, access: &str) -> Vec<String> {
+    rig.gql(Some(access), ME_SESSIONS, json!({})).await["me"]["sessions"]
+        .as_array()
+        .expect("sessions")
+        .iter()
+        .map(|s| s["id"].as_str().expect("id").to_string())
+        .collect()
+}
+
+/// "Sign out everywhere else" and a refresh of one of those other
+/// sessions, sent at the same moment, never leave the other session
+/// alive, whichever commits first — nor does a revoke of that one
+/// session racing its refresh. Rounds, because the loss on an
+/// unserialized server depends on the interleaving.
+///
+/// A revocation racing a refresh of the revoked session never leaves that session alive.
+/// ´claim:auth:a-revocation-racing-a-refresh-ends-the-session´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_revocation_racing_a_refresh_ends_the_session(pool: PgPool) {
+    let rig = rig(pool);
+    rig.seed_member("alice", EMAIL).await;
+    let here = log_in(&rig, MEMBER_PASSWORD).await;
+    for round in 0..20 {
+        let other = log_in(&rig, MEMBER_PASSWORD).await;
+        if round % 2 == 0 {
+            let (_, revoked) = tokio::join!(
+                refresh(&rig, &other.refresh),
+                rig.gql(Some(&here.access), REVOKE_OTHERS, json!({})),
+            );
+            assert_eq!(revoked["revokeOtherSessions"]["userErrors"], json!([]));
+        } else {
+            let (_, revoked) = tokio::join!(
+                refresh(&rig, &other.refresh),
+                rig.gql(
+                    Some(&here.access),
+                    REVOKE_SESSION,
+                    json!({ "input": { "session": other.session } }),
+                ),
+            );
+            assert_eq!(
+                revoked["revokeSession"]["userErrors"],
+                json!([]),
+                "round {round}: the revoke found the session"
+            );
+        }
+        assert_eq!(
+            live_sessions(&rig, &here.access).await,
+            vec![here.session.clone()],
+            "round {round} left the other session alive"
+        );
+    }
+}
+
+/// An applicant deleting itself while one of its sessions refreshes: the
+/// deletion and the refresh are serialized, so neither dies on a lock
+/// cycle — the deletion answers ok, and the refresh answers either a
+/// session (it ran first and the deletion took it) or a plain refusal.
+///
+/// An applicant's deletion racing a refresh of its own session completes, and the refresh answers without a fault.
+/// ´claim:auth:an-applicant-deletion-racing-a-refresh-completes´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_applicant_deletion_racing_a_refresh_completes(pool: PgPool) {
+    let rig = rig(pool);
+    for round in 0..20 {
+        let email = format!("applicant{round}@example.com");
+        let (id, _) = rig.seed_member(&format!("applicant{round}"), &email).await;
+        sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
+            .bind(id)
+            .execute(&rig.pool)
+            .await
+            .expect("an applicant");
+        let deleting = log_in_as(&rig, &email).await;
+        let refreshing = log_in_as(&rig, &email).await;
+        let (refreshed, deleted) = tokio::join!(
+            rig.gql_raw(
+                None,
+                REFRESH,
+                json!({ "input": { "refreshToken": refreshing.refresh } }),
+            ),
+            rig.gql_raw(
+                Some(&deleting.access),
+                "mutation { deleteApplicantAccount { ok userErrors { code } } }",
+                json!({}),
+            ),
+        );
+        assert_eq!(
+            deleted["data"]["deleteApplicantAccount"]["ok"],
+            json!(true),
+            "round {round}: {deleted}"
+        );
+        assert!(
+            refreshed.get("errors").is_none(),
+            "round {round}: the refresh faulted: {refreshed}"
+        );
+        let codes = &refreshed["data"]["refreshSession"]["userErrors"];
+        assert!(
+            *codes == json!([]) || *codes == json!([{ "code": "REFRESH_TOKEN_INVALID" }]),
+            "round {round}: {refreshed}"
+        );
+    }
 }
 
 /// A guest request carries no bearer and reads as the guest it is; one
