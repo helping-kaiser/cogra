@@ -17,12 +17,14 @@
 package com.cogra.domain.removal
 
 import com.cogra.domain.CommentView
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.UserError
 import com.cogra.domain.valueOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +92,32 @@ class RemoveContent @Inject constructor(
             ?: Removal(at = stamped ?: now(), by = RemovalAgent.AUTHOR)
         marks.record(nodeId, mark)
         return Outcome.Success(mark)
+    }
+}
+
+/**
+ * A refusal at exactly the edit's own `id`: the one-change-in-flight rule's
+ * code, and the same code refusing an edit of a node removed while the edit
+ * stood open (EditCompose.md:159, CommentEdit.md:167).
+ */
+fun refusedAtId(errors: List<UserError>): Boolean =
+    errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("id") }
+
+/**
+ * WAS IT REMOVED WHILE THE EDIT STOOD OPEN? The refusal is read, never
+ * guessed: the node's own mark is read afresh, and a mark found is recorded
+ * for every surface, so the post's page the edit closes onto stands with it
+ * (EditCompose.md:161, CommentEdit.md:169). No mark, or no answer, is the
+ * refusal's other meaning, and the edit's own flows answer it.
+ */
+class RemovedMeanwhile @Inject constructor(
+    private val repository: RemovalRepository,
+    private val marks: RemovedMarks,
+) {
+    suspend operator fun invoke(kind: RemovalKind, id: String): Boolean {
+        val mark = repository.removal(kind, id).valueOrNull() ?: return false
+        marks.record(id, mark)
+        return true
     }
 }
 

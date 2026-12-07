@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.feature.content.edit.PostEditRoute
@@ -84,6 +85,21 @@ private fun ShellScope.InvitesDestination(entry: NavBackStackEntry) {
         onArrivalConsumed = consumeNotice,
         deletionBand = deletionBand(node = null),
     )
+}
+
+/**
+ * An edit whose node was removed while it stood open closes onto the
+ * post's page (EditCompose.md:161, CommentEdit.md:169): back onto that page
+ * where the edit was opened from it, else the page opens in the edit's
+ * place. The mark is already in `RemovedMarks`, so the page draws it.
+ */
+internal fun NavController.closeOntoPostPage(postId: String) {
+    val opener = previousBackStackEntry
+    val fromThePostsPage = opener != null &&
+        opener.destination.hasRoute<PostDetail>() &&
+        opener.toRoute<PostDetail>().postId == postId
+    popBackStack()
+    if (!fromThePostsPage) navigate(PostDetail(postId))
 }
 
 /**
@@ -169,13 +185,17 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
     // The post edit, one screen and one batch (EditCompose). An
     // edit came from its post already and simply returns to it,
     // refreshed, the edit settling.
+    val postId = checkNotNull(entry.toRoute<ComposePost>().postId)
     PostEditRoute(
-        postId = checkNotNull(entry.toRoute<ComposePost>().postId),
+        postId = postId,
         onSaved = {
             navController.report(contentSignedKey, true)
             navController.popBackStack()
         },
         onBack = { navController.navigateUp() },
+        // The post was removed while the edit stood open: the edit closes
+        // onto the post's page, its mark standing (EditCompose.md:161).
+        onRemoved = { navController.closeOntoPostPage(postId) },
         keyCard = keyBanner(node = null),
         deletionBand = deletionBand(node = null),
         // The bug notice opens the report over the edit; back returns to the

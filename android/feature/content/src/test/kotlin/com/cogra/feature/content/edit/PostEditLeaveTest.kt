@@ -69,13 +69,20 @@ class PostEditLeaveTest {
         ScriptedPictures(),
         ScriptedClips(),
         com.cogra.domain.testing.ScriptedSearchRepository(),
+        com.cogra.domain.testing.removedMeanwhile(),
     )
 
     private var leaves = 0
 
     private fun open() {
         compose.setContent {
-            PostEditRoute(postId = TEST_POST_ID, onSaved = {}, onBack = { leaves += 1 }, viewModel = viewModel)
+            PostEditRoute(
+                postId = TEST_POST_ID,
+                onSaved = {},
+                onBack = { leaves += 1 },
+                onRemoved = {},
+                viewModel = viewModel,
+            )
         }
         compose.waitForIdle()
     }
