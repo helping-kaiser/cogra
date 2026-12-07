@@ -1761,8 +1761,9 @@ taken):
   hold stands as an opinion's row on `Didn't sign` in the same words, its
   `Retry` asking the server first, then gone if the hold was taken or
   signed again if it was not (jakob 2026-12-04, question 4). **Drawn** on
-  `DidntSign`'s `stream-hold`. The stream's other hold lines stay on the
-  plate.
+  `DidntSign`'s `stream-hold`. The stream's other hold lines, `That didn't
+  sign.` with `Retry` and `You can't sign right now.`, stay on the plate
+  (*blessed (jakob 2026-12-07, 4b)*).
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the
