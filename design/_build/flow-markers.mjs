@@ -2819,6 +2819,14 @@ FLOW_MARKERS.ApplicantLanding.push({ n: 20, find: ">Retry</button>", tag: "butto
 // Round 72: the Everything tab's failed first page (the `load` chip).
 FLOW_MARKERS.Profile.push({ n: 26, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
 FLOW_MARKERS.ProfileOther.push({ n: 24, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
+// Round 83 part g: the feed's next page that did not come (`load` = `more`),
+// the post page's failed refresh (`read` = `refresh-failed`) and the
+// Everything tab's failed pull (`load` = `refresh-failed`) — each Retry the
+// board's next free number.
+FLOW_MARKERS.Feed.push({ n: 22, find: 'data-node="feed.moreFault.retry"', tag: "button" });
+FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.Profile.push({ n: 27, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileOther.push({ n: 25, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 Object.assign(FLOW_MARKERS, {
   ApplicantEmail: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
