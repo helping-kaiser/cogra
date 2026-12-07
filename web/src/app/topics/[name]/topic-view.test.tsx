@@ -1508,9 +1508,10 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     // The filter's default (Removed off) leaves the removed rows out: the line.
     const leftOut = await census([...liveRows(), ...removedRows()]);
     expect(leftOut.has("tagPage.leftOut")).toBe(true);
-    const removed = await census(removedRows(), true);
-    // `leftOut` = `all`: every tagged thing removed, the filter's Removed off.
+    // `leftOut` = `all`: every tagged thing removed, the filter's Removed off (before a census
+    // commits Removed on for the reader).
     const allRemoved = await census(removedRows(), false, "rust", false);
+    const removed = await census(removedRows(), true);
     const platform = await census(moderatedRows(), true);
     // The `name` chip's `long` (round 63): a name the header's line cuts, so
     // the full-name heading stands — measured against stand-in widths.
