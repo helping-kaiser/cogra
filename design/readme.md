@@ -13910,6 +13910,46 @@ decline over a backed key (380), the stream's signal for a new row (381).
 `profile.header`, `.back`, `.title` on `Profile`, and the `no-word-back`
 keys of `reel.rail.stanceLine` and its `retry`.
 
+**Part g**, the rest of jakob's answers of 2026-12-04 ("rest of 8-36 as
+rec") and his five answers on part f of 2026-12-07. *Drawn:* the feed's
+next page that fails, `Couldn't load more` with `Retry` ending the list
+(8; `Feed`'s `load` = `more`); a failed refresh on the post's page, the
+feed's refresh shape with `this post` above the post (9; `PostDetail`'s
+`read` = `refresh-failed`); a failed pull on a profile's Everything, the
+same shape with `this profile` above the first act, one's own and
+another's alike (10; `Profile`'s and `ProfileOther`'s `load` =
+`refresh-failed`); the sign-out dialog's wait, `Signing out…` on the pressed
+answer (12; `SignOutConfirm`'s `answer` = `signing`); a removal closed on,
+on the stream's rail line (18; `ReelMenu`'s `whose` = `own-removing`,
+`own-remove-failed`) and in the post page's card slot (`RemoveConfirm`'s
+`closedRemoving`, `closedFailed`); the pending marker in the post card's
+row-line slot under the action row, the face level with the other actions
+(2026-12-07, point 2 (a); `StanceControl` places it under `lineBelow`, still
+`stance.pending`, `PostCard` keeps its height: `PadPending`,
+`PadPendingReview`, and `PostDetail`, `History` and `Saved` at `pick`); the
+dead-lock notice's no-code body reads `Its lock can't be opened anymore.`
+(point 5). *Law:* the trace's note for every family, the row's words with
+the giver's handle in front, a deleted giver as `a deleted account` (11);
+did-not-land cards newest first, a profile change that expires while it
+signs closing into its card, a post and its tag failing leaving the post's
+notice alone (13-15); an applicant edits before the Registration lands,
+and `Edit profile` and the badge stay unchanged and inert while `Signing…`
+(16, 17); a Remove dialog closed after a failure removes nothing, and one
+raised again over a removal still out shows `Removing…` (20, 21); the
+deletion link's `INTERNAL` reads its no-answer line (22); the close and
+remove dialogs can be shut while they answer (30); an applicant's immediate
+deletion names what stays, the funded address's row and burn and the
+backups for about thirty days (31); the void code's place blessed (point
+1); the feed's door card is the one signal of a stream hold on `Didn't
+sign` (point 3, "for now"); a decline over a backed key reads `Key made and
+backed up.` (point 4); the stream's other plate lines stay (4b). *Closed:*
+368, 370, 371, 373, 377, 378, 379, 380; *narrowed:* 369, 372, 381;
+*filed:* a comment card's row-line slot (382). *Registry:* added only:
+`feed.moreFault` and its `retry`, `postDetail.refreshFault` and its
+`retry`, `profile.chronicle.refreshFault` and its `retry` (on `Profile` and
+`ProfileOther`), and keys for the new chip values on `SignOutConfirm` and
+`ReelMenu`; nothing gone.
+
 
 ## 14. The canvases
 
