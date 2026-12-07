@@ -7848,7 +7848,7 @@ breaking change.
 Narrowed by jakob 2026-12-04, question 24 (a): the withdrawn lines stay while an edit is held; `EditCompose` and `CommentEdit` at `settling` draw them (round 83 part f). The other points were answered the same evening (16, 17, 23) and go to part g and round 84.
 Narrowed again in round 83 part g: questions 16 and 17 (a) are law (`Profile.md`, `ProfileApplicant.md`: an applicant edits before the Registration lands; `Edit profile` and the badge look unchanged while `Signing…` and a tap does nothing). Left: question 23, `EditCompose`'s held `Sign the edit` is named in round 84's breaking change.
 
-### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-07**
 
 Round 83 part c, seam 566 (#799). `FeedRemoveConfirm` draws `Removing…` (`closedRemoving`) and the
 failure (`closedFailed`) under the card. Open: the stream's closed road (`ReelMenu.md:45`; lean: the
@@ -7858,6 +7858,7 @@ the comfort line inside `PostCard` and the removal's beneath it (lean: one slot,
 after a failure it showed (lean: as built, nothing removed, no line); the dialog raised again over a
 removal still out (lean: as built). Waits for: jakob's picks.
 Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
+Closed in round 83 part g on jakob's answers of 2026-12-04, questions 18, 20 and 21 (a): the stream's closed road stands on the rail's row line (`ReelMenu`'s `whose` = `own-removing`, `own-remove-failed`); the post's page draws it in the card's slot (`RemoveConfirm`'s `closedRemoving`, `closedFailed`); a dialog closed after a failure removes nothing and leaves no line; a dialog raised again over a removal still out shows `Removing…` and `Close`. The thread waits on a comment card's slot (item 382).
 
 ### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
 
