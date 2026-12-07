@@ -2677,7 +2677,11 @@ can't wait as pending — restore the key to sign this one.` with
 
 **A pick kept pending** wears `Waiting for your key` in its card's
 row-line slot under the action row, a post's or a comment's, the face level
-with the other actions (*jakob 2026-12-07, points 2 (a) and 5 (a)*), in `PendingMarker`'s quiet type — never `Still settling`, which
+with the other actions (*jakob 2026-12-07, points 2 (a) and 5 (a)*); where
+another act on the same card did not go through (a save, an unsave, a
+hide), its row line stands under the marker in the same slot, both true at
+once, and one act never shows a failure line and a wait together (*jakob
+2026-12-07, point 8*), in `PendingMarker`'s quiet type — never `Still settling`, which
 means signed and not yet ordered. Once the key is back and the review
 waits unsigned, the same line reads `Waiting for your review`, spoken in
 the anchor's name as `waiting for your review` (jakob 2026-10-02, kept

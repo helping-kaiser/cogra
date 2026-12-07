@@ -34,6 +34,10 @@ ALWAYS the failure line is announced as an alert
 
 ALWAYS a row line stands until Retry is pressed, another act is made on the same anchor, or the surface's next fresh load, and never fades on a timer
 
+ALWAYS the kept pick's Waiting for your key or Waiting for your review and the row line of another act on the same card both stand in the card's row-line slot, the marker first and the line under it GIVEN a pick is kept pending on the card and a save, an unsave or a hide of it did not go through (jakob 2026-12-07, point 8)
+
+ALWAYS one act never shows a failure line and a wait at once, its line going when its Retry is pressed (jakob 2026-12-07, point 8)
+
 WHEN tap Retry on the row line GIVEN the hold did not sign -> the same hold is signed again AND the row line goes AND the closed ring stands around the face while it signs, as after the hold
 
 WHEN a read-side comfort on the target does not go through -> the comfort reverts AND the row line reads That didn't go through. in the failure voice followed by Retry AND the face never moves AND NEVER the snackbar carries the failure
