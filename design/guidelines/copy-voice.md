@@ -4012,7 +4012,11 @@ at most, cut with "…" past that. The one step's note for the other
 families is the row's words with the giver's handle in front: `@ada
 published it`, `@ada wrote it`, `@ada replied to it`, `@ada cited it in
 "…"`, `@ada tagged it #saltmaps`, `How @ada feels about #saltmaps`
-(*blessed (jakob 2026-12-04, question 11)*); a giver whose account is
+(*blessed (jakob 2026-12-04, question 11)*); the reader's own step says
+it in the reader's voice: `You published it`, `You wrote it`, `You
+replied to it`, `You cited it in "…"`, `You tagged it #saltmaps`, `How
+you feel about #saltmaps` (*blessed (jakob 2026-12-07, point 6 (a))*);
+a giver whose account is
 gone stands there as `a deleted account` (*Naming a removed or deleted
 thing*), `A deleted account published it` at the head of the note.
 
