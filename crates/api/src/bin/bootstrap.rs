@@ -19,8 +19,10 @@ use l1_standin::StandIn;
 /// publicly-known password. The other genesis inputs keep their defaults —
 /// a handle and a display name are not secrets.
 ///
-/// The admission burn is seeded at 100 units, which buys an admitted
-/// account 1992 acts at the reference θ (50_186 µ).
+/// The genesis cast's burn is 10^14 µ (100 million units) per account,
+/// the admission burn's default, which buys about 1.99 billion acts at
+/// the reference θ (50_186 µ): no account runs out while the stand-in
+/// runs.
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let dotenv = api::dotenv::read();
@@ -44,7 +46,7 @@ async fn main() -> anyhow::Result<()> {
         display_name: env_or("GENESIS_DISPLAY_NAME", "Genesis Moderator"),
         guidelines_version: "1".to_string(),
         guidelines_hash: guidelines_hash(),
-        burn_per_account_micro: 100_000_000,
+        burn_per_account_micro: api::onboarding::OnboardingConfig::default().admission_burn_micro,
     };
     let handle = input.handle.clone();
 

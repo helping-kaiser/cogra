@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes\n         SET state = 'expired',\n             expired_epoch = (SELECT last_epoch FROM mirror_epoch_cursor),\n             updated_at = NOW()\n         WHERE deps && $1::text[] AND actor_id <> $2\n           AND state NOT IN ('landed', 'expired', 'carried')\n         RETURNING node_id, pre_signed_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "pre_signed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "04198bbac27ada4dff74a1060b85c115ebd591a0073490c7b9335e5fdcbe4198"
+}

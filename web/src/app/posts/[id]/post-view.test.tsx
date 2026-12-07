@@ -803,9 +803,9 @@ describe("PostView", () => {
     await waitFor(() => expect(sheet.open).toBe(false));
   });
 
-  // ReportConfirm.md:15 (FC-G15): a refusal keeps the sheet up and never
-  // claims the report went out.
-  it("a_rate_limited_report_answers_with_the_no_answer_snackbar", async () => {
+  // ReportConfirm.md:15: the day's reports spent keeps the sheet up with the
+  // too-many line in it, Report keeping its word, never the snackbar.
+  it("a_rate_limited_report_says_too_many_tries_in_the_sheet_and_keeps_report", async () => {
     server.use(
       ...thread("someone-else", []),
       gqlLink.mutation("SendReport", () =>
@@ -822,10 +822,13 @@ describe("PostView", () => {
     fireEvent.click(await screen.findByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.report"));
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
-    expect(await screen.findByTestId("postDetail.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
+    const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      /^Too many tries\. Wait a little, then try again\.$/,
     );
-    expect((screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement).open).toBe(true);
+    expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("postDetail.snackbar.message")).toBeNull();
   });
 
   // THE NARROW PHONE'S MENU HOLDS THE SHARE IT TOOK (design/readme.md, jakob
@@ -1576,6 +1579,85 @@ describe("PostView", () => {
       expect(screen.queryByTestId(byNode("postDetail.card.removalMark"))).not.toBeInTheDocument();
     });
 
+    /** A removal that answers only when the test lets it. */
+    function gatedRemoval(kind: "post" | "comment") {
+      const gate: { calls: number; release: (answer: "lost" | "taken") => void } = {
+        calls: 0,
+        release: () => {},
+      };
+      // The node's own re-read after a taken removal, as `removalHandlers`.
+      const reread = removalHandlers(kind)[1]!;
+      return {
+        gate,
+        handlers: [
+          gqlLink.mutation("RemoveContent", async ({ variables }) => {
+            gate.calls += 1;
+            const answer = await new Promise<"lost" | "taken">((resolve) => {
+              gate.release = resolve;
+            });
+            if (answer === "lost") return HttpResponse.error();
+            removals.push(variables.record as string);
+            return HttpResponse.json({
+              data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+            });
+          }),
+          reread,
+        ],
+      };
+    }
+
+    // RemoveConfirm.md:21-29 — the closed road on the detail: Close from the
+    // press, the dialog left while the removal is out, `Removing…` under the
+    // post's words, then `That didn't go through.` with Retry, which asks the
+    // same removal again and lands the mark.
+    it("leaves the removal under the post's words when the dialog is closed on it", async () => {
+      const { gate, handlers } = gatedRemoval("post");
+      let removed = false;
+      server.use(
+        // The detail's re-read after the removal is taken answers it removed.
+        ...threadFrom(() =>
+          removed
+            ? detail("acct-1", [], undefined, false, [], [], {
+                content: null,
+                removal: { at: removedAt(), by: "AUTHOR" },
+              })
+            : detail("acct-1", []),
+        ),
+        ...handlers,
+      );
+      renderWithProviders(<PostView postId="p1" />, {
+        store: storeFor("acct-1"),
+        writeSigner: fakeWriteSigner(),
+      });
+      await raiseRemove();
+      fireEvent.click(screen.getByTestId("postDetail.dialog.remove"));
+      await waitFor(() => expect(gate.calls).toBe(1));
+      // :21 Close in Keep it's place, filled and live.
+      expect(screen.getByTestId("postDetail.dialog.keep")).toHaveTextContent("Close");
+      fireEvent.click(screen.getByTestId("postDetail.dialog.keep"));
+      await waitFor(() => expect(screen.queryByTestId("postDetail.dialog")).not.toBeInTheDocument());
+      // :23 under its words, the pending marker's quiet register.
+      const line = () => screen.queryByTestId("post-removal-line");
+      expect(line()).toHaveTextContent("Removing…");
+      expect(
+        screen.getByTestId(byNode("postDetail.card")).compareDocumentPosition(line()!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // :27 not through: the post stands as it was, the line and Retry.
+      gate.release("lost");
+      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
+      expect(screen.getByTestId(byNode("postDetail.card.body"))).toHaveTextContent("The body");
+      expect(screen.queryByTestId("postDetail.dialog")).not.toBeInTheDocument();
+      // :29 Retry asks the same removal again; taken, the line goes (:25).
+      fireEvent.click(screen.getByTestId("post-removal-line-retry"));
+      await waitFor(() => expect(gate.calls).toBe(2));
+      removed = true;
+      gate.release("taken");
+      expect(await screen.findByTestId(byNode("postDetail.card.removalMark"))).toBeInTheDocument();
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+      expect(removals).toEqual(["rec-p1"]);
+    });
+
     // CommentMenuOwn.md:3 — Save or Unsave, Cite in a new post, Edit, Remove,
     // Cited by, Opinions on this, License terms; :9 — no Report row. The rows
     // wear the detail's registered paths (CommentMenuOwn board).
@@ -1705,8 +1787,9 @@ describe("PostView", () => {
         expect(reports).toEqual(["c1"]);
       });
 
-      // ReportConfirm.md:15 — refused: the sheet stays, NEVER Reported.
-      it("a_refused_comment_report_keeps_the_confirm_up", async () => {
+      // ReportConfirm.md:13 — refused: the sheet stays with its line and Retry,
+      // NEVER the snackbar.
+      it("a_refused_comment_report_keeps_the_confirm_up_with_its_line_and_retry", async () => {
         server.use(...thread("u1", [{ id: "c1", body: "Theirs", authorId: "u2" }]), sendReport("refused"));
         renderWithProviders(<PostView postId="p1" />, {
           store: storeFor("acct-1"),
@@ -1717,9 +1800,11 @@ describe("PostView", () => {
         fireEvent.click(within(openMenuSheet()).getByTestId("postDetail.menuSheet.report"));
         const confirm = openReport();
         fireEvent.click(within(confirm).getByTestId("postDetail.reportSheet.report"));
-        expect(await screen.findByTestId("postDetail.snackbar")).toHaveTextContent(
-          "That didn't send. Try again.",
+        expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+          /^That didn't go through\. Try again\.$/,
         );
+        expect(within(confirm).getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Retry$/);
+        expect(screen.queryByTestId("postDetail.snackbar.message")).toBeNull();
         expect(confirm.open).toBe(true);
       });
 
@@ -2077,6 +2162,43 @@ describe("PostView", () => {
       expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Mine");
       expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.menu", "c1"))).toBeInTheDocument();
     });
+
+    // CommentRemoveConfirm.md:21-29 — the closed road in the thread: Escape
+    // leaves the dialog, the removal goes on, `Removing…` under the
+    // comment's words in its own row; not through, `That didn't go through.`
+    // with Retry; asked again and taken, the comment gives way to its mark.
+    it("leaves the comment's removal on its row in the thread when the dialog is closed on it", async () => {
+      const { gate, handlers } = gatedRemoval("comment");
+      server.use(...thread("u1", [{ id: "c1", body: "Mine", authorId: "acct-1" }]), ...handlers);
+      renderWithProviders(<PostView postId="p1" />, {
+        store: storeFor("acct-1"),
+        writeSigner: fakeWriteSigner(),
+      });
+      const sheet = (await openComments()) as HTMLDialogElement;
+      fireEvent.click(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.menu", "c1")));
+      fireEvent.click(within(screen.getByTestId("comment-menu-c1-sheet-body")).getByTestId("postDetail.menuSheet.remove"));
+      fireEvent.click(screen.getByTestId("postDetail.dialog.remove"));
+      await waitFor(() => expect(gate.calls).toBe(1));
+      expect(screen.getByTestId("postDetail.dialog.keep")).toHaveTextContent("Close");
+      fireEvent(screen.getByTestId("postDetail.dialog"), new Event("cancel", { cancelable: true }));
+      await waitFor(() => expect(screen.queryByTestId("postDetail.dialog")).not.toBeInTheDocument());
+      expect(sheet.open).toBe(true);
+      const line = () => screen.queryByTestId("comment-c1-removal-line");
+      // Its own row, under its words: inside the comment's card.
+      expect(line()).toHaveTextContent("Removing…");
+      expect(screen.getByTestId("post-comment-c1")).toContainElement(line());
+      gate.release("lost");
+      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
+      expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Mine");
+      fireEvent.click(screen.getByTestId("comment-c1-removal-line-retry"));
+      await waitFor(() => expect(gate.calls).toBe(2));
+      gate.release("taken");
+      expect(
+        await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1")),
+      ).toHaveTextContent("Removed by its author");
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+      expect(removals).toEqual(["rec-c1"]);
+    });
   });
 
   it("serves not-found for an unknown id", async () => {
@@ -2262,6 +2384,54 @@ describe("PostView", () => {
     // The editor closes and the in-flight notice shows.
     expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument();
     expect(screen.getByTestId("postDetail.snackbar")).toBeInTheDocument();
+  });
+
+  // CommentEdit.md:169 — the comment removed while the edit stood open: the
+  // edit closes onto the post's page, the comment wearing its mark, and
+  // nothing is signed.
+  it("closes a comment edit onto the thread with the comment's mark when it was removed meanwhile", async () => {
+    window.history.replaceState(null, "", "/posts/p1");
+    server.use(
+      ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
+      gqlLink.mutation("PrepareCommentEdit", () =>
+        HttpResponse.json({
+          data: {
+            prepareCommentEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("CommentEditStanding", () =>
+        HttpResponse.json({
+          data: {
+            comment: {
+              __typename: "Comment",
+              id: "c1",
+              landing: { __typename: "Landing", state: "LANDED" },
+              removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await waitFor(() => expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument());
+    expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
+    expect(screen.queryByText("old words")).not.toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    // The thread stands on the post's own page: nothing navigates.
+    expect(routerPush).not.toHaveBeenCalledWith("/posts/p1");
   });
 
   describe("leaving a comment edit (CommentEdit, DiscardConfirm): the edit keeps no draft", () => {
@@ -3504,7 +3674,7 @@ describe("PostView", () => {
       // A refused NAME reads as the picker's own line, never the server's
       // text (jakob 2026-11-13; TagPickerRefused).
       expect(await screen.findByTestId("comment-edit-tag-error-0")).toHaveTextContent(
-        "A tag name is letters, digits, dot, dash and underscore.",
+        "A tag name is plain letters (a–z), digits, dot, dash and underscore.",
       );
       expect(screen.getByTestId("comment-edit-tag-error-0")).not.toHaveTextContent(/topic name/);
       expect(signer.signStaged).not.toHaveBeenCalled();

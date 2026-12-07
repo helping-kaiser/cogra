@@ -8,8 +8,8 @@
 //   account's custody again), lock the custody set in ONE edit, clear the
 //   pending mark.
 // - END LOCAL SESSION (a session ended elsewhere, [EndLocalSession]): forget
-//   off → nothing; a lock held → lock (a backed key purged, the rest locked);
-//   no lock held → PR-61's residual. Never asks.
+//   off → nothing; a lock held → lock (the key with the rest, backed or not);
+//   no lock held → PR-61's residual. Never asks, never erases.
 // - UNLOCK (the sign-in's leg, [signIn]): release the secret with the fresh
 //   session's token and the password still in hand, put everything back —
 //   before the tokens are stored, so no signed-in screen reads a locked slot.
@@ -22,7 +22,9 @@
 //   still holds no lock KEEPS its material — refused by the app (no custody
 //   read resolves to a signed-out account), NEVER destroyed.
 // - PR-62 (SC-G2): a lock the server can no longer open completes the
-//   sign-in, deletes the dead ciphertext, and reports it once.
+//   sign-in, deletes the dead ciphertext, and reports it once. Dead needs
+//   proof; a store that cannot read its own set is none: the set is kept and
+//   the sign-in waits for the retry, as for a release with no answer.
 
 package com.cogra.domain.identity
 
@@ -32,6 +34,8 @@ import com.cogra.domain.has
 import com.cogra.domain.repo.DeviceLockRepository
 import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.LockOpening
+import com.cogra.domain.store.StoredLockId
 import com.cogra.domain.store.TokenStore
 import javax.inject.Inject
 
@@ -40,7 +44,7 @@ enum class LocalSessionEnd {
     /** Not a "don't remember" account: nothing changed. */
     KEPT,
 
-    /** The custody set is locked (key material purged first where a backup is known). */
+    /** The custody set is locked, the key with it. */
     LOCKED,
 
     /** No lock was held (PR-61's residual): everything stays, refused until the next sign-in. */
@@ -153,21 +157,36 @@ class DeviceLock @Inject constructor(
     /** UNLOCK (§3.5); null when no answer settled anything — keep the session and retry. */
     private suspend fun unlock(account: String, password: String, accessToken: String): Unlocked? {
         if (!custody.isLocked(account)) return Unlocked.NONE
-        val id = custody.lockId(account) ?: return dead(account)
+        val id = when (val read = custody.readLockId(account)) {
+            is StoredLockId.Present -> read.id
+            StoredLockId.Absent -> return dead(account)
+            // A store that cannot read the id proves nothing about the lock.
+            StoredLockId.Unreadable -> return null
+        }
         return when (val released = locks.release(id, password, accessToken)) {
-            is Outcome.Success -> {
-                // The secret goes back into custody as this slot's held lock
-                // only when the unlock lands; a set that will not open under
-                // the server's own secret can never open again.
-                if (!custody.unlock(account, released.value)) return dead(account)
-                val hold = custody.holdLock(account, HeldLock(id, released.value))
-                hold.unused?.let { discardServerHalf(it, accessToken) }
-                Unlocked.OPENED
-            }
+            is Outcome.Success -> opened(account, id, released.value, accessToken)
             is Outcome.Refused -> if (released.has(ErrorCode.NOT_FOUND)) dead(account) else null
             is Outcome.Failed -> null
         }
     }
+
+    /**
+     * The released secret back into custody as this slot's held lock — only
+     * when the unlock lands. A set that will not open under the server's own
+     * secret can never open again; a set the store could not read is kept
+     * whole, and the next press releases the secret again (a release never
+     * spends the lock's row).
+     */
+    private suspend fun opened(account: String, id: String, secret: ByteArray, accessToken: String): Unlocked? =
+        when (custody.unlock(account, secret)) {
+            LockOpening.OPENED -> {
+                val hold = custody.holdLock(account, HeldLock(id, secret))
+                hold.unused?.let { discardServerHalf(it, accessToken) }
+                Unlocked.OPENED
+            }
+            LockOpening.WILL_NOT_OPEN -> dead(account)
+            LockOpening.UNREADABLE -> null
+        }
 
     private suspend fun dead(account: String): Unlocked {
         custody.deleteDeadLockedSet(account)

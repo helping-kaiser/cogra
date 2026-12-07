@@ -18,6 +18,8 @@ import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
@@ -828,6 +830,19 @@ describe("ProfileScreen", () => {
       expect(await screen.findByText("Report this account?")).toBeInTheDocument();
     });
 
+    // ReportConfirm.md:11 — a person's report that gets no answer keeps its
+    // sheet up with the line above the pair and Retry, never the snackbar.
+    it("a_persons_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry", async () => {
+      server.use(meHandler(), other(), recordsHandler([]), gqlLink.mutation("SendReport", () => HttpResponse.error()));
+      renderWithProviders(<ProfileScreen handle="ada" />, { store: signedInStore() });
+      fireEvent.click(await screen.findByTestId("profile.identity.actionRow.menu"));
+      fireEvent.click(screen.getByTestId("profile.menuSheet.report"));
+      fireEvent.click(await screen.findByTestId("profile-report-sheet-report"));
+      expect(await screen.findByTestId("profile-report-sheet-line")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+      expect(screen.getByTestId("profile-report-sheet-report")).toHaveTextContent(/^Retry$/);
+      expect((screen.getByTestId("profile-report-sheet") as HTMLDialogElement).open).toBe(true);
+    });
+
     it("save_from_a_profile_keeps_the_person_and_snackbars_saved", async () => {
       const log = bookmarkLog();
       server.use(meHandler(), other(), recordsHandler([]), ...bookmarkHandlers(log));
@@ -1056,6 +1071,29 @@ describe("ProfileScreen", () => {
     );
     renderWithProviders(<ProfileScreen handle="nobody" />);
     expect(await screen.findByTestId("profile-not-found")).toBeInTheDocument();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (KeyElsewhere.md: the key card stands until the key
+  // is restored here): on the own profile, a slot key the account has not
+  // attached is no key here, and the restore card stands; the attached key is.
+  it.each([
+    ["is not the account's attached key", true],
+    ["is the only key the account knows (none attached elsewhere)", false],
+  ])("stands the restore card on the own profile when this browser's key %s", async (_, elsewhere) => {
+    server.use(
+      elsewhere ? meAttachedElsewhere() : meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: signedInStore(),
+    });
+    expect(await screen.findByTestId(byNode("profile.identity.actionRow.edit"))).toBeInTheDocument();
+    if (elsewhere) {
+      expect(await screen.findByText("Your key isn't on this browser")).toBeInTheDocument();
+    } else {
+      await waitFor(() => expect(screen.queryByText("Your key isn't on this browser")).toBeNull());
+    }
   });
 
   it("offers edit, settings, and invites on the own profile", async () => {
@@ -2252,5 +2290,40 @@ describe("the chronicle's still-settling posts and comments", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.act.pending", "3"))).not.toBeInTheDocument();
     await screen.findByTestId(byNode("profile.identity.name"));
     expect(reads).toHaveLength(1);
+  });
+});
+
+// BN-EDIT-SETTLING, Profile.md:103-105: one profile or picture change is in
+// flight at a time — while it signs, Edit profile and the badge never open.
+describe("ProfileScreen — one change in flight (Profile.md:103-105)", () => {
+  it("never opens the profile edit or the picture's flow while a change signs", async () => {
+    server.use(
+      meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
+    const edit = await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
+    // A change signing for the tab's account, its seal closed.
+    let answer!: (outcome: ProfileChangeOutcome) => void;
+    act(() => {
+      void signProfileChange(() => new Promise((resolve) => (answer = resolve)));
+      closeProfileChangeSeal();
+    });
+    const badge = screen.getByTestId(byNode("profile.identity.changeBadge"));
+    const input = screen.getByTestId("profile-change-badge-input") as HTMLInputElement;
+    const opened = vi.spyOn(input, "click");
+
+    // The board draws both unchanged; the tap answers nothing.
+    expect(edit).toHaveAttribute("aria-disabled", "true");
+    expect(fireEvent.click(edit)).toBe(false);
+    fireEvent.click(badge);
+    expect(opened).not.toHaveBeenCalled();
+
+    // The change answered: both open again.
+    await act(async () => answer({ kind: "taken" }));
+    expect(edit).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(badge);
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });

@@ -35,11 +35,19 @@ import { sealFaultOf, sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { tokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { profileChangeFates } from "./profile-change-fate";
 import { laySignedProfile, type SignedProfileChange } from "./signed-profile";
 
 /** What one signing of a profile change came to. */
 export type ProfileChangeOutcome =
-  | { readonly kind: "taken" }
+  | {
+      readonly kind: "taken";
+      /**
+       * The ids of the writes taken but not yet landed, whose fate the feed
+       * asks after (`profile-change-fate.ts`); absent where none is open.
+       */
+      readonly unlanded?: readonly string[];
+    }
   | { readonly kind: "offline" }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "writeRule" }
@@ -61,7 +69,14 @@ export type ProfileChangeOutcome =
  * INTERNAL) the not-through one (NetworkError.md:3, :13-19).
  */
 export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome {
-  if (results.every((result) => result.kind === "done" || result.kind === "carried")) return { kind: "taken" };
+  if (results.every((result) => result.kind === "done" || result.kind === "carried")) {
+    // A carried write is not taken for signing yet, and a landed one has no
+    // fate left open: only a relaying write can still expire.
+    const unlanded = results.flatMap((result) =>
+      result.kind === "done" && result.state !== "LANDED" ? [result.id] : [],
+    );
+    return unlanded.length === 0 ? { kind: "taken" } : { kind: "taken", unlanded };
+  }
   const refused = results.flatMap((result) => (result.kind === "refused" ? result.errors : []));
   if (refused.length > 0) return refusalOutcomeOf(refused);
   const failed = sealFaultOfResults(results, []);
@@ -167,6 +182,12 @@ async function signFor(
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
   // head is listening, and in the order the changes were signed.
+  // TAKEN IS NOT LANDED (ProfileEdit.md:101): the writes still relaying are
+  // kept for the signing account, whichever seal or head answers, so the feed
+  // can say the change did not land if they expire.
+  if (outcome.kind === "taken" && outcome.unlanded !== undefined && by !== null) {
+    profileChangeFates.watch(by, outcome.unlanded);
+  }
   const worn = typeof signed === "function" ? signed() : signed;
   if (outcome.kind === "taken" && worn !== undefined && by !== null && tokenStore.activeAccountId() === by) {
     laySignedProfile(by, worn, mine);

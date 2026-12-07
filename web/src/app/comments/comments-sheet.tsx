@@ -80,8 +80,8 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { sendReport } from "@/lib/api/report-api";
 import { COMMENT_SETTLING } from "@/lib/compose/comment-edit-door";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -92,6 +92,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { RowLine } from "@/lib/ui/row-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSavedWrites } from "@/lib/saved/provider";
@@ -292,7 +293,6 @@ export function CommentsSheet({
   // the comment it names is held from the tap, as the removal's is.
   const [reporting, setReporting] = useState<ThreadComment | null>(null);
   const [reportAsked, setReportAsked] = useState(false);
-  const [reportSending, setReportSending] = useState(false);
   // Stable, so the snackbar's own timer is not restarted by every render of
   // the thread underneath it.
   const dismissCommentSigned = useCallback(() => setCommentSigned(false), []);
@@ -760,21 +760,21 @@ export function CommentsSheet({
     });
 
   /**
-   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:11-17), the post menu's rule:
-   * gone through, the sheet closes and the thread's snackbar says so; refused
-   * or unanswered, the sheet stays and the snackbar never claims a report.
+   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:9-15), the post menu's rule:
+   * gone through, the sheet closes and the thread's snackbar says so;
+   * otherwise the sheet stays with its line and the snackbar never claims a
+   * report.
    */
-  const commitReport = async () => {
-    if (reporting === null || reportSending) return;
-    setReportSending(true);
-    const outcome = await guard.run(() => sendReport(client, reporting.id));
-    setReportSending(false);
-    if (outcome.kind === "success") {
+  const reportCommit = useReportCommit(
+    () => (reporting === null ? null : guard.run(() => sendReport(client, reporting.id))),
+    () => {
       setReporting(null);
       notify(REPORTED);
-    } else {
-      notify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReporting(null);
+    reportCommit.clear();
   };
 
   /**
@@ -1034,6 +1034,11 @@ export function CommentsSheet({
               testId={`comment-${comment.id}-row-line`}
             />
           )}
+          {/* THE OWN COMMENT'S REMOVAL, ITS DIALOG CLOSED
+              (CommentRemoveConfirm.md:23-29): the comment's own row in the
+              thread, under its words — `Removing…` while it is out, `That
+              didn't go through.` with `Retry` if it did not go through. */}
+          <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
         </Card>
         {replies.length > 0 && (
           <ul className="flex flex-col gap-3">
@@ -1305,9 +1310,10 @@ export function CommentsSheet({
       {reportAsked && (
         <ReportConfirm
           open={reporting !== null}
-          onClose={() => setReporting(null)}
-          onReport={() => void commitReport()}
-          sending={reportSending}
+          onClose={closeReport}
+          onReport={() => void reportCommit.commit()}
+          sending={reportCommit.sending}
+          fault={reportCommit.fault}
           title={REPORT_COMMENT_TITLE}
           node={node === undefined ? undefined : { path: "postDetail.reportSheet" }}
           stacked
@@ -1340,6 +1346,17 @@ export function CommentsSheet({
           postId={post.id}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): the edit
+          // closes onto the post's page, the comment wearing its mark — here,
+          // when the thread stands on that page; otherwise the page opens.
+          onRemoved={(removal) => {
+            markRemoved(editing.comment.id, removal);
+            if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
+            else {
+              setEditing(null);
+              router.push(`/posts/${post.id}`);
+            }
+          }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the
           // sheet comes back up with it and the snackbar reads over it.
           //

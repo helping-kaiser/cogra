@@ -19,7 +19,7 @@ this file is the map and the commands.
 | `web/healthcheck.mjs` | `/app/healthcheck.mjs` in the web image | the web health probe |
 | `scripts/` | `/usr/local/lib/cogra/` | install, deploy, backup, restore, bootstrap, alerts |
 | `systemd/` | `/etc/systemd/system/` | the backup, disk-watch and log-alert timers; the alert hook |
-| `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's size cap |
+| `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap |
 
 ## Build and ship (off the box)
 

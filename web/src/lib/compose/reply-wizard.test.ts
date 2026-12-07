@@ -435,7 +435,7 @@ describe("sealUploads and sealClosed", () => {
 
   it("counts the pictures still moving, and leaves the commit open while they do", () => {
     const state = uploading();
-    expect(sealUploads(state)).toEqual({ pending: 1, failed: 0, done: 1, total: 2, video: false });
+    expect(sealUploads(state)).toEqual({ pending: 1, failed: 0, done: 1, total: 2, video: false, refused: false });
     expect(sealClosed(state)).toBeNull();
   });
 
@@ -445,8 +445,17 @@ describe("sealUploads and sealClosed", () => {
       id: "asset-1",
       upload: { kind: "failed", message: "no", retryable: true },
     });
-    expect(sealUploads(state)).toMatchObject({ pending: 0, failed: 1 });
+    expect(sealUploads(state)).toMatchObject({ pending: 0, failed: 1, refused: false });
     expect(sealClosed(state)).toBe("One picture didn't upload.");
+  });
+
+  it("reads the gate as refused only when no failure can be retried", () => {
+    const state = reduce(uploading(), {
+      type: "upload",
+      id: "asset-1",
+      upload: { kind: "failed", message: "One picture didn't upload.", retryable: false },
+    });
+    expect(sealUploads(state)).toMatchObject({ failed: 1, refused: true });
   });
 
   it("still closes the commit for a refusal that comes before the wait", () => {
@@ -463,12 +472,12 @@ describe("sealUploads and sealClosed", () => {
       type: "pick",
       assets: [{ id: "clip", file: new Blob(["x"], { type: "video/mp4" }), kind: "video" }],
     });
-    expect(sealUploads(state)).toEqual({ pending: 1, failed: 0, done: 0, total: 1, video: true });
+    expect(sealUploads(state)).toEqual({ pending: 1, failed: 0, done: 0, total: 1, video: true, refused: false });
     expect(sealClosed(state)).toBeNull();
   });
 
   it("opens with nothing to wait for", () => {
-    expect(sealUploads(withWords())).toEqual({ pending: 0, failed: 0, done: 0, total: 0, video: false });
+    expect(sealUploads(withWords())).toEqual({ pending: 0, failed: 0, done: 0, total: 0, video: false, refused: false });
     expect(sealClosed(withWords())).toBeNull();
   });
 });

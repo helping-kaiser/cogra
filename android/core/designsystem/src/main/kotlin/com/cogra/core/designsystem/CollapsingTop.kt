@@ -164,11 +164,16 @@ fun CollapsingTopBanner(
  * takes neither the banner strip's side inset nor its gap. It leaves and
  * returns with the bar, the same way the banner strip does; a [content]
  * that draws nothing takes no room.
+ *
+ * A [still] band stands whole whatever the scroll — the same element, so a
+ * surface whose top collapses in one state only (Explore's search top,
+ * ExploreSearch.md:5) never remounts its content, and the field the first
+ * keystroke landed in keeps its focus (Explore.md:9).
  */
 @Composable
-fun CollapsingTopBand(top: CollapsingTop, content: @Composable () -> Unit) {
+fun CollapsingTopBand(top: CollapsingTop, still: Boolean = false, content: @Composable () -> Unit) {
     AnimatedVisibility(
-        visible = top.showTop,
+        visible = still || top.showTop,
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) {

@@ -300,9 +300,16 @@ every tick of the epoch clock, empty epochs included, so a stalled
 ## Logs
 
 Containers log to the journal: `journalctl -u cogra-api`. The
-journal is capped (`SystemMaxUse=2G`,
-[`deploy/host/journald-cogra.conf`](../../deploy/host/journald-cogra.conf))
-so logs cannot fill the disk.
+journal keeps thirty days (`MaxRetentionSec=30day`) and is capped at two
+gigabytes (`SystemMaxUse=2G`,
+[`deploy/host/journald-cogra.conf`](../../deploy/host/journald-cogra.conf)),
+so logs cannot fill the disk. The database logs at
+`log_error_verbosity=terse`: its server log carries no `DETAIL`, `HINT`,
+`QUERY` or `CONTEXT` lines, the ones that quote a failing row's values.
+A failing statement's text is still logged (`log_min_error_statement`,
+default `ERROR`); it carries placeholders, because the statements pass their
+values as bind parameters, and bind values stay out of the log
+(`log_parameter_max_length_on_error`, default `0`).
 
 ---
 

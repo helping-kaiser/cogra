@@ -22,9 +22,11 @@ query NotificationBell {
 #
 # The subject's selection is Saved's: a post carries its mime types for the
 # untitled stand-in, a comment carries its thread's post (`Comment.post`),
-# which a mention or citation carried by a comment names (`in <title>`) and
-# a comment row opens on. Statuses ride along so a removed or sensitive
-# thing reads through its own mark.
+# which a comment row and a comment-carried mention or citation open on.
+# Statuses ride along so a removed or sensitive thing reads through its own
+# mark: a removed comment's row reads who removed it (`Comment.removal`),
+# and a removed comment that carries a mention or citation is named by its
+# author, or as a deleted account's once the account is gone.
 query Notifications($after: String) {
   me {
     id
@@ -92,9 +94,17 @@ query Notifications($after: String) {
               }
               moderationStatus
               sensitiveReason
+              removal {
+                at
+                by
+              }
               author {
                 id
                 handle
+                displayName {
+                  value
+                  status
+                }
               }
               post {
                 id

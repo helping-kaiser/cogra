@@ -94,7 +94,10 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeOutcomeOf } from "./compose-notice";
+import { ComposeNotice, composeOutcomeOf, ProfileChangeNotice } from "./compose-notice";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fateOf } from "@/lib/compose/sealed-draft";
+import { profileChangeFates, useProfileChangeExpired } from "@/lib/profile/profile-change-fate";
 import {
   forgetFeedSheet,
   recallFeed,
@@ -403,6 +406,17 @@ export function FeedView({
   const reader = phase === "signedIn" ? account : null;
   const router = useRouter();
   const outcome = composeOutcomeOf(useSearchParams().get("compose"));
+  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:101) arrives
+  // here: the feed asks after the reader's waiting profile writes as it opens
+  // — one read per waiting write, none when none waits — and the notice
+  // stands until its Dismiss (`profile-change-fate.ts`).
+  const profileChangeExpired = useProfileChangeExpired();
+  useEffect(() => {
+    if (reader === null) return;
+    void profileChangeFates
+      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      .catch(() => {});
+  }, [reader, client, guard]);
   const host = useScrollHost();
   // Read ONCE, at mount, through a lazy state initializer — the one thing
   // that may be read during render and never changes under it. What the feed
@@ -1106,6 +1120,13 @@ export function FeedView({
           {outcome !== null && (
             <li>
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
+          {/* The profile family of the same card (ComposeExpired.md:13), in
+              the same place, kept on the device until Dismiss. */}
+          {phase === "signedIn" && profileChangeExpired && (
+            <li>
+              <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
             </li>
           )}
           {shown.map((post, index) => (

@@ -6,20 +6,32 @@ import type { ActorKey } from "@/lib/crypto/actor-key";
 import type { PreSignedProposal } from "@/lib/crypto/handshake";
 import type { IdentityStore } from "@/lib/identity/store";
 
+/** The fake slot key's public half unless a test names its own (32 bytes, never a real key). */
+export const FAKE_SLOT_PUBLIC_KEY = new Uint8Array(32).fill(0x5a);
+
+/** A public half that is not the fake slot's: the account's attached key on ANOTHER device. */
+export const OTHER_DEVICE_PUBLIC_KEY = new Uint8Array(32).fill(0x6b);
+
 export function fakeIdentityStore(initial: {
   keyOnDevice?: boolean;
   seed?: Uint8Array | null;
   handshakeIds?: string[];
   ephemeral?: boolean;
+  /**
+   * The slot key's public half, compared with the account's attached key
+   * (`keyUsable`); a fixed marker unless a test makes the two differ.
+   */
+  publicKey?: Uint8Array;
 } = {}): IdentityStore {
   let keyOnDevice = initial.keyOnDevice ?? false;
   let seed = initial.seed ?? null;
   let ephemeral = initial.ephemeral ?? false;
   let pendingBlob: Uint8Array | null = null;
   const handshakes = new Set(initial.handshakeIds ?? []);
-  // The UI only checks key presence; the marker object stands in for a
-  // real CryptoKey-backed ActorKey.
-  const keyMarker = {} as ActorKey;
+  // The UI checks key presence and, against the attached key, its public
+  // half; the marker object stands in for a real CryptoKey-backed ActorKey.
+  const publicKey = initial.publicKey ?? FAKE_SLOT_PUBLIC_KEY;
+  const keyMarker = { publicKeyBytes: () => publicKey } as unknown as ActorKey;
 
   return {
     actorKey: () => Promise.resolve(keyOnDevice ? keyMarker : null),
@@ -31,6 +43,22 @@ export function fakeIdentityStore(initial: {
     },
     clearActorSeed() {
       seed = null;
+      return Promise.resolve();
+    },
+    keyMaterial: () =>
+      Promise.resolve({
+        account: "fake",
+        actor: keyOnDevice ? { seed } : undefined,
+        blob: pendingBlob ?? undefined,
+        handshakes: [...handshakes].map((id) => [id, null] as const),
+      }),
+    restoreKeyMaterial(material) {
+      const actor = material.actor as { seed: Uint8Array | null } | undefined;
+      keyOnDevice = actor !== undefined;
+      seed = actor?.seed ?? null;
+      pendingBlob = (material.blob as Uint8Array | undefined) ?? null;
+      handshakes.clear();
+      for (const [id] of material.handshakes) handshakes.add(String(id));
       return Promise.resolve();
     },
     savePendingBackupBlob(blob) {
@@ -81,6 +109,7 @@ export function fakeIdentityStore(initial: {
     dropLock: () => Promise.resolve(),
     setLockPending: () => Promise.resolve(),
     isLockPending: () => Promise.resolve(false),
+    pendingLockPurgesKey: () => Promise.resolve(false),
     custodyOf: () =>
       Promise.resolve({
         seed,
@@ -89,7 +118,6 @@ export function fakeIdentityStore(initial: {
         handshakes: [],
       }),
     commitLock: () => Promise.resolve(false),
-    purgeBackedKeyMaterial: () => Promise.resolve(),
     lockedSet: () => Promise.resolve(null),
     commitUnlock: () => Promise.resolve(),
     deleteDeadLockedSet: () => Promise.resolve(),

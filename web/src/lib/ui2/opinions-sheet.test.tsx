@@ -14,7 +14,14 @@ function held(
 ): HeldOpinionView {
   return {
     holderId: `addr-${handle ?? name}`,
-    holder: { name, handle, avatarUrl: null, redacted: extra.redacted ?? false, actorId: null, door: handle },
+    holder: {
+      name,
+      handle,
+      avatarUrl: null,
+      redacted: extra.redacted ?? false,
+      actorId: handle === null && !extra.redacted ? null : `id-${handle ?? name}`,
+      door: handle,
+    },
     pair: { pDirected, pInterest },
     severed: false,
     ...extra,
@@ -56,8 +63,8 @@ describe("OpinionsSheet", () => {
 
   it("keeps the order it is handed — the fold's strongest-first", () => {
     render(<OpinionsSheet open onClose={() => {}} on="post" opinions={HOLDERS} node={NODE} />);
-    // Each row keyed by its holder's handle (nodes.json `postDetail.opinionsSheet.opinion`).
-    expect(rows().map((r) => r.getAttribute("data-testid-key"))).toEqual(["mira", "ada", "juno"]);
+    // Each row keyed by its holder's id, never the handle (nodes.json `postDetail.opinionsSheet.opinion`).
+    expect(rows().map((r) => r.getAttribute("data-testid-key"))).toEqual(["id-mira", "id-ada", "id-juno"]);
     expect(rows().map((r) => r.querySelector('[data-testid$=".name"]')?.textContent)).toEqual([
       "Mira Voss",
       "Ada Okonkwo",
@@ -111,11 +118,20 @@ describe("OpinionsSheet", () => {
         node={NODE}
       />,
     );
-    const only = screen.getByTestId(byNode("postDetail.opinionsSheet.opinion"));
+    // Its own node, keyed by the deleted account's id (nodes.json
+    // `postDetail.opinionsSheet.redactedOpinion`), never an `opinion`.
+    expect(screen.queryByTestId(byNode("postDetail.opinionsSheet.opinion"))).toBeNull();
+    const only = screen.getByTestId(byNode("postDetail.opinionsSheet.redactedOpinion"));
     expect(only).toHaveTextContent("Deleted account");
-    // No handle to print: the row is keyed by the address that holds the opinion.
-    expect(only.getAttribute("data-testid-key")).toBe("addr-Deleted account");
+    expect(only.getAttribute("data-testid-key")).toBe("id-Deleted account");
     expect(only.tagName).not.toBe("A");
+  });
+
+  it("keys an address no account fronts by that address, having no account id", () => {
+    render(<OpinionsSheet open onClose={() => {}} on="post" opinions={[held(null, "prof:9f2c", 0.3, 0.3)]} node={NODE} />);
+    expect(screen.getByTestId(byNode("postDetail.opinionsSheet.opinion")).getAttribute("data-testid-key")).toBe(
+      "addr-prof:9f2c",
+    );
   });
 
   it("is a sheet of rows: each row carries its own 16px gutter at 56px", () => {
