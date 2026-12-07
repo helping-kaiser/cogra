@@ -342,8 +342,8 @@ unread, an undeclared one is cut at the ceiling while it streams.
 
 **Uploads need a session at the door.** A multipart body is
 parsed only for a verified viewer — the same bearer verification
-every authenticated operation gets, account login included, done
-from the headers. Every multipart request is an `uploadMedia`,
+every authenticated operation gets, the session's liveness
+included, done from the headers. Every multipart request is an `uploadMedia`,
 which needs a session anyway, and the parse spools the file
 before a resolver could refuse it. A multipart request with no
 verified viewer gets the answer an unauthenticated `uploadMedia`
@@ -358,7 +358,7 @@ instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
 answered at once with `Connection: close`. The ceilings above,
 413 included, are a signed-in request's to meet. The upload part
-route keeps the same door: the bearer, the member state and the
+route keeps the same door: the bearer and its session, the member state and the
 session's owner and part number are checked from the path and the
 headers, a refused part's body is absorbed up to one part the same
 way, and only the session's owner meets the route's body limit.
@@ -583,7 +583,7 @@ enum AccountState { GUEST APPLICANT MEMBER }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required
+  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   NOT_FOUND                    # an id resolved to nothing
@@ -6219,9 +6219,12 @@ extend type Mutation {
   rejectLinkApplications(input: RejectLinkApplicationsInput!): RejectLinkApplicationsPayload!
   logIn(input: LogInInput!): LogInPayload!
   refreshSession(input: RefreshSessionInput!): RefreshPayload!
-  "Revoke one session (the current one if no id is given)."
+  "Revoke one session (the current one if no id is given). Its
+   access token is refused from its next request on (auth.md
+   'Access token')."
   revokeSession(input: RevokeSessionInput!): RevokeSessionPayload!
-  "Revoke every session except the one making the request."
+  "Revoke every session except the one making the request; each is
+   refused from its next request on."
   revokeOtherSessions: RevokeSessionsPayload!
   requestPasswordReset(input: RequestPasswordResetInput!): RequestPasswordResetPayload!
   confirmPasswordReset(input: ConfirmPasswordResetInput!): ConfirmPasswordResetPayload!
