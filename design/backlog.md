@@ -7919,7 +7919,7 @@ the face, so the face rises above the other actions on `PadPending` and `PadPend
 the marker moves to the same slot under the action row [lean: his rule, one slot]; (b) it stays, a marker
 being no row line. Nothing changed. Waits for: jakob.
 
-### 380 · The void recovery code's line: its place, and the decline over a backed key · *design* · **filed 2026-12-04**
+### 380 · The void recovery code's line: its place, and the decline over a backed key · *design* · **filed 2026-12-04** · **closed 2026-12-07**
 
 Round 83 part f, question 34 (words blessed "as rec"); seam 575 point 5 and seam 578. The snackbar `That
 code doesn't work for this account. You can make a new one in settings.` is drawn as a PROPOSAL of place
@@ -7928,6 +7928,7 @@ ceremony's end. Waits for: jakob's look. Also (seam 578, point 2): where the key
 a backup, the decline's `Key made — no backup yet. You can make a code in settings.` is untrue; no drawn
 line covers that ending. Nothing changed; options for him: (a) a line of its own (new words); (b) the
 ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
+Closed by jakob 2026-12-07, points 1 (a) and 4 (c): the void code's place is blessed (the PROPOSAL markers leave `ApplicantWaiting`, `RecoveryCode` and copy-voice); the decline over a backed key reads `Key made and backed up.` (`KeyDecline.md`) (round 83 part g).
 
 ### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04**
 

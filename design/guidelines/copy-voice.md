@@ -2620,7 +2620,10 @@ link in its own words: `On Android? Download the app (APK)`.
 
 **Declining the backup** says what it made, because the task card the
 reader came from leaves the feed with it:
-`Key made — no backup yet. You can make a code in settings.`
+`Key made — no backup yet. You can make a code in settings.` Where the
+key this device holds already has a backup, the decline says the
+ceremony's own end instead, `Key made and backed up.` (*blessed (jakob
+2026-12-07, point 4 (c))*).
 
 **The code screen** answers Android's Back with the way out rather than
 swallowing it: `Type the code back to finish`. A copy that worked says
