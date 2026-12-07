@@ -571,9 +571,9 @@ class TabNavigationTest {
         waitUntilOn { onTop<ProfileStances>() }
     }
 
-    private fun openTheRow(handle: String) {
-        waitForTag("profileStances.list.row:$handle")
-        compose.onNodeWithTag("profileStances.list.row:$handle").performClick()
+    private fun openTheRow(id: String) {
+        waitForTag("profileStances.list.row:$id")
+        compose.onNodeWithTag("profileStances.list.row:$id").performClick()
         waitUntilOn { onTop<Profile>() }
     }
 
@@ -593,7 +593,7 @@ class TabNavigationTest {
         compose.onNodeWithTag("profileStances.header.back").assertContentDescriptionEquals("Back to the profile")
 
         // :47, :57 — a row's person opens in the same stack, its arrow naming the page.
-        openTheRow("mira")
+        openTheRow("mira-1")
         val person = navController.currentBackStackEntry?.toRoute<Profile>()
         assertThat(person).isEqualTo(Profile("mira", from = "opinions"))
         assertLit("feed")
@@ -634,7 +634,7 @@ class TabNavigationTest {
         assertLit("search")
 
         compose.onNodeWithTag("profileStances.tabRow.byTab").performClick()
-        openTheRow("mira")
+        openTheRow("mira-1")
         // ProfileStances.md:57 — the root the page's stack began in, never Feed by default.
         assertLit("search")
     }
