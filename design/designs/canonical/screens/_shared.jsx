@@ -6463,6 +6463,28 @@ function ProfileTabNextPage() {
     </div>
   );
 }
+/* A PROFILE CARD TAB'S PULL THAT DID NOT COME (round 83 part h; jakob
+   2026-12-07, point 9 (a): "we should not remove the already shown contents
+   but rather indicate that the reload did not work") — the `load` chip's
+   `refresh-failed`, the Everything tab's line (`ChronicleRows`) on the Posts
+   and Comments tabs: `Can't reach the server — this profile can't load right
+   now.` with an outlined `Retry`, above the first card, the feed's refresh
+   shape (`FeedFirstPage`), the cards on screen staying under it. Named
+   `refreshFault` and its `retry` under the tab's list, keyed by the chip's
+   value as the next page's row is. Shown by the board's `refreshFailedShown`;
+   `pad` is what the list around it does not already give. */
+function ProfileTabRefreshFault({ pad = "0 16px" }) {
+  return (
+    <div style={{ display: "{{refreshFailedShown}}", padding: pad }} data-node-chip="load" data-node-key="refresh-failed">
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-node="refreshFault">
+        <TransportError message="Can't reach the server — this profile can't load right now." />
+        <Button variant="outline" size="sm" node="retry">
+          Retry
+        </Button>
+      </div>
+    </div>
+  );
+}
 /* THE REFERENCES SHEET'S ROWS, NOT YET IN OR NOT COMING (jakob 2026-11-30,
    6 and 9: "i have never seen growing bottom sheets … and i for sure don't
    want to see them"). The sheet OPENS AT ITS FINAL HEIGHT: the card already

@@ -1602,7 +1602,12 @@ that was no, and no answer at all:
 - `Can't reach the server — this profile can't load right now.` — the
   fault, on `ProfileUnreachable`, with an outlined Retry. The feed
   variant with the noun this surface is about; the long house line ends
-  in "and try again", which beside a Retry says try again twice.
+  in "and try again", which beside a Retry says try again twice. The
+  same line stands above the first act or card when a pull does not come
+  with things on screen, those things staying, on every tab of both
+  profiles (jakob 2026-12-04, question 10; Posts and Comments, 2026-12-07,
+  point 9 (a)). **Drawn** on `Profile`'s and `ProfileOther`'s, and the
+  four tab boards', `load` = `refresh-failed`.
 - `Couldn't load more` · `Retry` — the chronicle page that didn't
   arrive, on `ProfileMoreFailed`: the fact at body-medium
   `text-secondary` (rows are already on screen, so the missing page

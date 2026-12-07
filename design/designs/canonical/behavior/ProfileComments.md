@@ -34,6 +34,10 @@ WHEN the next page has not arrived 200ms after it was asked for -> Loading… st
 
 WHEN the next page does not arrive -> profile.comments.moreFault, Couldn't load more with profile.comments.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
 
+WHEN the pull's refresh does not arrive GIVEN comments stand on screen -> profile.comments.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the Everything tab's failed refresh leaves its acts (jakob 2026-12-07, point 9 (a))
+
+WHEN tap profile.comments.refreshFault.retry -> the profile refreshes again AND profile.comments.refreshFault goes once the refresh arrives
+
 ALWAYS profile.comments.commentCard.removalMark.when reads the removal's own moment under the mark, in the one age vocabulary, never the comment's age, GIVEN the comment was removed
 
 ALWAYS the header block above profile.tabRow stands unchanged in every tab view, and only the list below profile.tabRow changes
