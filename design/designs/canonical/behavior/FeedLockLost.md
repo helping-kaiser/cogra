@@ -10,7 +10,7 @@ ALWAYS feed.lockLostNotice stands after feed.securityNotice and before KeyElsewh
 
 ALWAYS feed.lockLostNotice.title reads Your key is gone for good GIVEN the account has no recovery code
 
-ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your key, and it has no recovery code. That lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back. on the web, and This app held the only copy of your key … in the app, GIVEN the account has no recovery code
+ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back. on the web, and This app held the only copy of your key … in the app, GIVEN the account has no recovery code (Its lock: jakob 2026-12-07, point 5)
 
 ALWAYS feed.lockLostNotice.title reads What you kept here is gone GIVEN the account has a recovery code
 

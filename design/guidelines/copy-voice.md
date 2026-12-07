@@ -2783,10 +2783,10 @@ set but no lock id, or the released secret does not open it (auth.md,
 Device lock). The sign-in completes and the account is told once, in the
 security notice's vehicle, `Got it` its one control. With no recovery
 code: `Your key is gone for good` / `This browser held the only copy of
-your key, and it has no recovery code. That lock can't be opened anymore.
+your key, and it has no recovery code. Its lock can't be opened anymore.
 Your key, your draft and any opinions you kept pending here are gone — no
 one, including CoGra, can bring them back.` (the app's: `This app held
-the only copy …`); the body names no cause, one body for both makers of
+the only copy …`); `Its lock` *blessed (jakob 2026-12-07, point 5)*; the body names no cause, one body for both makers of
 the lock (jakob 2026-12-04, question 28 (b)). With a recovery code, whose
 lock only a session ended elsewhere makes (the reader's own sign-out with
 a backup clears instead): `What you kept here is gone` / `Your draft and
