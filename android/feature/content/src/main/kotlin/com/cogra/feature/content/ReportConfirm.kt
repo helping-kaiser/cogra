@@ -266,11 +266,8 @@ internal fun ReportConfirmSheet(
                     enabled = !sending,
                     modifier = Modifier.testTag(node?.div("report")?.tag ?: "${testTag}_report"),
                 ) {
-                    Text(
-                        stringResource(
-                            if (fault?.retries == true) R.string.content_report_retry else R.string.content_report_report,
-                        ),
-                    )
+                    val word = if (fault?.retries == true) R.string.content_report_retry else R.string.content_report_report
+                    Text(stringResource(word))
                 }
             }
         }
