@@ -43,6 +43,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                     navController.navigateUp()
                 },
                 onLeave = { navController.navigateUp() },
+                onRemoved = { removed -> navController.closeCommentOntoPostPage(route.commentId, removed.postId) },
                 onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
@@ -94,12 +95,26 @@ private fun ShellScope.InvitesDestination(entry: NavBackStackEntry) {
  * place. The mark is already in `RemovedMarks`, so the page draws it.
  */
 internal fun NavController.closeOntoPostPage(postId: String) {
-    val opener = previousBackStackEntry
-    val fromThePostsPage = opener != null &&
-        opener.destination.hasRoute<PostDetail>() &&
-        opener.toRoute<PostDetail>().postId == postId
+    val fromThePostsPage = openedFromPostPage(postId)
     popBackStack()
     if (!fromThePostsPage) navigate(PostDetail(postId))
+}
+
+/**
+ * The comment's twin: from its post's page the thread returns as it was left,
+ * the comment wearing its mark in place; elsewhere the post's page opens on
+ * the comment. A thread post the read could not name leaves the edit back
+ * onto the thread it was opened from, the mark standing there too.
+ */
+internal fun NavController.closeCommentOntoPostPage(commentId: String, postId: String?) {
+    val reopen = postId != null && !openedFromPostPage(postId)
+    popBackStack()
+    if (reopen) navigate(PostDetail(checkNotNull(postId), commentId = commentId))
+}
+
+private fun NavController.openedFromPostPage(postId: String): Boolean {
+    val opener = previousBackStackEntry ?: return false
+    return opener.destination.hasRoute<PostDetail>() && opener.toRoute<PostDetail>().postId == postId
 }
 
 /**

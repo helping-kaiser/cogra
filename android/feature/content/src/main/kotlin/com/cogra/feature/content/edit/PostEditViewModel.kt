@@ -888,7 +888,7 @@ class PostEditViewModel @Inject constructor(
      * other reading falls to the record's other refusals.
      */
     private suspend fun refuseRecord(postId: String, errors: List<UserError>) {
-        if (refusedAtId(errors) && removedMeanwhile(RemovalKind.Post, postId)) {
+        if (refusedAtId(errors) && removedMeanwhile(RemovalKind.Post, postId) != null) {
             return end { it.copy(removed = true) }
         }
         refuse(errors)

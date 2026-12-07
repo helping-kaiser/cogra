@@ -48,6 +48,12 @@ interface RemovalRepository {
 
     /** The node's own mark, read fresh; null where it answers none. */
     suspend fun removal(kind: RemovalKind, id: String): Outcome<Removal?>
+
+    /**
+     * The post a comment's thread hangs under, at any depth — where a comment
+     * removed meanwhile is shown (CommentEdit.md:169); null where none.
+     */
+    suspend fun threadPostOf(commentId: String): Outcome<String?>
 }
 
 /**
@@ -114,12 +120,23 @@ class RemovedMeanwhile @Inject constructor(
     private val repository: RemovalRepository,
     private val marks: RemovedMarks,
 ) {
-    suspend operator fun invoke(kind: RemovalKind, id: String): Boolean {
-        val mark = repository.removal(kind, id).valueOrNull() ?: return false
+    /** Null where [id] was not removed; else the page the edit closes onto. */
+    suspend operator fun invoke(kind: RemovalKind, id: String): RemovedWhileOpen? {
+        val mark = repository.removal(kind, id).valueOrNull() ?: return null
         marks.record(id, mark)
-        return true
+        return when (kind) {
+            RemovalKind.Post -> RemovedWhileOpen(postId = id)
+            RemovalKind.Comment -> RemovedWhileOpen(postId = repository.threadPostOf(id).valueOrNull())
+        }
     }
 }
+
+/**
+ * A node removed while its edit stood open: the post whose page the edit
+ * closes onto — for a comment, its thread's post; null where that read did
+ * not answer, and the edit returns to the thread it was opened from.
+ */
+data class RemovedWhileOpen(val postId: String?)
 
 private val GONE = ModeratedField(value = null, status = FieldStatus.REDACTED)
 
