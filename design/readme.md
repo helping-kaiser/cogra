@@ -13943,7 +13943,7 @@ backups for about thirty days (31); the void code's place blessed (point
 1); the feed's door card is the one signal of a stream hold on `Didn't
 sign` (point 3, "for now"); a decline over a backed key reads `Key made and
 backed up.` (point 4); the stream's other plate lines stay (4b). *Closed:*
-368, 370, 371, 373, 377, 378, 379, 380; *narrowed:* 369, 372, 381;
+368, 370, 371, 373, 377, 378, 379, 380; *narrowed:* 369, 372, 376, 381;
 *filed:* a comment card's row-line slot (382). *Registry:* added only:
 `feed.moreFault` and its `retry`, `postDetail.refreshFault` and its
 `retry`, `profile.chronicle.refreshFault` and its `retry` (on `Profile` and
