@@ -33,3 +33,5 @@ WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the syst
 WHEN the post's Remove is tapped again GIVEN its removal is still out after postDetail.dialog was closed -> postDetail.dialog opens showing postDetail.dialog.remove reading Removing… and postDetail.dialog.keep reading Close AND NEVER a second removal is asked (jakob 2026-12-04, question 21)
 
 WHEN the removal is taken GIVEN postDetail.dialog was opened again over it -> postDetail.dialog closes AND the post stands as its mark, Removed by its author
+
+ALWAYS the removal's line after the close stands in the card's row-line slot, inside postDetail.card under postDetail.card.actionRow, the face level with the other actions (jakob 2026-12-04, questions 18 and 19 (a))

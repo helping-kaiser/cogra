@@ -1074,6 +1074,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The `closedFailed` line in the card's slot (round 83 part g): its Retry,
+    // the first in the markup (the failed dialog's Retry stands after the post).
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   // The same dialog at comment scale, over the thread (the comment-removal
   // round): the post's numbers, because it is the post's dialog. The thread
