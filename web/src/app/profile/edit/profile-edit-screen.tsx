@@ -31,7 +31,7 @@
 // it always did (seam 325, G-A4); the seal (`ProfileEditSeal`) then holds
 // the prepared change and its commit signs it.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -71,7 +71,8 @@ import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import type { SignedProfileChange, SignedProfileFields } from "@/lib/profile/signed-profile";
-import { AvatarCrop } from "./avatar-crop";
+import { screenAvatarPick } from "@/lib/profile/avatar-pick";
+import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
 import { ActsFooter, SettlingLine } from "@/lib/ui2/compose/edit-acts";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { anythingStaged, changeSummary, NOTHING_STAGED, type StagedFields } from "./change-summary";
@@ -140,9 +141,16 @@ export function ProfileEditScreen({
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
-  // A picture on its crop screen, before Next hands it back to the row.
-  const [cropping, setCropping] = useState<{ file: File; crop: Crop } | null>(null);
-  const croppingFile = cropping?.file ?? null;
+  // A picture on its crop screen, before Next hands it back to the row — or
+  // the refusal of the picked file, which opens the crop empty
+  // (AvatarCrop.md:49, :63).
+  const [cropping, setCropping] = useState<
+    { readonly kind: "fine"; readonly file: File; readonly crop: Crop } | { readonly kind: "refused"; readonly line: string } | null
+  >(null);
+  // Only the latest pick opens the crop: a second pick made while the first
+  // is still being read wins, whichever answers first.
+  const latestPick = useRef(0);
+  const croppingFile = cropping?.kind === "fine" ? cropping.file : null;
   const croppingSrc = useMemo(
     () => (croppingFile === null ? null : URL.createObjectURL(croppingFile)),
     [croppingFile],
@@ -341,14 +349,26 @@ export function ProfileEditScreen({
 
   // THE PICTURE'S OWN CROP SCREEN stands in the edit's place while it is up;
   // the edit's fields wait in this component's state, untouched.
-  if (cropping !== null && croppingSrc !== null) {
+  const picked: AvatarCropPicked | null =
+    cropping === null
+      ? null
+      : cropping.kind === "refused"
+        ? cropping
+        : croppingSrc === null
+          ? null
+          : { kind: "fine", src: croppingSrc };
+  if (cropping !== null && picked !== null) {
     return (
       <AvatarCrop
-        src={croppingSrc}
-        crop={cropping.crop}
-        onCrop={(crop) => setCropping({ ...cropping, crop })}
+        picked={picked}
+        crop={cropping.kind === "fine" ? cropping.crop : CENTERED}
+        onCrop={(crop) => {
+          if (cropping.kind === "fine") setCropping({ ...cropping, crop });
+        }}
         onNext={() => {
-          // AvatarCrop.md:19: the edit comes back holding the new picture, and
+          // AvatarCrop.md:61: a refused pick moves nothing on.
+          if (cropping.kind !== "fine") return;
+          // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
           setAvatar({ kind: "picked", file: cropping.file, crop: cropping.crop });
           setCropping(null);
@@ -396,7 +416,15 @@ export function ProfileEditScreen({
               currentUrl={avatarUrl}
               choice={avatar}
               onChoice={setAvatar}
-              onPick={(file) => setCropping({ file, crop: CENTERED })}
+              onPick={(file) => {
+                // The pick is screened before its crop opens (AvatarCrop.md:49):
+                // a refused file opens the crop empty, under its line.
+                const mine = ++latestPick.current;
+                void screenAvatarPick(file).then((pick) => {
+                  if (latestPick.current !== mine) return;
+                  setCropping(pick.kind === "fine" ? { kind: "fine", file: pick.file, crop: CENTERED } : pick);
+                });
+              }}
               testIdPrefix="profile-edit"
             />
             <TextField
