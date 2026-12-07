@@ -55,6 +55,7 @@ import com.cogra.core.designsystem.v2.atom.SettingsRowKind
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.compose.licenseName
 import com.cogra.domain.AccountDeletionPath
+import com.cogra.domain.SessionInfo
 import com.cogra.domain.ageLadder
 import com.cogra.domain.dateLine
 import com.cogra.domain.feed.FeedFilter
@@ -724,6 +725,68 @@ private fun ClearingGroup(
     )
 }
 
+/** One session's row, keyed [key] by its place: inert apart from its Revoke, or the failed revoke's Retry. */
+@Composable
+private fun SessionRow(
+    session: SessionInfo,
+    key: Int,
+    state: SettingsUiState,
+    revokingLate: Boolean,
+    onRevoke: () -> Unit,
+    requester: FocusRequester,
+) {
+    val sessionNode = Page / "sessions" / "session"
+    val failed = session.id in state.revokeFailed
+    SettingsRow(
+        label = session.deviceLabel ?: stringResource(R.string.settings_session_unnamed),
+        // A revoke that did not go through keeps the row, its line and Retry
+        // last on it under the age (Settings.md:111).
+        failure = if (failed) {
+            SettingsRowFailure(
+                words = stringResource(R.string.settings_save_failed),
+                retry = stringResource(R.string.retry),
+                onRetry = onRevoke,
+                tag = "settings_session_${session.id}_failed",
+            )
+        } else {
+            null
+        },
+        status = if (session.isCurrent) {
+            stringResource(R.string.settings_session_this_phone)
+        } else {
+            stringResource(
+                R.string.settings_session_last_used,
+                ageLadder(session.lastUsedAt ?: session.createdAt, state.now),
+            )
+        },
+        kind = SettingsRowKind.Inert,
+        // While the line stands its Retry is the row's one act (`Settings.jsx`
+        // `session` `failed`), so Revoke gives way.
+        trailing = if (session.isCurrent || failed) {
+            null
+        } else {
+            {
+                val revoking = state.revokingSessionId == session.id
+                val word = if (revoking && revokingLate) {
+                    R.string.settings_session_revoking
+                } else {
+                    R.string.settings_session_revoke
+                }
+                InlineAction(
+                    text = stringResource(word),
+                    // In flight it refuses a second press and never dims.
+                    onClick = { if (!revoking) onRevoke() },
+                    testTag = (sessionNode / "revoke").tag,
+                )
+            }
+        },
+        node = sessionNode.keyed(key.toString()),
+        modifier = Modifier
+            .focusRequester(requester)
+            .focusable(),
+    )
+}
+
 @Composable
 private fun SessionsGroup(
     state: SettingsUiState,
@@ -734,57 +797,13 @@ private fun SessionsGroup(
     val revokingLate = rememberParticiple(state.revokingSessionId != null)
     val rows = state.sessions.mapIndexed { index, session ->
         val row: @Composable () -> Unit = {
-            val requester = focus.getOrPut(session.id) { FocusRequester() }
-            val node = (group / "session").keyed((index + 1).toString())
-            val failed = session.id in state.revokeFailed
-            SettingsRow(
-                label = session.deviceLabel ?: stringResource(R.string.settings_session_unnamed),
-                // A revoke that did not go through keeps the row, its line
-                // and Retry last on it under the age (Settings.md:111).
-                failure = if (failed) {
-                    SettingsRowFailure(
-                        words = stringResource(R.string.settings_save_failed),
-                        retry = stringResource(R.string.retry),
-                        onRetry = { actions.onRevokeSession(session.id) },
-                        tag = "settings_session_${session.id}_failed",
-                    )
-                } else {
-                    null
-                },
-                status = if (session.isCurrent) {
-                    stringResource(R.string.settings_session_this_phone)
-                } else {
-                    stringResource(
-                        R.string.settings_session_last_used,
-                        ageLadder(session.lastUsedAt ?: session.createdAt, state.now),
-                    )
-                },
-                kind = SettingsRowKind.Inert,
-                // While the line stands its Retry is the row's one act
-                // (`Settings.jsx` `session` `failed`), so Revoke gives way.
-                trailing = if (session.isCurrent || failed) {
-                    null
-                } else {
-                    {
-                        val revoking = state.revokingSessionId == session.id
-                        InlineAction(
-                            text = stringResource(
-                                if (revoking && revokingLate) {
-                                    R.string.settings_session_revoking
-                                } else {
-                                    R.string.settings_session_revoke
-                                },
-                            ),
-                            // In flight it refuses a second press and never dims.
-                            onClick = { if (!revoking) actions.onRevokeSession(session.id) },
-                            testTag = (group / "session" / "revoke").tag,
-                        )
-                    }
-                },
-                node = node,
-                modifier = Modifier
-                    .focusRequester(requester)
-                    .focusable(),
+            SessionRow(
+                session = session,
+                key = index + 1,
+                state = state,
+                revokingLate = revokingLate,
+                onRevoke = { actions.onRevokeSession(session.id) },
+                requester = focus.getOrPut(session.id) { FocusRequester() },
             )
         }
         row
