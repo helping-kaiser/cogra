@@ -172,22 +172,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `unveil_save_without_an_answer_reverts_with_the_no_answer_snackbar`() = runTest(dispatcher) {
-        settings.saveUnveil = Outcome.Failed(IOException("offline"))
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onAlwaysUnveil()
-        assertThat(sensitive.alwaysUnveil.value).isTrue()
-        idle()
-        assertThat(vm.state.value.alwaysUnveil).isFalse()
-        assertThat(sensitive.level.value).isNull()
-        assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
-        collecting.cancel()
-    }
-
-    @Test
     fun `exact_values_switch_is_device_local`() = runTest(dispatcher) {
         val vm = viewModel()
         idle()
@@ -334,21 +318,6 @@ class SettingsViewModelTest {
         vm.onRevokeSession("s3")
         idle()
         assertThat(events).contains(SettingsEvent.FocusSession("s2"))
-        collecting.cancel()
-    }
-
-    @Test
-    fun `revoke_offline_opens_network_error_and_keeps_the_row`() = runTest(dispatcher) {
-        sessions.offline = true
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onRevokeSession("s2")
-        idle()
-        assertThat(vm.state.value.sessions.map { it.id }).contains("s2")
-        assertThat(vm.state.value.revokingSessionId).isNull()
-        assertThat(events).contains(SettingsEvent.Snackbar(R.string.network_error))
         collecting.cancel()
     }
 

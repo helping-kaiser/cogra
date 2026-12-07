@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
@@ -94,7 +95,8 @@ class SettingsScreenTest {
         render()
         node("settings.sensitive").performScrollTo()
         node("settings.sensitive.label").assertTextEquals("Sensitive content")
-        node("settings.sensitive.footnote").assertTextEquals("This choice follows your account to every device.")
+        // Settings.md:61 — a setting that follows the account never says so.
+        compose.onAllNodesWithTag("settings.sensitive.footnote", useUnmergedTree = true).assertCountEquals(0)
         assertThat(top("settings.people")).isLessThan(top("settings.sensitive"))
         assertThat(top("settings.sensitive")).isLessThan(top("settings.backup"))
         // One switch, never a sheet or a pair of rows.
@@ -111,19 +113,19 @@ class SettingsScreenTest {
         render()
         node("settings.sensitive.unveil").performScrollTo().assertIsOff()
         node("settings.sensitive.unveil.label").assertTextEquals("Always unveil sensitive content")
-        node("settings.sensitive.unveil.status").assertTextEquals("Off, the veil stays until you tap it.")
+        // Settings.md:59 — no second line, on or off.
+        compose.onAllNodesWithTag("settings.sensitive.unveil.status", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
-    fun `the unveil switch reads on and swaps in the On line`() {
+    fun `the unveil switch reads on with no second line`() {
         var flips = 0
         render(
             state = SettingsUiState(account = account(), actorKeyHere = true, now = NOW, alwaysUnveil = true),
             actions = SettingsActions(onAlwaysUnveil = { flips++ }),
         )
         node("settings.sensitive.unveil").performScrollTo().assertIsOn().performClick()
-        node("settings.sensitive.unveil.status")
-            .assertTextEquals("On, sensitive content stands unveiled wherever you read.")
+        compose.onAllNodesWithTag("settings.sensitive.unveil.status", useUnmergedTree = true).assertCountEquals(0)
         assertThat(flips).isEqualTo(1)
     }
 
