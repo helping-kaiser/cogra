@@ -12,6 +12,8 @@ ALWAYS a press-and-hold is not a closed surface: its failure stays on the target
 
 WHEN a hold on the stream gets no word back -> the hold stands as a row on DidntSign, an opinion's row in the no-word-back words, its Retry asking the server first AND the feed's head carries its door card AND NEVER the rail's plate carries the line (jakob 2026-12-04, question 4)
 
+ALWAYS the feed's door card is the one signal of that row, the stream showing nothing of it (jakob 2026-12-07, point 3 (a), "for now"; Reel.md)
+
 WHEN the hold's signing has not answered 200ms after the hold -> a visually hidden status speaks Signing… AND NEVER Signing… is drawn
 
 WHEN the hold's signing answers within 200ms of the hold -> NEVER the status Signing… is spoken

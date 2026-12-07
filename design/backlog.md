@@ -7930,10 +7930,11 @@ line covers that ending. Nothing changed; options for him: (a) a line of its own
 ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
 Closed by jakob 2026-12-07, points 1 (a) and 4 (c): the void code's place is blessed (the PROPOSAL markers leave `ApplicantWaiting`, `RecoveryCode` and copy-voice); the decline over a backed key reads `Key made and backed up.` (`KeyDecline.md`) (round 83 part g).
 
-### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04**
+### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07**
 
 Round 83 part f, question 4. A hold on the stream with no word back becomes a row on `Didn't sign`
 (`Reel.md`); the law's only signal is the door card at the feed's head (`Feed.md:3`), which the stream
 does not show. Options: (a) nothing on the stream, the door card at the next feed visit; (b) the
 stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
 leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
+Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.

@@ -136,6 +136,8 @@ WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stay
 
 WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.anchor.face stays where it was AND the hold stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER reel.rail.stanceLine carries it AND NEVER reel.snackbar carries the failure
 
+ALWAYS the door card at the feed's head is the one signal that a hold on the stream now waits on DidntSign, and the stream shows nothing of it, no snackbar and no mark on reel.rail.stance.anchor.face (jakob 2026-12-07, point 3 (a), "for now")
+
 WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
 
 ALWAYS a line on the stream's plate stands until it is answered, another act is made on the same face or the clip leaves the screen, and never fades on a timer
