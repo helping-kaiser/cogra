@@ -7961,3 +7961,23 @@ and a hold's row line still stand under the face, lifting it, on `History`, `Sav
 slot, the marker and the row lines in it, `postDetail.threadSheet.commentCard.actionRow.stance.pending`
 and its kin keeping their names [lean: one rule for every card]; (b) a comment's row stays as it is.
 Waits for: jakob.
+
+### 383 · The key shown before it is lost: the sign-out without a backup and the deletion's key step · *design* · **filed 2026-12-07**
+
+jakob 2026-12-07, points 3 (a) and 2, and his look at `Settings · signing out without a backup` ("still
+missing my choice of showing the user the key he is about to loose"). Two surfaces, one step: the
+sign-out dialog for a key without a backup (`SignOutConfirm`) shows the key itself before it can be
+locked or erased, not only a door to `Show my key`; and the deletion shows the key in the deletion
+process itself and on the seven days' waiting screens (`DeleteAccount`, `DeleteAccountPending`). Drawn in
+the launch round with the deletion's key step, one step for both (new words: proposals on the boards).
+Waits for: the launch round.
+
+### 384 · What an applicant's deletion does to this device, and the deletion's export step · *design* · **filed 2026-12-07**
+
+jakob 2026-12-07, points 10 ("as rec"), 1 (a) and 2. After an applicant's press of `Delete my account`, a
+"don't remember" device removes the account's key, draft and picks, and a remembered account's key stays,
+both clients alike; the step before the press says this device will not keep the key. The export step is
+always shown and never blocks, going on without the key being an explicit second choice; the key is shown
+in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
+is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
+stand. Waits for: the launch round.
