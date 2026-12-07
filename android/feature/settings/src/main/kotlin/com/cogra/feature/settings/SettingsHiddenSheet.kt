@@ -165,7 +165,7 @@ private fun HiddenRow(entry: HiddenEntry, view: HiddenView, store: HiddenSet, sn
     val node = if (person.nameless) {
         (HiddenSheet / "list" / "redactedAccount").keyed(person.id)
     } else {
-        (HiddenSheet / "list" / "account").keyed(person.handle.orEmpty())
+        (HiddenSheet / "list" / "account").keyed(person.id)
     }
     val failed = view.failure(person.id) != null
     val name = person.displayName ?: "@${person.handle}"
