@@ -114,11 +114,11 @@ struct AppState {
 /// Resolves the request's viewer from `Authorization: Bearer <token>`
 /// before execution (auth.md "Access token") and rides it, with the
 /// derived client IP, into the GraphQL context — resolvers read
-/// `Option<Viewer>` and `RequestIp`. A token whose account has no login
-/// any more — its deletion executed — resolves to no viewer: the token
-/// outlives the execution by up to its TTL, and nothing may be signed or
-/// written as the executed account (one primary-key read per signed-in
-/// request).
+/// `Option<Viewer>` and `RequestIp`. A token whose session has ended, or
+/// whose account has no login any more — its deletion executed — resolves
+/// to no viewer, though the token itself lives on to its expiry
+/// ([`auth::live_viewer`]: one statement per request that carries a
+/// bearer, none for a guest's).
 ///
 /// The body is parsed here rather than through the library's own
 /// extractor because that extractor hard-codes `MultipartOptions`
@@ -147,7 +147,7 @@ struct AppState {
 /// request is an `uploadMedia`, which needs a session, and its parse
 /// spools the file to a temporary file before any resolver could refuse
 /// it; so a request whose headers carry no viewer — no bearer, one that
-/// does not verify, or one whose account has no login — is answered by
+/// does not verify, or one whose session has ended — is answered by
 /// [`refuse_anonymous_upload`] without a byte of its body reaching the
 /// parser.
 async fn graphql_handler(
@@ -171,10 +171,7 @@ async fn graphql_handler(
     {
         return body_too_large();
     }
-    let viewer = match bearer_viewer(&state.auth, &parts.headers) {
-        Some(v) if deletion::viewer_has_login(&state.uploads.pool, v.user_id).await => Some(v),
-        _ => None,
-    };
+    let viewer = live_bearer_viewer(&state, &parts.headers).await;
 
     let parsed = match multipart_type {
         Some(_) if viewer.is_none() => {
@@ -528,6 +525,13 @@ fn bearer_viewer(auth: &AuthConfig, headers: &HeaderMap) -> Option<Viewer> {
     auth::verify_access_token(auth, token.trim_start_matches(' '))
 }
 
+/// The bearer's viewer while its session is live ([`auth::live_viewer`]).
+/// A request without a verifying bearer reads nothing from the store.
+async fn live_bearer_viewer(state: &AppState, headers: &HeaderMap) -> Option<Viewer> {
+    let viewer = bearer_viewer(&state.auth, headers)?;
+    auth::live_viewer(&state.uploads.pool, viewer).await
+}
+
 /// A refusal in the same vocabulary a GraphQL `UserError` uses, so a
 /// client handling one shape handles both.
 fn upload_error(
@@ -598,7 +602,8 @@ async fn upload_part(
 /// bytes is decided here, from the path and the headers, before a byte of
 /// the body is read (api-spec.md "Uploads need a session at the door").
 ///
-/// The bearer must verify, its account must be a member, and the session
+/// The bearer must verify and its sign-in session be live, its account
+/// must be a member, and the upload session
 /// must be the viewer's, open, and take the part's number. A caller that
 /// fails any of these gets the refusal it always got; its body is absorbed
 /// and dropped up to one part — the largest body a client sends here —
@@ -616,7 +621,7 @@ async fn part_door(
     next: Next,
 ) -> axum::response::Response {
     let (mut parts, body) = request.into_parts();
-    let refusal = match bearer_viewer(&state.auth, &parts.headers) {
+    let refusal = match live_bearer_viewer(&state, &parts.headers).await {
         None => upload_error(
             StatusCode::UNAUTHORIZED,
             "UNAUTHENTICATED",

@@ -1964,9 +1964,9 @@ type Mutation {
 	"""
 	refreshSession(input: RefreshSessionInput!): RefreshPayload!
 	"""
-	Revoke one session (the current one if no id is given). The
-	associated access token cannot be invalidated mid-TTL but cannot
-	be refreshed past expiry.
+	Revoke one session (the current one if no id is given). Its access
+	token is refused from its next request on, and its refresh token
+	renews nothing.
 	"""
 	revokeSession(input: RevokeSessionInput!): RevokeSessionPayload!
 	"""

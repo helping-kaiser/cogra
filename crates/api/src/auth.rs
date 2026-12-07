@@ -132,6 +132,34 @@ pub fn verify_access_token(cfg: &AuthConfig, token: &str) -> Option<Viewer> {
     })
 }
 
+/// The viewer a verified access token still speaks for (auth.md "Access
+/// token"): None once its session has ended — revoked for any reason, run
+/// out, or gone with its account — and once the account's deletion has
+/// executed, so a revocation takes effect at the session's next request,
+/// not at the token's expiry.
+///
+/// The token names the session row it was minted with (`jti`); a refresh
+/// since then has moved the session to a successor row, so the chain is
+/// followed to its live row, and that row is the viewer's session from
+/// here on — "the current session" of the session list, sign-out and
+/// "revoke all others" all name the session as it stands now.
+///
+/// A store fault keeps the viewer as the token names it: every resolver
+/// behind it reads the same store and fails on its own, and treating an
+/// outage as a sign-out would end every client's session at once.
+pub async fn live_viewer(pool: &PgPool, viewer: Viewer) -> Option<Viewer> {
+    match store::live_session(pool, viewer.session_id, viewer.user_id).await {
+        Ok(live) => live.map(|session_id| Viewer {
+            user_id: viewer.user_id,
+            session_id,
+        }),
+        Err(e) => {
+            tracing::warn!(error = %e, "session liveness check failed; keeping the viewer");
+            Some(viewer)
+        }
+    }
+}
+
 /// A freshly generated secret: the url-safe token the client stores and
 /// the SHA-256 hash the database stores. Raw token material never
 /// persists (auth.md "Refresh token").

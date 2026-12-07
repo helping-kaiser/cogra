@@ -2074,21 +2074,6 @@ pub async fn sweep_spent_secrets(
     })
 }
 
-/// Whether the account still has a login — a credentials row not redacted
-/// by an executed deletion. The request's viewer resolution reads it,
-/// because an access token outlives the execution by up to its TTL.
-pub async fn has_login(pool: &PgPool, actor_id: Uuid) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT EXISTS(
-               SELECT 1 FROM user_credentials
-               WHERE actor_id = $1 AND password_hash IS NOT NULL
-           ) AS "exists!""#,
-        actor_id,
-    )
-    .fetch_one(pool)
-    .await
-}
-
 /// The login an email names. An executed deletion's credentials row holds
 /// no address, so nothing ever names it.
 pub async fn credentials_by_email(
@@ -2431,6 +2416,44 @@ pub async fn revoke_sessions(
     .rows_affected();
     tx.commit().await?;
     Ok(revoked)
+}
+
+/// The live token of the session an access token names, while the
+/// account still has a login: the chain from `session_id` followed
+/// through its rotations to the token that is neither revoked nor
+/// expired. None once the session was revoked for any reason, ran out,
+/// or went with its account, and once the account's deletion executed.
+///
+/// The request's viewer resolution reads it on every request that
+/// carries a bearer (auth.md "Access token"), so it is one statement of
+/// primary-key steps — one per rotation since the access token was
+/// minted, which its fifteen-minute life keeps to one or two — plus the
+/// credentials row by its key.
+pub async fn live_session(
+    pool: &PgPool,
+    session_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"WITH RECURSIVE chain AS (
+               SELECT id, successor_id, revoked_at, revoked_reason, expires_at
+               FROM auth_refresh_tokens WHERE id = $1 AND user_id = $2
+             UNION ALL
+               SELECT t.id, t.successor_id, t.revoked_at, t.revoked_reason, t.expires_at
+               FROM auth_refresh_tokens t JOIN chain c ON t.id = c.successor_id
+               WHERE c.revoked_reason = 'rotated'
+           )
+           SELECT c.id AS "id!" FROM chain c
+           WHERE c.revoked_at IS NULL AND c.expires_at > NOW()
+             AND EXISTS (
+                 SELECT 1 FROM user_credentials
+                 WHERE actor_id = $2 AND password_hash IS NOT NULL
+             )"#,
+        session_id,
+        user_id,
+    )
+    .fetch_optional(pool)
+    .await
 }
 
 /// Stamps the account's reuse-detection mark (auth.md "Reuse
