@@ -102,7 +102,9 @@ ALWAYS a return to the profile keeps the list below profile.tabRow and its place
 
 ALWAYS a line under the head reads Signing… in the pending marker's quiet register GIVEN a profile or picture change was closed on while it signs, the head standing as it was until the change is taken
 
-WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER the profile edit or the crop opens
+WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER anything happens, the profile edit and the crop included
+
+ALWAYS Edit profile and profile.identity.changeBadge look as they do at rest, never at the disabled opacity, GIVEN the line under the head reads Signing… (jakob 2026-12-04, question 17)
 
 ALWAYS the hold on Edit profile and profile.identity.changeBadge looks only at the reader's own last profile or picture change, never at whether their Registration has landed, so an applicant edits their profile as a member does (jakob 2026-12-04, question 16)
 

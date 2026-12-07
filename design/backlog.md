@@ -7843,6 +7843,7 @@ now named (`commentEdit.sign`, `last` = `settling`); `EditCompose`'s is not, bec
 `postEdit.sign`'s registered key rule. Waits for: jakob's answers; the `EditCompose` name for round 84's
 breaking change.
 Narrowed by jakob 2026-12-04, question 24 (a): the withdrawn lines stay while an edit is held; `EditCompose` and `CommentEdit` at `settling` draw them (round 83 part f). The other points were answered the same evening (16, 17, 23) and go to part g and round 84.
+Narrowed again in round 83 part g: questions 16 and 17 (a) are law (`Profile.md`, `ProfileApplicant.md`: an applicant edits before the Registration lands; `Edit profile` and the badge look unchanged while `Signing…` and a tap does nothing). Left: question 23, `EditCompose`'s held `Sign the edit` is named in round 84's breaking change.
 
 ### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
