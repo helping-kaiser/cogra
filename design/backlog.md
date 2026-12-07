@@ -7899,7 +7899,7 @@ answers or the reader closes it" [lean: the remove dialogs' built reading]; (b) 
 road leaves. Waits for: jakob's pick.
 Closed by jakob 2026-12-04, question 30 (a): `RejectConfirm.md:15`, `RejectAllConfirm.md:23`, `RemoveConfirm.md:7` and `FeedRemoveConfirm.md:7` read "until the closing (the removal) answers or the reader closes it" (round 83 part g).
 
-### 378 · An immediate deletion keeps nothing, yet the funding row stays · *design* · **filed 2026-12-03**
+### 378 · An immediate deletion keeps nothing, yet the funding row stays · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part e, CONTRADICTION: `DeleteAccount.md:35` "CoGra's servers keep nothing of an applicant deleted before
 anything of theirs landed, the moment of the deletion included GIVEN User.deletionPath reads IMMEDIATE" against
@@ -7908,6 +7908,7 @@ again" and `erasure.md:268-269` "the burn beneath L1 and the address's funding r
 IMMEDIATE applicant may be one an approval funded. Options: (a) the rule gains "save the funding row of an
 address an approval funded" [lean]; (b) the server drops the row too; (c) the rule stays as a statement about the
 person only. Waits for: jakob.
+Closed by jakob 2026-12-04, question 31 (a): `DeleteAccount.md:35` names what stays, the funding row and the burn beneath L1 of an address an approval funded, and the nightly backups until they age out (seven dailies and four weeklies, about thirty days, `deploy/env/backup.env.example`) (round 83 part g).
 
 ### 379 · The pending marker still lifts the face off the action row · *design* · **filed 2026-12-04**
 

@@ -32,7 +32,7 @@ WHEN the board opens GIVEN User.deletionPath reads IMMEDIATE -> the body reads N
 
 WHEN Delete my account is pressed GIVEN User.deletionPath reads IMMEDIATE -> the account and its application are deleted at once AND the reader lands signed out on the bare view AND the snackbar reads Your account is deleted. AND NEVER a confirmation link is mailed AND NEVER the seven-day grace runs AND NEVER the deletion band stands AND NEVER DeleteAccountConfirmed opens AND NEVER anything is erased from this device
 
-ALWAYS CoGra's servers keep nothing of an applicant deleted before anything of theirs landed, the moment of the deletion included GIVEN User.deletionPath reads IMMEDIATE
+ALWAYS CoGra's servers keep nothing of an applicant deleted before anything of theirs landed, the moment of the deletion included, save two things: the funding row and the burn beneath L1 of an address an approval funded, which stay with the address, never funded again, and the nightly backups, which hold the account until they age out, seven dailies and four weeklies, about thirty days GIVEN User.deletionPath reads IMMEDIATE (jakob 2026-12-04, question 31)
 
 ALWAYS the key, the draft and any picks kept pending stay on this device after an immediate deletion, exactly as Sign out, keep them locked leaves them
 
