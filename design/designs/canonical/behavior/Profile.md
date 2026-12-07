@@ -104,6 +104,8 @@ ALWAYS a line under the head reads Signing… in the pending marker's quiet regi
 
 WHEN tap Edit profile or profile.identity.changeBadge GIVEN the line under the head reads Signing… -> NEVER the profile edit or the crop opens
 
+ALWAYS the hold on Edit profile and profile.identity.changeBadge looks only at the reader's own last profile or picture change, never at whether their Registration has landed, so an applicant edits their profile as a member does (jakob 2026-12-04, question 16)
+
 ALWAYS one profile or picture change is in flight at a time, and a change in flight is never answered with the bug notice
 
 ALWAYS no line stands under the head and the head stands as it was GIVEN that change did not go through, the change standing as a row on DidntSign

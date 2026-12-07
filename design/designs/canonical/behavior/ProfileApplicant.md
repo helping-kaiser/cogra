@@ -35,6 +35,8 @@ WHEN tap the ⋮ -> the sheet holding Saved, History and Share your profile open
 
 WHEN tap the gear -> Settings opens
 
+WHEN tap Edit profile GIVEN the reader's Registration has not landed -> the profile edit opens as on a member's profile, its hold looking only at the reader's own last change (jakob 2026-12-04, question 16)
+
 WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
 
 WHEN tap the Opinions by figure -> the opinions page opens on this profile on its By state
