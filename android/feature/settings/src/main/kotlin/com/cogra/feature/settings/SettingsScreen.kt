@@ -40,14 +40,17 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.DeletionBand
+import com.cogra.core.designsystem.v2.atom.HouseSwitch
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SettingsGroup
 import com.cogra.core.designsystem.v2.atom.SettingsRow
+import com.cogra.core.designsystem.v2.atom.SettingsRowFailure
 import com.cogra.core.designsystem.v2.atom.SettingsRowKind
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.compose.licenseName
@@ -133,6 +136,7 @@ fun SettingsRoute(
             onDismissReading = viewModel::onDismissReading,
             onShowExactValues = viewModel::onShowExactValues,
             onAlwaysUnveil = viewModel::onAlwaysUnveil,
+            onRetryUnveil = viewModel::onRetryUnveil,
             onRevokeSession = viewModel::onRevokeSession,
             onRevokeOthers = viewModel::onRevokeOthers,
             onForgetOnSignOut = viewModel::onForgetOnSignOut,
@@ -182,6 +186,8 @@ data class SettingsActions(
     val onDismissReading: () -> Unit = {},
     val onShowExactValues: () -> Unit = {},
     val onAlwaysUnveil: () -> Unit = {},
+    /** The failed unveil row's Retry: the same write asked again. */
+    val onRetryUnveil: () -> Unit = {},
     val onRevokeSession: (String) -> Unit = {},
     val onRevokeOthers: () -> Unit = {},
     val onForgetOnSignOut: () -> Unit = {},
@@ -566,29 +572,42 @@ private fun PeopleGroup(hidden: HiddenAccounts) {
  * THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS PHONE'S (#141): a group of its
  * own, because Reading's footnote promises "this device" and this does not.
  * One switch, off by default, never a sheet — live in the app, since Play
- * has no web-only rule.
+ * has no web-only rule. No second line on or off and no footnote: a setting
+ * that follows the account never says so (Settings.md:59-61).
  */
 @Composable
 private fun SensitiveGroup(state: SettingsUiState, actions: SettingsActions) {
     val group = Page / "sensitive"
+    val node = group / "unveil"
+    val failed = state.unveilFailed != null
     SettingsGroup(
         label = stringResource(R.string.settings_sensitive),
-        footnote = stringResource(R.string.settings_sensitive_footnote),
         node = group,
         rows = listOf(
             {
                 SettingsRow(
                     label = stringResource(R.string.settings_sensitive_unveil),
-                    status = stringResource(
-                        if (state.alwaysUnveil) {
-                            R.string.settings_sensitive_unveil_on
-                        } else {
-                            R.string.settings_sensitive_unveil_off
-                        },
-                    ),
-                    kind = SettingsRowKind.Switch(checked = state.alwaysUnveil),
+                    // THE WRITE DID NOT GO THROUGH (`Settings.jsx` `unveil`
+                    // `failed`): the switch stands back and the row's one act
+                    // is the line's Retry, so the row itself is inert.
+                    kind = if (failed) SettingsRowKind.Inert else SettingsRowKind.Switch(checked = state.alwaysUnveil),
                     onClick = actions.onAlwaysUnveil,
-                    node = group / "unveil",
+                    trailing = if (failed) {
+                        { HouseSwitch(checked = state.alwaysUnveil, modifier = Modifier.dataNode(node / "switch")) }
+                    } else {
+                        null
+                    },
+                    failure = if (failed) {
+                        SettingsRowFailure(
+                            words = stringResource(R.string.settings_save_failed),
+                            retry = stringResource(R.string.retry),
+                            onRetry = actions.onRetryUnveil,
+                            tag = "settings_unveil_failed",
+                        )
+                    } else {
+                        null
+                    },
+                    node = node,
                 )
             },
         ),
@@ -717,8 +736,21 @@ private fun SessionsGroup(
         val row: @Composable () -> Unit = {
             val requester = focus.getOrPut(session.id) { FocusRequester() }
             val node = (group / "session").keyed((index + 1).toString())
+            val failed = session.id in state.revokeFailed
             SettingsRow(
                 label = session.deviceLabel ?: stringResource(R.string.settings_session_unnamed),
+                // A revoke that did not go through keeps the row, its line
+                // and Retry last on it under the age (Settings.md:111).
+                failure = if (failed) {
+                    SettingsRowFailure(
+                        words = stringResource(R.string.settings_save_failed),
+                        retry = stringResource(R.string.retry),
+                        onRetry = { actions.onRevokeSession(session.id) },
+                        tag = "settings_session_${session.id}_failed",
+                    )
+                } else {
+                    null
+                },
                 status = if (session.isCurrent) {
                     stringResource(R.string.settings_session_this_phone)
                 } else {
@@ -728,7 +760,9 @@ private fun SessionsGroup(
                     )
                 },
                 kind = SettingsRowKind.Inert,
-                trailing = if (session.isCurrent) {
+                // While the line stands its Retry is the row's one act
+                // (`Settings.jsx` `session` `failed`), so Revoke gives way.
+                trailing = if (session.isCurrent || failed) {
                     null
                 } else {
                     {
