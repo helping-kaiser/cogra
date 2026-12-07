@@ -18,6 +18,12 @@ Secret=cogra-postgres-password,type=env,target=POSTGRES_PASSWORD
 # directory inside it), as docker-compose.yml records.
 Volume=cogra-postgres.volume:/var/lib/postgresql
 Network=cogra-internal.network
+# Terse leaves the DETAIL, HINT, QUERY and CONTEXT lines out of the server
+# log: the ones that quote a failing row's values. Exec= goes
+# after the image like `podman run <image> <args>`; the image's entrypoint
+# runs `postgres` with the options (postgres:19 Docker Hub, "Database
+# Configuration").
+Exec=postgres -c log_error_verbosity=terse
 # Over TCP, so the probe sees the final server and not the init script's
 # socket-only one.
 HealthCmd=pg_isready -h 127.0.0.1 -p 5432
