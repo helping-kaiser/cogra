@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH RECURSIVE kept AS (\n               SELECT id, successor_id, revoked_reason\n               FROM auth_refresh_tokens WHERE id = $2 AND user_id = $1\n             UNION ALL\n               SELECT t.id, t.successor_id, t.revoked_reason\n               FROM auth_refresh_tokens t JOIN kept k ON t.id = k.successor_id\n               WHERE k.revoked_reason = 'rotated'\n           )\n           UPDATE auth_refresh_tokens\n           SET revoked_at = NOW(), revoked_reason = $3\n           WHERE user_id = $1 AND revoked_at IS NULL\n             AND id NOT IN (SELECT id FROM kept)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "be83dfd59e77d6d94c568f07e9c1b9679d3f1439295828f77cf8003d83de81a4"
+}

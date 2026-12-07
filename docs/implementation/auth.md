@@ -922,8 +922,8 @@ running from registration.
 
 ## Tokens
 
-Two token types per session: a stateless access token and a
-stateful refresh token. The split is the standard 2024-era
+Two token types per session: a signed, self-contained access token
+and a stateful refresh token. The split is the standard 2024-era
 pattern; rationale for this project below.
 
 ### Access token
@@ -941,10 +941,17 @@ pattern; rationale for this project below.
 - **Transport.** `Authorization: Bearer <token>` HTTP header on
   every authenticated GraphQL request, validated in Axum
   middleware before reaching resolvers.
-- **Revocation.** Not directly revocable within its TTL. Achieved
-  through short lifetime + refresh-token revocation: a revoked
-  session cannot mint a new access token once the current one
-  expires.
+- **Revocation.** A revoked session is refused at its next
+  request. The token itself cannot be recalled, so the request's
+  viewer resolution checks the session it names: `jti` names the
+  refresh row the token was minted with, the chain of successors
+  is followed to the session's live row, and a session revoked for
+  any reason, run out, or gone with its account — or an account
+  whose deletion executed — resolves to no viewer, and the request
+  is unauthenticated. The live row is the viewer's session from
+  then on, so an access token minted before a refresh still speaks
+  for the session as it stands. One statement per request that
+  carries a bearer; a guest's request reads nothing.
 
 ### Refresh token
 
@@ -1016,27 +1023,36 @@ pattern; rationale for this project below.
 
 ### Why split formats
 
-JWT access tokens are stateless and cheap to validate per
-request — no database round-trip for read-only authorization.
-Opaque refresh tokens are stateful so they can be explicitly
-revoked. Refresh requests are infrequent (every ~15 minutes per
-active session), so the database round-trip cost is acceptable.
+JWT access tokens carry the viewer in a signature checked without
+the database; the one read a request pays is the session's
+liveness ("Revocation" above), a primary-key walk with no
+credential work. Opaque refresh tokens are stateful so they can be
+explicitly revoked and rotated. Refresh requests are infrequent
+(every ~15 minutes per active session), so their heavier round
+trip is acceptable.
 
 ---
 
 ## Sessions
 
-A "session" is a row in `auth_refresh_tokens`. The authenticated
-user can:
+A "session" is a chain of rows in `auth_refresh_tokens`: each
+refresh consumes the live row and links its successor, so the
+session's live row is its newest. A revocation that names any row
+of the chain — an access token older than the last refresh, a
+session list read before another device refreshed — reaches the
+live row. Rotation and every revocation of one account run
+serialized, so a refresh racing a revocation never leaves a live
+successor behind. The authenticated user can:
 
-- **List active sessions** — each row's `device_label`,
+- **List active sessions** — each live row's `device_label`,
   `created_at`, `last_used_at`, plus a flag identifying the
   current session.
-- **Revoke one session** — sets `revoked_at` on the chosen row.
-  The associated access token cannot be invalidated mid-TTL but
-  cannot be refreshed past expiry.
+- **Revoke one session** — sets `revoked_at` on its live row. Its
+  access token is refused from its next request on ("Access
+  token"), and its refresh token renews nothing.
 - **Revoke all other sessions** — convenience after suspected
-  compromise.
+  compromise; every other session is refused from its next
+  request on.
 
 Server-initiated revocations:
 
@@ -1114,8 +1130,8 @@ the first account that signs in after the update.
 The lock answers the next person at a shared device: someone with
 the browser profile or the app's storage, but not the account's
 password. It is not a remote wipe — a device learns of a session
-ended elsewhere only at its next refresh, and until then its
-custody is as live as any signed-in device's.
+ended elsewhere only at its next request to the server, and until
+then its custody is as live as any signed-in device's.
 
 A flagged account's custody on a device is locked under a
 **device lock**: a 32-byte CSPRNG secret the server mints per
