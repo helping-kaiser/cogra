@@ -15,3 +15,5 @@ WHEN a staged act that is not a post expires unlanded -> the notice arrives as a
 ALWAYS the notice for a staged act that is not a post carries Dismiss alone, never Open the draft
 
 ALWAYS the did-not-land cards stand newest first, as the rows on DidntSign stand, GIVEN two or more stand at once (jakob 2026-12-04, question 13)
+
+WHEN a staged post and a tag staged in its batch both expire unlanded -> only the notice Your post didn't land stands AND NEVER the notice Your tag didn't land stands for that tag (jakob 2026-12-04, question 15)

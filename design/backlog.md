@@ -7823,13 +7823,14 @@ Round 83 part c, seam 564 (4). The dialog's three failures are drawn (`SignOutCo
 pressed answer's face while the lock is taken has no word. Options: (a) `Signing out…`, the row's blessed
 word (`Settings.md:197`) [lean]; (b) the face unchanged; (c) words of its own. Waits for: jakob's pick.
 
-### 371 · The did-not-land cards: order, an expiry while signing, a batch · *design* · **filed 2026-12-03**
+### 371 · The did-not-land cards: order, an expiry while signing, a batch · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
 Round 83 part c, seam 564 (7). `ComposeExpired` is registered (`feed.didntLand`). Unruled: the order of
 two cards at once (built: the post's first; both stand above `feed.didntSign`, `Feed.md:5`); a profile
 change that expires while it signs (today the bug notice; lean: the feed card, as a post's); which notice
 stands when a post and its tag fail in one batch (lean: the post's alone). The profile family's card is
 ruled (`ComposeExpired.md:13`) and not drawn. Waits for: jakob's picks.
+Closed by jakob 2026-12-04, questions 13, 14 and 15, all (a): the cards stand newest first; a profile change that expires before its signing is taken closes the seal into `Your profile change didn't land` (`ProfileEditSeal.md`); a post and its tag failing together leave the post's notice alone (`ComposeExpired.md`, round 83 part g).
 
 ### 372 · The edit hold's open points · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
 
