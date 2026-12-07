@@ -29,3 +29,7 @@ WHEN the removal does not go through GIVEN postDetail.dialog was closed while it
 WHEN tap Retry under the post's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
 
 WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the system's Back or Escape, GIVEN postDetail.dialog.line reads That didn't send. Try again. or That didn't go through. Try again. -> postDetail.dialog closes as postDetail.dialog.keep closes it AND nothing is removed AND NEVER a line stands under the post (jakob 2026-12-04, question 20)
+
+WHEN the post's Remove is tapped again GIVEN its removal is still out after postDetail.dialog was closed -> postDetail.dialog opens showing postDetail.dialog.remove reading Removing… and postDetail.dialog.keep reading Close AND NEVER a second removal is asked (jakob 2026-12-04, question 21)
+
+WHEN the removal is taken GIVEN postDetail.dialog was opened again over it -> postDetail.dialog closes AND the post stands as its mark, Removed by its author

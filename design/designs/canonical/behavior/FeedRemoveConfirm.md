@@ -31,3 +31,7 @@ ALWAYS the removal's line after the close stands in the card's row-line slot, in
 WHEN tap Retry under the card's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
 
 WHEN feed.dialog is closed, by feed.dialog.keep, the scrim, the system's Back or Escape, GIVEN feed.dialog.line reads That didn't send. Try again. or That didn't go through. Try again. -> feed.dialog closes as feed.dialog.keep closes it AND nothing is removed AND NEVER a line stands under the card (jakob 2026-12-04, question 20)
+
+WHEN the post's Remove is tapped again GIVEN its removal is still out after feed.dialog was closed -> feed.dialog opens showing feed.dialog.remove reading Removing… and feed.dialog.keep reading Close AND NEVER a second removal is asked (jakob 2026-12-04, question 21)
+
+WHEN the removal is taken GIVEN feed.dialog was opened again over it -> feed.dialog closes AND the card stands in its place as its mark, Removed by its author
