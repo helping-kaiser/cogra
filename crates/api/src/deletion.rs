@@ -34,9 +34,9 @@
 //! the profile tombstone, the content tombstones read `by: ACCOUNT`.
 
 use common::l1::census::Family;
+use postgres_store::PgPool;
 use postgres_store::deletion::{self as store, Execution};
 use postgres_store::removal::ACCOUNT_REMOVAL;
-use postgres_store::PgPool;
 use uuid::Uuid;
 
 use crate::l1::L1Boundary;
