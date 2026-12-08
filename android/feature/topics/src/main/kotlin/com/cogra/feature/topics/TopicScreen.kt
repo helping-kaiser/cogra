@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -495,21 +496,7 @@ private class TopicSeen(
  */
 @Composable
 private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: TopicCards, seen: TopicSeen) {
-    // THE "?" OPENS THE REASON (TagPage.md:65): a plain dialog titled
-    // `Removed things`, copy-voice's two paragraphs, Close its one answer.
-    var helpOpen by rememberSaveable { mutableStateOf(false) }
-    val onHelp = { helpOpen = true }
-    if (helpOpen) {
-        HelpDialog(
-            title = stringResource(R.string.topics_left_out_help_title),
-            paragraphs = listOf(
-                stringResource(R.string.topics_left_out_help_1),
-                stringResource(R.string.topics_left_out_help_2),
-            ),
-            onClose = { helpOpen = false },
-            testTag = "topic_left_out_dialog",
-        )
-    }
+    val onHelp = rememberLeftOutHelp()
     val rows = remember(state.content) { state.content.filter { it.node != null } }
     // SEEN, AT THE LIST: a post or comment card fully in the viewport joins
     // the reader's History, as itself (History.md). The page's own title is
@@ -535,30 +522,7 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
             contentPadding = PaddingValues(top = Space.x1, bottom = Space.x4),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
-            if (!state.contentLoading && state.content.isEmpty()) {
-                // THE EMPTIED PAGE (TagPageEmpty.md:3-7): the calm `EmptyState`,
-                // 24 at the sides and 4 under the row — no action, no error colour.
-                // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
-                // board's `4px 24px 0` wrapper around it is the page's, unregistered
-                // (TagPageEmpty.jsx) — the 4 is the list's own top padding.
-                // EVERY TAGGED THING REMOVED, `Removed` OFF (TagPage.md:63;
-                // `TagPage`'s `leftOut` = `all`): the same place and inset carry
-                // this case's own sentence, the quiet line and its "?" under it.
-                // `Nothing carries this tag right now.` stays the line for a
-                // name nothing carries at all.
-                item {
-                    Column(Modifier.padding(horizontal = Space.x6)) {
-                        EmptyState(
-                            testTag = (TAG_PAGE / "empty").tag,
-                            title = stringResource(
-                                if (state.onlyRemoved) R.string.topics_only_removed else R.string.topics_content_empty,
-                            ),
-                            node = TAG_PAGE / "empty",
-                        )
-                        if (state.onlyRemoved) LeftOutLine(state.leftOut, onHelp)
-                    }
-                }
-            }
+            emptied(state, onHelp)
             items(rows, key = { it.listKey() }) { entry ->
                 ScrollStageRow(entry.listKey()) { TaggedCard(entry, cards) }
             }
@@ -584,6 +548,56 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * THE "?" OPENS THE REASON (TagPage.md:65): a plain dialog titled `Removed
+ * things`, copy-voice's two paragraphs, Close its one answer. Returns what the
+ * dot's tap does.
+ */
+@Composable
+private fun rememberLeftOutHelp(): () -> Unit {
+    var helpOpen by rememberSaveable { mutableStateOf(false) }
+    if (helpOpen) {
+        HelpDialog(
+            title = stringResource(R.string.topics_left_out_help_title),
+            paragraphs = listOf(
+                stringResource(R.string.topics_left_out_help_1),
+                stringResource(R.string.topics_left_out_help_2),
+            ),
+            onClose = { helpOpen = false },
+            testTag = "topic_left_out_dialog",
+        )
+    }
+    return { helpOpen = true }
+}
+
+/**
+ * THE EMPTIED PAGE (TagPageEmpty.md:3-7): the calm `EmptyState`, 24 at the
+ * sides and 4 under the row — no action, no error colour. `tagPage.empty` is
+ * the empty state's own box (EmptyState.jsx); the board's `4px 24px 0` wrapper
+ * around it is the page's, unregistered (TagPageEmpty.jsx) — the 4 is the
+ * list's own top padding.
+ *
+ * EVERY TAGGED THING REMOVED, `Removed` OFF (TagPage.md:63; `TagPage`'s
+ * `leftOut` = `all`): the same place and inset carry this case's own sentence,
+ * the quiet line and its "?" under it. `Nothing carries this tag right now.`
+ * stays the line for a name nothing carries at all.
+ */
+private fun LazyListScope.emptied(state: TopicUiState, onHelp: () -> Unit) {
+    if (state.contentLoading || state.content.isNotEmpty()) return
+    item {
+        Column(Modifier.padding(horizontal = Space.x6)) {
+            EmptyState(
+                testTag = (TAG_PAGE / "empty").tag,
+                title = stringResource(
+                    if (state.onlyRemoved) R.string.topics_only_removed else R.string.topics_content_empty,
+                ),
+                node = TAG_PAGE / "empty",
+            )
+            if (state.onlyRemoved) LeftOutLine(state.leftOut, onHelp)
         }
     }
 }
