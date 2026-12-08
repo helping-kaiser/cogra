@@ -812,9 +812,11 @@ describe("the hold", () => {
     expect(screen.getByTestId(`${PREFIX}-resting-exact`)).toHaveTextContent("+0.55 / +0.20");
   });
 
-  // KeptPicksSeal.md:59: the kept picks' seal closed while its batch signs —
-  // each target's row reads Signing… under its face until the batch answers.
-  it("says Signing… under the face while a kept batch holding this target signs after its seal closed", async () => {
+  // KeptPicksSeal.md:61: the kept picks' seal closed while its batch signs —
+  // "each target's wait is carried by the closed ring around its face,
+  // Signing… spoken from a visually hidden status and never drawn … AND NEVER
+  // a line stands under a face for the wait".
+  it("closes the ring and speaks Signing… unseen while a kept batch holding this target signs after its seal closed", async () => {
     resetKeptBatchForTests();
     mount();
     await settle();
@@ -825,12 +827,18 @@ describe("the hold", () => {
     });
     // The open seal carries its own wait.
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
     act(() => closeKeptBatchSeal());
-    expect(screen.getByTestId(`${PREFIX}-row-line`)).toHaveTextContent("Signing…");
-    expect(screen.getByTestId(`${PREFIX}-row-line`)).toHaveAttribute("role", "status");
-    await act(async () => answer({ kind: "failed", cause: new Error("offline") }));
-    // The failure stands on Settings' row, never on the target's.
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.getByTestId(`${PREFIX}-hold-ring`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${PREFIX}-signing`)).toHaveClass("sr-only");
+    expect(screen.getByTestId(`${PREFIX}-signing`)).toHaveTextContent("Signing…");
+    expect(control()).toHaveAttribute("aria-busy", "true");
+    await act(async () => answer({ kind: "failed", cause: new Error("offline") }));
+    // The failure stands as a row on DidntSign, never on the target's row.
+    expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-signing`)).toBeNull();
   });
 
   // RowSigning.md:5: "WHEN the hold's signing runs -> the ring that filled
