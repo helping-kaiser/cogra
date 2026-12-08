@@ -5351,11 +5351,11 @@
         "explore.skyCard.description": [],
         "explore.skyCard.field": [],
         "explore.skyCard.title": [],
-        "explore.topics": [],
-        "explore.topics.chevron": [],
-        "explore.topics.disc": [],
-        "explore.topics.second": [],
-        "explore.topics.title": []
+        "explore.yourTagsDoor": [],
+        "explore.yourTagsDoor.chevron": [],
+        "explore.yourTagsDoor.disc": [],
+        "explore.yourTagsDoor.second": [],
+        "explore.yourTagsDoor.title": []
       }
     },
     "ExploreFilter": {
@@ -5388,7 +5388,7 @@
         "explore.filterSheet.kinds.label": [],
         "explore.filterSheet.kinds.postsChip": [],
         "explore.filterSheet.kinds.profilesChip": [],
-        "explore.filterSheet.kinds.topicsChip": [],
+        "explore.filterSheet.kinds.tagsChip": [],
         "explore.filterSheet.order": [
           "member"
         ],
@@ -5463,7 +5463,7 @@
       "prefix": "explore",
       "keys": {
         "explore.result": "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
-        "explore.seam": "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)"
+        "explore.seam": "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)"
       },
       "nodes": {
         "explore.bottomBar": [],
@@ -5520,12 +5520,12 @@
         ],
         "explore.seam": [
           "people",
-          "topics",
+          "tags",
           "content"
         ],
         "explore.seam.label": [
           "people",
-          "topics",
+          "tags",
           "content"
         ],
         "explore.searchField": [],
@@ -5540,7 +5540,7 @@
       "keys": {
         "explore.contentLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "explore.result": "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
-        "explore.seam": "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)",
+        "explore.seam": "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)",
         "explore.tagsLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -6625,44 +6625,44 @@
     "FeedEntryKinds": {
       "prefix": "feedEntry",
       "keys": {
-        "feedEntry.block": "the kind of thing the block holds — post, comment, person or topic (FeedEntryKinds' blocks)"
+        "feedEntry.block": "the kind of thing the block holds — post, comment, person or tag (FeedEntryKinds' blocks)"
       },
       "nodes": {
         "feedEntry.block": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.flag": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.flag.value": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote.disc": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote.snippet": [
           "post",
@@ -6673,37 +6673,37 @@
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.chevron": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.through": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.trace": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.value": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.header": [],
         "feedEntry.header.back": [],
@@ -8925,7 +8925,7 @@
         "feed.filterSheet.people.everyone": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.sign": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.topic.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -9057,7 +9057,7 @@
         "feed.filterSheet.kinds.label": [],
         "feed.filterSheet.kinds.postsChip": [],
         "feed.filterSheet.kinds.profilesChip": [],
-        "feed.filterSheet.kinds.topicsChip": [],
+        "feed.filterSheet.kinds.tagsChip": [],
         "feed.filterSheet.order": [],
         "feed.filterSheet.order.label": [],
         "feed.filterSheet.order.picker": [],
@@ -9108,11 +9108,11 @@
           "everyone",
           "your-people"
         ],
-        "feed.filterSheet.topic": [],
-        "feed.filterSheet.topic.allTopics": [],
-        "feed.filterSheet.topic.hint": [],
-        "feed.filterSheet.topic.label": [],
-        "feed.filterSheet.topic.tag": [
+        "feed.filterSheet.tags": [],
+        "feed.filterSheet.tags.allTags": [],
+        "feed.filterSheet.tags.hint": [],
+        "feed.filterSheet.tags.label": [],
+        "feed.filterSheet.tags.tag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
@@ -9126,7 +9126,7 @@
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "feed.filterSheet.topic.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -9259,7 +9259,7 @@
         "feed.filterSheet.kinds.label": [],
         "feed.filterSheet.kinds.postsChip": [],
         "feed.filterSheet.kinds.profilesChip": [],
-        "feed.filterSheet.kinds.topicsChip": [],
+        "feed.filterSheet.kinds.tagsChip": [],
         "feed.filterSheet.order": [],
         "feed.filterSheet.order.label": [],
         "feed.filterSheet.order.picker": [],
@@ -9277,11 +9277,11 @@
         "feed.filterSheet.people.yourPeople.dot": [],
         "feed.filterSheet.people.yourPeople.hint": [],
         "feed.filterSheet.people.yourPeople.label": [],
-        "feed.filterSheet.topic": [],
-        "feed.filterSheet.topic.allTopics": [],
-        "feed.filterSheet.topic.hint": [],
-        "feed.filterSheet.topic.label": [],
-        "feed.filterSheet.topic.tag": [
+        "feed.filterSheet.tags": [],
+        "feed.filterSheet.tags.allTags": [],
+        "feed.filterSheet.tags.hint": [],
+        "feed.filterSheet.tags.label": [],
+        "feed.filterSheet.tags.tag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
@@ -10393,7 +10393,7 @@
         "history.filterSheet.kinds.label": [],
         "history.filterSheet.kinds.postsChip": [],
         "history.filterSheet.kinds.profilesChip": [],
-        "history.filterSheet.kinds.topicsChip": [],
+        "history.filterSheet.kinds.tagsChip": [],
         "history.filterSheet.title": [],
         "history.filterTrigger": [],
         "history.header": [],
@@ -22616,7 +22616,7 @@
         "settings.feedSheet.kinds.label": [],
         "settings.feedSheet.kinds.postsChip": [],
         "settings.feedSheet.kinds.profilesChip": [],
-        "settings.feedSheet.kinds.topicsChip": [],
+        "settings.feedSheet.kinds.tagsChip": [],
         "settings.feedSheet.order": [],
         "settings.feedSheet.order.label": [],
         "settings.feedSheet.order.picker": [],
@@ -24516,60 +24516,60 @@
       }
     },
     "YourTopics": {
-      "prefix": "yourTopics",
+      "prefix": "yourTags",
       "keys": {
-        "yourTopics.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "yourTopics.heldTopic": "the held topic's name, without # (Your topics)",
-        "yourTopics.redactedTopic": "the held topic's id, as the wire carries it (Your topics, where a name moderation took away leaves no name to key by)"
+        "yourTags.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourTags.heldTag": "the held tag's name, without # (Your tags)",
+        "yourTags.redactedTag": "the held tag's id, as the wire carries it (Your tags, where a name moderation took away leaves no name to key by)"
       },
       "nodes": {
-        "yourTopics.empty": [
+        "yourTags.empty": [
           "empty"
         ],
-        "yourTopics.empty.title": [
+        "yourTags.empty.title": [
           "empty"
         ],
-        "yourTopics.header": [],
-        "yourTopics.header.back": [],
-        "yourTopics.header.title": [],
-        "yourTopics.heldTopic": [
+        "yourTags.header": [],
+        "yourTags.header.back": [],
+        "yourTags.header.title": [],
+        "yourTags.heldTag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.mark": [
+        "yourTags.heldTag.mark": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.name": [
+        "yourTags.heldTag.name": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.value": [
+        "yourTags.heldTag.value": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.redactedTopic": [
+        "yourTags.redactedTag": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.mark": [
+        "yourTags.redactedTag.mark": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.name": [
+        "yourTags.redactedTag.name": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.value": [
+        "yourTags.redactedTag.value": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ]
       }

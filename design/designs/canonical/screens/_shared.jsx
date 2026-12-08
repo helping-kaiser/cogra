@@ -8002,7 +8002,7 @@ function TagPickerBody({ v = TAG_PICKER_HOLES }) {
 }
 
 /* THE CITATION PICKER'S BODY, written once (round 31): `ReferencePicker` draws it with its chip's holes, `ReferencePickerShowAll` beneath the sheet its door raises, at `seven` (`TagPickerBody`'s reason). */
-const REF_PICKER_KINDS = FEED_KINDS.filter((kind) => kind.value !== "topics");
+const REF_PICKER_KINDS = FEED_KINDS.filter((kind) => kind.value !== "tags");
 
 /* The staged sets the `state` chip draws, oldest first; the list shows the
    three newest, newest on top, each keyed by its place from the top. The
