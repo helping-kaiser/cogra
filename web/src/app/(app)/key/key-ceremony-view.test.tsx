@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CeremonyAnswer, DeclineAnswer } from "@/lib/identity/key-ceremony";
 import { createTokenStore } from "@/lib/session/token-store";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { renderWithProviders } from "@/test/providers";
 import { fakeCeremony, fakeFlow } from "@/test/registration";
@@ -60,14 +61,22 @@ describe("KeyCeremonyView's press answers", () => {
     expect(screen.queryByText("Key made and backed up.")).not.toBeInTheDocument();
   });
 
-  // W-CEREMONY-RELOAD-REMINTS (interim ruling): the slot held the attached key,
-  // so nothing was kept — the view ends as it does for an attached key: home,
-  // no line, no snackbar.
-  it("a slot that already held the attached key ends home, saying nothing", async () => {
-    await pressWith({ kind: "alreadyAttached" }, "settings");
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  // RecoveryCode.md (jakob 2026-12-04, question 34; its place 2026-12-07,
+  // ApplicantWaiting's `ending` = `void-code`): the slot held the key the
+  // account already runs on, so the code just noted backs nothing — the
+  // ceremony ends as for an attached key, back where it began, and says so.
+  it.each([
+    [null, "/"],
+    ["settings", "/settings"],
+  ])("from %s, a slot that already held the attached key returns to %s saying the code is void", async (from, home) => {
+    await pressWith({ kind: "alreadyAttached" }, from);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
     expect(screen.queryByTestId("backup_code_fault")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("carried-snackbar")).not.toBeInTheDocument();
+    const snackbar = await screen.findByTestId("carried-snackbar");
+    expect(snackbar).toHaveTextContent(
+      "That code doesn't work for this account. You can make a new one in settings.",
+    );
+    expect(snackbar).not.toHaveTextContent("Key made and backed up.");
   });
 
   // RecoveryCode.md:41: the server answered, so the not-through line.
@@ -258,7 +267,12 @@ describe("KeyCeremonyView", () => {
     const key = declinedKey(LOST, { kind: "attached" });
     const ceremony = fakeCeremony({ createActorKey: vi.fn(() => Promise.resolve(key)) });
     const { flow } = fakeFlow();
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony, flow });
+    renderWithProviders(<KeyCeremonyView />, {
+      store: signedInStore(),
+      ceremony,
+      flow,
+      stanceData: createStubStanceData({ noBackup: true }),
+    });
     decline();
     expect(await screen.findByTestId("key_decline_line")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
@@ -327,7 +341,7 @@ describe("KeyCeremonyView", () => {
         <KeyCeremonyView from={from} />
         <CarriedSnackbar />
       </>,
-      { store: signedInStore(), ceremony, flow },
+      { store: signedInStore(), ceremony, flow, stanceData: createStubStanceData({ noBackup: true }) },
     );
     fireEvent.click(screen.getByTestId("keyCeremony.later"));
     expect(screen.getByText("Continue without a backup?")).toBeInTheDocument();
@@ -340,6 +354,45 @@ describe("KeyCeremonyView", () => {
     expect(key.attach).toHaveBeenCalledOnce();
     expect(ceremony.prepareBackedKey).not.toHaveBeenCalled();
     expect(flow.ensureAdvancing).toHaveBeenCalled();
+    expect(await screen.findByTestId("carried-snackbar")).toHaveTextContent(
+      "Key made — no backup yet. You can make a code in settings.",
+    );
+  });
+
+  // KeyDecline.md (jakob 2026-12-07, point 4 (c)): a decline over a key that
+  // already has a backup reads `Key made and backed up.`, never the no-backup
+  // line; a backup read that did not answer keeps the no-backup line.
+  it.each([
+    [false, "Key made and backed up."],
+    [true, "Key made — no backup yet. You can make a code in settings."],
+  ])("a decline whose account backup read says noBackup=%s ends with %s", async (noBackup, line) => {
+    const ceremony = fakeCeremony({ createActorKey: vi.fn(() => Promise.resolve(declinedKey({ kind: "attached" }))) });
+    renderWithProviders(
+      <>
+        <KeyCeremonyView />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), ceremony, stanceData: createStubStanceData({ noBackup }) },
+    );
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    const snackbar = await screen.findByTestId("carried-snackbar");
+    expect(snackbar).toHaveTextContent(line);
+    if (!noBackup) expect(snackbar).not.toHaveTextContent("no backup yet");
+  });
+
+  it("a decline whose backup read did not answer keeps the no-backup line", async () => {
+    const ceremony = fakeCeremony({ createActorKey: vi.fn(() => Promise.resolve(declinedKey({ kind: "attached" }))) });
+    const stanceData = createStubStanceData();
+    stanceData.keyBackedUp = () => Promise.resolve(null);
+    renderWithProviders(
+      <>
+        <KeyCeremonyView />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), ceremony, stanceData },
+    );
+    decline();
     expect(await screen.findByTestId("carried-snackbar")).toHaveTextContent(
       "Key made — no backup yet. You can make a code in settings.",
     );
@@ -376,7 +429,11 @@ describe("KeyCeremonyView", () => {
     const ceremony = fakeCeremony({
       createActorKey: vi.fn(() => Promise.resolve({ attach })),
     });
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    renderWithProviders(<KeyCeremonyView />, {
+      store: signedInStore(),
+      ceremony,
+      stanceData: createStubStanceData({ noBackup: true }),
+    });
     decline();
     await waitFor(() => expect(attach).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
