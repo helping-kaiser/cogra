@@ -4595,12 +4595,15 @@ describe("the stance control over media (the stream's rail)", () => {
     data.commit = createStubStanceData({ offline: true }).commit;
     await hold();
     await settle();
-    // Reel.md:65: the face stays where it was, and the line beside it reads
-    // That didn't sign. in the failure voice followed by Retry.
+    // Reel.md:135: the face stays where it was, and the line beside it reads
+    // That didn't sign. followed by Retry, both in the plate's white.
     expect(plate()).toHaveTextContent("That didn't sign.");
     expect(plate()).toHaveAttribute("role", "alert");
     expect(plate().style.background).toBe("rgba(0, 0, 0, 0.6)");
-    expect(plate().querySelector(".text-error")).toHaveTextContent("That didn't sign.");
+    expect(plate()).toHaveStyle({ color: "#fff" });
+    expect(plate().querySelector(".text-error")).toBeNull();
+    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).toHaveClass("text-inherit");
+    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).not.toHaveClass("text-primary");
     // Beside the face, reading leftward — never under it (ReelRail.jsx:178-186).
     expect(plate().parentElement).toHaveStyle({ right: "calc(100% + 8px)" });
     expect(screen.queryByRole("status", { name: /didn't sign/ })).toBeNull();
