@@ -455,7 +455,12 @@ class SettingsViewModelTest {
         idle()
         vm.onEraseAndSignOut()
         idle()
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        // The dialog holds while the sign-out runs; the session's end takes the page away (SignOutConfirm.md).
+        assertThat(vm.state.value.signingOut).isTrue()
+        assertThat(vm.state.value.signOutConfirmOpen).isTrue()
+        // A second press is no second sign-out.
+        vm.onEraseAndSignOut()
+        idle()
         assertThat(identity.custodyPurges).isEqualTo(1)
         assertThat(identity.seed).isNull()
         assertThat(tokens.current()).isNull()

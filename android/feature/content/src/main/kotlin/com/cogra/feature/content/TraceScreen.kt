@@ -77,12 +77,13 @@ import com.cogra.domain.score.opinionsCount
 import com.cogra.domain.score.pathNewest
 import com.cogra.domain.score.pathPeople
 import com.cogra.domain.score.pathValue
-import com.cogra.domain.score.placeNote
 import com.cogra.domain.score.recordAge
+import com.cogra.domain.score.recordsLineStands
 import com.cogra.domain.score.recordsNote
 import com.cogra.domain.score.spokenPeople
 import com.cogra.domain.score.spokenTrace
 import com.cogra.domain.score.stepAge
+import com.cogra.domain.score.stepNoteTitle
 import com.cogra.domain.score.stepPeople
 import com.cogra.domain.score.stepSecondLine
 import com.cogra.domain.score.stepTitle
@@ -358,8 +359,8 @@ private fun StepLevel(
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         PathTrace(people, end, spokenPeople(people, context), size = 32.dp, node = FEED_ENTRY / "trace")
     }
-    val placeLine = placeNote(stepTitle(path, step, context), place, steps.size)
-    QuietNote(placeLine, Modifier.fillMaxWidth().dataNode(FEED_ENTRY / "note"))
+    // The note names the step by its giver, alone (RankHop.md:7-13; the board's `feedEntry.note`).
+    QuietNote(stepNoteTitle(path, step, context), Modifier.fillMaxWidth().dataNode(FEED_ENTRY / "note"))
     Column {
         SettingRow(label = stringResource(R.string.content_trace_carries), node = FEED_ENTRY / "carries") {
             StanceValue(StancePoint(hop.pDirected, hop.pInterest), node = FEED_ENTRY / "carries" / "value")
@@ -387,7 +388,12 @@ private fun RecordsLevel(path: TracePath, step: TraceStep, context: TraceContext
     val title = stepTitle(path, step, context)
     val pairs = memberPairs(path, step)
     val sum = memberSum(path, step)
-    QuietNote(recordsNote(title, pairs.size), Modifier.fillMaxWidth().dataNode(FEED_ENTRY / "note"))
+    // An opinion's records open under a line naming the step; a publish, comment,
+    // citation or tag step's one record has none (RankRecords.md:3-5).
+    if (recordsLineStands(step)) {
+        val line = recordsNote(stepNoteTitle(path, step, context), pairs.size)
+        QuietNote(line, Modifier.fillMaxWidth().dataNode(FEED_ENTRY / "note"))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
         pairs.forEach { member ->
             RecordRow(

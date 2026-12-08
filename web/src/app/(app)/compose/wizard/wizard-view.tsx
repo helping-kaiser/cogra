@@ -898,7 +898,9 @@ export function ComposeWizard({
       // An expired batch is no signing to ask again: the kept draft carries none.
       await drafts.save({ ...state, attempt: null });
       setState((current) => ({ ...current, attempt: null }));
-      router.push("/feed?compose=expired");
+      // `at` is when the notice arrives, so the did-not-land cards stand
+      // newest first through a reload (ComposeExpired.md:17).
+      router.push(`/feed?compose=expired&at=${Date.now()}`);
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.

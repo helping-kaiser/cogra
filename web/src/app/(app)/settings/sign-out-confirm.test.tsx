@@ -37,6 +37,55 @@ describe("the sign-out dialog's lock fault", () => {
     expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
   });
 
+  // nodes.json SignOutConfirm: the dialog and its parts wear the `answer`
+  // chip's value — the fault's, and `signing` while the pressed answer waits.
+  it.each([
+    ["noAnswer", "failed"],
+    ["refused", "refused"],
+    ["limited", "limited"],
+  ] as const)("%s keys the dialog and its parts %s", (fault, key) => {
+    renderDialog(fault);
+    for (const path of ["", ".title", ".body", ".line", ".recovery", ".lock", ".erase"]) {
+      expect(screen.getByTestId(`settings.dialog${path}`)).toHaveAttribute("data-testid-key", key);
+    }
+  });
+
+  it("unpressed and unfaulted, the dialog wears no key", () => {
+    renderDialog(null);
+    expect(screen.getByTestId("settings.dialog")).not.toHaveAttribute("data-testid-key");
+  });
+
+  // SignOutConfirm.md (question 12): the pressed answer, and only it, reads
+  // Signing out… once slow; the dialog and its parts keyed `signing`, no line.
+  it.each(["lock", "erase"] as const)("a slow %s reads Signing out… in its own place", (pressed) => {
+    renderWithProviders(
+      <SignOutConfirm
+        onMakeCode={vi.fn()}
+        onLock={vi.fn()}
+        onErase={vi.fn()}
+        onDismiss={vi.fn()}
+        pressed={pressed}
+        slow
+        fault="noAnswer"
+      />,
+    );
+    const other = pressed === "lock" ? "erase" : "lock";
+    expect(screen.getByTestId(`settings.dialog.${pressed}`)).toHaveTextContent(/^Signing out…$/);
+    expect(screen.getByTestId(`settings.dialog.${other}`)).not.toHaveTextContent("Signing out…");
+    expect(screen.queryByTestId("settings.dialog.line")).not.toBeInTheDocument();
+    for (const path of ["", ".title", ".body", ".recovery", ".lock", ".erase"]) {
+      expect(screen.getByTestId(`settings.dialog${path}`)).toHaveAttribute("data-testid-key", "signing");
+    }
+  });
+
+  it("a press not yet slow keeps the answer's word", () => {
+    renderWithProviders(
+      <SignOutConfirm onMakeCode={vi.fn()} onLock={vi.fn()} onErase={vi.fn()} onDismiss={vi.fn()} pressed="lock" />,
+    );
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(screen.getByTestId("settings.dialog")).not.toHaveAttribute("data-testid-key");
+  });
+
   it("the line stands between the body and the answers", () => {
     renderDialog("noAnswer");
     const body = screen.getByTestId("settings.dialog.body");

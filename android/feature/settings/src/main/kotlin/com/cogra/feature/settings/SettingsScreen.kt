@@ -296,6 +296,7 @@ private fun SettingsDialogs(state: SettingsUiState, actions: SettingsActions, re
             onMakeRecoveryCode = actions.onMakeRecoveryCode,
             onErase = actions.onEraseAndSignOut,
             onDismiss = actions.onDismissSignOutConfirm,
+            signingOut = state.signingOut,
         )
     }
     if (state.eraseConfirmOpen) {

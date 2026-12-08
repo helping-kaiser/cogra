@@ -424,6 +424,16 @@ describe("PostView", () => {
     expect(
       await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.stance.pending", "c1")),
     ).toHaveTextContent(/^Waiting for your (review|key)$/);
+    // In each card's row-line slot under its action row (PostDetail.md:67-69,
+    // ReplyEntry.md:55-57), never inside the row.
+    const postMarker = screen.getByTestId(byNode("postDetail.card.actionRow.stance.pending"));
+    expect(screen.getByTestId(byNode("postDetail.card"))).toContainElement(postMarker);
+    expect(screen.getByTestId(byNode("postDetail.card.actionRow"))).not.toContainElement(postMarker);
+    const commentMarker = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.stance.pending", "c1"));
+    expect(screen.getByTestId("comment-c1-row-slot")).toContainElement(commentMarker);
+    expect(
+      screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow", "c1")),
+    ).not.toContainElement(commentMarker);
   });
 
   it("carries a stance control on the post and on every comment", async () => {
@@ -1639,10 +1649,12 @@ describe("PostView", () => {
       // :23 under its words, the pending marker's quiet register.
       const line = () => screen.queryByTestId("post-removal-line");
       expect(line()).toHaveTextContent("Removing…");
-      expect(
-        screen.getByTestId(byNode("postDetail.card")).compareDocumentPosition(line()!) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      // :37 in the card's row-line slot, inside postDetail.card under its
+      // action row, never inside the row.
+      const row = screen.getByTestId(byNode("postDetail.card.actionRow"));
+      expect(screen.getByTestId(byNode("postDetail.card"))).toContainElement(line());
+      expect(row).not.toContainElement(line());
+      expect(row.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // :27 not through: the post stands as it was, the line and Retry.
       gate.release("lost");
       await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
@@ -2184,9 +2196,12 @@ describe("PostView", () => {
       await waitFor(() => expect(screen.queryByTestId("postDetail.dialog")).not.toBeInTheDocument());
       expect(sheet.open).toBe(true);
       const line = () => screen.queryByTestId("comment-c1-removal-line");
-      // Its own row, under its words: inside the comment's card.
+      // Its own row, under its words: inside the comment's card, in its
+      // row-line slot under the action row (CommentRemoveConfirm.md:37).
       expect(line()).toHaveTextContent("Removing…");
       expect(screen.getByTestId("post-comment-c1")).toContainElement(line());
+      expect(screen.getByTestId("comment-c1-row-slot-host")).toContainElement(line());
+      expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow", "c1"))).not.toContainElement(line());
       gate.release("lost");
       await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
       expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Mine");
