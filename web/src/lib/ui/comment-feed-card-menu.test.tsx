@@ -191,6 +191,12 @@ describe("the comment card's menu reads its host's rows", () => {
     const sheet = await openMenu();
     fireEvent.click(within(sheet).getByTestId("history.menuSheet.hide"));
     expect(await screen.findByTestId("card-row-line")).toHaveTextContent("That didn't go through.");
+    // In the comment card's row-line slot, under its action row (jakob
+    // 2026-12-07, point 5 (a)), never inside the row.
+    expect(screen.getByTestId("card-row-slot-host")).toContainElement(screen.getByTestId("card-row-line"));
+    expect(screen.getByTestId(byNode(`${CARD.history}.actionRow`, "c1"))).not.toContainElement(
+      screen.getByTestId("card-row-line"),
+    );
     fireEvent.click(screen.getByTestId("card-row-line-retry"));
     await waitFor(() => expect(log.hides).toHaveLength(2));
   });

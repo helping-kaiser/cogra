@@ -52,8 +52,12 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
@@ -80,7 +84,6 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
-import com.cogra.feature.saved.ComfortRowLine
 import com.cogra.feature.saved.SavedHost
 import com.cogra.feature.saved.asHiddenPerson
 import com.cogra.feature.saved.rememberHiddenSet
@@ -887,10 +890,10 @@ private fun PostDetailBody(
                     onOpenComments = onOpenComments,
                     onShare = onShare,
                     stanceControl = stanceControl,
+                    // The card's own line in its slot (RowSigning.md:25): a
+                    // save or unsave of this post that did not go through.
+                    rowLine = saved?.comfortLine(post.id)?.let { { RowLine(it, "detail_row_line") } },
                 )
-                // THE ROW LINE under the face (RowSigning.md): a save or
-                // unsave of this post that did not go through.
-                ComfortRowLine(saved, post.id, "detail_row_line", Modifier.padding(horizontal = Space.x4))
             }
         }
     }
@@ -976,6 +979,8 @@ private fun DetailCard(
     onOpenComments: () -> Unit,
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+    /** The card's own row line, for its slot under the action row. */
+    rowLine: (@Composable () -> Unit)? = null,
 ) {
     // Keyed by the post's id, the key the feed's card and the web's carry.
     val card = POST_DETAIL / "card"
@@ -1042,6 +1047,7 @@ private fun DetailCard(
                 onShare = onShare,
                 stanceControl = stanceControl,
                 node = card,
+                rowLine = rowLine,
             )
         }
     }
@@ -1070,6 +1076,7 @@ private fun DetailCardFoot(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     node: DataNode,
+    rowLine: (@Composable () -> Unit)?,
 ) {
     if (post.landing.isPending) {
         PendingMarker(testTag = "detail_pending")
@@ -1107,28 +1114,37 @@ private fun DetailCardFoot(
             )
         }
     }
-    PostAffordanceRow(
-        commentCount = commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = "detail_post",
-        node = node / "actionRow",
-        // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the figure
-        // the latest fetch of the post found, wherever the detail was opened
-        // from; a post still settling reads the dash (ComposeLanded.md:5).
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = node / "actionRow" / "score",
-                testTag = "detail_post_score",
-                dashWhileSettling = true,
-            )
-        },
-    ) {
-        stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
+    // RemoveConfirm.md:37): the row and its slot are one child of the card.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = "detail_post",
+                node = node / "actionRow",
+                // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the
+                // figure the latest fetch of the post found, wherever the detail
+                // was opened from; a post still settling reads the dash
+                // (ComposeLanded.md:5).
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = node / "actionRow" / "score",
+                        testTag = "detail_post_score",
+                        dashWhileSettling = true,
+                    )
+                },
+            ) {
+                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+            }
+        }
+        RowLineSlotLines(slot, hostLine = rowLine)
     }
 }
 

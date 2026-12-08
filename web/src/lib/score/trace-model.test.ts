@@ -2,6 +2,9 @@
 // RankPath.md, RankHop.md, RankRecords.md; copy-voice, *The score
 // drill-down*). Names follow the packet's test list (score-readout §9).
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -28,6 +31,7 @@ import {
   pathValue,
   placeNote,
   recordAge,
+  recordsLineStands,
   recordsNote,
   spokenTrace,
   stepAge,
@@ -424,6 +428,88 @@ describe("the step row's words against the note's (RankPath.md:21-37; RankHop.md
     };
     const gone = stepsOf(path)[1]!;
     expect(stepTitle(path, gone, ctx)).toBe("Opinion of @ada");
-    expect(stepNoteTitle(path, gone, ctx)).toBe("Deleted account's opinion of @ada");
+    expect(stepNoteTitle(path, gone, ctx)).toBe("A deleted account's opinion of @ada");
+    expect(recordsNote(stepNoteTitle(path, gone, ctx), 2)).toBe("The two records behind a deleted account's opinion of @ada.");
+  });
+
+  // RankHop.md:11 ALWAYS a deleted giver stands in the note as a deleted
+  // account … as A deleted account published it, How a deleted account feels
+  // about #saltmaps, or A deleted account's opinion of @tobias.
+  describe("a deleted giver in the one step's note (RankHop.md:11)", () => {
+    const GONE: TraceNode = { graphId: "prof:gone", id: null, kind: "USER" };
+    const goneHop = (family: TraceRecord["family"]) => hop(`act:gone:1:${family.toLowerCase()}`, null, family);
+
+    it("the sidecar and copy-voice rule the words", () => {
+      const read = (file: string) => readFileSync(join(process.cwd(), "..", "design", file), "utf8");
+      expect(read("designs/canonical/behavior/RankHop.md")).toContain(
+        "ALWAYS a deleted giver stands in the note as a deleted account, the naming a removed or deleted thing's author takes, as A deleted account published it, How a deleted account feels about #saltmaps, or A deleted account's opinion of @tobias GIVEN the giver's account is gone",
+      );
+      expect(read("guidelines/copy-voice.md").replace(/\s+/g, " ")).toContain(
+        "gone stands there as `a deleted account` (*Naming a removed or deleted thing*), `A deleted account published it` at the head of the note.",
+      );
+    });
+
+    it("a publish reads A deleted account published it", () => {
+      const path: TracePath = { nodes: [at(SOL), GONE, TARGET], sign: 1, contribution: 1, hops: [hop("act:u-sol:1:opinion", SOL, "OPINION"), goneHop("PUBLISH")] };
+      expect(stepNoteTitle(path, stepsOf(path)[1]!, ctx)).toBe("A deleted account published it");
+    });
+
+    it("a feeling reads How a deleted account feels about #saltmaps", () => {
+      const path: TracePath = {
+        nodes: [at(SOL), GONE, TOPIC, TARGET],
+        sign: 1,
+        contribution: 1,
+        hops: [hop("act:u-sol:1:opinion", SOL, "OPINION"), goneHop("AFFINITY"), hop("act:u-ada:4:tag", ADA, "TAG")],
+      };
+      expect(stepNoteTitle(path, stepsOf(path)[1]!, ctx)).toBe("How a deleted account feels about #saltmaps");
+    });
+
+    it("an opinion reads A deleted account's opinion of @ada, and its fold the same subject", () => {
+      const path: TracePath = {
+        nodes: [at(SOL), GONE, at(ADA), TARGET],
+        sign: 1,
+        contribution: 1,
+        hops: [hop("act:u-sol:1:opinion", SOL, "OPINION"), goneHop("OPINION"), hop("act:u-ada:1:publish", ADA, "PUBLISH")],
+      };
+      const gone = stepsOf(path)[1]!;
+      expect(stepNoteTitle(path, gone, ctx)).toBe("A deleted account's opinion of @ada");
+      expect(foldNote(path, gone, ctx)).toMatch(/^A deleted account has given @ada one opinion/);
+    });
+  });
+
+  // RankHop.md:9 — the reader's own steps of the other families in the
+  // reader's own voice, in the reader's own feed (jakob 2026-12-07, point 6 (a)).
+  describe("the reader's own steps in the one step's note (RankHop.md:9)", () => {
+    const ownStep = (family: TraceRecord["family"], through?: TraceNode): TracePath => into(MIRA, SOL, family, through);
+
+    it("reads You published it, You wrote it, You replied to it, You cited it in, You tagged it, How you feel about", () => {
+      expect(note(ownStep("PUBLISH"), ctx)).toBe("You published it");
+      expect(note(ownStep("PUBLISH"), { ...ctx, targetKind: "comment" })).toBe("You wrote it");
+      expect(note(ownStep("REVIEW"), ctx)).toBe("You replied to it");
+      expect(note(ownStep("REFERENCE", CITING), ctx)).toBe('You cited it in "The long way home"');
+      expect(note(ownStep("TAG", TOPIC), ctx)).toBe("You tagged it #saltmaps");
+      const mine: TracePath = {
+        nodes: [at(SOL), TOPIC, TARGET],
+        sign: 1,
+        contribution: 1,
+        hops: [hop("act:u-sol:3:affinity", SOL, "AFFINITY"), hop("act:u-ada:4:tag", ADA, "TAG")],
+      };
+      expect(stepNoteTitle(mine, stepsOf(mine)[0]!, ctx)).toBe("How you feel about #saltmaps");
+    });
+  });
+
+  // RankRecords.md:5 ALWAYS no line stands over the record … GIVEN the step is
+  // a publish, a comment, a citation or a tag (jakob 2026-12-07, point 7 (a)).
+  it("the records' line is an opinion's alone (RankRecords.md:3-5)", () => {
+    const law = readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "RankRecords.md"), "utf8");
+    expect(law).toContain(
+      "ALWAYS no line stands over the record, its row saying what it is GIVEN the step is a publish, a comment, a citation or a tag, one record behind it",
+    );
+    const ada = ownAnswer().paths[0]!;
+    expect(recordsLineStands(stepsOf(ada)[0]!)).toBe(true);
+    expect(recordsLineStands(stepsOf(ada)[1]!)).toBe(false);
+    for (const family of ["REVIEW", "REFERENCE", "TAG"] as const) {
+      expect(recordsLineStands(stepsOf(into(SOL, ADA, family))[1]!)).toBe(false);
+    }
   });
 });
