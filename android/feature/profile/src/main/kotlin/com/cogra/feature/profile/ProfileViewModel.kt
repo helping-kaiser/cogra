@@ -70,6 +70,13 @@ data class ProfileUiState(
     val rowsLoading: Boolean = false,
     /** A further page failed — the tail shows `Couldn't load more` with Retry. */
     val pageFailed: Boolean = false,
+    /**
+     * The reader's pull did not arrive while the standing tab lists something
+     * (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33,
+     * ProfileComments.md:37): the tab's `refreshFault` stands above its first
+     * card or act, what is shown stays, and it goes once a refresh arrives.
+     */
+    val pullFailed: Boolean = false,
     val endCursor: String? = null,
     val hasMore: Boolean = false,
     /**
@@ -182,14 +189,14 @@ class ProfileViewModel @Inject constructor(
         // rule this mirrors).
         _state.update { it.copy(loading = it.profile == null, refreshing = it.refreshing || !quiet) }
         viewModelScope.launch {
-            val read = readProfile() ?: return@launch
-            loadRows(reset = true)
+            val read = readProfile(pulled = !quiet) ?: return@launch
+            loadRows(reset = true, pulled = !quiet)
             loadFigures(read.id)
         }
     }
 
     /** One read of the profile this screen is on, folded into state. */
-    private suspend fun readProfile(): ProfileView? {
+    private suspend fun readProfile(pulled: Boolean): ProfileView? {
         val viewer = when (val outcome = account.me()) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> null
@@ -243,7 +250,15 @@ class ProfileViewModel @Inject constructor(
                 // The fault reflects the last completed fetch: loaded
                 // content stays; only the nothing-loaded state goes
                 // full-screen (the shared degrade rule).
-                _state.update { it.copy(loading = false, refreshing = false, transportFailed = it.profile == null) }
+                // A pull over a listing tab says so above the list (pullFailed).
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        transportFailed = it.profile == null,
+                        pullFailed = it.pullFailed || (pulled && it.pullFaultStands()),
+                    )
+                }
                 null
             }
         }
@@ -268,6 +283,7 @@ class ProfileViewModel @Inject constructor(
                 endCursor = null,
                 hasMore = false,
                 pageFailed = false,
+                pullFailed = false,
             )
         }
         loadRows(reset = true)
@@ -310,7 +326,7 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    private fun loadRows(reset: Boolean) {
+    private fun loadRows(reset: Boolean, pulled: Boolean = false) {
         val s = _state.value
         val author = s.profile?.id ?: return
         if (reset) {
@@ -320,38 +336,57 @@ class ProfileViewModel @Inject constructor(
         }
         val after = if (reset) null else s.endCursor
         _state.update { it.copy(rowsLoading = true, pageFailed = false) }
+        val pull = pulled && reset
         rowsJob = viewModelScope.launch {
             when (s.tab) {
-                ProfileTab.POSTS -> land(profiles.profilePosts(author, after)) { page ->
+                ProfileTab.POSTS -> land(profiles.profilePosts(author, after), reset, pull) { page ->
                     copy(posts = joined(posts, page.items, reset) { it.id })
                 }
-                ProfileTab.COMMENTS -> land(profiles.profileComments(author, after)) { page ->
+                ProfileTab.COMMENTS -> land(profiles.profileComments(author, after), reset, pull) { page ->
                     copy(comments = joined(comments, page.items, reset) { it.comment.id })
                 }
                 // A settling entry and the record it lands as share a key, so
                 // a page that serves the record after the held settling copy
                 // keeps the one row; a pull replaces the list.
-                ProfileTab.EVERYTHING -> land(profiles.chronicle(author, PAGE, after)) { page ->
+                ProfileTab.EVERYTHING -> land(profiles.chronicle(author, PAGE, after), reset, pull) { page ->
                     copy(rows = joined(rows, page.items, reset) { it.id })
                 }
             }
         }
     }
 
-    /** One page of the standing tab's list, folded in: its items, its cursor, or the failed tail. */
-    private fun <T> land(outcome: Outcome<Page<T>>, into: ProfileUiState.(Page<T>) -> ProfileUiState) {
+    /**
+     * One page of the standing tab's list, folded in: its items, its cursor, or
+     * the failed tail. A first page that arrives is the refresh arriving, so a
+     * pull's line goes with it; a pull's first page that does not arrive over a
+     * listing tab is the pull's line above the list, never the next page's.
+     */
+    private fun <T> land(
+        outcome: Outcome<Page<T>>,
+        reset: Boolean,
+        pulled: Boolean,
+        into: ProfileUiState.(Page<T>) -> ProfileUiState,
+    ) {
         when (outcome) {
             is Outcome.Success -> _state.update {
                 it.into(outcome.value).copy(
                     rowsLoading = false,
                     endCursor = outcome.value.endCursor,
                     hasMore = outcome.value.hasNextPage,
+                    pullFailed = it.pullFailed && !reset,
                 )
             }
             // The rows already on screen stay as they were, readable and live
-            // (ProfileMoreFailed.md:7); a first page that fails stands the
-            // same quiet row with Retry where the list would have.
-            is Outcome.Refused, is Outcome.Failed -> _state.update { it.copy(rowsLoading = false, pageFailed = true) }
+            // (ProfileMoreFailed.md:7), and so does their cursor; a first page
+            // that fails stands the same quiet row with Retry where the list
+            // would have.
+            is Outcome.Refused, is Outcome.Failed -> _state.update {
+                if (pulled && it.pullFaultStands()) {
+                    it.copy(rowsLoading = false, pullFailed = true)
+                } else {
+                    it.copy(rowsLoading = false, pageFailed = true)
+                }
+            }
         }
     }
 
@@ -360,6 +395,15 @@ class ProfileViewModel @Inject constructor(
         const val TAB = "profile_tab"
     }
 }
+
+/**
+ * WHERE A FAILED PULL SAYS ITS LINE: over a tab that lists something
+ * (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37
+ * — each "GIVEN … stand on screen"). An empty tab's failed pull is unruled and
+ * the boards draw no line there; the day it is ruled to show, this returns
+ * `true` and the line stands over the empty tab too.
+ */
+internal fun ProfileUiState.pullFaultStands(): Boolean = listed > 0
 
 /** The tab a saved id names; an id no tab carries any more names none. */
 private fun tabById(id: String): ProfileTab? = ProfileTab.entries.firstOrNull { it.id == id }
