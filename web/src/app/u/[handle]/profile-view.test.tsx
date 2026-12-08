@@ -39,8 +39,9 @@ import { ChangeHandleView } from "@/app/(app)/settings/handle/change-handle-view
 import { LOADING_AFTER_MS, ProfileScreen } from "./profile-view";
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
 
 // The header's stance control reads its own standing, so the read is a
@@ -180,6 +181,7 @@ async function openEverything() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  replace.mockReset();
   resetSeenQueueForTests();
   forgetAllProfileViews();
   resetProfileChangeForTests();
@@ -746,8 +748,10 @@ describe("ProfileScreen", () => {
     const tab = renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
     await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
     tab.unmount();
+    // By its handle the reader's own hands over to the Profile tab's root
+    // (Profile.md, "from anywhere"), the root's own read adding nothing.
     renderWithProviders(<ProfileScreen handle="ada" />, { store: signedInStore() });
-    await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(marked).toEqual([]);
   });

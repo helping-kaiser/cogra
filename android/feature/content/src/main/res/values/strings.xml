@@ -269,7 +269,10 @@
     <string name="content_error_transport">Can\'t reach the server. Check the connection and retry.</string>
     <!-- No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). -->
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <string name="content_feed_stale">Can\'t reach the server — new posts can\'t load right now.</string>
+    <!-- Feed.md:21: a refresh that did not arrive with posts on screen. -->
+    <string name="content_feed_refresh_fault">Can\'t reach the server — the feed can\'t load right now.</string>
+    <!-- PostDetail.md:15: a refresh that did not arrive with the post on screen. -->
+    <string name="content_post_refresh_fault">Can\'t reach the server — this post can\'t load right now.</string>
     <string name="content_thread_stale">Can\'t reach the server — more comments can\'t load right now.</string>
     <string name="content_error_not_found">This post no longer resolves.</string>
     <!-- The answer no for a link whose id resolves to nothing, verbatim
