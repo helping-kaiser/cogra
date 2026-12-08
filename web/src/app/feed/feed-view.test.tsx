@@ -22,7 +22,7 @@ import {
   setsPageVisibility,
   whenObserved,
 } from "@/test/media-env";
-import { FeedView } from "./feed-view";
+import { FeedView, FIRST_LOADING_AFTER_MS } from "./feed-view";
 import { announceFeedDone } from "@/lib/feed/feed-done";
 import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { resetSeenQueueForTests } from "@/lib/history/seen-queue";
@@ -1304,7 +1304,7 @@ describe("FeedView", () => {
       act(() => navigate(true));
       // Synchronously, on the first render — and with nothing re-fetched.
       expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
-      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument();
       expect(scroller.scrollTop).toBe(1240);
       expect(reads.ranks).toHaveLength(1);
       expect(reads.windows).toHaveLength(1);
@@ -1463,16 +1463,24 @@ describe("FeedView", () => {
       scroller.remove();
     });
 
-    it("says it is asking, in the list's own loading line", async () => {
+    // Feed.md:119-123: a pull's wait is the platform's own indicator, and
+    // the system draws none of its own; `feed.loading` is the first page's,
+    // in the posts' place (:15), never over posts already on screen.
+    it("draws no wait of its own over the posts on screen", async () => {
       const calls = { n: 0 };
       servePosts(calls);
       const scroller = feedIn(undefined);
       await screen.findByTestId(byNode("feed.card", "p1"));
+      let seen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[data-testid="feed.loading"]') !== null) seen = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
 
       pull(scroller);
-      expect(screen.getByTestId("feed-loading")).toHaveTextContent("Loading…");
       await screen.findByTestId(byNode("feed.card", "p2"));
-      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+      observer.disconnect();
+      expect(seen).toBe(false);
       scroller.remove();
     });
 
@@ -1624,8 +1632,92 @@ describe("FeedView", () => {
     // The flag reflects the last completed fetch: still set the moment
     // the retry starts, still set once the retry has also failed.
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument());
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
+  });
+
+  // Feed.md:15 WHEN the feed's first page has not arrived 200ms after it was
+  // asked for -> feed.loading stands in the posts' place, reading Loading… AND
+  // NEVER an empty line stands meanwhile; :19 WHEN tap feed.fault.retry -> …
+  // feed.loading stands in the fault's place once the read is 200ms late.
+  describe("the first page's wait (Feed.md:15, :19)", () => {
+    /** A first page held until the test lets it go. */
+    function heldFirstPage(nodes: readonly PostNode[], failFirst = false) {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.use(
+        ...rankedFeed(nodes, feedReads(), {
+          holdWindow: (call) => (call === (failFirst ? 2 : 1) ? held : undefined),
+          failWindow: (call) => failFirst && call === 1,
+        }),
+      );
+      return () => act(() => release());
+    }
+
+    it("the sidecar rules it", () => {
+      const law = readFileSync(
+        join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "Feed.md"),
+        "utf8",
+      );
+      expect(law).toContain(
+        "WHEN the feed's first page has not arrived 200ms after it was asked for -> feed.loading stands in the posts' place, reading Loading… AND NEVER an empty line stands meanwhile AND NEVER a skeleton card or a spinner appears",
+      );
+      expect(law).toContain(
+        "WHEN tap feed.fault.retry -> the first page is read again AND feed.loading stands in the fault's place once the read is 200ms late",
+      );
+      expect(FIRST_LOADING_AFTER_MS).toBe(200);
+    });
+
+    it("shows nothing for 199ms, then Loading… at 200ms, never the empty line", async () => {
+      const release = heldFirstPage([post("p1", "First")]);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        renderWithProviders(<FeedView />);
+        await act(async () => void (await vi.advanceTimersByTimeAsync(FIRST_LOADING_AFTER_MS - 1)));
+        expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+        expect(screen.getByTestId(byNode("feed.loading"))).toHaveTextContent(/^Loading…$/);
+        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        release();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+      } finally {
+        // A timer started under the fake clock is run out before the real one
+        // comes back: dropped, it would hold up the tests after this one.
+        await act(async () => void (await vi.runOnlyPendingTimersAsync()));
+        vi.useRealTimers();
+      }
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+    });
+
+    it("a first page answered inside 200ms never shows Loading…", async () => {
+      server.use(...rankedFeed([post("p1", "First")]));
+      let seen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[data-testid="feed.loading"]') !== null) seen = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      renderWithProviders(<FeedView />);
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      await new Promise((resolve) => setTimeout(resolve, FIRST_LOADING_AFTER_MS + 50));
+      observer.disconnect();
+      expect(seen).toBe(false);
+    });
+
+    it("a Retry of the empty feed's fault holds the fault, then Loading… takes its place once 200ms late", async () => {
+      const release = heldFirstPage([post("p1", "First")], true);
+      renderWithProviders(<FeedView />);
+      await screen.findByTestId(byNode("feed.fault"));
+      fireEvent.click(screen.getByTestId(byNode("feed.fault.retry")));
+      expect(screen.getByTestId(byNode("feed.fault"))).toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+      expect(await screen.findByTestId(byNode("feed.loading"), {}, { timeout: 1000 })).toHaveTextContent("Loading…");
+      expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
+      release();
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+    });
   });
 
   it("a retried next page that arrives takes the row away and stands its posts", async () => {
@@ -1906,7 +1998,7 @@ describe("FeedView's ranked data path", () => {
     expect(reads.ranks).toHaveLength(1);
     expect(reads.windows).toHaveLength(1);
     expect(cardIds()).toEqual(["p1", "p2"]);
-    expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument();
   });
 
   // §4.3: the record is the reader's, on the reader's device — a borrowing
