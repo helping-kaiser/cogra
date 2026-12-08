@@ -105,18 +105,19 @@ class TraceWordsTest {
     // ── Level two ────────────────────────────────────────────────────────
 
     @Test
-    fun `each family reads its drawn step title — opinion and publish`() {
+    fun `each family reads its drawn step title, naming no giver — opinion and publish`() {
         val ada = ownAnswer().paths[0]
         val steps = ada.steps()
         assertThat(steps).hasSize(2)
         assertThat(stepTitle(ada, steps[0], own)).isEqualTo("Your opinion of @ada")
-        assertThat(stepTitle(ada, steps[1], own)).isEqualTo("@ada published it")
+        // RankPath.md:21-25: a step another person gave names no giver.
+        assertThat(stepTitle(ada, steps[1], own)).isEqualTo("Published it")
     }
 
     @Test
-    fun `a borrowed step reads in the third person`() {
+    fun `a borrowed step reads in the other person's form, naming no giver`() {
         val lent = borrowedAnswer().paths[0]
-        assertThat(stepTitle(lent, lent.steps()[0], borrowed)).isEqualTo("@mira's opinion of @ada")
+        assertThat(stepTitle(lent, lent.steps()[0], borrowed)).isEqualTo("Opinion of @ada")
     }
 
     @Test
@@ -141,7 +142,8 @@ class TraceWordsTest {
         val steps = review.steps()
         assertThat(steps).hasSize(2)
         assertThat(steps[1].through).containsExactly(2)
-        assertThat(stepTitle(review, steps[1], own)).isEqualTo("@ada replied to it")
+        assertThat(stepTitle(review, steps[1], own)).isEqualTo("Replied to it")
+        assertThat(stepNoteTitle(review, steps[1], own)).isEqualTo("@ada replied to it")
     }
 
     @Test
@@ -154,20 +156,68 @@ class TraceWordsTest {
     // ── Level three ──────────────────────────────────────────────────────
 
     @Test
-    fun `the note names the step by its title and its place`() {
-        assertThat(placeNote("Your opinion of @ada", 1, 2))
-            .isEqualTo("Your opinion of @ada — the first of this path's two steps.")
-        assertThat(placeNote("Your opinion of @ada", 1, 1)).isEqualTo("Your opinion of @ada — this path's one step.")
+fun `the note names the step by its giver alone, by handle`() {
+        val ada = ownAnswer().paths[0]
+        val steps = ada.steps()
+        // RankHop.md:7, :11 and the board's `feedEntry.note`: no place clause.
+        assertThat(stepNoteTitle(ada, steps[0], own)).isEqualTo("Your opinion of @ada")
+        assertThat(stepNoteTitle(ada, steps[1], own)).isEqualTo("@ada published it")
+        val lent = borrowedAnswer().paths[0]
+        assertThat(stepNoteTitle(lent, lent.steps()[0], borrowed)).isEqualTo("@mira's opinion of @ada")
+    }
+
+    // RankHop.md:11 (jakob 2026-12-07, point 6 (a)): the reader's own step of
+    // another family in the reader's own voice, in their own feed.
+    @Test
+    fun `the reader's own step of another family reads in the reader's voice`() {
+        val asAda = own.copy(viewer = TraceCast.ADA.id)
+        val ada = ownAnswer().paths[0]
+        assertThat(stepNoteTitle(ada, ada.steps()[1], asAda)).isEqualTo("You published it")
+        assertThat(stepTitle(ada, ada.steps()[1], asAda)).isEqualTo("Published it")
+        val review = TraceCast.reviewPath()
+        assertThat(stepNoteTitle(review, review.steps()[1], asAda)).isEqualTo("You replied to it")
+        val comment = asAda.copy(targetKind = TraceThingKind.COMMENT)
+        assertThat(stepNoteTitle(ada, ada.steps()[1], comment)).isEqualTo("You wrote it")
+        assertThat(stepTitle(ada, ada.steps()[1], comment)).isEqualTo("Wrote it")
+        val feeling = ada.family(0, TraceFamily.AFFINITY)
+        assertThat(stepNoteTitle(feeling, feeling.steps()[0], own)).isEqualTo("How you feel about @ada")
+        // …and never under a borrowed view, where every step is another's (RankPath.md:37).
+        assertThat(stepNoteTitle(ada, ada.steps()[1], asAda.copy(borrowed = true))).isEqualTo("@ada published it")
+    }
+
+    // RankHop.md:13: a giver whose account is gone stands in the note as `a
+    // deleted account`, capitalised at its head; the row still names no giver.
+    @Test
+    fun `a deleted giver reads a deleted account in the notes`() {
+        val ada = ownAnswer().paths[0]
+        val gonePublisher = ada.authorGone(1)
+        assertThat(stepNoteTitle(gonePublisher, gonePublisher.steps()[1], own))
+            .isEqualTo("A deleted account published it")
+        assertThat(stepTitle(gonePublisher, gonePublisher.steps()[1], own)).isEqualTo("Published it")
+
+        val lent = borrowedAnswer().paths[0].authorGone(0)
+        val opinion = lent.steps()[0]
+        assertThat(stepNoteTitle(lent, opinion, borrowed)).isEqualTo("A deleted account's opinion of @ada")
+        assertThat(foldNote(lent, opinion, borrowed))
+            .isEqualTo(
+                "A deleted account has given @ada two opinions. They add up to one, and that one is what carries.",
+            )
+        assertThat(recordsNote(stepNoteTitle(lent, opinion, borrowed), 2))
+            .isEqualTo("The two records behind a deleted account's opinion of @ada.")
+
+        val feeling = lent.family(0, TraceFamily.AFFINITY)
+        assertThat(stepNoteTitle(feeling, feeling.steps()[0], borrowed))
+            .isEqualTo("How a deleted account feels about @ada")
     }
 
     @Test
-    fun `the fold's note reads in the reader's own word, with the pad`() {
+    fun `the fold's note reads in the reader's own word`() {
         val ada = ownAnswer().paths[0]
-        assertThat(foldNote(ada, ada.steps()[0], own)).isEqualTo(
-            "You have given @ada two opinions. They add up to one, and that one is what carries — " +
-                "the same adding up the pad shows you as your current opinion.",
-        )
+        // RankHop.md:17 and the board's `feedEntry.foldNote`: no pad clause.
+        assertThat(foldNote(ada, ada.steps()[0], own))
+            .isEqualTo("You have given @ada two opinions. They add up to one, and that one is what carries.")
     }
+
 
     @Test
     fun `another person's fold note names them and leaves the pad out`() {
@@ -197,6 +247,21 @@ class TraceWordsTest {
         assertThat(recordsNote("Your opinion of @ada", 1)).isEqualTo("The record behind your opinion of @ada.")
     }
 
+    // RankRecords.md:3-5 (jakob 2026-12-07, point 7 (a)): an opinion's records
+    // alone open under a line; a publish, comment, citation or tag has none.
+    @Test
+    fun `only an opinion's records open under a line`() {
+        val ada = ownAnswer().paths[0]
+        assertThat(recordsLineStands(ada.steps()[0])).isTrue()
+        assertThat(recordsLineStands(ada.steps()[1])).isFalse()
+        val review = TraceCast.reviewPath()
+        assertThat(recordsLineStands(review.steps()[1])).isFalse()
+        listOf(TraceFamily.REFERENCE, TraceFamily.TAG).forEach { family ->
+            assertThat(recordsLineStands(ada.family(1, family).steps()[1])).isFalse()
+        }
+        assertThat(recordsLineStands(ada.family(0, TraceFamily.AFFINITY).steps()[0])).isTrue()
+    }
+
     @Test
     fun `the records' pairs add up to the step's pair`() {
         val ada = ownAnswer().paths[0]
@@ -220,4 +285,13 @@ class TraceWordsTest {
         assertThat(PUBLIC_SUM_LINE)
             .isEqualTo("These records are public. Anyone can run the same sum and land on the same number.")
     }
+
+    /** The path with hop [hop]'s records left with no author: the giver's account is gone. */
+    private fun TracePath.authorGone(hop: Int): TracePath = records(hop) { it.copy(author = null) }
+
+    /** The path with hop [hop]'s records of [family]. */
+    private fun TracePath.family(hop: Int, family: TraceFamily): TracePath = records(hop) { it.copy(family = family) }
+
+    private fun TracePath.records(hop: Int, change: (TraceRecord) -> TraceRecord): TracePath =
+        copy(hops = hops.mapIndexed { i, h -> if (i == hop) h.copy(records = h.records.map(change)) else h })
 }
