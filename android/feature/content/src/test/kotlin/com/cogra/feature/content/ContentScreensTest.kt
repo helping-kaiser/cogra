@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -470,13 +472,19 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("feed.card:p1").assertExists()
         compose.onNodeWithTag("feed_transport_error").assertDoesNotExist()
-        compose.onNodeWithTag("feed_transport_banner").assertExists()
-        compose.onNodeWithTag("feed_retry").performClick()
+        // Feed.md:21 — the line and its Retry above the first post, the posts staying.
+        compose.onNodeWithTag("feed.refreshFault", useUnmergedTree = true)
+            .assertExists()
+            .onChildren()
+            .filterToOne(hasText("Can't reach the server — the feed can't load right now."))
+            .assertExists()
+        compose.onNodeWithTag("feed.refreshFault.retry").assertTextEquals("Retry").performClick()
         assertThat(retried).isTrue()
     }
 
+    /** Feed.md:25 — the next page that did not arrive ends the list, quiet, with Retry. */
     @Test
-    fun aFailedPageFetchSurfacesAtTheLoadMoreSlot() {
+    fun aFailedNextPageEndsTheListWithCouldntLoadMore() {
         var more = false
         renderFeed(
             FeedUiState(
@@ -488,11 +496,37 @@ class ContentScreensTest {
             onLoadMore = { more = true },
         )
         compose.onNodeWithTag("feed.card:p1").assertExists()
-        compose.onNodeWithTag("feed_transport_banner").assertDoesNotExist()
-        compose.onNodeWithTag("feed_load_more").assertDoesNotExist()
-        compose.onNodeWithTag("feed_load_more_error").performScrollTo().assertExists()
-        compose.onNodeWithTag("feed_load_more_retry").performClick()
+        compose.onAllNodesWithTag("feed.refreshFault").assertCountEquals(0)
+        compose.onNodeWithTag("feed.moreFault").performScrollTo()
+        compose.onNodeWithTag("feed.moreFault", useUnmergedTree = true)
+            .onChildren()
+            .filterToOne(hasText("Couldn't load more"))
+            .assertExists()
+        // The old long line is never the next page's.
+        compose.onAllNodesWithText("Can't reach the server", substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("feed.moreFault.retry", useUnmergedTree = true).assertTextEquals("Retry").performClick()
         assertThat(more).isTrue()
+    }
+
+    /** Feed.md:27 — a retried page keeps the row for 200ms, then `Loading…` stands in its place. */
+    @Test
+    fun aRetriedNextPageSaysLoadingOnlyOnceItIsLate() {
+        compose.mainClock.autoAdvance = false
+        renderFeed(
+            FeedUiState(
+                loading = false,
+                posts = listOf(testPost("p1")),
+                hasNextPage = true,
+                loadingMore = true,
+                transportFault = TransportFault.APPEND,
+            ),
+        )
+        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS / 2)
+        compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(1)
+        compose.onAllNodesWithTag("feed_loading_more").assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS)
+        compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(0)
+        compose.onNodeWithTag("feed_loading_more", useUnmergedTree = true).assertTextEquals("Loading…")
     }
 
     // -- The save row (saved-surface packet, "The save action") --
@@ -1891,13 +1925,20 @@ class ContentScreensTest {
             ),
             onRefresh = { retried = true },
         )
-        openComments()
-        compose.onNodeWithTag("detail_body").assertExists()
-        compose.onNodeWithTag(threadCard("c1")).assertExists()
+        // PostDetail.md:15 — the post's line and Retry directly above the card, the card staying.
         compose.onNodeWithTag("detail_transport_error").assertDoesNotExist()
-        compose.onNodeWithTag("detail_transport_banner").assertExists()
-        compose.onNodeWithTag("detail_retry").performClick()
+        compose.onNodeWithTag("postDetail.refreshFault", useUnmergedTree = true)
+            .onChildren()
+            .filterToOne(hasText("Can't reach the server — this post can't load right now."))
+            .assertExists()
+        val line = compose.onNodeWithTag("postDetail.refreshFault").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithTag("detail_body").getUnclippedBoundsInRoot()
+        assertThat(line.bottom.value).isAtMost(card.top.value)
+        // :17 — Retry reads the post again.
+        compose.onNodeWithTag("postDetail.refreshFault.retry").assertTextEquals("Retry").performClick()
         assertThat(retried).isTrue()
+        openComments()
+        compose.onNodeWithTag(threadCard("c1")).assertExists()
     }
 
     @Test
@@ -1916,7 +1957,7 @@ class ContentScreensTest {
         )
         openComments()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
-        compose.onNodeWithTag("detail_transport_banner").assertDoesNotExist()
+        compose.onAllNodesWithTag("postDetail.refreshFault").assertCountEquals(0)
         compose.onNodeWithTag("detail_more_comments").assertDoesNotExist()
         compose.onNodeWithTag("detail_more_comments_error").performScrollTo().assertExists()
         compose.onNodeWithTag("detail_more_comments_retry").performClick()
