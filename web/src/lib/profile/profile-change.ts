@@ -31,7 +31,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { expiredWhole } from "@/lib/compose/same-signing";
+import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import { sealFaultOf, sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { tokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -88,7 +88,7 @@ export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome
   // EXPIRED IS THE WHOLE CHANGE'S ANSWER only once no write of it is still
   // undecided (`expiredWhole`); beside one that is, it reads as that write.
   if (expiredWhole(results)) return { kind: "expired" };
-  const refused = results.flatMap((result) => (result.kind === "refused" ? result.errors : []));
+  const refused = faultReading(results).flatMap((result) => (result.kind === "refused" ? result.errors : []));
   if (refused.length > 0) return refusalOutcomeOf(refused);
   const failed = sealFaultOfResults(results, []);
   return failed.kind === "notThrough" ? failed : { kind: "offline" };
