@@ -61,6 +61,7 @@ import {
 } from "@/lib/ui/borrowed-view-band";
 import { Button } from "@/lib/ui/button";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { notificationsHref } from "@/lib/notifications/origin";
@@ -276,6 +277,9 @@ const NOTHING: DataNode = { path: "feed.nothing" };
  */
 export const FEED_FAULT = "Can't reach the server — the feed can't load right now.";
 const FAULT: DataNode = { path: "feed.fault" };
+const LOADING: DataNode = { path: "feed.loading" };
+/** The first page says `Loading…` only once it is this late (Feed.md:15). */
+export const FIRST_LOADING_AFTER_MS = 200;
 const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
 /** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
@@ -863,6 +867,13 @@ export function FeedView({
   // quick answer never flashes it; past that `Loading…` stands in its place.
   const moreFaultShown = hasNextPage && transportFault === "append" && !moreLate;
   const moreLoadingShown = loadingMore && (transportFault !== "append" || moreLate);
+  // THE FIRST PAGE'S WAIT (Feed.md:15): `feed.loading` stands in the posts'
+  // place only once the read is 200ms late, so a quick answer never flashes
+  // it; and over posts already on screen the system draws no wait of its own
+  // (:119-123). A Retry of the empty list's fault holds the fault until then,
+  // and `Loading…` takes its place once the read is late (:19).
+  const firstLate = useWaitedPast(loading && posts.length === 0, FIRST_LOADING_AFTER_MS);
+  const faultShown = transportFault === "refresh" && !firstLate;
   // WHAT IS DRAWN: the held pages less the hidden people's rows (FeedHidden.md
   // :3) — they leave, the rows behind move up, and nothing marks the space.
   // The pages themselves keep them, so Undo stands the feed as it was (:11)
@@ -1021,7 +1032,7 @@ export function FeedView({
       <div className="flex flex-col gap-4 px-6 py-4 [&:not(:has(>:not(section:empty)))]:hidden">
         {/* The account-status banners ride the active tab (design.md §6). */}
         {phase === "signedIn" && <StatusBanners />}
-        {transportFault === "refresh" && (
+        {faultShown && (
           // With posts on screen the fault means "stale", not "gone": the
           // loaded posts stay readable under it, Retry beside the line
           // (Feed.md:21, `FeedFirstPage`'s `refreshFault`). With nothing on
@@ -1048,11 +1059,11 @@ export function FeedView({
             </Button>
           </div>
         )}
-        {loading && (
+        {firstLate && (
           <p
             role="status"
             aria-live="polite"
-            data-testid="feed-loading"
+            {...testAttributes(LOADING)}
             className="text-body-medium text-on-surface-variant"
           >
             Loading…
