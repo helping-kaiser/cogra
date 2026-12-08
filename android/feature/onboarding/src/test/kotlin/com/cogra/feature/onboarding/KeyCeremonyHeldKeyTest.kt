@@ -164,4 +164,27 @@ class KeyCeremonyHeldKeyTest {
         assertThat(identity.seed).isEqualTo(held)
         assertThat(vm.state.value.ending).isEqualTo(CeremonyEnding.BACKED_UP)
     }
+
+    /**
+     * The same decline before any approval (KeyDecline.md:17): the applicant's
+     * standing is not terminal, so the approval poll the finish pokes waits on
+     * in virtual time, as it does in real time. The test runs only what is due
+     * now (`runCurrent`, never `advanceUntilIdle`) and ends the poll's scope
+     * itself, so nothing spins.
+     */
+    @Test
+    fun aDeclineOverABackedAttachedKeyBeforeApprovalSaysKeyMadeAndBackedUp() = runTest(dispatcher) {
+        val held = ActorKey.generate().seed()
+        identity.seed = held
+        identity.keyBacked = true
+        onboarding.status = standing(approved = false, attached = publicOf(held), state = AccountState.APPLICANT)
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onDeclineBackup()
+        vm.onConfirmDecline()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(vm.state.value.ending).isEqualTo(CeremonyEnding.BACKED_UP)
+        loopScope.cancel()
+    }
 }
