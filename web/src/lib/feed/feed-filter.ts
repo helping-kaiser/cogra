@@ -77,6 +77,16 @@ export const FEED_KINDS: Labelled<FeedKindValue> = [
   { value: "topics", label: "Tags" },
 ];
 
+/**
+ * A kind chip's registry name under `…filterSheet.kinds` / `…feedSheet.kinds`.
+ * The registry names the tag chip `tagsChip`, by the word the screens say;
+ * the stored value stays `topics` (persisted filters, URLs, the API's kinds),
+ * so the name is mapped here at the edge, never the value.
+ */
+export function kindChipName(value: FeedKindValue): string {
+  return value === "topics" ? "tagsChip" : `${value}Chip`;
+}
+
 /** `FEED_FORMS` (FeedFilter.jsx). */
 export const FEED_FORMS: Labelled<FeedFormValue> = [
   { value: "text", label: "Text" },
