@@ -5,7 +5,7 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { ComposeNotice, ProfileChangeNotice } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, newestFirst, ProfileChangeNotice } from "./compose-notice";
 
 const drafts = {
   load: () => Promise.resolve({ ...emptyWizard(), title: "Salt maps of the coast road" }),
@@ -74,5 +74,23 @@ describe("ProfileChangeNotice", () => {
     expect(screen.queryByRole("link")).toBeNull();
     fireEvent.click(screen.getByTestId("compose-expired-profile-dismiss"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ComposeExpired.md:17 (jakob 2026-12-04, question 13): newest first.
+describe("the did-not-land cards' order", () => {
+  it("reads the wizard's arrival off the URL, and nothing that is not a time", () => {
+    expect(composeNoticeAt("1733650000000")).toBe(1733650000000);
+    expect(composeNoticeAt(null)).toBeNull();
+    expect(composeNoticeAt("soon")).toBeNull();
+    expect(composeNoticeAt("-5")).toBeNull();
+    expect(composeNoticeAt("99999999999999999999")).toBeNull();
+  });
+
+  it("stands newest first, a card with no known arrival as the newest", () => {
+    const order = (cards: { key: string; at: number | null }[]) => newestFirst(cards).map((card) => card.key);
+    expect(order([{ key: "post", at: 1 }, { key: "profile", at: 2 }])).toEqual(["profile", "post"]);
+    expect(order([{ key: "post", at: 3 }, { key: "profile", at: 2 }])).toEqual(["post", "profile"]);
+    expect(order([{ key: "profile", at: 2 }, { key: "post", at: null }])).toEqual(["post", "profile"]);
   });
 });

@@ -30,6 +30,23 @@ export function composeOutcomeOf(value: string | null): ComposeOutcome | null {
   return value === "expired" ? value : null;
 }
 
+/** When the wizard's notice arrived (its `at`, ms since the epoch); null where the URL carries none. */
+export function composeNoticeAt(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value)) return null;
+  const at = Number(value);
+  return Number.isSafeInteger(at) ? at : null;
+}
+
+/**
+ * The did-not-land cards in the order they stand: newest first, as the rows
+ * on DidntSign stand (ComposeExpired.md:17, jakob 2026-12-04 question 13). A
+ * card with no known arrival is the newest — it arrived with this page.
+ */
+export function newestFirst<T extends { readonly at: number | null }>(cards: readonly T[]): T[] {
+  const key = (card: T) => card.at ?? Number.POSITIVE_INFINITY;
+  return [...cards].sort((a, b) => key(b) - key(a));
+}
+
 export function ComposeNotice({
   onDismiss,
   drafts = composeDraftStore,
