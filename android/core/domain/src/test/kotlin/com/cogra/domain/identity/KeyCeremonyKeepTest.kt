@@ -226,7 +226,7 @@ class KeyCeremonyKeepTest {
 
         // Also before any approval: the attached key is the account's.
         onboarding.status = openStanding(attached = publicOf(bound))
-        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED_BACKED)
         assertThat(identity.seed).isEqualTo(bound)
     }
 }
