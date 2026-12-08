@@ -267,7 +267,12 @@ describe("KeyCeremonyView", () => {
     const key = declinedKey(LOST, { kind: "attached" });
     const ceremony = fakeCeremony({ createActorKey: vi.fn(() => Promise.resolve(key)) });
     const { flow } = fakeFlow();
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony, flow });
+    renderWithProviders(<KeyCeremonyView />, {
+      store: signedInStore(),
+      ceremony,
+      flow,
+      stanceData: createStubStanceData({ noBackup: true }),
+    });
     decline();
     expect(await screen.findByTestId("key_decline_line")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
@@ -424,7 +429,11 @@ describe("KeyCeremonyView", () => {
     const ceremony = fakeCeremony({
       createActorKey: vi.fn(() => Promise.resolve({ attach })),
     });
-    renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+    renderWithProviders(<KeyCeremonyView />, {
+      store: signedInStore(),
+      ceremony,
+      stanceData: createStubStanceData({ noBackup: true }),
+    });
     decline();
     await waitFor(() => expect(attach).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
