@@ -11841,12 +11841,10 @@
         "invites.applicationsEmpty": "the sections chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)",
-        "invites.link.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.linksDoor": "the links chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.linksEmpty": "the sections chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.peopleDoor": "the letIn chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.person": "the person's id, the lowercase UUID the wire carries (Invites' people you let in)",
-        "invites.redactedApplication": "the deleted asker's actor id, the lowercase UUID the wire carries (Invites' applications, where an asker who deleted their account has no handle left to key by)",
         "invites.redactedPerson": "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)",
         "invites.snackbar": "the afterPad chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -11951,9 +11949,6 @@
           "5d2e8f41-0c6a-4b93-8e17-a4f6c3b9d025",
           "e71a0c36-9f24-4d58-b3e2-1c8d5a7f4b90"
         ],
-        "invites.link.copyFault": [
-          "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15/failed"
-        ],
         "invites.link.label": [
           "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15",
           "c47b19e0-3a52-4f68-b1d9-6e0a85f37c24",
@@ -12005,24 +12000,6 @@
           "22dd3e59-8c50-4ce3-b2f5-e12c57abb984",
           "c4fb60a5-9b66-4db3-a043-88986744abbc",
           "42fa3a4f-a350-4812-bd79-26561c2ffca3"
-        ],
-        "invites.redactedApplication": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.close": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.disc": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.second": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.title": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.trailing": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
         ],
         "invites.redactedPerson": [
           "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5"
@@ -19802,15 +19779,10 @@
     },
     "ReportProblem": {
       "prefix": "reportProblem",
-      "keys": {
-        "reportProblem.facts.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
-      },
+      "keys": {},
       "nodes": {
         "reportProblem.commit": [],
         "reportProblem.facts": [],
-        "reportProblem.facts.copyFault": [
-          "failed"
-        ],
         "reportProblem.facts.runningOn": [],
         "reportProblem.facts.runningOn.label": [],
         "reportProblem.facts.runningOn.value": [],
