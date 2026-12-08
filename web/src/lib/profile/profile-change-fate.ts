@@ -42,8 +42,18 @@ export type ProfileChangeFates = {
    * open (or unanswered) waits.
    */
   settle(fate: (writeId: string) => Promise<StagedFate>): Promise<void>;
+  /**
+   * Raises `account`'s notice for a change that expired before its signing
+   * was taken (ProfileEditSeal.md, jakob 2026-12-04 question 14).
+   */
+  raise(account: string): void;
   /** Whether the active account's notice stands. */
   expired(): boolean;
+  /**
+   * When the active account's notice arrived (ms since the epoch), so the
+   * did-not-land cards stand newest first (ComposeExpired.md:17); null with none.
+   */
+  expiredAt(): number | null;
   /** `Dismiss`: the notice leaves the feed. */
   dismiss(): void;
   /** Drops `account`'s watch and notice with its other device material. */
@@ -54,12 +64,13 @@ export type ProfileChangeFates = {
 type Kept = {
   /** One entry per taken change: the ids of its writes that had not landed. */
   readonly watching: readonly (readonly string[])[];
-  readonly expired: boolean;
+  /** When the notice arrived; null while none stands. */
+  readonly expiredAt: number | null;
 };
 
 const PREFIX = "cogra.profileChangeFate.";
 const keyOf = (account: string) => `${PREFIX}${account}`;
-const EMPTY: Kept = { watching: [], expired: false };
+const EMPTY: Kept = { watching: [], expiredAt: null };
 
 /** A shape this build does not read is nothing waiting, never a notice. */
 function parse(stored: string | null): Kept {
@@ -67,14 +78,16 @@ function parse(stored: string | null): Kept {
   try {
     const value: unknown = JSON.parse(stored);
     if (typeof value !== "object" || value === null) return EMPTY;
-    const { watching, expired } = value as Record<string, unknown>;
+    const { watching, expired, expiredAt } = value as Record<string, unknown>;
     const changes = Array.isArray(watching)
       ? watching.filter(
           (change): change is string[] =>
             Array.isArray(change) && change.length > 0 && change.every((id) => typeof id === "string"),
         )
       : [];
-    return { watching: changes, expired: expired === true };
+    // A notice kept by an earlier build carries no time: it is the oldest.
+    const at = typeof expiredAt === "number" && Number.isFinite(expiredAt) ? expiredAt : expired === true ? 0 : null;
+    return { watching: changes, expiredAt: at };
   } catch {
     return EMPTY;
   }
@@ -93,19 +106,23 @@ function verdictOf(fates: readonly StagedFate[]): "expired" | "landed" | "wait" 
 export function createProfileChangeFates({
   storage = safeStorage(),
   accounts = tokenStore,
+  now = Date.now,
 }: {
   storage?: SafeStorage;
   accounts?: Pick<TokenStore, "activeAccountId" | "subscribe">;
+  now?: () => number;
 } = {}): ProfileChangeFates {
   const listeners = new Set<() => void>();
   const notify = () => [...listeners].forEach((listener) => listener());
 
   const read = (account: string) => parse(storage.getItem(keyOf(account)));
   const write = (account: string, kept: Kept) => {
-    if (kept.watching.length === 0 && !kept.expired) storage.removeItem(keyOf(account));
+    if (kept.watching.length === 0 && kept.expiredAt === null) storage.removeItem(keyOf(account));
     else storage.setItem(keyOf(account), JSON.stringify(kept));
     notify();
   };
+  /** A notice already standing keeps its arrival; a new one arrives now. */
+  const arrived = (kept: Kept) => kept.expiredAt ?? now();
 
   return {
     watch(account, writes) {
@@ -127,22 +144,32 @@ export function createProfileChangeFates({
       if (decided.size === 0) return;
       // Read again before writing: a change taken while the reads were out is
       // kept, never overwritten by the list as it stood before them.
-      const now = read(account);
+      const current = read(account);
       write(account, {
-        watching: now.watching.filter((change) => !decided.has(change[0] ?? "")),
-        expired: now.expired || [...decided.values()].includes("expired"),
+        watching: current.watching.filter((change) => !decided.has(change[0] ?? "")),
+        expiredAt: [...decided.values()].includes("expired") ? arrived(current) : current.expiredAt,
       });
+    },
+
+    raise(account) {
+      const kept = read(account);
+      write(account, { ...kept, expiredAt: arrived(kept) });
     },
 
     expired() {
       const account = accounts.activeAccountId();
-      return account !== null && read(account).expired;
+      return account !== null && read(account).expiredAt !== null;
+    },
+
+    expiredAt() {
+      const account = accounts.activeAccountId();
+      return account === null ? null : read(account).expiredAt;
     },
 
     dismiss() {
       const account = accounts.activeAccountId();
       if (account === null) return;
-      write(account, { ...read(account), expired: false });
+      write(account, { ...read(account), expiredAt: null });
     },
 
     forget(account) {
@@ -172,4 +199,9 @@ export const profileChangeFates: ProfileChangeFates = createProfileChangeFates()
 /** Whether the active account's `Your profile change didn't land` stands. */
 export function useProfileChangeExpired(fates: ProfileChangeFates = profileChangeFates): boolean {
   return useSyncExternalStore(fates.subscribe, fates.expired, () => false);
+}
+
+/** When the active account's `Your profile change didn't land` arrived; null with none. */
+export function useProfileChangeExpiredAt(fates: ProfileChangeFates = profileChangeFates): number | null {
+  return useSyncExternalStore(fates.subscribe, fates.expiredAt, () => null);
 }

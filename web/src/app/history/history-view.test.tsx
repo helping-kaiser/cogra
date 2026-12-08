@@ -309,6 +309,13 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(await screen.findByTestId(byNode("history.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
+    // In each card's row-line slot under its action row (History.md:149-151),
+    // the face level with the other actions: never inside the row.
+    for (const [card, key] of [["history.card", "p1"], ["history.commentCard", "c1"]] as const) {
+      const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
+      expect(screen.getByTestId(byNode(card, key))).toContainElement(marker);
+      expect(screen.getByTestId(byNode(`${card}.actionRow`, key))).not.toContainElement(marker);
+    }
     expect(await screen.findByTestId(byNode("history.commentCard.actionRow.stance.pending", "c1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );

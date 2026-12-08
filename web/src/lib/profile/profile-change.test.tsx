@@ -246,3 +246,55 @@ describe("a taken change's writes still open", () => {
     expect(window.localStorage.getItem("cogra.profileChangeFate.a")).toBeNull();
   });
 });
+
+// ProfileEditSeal.md (jakob 2026-12-04, question 14): WHEN the staged change
+// expires before its signing is taken -> the seal closes AND the feed card
+// Your profile change didn't land stands … AND NEVER the bug notice answers
+// AND NEVER the change stands as a row on DidntSign; GIVEN the seal was
+// closed while it signed -> the line under the head goes.
+describe("a change that expires before its signing is taken", () => {
+  const expiredWrite: WriteResult = {
+    kind: "refused",
+    id: "w0",
+    errors: [{ code: "STAGED_WRITE_EXPIRED", message: "garbage-collected unlanded", field: null }],
+  };
+  const signInAs = (accountId: string) =>
+    tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+  const notice = () => JSON.parse(window.localStorage.getItem("cogra.profileChangeFate.a") ?? "{}").expiredAt;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    signInAs("a");
+  });
+
+  it("reads as expired, never the bug notice", () => {
+    expect(outcomeOf([expiredWrite])).toEqual({ kind: "expired" });
+  });
+
+  it("reads as the undecided write while another is still undecided", () => {
+    expect(outcomeOf([expiredWrite, { kind: "failed", id: "w1", cause: new Error("offline") }])).toEqual({
+      kind: "offline",
+    });
+  });
+
+  it("raises the feed's notice for the signing account, seal open", async () => {
+    let outcome: ProfileChangeOutcome | null = null;
+    await act(async () => {
+      outcome = await signProfileChange(async () => ({ kind: "expired" }));
+    });
+    expect(outcome).toEqual({ kind: "expired" });
+    expect(typeof notice()).toBe("number");
+  });
+
+  it("with the seal closed, the line under the head goes and no failed line stands", async () => {
+    render(<Readout />);
+    const pending = deferred();
+    act(() => void signProfileChange(() => pending.promise));
+    act(() => closeProfileChangeSeal());
+    expect(readout()).toBe("signing 0");
+    await act(async () => pending.answer({ kind: "expired" }));
+    expect(readout()).toBe("none 0");
+    expect(screen.queryByTestId("retry")).toBeNull();
+    expect(typeof notice()).toBe("number");
+  });
+});

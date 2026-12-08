@@ -1196,9 +1196,9 @@ blob's posture.
   The set is dead when the release answers that the lock is gone,
   when the device holds the set but no lock id, or when the
   released secret does not open it. The sign-in then completes,
-  the dead ciphertext is deleted, and an account left with no key
-  on the device is told so once, in the same notice vehicle as the
-  reuse notice.
+  the dead ciphertext is deleted, and any dead set that held the
+  key, a draft or kept picks is told so once, in the same notice
+  vehicle as the reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

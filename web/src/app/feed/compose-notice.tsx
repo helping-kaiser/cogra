@@ -30,6 +30,23 @@ export function composeOutcomeOf(value: string | null): ComposeOutcome | null {
   return value === "expired" ? value : null;
 }
 
+/** When the wizard's notice arrived (its `at`, ms since the epoch); null where the URL carries none. */
+export function composeNoticeAt(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value)) return null;
+  const at = Number(value);
+  return Number.isSafeInteger(at) ? at : null;
+}
+
+/**
+ * Whether the post's did-not-land card stands above the profile change's:
+ * newest first, as the rows on DidntSign stand (ComposeExpired.md:17, jakob
+ * 2026-12-04 question 13). A post notice with no known arrival is the newest
+ * — it arrived with this page; with no profile notice it leads alone.
+ */
+export function postNoticeLeads(postAt: number | null, profileAt: number | null): boolean {
+  return postAt === null || profileAt === null || postAt >= profileAt;
+}
+
 export function ComposeNotice({
   onDismiss,
   drafts = composeDraftStore,
