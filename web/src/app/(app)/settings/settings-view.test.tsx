@@ -401,17 +401,15 @@ describe("the settings page", () => {
     );
   });
 
-  it("multi_action_switch_flips_without_a_dialog", async () => {
+  // Round 84 retired the multi-action switch row: Writing holds the default
+  // license alone, and no switch stands for the batch confirmation.
+  it("the Writing group holds no multi-action switch, only the default license", async () => {
     renderSettings();
-    const row = await screen.findByTestId("settings.writing.confirm");
-    expect(row).toHaveAttribute("role", "switch");
-    expect(row).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(row);
-    await waitFor(() => expect(row).toHaveAttribute("aria-checked", "false"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // Kept for this account alone (design/backlog.md item 20.10).
-    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
-    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits")).toBeNull();
+    const writing = await screen.findByTestId("settings.writing");
+    expect(within(writing).getByTestId("settings.writing.license")).toHaveTextContent("Default license");
+    expect(screen.queryByTestId("settings.writing.confirm")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Confirm multi-action submits");
+    expect(within(writing).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("exact_values_switch_is_device_local", async () => {

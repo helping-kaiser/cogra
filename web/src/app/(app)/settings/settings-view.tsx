@@ -77,7 +77,7 @@ import {
   carriedExpectationStore,
   type CarriedExpectationStore,
 } from "@/lib/signing/carried";
-import { forgetConfirmMultiAction, useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
+import { forgetConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
 import {
   forgetStanceInputMode,
   useStanceInputMode,
@@ -257,7 +257,6 @@ export function SettingsView({
   const [theme, setTheme] = themePreference.use();
   const [exactValues, setExactValues] = exactValuesPreference.use();
   const [stanceMode, setStanceMode] = useStanceInputMode();
-  const [confirmMulti, setConfirmMulti] = useConfirmMultiAction();
   const alwaysUnveil = useAlwaysUnveil();
 
   const sessionRows = useRef(new Map<string, HTMLElement | null>());
@@ -678,13 +677,6 @@ export function SettingsView({
           footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
           node={node("writing")}
         >
-          <SettingsRow
-            checked={confirmMulti}
-            label="Confirm multi-action submits"
-            status="Ask first when one submit signs more than one action."
-            onOpen={() => setConfirmMulti(!confirmMulti)}
-            node={node("writing.confirm")}
-          />
           {licenseFailed === null ? (
             <SettingsRow
               label="Default license"
