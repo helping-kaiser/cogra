@@ -154,7 +154,8 @@ class KeyCeremonyHeldKeyTest {
         val held = ActorKey.generate().seed()
         identity.seed = held
         identity.keyBacked = true
-        onboarding.status = standing(approved = false, attached = publicOf(held), state = AccountState.APPLICANT)
+        // Terminal (MEMBER), as every finishing test here ends: the poll the finish pokes then stops.
+        onboarding.status = standing(approved = true, attached = publicOf(held), state = AccountState.MEMBER)
         val vm = KeyCeremonyViewModel(ceremony, flow())
         vm.onDeclineBackup()
         vm.onConfirmDecline()
