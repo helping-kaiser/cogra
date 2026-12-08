@@ -62,6 +62,7 @@ import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -569,36 +570,18 @@ fun PostDetailScreen(
                             testTag = "detail_loading",
                             modifier = Modifier.padding(24.dp),
                         )
+                        // A transport fault never blanks content already on
+                        // screen, and it surfaces where the failed fetch was
+                        // requested: a failed refresh above the card, in the
+                        // page's flow (PostDetailBody), a failed comments page
+                        // at the load-more slot in the thread (android.md
+                        // "Degrade, never crash").
                         post != null -> Column(modifier = Modifier.fillMaxSize()) {
-                            // A transport fault never blanks content already
-                            // on screen, and it surfaces where the failed
-                            // fetch was requested: a failed refresh on this
-                            // banner, a failed comments page at the load-more
-                            // slot in the thread (android.md "Degrade, never
-                            // crash").
-                            if (state.transportFault == TransportFault.REFRESH) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ErrorLine(
-                                        R.string.content_error_transport,
-                                        "detail_transport_banner",
-                                    )
-                                    TextButton(
-                                        onClick = onRefresh,
-                                        modifier = Modifier.testTag("detail_retry"),
-                                    ) {
-                                        Text(stringResource(R.string.content_retry))
-                                    }
-                                }
-                            }
                             PostDetailBody(
                                 state = state,
                                 post = post,
                                 listState = listState,
+                                onRetryRefresh = onRefresh,
                                 onSwapToNewer = onSwapToNewer,
                                 onReveal = onReveal,
                                 onOpenActor = onOpenActor,
@@ -775,12 +758,32 @@ private fun DetailMenu(
     )
 }
 
+/**
+ * A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md:15;
+ * `PostDetail`'s `read` = `refresh-failed`): the feed's refresh shape with the
+ * post's noun, directly above the post, which stays readable and live under
+ * it; Retry reads the post again and the line goes once a read arrives (:17).
+ * The board's `8px 16px 0`, and the column's 12px gap under it.
+ */
+@Composable
+private fun DetailRefreshFault(shown: Boolean, onRetry: () -> Unit) {
+    if (!shown) return
+    RefreshFault(
+        message = stringResource(R.string.content_post_refresh_fault),
+        onRetry = onRetry,
+        node = POST_DETAIL / "refreshFault",
+        modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 12.dp),
+    )
+}
+
 @Composable
 private fun PostDetailBody(
     state: PostDetailUiState,
     post: PostView,
     /** Hoisted: the refresh gesture is gated on this list's own place. */
     listState: LazyListState,
+    /** The refresh fault's Retry: the post is read again (PostDetail.md:17). */
+    onRetryRefresh: () -> Unit,
     onSwapToNewer: () -> Unit,
     /** A reader chose to look at one veiled body, as it stands. */
     onReveal: (String, SensitiveMark) -> Unit,
@@ -863,6 +866,7 @@ private fun PostDetailBody(
                 // post's clip too), in this same row: in the page's flow, it
                 // scrolls away with the post and is never pinned (:11).
                 NewerVersionLine(state.newer != null, onSwapToNewer, POST_DETAIL / "newerVersion")
+                DetailRefreshFault(state.transportFault == TransportFault.REFRESH, onRetryRefresh)
                 if (clip != null) {
                     // The clip's two routes into the viewer — the bar's
                     // fullscreen toggle and the clip's own tap (graph.json,
