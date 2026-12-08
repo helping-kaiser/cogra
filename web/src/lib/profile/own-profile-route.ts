@@ -23,6 +23,8 @@ export const OWN_PROFILE_ROOT = "/profile";
  */
 export function knownOwnHandle(client: ApolloClient, account: string | null, handle: string): boolean {
   if (account === null) return false;
-  const me = client.readQuery({ query: MeDocument })?.me ?? null;
-  return me !== null && me.id === account && me.handle === handle;
+  // Only the id and the handle are asked of the read, so a cached viewer
+  // missing a field another surface selects still answers.
+  const me = client.readQuery({ query: MeDocument, returnPartialData: true })?.me ?? null;
+  return me != null && me.id === account && me.handle === handle;
 }
