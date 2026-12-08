@@ -51,27 +51,7 @@ class RowLineSlotTest {
         compose.setContent {
             val slot = rememberRowLineSlot()
             Column {
-                val row = @Composable {
-                    Row(Modifier.testTag(ROW), verticalAlignment = Alignment.CenterVertically) {
-                        StanceControl(
-                            state = state,
-                            onHoldDefault = {},
-                            onOpenPad = {},
-                            onPick = {},
-                            onCommit = {},
-                            onDismissPad = {},
-                            onOpenAlternates = {},
-                            onOpenSeverance = {},
-                            onConfirmSeverance = {},
-                            onDismissSeverance = {},
-                            onConfirmationShown = {},
-                            testTagPrefix = TAG,
-                            node = STANCE,
-                        )
-                        Text("8", Modifier.size(48.dp).testTag(NEIGHBOUR))
-                    }
-                }
-                if (slotted) ProvideRowLineSlot(slot, row) else row()
+                if (slotted) ProvideRowLineSlot(slot) { ActionRow() } else ActionRow()
                 if (slotted) {
                     RowLineSlotLines(
                         slot,
@@ -79,6 +59,28 @@ class RowLineSlotTest {
                     )
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun ActionRow() {
+        Row(Modifier.testTag(ROW), verticalAlignment = Alignment.CenterVertically) {
+            StanceControl(
+                state = state,
+                onHoldDefault = {},
+                onOpenPad = {},
+                onPick = {},
+                onCommit = {},
+                onDismissPad = {},
+                onOpenAlternates = {},
+                onOpenSeverance = {},
+                onConfirmSeverance = {},
+                onDismissSeverance = {},
+                onConfirmationShown = {},
+                testTagPrefix = TAG,
+                node = STANCE,
+            )
+            Text("8", Modifier.size(48.dp).testTag(NEIGHBOUR))
         }
     }
 
