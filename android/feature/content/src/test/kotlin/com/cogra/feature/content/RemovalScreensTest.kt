@@ -208,15 +208,42 @@ class RemovalScreensTest {
 
         assertThat(repo.records).containsExactly("rec:p1")
         compose.onNode(isNode("postDetail.dialog")).assertExists()
-        // The ways out hold while it is in flight: Keep it does nothing.
-        press("keep")
-        compose.mainClock.advanceTimeBy(100)
-        compose.onNode(isNode("postDetail.dialog")).assertExists()
+        // :21 — Keep it reads Close from the press itself, filled and live.
+        compose.onNodeWithTag("postDetail.dialog.keep").assertTextEquals("Close").assertIsEnabled()
 
         hold.complete(Unit)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.onNode(isNode("postDetail.dialog")).assertDoesNotExist()
+    }
+
+    /**
+     * RemoveConfirm.md:23, :25, :37 — Close while the removal is out closes the
+     * dialog, the removal goes on, and the post's own row-line slot reads
+     * Removing… at once under postDetail.card.actionRow; taken, the line goes
+     * and the post stands as its mark.
+     */
+    @Test
+    fun closedWhileOutThePostsRowWaitsThenWearsTheMark() {
+        val hold = CompletableDeferred<Unit>()
+        repo.hold = hold
+        renderDetail()
+        openPostConfirm()
+        press("remove")
+        compose.waitForIdle()
+        press("keep")
+        compose.waitForIdle()
+
+        compose.onNode(isNode("postDetail.dialog")).assertDoesNotExist()
+        compose.onNodeWithTag("detail_row_line").assertTextEquals("Removing…")
+        val row = compose.onNodeWithTag("postDetail.card.actionRow").getUnclippedBoundsInRoot()
+        assertThat(compose.onNodeWithTag("detail_row_line").getUnclippedBoundsInRoot().top).isAtLeast(row.bottom)
+
+        hold.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag("detail_row_line").assertDoesNotExist()
+        compose.onNodeWithText(AUTHOR_MARK).assertExists()
+        assertThat(repo.records).containsExactly("rec:p1")
     }
 
     /**
@@ -491,6 +518,30 @@ class RemovalScreensTest {
         compose.onNodeWithTag("postDetail.dialog.line").assertTextEquals(NOT_SENT)
         compose.onNodeWithText("Comment c1").assertExists()
         compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
+    }
+
+    /**
+     * CommentRemoveConfirm.md:23, :27, :37 — closed while out, a removal that
+     * does not go through says so in the comment card's slot under its action
+     * row, with Retry, never the snackbar.
+     */
+    @Test
+    fun aCommentRemovalClosedOnThatFailsSaysSoUnderItsRow() {
+        val hold = CompletableDeferred<Unit>()
+        repo.hold = hold
+        repo.answers += Outcome.Failed(IOException("offline"))
+        openThread()
+        removeOwnComment()
+        press("keep")
+        compose.waitForIdle()
+        compose.onNodeWithTag("comment_c1_row_line").assertTextEquals("Removing…")
+        hold.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNode(isNode("postDetail.dialog")).assertDoesNotExist()
+        compose.onNodeWithText("That didn't go through.").assertExists()
+        compose.onNodeWithTag("comment_c1_row_line_retry").assertExists()
+        compose.onNodeWithText("Comment c1").assertExists()
     }
 
     /** WHEN tap Keep it -> the dialog closes AND the thread stands as it was. */

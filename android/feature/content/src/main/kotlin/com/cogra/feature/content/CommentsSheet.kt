@@ -1108,9 +1108,12 @@ private fun CommentCard(
                         stanceControl = stanceControl,
                     )
                 }
-                // The card's own line: a save or unsave of this comment that did not go through.
-                val comfort = LocalSavedHost.current?.comfortLine(comment.id)
-                RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
+                // The card's own line: a save or unsave of this comment that did
+                // not go through, or its removal closed on (CommentRemoveConfirm.md
+                // :23-29, :37).
+                val removal = rememberRemovalLine(comment.id)
+                val own = LocalSavedHost.current?.comfortLine(comment.id) ?: removal
+                RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
             }
         }
     }

@@ -1591,9 +1591,11 @@ private fun CardRow(
                 stanceControl(post.id, tag, card / "actionRow" / "stance")
             }
         }
-        // The card's own line: a save or unsave of this post that did not go through.
-        val comfort = LocalSavedHost.current?.comfortLine(post.id)
-        RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "${tag}_row_line") } })
+        // The card's own line: a save or unsave of this post that did not go
+        // through, or its removal closed on (FeedRemoveConfirm.md:23-31).
+        val removal = rememberRemovalLine(post.id)
+        val own = LocalSavedHost.current?.comfortLine(post.id) ?: removal
+        RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "${tag}_row_line") } })
     }
 }
 

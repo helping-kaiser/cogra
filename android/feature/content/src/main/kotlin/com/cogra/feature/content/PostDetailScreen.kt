@@ -827,6 +827,8 @@ private fun PostDetailBody(
     val revealed = state.reveals.isRevealed(post.id, mark)
     val reveal = { onReveal(post.id, mark) }
     val clipVeiled = !revealed && isSensitive(post.content, post.description, post.attachmentsStatus)
+    // The removal closed on, for the card's slot (RemoveConfirm.md:23-29, :37).
+    val removalLine = rememberRemovalLine(post.id)
 
     // Never under the veil: nothing of a veiled clip plays, and the viewer
     // would show it bare.
@@ -888,7 +890,8 @@ private fun PostDetailBody(
                     stanceControl = stanceControl,
                     // The card's own line in its slot (RowSigning.md:25): a
                     // save or unsave of this post that did not go through.
-                    rowLine = saved?.comfortLine(post.id)?.let { { RowLine(it, "detail_row_line") } },
+                    // …or its removal closed on (RemoveConfirm.md:23-29, :37).
+                    rowLine = (saved?.comfortLine(post.id) ?: removalLine)?.let { { RowLine(it, "detail_row_line") } },
                 )
             }
         }
