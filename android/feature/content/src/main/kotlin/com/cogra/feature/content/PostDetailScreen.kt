@@ -52,12 +52,17 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -79,7 +84,6 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
-import com.cogra.feature.saved.ComfortRowLine
 import com.cogra.feature.saved.SavedHost
 import com.cogra.feature.saved.asHiddenPerson
 import com.cogra.feature.saved.rememberHiddenSet
@@ -566,36 +570,18 @@ fun PostDetailScreen(
                             testTag = "detail_loading",
                             modifier = Modifier.padding(24.dp),
                         )
+                        // A transport fault never blanks content already on
+                        // screen, and it surfaces where the failed fetch was
+                        // requested: a failed refresh above the card, in the
+                        // page's flow (PostDetailBody), a failed comments page
+                        // at the load-more slot in the thread (android.md
+                        // "Degrade, never crash").
                         post != null -> Column(modifier = Modifier.fillMaxSize()) {
-                            // A transport fault never blanks content already
-                            // on screen, and it surfaces where the failed
-                            // fetch was requested: a failed refresh on this
-                            // banner, a failed comments page at the load-more
-                            // slot in the thread (android.md "Degrade, never
-                            // crash").
-                            if (state.transportFault == TransportFault.REFRESH) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ErrorLine(
-                                        R.string.content_error_transport,
-                                        "detail_transport_banner",
-                                    )
-                                    TextButton(
-                                        onClick = onRefresh,
-                                        modifier = Modifier.testTag("detail_retry"),
-                                    ) {
-                                        Text(stringResource(R.string.content_retry))
-                                    }
-                                }
-                            }
                             PostDetailBody(
                                 state = state,
                                 post = post,
                                 listState = listState,
+                                onRetryRefresh = onRefresh,
                                 onSwapToNewer = onSwapToNewer,
                                 onReveal = onReveal,
                                 onOpenActor = onOpenActor,
@@ -772,12 +758,32 @@ private fun DetailMenu(
     )
 }
 
+/**
+ * A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md:15;
+ * `PostDetail`'s `read` = `refresh-failed`): the feed's refresh shape with the
+ * post's noun, directly above the post, which stays readable and live under
+ * it; Retry reads the post again and the line goes once a read arrives (:17).
+ * The board's `8px 16px 0`, and the column's 12px gap under it.
+ */
+@Composable
+private fun DetailRefreshFault(shown: Boolean, onRetry: () -> Unit) {
+    if (!shown) return
+    RefreshFault(
+        message = stringResource(R.string.content_post_refresh_fault),
+        onRetry = onRetry,
+        node = POST_DETAIL / "refreshFault",
+        modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 12.dp),
+    )
+}
+
 @Composable
 private fun PostDetailBody(
     state: PostDetailUiState,
     post: PostView,
     /** Hoisted: the refresh gesture is gated on this list's own place. */
     listState: LazyListState,
+    /** The refresh fault's Retry: the post is read again (PostDetail.md:17). */
+    onRetryRefresh: () -> Unit,
     onSwapToNewer: () -> Unit,
     /** A reader chose to look at one veiled body, as it stands. */
     onReveal: (String, SensitiveMark) -> Unit,
@@ -860,6 +866,7 @@ private fun PostDetailBody(
                 // post's clip too), in this same row: in the page's flow, it
                 // scrolls away with the post and is never pinned (:11).
                 NewerVersionLine(state.newer != null, onSwapToNewer, POST_DETAIL / "newerVersion")
+                DetailRefreshFault(state.transportFault == TransportFault.REFRESH, onRetryRefresh)
                 if (clip != null) {
                     // The clip's two routes into the viewer — the bar's
                     // fullscreen toggle and the clip's own tap (graph.json,
@@ -883,10 +890,10 @@ private fun PostDetailBody(
                     onOpenComments = onOpenComments,
                     onShare = onShare,
                     stanceControl = stanceControl,
+                    // The card's own line in its slot (RowSigning.md:25): a
+                    // save or unsave of this post that did not go through.
+                    rowLine = saved?.comfortLine(post.id)?.let { { RowLine(it, "detail_row_line") } },
                 )
-                // THE ROW LINE under the face (RowSigning.md): a save or
-                // unsave of this post that did not go through.
-                ComfortRowLine(saved, post.id, "detail_row_line", Modifier.padding(horizontal = Space.x4))
             }
         }
     }
@@ -972,6 +979,8 @@ private fun DetailCard(
     onOpenComments: () -> Unit,
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+    /** The card's own row line, for its slot under the action row. */
+    rowLine: (@Composable () -> Unit)? = null,
 ) {
     // Keyed by the post's id, the key the feed's card and the web's carry.
     val card = POST_DETAIL / "card"
@@ -1038,6 +1047,7 @@ private fun DetailCard(
                 onShare = onShare,
                 stanceControl = stanceControl,
                 node = card,
+                rowLine = rowLine,
             )
         }
     }
@@ -1066,6 +1076,7 @@ private fun DetailCardFoot(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     node: DataNode,
+    rowLine: (@Composable () -> Unit)?,
 ) {
     if (post.landing.isPending) {
         PendingMarker(testTag = "detail_pending")
@@ -1103,28 +1114,37 @@ private fun DetailCardFoot(
             )
         }
     }
-    PostAffordanceRow(
-        commentCount = commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = "detail_post",
-        node = node / "actionRow",
-        // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the figure
-        // the latest fetch of the post found, wherever the detail was opened
-        // from; a post still settling reads the dash (ComposeLanded.md:5).
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = node / "actionRow" / "score",
-                testTag = "detail_post_score",
-                dashWhileSettling = true,
-            )
-        },
-    ) {
-        stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
+    // RemoveConfirm.md:37): the row and its slot are one child of the card.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = "detail_post",
+                node = node / "actionRow",
+                // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the
+                // figure the latest fetch of the post found, wherever the detail
+                // was opened from; a post still settling reads the dash
+                // (ComposeLanded.md:5).
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = node / "actionRow" / "score",
+                        testTag = "detail_post_score",
+                        dashWhileSettling = true,
+                    )
+                },
+            ) {
+                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+            }
+        }
+        RowLineSlotLines(slot, hostLine = rowLine)
     }
 }
 

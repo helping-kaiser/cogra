@@ -786,10 +786,13 @@ describe("the feed's post menu", () => {
       expect(line()).toHaveTextContent("Removing…");
       expect(line()).toHaveAttribute("role", "status");
       expect(line()!.className).toContain("text-on-surface-variant");
-      // Under the card's words: the line follows the card, never inside it.
+      // :29 in the card's row-line slot, inside the card under its action
+      // row, never inside the row.
       const card = screen.getByTestId(byNode("feed.card", "p1"));
-      expect(card).not.toContainElement(line());
-      expect(card.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const row = screen.getByTestId(byNode("feed.card.actionRow", "p1"));
+      expect(card).toContainElement(line());
+      expect(row).not.toContainElement(line());
+      expect(row.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       release("taken");
       expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toHaveTextContent(
         "Removed by its author",
