@@ -38,13 +38,13 @@ export function composeNoticeAt(value: string | null): number | null {
 }
 
 /**
- * The did-not-land cards in the order they stand: newest first, as the rows
- * on DidntSign stand (ComposeExpired.md:17, jakob 2026-12-04 question 13). A
- * card with no known arrival is the newest — it arrived with this page.
+ * Whether the post's did-not-land card stands above the profile change's:
+ * newest first, as the rows on DidntSign stand (ComposeExpired.md:17, jakob
+ * 2026-12-04 question 13). A post notice with no known arrival is the newest
+ * — it arrived with this page; with no profile notice it leads alone.
  */
-export function newestFirst<T extends { readonly at: number | null }>(cards: readonly T[]): T[] {
-  const key = (card: T) => card.at ?? Number.POSITIVE_INFINITY;
-  return [...cards].sort((a, b) => key(b) - key(a));
+export function postNoticeLeads(postAt: number | null, profileAt: number | null): boolean {
+  return postAt === null || profileAt === null || postAt >= profileAt;
 }
 
 export function ComposeNotice({

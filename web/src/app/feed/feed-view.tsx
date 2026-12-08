@@ -94,7 +94,7 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeNoticeAt, composeOutcomeOf, newestFirst, ProfileChangeNotice } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, composeOutcomeOf, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
@@ -414,6 +414,9 @@ export function FeedView({
   // stands until its Dismiss (`profile-change-fate.ts`).
   const profileChangeExpired = useProfileChangeExpired();
   const profileChangeExpiredAt = useProfileChangeExpiredAt();
+  // Whether the post's card is the newer of the two did-not-land cards
+  // (ComposeExpired.md:17), and so stands first.
+  const postLeads = postNoticeLeads(outcomeAt, profileChangeExpiredAt);
   useEffect(() => {
     if (reader === null) return;
     void profileChangeFates
@@ -1122,28 +1125,21 @@ export function FeedView({
               width like the posts under it, whose Dismiss drops the query
               value so it cannot come back on a reload — and the profile
               family of the same card (:13), kept on the device until Dismiss. */}
-          {newestFirst([
-            ...(outcome !== null
-              ? [
-                  {
-                    key: "post",
-                    at: outcomeAt,
-                    card: <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />,
-                  },
-                ]
-              : []),
-            ...(phase === "signedIn" && profileChangeExpired
-              ? [
-                  {
-                    key: "profile",
-                    at: profileChangeExpiredAt,
-                    card: <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />,
-                  },
-                ]
-              : []),
-          ]).map(({ key, card }) => (
-            <li key={key}>{card}</li>
-          ))}
+          {outcome !== null && postLeads && (
+            <li key="post">
+              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
+          {phase === "signedIn" && profileChangeExpired && (
+            <li key="profile">
+              <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
+            </li>
+          )}
+          {outcome !== null && !postLeads && (
+            <li key="post">
+              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
           {shown.map((post, index) => (
             <Fragment key={post.id}>
               {index === seenFrom && <SeenSeparator />}

@@ -5,7 +5,7 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { ComposeNotice, composeNoticeAt, newestFirst, ProfileChangeNotice } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
 
 const drafts = {
   load: () => Promise.resolve({ ...emptyWizard(), title: "Salt maps of the coast road" }),
@@ -87,10 +87,10 @@ describe("the did-not-land cards' order", () => {
     expect(composeNoticeAt("99999999999999999999")).toBeNull();
   });
 
-  it("stands newest first, a card with no known arrival as the newest", () => {
-    const order = (cards: { key: string; at: number | null }[]) => newestFirst(cards).map((card) => card.key);
-    expect(order([{ key: "post", at: 1 }, { key: "profile", at: 2 }])).toEqual(["profile", "post"]);
-    expect(order([{ key: "post", at: 3 }, { key: "profile", at: 2 }])).toEqual(["post", "profile"]);
-    expect(order([{ key: "profile", at: 2 }, { key: "post", at: null }])).toEqual(["post", "profile"]);
+  it("stands newest first, a post notice with no known arrival as the newest", () => {
+    expect(postNoticeLeads(1, 2)).toBe(false);
+    expect(postNoticeLeads(3, 2)).toBe(true);
+    expect(postNoticeLeads(null, 2)).toBe(true);
+    expect(postNoticeLeads(1, null)).toBe(true);
   });
 });
