@@ -1559,6 +1559,77 @@ describe("the stream's menu (ReelMenu.md)", () => {
       expect(mark.parentElement).toHaveStyle({ left: "16px", right: "76px", top: "50%" });
     });
 
+    // ReelMenu.md:49-55 (jakob 2026-12-04, question 18): the think-twice
+    // dialog closed while the removal is out — the rail's row line beside the
+    // face reads Removing… in the quiet ink; not through, That didn't go
+    // through. with Retry in the plate's white; Retry asks the same removal
+    // again; taken, the line goes and the mark stands.
+    it("the_own_removal_closed_on_stands_its_line_on_the_rails_plate_beside_the_face", async () => {
+      const at = new Date(Date.now() - 60_000).toISOString();
+      const gate = { calls: 0, release: (_answer: "lost" | "taken") => {} };
+      let removed = false;
+      server.use(
+        gqlLink.mutation("RemoveContent", async () => {
+          gate.calls += 1;
+          const answer = await new Promise<"lost" | "taken">((resolve) => {
+            gate.release = resolve;
+          });
+          if (answer === "lost") return HttpResponse.error();
+          removed = true;
+          return HttpResponse.json({
+            data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+          });
+        }),
+        gqlLink.query("PostRemoval", ({ variables }) =>
+          HttpResponse.json({
+            data: {
+              post: {
+                __typename: "Post",
+                id: variables.id,
+                removal: removed ? { __typename: "Removal", at, by: "AUTHOR" } : null,
+              },
+            },
+          }),
+        ),
+      );
+      mountStream({ signedIn: true, rows: [by("p1", OWN), reelPost("p2")], startId: "p1" });
+      openMenu();
+      await waitFor(() => expect(sheet().open).toBe(true));
+      fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.remove"));
+      fireEvent.click(await screen.findByTestId("reel-menu-remove-confirm-remove"));
+      await waitFor(() => expect(gate.calls).toBe(1));
+      // Close in Keep it's place; the dialog closes and the removal goes on.
+      fireEvent.click(screen.getByTestId("reel-menu-remove-confirm-keep"));
+      await waitFor(() => expect(screen.queryByTestId("reel-menu-remove-confirm-remove")).toBeNull());
+      const line = () => screen.queryByTestId("reel-removal-line");
+      expect(line()).toHaveTextContent("Removing…");
+      expect(line()).toHaveAttribute("role", "status");
+      expect(line()!.querySelector(".text-on-surface-variant")).toHaveTextContent("Removing…");
+      // On the rail, beside the face, reading leftward — where a hold's line
+      // stands — and never inside the stance control.
+      const stance = screen.getByTestId(byNode("reel.rail.stance"));
+      expect(rail()).toContainElement(line());
+      expect(stance).not.toContainElement(line());
+      expect(line()!.parentElement).toHaveStyle({ right: "calc(100% + 8px)" });
+      expect(line()).toHaveStyle({ background: "rgba(0,0,0,0.6)" });
+      // Not through: the clip stands as it was; the plate's white, words and
+      // Retry alike, never the snackbar.
+      gate.release("lost");
+      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
+      expect(line()).toHaveAttribute("role", "alert");
+      expect(line()!.querySelector(".text-error")).toBeNull();
+      expect(screen.getByTestId("reel-removal-line-retry")).toHaveClass("text-inherit");
+      expect(screen.queryByTestId(byNode("reel.stage.removalMark"))).toBeNull();
+      expect(snack()).not.toHaveTextContent("didn't go through");
+      // Retry asks the same removal again; taken, the line goes and the mark stands.
+      fireEvent.click(screen.getByTestId("reel-removal-line-retry"));
+      await waitFor(() => expect(gate.calls).toBe(2));
+      gate.release("taken");
+      expect(await screen.findByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed by its author");
+      await waitFor(() => expect(line()).toBeNull());
+      expect(onScreenId()).toBe("/reel/p1");
+    });
+
     it("a_removal_by_someone_else_already_learned_stands_its_mark_at_once", () => {
       mountStream({
         rows: [reelPost("p1", "9:16", { removal: { __typename: "Removal", at: new Date().toISOString(), by: "MODERATION" } })],
