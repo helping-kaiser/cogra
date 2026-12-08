@@ -7982,3 +7982,12 @@ always shown and never blocks, going on without the key being an explicit second
 in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
+
+### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08**
+
+Round 84, part 1. `Invites.md:109` keeps the law (the card stays, `That didn't go through.` last on that
+link's card with `Retry` at its end), and `PayoutAddress`'s `children` slot is where it stands, but no
+board draws it and no path is registered for it: the invite link's refused copy, retired in this round
+(jakob 2026-12-08), was the line's only drawn instance on the card. Settings' session `Revoke` is drawn
+(`session` = `failed`). Options: (a) draw it as a `revoke` chip value on `Invites`, registering a new path
+in an ordinary round (adds only); (b) leave it to the sidecar and the shared row line. For jakob.
