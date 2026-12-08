@@ -21,7 +21,9 @@ import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.settings.SensitiveContentChoice
 import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -42,6 +44,15 @@ class AccountPreferencesViewModel @Inject constructor(
     /** The reader's own account state, as the shell's read and the feed's re-reads last answered. */
     val readerState: StateFlow<AccountState?> = standing.state
 
+    private val _ownHandle = MutableStateFlow<String?>(null)
+
+    /**
+     * The signed-in reader's handle as this read answered it; null signed out
+     * or unread. A HINT only: a handle changes, so a profile opened by this
+     * handle waits for its own read to say whose it is (Profile.md:27).
+     */
+    val ownHandle: StateFlow<String?> = _ownHandle.asStateFlow()
+
     init {
         viewModelScope.launch {
             tokens.tokens.map { it?.accountId }.distinctUntilChanged().collectLatest { accountId ->
@@ -49,11 +60,13 @@ class AccountPreferencesViewModel @Inject constructor(
                 // answers; nothing of the previous account's choice carries.
                 sensitive.record(null)
                 standing.record(null)
+                _ownHandle.value = null
                 if (accountId == null) return@collectLatest
                 val read = account.me()
                 if (read is Outcome.Success) {
                     sensitive.record(read.value?.contentFilteringSeverityLevel)
                     standing.record(read.value?.accountState)
+                    _ownHandle.value = read.value?.handle
                 }
             }
         }

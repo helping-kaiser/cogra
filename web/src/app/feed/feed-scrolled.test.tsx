@@ -142,7 +142,7 @@ describe("the feed's way back up", () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(rankings.count).toBe(1);
-    expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument();
   });
 
   // FeedScrolled.md:13; Feed.md:85-91

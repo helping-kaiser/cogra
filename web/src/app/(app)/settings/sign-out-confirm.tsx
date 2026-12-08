@@ -38,38 +38,65 @@ const FAULT_LINE: Record<LockFault, string> = {
   limited: RATE_LIMITED_LINE,
 };
 
+/** Each fault's key: the board's `answer` chip value (nodes.json SignOutConfirm). */
+const FAULT_KEY: Record<LockFault, string> = {
+  noAnswer: "failed",
+  refused: "refused",
+  limited: "limited",
+};
+
 const LOCK = "Sign out, keep them locked";
+const ERASE = "Erase them and sign out";
+
+/**
+ * The pressed answer's word past 200ms (SignOutConfirm.md, jakob 2026-12-04,
+ * question 12): the Settings row's word for the same act, in its own place,
+ * and never a spinner.
+ */
+export const SIGNING_OUT = "Signing out…";
+
+/** Which sign-out answer was pressed and is in flight. */
+export type SignOutPress = "lock" | "erase";
 
 export function SignOutConfirm({
   onMakeCode,
   onLock,
   onErase,
   onDismiss,
-  busy = false,
+  pressed = null,
+  slow = false,
   fault = null,
 }: {
   onMakeCode: () => void;
   onLock: () => void;
   onErase: () => void;
   onDismiss: () => void;
-  /** `Sign out, keep them locked` is in flight: the dialog holds and no answer takes a press. */
-  busy?: boolean;
+  /** The answer in flight: the dialog holds and no answer takes a press. */
+  pressed?: SignOutPress | null;
+  /** The answer in flight has waited past 200ms. */
+  slow?: boolean;
   /** Why the last `Sign out, keep them locked` left the reader here. */
   fault?: LockFault | null;
 }) {
+  const busy = pressed !== null;
   const press = (answer: () => void) => () => {
     if (!busy) answer();
   };
+  const waiting = (answer: SignOutPress) => busy && slow && pressed === answer;
+  // THE DIALOG WEARS ITS STATE'S KEY (nodes.json SignOutConfirm, the `answer`
+  // chip): `signing` while the pressed answer waits, the fault's otherwise.
+  const node: DataNode =
+    busy && slow ? { ...DIALOG, key: "signing" } : fault !== null ? { ...DIALOG, key: FAULT_KEY[fault] } : DIALOG;
   return (
     <DialogSurface
       title="Sign out without a backup?"
       body={[
         "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.",
       ]}
-      line={fault === null ? undefined : FAULT_LINE[fault]}
+      line={fault === null || (busy && slow) ? undefined : FAULT_LINE[fault]}
       locked={busy}
       onDismiss={onDismiss}
-      node={DIALOG}
+      node={node}
       actions={
         <>
           <button
@@ -77,27 +104,29 @@ export function SignOutConfirm({
             aria-disabled={busy || undefined}
             onClick={press(onMakeCode)}
             className={buttonClassName({ variant: "primary" })}
-            {...testAttributes(part(DIALOG, "recovery"))}
+            {...testAttributes(part(node, "recovery"))}
           >
             Make a recovery code
           </button>
           <button
             type="button"
             aria-disabled={busy || undefined}
+            aria-busy={pressed === "lock" || undefined}
             onClick={press(onLock)}
             className={buttonClassName({ variant: "text" })}
-            {...testAttributes(part(DIALOG, "lock"))}
+            {...testAttributes(part(node, "lock"))}
           >
-            {fault === "noAnswer" || fault === "refused" ? "Retry" : LOCK}
+            {waiting("lock") ? SIGNING_OUT : fault === "noAnswer" || fault === "refused" ? "Retry" : LOCK}
           </button>
           <button
             type="button"
             aria-disabled={busy || undefined}
+            aria-busy={pressed === "erase" || undefined}
             onClick={press(onErase)}
             className={buttonClassName({ variant: "text" })}
-            {...testAttributes(part(DIALOG, "erase"))}
+            {...testAttributes(part(node, "erase"))}
           >
-            Erase them and sign out
+            {waiting("erase") ? SIGNING_OUT : ERASE}
           </button>
         </>
       }

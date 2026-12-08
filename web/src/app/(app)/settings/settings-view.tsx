@@ -108,7 +108,7 @@ import {
   settingsNoticeOf,
   signOutPath,
 } from "./settings-logic";
-import { SignOutConfirm } from "./sign-out-confirm";
+import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
 import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
@@ -248,6 +248,8 @@ export function SettingsView({
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
   const [lockFault, setLockFault] = useState<LockFault | null>(null);
+  /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
+  const [signOutPressed, setSignOutPressed] = useState<SignOutPress | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
@@ -544,6 +546,7 @@ export function SettingsView({
     const accountId = tokens.activeAccountId();
     if (accountId === null) return;
     setSigningOut(true);
+    setSignOutPressed("lock");
     const outcome = await signOutKeepingLocked({
       account: accountId,
       lock,
@@ -552,6 +555,7 @@ export function SettingsView({
     });
     if (outcome.kind === "stayed") {
       setSigningOut(false);
+      setSignOutPressed(null);
       setLockFault(outcome.fault);
       return;
     }
@@ -1061,11 +1065,19 @@ export function SettingsView({
             router.push("/settings/backup");
           }}
           onLock={() => void onKeepLocked()}
-          busy={signingOut}
+          pressed={signOutPressed}
+          slow={signOutSlow}
           fault={lockFault}
           onErase={() => {
-            setConfirmOpen(false);
-            void endSession(true);
+            // The dialog holds while the erase signs out, its pressed answer
+            // reading `Signing out…` past 200ms (SignOutConfirm.md); the
+            // session's end takes the page away.
+            if (signingOut) return;
+            setSignOutPressed("erase");
+            void endSession(true).then(() => {
+              setConfirmOpen(false);
+              setSignOutPressed(null);
+            });
           }}
           onDismiss={() => {
             setConfirmOpen(false);

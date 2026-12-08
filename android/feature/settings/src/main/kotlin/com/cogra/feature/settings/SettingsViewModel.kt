@@ -509,9 +509,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Erase them and sign out: the custody set goes, and the session with it. */
+    /**
+     * Erase them and sign out: the custody set goes, and the session with it.
+     * The dialog holds while the sign-out runs, its pressed answer reading
+     * `Signing out…` past 200ms (SignOutConfirm.md); the session's end takes
+     * the page away. A second press is no second sign-out.
+     */
     fun onEraseAndSignOut() {
-        _state.update { it.copy(signOutConfirmOpen = false) }
+        if (_state.value.signingOut) return
         viewModelScope.launch { endSession() }
     }
 
