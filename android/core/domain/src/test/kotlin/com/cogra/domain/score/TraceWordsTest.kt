@@ -156,7 +156,7 @@ class TraceWordsTest {
     // ── Level three ──────────────────────────────────────────────────────
 
     @Test
-fun `the note names the step by its giver alone, by handle`() {
+    fun `the note names the step by its giver alone, by handle`() {
         val ada = ownAnswer().paths[0]
         val steps = ada.steps()
         // RankHop.md:7, :11 and the board's `feedEntry.note`: no place clause.
@@ -217,7 +217,6 @@ fun `the note names the step by its giver alone, by handle`() {
         assertThat(foldNote(ada, ada.steps()[0], own))
             .isEqualTo("You have given @ada two opinions. They add up to one, and that one is what carries.")
     }
-
 
     @Test
     fun `another person's fold note names them and leaves the pad out`() {
