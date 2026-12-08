@@ -108,6 +108,17 @@ private val PROFILE = DataNode("profile")
 @Composable
 fun ProfileRoute(
     handle: String?,
+    /**
+     * The shell's hint that [handle] is the reader's own: the screen draws
+     * nothing until its read says whose the profile is, so the reader's own
+     * never shows a frame as a drill-in (Profile.md:27).
+     */
+    likelyOwn: Boolean = false,
+    /**
+     * The read found [handle] to be the reader's own: the shell hands over to
+     * the Profile tab's root (Profile.md:27). Null on that root itself.
+     */
+    onOwnProfile: (() -> Unit)? = null,
     /** The bar's Profile slot re-tapped over this root, counted (Profile.md:61-63); 0 on a drill-in. */
     reselectSignal: Int = 0,
     handleChangedResult: Boolean,
@@ -182,6 +193,15 @@ fun ProfileRoute(
     // indicator stands over a return (Profile.md:93, :97).
     LaunchedEffect(profileSavedResult) {
         if (profileSavedResult) viewModel.onReturn()
+    }
+    // ONE'S OWN PROFILE IS NEVER A DRILL-IN (Profile.md:27): whose a profile
+    // is, is the read's answer by id; a handle is only the hint to wait for it.
+    if (onOwnProfile != null) {
+        if (state.own) {
+            LaunchedEffect(Unit) { onOwnProfile() }
+            return
+        }
+        if (likelyOwn && state.profile == null && state.loading) return
     }
     ProfileScreen(
         state = state.copy(changeLine = changeLine),
