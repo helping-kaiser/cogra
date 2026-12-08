@@ -254,30 +254,35 @@ describe("Invites (behavior/Invites.md)", () => {
     expect(rows()).toHaveLength(5);
   });
 
-  // :59 WHEN tap a link's copy control GIVEN the copy does not go through ->
-  // invites.link.copyFault reads That didn't go through. with Retry at its end,
-  // the line last on that link's card AND the link stays whole AND NEVER Link
-  // copied AND NEVER a dialog or notice; :61 WHEN tap its Retry -> the copy is
-  // asked again AND the line leaves once the link lands.
-  it(":59 :61 a copy that does not go through says so on its card, and Retry copies again", async () => {
-    let fail = true;
-    const writeText = vi.fn(() => (fail ? Promise.reject(new Error("denied")) : Promise.resolve()));
+  // :95 WHEN tap a link's copy control GIVEN the copy is refused -> NEVER the
+  // snackbar reads Link copied AND the link stays whole on the card AND NEVER
+  // a line, a Retry, the error dialog or a notice answers.
+  it(":95 a refused copy is silent and the link stays whole on its card", async () => {
+    let settled = false;
+    const writeText = vi.fn(() => {
+      settled = true;
+      return Promise.reject(new Error("denied"));
+    });
     Object.assign(navigator, { clipboard: { writeText } });
     show();
     const cards = await screen.findAllByTestId("invites.link");
+    const before = cards[0].innerHTML;
     fireEvent.click(within(cards[0]).getByTestId("invites.link.copy"));
-    const fault = await within(cards[0]).findByTestId("invites.link.copyFault");
-    expect(fault).toHaveTextContent("That didn't go through. Retry");
-    expect(cards[0].lastElementChild).toBe(fault);
-    expect(within(cards[0]).getByTestId("invites.link.address")).toHaveTextContent(`/join/${SINGLE.id}`);
-    expect(within(cards[1]).queryByTestId("invites.link.copyFault")).toBeNull();
+    await waitFor(() => expect(settled).toBe(true));
+    // Let the refused promise's answer run before reading what it left.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(cards[0].innerHTML).toBe(before);
+    expect(within(cards[0]).getByTestId("invites.link.address")).toHaveTextContent(
+      `${window.location.origin}/join/${SINGLE.id}`,
+    );
+    expect(document.body.textContent).not.toContain("That didn't go through.");
+    expect(screen.queryByText("Retry")).toBeNull();
     expect(screen.queryByTestId("invites-snackbar")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    fail = false;
-    fireEvent.click(within(fault).getByTestId("invites-copy-fault-retry"));
-    await waitFor(() => expect(within(cards[0]).queryByTestId("invites.link.copyFault")).toBeNull());
-    expect(writeText).toHaveBeenCalledTimes(2);
-    expect(await screen.findByTestId("invites-snackbar")).toHaveTextContent("Link copied");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it(":49-:53 revoke asks nothing, waits as Revoking… past 200ms, then the card leaves with Invite revoked", async () => {
