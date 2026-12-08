@@ -134,8 +134,20 @@ export const CHRONICLE_FIRST_PAGE_FAULT = "Can't reach the server — this activ
 export function tabFirstPageFault(tab: "posts" | "comments"): string {
   return `Can't reach the server — ${tab} can't load right now.`;
 }
-/** A pull that did not arrive over the Everything tab's acts (Profile.md:99, ProfileOther.md:113). */
+/**
+ * A pull that did not arrive over a tab's list (Profile.md:99, ProfileOther.md:113,
+ * ProfilePosts.md:33, ProfilePostsOwn.md:43, ProfileComments.md:37, ProfileCommentsOwn.md:43).
+ */
 export const PROFILE_REFRESH_FAULT = "Can't reach the server — this profile can't load right now.";
+/**
+ * Whether a failed pull says the profile's line over a tab showing `shown`
+ * items. The boards draw it over items only; a failed pull over an empty tab
+ * is unruled (design seam, round 83 part h, H6) and keeps the tab's first-page
+ * fault. Ruling the line over an empty tab too is this one line.
+ */
+export function pullFaultStands(shown: number): boolean {
+  return shown > 0;
+}
 /** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:21). */
 export const LOADING_AFTER_MS = 200;
 
@@ -219,12 +231,12 @@ export function ProfileScreen({
   // Which read the list last asked for, as state the render can read.
   const [pageAsk, setPageAsk] = useState(0);
   const [pageFailed, setPageFailed] = useState(false);
-  // A pull that did not arrive while the Everything tab's acts stand
-  // (Profile.md:99, ProfileOther.md:113): said above the first act, the acts
-  // staying, never the next page's line.
+  // A pull that did not arrive while a tab's list stands (Profile.md:99,
+  // ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37): said
+  // above the first item, the items staying, never the next page's line.
   const [pullFailed, setPullFailed] = useState(false);
-  // How many acts the chronicle shows, for reads that resolve after a render.
-  const actsShown = useRef(0);
+  // How many items the lit tab shows, for reads that resolve after a render.
+  const shownOnTab = useRef(0);
   const [endCursor, setEndCursor] = useState<string | null>(returned?.endCursor ?? null);
   const [hasMore, setHasMore] = useState(returned?.hasNextPage ?? false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -255,6 +267,14 @@ export function ProfileScreen({
       setPageAsk(request);
       setRowsLoading(true);
       setPageFailed(false);
+      // A read that did not arrive: the pull's re-read of the first page over
+      // a list that stands says the profile's line above it, the items and
+      // the cursor they were paged with staying theirs; any other read says
+      // its page's own fault.
+      const failed = () => {
+        if (pulled && after === null && pullFaultStands(shownOnTab.current)) setPullFailed(true);
+        else setPageFailed(true);
+      };
       if (which === "posts") {
         // THE POSTS VIEW pages the same way the chronicle does, on its own read.
         const outcome = await fetchProfilePosts(client, authorId, after);
@@ -266,8 +286,9 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
@@ -282,8 +303,9 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
@@ -303,12 +325,8 @@ export function ProfileScreen({
         setEndCursor(outcome.value.endCursor);
         setHasMore(outcome.value.hasNextPage);
         if (after === null) setPullFailed(false);
-      } else if (pulled && after === null && actsShown.current > 0) {
-        // The pull's re-read of the first page: the acts on screen stay, and
-        // the cursor they were paged with stays theirs.
-        setPullFailed(true);
       } else {
-        setPageFailed(true);
+        failed();
       }
     },
     [client],
@@ -349,7 +367,7 @@ export function ProfileScreen({
           setFilter("posts");
           void loadRows(loaded.id, "posts", null, mine);
         } else if (list !== "keep") {
-          void loadRows(loaded.id, list, null, mine, pulled && list === "everything");
+          void loadRows(loaded.id, list, null, mine, pulled);
         }
         void fetchProfileFigures(client, loaded.id).then((counted) => {
           if (!cancelled) setFigures(counted.kind === "success" ? counted.value : null);
@@ -360,9 +378,9 @@ export function ProfileScreen({
         setNotFound(true);
       } else {
         setTransportFailed(true);
-        // A pull over the Everything tab's acts that reached no server is
-        // the same failed refresh as its list's re-read failing.
-        if (pulled && list === "everything" && ask === refreshAsk.current && actsShown.current > 0) {
+        // A pull over a tab's list that reached no server is the same failed
+        // refresh as its list's re-read failing.
+        if (pulled && ask === refreshAsk.current && pullFaultStands(shownOnTab.current)) {
           setPullFailed(true);
         }
       }
@@ -410,8 +428,8 @@ export function ProfileScreen({
     refresh(filter, true);
   }, [refresh, filter, releasePin]);
   useEffect(() => {
-    actsShown.current = rows.length;
-  }, [rows]);
+    shownOnTab.current = filter === "posts" ? posts.length : filter === "comments" ? comments.length : rows.length;
+  }, [filter, posts, comments, rows]);
   usePullToRefresh({ host, onPull });
 
   // A profile change taken after its seal closed: the head reads the profile
@@ -862,6 +880,33 @@ export function ProfileScreen({
             className={cardView ? "flex flex-col" : "flex flex-col gap-2 px-4 pt-2"}
           >
             <div className={cardView ? "flex flex-col gap-2 pt-2" : "contents"}>
+              {/* A PULL THAT DID NOT ARRIVE OVER THE LIT TAB'S LIST
+                  (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33,
+                  ProfilePostsOwn.md:43, ProfileComments.md:37,
+                  ProfileCommentsOwn.md:43; the boards' `refresh-failed`): the
+                  feed's refresh shape with the profile's noun, above the first
+                  act or card, the list readable and live under it — a card
+                  tab's at `8px 16px 0`, the chronicle's inside its own padded
+                  list. Retry is the pull again, and the line goes once that
+                  refresh arrives (Profile.md:101, ProfileOther.md:115,
+                  ProfilePosts.md:35, ProfileComments.md:39). */}
+              {pullFailed && pullFaultStands(listed) && (
+                <div
+                  className={`flex items-center gap-3 ${lineGutter}`}
+                  {...testAttributes({ path: `profile.${listNode}.refreshFault` })}
+                >
+                  <TransportError testId="profile-refresh-error" message={PROFILE_REFRESH_FAULT} />
+                  <Button
+                    testId="profile-refresh-retry"
+                    variant="outline"
+                    size="sm"
+                    node={{ path: `profile.${listNode}.refreshFault.retry` }}
+                    onClick={onPull}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
               {/* NOTHING PUBLISHED: the line alone (ProfilePosts.md:5). */}
               {filter === "posts" && posts.length === 0 && !rowsLoading && !pageFailed && (
                 <div className={lineGutter}>
@@ -922,25 +967,6 @@ export function ProfileScreen({
                   node={applicant && own ? { path: "profile.chronicle.empty" } : undefined}
                   title={applicant && own ? APPLICANT_CHRONICLE_EMPTY : "Nothing here yet."}
                 />
-              )}
-              {/* A PULL THAT DID NOT ARRIVE OVER THE ACTS (Profile.md:99,
-                  ProfileOther.md:113; `ChronicleRows`' `refresh-failed`): the
-                  feed's refresh shape with the profile's noun, above the first
-                  act, the acts readable and live under it. Retry is the pull
-                  again, and the line goes once that refresh arrives (:101, :115). */}
-              {filter === "everything" && rows.length > 0 && pullFailed && (
-                <div className="flex items-center gap-3" {...testAttributes({ path: "profile.chronicle.refreshFault" })}>
-                  <TransportError testId="profile-refresh-error" message={PROFILE_REFRESH_FAULT} />
-                  <Button
-                    testId="profile-refresh-retry"
-                    variant="outline"
-                    size="sm"
-                    node={{ path: "profile.chronicle.refreshFault.retry" }}
-                    onClick={onPull}
-                  >
-                    Retry
-                  </Button>
-                </div>
               )}
               {filter === "everything" && rows.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="profile-chronicle">
