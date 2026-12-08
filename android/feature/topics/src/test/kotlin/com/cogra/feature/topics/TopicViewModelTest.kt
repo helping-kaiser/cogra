@@ -160,6 +160,39 @@ class TopicViewModelTest {
         assertThat(derived()).containsExactly("p-live", "c1").inOrder()
     }
 
+    // TagPage.md:61, :63 — the read counts what the filter left out; with
+    // Removed on nothing is left out, and an all-removed read is the
+    // all-removed page, not an empty tag.
+    @Test
+    fun theReadCountsWhatTheFeedsFilterLeftOut() = runTest(dispatcher) {
+        topics.contentOutcome = Outcome.Success(listOf(removedRow, liveRow, comment))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.leftOut).isEqualTo(1)
+        assertThat(vm.state.value.onlyRemoved).isFalse()
+    }
+
+    @Test
+    fun anAllRemovedReadIsTheAllRemovedPage() = runTest(dispatcher) {
+        topics.contentOutcome = Outcome.Success(listOf(removedRow))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.leftOut).isEqualTo(1)
+        assertThat(vm.state.value.onlyRemoved).isTrue()
+    }
+
+    @Test
+    fun withRemovedOnNothingIsLeftOut() = runTest(dispatcher) {
+        committedFilters.stored["u1"] = FeedFilter(showRemoved = true)
+        topics.contentOutcome = Outcome.Success(listOf(removedRow, liveRow))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.leftOut).isEqualTo(0)
+    }
+
     // TagPage.md:19 — the filter a feed's Done committed on this device has
     // Removed on: the removed tagged post stands in its row.
     @Test
