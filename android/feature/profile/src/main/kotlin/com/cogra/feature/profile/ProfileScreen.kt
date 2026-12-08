@@ -194,15 +194,7 @@ fun ProfileRoute(
     LaunchedEffect(profileSavedResult) {
         if (profileSavedResult) viewModel.onReturn()
     }
-    // ONE'S OWN PROFILE IS NEVER A DRILL-IN (Profile.md:27): whose a profile
-    // is, is the read's answer by id; a handle is only the hint to wait for it.
-    if (onOwnProfile != null) {
-        if (state.own) {
-            LaunchedEffect(Unit) { onOwnProfile() }
-            return
-        }
-        if (likelyOwn && state.profile == null && state.loading) return
-    }
+    if (handsOverToOwnRoot(state, likelyOwn, onOwnProfile)) return
     ProfileScreen(
         state = state.copy(changeLine = changeLine),
         reselectSignal = reselectSignal,
@@ -243,6 +235,20 @@ fun ProfileRoute(
         seen = viewModel.seen,
         onMention = onMention,
     )
+}
+
+/**
+ * ONE'S OWN PROFILE IS NEVER A DRILL-IN (Profile.md:27): a profile opened by
+ * handle whose read names the reader hands over to the Profile tab's root
+ * through [onOwnProfile], drawing nothing. Whose it is, is the read's answer by
+ * id; the shell's handle hint ([likelyOwn]) only holds the frame until it comes.
+ * True while the route draws nothing.
+ */
+@Composable
+private fun handsOverToOwnRoot(state: ProfileUiState, likelyOwn: Boolean, onOwnProfile: (() -> Unit)?): Boolean {
+    if (onOwnProfile == null) return false
+    if (state.own) LaunchedEffect(Unit) { onOwnProfile() }
+    return state.own || (likelyOwn && state.profile == null && state.loading)
 }
 
 /**
