@@ -1581,7 +1581,7 @@ export function StanceControl({
   // THE ROW'S LINES, the marker first and the row line under it
   // (RowSigning.md:37): drawn under the face, or placed in the host's
   // row-line slot under its action row (`rowSlot`).
-  const rowLines = (
+  const rowMarks = (
     <>
       {/* A PICK KEPT PENDING says what it waits on — never `Still settling`,
           which is a signed record's (PadPending.md). */}
@@ -1998,8 +1998,8 @@ export function StanceControl({
         </div>
       )}
       {/* Under the face, or in the host's row-line slot (`rowSlot`). */}
-      {anchored && rowSlot === undefined && rowLines}
-      {anchored && rowSlot !== undefined && rowSlot !== null && createPortal(rowLines, rowSlot)}
+      {anchored && rowSlot === undefined && rowMarks}
+      {anchored && rowSlot !== undefined && rowSlot !== null && createPortal(rowMarks, rowSlot)}
       {anchored && rowSpeaksSigning && (
         <span role="status" data-testid={`${testIdPrefix}-signing`} className="sr-only">
           {SIGNING_ROW}

@@ -436,9 +436,6 @@ describe("PostView", () => {
     ).not.toContainElement(commentMarker);
   });
 
-  it("carries a stance control on the post and on every comment")|key)$/);
-  });
-
   it("carries a stance control on the post and on every comment", async () => {
     server.use(
       ...threadFrom(() => detail("u1", [{ id: "c1", body: "First!", replyCount: 1 }])),
