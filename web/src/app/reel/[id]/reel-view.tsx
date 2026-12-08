@@ -621,8 +621,9 @@ function Clip({
                 displayName: author.displayName.value ?? author.handle,
                 src: author.avatar?.url ?? null,
                 // The profile's way back reads `Back to the stream`
-                // (copy-voice.md:721-722) — the reader's own clip's included
-                // (the packet's RL-G16 reading).
+                // (copy-voice.md:721-722); the reader's own clip's opens the
+                // Profile tab at its root instead, its route handing over
+                // (Reel.md's own-clip rule, `own-profile-route.ts`).
                 href: `/u/${encodeURIComponent(author.handle)}?from=${encodeURIComponent(from)}`,
               }
         }

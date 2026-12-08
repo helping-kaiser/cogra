@@ -101,6 +101,7 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { backFor, personOrigin } from "@/lib/ui/back-origin";
 import { opinionsHref } from "@/lib/profile/opinions-route";
+import { knownOwnHandle, OWN_PROFILE_ROOT } from "@/lib/profile/own-profile-route";
 import { notificationsHref } from "@/lib/notifications/origin";
 import { firstArrival, useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { ProfileMenu } from "@/lib/ui2/profile-menu";
@@ -616,6 +617,21 @@ export function ProfileScreen({
       hasMore,
     });
   };
+
+  // THE READER'S OWN PROFILE REACHED BY ITS HANDLE IS THE PROFILE TAB'S ROOT
+  // (Profile.md, "from anywhere"; Reel.md's own-clip rule): the route hands
+  // over to `/profile`, in place of its own history entry, and draws no frame
+  // of a drill-in meanwhile — never a back arrow over one's own profile. Known
+  // before the read when this page load already read the viewer, else once
+  // the read finds the profile is the reader's.
+  const handsToOwnRoot =
+    handle !== null &&
+    ((phase === "signedIn" && knownOwnHandle(client, account, handle)) ||
+      (own && profile !== null && !deleted));
+  useEffect(() => {
+    if (handsToOwnRoot) router.replace(OWN_PROFILE_ROOT);
+  }, [handsToOwnRoot, router]);
+  if (handsToOwnRoot) return null;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
