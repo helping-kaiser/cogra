@@ -58,6 +58,10 @@
     <!-- A card tab's first page that did not arrive (ProfilePosts.md:23; ProfileComments.md:27). -->
     <string name="profile_posts_first_failed">Can\'t reach the server — posts can\'t load right now.</string>
     <string name="profile_comments_first_failed">Can\'t reach the server — comments can\'t load right now.</string>
+    <!-- Everything's first page that did not arrive (Profile.md:125, ProfileOther.md:127). -->
+    <string name="profile_chronicle_first_failed">Can\'t reach the server — this activity can\'t load right now.</string>
+    <!-- A pull that did not arrive over what a tab lists (Profile.md:99, ProfilePosts.md:33, ProfileComments.md:37). -->
+    <string name="profile_refresh_fault">Can\'t reach the server — this profile can\'t load right now.</string>
 
     <!-- The header's figures (`ProfileHeader.jsx`; copy-voice, the profile):
          each labelled, never merged, the reader's own reading `you`. -->

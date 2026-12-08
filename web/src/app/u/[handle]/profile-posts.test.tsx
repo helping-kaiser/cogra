@@ -15,6 +15,7 @@
 // - :53-55 the back arrow's noun table: `back-origin.test.ts`; :59 the lit
 //   slot: `shell.test.tsx`.
 
+import { InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,8 +37,9 @@ import { stanceHandlers } from "@/test/stance";
 import { ProfileScreen } from "./profile-view";
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
 
 const server = startMswServer(
@@ -209,6 +211,7 @@ async function leaveOnComments(leave: () => void) {
 beforeEach(() => {
   window.localStorage.clear();
   push.mockReset();
+  replace.mockReset();
   forgetAllProfileViews();
   forgetStream();
 });
@@ -480,20 +483,59 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     expect(families).toEqual([]);
   });
 
-  it("the_readers_own_profile_lands_on_posts_from_its_root_and_by_its_handle", async () => {
+  it("the_readers_own_profile_lands_on_posts_from_its_root", async () => {
     // Profile.md:25 — "NEVER it lands on Everything or Comments".
     serveOwn();
     const families = serveChronicle();
     servePosts({ "": { posts: [adas("p1")], next: null } });
-    const root = renderWithProviders(<ProfileScreen handle={null} />, { store: signedIn("u-ada") });
-    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
-    expect(lit("postsTab")).toBe("true");
-    root.unmount();
-    serveAda();
-    renderWithProviders(<ProfileScreen handle="ada" from="feed" />, { store: signedIn("u-ada") });
+    renderWithProviders(<ProfileScreen handle={null} />, { store: signedIn("u-ada") });
     expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
     expect(lit("postsTab")).toBe("true");
     expect(families).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  // Profile.md, "WHEN the reader's own profile is tapped from anywhere" (jakob
+  // 2026-12-04, question 6): the Profile tab opens at its root, never a
+  // drill-in in another tab's stack, never a back arrow over it.
+  it("the_readers_own_profile_reached_by_its_handle_hands_over_to_the_profile_tab_root", async () => {
+    serveOwn();
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />, { store: signedIn("u-ada") });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
+    expect(screen.queryByTestId(byNode("profile.header.back"))).toBeNull();
+    expect(screen.queryByTestId(byNode("profile.identity.name"))).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("the_readers_own_profile_by_its_handle_draws_no_drill_in_frame_once_the_viewer_was_read", async () => {
+    // The page load read the viewer already (the root's own read): the route
+    // hands over before its first frame, the back arrow never drawn.
+    serveOwn();
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    const cache = new InMemoryCache();
+    const root = renderWithProviders(<ProfileScreen handle={null} />, { store: signedIn("u-ada"), cache });
+    await screen.findByTestId("profile-posts");
+    root.unmount();
+    renderWithProviders(<ProfileScreen handle="ada" from="reel" />, { store: signedIn("u-ada"), cache });
+    expect(screen.queryByTestId(byNode("profile.header.back"))).toBeNull();
+    expect(screen.queryByTestId("profile-loading")).toBeNull();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
+  });
+
+  it("someone_elses_profile_by_its_handle_stays_a_drill_in", async () => {
+    server.use(meAs("u1", "pixel"));
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />, { store: signedIn() });
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("profile.header.back"))).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("the_way_back_from_an_everything_act_returns_to_everything_as_it_was_left", async () => {
@@ -607,18 +649,6 @@ describe("the profile's doors carry the origin it was opened with", () => {
     renderWithProviders(<ProfileScreen handle="ada" />);
     await openPostsTab();
     expect(screen.getByTestId("profile-post-p1-link")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
-  });
-
-  // W-REEL-OWN-BACK-NOUN (Reel.md:85; ProfilePosts.md:45).
-  it("your_own_profile_reached_by_handle_opens_a_stream_back_to_your_profile_in_its_stack", async () => {
-    server.use(meAs("u-ada", "ada"));
-    serveAda();
-    serveChronicle();
-    servePosts({ "": { posts: [adas("v1", "9:16")], next: null } });
-    renderWithProviders(<ProfileScreen handle="ada" from="search" />, { store: signedIn("u-ada") });
-    await openPostsTab();
-    fireEvent.click(screen.getByTestId("profile-post-v1-stream-link"));
-    expect(streamBack(heldStream()!.snapshot.origin)).toEqual({ href: "/u/ada?from=search", label: "Back to your profile" });
   });
 });
 
