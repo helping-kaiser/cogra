@@ -486,7 +486,7 @@ class TabNavigationTest {
     }
 
     @Test
-    fun theReadersOwnResultOpensTheirProfileInExploresStackWithExploreLit() {
+    fun theReadersOwnResultOpensTheProfileTabsRootWithProfileLit() {
         search.respond = { _, _ ->
             Outcome.Success(
                 SearchPage(
@@ -504,20 +504,17 @@ class TabNavigationTest {
             compose.onAllNodesWithTag("explore.result:1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).performClick()
-        waitUntilOn { onTop<Profile>() }
+        waitUntilOn(::onOwnProfileRoot)
         waitForTag("profile.identity.name")
 
-        // A screen belongs to the stack it was opened from whatever its
-        // subject; the originating root stays lit (BottomNav.prompt.md;
-        // design/readme.md §13, jakob 2026-11-10).
-        val route = navController.currentBackStackEntry?.toRoute<Profile>()
-        assertThat(route?.handle).isEqualTo("jakob")
-        assertThat(route?.from).isEqualTo("search")
-        assertLit("search")
+        // ONE'S OWN PROFILE IS THE PROFILE TAB'S ROOT from any door, a search
+        // result included (Profile.md:27, jakob 2026-12-04): never a drill-in in
+        // Explore's stack, and Back lands on Feed's root (Profile.md:95).
+        assertLit("profile")
+        assertThat(noProfileDrillIn()).isTrue()
 
         pressBack()
-        waitUntilOn { onTop<Explore>() }
-        waitForTag("explore.result:1")
+        waitUntilOn { onTop<Feed>() }
     }
 
     @Test
@@ -695,7 +692,8 @@ class TabNavigationTest {
         waitForTag("profile.band.gear")
         compose.onNodeWithTag("profile.band.gear").performClick()
         waitUntilOn { onTop<Settings>() }
-        tapSlot("feed")
+        // Settings draws no bar: the tab is left as the bar would leave it.
+        compose.runOnIdle { navController.selectTab(TopLevelTab.FEED, onReselect = {}) }
         waitUntilOn { onTop<Feed>() }
 
         compose.onNodeWithTag("feed.card.authorChip").performClick()
