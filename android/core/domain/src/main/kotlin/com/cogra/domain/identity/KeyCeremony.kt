@@ -125,6 +125,13 @@ enum class DeclineEnd {
     /** The key is attached and kept with no backup. */
     ATTACHED,
 
+    /**
+     * The key this device already held is the attached one, and it reads as
+     * backed up here: the decline ends as attached, its backup standing
+     * (KeyDecline.md:17, jakob 2026-12-07, point 4 (c)).
+     */
+    ATTACHED_BACKED,
+
     /** No answer reached the device; the same key stays for the press again. */
     NOT_SENT,
 
@@ -211,7 +218,8 @@ class KeyCeremony @Inject constructor(
         when (val end = keepAndAttach(declined.seed, declined.keep)) {
             // The slot's key is the attached one: the decline goes on as
             // attached, with that key (KeyDecline.md:15).
-            AttachEnd.Landed, AttachEnd.SlotKeyAttached -> DeclineEnd.ATTACHED
+            AttachEnd.Landed -> DeclineEnd.ATTACHED
+            AttachEnd.SlotKeyAttached -> if (identity.keyBacked()) DeclineEnd.ATTACHED_BACKED else DeclineEnd.ATTACHED
             AttachEnd.ApprovedMeanwhile -> DeclineEnd.APPROVED_MEANWHILE
             is AttachEnd.Fault -> if (end.refused) DeclineEnd.NOT_THROUGH else DeclineEnd.NOT_SENT
         }

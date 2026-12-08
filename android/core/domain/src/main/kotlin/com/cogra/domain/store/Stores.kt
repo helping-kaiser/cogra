@@ -208,6 +208,13 @@ interface IdentityStore {
     suspend fun setKeyBacked(value: Boolean)
 
     /**
+     * Whether the active account's key reads as backed up on this device
+     * (RecoveryCode.md:55: only once this device saw the code typed back and
+     * the upload land, or the key was restored from its backup).
+     */
+    suspend fun keyBacked(): Boolean
+
+    /**
      * The explicit sign-out's purge (Settings.md "Sign out" with the
      * don't-remember switch on): the account's whole custody set — its
      * slot, its compose draft and its seen record (ids and sync watermark;

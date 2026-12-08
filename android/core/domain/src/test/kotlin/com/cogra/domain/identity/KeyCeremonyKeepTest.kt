@@ -74,6 +74,23 @@ class KeyCeremonyKeepTest {
         assertThat(onboarding.attached.map { it.first }.distinct()).containsExactly(publicOf(declined.seed))
     }
 
+    /**
+     * KeyDecline.md:15, :17 (jakob 2026-12-07, point 4): a decline over the held key the account already
+     * runs on ends as attached, and says whether that key reads as backed up here.
+     */
+    @Test
+    fun aDeclineOverTheAttachedHeldKeyCarriesItsBackup() = runTest {
+        val held = ActorKey.generate().seed()
+        identity.seed = held
+        onboarding.status = approvedElsewhere(state = AccountState.APPLICANT, attached = publicOf(held))
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+
+        identity.keyBacked = true
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED_BACKED)
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(onboarding.attached).isEmpty()
+    }
+
     /** Landed with its answer lost, approved since: the account runs on the key, it stays. */
     @Test
     fun aDeclineWhoseAttachLandedStaysEvenWhenApproved() = runTest {

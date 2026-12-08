@@ -372,6 +372,9 @@ class IdentityStoreImpl @Inject constructor(
         if (value) store.put(name, byteArrayOf(1)) else store.remove(name)
     }
 
+    override suspend fun keyBacked(): Boolean =
+        account()?.let { store.get(scoped(it, LockCustodyStoreImpl.BACKED)) } != null
+
     override suspend fun purgeCustodySet() {
         val account = account() ?: return
         // The explicit sign-out's set: the slot AND the account's draft

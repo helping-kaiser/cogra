@@ -51,6 +51,10 @@
     <string name="backup_decline">Not now</string>
     <!-- RecoveryCode.md:33: where the ceremony began, once the backup landed. -->
     <string name="backup_made_and_backed_up">Key made and backed up.</string>
+    <!-- KeyDecline.md:15: where the ceremony began, the declined key attached with no backup. -->
+    <string name="backup_made_no_backup">Key made — no backup yet. You can make a code in settings.</string>
+    <!-- RecoveryCode.md:35, ApplicantWaiting.md:33 (jakob 2026-12-04, question 34): the account already runs on this device's key. -->
+    <string name="backup_code_void">That code doesn\'t work for this account. You can make a new one in settings.</string>
     <string name="backup_code_explainer">Write this code down somewhere safe — on paper is best. It is shown only this once, and we can never recover it for you.</string>
     <string name="backup_decline_title">Continue without a backup?</string>
     <string name="backup_decline_consequence">If this phone is lost or broken, your posts, relationships, and standing are permanently lost with it. Your login would survive, but the actor behind it can never be restored. You can create a backup later in Settings.</string>

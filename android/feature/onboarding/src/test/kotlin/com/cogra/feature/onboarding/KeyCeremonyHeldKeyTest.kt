@@ -126,7 +126,10 @@ class KeyCeremonyHeldKeyTest {
         assertThat(identity.seed).isEqualTo(held)
     }
 
-    /** The code road over the attached key: no keep, no upload, the ceremony ends with no snackbar. */
+    /**
+     * The code road over the attached key: no keep, no upload, and the snackbar where the road ends says
+     * the shown code is void (RecoveryCode.md:35; ApplicantWaiting.md:33, jakob 2026-12-04, question 34).
+     */
     @Test
     fun aReenteredCodeRoadOverTheAttachedKeyKeepsAndUploadsNothing() = runTest(dispatcher) {
         val bound = ActorKey.generate().seed()
@@ -142,5 +145,22 @@ class KeyCeremonyHeldKeyTest {
         assertThat(account.uploaded).isNull()
         assertThat(vm.state.value.done).isTrue()
         assertThat(vm.state.value.backedUp).isFalse()
+        assertThat(vm.state.value.ending).isEqualTo(CeremonyEnding.VOID_CODE)
+    }
+
+    /** KeyDecline.md:17 (jakob 2026-12-07, point 4): a decline over a held key that is attached and backed up. */
+    @Test
+    fun aDeclineOverABackedAttachedKeySaysKeyMadeAndBackedUp() = runTest(dispatcher) {
+        val held = ActorKey.generate().seed()
+        identity.seed = held
+        identity.keyBacked = true
+        onboarding.status = standing(approved = false, attached = publicOf(held), state = AccountState.APPLICANT)
+        val vm = KeyCeremonyViewModel(ceremony, flow())
+        vm.onDeclineBackup()
+        vm.onConfirmDecline()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.done).isTrue()
+        assertThat(identity.seed).isEqualTo(held)
+        assertThat(vm.state.value.ending).isEqualTo(CeremonyEnding.BACKED_UP)
     }
 }

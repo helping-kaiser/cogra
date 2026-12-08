@@ -252,6 +252,8 @@ class FakeIdentityStore : IdentityStore {
         keyBacked = value
     }
 
+    override suspend fun keyBacked(): Boolean = keyBacked
+
     /** How many times the explicit sign-out's custody-set purge ran. */
     var custodyPurges = 0
 
