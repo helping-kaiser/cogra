@@ -93,7 +93,7 @@ class LockLostNoticeTest {
             useUnmergedTree = true,
         ).fetchSemanticsNodes()
         assertThat(clickable).hasSize(1)
-        node("feed.lockLostNotice.dismiss").assertTextEquals("Got it").performClick()
+        compose.onNodeWithTag("feed.lockLostNotice.dismiss").assertTextEquals("Got it").performClick()
         assertThat(gotIt).isEqualTo(1)
     }
 
