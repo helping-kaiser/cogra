@@ -1566,7 +1566,10 @@ describe("the stream's menu (ReelMenu.md)", () => {
     // again; taken, the line goes and the mark stands.
     it("the_own_removal_closed_on_stands_its_line_on_the_rails_plate_beside_the_face", async () => {
       const at = new Date(Date.now() - 60_000).toISOString();
-      const gate = { calls: 0, release: (_answer: "lost" | "taken") => {} };
+      const gate: { calls: number; release: (answer: "lost" | "taken") => void } = {
+        calls: 0,
+        release: () => {},
+      };
       let removed = false;
       server.use(
         gqlLink.mutation("RemoveContent", async () => {
@@ -1620,7 +1623,8 @@ describe("the stream's menu (ReelMenu.md)", () => {
       expect(line()!.querySelector(".text-error")).toBeNull();
       expect(screen.getByTestId("reel-removal-line-retry")).toHaveClass("text-inherit");
       expect(screen.queryByTestId(byNode("reel.stage.removalMark"))).toBeNull();
-      expect(snack()).not.toHaveTextContent("didn't go through");
+      // The failure stands once, on the plate — never also on the snackbar.
+      expect(screen.getAllByText("That didn't go through.")).toHaveLength(1);
       // Retry asks the same removal again; taken, the line goes and the mark stands.
       fireEvent.click(screen.getByTestId("reel-removal-line-retry"));
       await waitFor(() => expect(gate.calls).toBe(2));
