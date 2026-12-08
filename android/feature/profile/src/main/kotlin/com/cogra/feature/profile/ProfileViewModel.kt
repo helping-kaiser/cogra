@@ -250,15 +250,7 @@ class ProfileViewModel @Inject constructor(
                 // The fault reflects the last completed fetch: loaded
                 // content stays; only the nothing-loaded state goes
                 // full-screen (the shared degrade rule).
-                // A pull over a listing tab says so above the list (pullFailed).
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        refreshing = false,
-                        transportFailed = it.profile == null,
-                        pullFailed = it.pullFailed || (pulled && it.pullFaultStands()),
-                    )
-                }
+                _state.update { it.readFailed(pulled) }
                 null
             }
         }
@@ -404,6 +396,14 @@ class ProfileViewModel @Inject constructor(
  * `true` and the line stands over the empty tab too.
  */
 internal fun ProfileUiState.pullFaultStands(): Boolean = listed > 0
+
+/** The profile's own read did not arrive: a pull over a listing tab says so above the list. */
+private fun ProfileUiState.readFailed(pulled: Boolean): ProfileUiState = copy(
+    loading = false,
+    refreshing = false,
+    transportFailed = profile == null,
+    pullFailed = pullFailed || (pulled && pullFaultStands()),
+)
 
 /** The tab a saved id names; an id no tab carries any more names none. */
 private fun tabById(id: String): ProfileTab? = ProfileTab.entries.firstOrNull { it.id == id }

@@ -676,23 +676,7 @@ private fun ProfileColumn(
         item(key = "list-top") {
             Spacer(Modifier.fillMaxWidth().height(LIST_TOP))
         }
-        // A PULL THAT DID NOT ARRIVE OVER WHAT THE TAB LISTS (Profile.md:99,
-        // ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37;
-        // `ChronicleRows`' and `ProfileTabRefreshFault`'s `refresh-failed`):
-        // the feed's refresh shape with the profile's noun, above the first
-        // card or act, what is shown staying live under it. Retry is the pull
-        // again; the line goes once that refresh arrives. Where it may stand
-        // is the view model's one rule (`pullFaultStands`).
-        if (state.pullFailed) {
-            item(key = "refresh-fault") {
-                RefreshFault(
-                    message = stringResource(R.string.profile_refresh_fault),
-                    onRetry = actions.onRetry,
-                    node = view / "refreshFault",
-                    modifier = Modifier.padding(start = Space.x4, end = Space.x4, bottom = LIST_GAP),
-                )
-            }
-        }
+        pullFault(state.pullFailed, view, actions.onRetry)
         if (state.listed == 0 && !state.rowsLoading && !state.pageFailed) {
             item(key = "empty") { TabEmpty(state.tab, state.applicant && state.own, view) }
         }
@@ -706,6 +690,27 @@ private fun ProfileColumn(
                 firstPage = firstPageOf(state, view),
             )
         }
+    }
+}
+
+/**
+ * A PULL THAT DID NOT ARRIVE OVER WHAT THE TAB LISTS (Profile.md:99,
+ * ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37;
+ * `ChronicleRows`' and `ProfileTabRefreshFault`'s `refresh-failed`): the
+ * feed's refresh shape with the profile's noun, above the first card or act,
+ * what is shown staying live under it. Retry is the pull again; the line goes
+ * once that refresh arrives. Where it may stand is the view model's one rule
+ * (`pullFaultStands`).
+ */
+private fun LazyListScope.pullFault(failed: Boolean, view: DataNode, onRetry: () -> Unit) {
+    if (!failed) return
+    item(key = "refresh-fault") {
+        RefreshFault(
+            message = stringResource(R.string.profile_refresh_fault),
+            onRetry = onRetry,
+            node = view / "refreshFault",
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, bottom = LIST_GAP),
+        )
     }
 }
 
