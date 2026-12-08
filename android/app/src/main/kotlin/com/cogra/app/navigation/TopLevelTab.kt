@@ -75,6 +75,27 @@ internal fun NavController.selectTab(tab: TopLevelTab, onReselect: () -> Unit) {
 }
 
 /**
+ * ONE'S OWN PROFILE IS THE PROFILE TAB'S ROOT, whatever door opened it
+ * (Profile.md:27; Reel.md:163): [drillIn], the reader's own profile opened by
+ * handle in some stack, leaves, and the Profile tab opens at its root — the
+ * Profile slot lit, the band, no back arrow — never a drill-in in another
+ * tab's stack. The tab's root comes back at the scroll it was left, as the
+ * slot's own tap brings it (Profile.md:93).
+ */
+internal fun NavController.handOverToOwnProfile(drillIn: NavBackStackEntry) {
+    if (currentBackStackEntry?.id != drillIn.id) return
+    if (previousBackStackEntry == null) {
+        // Nothing under it to return to: the app opens on its roots, Feed's under the Profile tab's.
+        startOnFeedRoot()
+        switchTo(TopLevelTab.PROFILE)
+        return
+    }
+    popBackStack()
+    if (currentBackStackEntry?.destination.tab() != TopLevelTab.PROFILE) switchTo(TopLevelTab.PROFILE)
+    popToRoot(TopLevelTab.PROFILE)
+}
+
+/**
  * Pops [tab]'s stack to its root, at the scroll it was left.
  *
  * By destination, not by route value: the Profile tab's root and the
