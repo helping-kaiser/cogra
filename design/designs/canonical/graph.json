@@ -2925,7 +2925,6 @@
     { "from": "Settings", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "board": "Profile", "case": "back where the gear was" }, { "board": "ProfileApplicant", "case": "applicant days" }] },
     { "from": "Settings", "via": 2, "kind": "advance", "label": "Light / Dark / Auto", "to": [{ "terminal": "self", "case": "the page repaints — the choice is this device's, never the account's" }] },
     { "from": "Settings", "via": 3, "kind": "advance", "label": "how a stance is taken", "to": [{ "terminal": "self", "case": "one of three — it replaces the pad everywhere" }] },
-    { "from": "Settings", "via": 4, "kind": "advance", "label": "Confirm multi-action submits", "to": [{ "terminal": "self", "case": "the switch flips" }] },
     { "from": "Settings", "via": 5, "kind": "advance", "label": "Default license", "to": [{ "board": "SettingsLicense", "case": "the license sheet over settings — the same question the seal asks, set here as what every new post starts from" }] },
     { "from": "Settings", "via": 6, "kind": "advance", "label": "What your feed shows", "to": [{ "board": "SettingsReading", "case": "the filter sheet over settings — the same control the feed carries, set here as the default every feed opens with" }] },
     { "from": "Settings", "via": 7, "kind": "advance", "label": "Show exact values", "to": [{ "terminal": "self", "case": "the switch flips — the exact numbers appear beside every face and glyph, on this device only" }] },

@@ -4692,12 +4692,6 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
           node="writing"
         >
-          <SettingsRow
-            checked
-            label="Confirm multi-action submits"
-            onOpen={() => {}}
-            node="confirm"
-          />
           <SettingsRow label="Default license" value="Public domain" onOpen={() => {}} node="license" />
         </SettingsGroup>
 

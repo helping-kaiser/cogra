@@ -2127,7 +2127,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Dark</button>", tag: "button" },
     { n: 2, find: ">Auto</button>", tag: "button" },
     { n: 3, find: 'name="settings-stance-input"', tag: "label", all: true },
-    { n: 4, find: ">Confirm multi-action submits</span>", tag: "button" },
     { n: 5, find: ">Default license</span>", tag: "button" },
     { n: 6, find: ">What your feed shows</span>", tag: "button" },
     { n: 7, find: ">Show exact values</span>", tag: "button" },
