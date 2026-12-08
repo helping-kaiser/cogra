@@ -281,7 +281,8 @@ class TraceScreenTest {
         text("feedEntry.stepsLabel").assertTextEquals("The steps")
         inRow("feedEntry.step:1", "feedEntry.step.title").assertTextEquals("Your opinion of @ada")
         inRow("feedEntry.step:1", "feedEntry.step.trailing").assertTextEquals("8d")
-        inRow("feedEntry.step:2", "feedEntry.step.title").assertTextEquals("@ada published it")
+        // A step another person gave names no giver (RankPath.md:21-25).
+        inRow("feedEntry.step:2", "feedEntry.step.title").assertTextEquals("Published it")
         inRow("feedEntry.step:2", "feedEntry.step.trailing").assertTextEquals("2h")
         compose.onAllNodesWithTag("feedEntry.step.value", useUnmergedTree = true).assertCountEquals(0)
     }
@@ -294,9 +295,9 @@ class TraceScreenTest {
     }
 
     @Test
-    fun a_borrowed_step_reads_in_the_third_person() {
+    fun a_borrowed_step_reads_in_the_other_persons_form() {
         render(answered(TraceCast.borrowedAnswer(), borrowed = true), args(level = TraceLevel.Path(1)))
-        inRow("feedEntry.step:1", "feedEntry.step.title").assertTextEquals("@mira's opinion of @ada")
+        inRow("feedEntry.step:1", "feedEntry.step.title").assertTextEquals("Opinion of @ada")
     }
 
     // ── RankHop ──────────────────────────────────────────────────────────
@@ -306,13 +307,20 @@ class TraceScreenTest {
         render(answered(), args(level = TraceLevel.Step(1, 1)))
         text("feedEntry.header.title").assertTextEquals("One step")
         compose.onNodeWithTag("feedEntry.header.back").assertContentDescriptionEquals("Back to the path")
-        text("feedEntry.note").assertTextEquals("Your opinion of @ada — the first of this path's two steps.")
+        // The note names the step by its giver alone (RankHop.md:7; the board).
+        text("feedEntry.note").assertTextEquals("Your opinion of @ada")
         text("feedEntry.behind.value").assertTextEquals("2 opinions")
         text("feedEntry.newest.value").assertTextEquals("8d")
         text("feedEntry.foldNote").assertTextEquals(
-            "You have given @ada two opinions. They add up to one, and that one is what carries — " +
-                "the same adding up the pad shows you as your current opinion.",
+            "You have given @ada two opinions. They add up to one, and that one is what carries.",
         )
+    }
+
+    // RankHop.md:11: a publish step's note is the row's words with the giver's handle in front.
+    @Test
+    fun a_publish_steps_note_names_its_giver() {
+        render(answered(), args(level = TraceLevel.Step(1, 2)))
+        text("feedEntry.note").assertTextEquals("@ada published it")
     }
 
     @Test
@@ -354,6 +362,17 @@ class TraceScreenTest {
         text("feedEntry.header.title").assertTextEquals("What landed")
         compose.onNodeWithTag("feedEntry.header.back").assertContentDescriptionEquals("Back to the step")
         text("feedEntry.note").assertTextEquals("The two records behind your opinion of @ada.")
+        text("feedEntry.closingNote")
+            .assertTextEquals("These records are public. Anyone can run the same sum and land on the same number.")
+    }
+
+    // RankRecords.md:5 (jakob 2026-12-07, point 7 (a)): a publish step's one
+    // record has no line over it, its row saying what it is.
+    @Test
+    fun a_publish_steps_record_stands_under_no_line() {
+        render(answered(), args(level = TraceLevel.Records(1, 2)))
+        compose.onAllNodesWithTag("feedEntry.note", useUnmergedTree = true).assertCountEquals(0)
+        inRow("feedEntry.record:act:u-ada:1:publish", "feedEntry.record.what").assertTextEquals("Published it")
         text("feedEntry.closingNote")
             .assertTextEquals("These records are public. Anyone can run the same sum and land on the same number.")
     }
