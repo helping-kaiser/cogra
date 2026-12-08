@@ -94,10 +94,10 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeOutcomeOf, ProfileChangeNotice } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, composeOutcomeOf, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
-import { profileChangeFates, useProfileChangeExpired } from "@/lib/profile/profile-change-fate";
+import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
 import {
   forgetFeedSheet,
   recallFeed,
@@ -405,12 +405,18 @@ export function FeedView({
   // still what is cut from it. Signed out, there is no reader and no record.
   const reader = phase === "signedIn" ? account : null;
   const router = useRouter();
-  const outcome = composeOutcomeOf(useSearchParams().get("compose"));
+  const search = useSearchParams();
+  const outcome = composeOutcomeOf(search.get("compose"));
+  const outcomeAt = composeNoticeAt(search.get("at"));
   // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:101) arrives
   // here: the feed asks after the reader's waiting profile writes as it opens
   // — one read per waiting write, none when none waits — and the notice
   // stands until its Dismiss (`profile-change-fate.ts`).
   const profileChangeExpired = useProfileChangeExpired();
+  const profileChangeExpiredAt = useProfileChangeExpiredAt();
+  // Whether the post's card is the newer of the two did-not-land cards
+  // (ComposeExpired.md:17), and so stands first.
+  const postLeads = postNoticeLeads(outcomeAt, profileChangeExpiredAt);
   useEffect(() => {
     if (reader === null) return;
     void profileChangeFates
@@ -1113,20 +1119,25 @@ export function FeedView({
           {phase === "signedIn" && (
             <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
           )}
-          {/* What the wizard just did, if anything: a task card at the head of
-              the list, full width like the posts under it (ComposeExpired).
-              Dismissing drops the query value, so the notice cannot come
-              back on a reload. */}
-          {outcome !== null && (
-            <li>
+          {/* THE DID-NOT-LAND CARDS, newest first as DidntSign's rows stand
+              (ComposeExpired.md:17, jakob 2026-12-04 question 13): what the
+              wizard just did — a task card at the head of the list, full
+              width like the posts under it, whose Dismiss drops the query
+              value so it cannot come back on a reload — and the profile
+              family of the same card (:13), kept on the device until Dismiss. */}
+          {outcome !== null && postLeads && (
+            <li key="post">
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
             </li>
           )}
-          {/* The profile family of the same card (ComposeExpired.md:13), in
-              the same place, kept on the device until Dismiss. */}
           {phase === "signedIn" && profileChangeExpired && (
-            <li>
+            <li key="profile">
               <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
+            </li>
+          )}
+          {outcome !== null && !postLeads && (
+            <li key="post">
+              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
             </li>
           )}
           {shown.map((post, index) => (

@@ -192,6 +192,28 @@ describe("what a press can come to", () => {
     expect(handlers.onBack).toHaveBeenCalledTimes(1);
   });
 
+  // ProfileEditSeal.md (jakob 2026-12-04, question 14): WHEN the staged change
+  // expires before its signing is taken -> the seal closes … AND NEVER the bug
+  // notice answers.
+  it("closes the seal on a change that expired before its signing was taken, never the bug notice", async () => {
+    const handlers = draw({
+      sign: async () =>
+        outcomeOf([
+          {
+            kind: "refused",
+            id: "w0",
+            errors: [{ code: "STAGED_WRITE_EXPIRED", message: "garbage-collected unlanded", field: null }],
+          },
+        ]),
+    });
+    await press();
+    expect(handlers.onClosed).toHaveBeenCalledTimes(1);
+    expect(handlers.onTaken).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("profile-edit-seal-bug")).toBeNull();
+    expect(screen.queryByText(BUG_TITLE)).toBeNull();
+    expect(screen.getByTestId("head")).toHaveTextContent("none");
+  });
+
   it("puts the key-absent notice there when the key is not on this browser, signing nothing", async () => {
     const run = vi.fn(async (): Promise<ProfileChangeOutcome> => ({ kind: "taken" }));
     draw({ sign: run, hasKey: async () => false });

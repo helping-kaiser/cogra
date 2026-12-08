@@ -110,3 +110,43 @@ describe("profileChangeFates", () => {
     expect(fates.expired()).toBe(false);
   });
 });
+
+// ComposeExpired.md:17 (question 13) and ProfileEditSeal.md (question 14): the
+// notice keeps when it arrived, so the did-not-land cards stand newest first.
+describe("the notice's arrival", () => {
+  function clocked(start: number) {
+    const storage = safeStorage("session");
+    storage.clear();
+    let time = start;
+    const fates = createProfileChangeFates({ storage, accounts: accounts("acct-1"), now: () => time });
+    return { fates, storage, tick: (to: number) => (time = to) };
+  }
+
+  it("a change expired before its signing is taken raises the notice now; a second keeps the first arrival", () => {
+    const { fates, tick } = clocked(1_000);
+    expect(fates.expiredAt()).toBeNull();
+    fates.raise("acct-1");
+    expect(fates.expired()).toBe(true);
+    expect(fates.expiredAt()).toBe(1_000);
+    tick(2_000);
+    fates.raise("acct-1");
+    expect(fates.expiredAt()).toBe(1_000);
+    fates.dismiss();
+    expect(fates.expiredAt()).toBeNull();
+  });
+
+  it("an expiry found by settle arrives when it is found", async () => {
+    const { fates, tick } = clocked(5_000);
+    fates.watch("acct-1", ["w-1"]);
+    tick(7_000);
+    await fates.settle(answering({ "w-1": "expired" }));
+    expect(fates.expiredAt()).toBe(7_000);
+  });
+
+  it("a notice kept by an earlier build, with no time, still stands as the oldest", () => {
+    const { fates, storage } = clocked(9_000);
+    storage.setItem("cogra.profileChangeFate.acct-1", JSON.stringify({ watching: [], expired: true }));
+    expect(fates.expired()).toBe(true);
+    expect(fates.expiredAt()).toBe(0);
+  });
+});
