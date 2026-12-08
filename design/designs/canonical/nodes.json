@@ -91,7 +91,7 @@
       "keys": {
         "feed.applicationFault": "the application chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -237,7 +237,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -363,7 +363,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -467,7 +467,7 @@
       "keys": {
         "feed.application.fault": "the signing chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -591,7 +591,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -716,7 +716,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -1321,7 +1321,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.citedBySheet.citation": "the citation's position in the list, newest first, counted from 1 (the cited-by sheet)",
         "postDetail.citedBySheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -1451,7 +1451,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2025,7 +2025,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -2210,7 +2210,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2387,7 +2387,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2564,7 +2564,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2737,7 +2737,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -2949,7 +2949,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -3147,7 +3147,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -3324,7 +3324,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -3508,7 +3508,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)"
       },
@@ -3670,7 +3670,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)"
       },
@@ -4038,7 +4038,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -4330,7 +4330,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -5639,7 +5639,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -5792,7 +5792,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -5912,7 +5912,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -6077,7 +6077,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -6238,7 +6238,7 @@
       "prefix": "feed",
       "keys": {
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "feed.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)"
+        "feed.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)"
       },
       "nodes": {
         "feed.commentCard": [
@@ -6321,7 +6321,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6440,7 +6440,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6739,7 +6739,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6861,7 +6861,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -7108,7 +7108,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.keyCard": "the code chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -7223,7 +7223,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7366,7 +7366,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)"
       },
@@ -7501,7 +7501,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7628,7 +7628,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7765,7 +7765,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7880,7 +7880,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -8025,7 +8025,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -8182,7 +8182,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8415,7 +8415,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8546,7 +8546,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8669,7 +8669,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8772,7 +8772,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8921,7 +8921,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.filterSheet.people.everyone": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.sign": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -9125,7 +9125,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.filterSheet.topic.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
@@ -9294,7 +9294,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -9413,10 +9413,10 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "history.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
         "history.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)",
@@ -9725,7 +9725,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -9894,7 +9894,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -10059,7 +10059,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
@@ -10241,7 +10241,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -10409,7 +10409,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -10619,7 +10619,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -10731,7 +10731,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -10845,7 +10845,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
         "history.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
@@ -11108,7 +11108,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -12279,7 +12279,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12381,7 +12381,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12659,7 +12659,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12838,7 +12838,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12994,7 +12994,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13099,7 +13099,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13200,7 +13200,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13394,7 +13394,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13555,7 +13555,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.refreshFault": "the read chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -13664,7 +13664,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13756,7 +13756,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)"
       },
@@ -13861,7 +13861,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.opinionsSheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.opinionsSheet.opinion": "the opinion holder's id, the lowercase UUID the wire carries (the opinions sheet)",
@@ -14064,7 +14064,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -14345,7 +14345,7 @@
       "prefix": "profile",
       "keys": {
         "profile.comments.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "profile.comments.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.comments.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.comments.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.comments.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "profile.comments.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -15614,7 +15614,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -15792,7 +15792,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -15970,7 +15970,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -16092,7 +16092,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -16266,7 +16266,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -16447,7 +16447,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "profile.posts.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -16619,7 +16619,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -16748,7 +16748,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -16884,7 +16884,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "profile.posts.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -17532,7 +17532,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -17630,7 +17630,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -18314,7 +18314,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -18655,7 +18655,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -18772,7 +18772,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -19035,7 +19035,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -19208,10 +19208,10 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "postDetail.threadSheet.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)"
+        "postDetail.threadSheet.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -19687,7 +19687,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -19916,10 +19916,10 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "saved.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -20172,7 +20172,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -20336,7 +20336,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -20534,7 +20534,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -20641,7 +20641,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -20750,7 +20750,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -21003,7 +21003,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -23375,11 +23375,11 @@
       "prefix": "tagPage",
       "keys": {
         "tagPage.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "tagPage.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "tagPage.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "tagPage.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "tagPage.claim": "the tagged thing's id, the lowercase UUID the wire carries — the post's or the comment's the claim stands above (TaggedRow, the tag page)",
         "tagPage.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "tagPage.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "tagPage.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "tagPage.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "tagPage.empty": "the leftOut chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "tagPage.leftOut": "the leftOut chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -23686,7 +23686,7 @@
       "prefix": "tagPage",
       "keys": {
         "tagPage.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "tagPage.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "tagPage.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "tagPage.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "tagPage.claim": "the tagged thing's id, the lowercase UUID the wire carries — the post's or the comment's the claim stands above (TaggedRow, the tag page)",
         "tagPage.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -24244,7 +24244,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.vouchCard.dismissFault": "the vouchCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },

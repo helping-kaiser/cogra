@@ -95,7 +95,7 @@ export const KEY_RULES = {
   day: "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
   entry: "the saved thing's title, or an untitled post's stand-in (a words post's first line, a media post's kind and author's handle: Pictures by @ada, A video by @ada), lowercased, each run of other characters one - (Saved)",
   expiryOption: "the expiry's length as its row prints it, lowercased, each run of other characters one - (the invite's expiry chooser)",
-  frame: "the picture's position in the post's media, counted from 1 (MediaGallery)",
+  frame: "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
   group: "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
   heldTopic: "the held topic's name, without # (Your topics)",
   link: "the invite link's id, the link's last path segment (Invites' live links)",
