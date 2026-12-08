@@ -698,6 +698,8 @@ class OnboardingViewModelsTest {
         assertThat(identity.pendingBlob).isNull()
         assertThat(vm.state.value.recoveryCode).isNull()
         assertThat(vm.state.value.backedUp).isFalse()
+        // KeyDecline.md:15: the snackbar where the ceremony began.
+        assertThat(vm.state.value.ending).isEqualTo(CeremonyEnding.NO_BACKUP)
     }
 
     // ----------------------------------------------------------------
