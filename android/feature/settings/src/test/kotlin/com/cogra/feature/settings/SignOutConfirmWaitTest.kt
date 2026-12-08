@@ -41,7 +41,7 @@ class SignOutConfirmWaitTest {
         compose.mainClock.advanceTimeByFrame()
     }
 
-    private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+    private fun node(tag: String) = compose.onNodeWithTag(tag)
 
     @Test
     fun `the_pressed_answer_reads_signing_out_past_200ms_never_a_spinner`() {
