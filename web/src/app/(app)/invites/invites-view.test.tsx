@@ -103,8 +103,9 @@ function show(
 }
 
 const rows = () => screen.queryAllByTestId("invites.application");
+// A row is keyed by its application's id; the fixtures' ids are `app-<handle>`.
 const row = (handle: string) =>
-  rows().find((element) => element.getAttribute("data-testid-key") === handle) as HTMLElement;
+  rows().find((element) => element.getAttribute("data-testid-key") === `app-${handle}`) as HTMLElement;
 const rowPress = (handle: string) => within(row(handle)).getByTestId(`invites-application-app-${handle}-open`);
 
 beforeEach(() => {
@@ -135,11 +136,11 @@ describe("Invites (behavior/Invites.md)", () => {
     expect(groups).toEqual(["Many uses · 4 waiting", "Single use · 1 waiting"]);
     // :11, :13 — @imke is oldest and not ready, and still stands first.
     expect(rows().map((e) => e.getAttribute("data-testid-key"))).toEqual([
-      "imke",
-      "vora81",
-      "vora82",
-      "vora83",
-      "rafa",
+      "app-imke",
+      "app-vora81",
+      "app-vora82",
+      "app-vora83",
+      "app-rafa",
     ]);
     // :19 the handle alone; :21 the reader's fact, never the missing proof.
     expect(within(row("imke")).getByTestId("invites.application.title")).toHaveTextContent("@imke");
@@ -373,7 +374,7 @@ describe("Invites (behavior/Invites.md)", () => {
       signer: fakeWriteSigner({ hasKey: () => Promise.resolve(false) }),
     });
     await screen.findAllByTestId("invites.application");
-    expect(rows()[0].getAttribute("data-testid-key")).toBe("noor");
+    expect(rows()[0].getAttribute("data-testid-key")).toBe("app-noor");
     await waitFor(() =>
       expect(within(row("noor")).getByTestId("invites.application.second")).toHaveTextContent(
         "Waiting for your key",
@@ -421,6 +422,28 @@ describe("Invites (behavior/Invites.md)", () => {
     expect(await screen.findByTestId("invites-snackbar")).toHaveTextContent(
       "@noor is already waiting in your invites.",
     );
+  });
+
+  // VouchAsk.md:17, :27, :31 — the ask link's arrival stands at the asker's
+  // row: the handle it carries is resolved to the row keyed by the
+  // application's id.
+  it("an ask link's arrival scrolls to the asker's row, keyed by the application's id", async () => {
+    const scrolled = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrolled });
+    try {
+      carryToInvites({ kind: "alreadyWaiting", handle: "noor" });
+      show({ queue: [...boardQueue(), application({ handle: "noor", link: null, createdAt: daysAgo(2) })] });
+      await screen.findAllByTestId("invites.application");
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+      const target = scrolled.mock.contexts[0] as HTMLElement;
+      expect(target).toBe(row("noor"));
+      expect(target.getAttribute("data-testid-key")).toBe("app-noor");
+      expect(scrolled).toHaveBeenCalledWith({ block: "center" });
+    } finally {
+      if (original) Object.defineProperty(Element.prototype, "scrollIntoView", original);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it.each([
@@ -1155,7 +1178,7 @@ describe("the closing dialogs (behavior/RejectConfirm.md, RejectAllConfirm.md)",
     expect(within(dialog).getByTestId("invites.dialog.close")).toHaveTextContent("Close them");
     expect(within(dialog).getByTestId("invites.dialog.keep")).toHaveTextContent("Keep them");
     fireEvent.click(within(dialog).getByTestId("invites.dialog.close"));
-    await waitFor(() => expect(rows().map((r) => r.getAttribute("data-testid-key"))).toEqual(["rafa"]));
+    await waitFor(() => expect(rows().map((r) => r.getAttribute("data-testid-key"))).toEqual(["app-rafa"]));
     expect(link).toBe(MANY.id);
   });
 

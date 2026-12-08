@@ -264,12 +264,17 @@ export function InvitesView({
         document.querySelector<HTMLElement>('[data-testid="invites.empty.create"], [data-testid="invites.create"]');
       focusable?.focus();
     }
+    // The arrival names the asker by handle; the row is keyed by its
+    // application's id, so the handle is resolved to that id first.
     const at = standAt.current;
     if (at !== null) {
       standAt.current = null;
-      document
-        .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${at}"]`)
-        ?.scrollIntoView?.({ block: "center" });
+      const id = read.queue.find((application) => application.handle === at)?.id;
+      if (id !== undefined) {
+        document
+          .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${id}"]`)
+          ?.scrollIntoView?.({ block: "center" });
+      }
     }
   }, [read]);
 
@@ -611,7 +616,8 @@ function ApplicationRow({
     [client, guard, signer, base, application],
   );
   const handle = handleOf(application);
-  const node = instance(ROOT, "application", application.handle);
+  // Keyed by the application's id, the lowercase UUID the wire carries.
+  const node = instance(ROOT, "application", application.id);
   const ready = approvable(application);
 
   return (
