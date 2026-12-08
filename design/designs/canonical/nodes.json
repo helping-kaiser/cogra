@@ -13865,7 +13865,7 @@
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.opinionsSheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.opinionsSheet.opinion": "the opinion holder's id, the lowercase UUID the wire carries (the opinions sheet)",
-        "postDetail.opinionsSheet.redactedOpinion": "the deleted holder's actor id, the lowercase UUID the wire carries (the opinions sheet, where a holder who deleted their account has no handle left to key by)"
+        "postDetail.opinionsSheet.redactedOpinion": "the deleted holder's id, the lowercase UUID the wire carries (the opinions sheet)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -17283,7 +17283,7 @@
     "ProfileStances": {
       "prefix": "profileStances",
       "keys": {
-        "profileStances.list.redactedRow": "the deleted account's actor id, the lowercase UUID the wire carries (the opinions page, where a person who deleted their account has no handle left to key by)",
+        "profileStances.list.redactedRow": "the deleted account's id, the lowercase UUID the wire carries (the opinions page)",
         "profileStances.list.row": "the id of the person the row names, the lowercase UUID the wire carries — the opinion's holder on the On tab, the one it is held on on the By tab (the opinions page)",
         "profileStances.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -21979,7 +21979,7 @@
       "prefix": "settings",
       "keys": {
         "settings.hiddenSheet.list.account": "the hidden person's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
-        "settings.hiddenSheet.list.redactedAccount": "the deleted account's actor id, the lowercase UUID the wire carries (the hidden-accounts sheet, where a deleted account has no handle left to key by)",
+        "settings.hiddenSheet.list.redactedAccount": "the deleted account's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
         "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
       },
       "nodes": {

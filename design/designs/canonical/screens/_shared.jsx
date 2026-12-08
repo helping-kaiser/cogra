@@ -5722,8 +5722,8 @@ function TraceStepLine({ text }) {
 
    ONE HOLDER DELETED THEIR ACCOUNT (round 29, seam 254 item 12): their row
    stands where its value puts it, `StanceRow`'s `redacted`, keyed by the
-   actor's id — the one `ProfileStances` draws — since a deleted holder has no
-   handle left. It is one of the nine the count names (`MIRA_GALLERY_POST`'s
+   deleted holder's id — the one `ProfileStances` draws. It is one of the nine
+   the count names (`MIRA_GALLERY_POST`'s
    `opinions`). */
 const POST_OPINION_HOLDERS = [
   { id: MIRA.id, name: MIRA.displayName, handle: MIRA.handle, src: "inviter.jpg", pDirected: 0.9, pInterest: 0.25 },

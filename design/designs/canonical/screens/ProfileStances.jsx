@@ -40,10 +40,9 @@
    A DELETED ACCOUNT'S ROW (round 27, seam 252) stands in the list as any
    other, where its value puts it — `StanceRow`'s `redacted`: the reserved
    disc, `Deleted account`, no handle line, the opinion read as any row's,
-   the row a door to the deleted account's page. It has no handle to key by,
-   so it is its own node, `redactedRow`, keyed by the actor's id, the
-   lowercase UUID the wire carries — `row`'s rule names the handle, and a
-   registered rule is never reworded (`redactedAccount`, ruling 56(c)). The
+   the row a door to the deleted account's page. It is its own node,
+   `redactedRow`, keyed by the deleted account's id, the lowercase UUID the
+   wire carries (`redactedAccount`, ruling 56(c)). The
    page
    browses — the header and the tabs collapse with the scroll (readme §4,
    *Browse collapses, task pins*). */
