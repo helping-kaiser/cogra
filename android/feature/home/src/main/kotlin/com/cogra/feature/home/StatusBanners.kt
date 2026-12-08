@@ -102,6 +102,7 @@ fun StatusBannersRoute(
             onPutAway = viewModel::onPutCardAway,
         ),
         securityNotice = { SecurityNoticeCardRoute(onChangePassword = onChangePassword) },
+        lockLostNotice = { LockLostNoticeRoute() },
     )
 }
 
@@ -220,13 +221,21 @@ fun StatusBanners(
      * and the pending notice stays kept until the feed's `Got it`.
      */
     securityNotice: @Composable () -> Unit = {},
+    /**
+     * The dead lock's notice (FeedLockLost.md:3, :7): at the feed's head after
+     * the security notice, owing nothing to the account state either.
+     */
+    lockLostNotice: @Composable () -> Unit = {},
 ) {
     val layout = StackLayout.of(application.surface)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(layout.gap),
     ) {
-        if (application.surface == ApplicationSurface.FEED) securityNotice()
+        if (application.surface == ApplicationSurface.FEED) {
+            securityNotice()
+            lockLostNotice()
+        }
         if (state.loading) return@Column
         if (state.applicant) {
             ApplicantStatus(
