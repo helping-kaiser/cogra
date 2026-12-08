@@ -70,8 +70,9 @@ class ProfilePullFaultViewModelTest {
         SeenTracker(RecordingViewHistoryRepository(), session, scope, testSeenRecord(session, scope))
     }
 
-    private fun viewModel() =
-        ProfileViewModel(SavedStateHandle(), profiles, Account(), seenTracker, SignedProfile(session, TestScope(dispatcher)))
+    private val signed = SignedProfile(session, TestScope(dispatcher))
+
+    private fun viewModel() = ProfileViewModel(SavedStateHandle(), profiles, Account(), seenTracker, signed)
 
     private val offline = Outcome.Failed(IOException("offline"))
 
