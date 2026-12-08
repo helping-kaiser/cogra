@@ -418,8 +418,19 @@ export function StanceControl({
   wide = false,
   overMedia = false,
   lineNode,
+  rowSlot,
   padNode: plainPadNode,
 }: {
+  /**
+   * THE HOST'S ROW-LINE SLOT (`StanceControl.jsx`'s `lineBelow`; jakob
+   * 2026-12-04, questions 4 and 19 (a), and 2026-12-07, points 2 (a) and
+   * 5 (a)): a card that draws one (`RowLineSlot`, under its action row)
+   * hands its element here, and the control places its kept pick's marker,
+   * its settling marker and its row line there instead of under the face,
+   * so the face stays level with the row's other actions. `null` while the
+   * slot is not yet in the document. Absent, the lines stand under the face.
+   */
+  rowSlot?: HTMLElement | null;
   /**
    * The registered pad of a plain (non-variant) pad (`tagPage.actionRow.stance.pad`,
    * TagPageHeldPad): the pad and the parts this control draws itself wear its
@@ -1563,6 +1574,32 @@ export function StanceControl({
   const rowSpeaksSigning = rowSigning && slow;
   const rowState: RowLineState | null = keptBatchSigning ? { kind: "signing" } : rowLine;
 
+  // THE ROW'S LINES, the marker first and the row line under it
+  // (RowSigning.md:37): drawn under the face, or placed in the host's
+  // row-line slot under its action row (`rowSlot`).
+  const rowLines = (
+    <>
+      {/* A PICK KEPT PENDING says what it waits on — never `Still settling`,
+          which is a signed record's (PadPending.md). */}
+      {keptShown && (
+        <PendingMarker
+          testId={`${testIdPrefix}-kept`}
+          node={part(node, "pending")}
+          label={waitingForReview ? "Waiting for your review" : "Waiting for your key"}
+        />
+      )}
+      {/* THE KEPT PICKS JUST SIGNED, until their records are ordered
+          (PadPendingReview.md:21) — never under a pick still kept. */}
+      {!keptShown && settling && <PendingMarker testId={`${testIdPrefix}-settling`} />}
+      {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): a hold's failure with
+          Retry, or the write rule's quiet notice. Over media it stands beside
+          the face instead (below). */}
+      {rowState !== null && !overMedia && (
+        <RowLine state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
+      )}
+    </>
+  );
+
   const inset = variant?.padInset ?? (barBeneath ? PAD_ABOVE_BAR_INSET_PX : PAD_PARK_INSET_PX);
 
   const helpLines =
@@ -1956,30 +1993,13 @@ export function StanceControl({
           )}
         </div>
       )}
-      {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): the hold's wait past
-          200ms, its failure with Retry, or the write rule's quiet notice —
-          under the face, in the slot the pending marker uses. */}
-      {/* A PICK KEPT PENDING says what it waits on, under the face — never
-          `Still settling`, which is a signed record's (PadPending.md). */}
-      {anchored && keptShown && (
-        <PendingMarker
-          testId={`${testIdPrefix}-kept`}
-          node={part(node, "pending")}
-          label={waitingForReview ? "Waiting for your review" : "Waiting for your key"}
-        />
-      )}
-      {/* THE KEPT PICKS JUST SIGNED, until their records are ordered
-          (PadPendingReview.md:21) — never under a pick still kept. */}
-      {anchored && !keptShown && settling && (
-        <PendingMarker testId={`${testIdPrefix}-settling`} />
-      )}
+      {/* Under the face, or in the host's row-line slot (`rowSlot`). */}
+      {anchored && rowSlot === undefined && rowLines}
+      {anchored && rowSlot !== undefined && rowSlot !== null && createPortal(rowLines, rowSlot)}
       {anchored && rowSpeaksSigning && (
         <span role="status" data-testid={`${testIdPrefix}-signing`} className="sr-only">
           {SIGNING_ROW}
         </span>
-      )}
-      {anchored && rowState !== null && !overMedia && (
-        <RowLine state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
       )}
       {/* OVER MEDIA THE LINE STANDS BESIDE THE FACE, on the stream's plate,
           reading leftward (ReelRail.jsx:178-186; Reel.md:65-69): the row the
