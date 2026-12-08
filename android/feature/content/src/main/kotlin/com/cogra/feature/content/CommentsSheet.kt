@@ -1093,29 +1093,40 @@ private fun CommentCard(
                 onOpenTopic = onOpenTopic,
                 onOpenReferences = onOpenReferences,
             )
-            // ONE ROW-LINE SLOT UNDER THE ROW (ReplyEntry.md:55-57,
-            // CommentRemoveConfirm.md:37; jakob 2026-12-07, point 5 (a)): the
-            // marker and every row line stand under the comment's action row,
-            // the row and its slot one child of the card.
-            val slot = rememberRowLineSlot()
-            Column {
-                ProvideRowLineSlot(slot) {
-                    CommentAffordances(
-                        comment = comment,
-                        node = card / "actionRow",
-                        signedIn = signedIn,
-                        onReplyTo = onReplyTo,
-                        stanceControl = stanceControl,
-                    )
-                }
-                // The card's own line: a save or unsave of this comment that did
-                // not go through, or its removal closed on (CommentRemoveConfirm.md
-                // :23-29, :37).
-                val removal = rememberRemovalLine(comment.id)
-                val own = LocalSavedHost.current?.comfortLine(comment.id) ?: removal
-                RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
-            }
+            CommentRowAndSlot(comment, card, signedIn, onReplyTo, stanceControl)
         }
+    }
+}
+
+/**
+ * ONE ROW-LINE SLOT UNDER THE ROW (ReplyEntry.md:55-57, CommentRemoveConfirm.md
+ * :37; jakob 2026-12-07, point 5 (a)): the marker and every row line stand
+ * under the comment's action row, the row and its slot one child of the card.
+ * The card's own line is a save or unsave of this comment that did not go
+ * through, or its removal closed on (CommentRemoveConfirm.md:23-29).
+ */
+@Composable
+private fun CommentRowAndSlot(
+    comment: CommentView,
+    card: DataNode,
+    signedIn: Boolean?,
+    onReplyTo: (CommentView) -> Unit,
+    stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+) {
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            CommentAffordances(
+                comment = comment,
+                node = card / "actionRow",
+                signedIn = signedIn,
+                onReplyTo = onReplyTo,
+                stanceControl = stanceControl,
+            )
+        }
+        val removal = rememberRemovalLine(comment.id)
+        val own = LocalSavedHost.current?.comfortLine(comment.id) ?: removal
+        RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
     }
 }
 
