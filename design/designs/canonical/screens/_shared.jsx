@@ -3182,10 +3182,15 @@ function editFootSign({ unchanged, faultHoles }) {
       <div style={{ display: "{{signRefusedShown}}" }} {...chipCopy("upload", "refused")}>
         <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
-      {/* `last` = settling (round 77): the commit visible and inert, a drawn
-          copy carrying no name, so `sign`'s key rule stays as registered. */}
-      <div style={{ display: "{{signSettlingShown}}" }}>
-        <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
+      {/* `last` = settling (round 77) and `opened` = elsewhere (jakob
+          2026-12-03, question 45): the commit visible and inert, one copy per
+          chip, each keyed by its own chip's value (jakob 2026-12-04,
+          question 23). */}
+      <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
+        <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
+      </div>
+      <div style={{ display: "{{signElsewhereShown}}" }} {...chipCopy("opened", "elsewhere")}>
+        <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
     </>
   );

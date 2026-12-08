@@ -4694,7 +4694,7 @@
         "postEdit.fault": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.gate": "the upload chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.references.stagedReference": "the reference's position in the staged set, counted from 1 (the screen that stages it)",
-        "postEdit.sign": "the signing or upload chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postEdit.sign": "the signing or upload or last or opened chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -4850,7 +4850,9 @@
           "none",
           "slow",
           "failed",
-          "refused"
+          "refused",
+          "settling",
+          "elsewhere"
         ],
         "postEdit.tags": [],
         "postEdit.tags.add": [],

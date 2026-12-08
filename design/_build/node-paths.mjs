@@ -258,10 +258,12 @@ export function joinNodePaths(markup, prefix, board, chips = null) {
  * empty for a node outside any keyed instance).
  */
 //
-// AN ELEMENT TWO CHIPS DRAW (seam 248): where one element's copies stand under
-// two chips — `EditCompose`'s `Sign the edit`, drawn at rest and in flight by
-// the `signing` chip and disabled by the `upload` chip's `failed` — each copy
-// keeps its own chip's value as its key, and the path's rule names both chips.
+// AN ELEMENT SEVERAL CHIPS DRAW (seam 248): where one element's copies stand
+// under more than one chip — `EditCompose`'s `Sign the edit`, drawn at rest and
+// in flight by the `signing` chip, disabled by the `upload` chip's `failed` and
+// `refused`, and held by `last`'s `settling` and `opened`'s `elsewhere` — each
+// copy keeps its own chip's value as its key, and the path's rule names every
+// chip, in the copies' document order.
 // The keys must still differ, which the join's (path, key) check enforces.
 const CHIP_RULE = /^the (\S+) chip's value — (.*)$/;
 function joinRules(path, set) {
