@@ -213,8 +213,8 @@ class KeyCeremonyKeepTest {
         identity.keyBacked = true
         onboarding.status = approvedElsewhere(attached = publicOf(bound))
 
-        // The decline goes on as attached, with that key.
-        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED)
+        // The decline goes on as attached, with that key, its backup standing (KeyDecline.md:17).
+        assertThat(ceremony.confirmDecline(ceremony.mintDeclined())).isEqualTo(DeclineEnd.ATTACHED_BACKED)
         // The code road: no keep, no upload.
         assertThat(ceremony.confirmBackup(ceremony.mintWithCode())).isEqualTo(CeremonyBackup.ALREADY_ATTACHED)
 
