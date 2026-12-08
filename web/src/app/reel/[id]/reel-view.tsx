@@ -50,6 +50,8 @@ import {
 import { isPending, readCachedPost, type PostView } from "@/lib/api/content-api";
 import { fetchFeedWindow } from "@/lib/api/feed-api";
 import { withCachedRemoval } from "@/lib/api/removal-api";
+import { useRemovalLine } from "@/lib/removal/provider";
+import { RowLine } from "@/lib/ui/row-line";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
@@ -480,6 +482,12 @@ function Clip({
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
   const shareCapable = useShareCapable();
+  // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md:49-55): `Removing…`
+  // in the quiet ink while it is out, `That didn't go through.` with `Retry`
+  // in the plate's white if it did not go through — on the rail's row line
+  // beside the face, where a hold's line stands. Drawn copies, no names
+  // (ReelMenu.jsx `own-removing`, `own-remove-failed`).
+  const removal = useRemovalLine(post.id);
   // A CLIP STANDING ON THE STREAM'S STAGE COUNTS ITS POST SEEN, once (the
   // packet's RL-G14 reading; History.md:5-7 — the top-layer content, whole).
   useSeenOnOpen(post.id);
@@ -627,6 +635,7 @@ function Clip({
                 href: `/u/${encodeURIComponent(author.handle)}?from=${encodeURIComponent(from)}`,
               }
         }
+        stanceLine={removal === null ? undefined : <RowLine plate state={removal} testId="reel-removal-line" />}
         stance={
           // THE SYSTEM'S OWN CONTROL in its media dress: the same tap, hold,
           // pad over the paused clip, seal, guest gate and key notice

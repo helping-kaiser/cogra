@@ -224,6 +224,23 @@ class FakeIdentityStore : IdentityStore {
         securityNoticeAt.value = null
     }
 
+    /** The kept dead-lock notice — one slot, as the security notice's. */
+    val lockLostKept = MutableStateFlow(false)
+
+    /** The account the last dead-lock notice was kept for. */
+    var lockLostAccount: String? = null
+
+    override val lockLostNotice: Flow<Boolean> = lockLostKept
+
+    override suspend fun keepLockLostNotice(account: String) {
+        lockLostAccount = account
+        lockLostKept.value = true
+    }
+
+    override suspend fun dropLockLostNotice() {
+        lockLostKept.value = false
+    }
+
     private val inputMode = MutableStateFlow(StanceInputMode.Default)
 
     override val stanceInputMode: Flow<StanceInputMode> = inputMode

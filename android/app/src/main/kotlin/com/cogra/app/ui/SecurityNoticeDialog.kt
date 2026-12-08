@@ -1,10 +1,8 @@
-// The app-shell notices, rendered above the NavHost. The dead device lock's
-// notice (PR-62) rides the SecurityNotices holder — login navigates away the
-// moment the tokens land, so it shows wherever the user lands, to the account
-// whose lock it was. The storage-loss notice surfaces the StorageHealth mark:
-// secure-store data was lost, never silently. Dialogs, not snackbars — a
-// security warning is dismissed, never timed out. The reuse notice is the
-// feed's own first card (feature:home `SecurityNoticeCard`).
+// The app-shell notice, rendered above the NavHost: the storage-loss notice
+// surfaces the StorageHealth mark — secure-store data was lost, never
+// silently. A dialog, not a snackbar: a security warning is dismissed, never
+// timed out. The reuse notice and the dead lock's notice are the feed's own
+// head cards (feature:home `SecurityNoticeCard`, `LockLostNotice`).
 
 package com.cogra.app.ui
 
@@ -21,7 +19,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.app.R
-import com.cogra.domain.identity.SecurityNotices
 import com.cogra.domain.store.StorageHealth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,19 +32,10 @@ private const val STOP_TIMEOUT_MS = 5_000L
 
 @HiltViewModel
 class SecurityNoticeViewModel @Inject constructor(
-    private val notices: SecurityNotices,
     private val storageHealth: StorageHealth,
 ) : ViewModel() {
-    /** PR-62: a dead device lock's ciphertext was deleted at sign-in — said once, to its account. */
-    val lockLost: StateFlow<Boolean> = notices.lockLost
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
-
     val storageLost: StateFlow<Boolean> = storageHealth.storageLost
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
-
-    fun dismissLockLost() {
-        viewModelScope.launch { notices.dismissLockLost() }
-    }
 
     fun acknowledgeStorageLoss() {
         viewModelScope.launch { storageHealth.acknowledge() }
@@ -58,36 +46,9 @@ class SecurityNoticeViewModel @Inject constructor(
 fun SecurityNoticeHost() {
     val viewModel: SecurityNoticeViewModel = hiltViewModel()
     val storageLost by viewModel.storageLost.collectAsStateWithLifecycle()
-    val lockLost by viewModel.lockLost.collectAsStateWithLifecycle()
-    if (lockLost) {
-        LockLostDialog(onDismiss = viewModel::dismissLockLost)
-    }
     if (storageLost) {
         StorageLossDialog(onAcknowledge = viewModel::acknowledgeStorageLoss)
     }
-}
-
-/**
- * PR-62's one-time notice in the reuse notice's vehicle (seam 109 item 82):
- * the sign-in completed, and the locked copy the server could no longer open
- * was deleted — said, never silent.
- */
-@Composable
-fun LockLostDialog(onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.security_notice_title)) },
-        text = { Text(stringResource(R.string.lock_lost_notice_body)) },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("lock_lost_notice_dismiss"),
-            ) {
-                Text(stringResource(R.string.security_notice_confirm))
-            }
-        },
-        modifier = Modifier.testTag("lock_lost_notice"),
-    )
 }
 
 @Composable
