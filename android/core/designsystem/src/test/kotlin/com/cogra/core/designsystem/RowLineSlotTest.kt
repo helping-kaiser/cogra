@@ -75,7 +75,7 @@ class RowLineSlotTest {
                 if (slotted) {
                     RowLineSlotLines(
                         slot,
-                        hostLine = if (hostLine) ({ Text("That didn't go through.", Modifier.testTag(HOST_LINE)) }) else null,
+                        hostLine = if (hostLine) ({ Text("Retry", Modifier.testTag(HOST_LINE)) }) else null,
                     )
                 }
             }
@@ -86,7 +86,8 @@ class RowLineSlotTest {
 
     private fun top(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().top
 
-    private fun bottom(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
+    private fun bottom(tag: String) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
 
     // PadPending.md:5 — the marker stands in the slot under the row, the row keeping its height.
     @Test
@@ -138,7 +139,8 @@ class RowLineSlotTest {
         card()
         val face = compose.onNodeWithTag("feed.card.actionRow.stance.anchor").getUnclippedBoundsInRoot()
         val neighbour = compose.onNodeWithTag(NEIGHBOUR).getUnclippedBoundsInRoot()
-        assertThat(((face.top + face.bottom) / 2).value).isWithin(0.5f).of(((neighbour.top + neighbour.bottom) / 2).value)
+        val faceMiddle = ((face.top + face.bottom) / 2).value
+        assertThat(faceMiddle).isWithin(0.5f).of(((neighbour.top + neighbour.bottom) / 2).value)
     }
 
     // RowSigning.md:37 — a kept pick's marker and another act's line both stand, the marker first.

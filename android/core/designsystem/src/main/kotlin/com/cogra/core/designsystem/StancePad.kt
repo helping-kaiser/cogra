@@ -780,12 +780,7 @@ fun StanceControl(
         // UNDER A CARD'S ROW (`lineBelow`, round 83: F3, point 2, H1) the
         // lines leave the control for the card's slot, so the face stays level
         // with the row's other actions and the row keeps its one height.
-        val slot = LocalRowLineSlot.current
-        when {
-            padOnly -> Unit
-            slot != null -> SlotLines(slot, state, node, onRetrySigning, testTagPrefix, holdWait)
-            else -> RowLines(state, node, onRetrySigning, testTagPrefix, holdWait)
-        }
+        if (!padOnly) UnderTheFace(state, node, onRetrySigning, testTagPrefix, holdWait)
 
         state.severance?.let { prompt ->
             SeveranceConfirm(
@@ -888,6 +883,23 @@ private fun RowLines(
 ) {
     KeptLine(state, node, testTagPrefix)
     if (state.pad == StancePadMode.CLOSED) HoldRowLine(state, onRetry, testTagPrefix, holdWait)
+}
+
+/** The lines under the face: the card's slot where the control stands in a card's row, else its own column. */
+@Composable
+private fun UnderTheFace(
+    state: StanceControlState,
+    node: DataNode?,
+    onRetry: () -> Unit,
+    testTagPrefix: String,
+    holdWait: Boolean,
+) {
+    val slot = LocalRowLineSlot.current
+    if (slot != null) {
+        SlotLines(slot, state, node, onRetry, testTagPrefix, holdWait)
+    } else {
+        RowLines(state, node, onRetry, testTagPrefix, holdWait)
+    }
 }
 
 /**
