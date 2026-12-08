@@ -84,7 +84,7 @@ export const KEY_RULES = {
   account: "the hidden person's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
   act: "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
   actRow: "the row's position in the acts card, counted from 1 (ActsCard)",
-  application: "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+  application: "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
   axis: "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)",
   block: "the kind of thing the block holds — post, comment, person or topic (FeedEntryKinds' blocks)",
   card: "the post's id, the lowercase UUID the wire carries (PostCard)",

@@ -843,7 +843,7 @@
     "ApprovePad": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -11468,7 +11468,7 @@
     "InviteCreated": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -11605,7 +11605,7 @@
     "InviteExpiry": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.expirySheet.expiryOption": "the expiry's length as its row prints it, lowercased, each run of other characters one - (the invite's expiry chooser)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
@@ -11730,7 +11730,7 @@
     "InviteNew": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -11836,7 +11836,7 @@
     "Invites": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.applicationsDoor": "the applications chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.applicationsEmpty": "the sections chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
@@ -18458,7 +18458,7 @@
     "RejectAllConfirm": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -18556,7 +18556,7 @@
     "RejectConfirm": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },

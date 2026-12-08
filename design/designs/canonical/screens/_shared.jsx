@@ -6801,9 +6801,10 @@ const SOL_INVITE_ID = "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15";
 /* The id of a person the reader let in who has since deleted their account
    (`Invites`' `letIn` chip at `deleted`): the row's only key left. */
 const DELETED_LET_IN_ID = "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5";
-/* The askers' ids (round 33): an application row keys by its asker's id,
-   the lowercase UUID the wire carries, as every person row does. */
-const ASKER_IDS = {
+/* The applications' ids, by asker: an application row keys by the
+   application's id, the lowercase UUID the wire carries, as a thing with an
+   id on the wire keys by that id (round 33's law). */
+const APPLICATION_IDS = {
   noor: "b6077abd-d6a6-4639-9956-f9a82f14f7db",
   imke: "ab2c5f9b-37c0-4bca-bbe3-2d02a387a630",
   vora81: "c1713389-4c20-4826-be12-e1e9ad9a6e13",
@@ -7152,7 +7153,7 @@ function KeptApprovalRow({ shown }) {
         action={<CloseApplication handle="@noor" node="close" />}
         onOpen={() => {}}
         node="application"
-        nodeKey={ASKER_IDS.noor}
+        nodeKey={APPLICATION_IDS.noor}
       />
     </div>
   );
@@ -7161,7 +7162,7 @@ function KeptApprovalRow({ shown }) {
 /* The element names are the `invites` prefix's (design ⇄ impl seam 078):
    `Invites` and its two closing dialogs register them, and every other board
    this page stands on renders them stripped. An application is keyed by its
-   applicant's id (round 33) — a kept approval's row is an application too, at
+   own id — a kept approval's row is an application too, at
    the head — and a group by the id of the link its applications came through. A
    live link's card is `link`, keyed by the same id; the `revoke` chip draws
    the first one twice, and each copy keeps the link's own key (jakob
@@ -7247,7 +7248,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@imke" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.imke}
+            nodeKey={APPLICATION_IDS.imke}
           />
           {closedFailed && closedFailed.row !== "none" && (
             <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
@@ -7264,7 +7265,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@vora81" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.vora81}
+            nodeKey={APPLICATION_IDS.vora81}
           />
           <ContentRow
             variant="chronicle"
@@ -7276,7 +7277,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@vora82" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.vora82}
+            nodeKey={APPLICATION_IDS.vora82}
           />
           {/* THE QUEUE IS CAPPED (jakob 2026-11-11 and 2026-11-12, backlog
               180): the first three rows in the queue's standing grouped
@@ -7303,7 +7304,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@vora83" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.vora83}
+            nodeKey={APPLICATION_IDS.vora83}
           />
           <div style={{ display: shown && shown.rafa ? shown.rafa : "flex", flexDirection: "column", gap: 8 }}>
           <ApplicationGroup label="Single use" count={1} node="group" nodeKey={SOL_INVITE_USED_ID} />
@@ -7332,7 +7333,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             }
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.rafa}
+            nodeKey={APPLICATION_IDS.rafa}
           />
           </div>
           </div>
