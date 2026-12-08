@@ -600,6 +600,47 @@ class SettingsScreenTest {
         assertThat(erase).isEqualTo(1)
     }
 
+    // SignOutConfirm.md (jakob 2026-12-04, question 12): the pressed answer
+    // reads `Signing out…` past 200ms, in its own place, never a spinner; the
+    // dialog wears the `signing` key and holds: no answer takes a press (the
+    // scrim and Back share the guarded dismiss, `DialogSurface`'s one request).
+    @Test
+    fun `the_pressed_answer_reads_signing_out_past_200ms_and_the_dialog_holds`() {
+        var recovery = 0
+        var erase = 0
+        compose.mainClock.autoAdvance = false
+        render(
+            SettingsUiState(
+                account = account(keyBackupCreatedAt = null),
+                now = NOW,
+                signOutConfirmOpen = true,
+                signingOut = true,
+            ),
+            actions = SettingsActions(
+                onMakeRecoveryCode = { recovery++ },
+                onEraseAndSignOut = { erase++ },
+            ),
+        )
+        compose.mainClock.advanceTimeByFrame()
+        node("settings.dialog.erase").assertTextEquals("Erase them and sign out")
+        node("settings.dialog").assertExists()
+        compose.mainClock.advanceTimeBy(150)
+        node("settings.dialog.erase").assertTextEquals("Erase them and sign out")
+        compose.mainClock.advanceTimeBy(100)
+        node("settings.dialog.erase").assertTextEquals("Signing out…")
+        node("settings.dialog:signing").assertExists()
+        node("settings.dialog.title").assertTextEquals("Sign out without a backup?")
+        assertThat(
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                .fetchSemanticsNodes(),
+        ).isEmpty()
+
+        node("settings.dialog.erase").performClick()
+        node("settings.dialog.recovery").performClick()
+        assertThat(erase).isEqualTo(0)
+        assertThat(recovery).isEqualTo(0)
+    }
+
     // ------------------------------------------------- clearing data (B6)
 
     @Test
