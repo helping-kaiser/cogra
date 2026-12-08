@@ -43,6 +43,20 @@ export function useRowLineSlot(): readonly [HTMLDivElement | null, (element: HTM
   return [slot, setSlot] as const;
 }
 
+/**
+ * `useRowLineSlot` for a host that draws its cards from a plain render
+ * function (the thread's `renderComment`), where a hook cannot stand: the
+ * slot's element and ref, handed to the card's row and slot alike.
+ */
+export function WithRowLineSlot({
+  children,
+}: {
+  children: (slot: HTMLDivElement | null, slotRef: (element: HTMLDivElement | null) => void) => ReactNode;
+}) {
+  const [slot, setSlot] = useRowLineSlot();
+  return <>{children(slot, setSlot)}</>;
+}
+
 export function RowLineSlot({
   slotRef,
   testId,

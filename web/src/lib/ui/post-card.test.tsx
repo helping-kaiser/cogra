@@ -11,7 +11,12 @@ import { expectWrapsLongWords } from "@/test/written";
 import { createTokenStore } from "@/lib/session/token-store";
 import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
+import { useSavedWrites } from "@/lib/saved/provider";
+import { keepPick } from "@/lib/stance/kept-picks";
+import { writeStanceTaught } from "@/lib/stance/stance-coach";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PostCard } from "./post-card";
+import { LONG_PRESS_MS } from "./stance-control";
 
 // The card's ⋮ rows navigate, so the card reaches the router the way every
 // other surface that pushes a route does.
@@ -658,5 +663,127 @@ describe("PostCard's veil faces", () => {
       screen.getByRole("button", { name: "Sensitive — tap to view. The author's warning" }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("card-veil-source")).toHaveLength(1);
+  });
+});
+
+// THE ROW-LINE SLOT (jakob 2026-12-04, questions 4 and 19 (a); 2026-12-07,
+// points 2 (a) and 8): every line the card's row carries stands in one slot
+// inside the card under the action row, so the row keeps one line and the face
+// stays level with the other actions.
+describe("PostCard's row-line slot", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    writeStanceTaught();
+    // Every clock but `setImmediate`: fake-indexeddb answers on it
+    // (`stance-control.test.tsx`).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function settle(ms = 0) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  async function hold() {
+    const anchor = screen.getByTestId("card-stance");
+    fireEvent.pointerDown(anchor, { pointerId: 1, clientX: 0, clientY: 0 });
+    await settle(LONG_PRESS_MS + 1);
+    await act(async () => {
+      fireEvent.pointerUp(anchor, { pointerId: 1 });
+      fireEvent.click(anchor);
+    });
+    await settle();
+  }
+
+  const row = () => screen.getByTestId("card-affordances");
+  const slot = () => screen.getByTestId("card-row-slot");
+
+  /** `a` stands before `b` in the document. */
+  function before(a: Element, b: Element) {
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+
+  // RowSigning.md:23, :25 — the hold's failure line in the slot, the row
+  // keeping its one line.
+  it("stands a hold's That didn't sign. in the slot under the action row, never inside it", async () => {
+    mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ offline: true }) });
+    await settle();
+    await hold();
+    const line = screen.getByTestId("card-stance-row-line");
+    expect(line).toHaveTextContent("That didn't sign.");
+    expect(slot()).toContainElement(line);
+    expect(row()).not.toContainElement(line);
+    before(row(), slot());
+    expect(screen.getByTestId("card")).toContainElement(slot());
+  });
+
+  // RowWriteRule.md:7 — the write rule's quiet line in the same slot.
+  it("stands the write rule's You can't sign right now. in the slot", async () => {
+    mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
+    await settle();
+    await hold();
+    const line = screen.getByTestId("card-stance-row-line");
+    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(slot()).toContainElement(line);
+    expect(row()).not.toContainElement(line);
+  });
+
+  // PadPending.md:5 — the kept pick's marker in the slot; its path stays the
+  // stance control's `pending`.
+  it("stands Waiting for your key in the slot, the face's row free of it", async () => {
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.5, pInterest: 0.5 });
+    mount(
+      post(),
+      { node: { path: "feed.card", key: "p1" } },
+      { store: storeFor("u1"), stanceData: createStubStanceData({ keyAbsent: true }) },
+    );
+    await settle();
+    const marker = screen.getByTestId(byNode("feed.card.actionRow.stance.pending", "p1"));
+    expect(marker).toHaveTextContent("Waiting for your key");
+    expect(slot()).toContainElement(marker);
+    expect(screen.getByTestId(byNode("feed.card.actionRow", "p1"))).not.toContainElement(marker);
+  });
+
+  // RowSigning.md:37 (H5) — a kept pick's marker and a line of another act
+  // both stand, the marker first.
+  it("stands the kept pick's marker first and a failed save's line under it", async () => {
+    server.use(gqlLink.mutation("SetBookmark", () => HttpResponse.json({ errors: [{ message: "boom" }] })));
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.5, pInterest: 0.5 });
+    function SaveIt() {
+      const writes = useSavedWrites();
+      return <button type="button" data-testid="save-p1" onClick={() => writes.keep("p1", null)} />;
+    }
+    renderWithProviders(
+      <>
+        <PostCard
+          post={post()}
+          href="/posts/p1"
+          testId="card"
+          authorTestId="card-author"
+          stanceTestId="card-stance"
+          comments={0}
+          onLinkCopied={() => {}}
+        />
+        <SaveIt />
+      </>,
+      { store: storeFor("u1"), stanceData: createStubStanceData({ keyAbsent: true }) },
+    );
+    await settle();
+    fireEvent.click(screen.getByTestId("save-p1"));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId("card-row-line")).toHaveTextContent("That didn't go through."));
+    const marker = screen.getByTestId("card-stance-kept");
+    const line = screen.getByTestId("card-row-line");
+    expect(marker).toHaveTextContent("Waiting for your key");
+    expect(row()).not.toContainElement(marker);
+    expect(row()).not.toContainElement(line);
+    before(row(), marker);
+    before(marker, line);
   });
 });

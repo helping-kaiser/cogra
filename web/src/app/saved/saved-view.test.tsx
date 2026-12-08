@@ -262,6 +262,13 @@ describe("SavedScreen — a feed of kept things", () => {
     expect(await screen.findByTestId(byNode("saved.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
+    // In each card's row-line slot under its action row (Saved.md:137-139),
+    // the face level with the other actions: never inside the row.
+    for (const [card, key] of [["saved.card", "p1"], ["saved.commentCard", "c1"]] as const) {
+      const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
+      expect(screen.getByTestId(byNode(card, key))).toContainElement(marker);
+      expect(screen.getByTestId(byNode(`${card}.actionRow`, key))).not.toContainElement(marker);
+    }
     expect(await screen.findByTestId(byNode("saved.commentCard.actionRow.stance.pending", "c1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );

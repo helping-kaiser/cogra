@@ -31,6 +31,7 @@ import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import { Card } from "./card";
 import { part, testAttributes, type DataNode } from "./data-node";
 import { RowLine } from "./row-line";
+import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { personCover } from "@/lib/score/cover";
@@ -80,6 +81,7 @@ export function ProfileFeedCard({
   const viewerId = useActiveAccountId();
   const signedIn = useAuthPhase() === "signedIn";
   const comfort = useComfortLine(person.id);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
   const deleted = person.displayName?.status === "REDACTED";
   const name = deleted ? REDACTED_ACTOR_NAME : (shown(person.displayName) ?? person.handle);
   const bio = deleted ? null : shown(person.bio);
@@ -142,6 +144,7 @@ export function ProfileFeedCard({
           target={{ id: person.id, kind: "profile", label }}
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
+          rowSlot={rowSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN SHARE (FeedKinds.md:5): the act's slot waits for chats. */}
         {scoreOrigin !== undefined && (
@@ -165,9 +168,13 @@ export function ProfileFeedCard({
           node={part(node, "actionRow.share")}
         />
       </div>
-      {/* THE ROW LINE, under the face (RowSigning.md): a save or unsave of this
-          person that did not go through. */}
-      {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      {/* THE ROW-LINE SLOT, inside the card under the action row (RowSigning.md:25;
+          `PostCard.jsx`'s `rowLine`, the shell this card rides): the stance's own
+          lines first, then a save or unsave of this person that did not go
+          through. */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId}>
+        {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      </RowLineSlot>
     </Card>
   );
 }
