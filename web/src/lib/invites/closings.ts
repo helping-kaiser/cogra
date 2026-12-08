@@ -37,6 +37,8 @@ type Live = ClosingEntry & {
   readonly onTaken: (dialogUp: boolean) => Promise<void> | void;
   /** Which attempt this is, so a stale answer never writes over a newer one. */
   readonly attempt: number;
+  /** Taken, its aftermath running: the dialog's unmount must not re-mark it closed. */
+  readonly taking?: boolean;
 };
 
 export class Closings {
@@ -80,7 +82,7 @@ export class Closings {
    */
   close(key: string): void {
     const current = this.entries.get(key);
-    if (current === undefined) return;
+    if (current === undefined || current.taking === true) return;
     if (current.phase === "inFlight") {
       this.entries.set(key, { ...current, closed: true, pendingAtOnce: true });
     } else if (!current.closed) {
@@ -132,6 +134,7 @@ export class Closings {
     if (result.ok) {
       // TAKEN: the page's aftermath first (the row leaves), then the line or
       // the dialog goes — the row is never seen without its wait (:35).
+      this.entries.set(key, { ...current, taking: true });
       await current.onTaken(!current.closed);
       if (this.entries.get(key)?.attempt === attempt) {
         this.entries.delete(key);
