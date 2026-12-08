@@ -15,11 +15,11 @@
 // - the dead device lock (sign-out-custody SC-G2, ruled PR-62): the sign-in
 //   found this account's custody locked on this device, the server could no
 //   longer open the lock, and the locked copy was deleted — said once,
-//   rather than the key going without a word ("Never erase silently"). It
-//   lives in memory only, held for the account whose lock it was, and shows
-//   only while that account is the active one — the same binding as the
-//   reuse notice, so another account signing in here is never told its lock
-//   was lost.
+//   rather than the key going without a word ("Never erase silently"). It is
+//   KEPT ON THIS DEVICE as the reuse notice is (FeedLockLost.md:5: it stands
+//   until `Got it`, across leaving the feed and an app restart), in the
+//   account's own slot, and shows only while that account is the active one,
+//   so another account signing in here is never told its lock was lost.
 
 package com.cogra.domain.identity
 
@@ -60,12 +60,22 @@ class SecurityNotices @Inject constructor(
             pair?.accountId?.takeUnless { it in dismissed }?.let { account -> kept ?: held[account] }
         }
 
-    /** Every account whose dead lock waits to be said — each is told once (auth.md "Device lock"). */
-    private val lockLostFor = MutableStateFlow<Set<String>>(emptySet())
+    // The dead lock's notice under the same fallback: held here, by account,
+    // where the store could not keep it, and hidden here where the store
+    // could not record its `Got it`.
+    private val lockLostUnkept = MutableStateFlow<Set<String>>(emptySet())
+    private val lockLostDismissedHere = MutableStateFlow<Set<String>>(emptySet())
 
-    /** Whether a dead device lock's notice waits to be said to the active account. */
+    /** Whether a dead device lock's notice waits for the active account's `Got it` (FeedLockLost.md:5). */
     val lockLost: Flow<Boolean> =
-        combine(lockLostFor, tokens.tokens) { owners, pair -> pair?.accountId?.let { it in owners } == true }
+        combine(
+            identity.lockLostNotice.catch { emit(false) },
+            lockLostUnkept,
+            lockLostDismissedHere,
+            tokens.tokens,
+        ) { kept, held, dismissed, pair ->
+            pair?.accountId?.takeUnless { it in dismissed }?.let { account -> kept || account in held } == true
+        }
 
     /** Keeps [detectedAt] for [account], the account the sign-in belongs to. Never throws. */
     suspend fun post(detectedAt: Instant, account: String) {
@@ -81,15 +91,17 @@ class SecurityNotices @Inject constructor(
         attempt { identity.dropSecurityNotice() } ?: dismissedHere.update { it + account }
     }
 
-    /** Holds the dead lock's notice for [account], the account whose lock it was. */
-    fun postLockLost(account: String) {
-        lockLostFor.update { it + account }
+    /** Keeps the dead lock's notice for [account], the account whose lock it was. Never throws. */
+    suspend fun postLockLost(account: String) {
+        lockLostDismissedHere.update { it - account }
+        attempt { identity.keepLockLostNotice(account) } ?: lockLostUnkept.update { it + account }
     }
 
-    /** `Got it`: the active account's dead-lock notice goes; another account's stays held. */
+    /** `Got it`: the active account's dead-lock notice goes for good; another account's stays kept. Never throws. */
     suspend fun dismissLockLost() {
         val active = tokens.current()?.accountId ?: return
-        lockLostFor.update { it - active }
+        lockLostUnkept.update { it - active }
+        attempt { identity.dropLockLostNotice() } ?: lockLostDismissedHere.update { it + active }
     }
 
     /** [write]'s Unit, or null where the store failed it; a cancellation still cancels. */
