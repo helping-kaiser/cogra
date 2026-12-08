@@ -20,9 +20,10 @@
 //   found this account's locked custody on this device, but the server could
 //   no longer open its lock, so the locked copy was deleted — and the reader
 //   is told once rather than finding the key gone without a word ("Never
-//   erase silently"). It lives in this tab's memory only, held for the
-//   account whose lock it was, and shows only while that account is the
-//   active one — the same binding as the reuse notice (auth.md "Multi-account
+//   erase silently"). It is KEPT ON THIS DEVICE as the reuse notice is, so it
+//   stands through a reload and a restart until `Got it` (FeedLockLost.md:5),
+//   under `cogra.lockLostNotice.<account>`, held for the account whose lock
+//   it was, and shows only while that account is the active one — the same binding as the reuse notice (auth.md "Multi-account
 //   device custody"), so another account signing in here is never told its
 //   lock was lost.
 
@@ -51,8 +52,10 @@ export type SecurityNotices = {
 };
 
 const PREFIX = "cogra.securityNotice.";
+const LOCK_LOST_PREFIX = "cogra.lockLostNotice.";
 
 const keyOf = (account: string) => `${PREFIX}${account}`;
+const lockLostKeyOf = (account: string) => `${LOCK_LOST_PREFIX}${account}`;
 
 export function createSecurityNotices({
   storage = safeStorage(),
@@ -62,7 +65,6 @@ export function createSecurityNotices({
   /** Whose notice shows: the active account, and word when it changes. */
   accounts?: Pick<TokenStore, "activeAccountId" | "subscribe">;
 } = {}): SecurityNotices {
-  const lockLost = new Set<string>();
   const listeners = new Set<() => void>();
 
   const notify = () => [...listeners].forEach((listener) => listener());
@@ -85,20 +87,20 @@ export function createSecurityNotices({
     },
     forget(account) {
       storage.removeItem(keyOf(account));
-      lockLost.delete(account);
+      storage.removeItem(lockLostKeyOf(account));
       notify();
     },
     lockLost() {
       const account = accounts.activeAccountId();
-      return account !== null && lockLost.has(account);
+      return account !== null && storage.getItem(lockLostKeyOf(account)) !== null;
     },
     postLockLost(account) {
-      lockLost.add(account);
+      storage.setItem(lockLostKeyOf(account), "1");
       notify();
     },
     dismissLockLost() {
       const account = accounts.activeAccountId();
-      if (account !== null) lockLost.delete(account);
+      if (account !== null) storage.removeItem(lockLostKeyOf(account));
       notify();
     },
     subscribe(listener) {
@@ -106,7 +108,9 @@ export function createSecurityNotices({
       const unsubscribeAccounts = accounts.subscribe(listener);
       // Fires only in the OTHER tabs; a null key is a wholesale clear.
       const onStorage = (event: StorageEvent) => {
-        if (event.key === null || event.key.startsWith(PREFIX)) listener();
+        if (event.key === null || event.key.startsWith(PREFIX) || event.key.startsWith(LOCK_LOST_PREFIX)) {
+          listener();
+        }
       };
       if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
       return () => {

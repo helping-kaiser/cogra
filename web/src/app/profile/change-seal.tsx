@@ -160,6 +160,10 @@ export function ChangeSeal({
     setFoot({ kind: "signing" });
     const outcome = await signProfileChange(sign, { signed });
     if (outcome.kind === "taken") onTaken();
+    // EXPIRED BEFORE IT WAS TAKEN: the seal closes and the feed's `Your
+    // profile change didn't land` stands, never the bug notice
+    // (ProfileEditSeal.md, jakob 2026-12-04 question 14).
+    else if (outcome.kind === "expired") onClosed();
     // The held press dropped with its upload: the commit and Back read as
     // before the press, nothing signed (AvatarSeal.md:21).
     else if (outcome.kind === "dropped") setFoot({ kind: "rest" });

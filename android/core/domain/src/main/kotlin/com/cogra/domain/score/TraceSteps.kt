@@ -47,14 +47,9 @@ data class TraceContext(
 const val DRAWN_PATHS = 4
 
 private val NUMBER_WORDS = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-private val ORDINALS =
-    listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 
 /** `two` — the boards' own counts are words (`two opinions`, `two steps`). */
 fun countWord(n: Int): String = NUMBER_WORDS.getOrNull(n) ?: n.toString()
-
-/** `first` — a step's place on its path (RankHop.md:7). */
-internal fun ordinal(n: Int): String = ORDINALS.getOrNull(n - 1) ?: "${n}th"
 
 /** Persons fold: an address and its profile are one node (feed-ranking.md §2; RankHop.records). */
 private fun folded(graphId: String): String =

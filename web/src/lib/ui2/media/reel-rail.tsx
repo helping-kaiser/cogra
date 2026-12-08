@@ -109,6 +109,7 @@ export function ReelRailScore({
 export function ReelRail({
   author,
   stance,
+  stanceLine,
   comments,
   onOpenComments,
   share,
@@ -122,6 +123,13 @@ export function ReelRail({
   author: { handle: string; displayName: string; src?: string | null; href: string } | null;
   /** The opinion control in its media dress (`StanceControl overMedia`). */
   stance: ReactNode;
+  /**
+   * THE PLACER'S OWN LINE BESIDE THE FACE (ReelRail.jsx `stanceLine`): a
+   * line of the host's about the clip, on the stream's plate where a hold's
+   * line stands — the own clip's removal after its dialog closed
+   * (ReelMenu.md:49-55). The stance's own line is the control's.
+   */
+  stanceLine?: ReactNode;
   /** Omitted, the comment item is not drawn (ReelRail.d.ts:33). */
   comments?: number;
   onOpenComments?: () => void;
@@ -156,7 +164,14 @@ export function ReelRail({
       )}
       {/* The face's row line has no row to stand under here, so it stands
           beside the face, on the stream's plate (`StanceControl overMedia`). */}
-      <div className="relative">{stance}</div>
+      <div className="relative">
+        {stance}
+        {stanceLine !== undefined && stanceLine !== null && (
+          <div className="absolute top-1/2 -translate-y-1/2" style={{ right: "calc(100% + 8px)" }}>
+            {stanceLine}
+          </div>
+        )}
+      </div>
       {comments !== undefined && (
         <ReelRailItem
           label={comments === 1 ? "1 comment" : `${comments} comments`}

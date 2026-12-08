@@ -92,6 +92,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { RowLine } from "@/lib/ui/row-line";
+import { RowLineSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
@@ -997,48 +998,59 @@ export function CommentsSheet({
               at the row's far end — one spread row, as the feed's comment card
               draws it. NO EDIT BUTTON on any comment card, the own one's
               included: Edit is a row of its ⋮ (jakob on #423, seam 304). */}
-          <div
-            className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
-            {...testAttributes(part(card, "actionRow"))}
-          >
-            <StanceControl
-              target={{ id: comment.id, kind: "comment", label: "this comment" }}
-              testIdPrefix={`comment-stance-${comment.id}`}
-              node={part(card, "actionRow.stance")}
-            />
-            {phase !== "resolving" && (
-              // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
-              // a guest's asks to join instead (ReplyEntry.md:23).
-              // The other door — "Add a comment" at the foot of the thread —
-              // pins the post instead. An applicant's stands at the disabled
-              // opacity and stays tappable (ReplyEntry.md:29).
-              <button
-                type="button"
-                {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
-                onClick={() => openComposer(commentTarget(comment))}
-                className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
-              >
-                Reply
-              </button>
+          <WithRowLineSlot>
+            {(rowSlot, setRowSlot) => (
+              <>
+                <div
+                  className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
+                  {...testAttributes(part(card, "actionRow"))}
+                >
+                  <StanceControl
+                    target={{ id: comment.id, kind: "comment", label: "this comment" }}
+                    testIdPrefix={`comment-stance-${comment.id}`}
+                    node={part(card, "actionRow.stance")}
+                    rowSlot={rowSlot}
+                  />
+                  {phase !== "resolving" && (
+                    // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
+                    // a guest's asks to join instead (ReplyEntry.md:23).
+                    // The other door — "Add a comment" at the foot of the thread —
+                    // pins the post instead. An applicant's stands at the disabled
+                    // opacity and stays tappable (ReplyEntry.md:29).
+                    <button
+                      type="button"
+                      {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
+                      onClick={() => openComposer(commentTarget(comment))}
+                      className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
+                    >
+                      Reply
+                    </button>
+                  )}
+                </div>
+                {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
+                    2026-12-07, point 5 (a); ReplyEntry.md:55-57,
+                    CommentRemoveConfirm.md:37): the stance's own lines first, placed
+                    there by the control, then a save or unsave of this comment, or a
+                    hide of its author made from it, that did not go through
+                    (CommentMenu.md:15, :21), and the own comment's removal after its
+                    dialog closed (CommentRemoveConfirm.md:23-29) — `Removing…` while
+                    it is out, `That didn't go through.` with `Retry` if it did not
+                    go through. */}
+                <RowLineSlot slotRef={setRowSlot} testId={`comment-${comment.id}`}>
+                  {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
+                    <RowLine
+                      state={{
+                        kind: "didntGoThrough",
+                        onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
+                      }}
+                      testId={`comment-${comment.id}-row-line`}
+                    />
+                  )}
+                  <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
+                </RowLineSlot>
+              </>
             )}
-          </div>
-          {/* THE ROW LINE under the face (RowSigning.md): a save or unsave of
-              this comment, or a hide of its author made from it, that did not
-              go through (CommentMenu.md:15, :21). */}
-          {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
-            <RowLine
-              state={{
-                kind: "didntGoThrough",
-                onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
-              }}
-              testId={`comment-${comment.id}-row-line`}
-            />
-          )}
-          {/* THE OWN COMMENT'S REMOVAL, ITS DIALOG CLOSED
-              (CommentRemoveConfirm.md:23-29): the comment's own row in the
-              thread, under its words — `Removing…` while it is out, `That
-              didn't go through.` with `Retry` if it did not go through. */}
-          <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
+          </WithRowLineSlot>
         </Card>
         {replies.length > 0 && (
           <ul className="flex flex-col gap-3">

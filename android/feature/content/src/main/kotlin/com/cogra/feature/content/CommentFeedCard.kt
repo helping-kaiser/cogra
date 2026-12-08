@@ -71,8 +71,11 @@ import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.CommentStanceTarget
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -193,14 +196,23 @@ internal fun CommentFeedCard(
                 ownPart()
             }
             if (comment.landing.isPending) PendingMarker(testTag = "${testTagPrefix}_pending")
-            if (line != null) {
-                LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, card / "actionRow")
-            } else {
-                FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
+            // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25, :37; History.md
+            // :149-151, Saved.md:137-139; jakob 2026-12-07, point 5 (a)): the
+            // marker and every row line stand under the comment's action row,
+            // the row and its slot one child of the card.
+            val slot = rememberRowLineSlot()
+            Column {
+                ProvideRowLineSlot(slot) {
+                    if (line != null) {
+                        LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, card / "actionRow")
+                    } else {
+                        FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
+                    }
+                }
+                // The card's own line: a save or unsave of this comment that did not go through.
+                val comfort = LocalSavedHost.current?.comfortLine(comment.id)
+                RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "${testTagPrefix}_row_line") } })
             }
-            // THE ROW LINE under the face (RowSigning.md): a save or unsave of
-            // this comment that did not go through.
-            ComfortLine(comment.id, "${testTagPrefix}_row_line")
         }
     }
 }
@@ -433,11 +445,6 @@ private fun FeedCommentRow(
             onClick = onShare,
         )
     }
-}
-
-@Composable
-private fun ComfortLine(node: String, testTag: String) {
-    LocalSavedHost.current?.comfortLine(node)?.let { RowLine(it, testTag) }
 }
 
 /**
