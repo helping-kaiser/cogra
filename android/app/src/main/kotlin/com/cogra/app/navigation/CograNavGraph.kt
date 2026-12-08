@@ -122,6 +122,8 @@ fun CograNavGraph(
     // The reader's standing, read once by the shell and handed to every
     // posting door through the shell scope (`ReaderStanding`).
     val readerState by preferences.readerState.collectAsStateWithLifecycle()
+    // The reader's handle, the hint a profile opened by handle reads (Profile.md:27).
+    val ownHandle by preferences.ownHandle.collectAsStateWithLifecycle()
     // THE PAD PARKS 16dp ABOVE THE BOTTOM BAR where the surface has one
     // (PadStanding.md:15): the bar's 64 plus the 16, or 16 off the edge.
     var barShown by remember { mutableStateOf(false) }
@@ -138,6 +140,7 @@ fun CograNavGraph(
             navController,
             shellSnackbar,
             applicant = readerState == AccountState.APPLICANT,
+            ownHandle = ownHandle,
             onBarShown = { barShown = it },
         )
     }
@@ -154,6 +157,7 @@ private fun CograNavGraphContent(
     navController: NavHostController,
     shellSnackbar: SnackbarHostState,
     applicant: Boolean,
+    ownHandle: String?,
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
@@ -334,6 +338,7 @@ private fun CograNavGraphContent(
         authState = authState,
         signedIn = signedIn,
         applicant = signedIn == true && applicant,
+        ownHandle = ownHandle.takeIf { signedIn == true },
         state = shellState,
         bellLit = bellLit,
         snackbar = shellSnackbar,

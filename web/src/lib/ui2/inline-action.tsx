@@ -25,6 +25,7 @@ export function InlineAction({
   buttonRef,
   describedBy,
   ariaLabel,
+  tone = "primary",
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -39,6 +40,12 @@ export function InlineAction({
   describedBy?: string;
   /** The spoken name, when the word alone names the verb and not its object (`Update to version 0.1.3`). */
   ariaLabel?: string;
+  /**
+   * The word's ink: `primary`, or `inherit` for a word that takes its line's
+   * own — the stream's plate, where a failure says itself in the plate's
+   * white, words and `Retry` alike (ReelRail.jsx `ReelPlate`; Reel.md:135).
+   */
+  tone?: "primary" | "inherit";
 }) {
   return (
     <button
@@ -51,7 +58,7 @@ export function InlineAction({
       aria-disabled={busy || undefined}
       aria-describedby={describedBy}
       {...testAttributes(node, testId)}
-      className={`${BUTTON_CLASS} border-0 bg-transparent p-0 font-sans text-primary ${
+      className={`${BUTTON_CLASS} border-0 bg-transparent p-0 font-sans ${tone === "inherit" ? "text-inherit" : "text-primary"} ${
         size === "sm" ? "self-start text-label-small" : "flex-none text-label-large"
       } ${disabled ? "opacity-[var(--state-disabled)]" : ""} ${
         disabled || busy ? "cursor-default" : "cursor-pointer"

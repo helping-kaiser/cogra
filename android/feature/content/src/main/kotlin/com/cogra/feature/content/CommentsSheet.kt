@@ -56,8 +56,11 @@ import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -1090,16 +1093,25 @@ private fun CommentCard(
                 onOpenTopic = onOpenTopic,
                 onOpenReferences = onOpenReferences,
             )
-            CommentAffordances(
-                comment = comment,
-                node = card / "actionRow",
-                signedIn = signedIn,
-                onReplyTo = onReplyTo,
-                stanceControl = stanceControl,
-            )
-            // THE ROW LINE under the face (RowSigning.md): a save or unsave
-            // of this comment that did not go through.
-            LocalSavedHost.current?.comfortLine(comment.id)?.let { RowLine(it, "comment_${comment.id}_row_line") }
+            // ONE ROW-LINE SLOT UNDER THE ROW (ReplyEntry.md:55-57,
+            // CommentRemoveConfirm.md:37; jakob 2026-12-07, point 5 (a)): the
+            // marker and every row line stand under the comment's action row,
+            // the row and its slot one child of the card.
+            val slot = rememberRowLineSlot()
+            Column {
+                ProvideRowLineSlot(slot) {
+                    CommentAffordances(
+                        comment = comment,
+                        node = card / "actionRow",
+                        signedIn = signedIn,
+                        onReplyTo = onReplyTo,
+                        stanceControl = stanceControl,
+                    )
+                }
+                // The card's own line: a save or unsave of this comment that did not go through.
+                val comfort = LocalSavedHost.current?.comfortLine(comment.id)
+                RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
+            }
         }
     }
 }

@@ -59,6 +59,13 @@ internal interface ShellScope {
     val applicant: Boolean
 
     /**
+     * The signed-in reader's handle as the shell's account read last answered;
+     * null for a guest or while unread. A hint, never whose a profile is: a
+     * handle changes, and only the profile's own read says (Profile.md:27).
+     */
+    val ownHandle: String?
+
+    /**
      * EVERY DOOR TO THE POST WIZARD, one answer for each reader: a guest meets
      * the join prompt; an applicant is told `You can post once you're in.` and
      * the wizard never opens (ApplicantFeed.md:49, ProfileApplicant.md:26,
@@ -178,6 +185,7 @@ internal class Shell(
     override val authState: AuthStateViewModel,
     override val signedIn: Boolean?,
     override val applicant: Boolean,
+    override val ownHandle: String?,
     private val state: ShellState,
     private val bellLit: Boolean,
     private val snackbar: SnackbarHostState,

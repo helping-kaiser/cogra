@@ -35,6 +35,7 @@ import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.crypto.ActorKey
 import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -100,7 +101,7 @@ class TabNavigationTest {
      * profile and the post's detail both read, and whose own chronicle
      * carries that same post — so one post is reachable from both tabs.
      */
-    private fun memberOnTheFeed() {
+    private fun memberOnTheFeed(postAuthor: ActorRef = ActorRef("author-1", "author")) {
         runBlocking {
             tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1"))
         }
@@ -109,7 +110,7 @@ class TabNavigationTest {
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
         profiles.others["author"] = testProfile(id = "author-1", handle = "author")
         profiles.records = listOf(RecordRow("r1", Family.PUBLISH, true, "Hello", RecordLink.ToPost("p1")))
-        content.listing = listOf(testPost("p1"))
+        content.listing = listOf(testPost("p1", author = postAuthor))
         content.details["p1"] = com.cogra.domain.PostDetail(
             post = testPost("p1"),
             comments = Page(emptyList(), endCursor = null, hasNextPage = false),
@@ -485,7 +486,7 @@ class TabNavigationTest {
     }
 
     @Test
-    fun theReadersOwnResultOpensTheirProfileInExploresStackWithExploreLit() {
+    fun theReadersOwnResultOpensTheProfileTabsRootWithProfileLit() {
         search.respond = { _, _ ->
             Outcome.Success(
                 SearchPage(
@@ -503,20 +504,17 @@ class TabNavigationTest {
             compose.onAllNodesWithTag("explore.result:1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).performClick()
-        waitUntilOn { onTop<Profile>() }
+        waitUntilOn(::onOwnProfileRoot)
         waitForTag("profile.identity.name")
 
-        // A screen belongs to the stack it was opened from whatever its
-        // subject; the originating root stays lit (BottomNav.prompt.md;
-        // design/readme.md §13, jakob 2026-11-10).
-        val route = navController.currentBackStackEntry?.toRoute<Profile>()
-        assertThat(route?.handle).isEqualTo("jakob")
-        assertThat(route?.from).isEqualTo("search")
-        assertLit("search")
+        // ONE'S OWN PROFILE IS THE PROFILE TAB'S ROOT from any door, a search
+        // result included (Profile.md:27, jakob 2026-12-04): never a drill-in in
+        // Explore's stack, and Back lands on Feed's root (Profile.md:95).
+        assertLit("profile")
+        assertThat(noProfileDrillIn()).isTrue()
 
         pressBack()
-        waitUntilOn { onTop<Explore>() }
-        waitForTag("explore.result:1")
+        waitUntilOn { onTop<Feed>() }
     }
 
     @Test
@@ -655,6 +653,81 @@ class TabNavigationTest {
 
         compose.onNodeWithTag("profileStances.header.back").performClick()
         waitUntilOn(::onOwnProfileRoot)
+    }
+
+    // -- One's own profile is the Profile tab's root, from any door (Profile.md:27) --
+
+    /** No profile in any stack is opened by handle as a drill-in. */
+    private fun noProfileDrillIn(): Boolean = navController.currentBackStack.value.none {
+        it.destination.hasRoute<Profile>() && it.toRoute<Profile>().handle != null
+    }
+
+    // Profile.md:27 — a card's author tapped on the reader's own post opens the
+    // Profile tab at its root: Profile lit, the band, the handle under the name,
+    // no back arrow; never a drill-in in the feed's stack. Back then lands on
+    // Feed's root (Profile.md:95).
+    @Test
+    fun theReadersOwnAuthorChipOpensTheProfileTabsRoot() {
+        memberOnTheFeed(postAuthor = ActorRef("u1", "jakob"))
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntilOn(::onOwnProfileRoot)
+        waitForTag("profile.identity.name")
+
+        assertLit("profile")
+        assertThat(noProfileDrillIn()).isTrue()
+        waitForTag("profile.band.gear")
+        assertThat(compose.onAllNodesWithTag("profile.identity.handle").fetchSemanticsNodes()).isNotEmpty()
+        assertThat(compose.onAllNodesWithTag("profile.header.back").fetchSemanticsNodes()).isEmpty()
+
+        pressBack()
+        waitUntilOn { onTop<Feed>() }
+    }
+
+    // Profile.md:27 — "the Profile tab opens at its root": a page left open in
+    // the tab (Settings) does not come back over it.
+    @Test
+    fun theProfileTabOpensAtItsRootNotWhereItWasLeft() {
+        memberOnTheFeed(postAuthor = ActorRef("u1", "jakob"))
+        openProfileTab()
+        waitForTag("profile.band.gear")
+        compose.onNodeWithTag("profile.band.gear").performClick()
+        waitUntilOn { onTop<Settings>() }
+        // Settings draws no bar: the tab is left as the bar would leave it.
+        compose.runOnIdle { navController.selectTab(TopLevelTab.FEED, onReselect = {}) }
+        waitUntilOn { onTop<Feed>() }
+
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntilOn(::onOwnProfileRoot)
+        assertLit("profile")
+        assertThat(navController.currentBackStack.value.none { it.destination.hasRoute<Settings>() }).isTrue()
+    }
+
+    // Whose a profile is, is the read's answer by id, never the handle: a
+    // handle the shell has not heard of yet (changed since its read) still
+    // hands over once the profile's read names the reader.
+    @Test
+    fun aHandleTheShellHasNotHeardYetHandsOverOnTheReadsAnswer() {
+        memberOnTheFeed(postAuthor = ActorRef("u1", "jakob2"))
+        profiles.others["jakob2"] = testProfile(id = "u1", handle = "jakob2")
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntilOn(::onOwnProfileRoot)
+
+        assertLit("profile")
+        assertThat(noProfileDrillIn()).isTrue()
+    }
+
+    // …and a handle the shell still takes for the reader's, now someone
+    // else's, opens that person's profile as a drill-in, back arrow and all.
+    @Test
+    fun aHandleNoLongerTheReadersOpensThatPersonsProfile() {
+        memberOnTheFeed(postAuthor = ActorRef("x9", "jakob"))
+        profiles.others["jakob"] = testProfile(id = "x9", handle = "jakob")
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntilOn { onTop<Profile>() }
+        waitForTag("profile.header.back")
+
+        assertThat(navController.currentBackStackEntry?.toRoute<Profile>()?.handle).isEqualTo("jakob")
+        assertLit("feed")
     }
 
     private companion object {
