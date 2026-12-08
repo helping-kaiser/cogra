@@ -776,8 +776,10 @@ describe("PostCard's row-line slot", () => {
     );
     await settle();
     fireEvent.click(screen.getByTestId("save-p1"));
-    await settle();
-    await waitFor(() => expect(screen.getByTestId("card-row-line")).toHaveTextContent("That didn't go through."));
+    // RTL's `waitFor` polls on the faked clock; the save's answer comes
+    // through MSW in a few real turns.
+    for (let turn = 0; turn < 20 && screen.queryByTestId("card-row-line") === null; turn += 1) await settle(50);
+    expect(screen.getByTestId("card-row-line")).toHaveTextContent("That didn't go through.");
     const marker = screen.getByTestId("card-stance-kept");
     const line = screen.getByTestId("card-row-line");
     expect(marker).toHaveTextContent("Waiting for your key");
