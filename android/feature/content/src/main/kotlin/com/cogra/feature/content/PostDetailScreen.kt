@@ -755,6 +755,24 @@ private fun DetailMenu(
     )
 }
 
+/**
+ * A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md:15;
+ * `PostDetail`'s `read` = `refresh-failed`): the feed's refresh shape with the
+ * post's noun, directly above the post, which stays readable and live under
+ * it; Retry reads the post again and the line goes once a read arrives (:17).
+ * The board's `8px 16px 0`, and the column's 12px gap under it.
+ */
+@Composable
+private fun DetailRefreshFault(shown: Boolean, onRetry: () -> Unit) {
+    if (!shown) return
+    RefreshFault(
+        message = stringResource(R.string.content_post_refresh_fault),
+        onRetry = onRetry,
+        node = POST_DETAIL / "refreshFault",
+        modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 12.dp),
+    )
+}
+
 @Composable
 private fun PostDetailBody(
     state: PostDetailUiState,
@@ -845,20 +863,7 @@ private fun PostDetailBody(
                 // post's clip too), in this same row: in the page's flow, it
                 // scrolls away with the post and is never pinned (:11).
                 NewerVersionLine(state.newer != null, onSwapToNewer, POST_DETAIL / "newerVersion")
-                // A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN
-                // (PostDetail.md:15; `PostDetail`'s `read` = `refresh-failed`):
-                // the feed's refresh shape with the post's noun, directly above
-                // the post, which stays readable and live under it; the line
-                // goes once a read arrives (:17). The board's `8px 16px 0` and
-                // the column's 12px gap under it.
-                if (state.transportFault == TransportFault.REFRESH) {
-                    RefreshFault(
-                        message = stringResource(R.string.content_post_refresh_fault),
-                        onRetry = onRetryRefresh,
-                        node = POST_DETAIL / "refreshFault",
-                        modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 12.dp),
-                    )
-                }
+                DetailRefreshFault(state.transportFault == TransportFault.REFRESH, onRetryRefresh)
                 if (clip != null) {
                     // The clip's two routes into the viewer — the bar's
                     // fullscreen toggle and the clip's own tap (graph.json,
