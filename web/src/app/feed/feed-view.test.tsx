@@ -2379,4 +2379,43 @@ describe("a profile change that did not land", () => {
     await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
     expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
   });
+
+  // ComposeExpired.md:17 ALWAYS the did-not-land cards stand newest first, as
+  // the rows on DidntSign stand, GIVEN two or more stand at once (jakob
+  // 2026-12-04, question 13).
+  describe("newest first (ComposeExpired.md:17)", () => {
+    it("the sidecar rules it", () => {
+      expect(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),
+      ).toContain(
+        "ALWAYS the did-not-land cards stand newest first, as the rows on DidntSign stand, GIVEN two or more stand at once (jakob 2026-12-04, question 13)",
+      );
+    });
+
+    it("a profile change that did not land after the post stands above the post's card", async () => {
+      searchParams = new URLSearchParams("compose=expired&at=1000");
+      server.use(...rankedFeed([post("p1", "First")]), meHandler());
+      window.localStorage.setItem(
+        "cogra.profileChangeFate.acct-1",
+        JSON.stringify({ watching: [], expiredAt: 2000 }),
+      );
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const profile = await screen.findByTestId("compose-expired-profile");
+      const postNotice = screen.getByTestId("compose-expired");
+      expect(profile.compareDocumentPosition(postNotice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("a post that did not land after the profile change stands above the profile's card", async () => {
+      searchParams = new URLSearchParams("compose=expired&at=3000");
+      server.use(...rankedFeed([post("p1", "First")]), meHandler());
+      window.localStorage.setItem(
+        "cogra.profileChangeFate.acct-1",
+        JSON.stringify({ watching: [], expiredAt: 2000 }),
+      );
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const profile = await screen.findByTestId("compose-expired-profile");
+      const postNotice = screen.getByTestId("compose-expired");
+      expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
 });

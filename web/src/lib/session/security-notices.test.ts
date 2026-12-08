@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { blockStorage } from "@/test/blocked-storage";
 import { createSecurityNotices } from "./security-notices";
@@ -23,6 +23,8 @@ function accounts(initial: string | null) {
 }
 
 describe("securityNotices", () => {
+  beforeEach(() => window.localStorage.clear());
+
   it("posts, overwrites, and dismisses, notifying subscribers", () => {
     const notices = createSecurityNotices({ accounts: accounts("acct-1") });
     const listener = vi.fn();
@@ -156,6 +158,17 @@ describe("securityNotices", () => {
     expect(notices.lockLost()).toBe(true);
     notices.forget("acct-1");
     expect(notices.lockLost()).toBe(false);
+  });
+
+  // FeedLockLost.md:5 — the notice stands "after leaving the feed and coming
+  // back and across an app restart", until Got it.
+  it("a_lost_locks_notice_stands_through_a_reload_until_got_it", () => {
+    createSecurityNotices({ accounts: accounts("acct-1") }).postLockLost("acct-1");
+    const reloaded = createSecurityNotices({ accounts: accounts("acct-1") });
+    expect(reloaded.lockLost()).toBe(true);
+    reloaded.dismissLockLost();
+    expect(createSecurityNotices({ accounts: accounts("acct-1") }).lockLost()).toBe(false);
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith("cogra.lockLostNotice."))).toEqual([]);
   });
 
   describe("with storage refused", () => {
