@@ -775,6 +775,27 @@ private fun DetailMenu(
     )
 }
 
+/**
+ * A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`): the
+ * clip leaves the card body, heads the column above it, and wears the full
+ * transport. A post of pictures is untouched — its gallery is still the card's
+ * body. A removed record has no clip to raise.
+ */
+private fun PostView.detailClip(): MediaItem? =
+    if (removed) null else attachments.firstOrNull { it.isVideo }?.toItem()
+
+/**
+ * THE CARD'S OWN LINE IN ITS SLOT (RowSigning.md:25): a save or unsave of this
+ * post that did not go through, or its removal closed on (RemoveConfirm.md
+ * :23-29, :37).
+ */
+@Composable
+private fun rememberDetailRowLine(saved: SavedHost?, postId: String): (@Composable () -> Unit)? {
+    val removal = rememberRemovalLine(postId)
+    val line = saved?.comfortLine(postId) ?: removal
+    return line?.let { { RowLine(it, "detail_row_line") } }
+}
+
 @Composable
 private fun PostDetailBody(
     state: PostDetailUiState,
@@ -800,15 +821,7 @@ private fun PostDetailBody(
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
     val removed = post.removed
-    // A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`):
-    // the clip leaves the card body, heads the column above it, and wears the
-    // full transport. A post of pictures is untouched — its gallery is still
-    // the card's body. A removed record has no clip to raise.
-    val clip = if (removed) {
-        null
-    } else {
-        post.attachments.firstOrNull { it.isVideo }?.toItem()
-    }
+    val clip = post.detailClip()
     // THE FULLSCREEN VIEWER, over one of this post's attachments (DV-01/H-25).
     // Null is closed; the number is which attachment it opened on. It is held
     // here rather than in the card because "it never changes the underlying
@@ -827,8 +840,6 @@ private fun PostDetailBody(
     val revealed = state.reveals.isRevealed(post.id, mark)
     val reveal = { onReveal(post.id, mark) }
     val clipVeiled = !revealed && isSensitive(post.content, post.description, post.attachmentsStatus)
-    // The removal closed on, for the card's slot (RemoveConfirm.md:23-29, :37).
-    val removalLine = rememberRemovalLine(post.id)
 
     // Never under the veil: nothing of a veiled clip plays, and the viewer
     // would show it bare.
@@ -888,10 +899,7 @@ private fun PostDetailBody(
                     onOpenComments = onOpenComments,
                     onShare = onShare,
                     stanceControl = stanceControl,
-                    // The card's own line in its slot (RowSigning.md:25): a
-                    // save or unsave of this post that did not go through.
-                    // …or its removal closed on (RemoveConfirm.md:23-29, :37).
-                    rowLine = (saved?.comfortLine(post.id) ?: removalLine)?.let { { RowLine(it, "detail_row_line") } },
+                    rowLine = rememberDetailRowLine(saved, post.id),
                 )
             }
         }
