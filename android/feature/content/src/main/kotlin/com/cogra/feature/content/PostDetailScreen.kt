@@ -52,8 +52,12 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
@@ -80,7 +84,6 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
-import com.cogra.feature.saved.ComfortRowLine
 import com.cogra.feature.saved.SavedHost
 import com.cogra.feature.saved.asHiddenPerson
 import com.cogra.feature.saved.rememberHiddenSet
@@ -756,6 +759,27 @@ private fun DetailMenu(
 }
 
 /**
+ * A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`): the
+ * clip leaves the card body, heads the column above it, and wears the full
+ * transport. A post of pictures is untouched — its gallery is still the card's
+ * body. A removed record has no clip to raise.
+ */
+private fun PostView.detailClip(): MediaItem? =
+    if (removed) null else attachments.firstOrNull { it.isVideo }?.toItem()
+
+/**
+ * THE CARD'S OWN LINE IN ITS SLOT (RowSigning.md:25): a save or unsave of this
+ * post that did not go through, or its removal closed on (RemoveConfirm.md
+ * :23-29, :37).
+ */
+@Composable
+private fun rememberDetailRowLine(saved: SavedHost?, postId: String): (@Composable () -> Unit)? {
+    val removal = rememberRemovalLine(postId)
+    val line = saved?.comfortLine(postId) ?: removal
+    return line?.let { { RowLine(it, "detail_row_line") } }
+}
+
+/**
  * A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md:15;
  * `PostDetail`'s `read` = `refresh-failed`): the feed's refresh shape with the
  * post's noun, directly above the post, which stays readable and live under
@@ -800,15 +824,7 @@ private fun PostDetailBody(
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
     val removed = post.removed
-    // A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`):
-    // the clip leaves the card body, heads the column above it, and wears the
-    // full transport. A post of pictures is untouched — its gallery is still
-    // the card's body. A removed record has no clip to raise.
-    val clip = if (removed) {
-        null
-    } else {
-        post.attachments.firstOrNull { it.isVideo }?.toItem()
-    }
+    val clip = post.detailClip()
     // THE FULLSCREEN VIEWER, over one of this post's attachments (DV-01/H-25).
     // Null is closed; the number is which attachment it opened on. It is held
     // here rather than in the card because "it never changes the underlying
@@ -887,10 +903,8 @@ private fun PostDetailBody(
                     onOpenComments = onOpenComments,
                     onShare = onShare,
                     stanceControl = stanceControl,
+                    rowLine = rememberDetailRowLine(saved, post.id),
                 )
-                // THE ROW LINE under the face (RowSigning.md): a save or
-                // unsave of this post that did not go through.
-                ComfortRowLine(saved, post.id, "detail_row_line", Modifier.padding(horizontal = Space.x4))
             }
         }
     }
@@ -976,6 +990,8 @@ private fun DetailCard(
     onOpenComments: () -> Unit,
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+    /** The card's own row line, for its slot under the action row. */
+    rowLine: (@Composable () -> Unit)? = null,
 ) {
     // Keyed by the post's id, the key the feed's card and the web's carry.
     val card = POST_DETAIL / "card"
@@ -1042,6 +1058,7 @@ private fun DetailCard(
                 onShare = onShare,
                 stanceControl = stanceControl,
                 node = card,
+                rowLine = rowLine,
             )
         }
     }
@@ -1070,6 +1087,7 @@ private fun DetailCardFoot(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     node: DataNode,
+    rowLine: (@Composable () -> Unit)?,
 ) {
     if (post.landing.isPending) {
         PendingMarker(testTag = "detail_pending")
@@ -1107,28 +1125,37 @@ private fun DetailCardFoot(
             )
         }
     }
-    PostAffordanceRow(
-        commentCount = commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = "detail_post",
-        node = node / "actionRow",
-        // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the figure
-        // the latest fetch of the post found, wherever the detail was opened
-        // from; a post still settling reads the dash (ComposeLanded.md:5).
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = node / "actionRow" / "score",
-                testTag = "detail_post_score",
-                dashWhileSettling = true,
-            )
-        },
-    ) {
-        stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
+    // RemoveConfirm.md:37): the row and its slot are one child of the card.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = "detail_post",
+                node = node / "actionRow",
+                // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the
+                // figure the latest fetch of the post found, wherever the detail
+                // was opened from; a post still settling reads the dash
+                // (ComposeLanded.md:5).
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = node / "actionRow" / "score",
+                        testTag = "detail_post_score",
+                        dashWhileSettling = true,
+                    )
+                },
+            ) {
+                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+            }
+        }
+        RowLineSlotLines(slot, hostLine = rowLine)
     }
 }
 

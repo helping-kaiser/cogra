@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DeclineAnswer, DeclinedKey, PreparedKey } from "@/lib/identity/key-ceremony";
 import { ceremonyBackHref } from "@/lib/identity/key-custody-routes";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
+import { useStanceData } from "@/lib/stance/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { PageHeader } from "@/lib/ui/page-header";
@@ -24,6 +25,9 @@ const SCREEN: DataNode = { path: "keyCeremony" };
 
 /** The ceremony's ending (RecoveryCode.md:33). */
 export const KEY_MADE_AND_BACKED_UP = "Key made and backed up.";
+
+/** The code road's ending over a key the account already runs on (RecoveryCode.md, jakob 2026-12-04, question 34). */
+export const VOID_RECOVERY_CODE = "That code doesn't work for this account. You can make a new one in settings.";
 
 /** The declined offer's ending (KeyDecline.md:15). */
 export const KEY_MADE_NO_BACKUP = "Key made — no backup yet. You can make a code in settings.";
@@ -70,6 +74,16 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   // A press in flight, read synchronously: `I accept the risk` refuses a
   // second press until the attach answers, and never dims (KeyDecline.md:13).
   const pressing = useRef(false);
+
+  // Whether the account already has a recovery backup, asked once as the
+  // ceremony opens so the decline's ending need not wait on it: a declined
+  // key's attach makes none, so the answer stands for the whole ceremony.
+  const stanceData = useStanceData();
+  const backedUp = useRef<Promise<boolean | null> | null>(null);
+  const backedUpRead = () => (backedUp.current ??= stanceData.keyBackedUp());
+  useEffect(() => {
+    backedUp.current ??= stanceData.keyBackedUp();
+  }, [stanceData]);
 
   // Already attached and not mid-ceremony: nothing to do here.
   const attached = progress?.kind === "awaitingApproval" && progress.keyAttached;
@@ -139,7 +153,12 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     }
     switch (answer.kind) {
       case "attached":
-        carrySnackbar(KEY_MADE_NO_BACKUP);
+        // A decline over a key that already has a backup never says "no
+        // backup" (KeyDecline.md, point 4): the account's backup, read when
+        // the ceremony opened, picks the line. A read that did not answer
+        // keeps the no-backup line, the declined key being a new one but for
+        // the rare key the account already ran on.
+        carrySnackbar((await backedUpRead()) === true ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
         flow.ensureAdvancing();
         router.replace(home);
         return;
@@ -182,11 +201,13 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
               return null;
             case "alreadyAttached":
               // The slot already held the key the account runs on, so nothing
-              // was kept and nothing uploaded. INTERIM: it ends as this view
-              // ends for an account whose key is attached (the bounce above);
-              // whether a line must say the code just noted backs nothing is
-              // design's to rule.
-              router.replace("/");
+              // was kept and nothing uploaded: the code just noted backs
+              // nothing. The ceremony ends as for an account whose key is
+              // attached, back where it began, and the snackbar there says
+              // the code is void (RecoveryCode.md; ApplicantWaiting's
+              // `ending` = `void-code`) — never `Key made and backed up.`.
+              carrySnackbar(VOID_RECOVERY_CODE);
+              router.replace(home);
               return null;
             default:
               return pressFaultLine(answer);

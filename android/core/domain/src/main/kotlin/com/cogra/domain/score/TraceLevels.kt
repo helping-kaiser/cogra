@@ -87,46 +87,47 @@ private const val CLIPPED_FOLD = "Added up, they go past the limit an opinion ca
 /** Under the records whose sum passes the limit (RankRecords.md:7). */
 const val CLIPPED_RECORDS = "Added up, these go past the limit an opinion can reach, so the step carries the limit."
 
-/** `Your opinion of @ada — the first of this path's two steps.` (RankHop.md:7). */
-fun placeNote(title: String, place: Int, steps: Int): String =
-    if (steps == 1) {
-        "$title — this path's one step."
-    } else {
-        "$title — the ${ordinal(place)} of this path's ${countWord(steps)} steps."
-    }
-
 /**
- * The fold's note (RankHop.md:9-13): the reader's own word with the pad's
- * clause, or the giver's handle without it, closing on the limit when the
- * records pass it.
+ * The fold's note (RankHop.md:17-21; the board's `feedEntry.foldNote`): the
+ * reader's own word, or the giver's handle — `A deleted account` where the
+ * account is gone (:13) — closing on the limit when the records pass it.
  */
 fun foldNote(path: TracePath, step: TraceStep, context: TraceContext): String {
     val giver = giverOf(step, path)
     val own = context.isOwn(giver)
     val thing = thingName(path, step.to, context)
     val n = step.carrying.records.size
-    val given = if (own) "You have given $thing" else "${handleOf(giver)} has given $thing"
-    val pad = if (own) " — the same adding up the pad shows you as your current opinion" else ""
+    val given = if (own) "You have given $thing" else "${noteSubject(giver)} has given $thing"
     val body = if (n == 1) {
-        "$given one opinion, and that one is what carries$pad."
+        "$given one opinion, and that one is what carries."
     } else {
-        "$given ${countWord(n)} opinions. They add up to one, and that one is what carries$pad."
+        "$given ${countWord(n)} opinions. They add up to one, and that one is what carries."
     }
     return if (memberSum(path, step).clipped) "$body $CLIPPED_FOLD" else body
 }
 
 /**
  * The floor's opening line (RankRecords.md:3): `The two records behind your
- * opinion of @ada.`, in the third person for a step another gave.
+ * opinion of @ada.`, in the third person for a step another gave — [title]
+ * the step's note title ([stepNoteTitle]), lowered where it heads with the
+ * reader's `Your` / `How you` or `A deleted account`.
  */
 fun recordsNote(title: String, n: Int): String {
-    val step = when {
-        title.startsWith("Your ") -> "your ${title.removePrefix("Your ")}"
-        title.startsWith("How you ") -> "how you ${title.removePrefix("How you ")}"
-        else -> title
-    }
+    val lowered = listOf("Your ", "How you ", noteSubject(null)).any(title::startsWith)
+    val step = if (lowered) title.replaceFirstChar(Char::lowercaseChar) else title
     return if (n == 1) "The record behind $step." else "The ${countWord(n)} records behind $step."
 }
+
+/**
+ * Whether the records open under a line naming their step (RankRecords.md:3-5;
+ * copy-voice "The floor's two lines"): an opinion's alone. A publish, a
+ * comment, a citation or a tag has one record and no line over it, its row
+ * saying what it is (jakob 2026-12-07, point 7 (a)). A feeling about a topic
+ * is the pad's opinion of it and keeps its line, as the web reads it.
+ */
+fun recordsLineStands(step: TraceStep): Boolean = step.family() !in NO_RECORDS_LINE
+
+private val NO_RECORDS_LINE = setOf(TraceFamily.PUBLISH, TraceFamily.REVIEW, TraceFamily.REFERENCE, TraceFamily.TAG)
 
 /** A record's age: the ladder, a date past thirty days (RankRecords.md:17). */
 fun recordAge(record: TraceRecord, now: Instant): String = ageLadder(record.landedAt, now)

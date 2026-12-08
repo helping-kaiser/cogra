@@ -31,6 +31,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import { sealFaultOf, sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { tokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -52,6 +53,13 @@ export type ProfileChangeOutcome =
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "writeRule" }
   | { readonly kind: "bug" }
+  /**
+   * The staged change expired before its signing was taken
+   * (ProfileEditSeal.md, jakob 2026-12-04 question 14): the seal closes and
+   * the feed's `Your profile change didn't land` stands — never the bug
+   * notice, never the head's failed line.
+   */
+  | { readonly kind: "expired" }
   /**
    * A press held at the upload gate whose upload then failed: the press drops
    * and nothing is signed (AvatarSeal.md:21). On an open seal the commit is
@@ -77,7 +85,10 @@ export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome
     );
     return unlanded.length === 0 ? { kind: "taken" } : { kind: "taken", unlanded };
   }
-  const refused = results.flatMap((result) => (result.kind === "refused" ? result.errors : []));
+  // EXPIRED IS THE WHOLE CHANGE'S ANSWER only once no write of it is still
+  // undecided (`expiredWhole`); beside one that is, it reads as that write.
+  if (expiredWhole(results)) return { kind: "expired" };
+  const refused = faultReading(results).flatMap((result) => (result.kind === "refused" ? result.errors : []));
   if (refused.length > 0) return refusalOutcomeOf(refused);
   const failed = sealFaultOfResults(results, []);
   return failed.kind === "notThrough" ? failed : { kind: "offline" };
@@ -188,6 +199,9 @@ async function signFor(
   if (outcome.kind === "taken" && outcome.unlanded !== undefined && by !== null) {
     profileChangeFates.watch(by, outcome.unlanded);
   }
+  // AN EXPIRY BEFORE THE SIGNING WAS TAKEN is the feed's card for the signing
+  // account, whichever seal or head answers (ProfileEditSeal.md, question 14).
+  if (outcome.kind === "expired" && by !== null) profileChangeFates.raise(by);
   const worn = typeof signed === "function" ? signed() : signed;
   if (outcome.kind === "taken" && worn !== undefined && by !== null && tokenStore.activeAccountId() === by) {
     laySignedProfile(by, worn, mine);
@@ -204,6 +218,10 @@ async function signFor(
     landed += 1;
     publish(null);
     if (isOwners()) carrySnackbar(PROFILE_SIGNED);
+  } else if (outcome.kind === "expired") {
+    // The line under the head goes and the head stands as it was; the feed's
+    // card says it, never a failed line (ProfileEditSeal.md, question 14).
+    publish(null);
   } else {
     publish({
       kind: "failed",

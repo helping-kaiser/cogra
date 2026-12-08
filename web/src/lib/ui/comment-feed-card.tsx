@@ -100,6 +100,7 @@ import {
   sensitiveSignature,
 } from "./post-media";
 import { RowLine } from "./row-line";
+import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { commentCover } from "@/lib/score/cover";
@@ -358,6 +359,7 @@ export function CommentFeedCard({
   const comment = taken === null ? current : withRemoval(current, taken);
   const own = viewerId !== null && comment.author?.id === viewerId;
   const comfort = useComfortLine(comment.id);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
   const [unfolded, setUnfolded] = useState(false);
   const [licenseShown, setLicenseShown] = useState<License | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
@@ -796,6 +798,7 @@ export function CommentFeedCard({
           target={{ id: comment.id, kind: "comment", label: "this comment" }}
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
+          rowSlot={rowSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN THE REPLY GLYPH (FeedKinds.md:3),
             the row and its controls wearing the card's registered
@@ -855,22 +858,20 @@ export function CommentFeedCard({
           />
         )}
       </div>
-      {/* THE ROW LINE, under the face (RowSigning.md): a save or unsave of this
-          comment that did not go through. */}
-      {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
+          2026-12-07, point 5 (a); `CommentCard.jsx`'s `rowLine`): the stance's
+          own lines first, placed there by the control (`rowSlot`), then a save
+          or unsave of this comment that did not go through, and the author's
+          removal after its dialog closed (CommentRemoveConfirm.md:23-29, :37). */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId}>
+        {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+        <RemovalLine node={comment.id} testId={`${testId}-removal-line`} />
+      </RowLineSlot>
     </Card>
   );
   // NO VIEW-REPLIES LINE on any host of this card (ProfileComments.md:47,
   // ProfileCommentsOwn.md:15, FeedKinds.md:25, History.md:41, Saved.md:19,
   // TagPage.md:17): the collapsed branch is the thread's own line, and the
   // card's door already opens the thread on this comment.
-  return (
-    <>
-      {card}
-      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (CommentRemoveConfirm.md:23-29):
-          under the comment's words, in the place FeedRemoveConfirm.jsx's
-          `closedFailed` draws it under a card in a list. */}
-      <RemovalLine node={comment.id} testId={`${testId}-removal-line`} underCard />
-    </>
-  );
+  return card;
 }
