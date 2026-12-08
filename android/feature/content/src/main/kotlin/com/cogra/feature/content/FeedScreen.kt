@@ -67,7 +67,9 @@ import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.SeenCardsEffect
 import com.cogra.core.designsystem.StanceAxes
 import com.cogra.core.designsystem.StanceZeroWords
@@ -75,6 +77,7 @@ import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -1562,28 +1565,36 @@ private fun CardRow(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
 ) {
-    PostAffordanceRow(
-        commentCount = post.commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = tag,
-        node = card / "actionRow",
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = card / "actionRow" / "score",
-                testTag = "${tag}_score",
-            )
-        },
-    ) {
-        stanceControl(post.id, tag, card / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25, :37; PadPending.md:5):
+    // the row and its slot are one child of the card, so the slot stands its
+    // own 4dp under the row rather than the card's 12dp seam.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = post.commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = tag,
+                node = card / "actionRow",
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = card / "actionRow" / "score",
+                        testTag = "${tag}_score",
+                    )
+                },
+            ) {
+                stanceControl(post.id, tag, card / "actionRow" / "stance")
+            }
+        }
+        // The card's own line: a save or unsave of this post that did not go through.
+        val comfort = LocalSavedHost.current?.comfortLine(post.id)
+        RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "${tag}_row_line") } })
     }
-    // THE ROW LINE under the face (RowSigning.md): a save or unsave of this
-    // post that did not go through.
-    LocalSavedHost.current?.comfortLine(post.id)?.let { RowLine(it, "${tag}_row_line") }
 }
 
 /**

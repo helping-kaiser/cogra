@@ -777,7 +777,15 @@ fun StanceControl(
         // again. With the pad open, the pad's own commit row carries both. A Set
         // whose pad was cancelled while it signed passes its wait here too —
         // Cancel closes the pad, never the act (round 21, ask 16).
-        if (!padOnly) RowLines(state, node, onRetrySigning, testTagPrefix, holdWait)
+        // UNDER A CARD'S ROW (`lineBelow`, round 83: F3, point 2, H1) the
+        // lines leave the control for the card's slot, so the face stays level
+        // with the row's other actions and the row keeps its one height.
+        val slot = LocalRowLineSlot.current
+        when {
+            padOnly -> Unit
+            slot != null -> SlotLines(slot, state, node, onRetrySigning, testTagPrefix, holdWait)
+            else -> RowLines(state, node, onRetrySigning, testTagPrefix, holdWait)
+        }
 
         state.severance?.let { prompt ->
             SeveranceConfirm(
@@ -883,6 +891,33 @@ private fun RowLines(
 }
 
 /**
+ * The same two lines handed to the card's [slot] instead (`StanceControl`'s
+ * `lineBelow`): the marker whenever one stands, and the hold's line only
+ * while it draws something — a closed pad's line, never the pad's own — so
+ * an empty slot takes no room.
+ */
+@Composable
+private fun SlotLines(
+    slot: RowLineSlot,
+    state: StanceControlState,
+    node: DataNode?,
+    onRetry: () -> Unit,
+    testTagPrefix: String,
+    holdWait: Boolean,
+) {
+    val slow = rememberSlow(state.busy)
+    val marker: (@Composable () -> Unit)? =
+        if (state.kept != null || state.settling) ({ KeptLine(state, node, testTagPrefix) }) else null
+    val draws = !holdWait && ((state.busy && slow) || state.writeRule || state.failed)
+    val line: (@Composable () -> Unit)? = if (state.pad == StancePadMode.CLOSED && draws) {
+        { HoldRowLine(state, onRetry, testTagPrefix, holdWait = false, slow = true) }
+    } else {
+        null
+    }
+    PublishToSlot(slot, marker, line)
+}
+
+/**
  * THE ANCHOR WEARS THE KEPT PICK'S FACE, never the bundle's, while one waits
  * (PadPending.md:3); the bundle behind it is unchanged (:9).
  */
@@ -898,8 +933,14 @@ private fun StanceControlState.restingAnchor(zeroWords: StanceZeroWords): Stance
  * `Signing…`: the closed ring is its wait and the line is only spoken (seam 355).
  */
 @Composable
-private fun HoldRowLine(state: StanceControlState, onRetry: () -> Unit, testTagPrefix: String, holdWait: Boolean) {
-    val slow = rememberSlow(state.busy)
+private fun HoldRowLine(
+    state: StanceControlState,
+    onRetry: () -> Unit,
+    testTagPrefix: String,
+    holdWait: Boolean,
+    /** The wait's 200ms already counted by the control, for a line drawn in the card's slot. */
+    slow: Boolean = rememberSlow(state.busy),
+) {
     when {
         holdWait -> Unit
         state.busy && slow -> RowLine(RowLineState.Signing, "${testTagPrefix}_stance_row")
