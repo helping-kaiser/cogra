@@ -1682,6 +1682,9 @@ describe("FeedView", () => {
         release();
         await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
       } finally {
+        // A timer started under the fake clock is run out before the real one
+        // comes back: dropped, it would hold up the tests after this one.
+        await act(async () => void (await vi.runOnlyPendingTimersAsync()));
         vi.useRealTimers();
       }
       await screen.findByTestId(byNode("feed.card", "p1"));
