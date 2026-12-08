@@ -90,6 +90,8 @@ import com.cogra.core.designsystem.v2.atom.CograMark
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.LoadingState
+import com.cogra.core.designsystem.v2.atom.MoreFault
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.Seam
 import com.cogra.core.designsystem.v2.atom.filterTriggerName
 import com.cogra.core.designsystem.v2.atom.taskRing
@@ -128,6 +130,7 @@ import com.cogra.feature.saved.rememberSavedHost
 import com.cogra.feature.saved.rememberSavedWrites
 import com.cogra.feature.saved.viewState
 import com.cogra.feature.stance.StanceControlRoute
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -721,21 +724,16 @@ fun FeedScreen(
                             // requested: a failed refresh on this banner, a
                             // failed page fetch at the load-more slot below
                             // (android.md "Degrade, never crash").
+                            // The feed's refresh shape (`FeedFirstPage`'s
+                            // `refreshFault`, Feed.md:21-23): the line and an
+                            // outlined Retry on one row, above the first post.
                             if (staleOverCards(state, drawn)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ErrorLine(R.string.content_feed_stale, "feed_transport_banner")
-                                    TextButton(
-                                        onClick = onRefresh,
-                                        modifier = Modifier.testTag("feed_retry"),
-                                    ) {
-                                        Text(stringResource(R.string.content_retry))
-                                    }
-                                }
+                                RefreshFault(
+                                    message = stringResource(R.string.content_feed_refresh_fault),
+                                    onRetry = onRefresh,
+                                    node = FEED / "refreshFault",
+                                    modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2),
+                                )
                             }
                             // ONE STAGE FOR THE FEED (the stage law, design/readme.md
                             // "The feed-video rulings"): its clips compete for one,
@@ -850,11 +848,11 @@ fun FeedScreen(
                                     // nothing — the page comes because the reader
                                     // kept going (`WatchFeedTail` above). In flight
                                     // it is the list's own loading spinner, and a
-                                    // page that did not arrive stands here with its
-                                    // way back — the drawn twin of `MoreComments`.
+                                    // page that did not arrive ends the list with
+                                    // `Couldn't load more — Retry` (Feed.md:25-27).
                                     val appendFault = state.transportFault == TransportFault.APPEND
                                     if (state.hasNextPage && (state.loadingMore || appendFault)) {
-                                        item { Gutter { FeedTailSlot(state = drawn, onLoadMore = onLoadMore) } }
+                                        item(key = FEED_TAIL) { FeedTailSlot(state = drawn, onLoadMore = onLoadMore) }
                                     }
                                 }
                             }
@@ -1135,29 +1133,51 @@ private fun WatchFeedTail(
 
 /**
  * The slot the next page fills — drawn only while a fetch is in flight or
- * one failed; at rest (`WatchFeedTail` above) nothing is drawn here at
- * all. The drawn twin of `MoreComments`'s own failure row.
+ * one failed; at rest (`WatchFeedTail` above) nothing is drawn here at all.
+ *
+ * A PAGE THAT DID NOT ARRIVE ENDS THE LIST (Feed.md:25; `Feed`'s `load` =
+ * `more`): the posts stay and the quiet `Couldn't load more — Retry` row
+ * stands under the last of them, never in the failure colour. Its Retry asks
+ * the page again (:27): the row holds through the first 200ms, so a quick
+ * answer never flashes, and past that `Loading…` stands in its place. A page
+ * the reader's scroll asked for keeps the list's own spinner.
  */
 @Composable
 private fun FeedTailSlot(state: FeedUiState, onLoadMore: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val failed = state.transportFault == TransportFault.APPEND
+    var late by remember(state.loadingMore) { mutableStateOf(false) }
+    LaunchedEffect(state.loadingMore) {
         if (state.loadingMore) {
+            delay(MORE_LOADING_AFTER_MS)
+            late = true
+        }
+    }
+    when {
+        failed && !(state.loadingMore && late) -> MoreFault(
+            onRetry = onLoadMore,
+            node = FEED / "moreFault",
+            // The board's `0 12px` around the row and its own `8px 4px 16px`.
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x4),
+        )
+        failed -> LoadingState(
+            testTag = "feed_loading_more",
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x4),
+        )
+        else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 modifier = Modifier
                     .padding(8.dp)
                     .testTag("feed_loading_more"),
             )
-        } else {
-            ErrorLine(R.string.content_feed_stale, "feed_load_more_error")
-            TextButton(onClick = onLoadMore, modifier = Modifier.testTag("feed_load_more_retry")) {
-                Text(stringResource(R.string.content_retry))
-            }
         }
     }
 }
+
+/** The tail slot's list key. */
+private const val FEED_TAIL = "feed_tail"
+
+/** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
+internal const val MORE_LOADING_AFTER_MS = 200L
 
 /** The list's slot for the first page while it is not yet in. */
 private const val FEED_FIRST_PAGE = "feed_first_page"
