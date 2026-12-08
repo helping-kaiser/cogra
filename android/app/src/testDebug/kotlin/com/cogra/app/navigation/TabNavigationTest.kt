@@ -34,8 +34,8 @@ import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.crypto.ActorKey
 import com.cogra.crypto.Family
-import com.cogra.domain.ActorRef
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
