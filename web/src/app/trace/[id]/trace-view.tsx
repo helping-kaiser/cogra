@@ -48,6 +48,7 @@ import {
   pathValue,
   placeNote,
   recordAge,
+  recordsLineStands,
   recordsNote,
   spokenPeople,
   spokenTrace,
@@ -488,16 +489,20 @@ function StepLevel({
 
 function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceStep; context: TraceContext }) {
   const hop = carryingHop(step);
-  // The opening line keeps the giver (RankRecords.md:3-5); each record says
-  // what it is in the words RankPath gives its step (RankRecords.md:15).
+  // The opening line keeps the giver (RankRecords.md:3-5), and stands over an
+  // opinion's records alone: a publish, comment, citation or tag step's one
+  // record has no line over it (:5). Each record says what it is in the words
+  // RankPath gives its step (RankRecords.md:15).
   const title = stepTitle(path, step, context);
   const pairs = memberPairs(path, step);
   const sum = memberSum(path, step);
   return (
     <>
-      <QuietNote node={at("note")} lines={2}>
-        {recordsNote(stepNoteTitle(path, step, context), pairs.length)}
-      </QuietNote>
+      {recordsLineStands(step) && (
+        <QuietNote node={at("note")} lines={2}>
+          {recordsNote(stepNoteTitle(path, step, context), pairs.length)}
+        </QuietNote>
+      )}
       <div className="flex flex-col gap-2">
         {pairs.map(({ record, pDirected, pInterest }) => (
           <RecordRow
