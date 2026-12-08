@@ -1569,10 +1569,14 @@ export function StanceControl({
   // PadFailed.md:41; the master's `holdWaiting`): a hold's, a closed pad's, a
   // closed dialog's — the ring stands closed around the face, and `Signing…`
   // is spoken from a visually hidden status once 200ms pass, never drawn.
-  // Only the kept picks' batch draws its wait as a line (KeptPicksSeal.md:59).
-  const rowSigning = inFlight === "row" || (inFlight !== null && !considered && !dialogUp);
-  const rowSpeaksSigning = rowSigning && slow;
-  const rowState: RowLineState | null = keptBatchSigning ? { kind: "signing" } : rowLine;
+  // The kept picks' batch, its seal closed, waits the same way
+  // (KeptPicksSeal.md:61: "the closed ring around its face, Signing… spoken
+  // from a visually hidden status and never drawn"); the seal was open far
+  // past 200ms, so the status speaks at once.
+  const rowSigning =
+    keptBatchSigning || inFlight === "row" || (inFlight !== null && !considered && !dialogUp);
+  const rowSpeaksSigning = keptBatchSigning || (rowSigning && slow);
+  const rowState: RowLineState | null = rowLine;
 
   // THE ROW'S LINES, the marker first and the row line under it
   // (RowSigning.md:37): drawn under the face, or placed in the host's
