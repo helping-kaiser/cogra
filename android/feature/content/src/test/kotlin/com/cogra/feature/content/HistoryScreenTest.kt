@@ -159,7 +159,8 @@ class HistoryScreenTest {
     @Test
     fun theReadersOwnCardsStandInHistoryWithTheOwnMenus() {
         val me = ActorRef("u-me", "me")
-        val ownSettling = HistoryEntry(HistoryCard.Post(testPost("p-own", author = me, landing = Landing.Pending)), today)
+        val settling = testPost("p-own", author = me, landing = Landing.Pending)
+        val ownSettling = HistoryEntry(HistoryCard.Post(settling), today)
         val ownLanded = HistoryEntry(HistoryCard.Post(testPost("p-own2", author = me)), today)
         val ownComment = HistoryEntry(
             HistoryCard.Comment(
