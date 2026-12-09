@@ -2827,7 +2827,7 @@ FLOW_MARKERS.ProfileOther.push({ n: 24, find: 'data-node="profile.chronicle.more
 // Everything tab's failed pull (`load` = `refresh-failed`) — each Retry the
 // board's next free number.
 FLOW_MARKERS.Feed.push({ n: 22, find: 'data-node="feed.moreFault.retry"', tag: "button" });
-FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button", all: true });
 FLOW_MARKERS.Profile.push({ n: 27, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 FLOW_MARKERS.ProfileOther.push({ n: 25, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 // Round 83 part h: the Posts and Comments tabs' failed pull (`load` =
