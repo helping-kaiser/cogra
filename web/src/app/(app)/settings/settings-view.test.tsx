@@ -1790,6 +1790,9 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     expect(juno).toHaveTextContent("@juno");
     expect(juno).toHaveTextContent("Hidden 3d");
     expect(unhideOf(JUNO.id)).toHaveTextContent("Unhide");
+    // An inert row's name and handle stand as plain text: content (seam 631).
+    expect(byNode("settings.hiddenSheet.list.account.title", JUNO.id)).toHaveClass("cg-selectable");
+    expect(byNode("settings.hiddenSheet.list.account.aside", JUNO.id)).toHaveClass("cg-selectable");
   });
 
   it("unhide_takes_the_row_and_the_snackbar_offers_undo_which_puts_it_back_in_place", async () => {

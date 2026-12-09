@@ -678,6 +678,7 @@ export function ProfileScreen({
             <PageHeader
               node={{ path: "profile.header" }}
               title={profile === null ? undefined : deleted ? undefined : `@${profile.handle}`}
+              titleSelectable
               backHref={back.href}
               backScroll={false}
               backLabel={back.label}

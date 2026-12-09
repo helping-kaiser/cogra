@@ -153,7 +153,7 @@ export function RecoveryCode({
     <>
       <p
         {...testAttributes(part(node, "value"), testId)}
-        className="text-center font-mono text-body-large tracking-wider"
+        className="cg-selectable text-center font-mono text-body-large tracking-wider"
       >
         {code}
       </p>

@@ -90,7 +90,7 @@ export function AddressCard({
       </div>
       <code
         {...testAttributes(part(node, "address"))}
-        className="font-mono text-body-small text-on-surface [overflow-wrap:anywhere] [word-break:break-all]"
+        className="cg-selectable font-mono text-body-small text-on-surface [overflow-wrap:anywhere] [word-break:break-all]"
       >
         {address}
       </code>

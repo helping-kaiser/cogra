@@ -61,9 +61,9 @@ export function HelpDialog({
       className="cg-dialog-in m-auto w-[calc(100%-3.375rem)] max-w-[22rem] rounded-extra-large border-0 bg-surface-container-high p-6 text-on-surface backdrop:bg-scrim/50"
     >
       <div className="flex flex-col gap-4">
-        <h2 className="m-0 text-headline-small">{topic.title}</h2>
+        <h2 className="cg-selectable m-0 text-headline-small">{topic.title}</h2>
         {topic.paragraphs.map((paragraph, index) => (
-          <p key={index} className="m-0 text-body-medium">
+          <p key={index} className="cg-selectable m-0 text-body-medium">
             {paragraph}
           </p>
         ))}

@@ -402,6 +402,21 @@ describe("PostView", () => {
     expect(screen.queryByTestId("post-no-comments")).not.toBeInTheDocument();
   });
 
+  // Seam 631: on the post's own page its title and body are content, and so is
+  // every comment's body in the thread; the author chips (doors) stay chrome.
+  it("offers the post's title and body and a comment's body as selectable content", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    expect((await screen.findByTestId(byNode("postDetail.card.title"))).className).toContain("cg-selectable");
+    expect(screen.getByTestId(byNode("postDetail.card.body")).className).toContain("cg-selectable");
+    await openComments();
+    const comment = await within(screen.getByTestId("post-comment-c1")).findByText("First!");
+    expect(comment.className).toContain("cg-selectable");
+    const chip = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"));
+    expect(chip.className).not.toContain("cg-selectable");
+    expect(chip.querySelector(".cg-selectable")).toBeNull();
+  });
+
   // jakob's hand test 2026-11-19: a comment's word longer than the card's line
   // ran off the thread sheet; it continues on the next line.
   it("breaks an over-long word in a thread comment onto the next line", async () => {

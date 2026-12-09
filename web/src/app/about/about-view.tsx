@@ -153,7 +153,7 @@ export function AboutView() {
                 </button>
               </h2>
               {isOpen && (
-                <div className="flex flex-col gap-2 pb-4" {...testAttributes(part(node, "answer"))}>
+                <div className="cg-selectable flex flex-col gap-2 pb-4" {...testAttributes(part(node, "answer"))}>
                   {topic.answer.map((line) => (
                     <p key={line} className="m-0 text-body-medium text-on-surface-variant">
                       {line}

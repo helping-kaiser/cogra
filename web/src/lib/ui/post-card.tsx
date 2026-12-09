@@ -339,7 +339,7 @@ export function PostCard({
   // title never clamps and stands at `headline-small`.
   const heading =
     title === null ? null : detail ? (
-      <h1 className={`text-headline-small ${WRITTEN}`} {...testAttributes(part(node, "title"), `${testId}-title`)}>
+      <h1 className={`cg-selectable text-headline-small ${WRITTEN}`} {...testAttributes(part(node, "title"), `${testId}-title`)}>
         {title}
       </h1>
     ) : (
@@ -386,7 +386,7 @@ export function PostCard({
             {...testAttributes(part(node, "body"), `${testId}-body`)}
             className={
               detail
-                ? `whitespace-pre-wrap text-body-large ${WRITTEN}`
+                ? `cg-selectable whitespace-pre-wrap text-body-large ${WRITTEN}`
                 : `text-body-medium ${WRITTEN} ${open ? "" : "line-clamp-[18]"}`
             }
           >

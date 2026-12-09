@@ -1016,7 +1016,7 @@ export function CommentsSheet({
             nodeId={comment.id}
             signature={sensitiveSignature(comment)}
           >
-            <p className={`text-body-medium ${WRITTEN}`}>{comment.content.value}</p>
+            <p className={`cg-selectable text-body-medium ${WRITTEN}`}>{comment.content.value}</p>
             {/* A COMMENT IS WORDS FIRST and its pictures join them: below the
                 words, INSET at the card's medium rung rather than full-bleed
                 (they are an attachment, not the body), and capped at comment
