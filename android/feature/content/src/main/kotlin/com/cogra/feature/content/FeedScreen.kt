@@ -241,8 +241,7 @@ fun FeedRoute(
     // a card removed here stands as its mark in place (RM-G9).
     ProvideRemoval {
         FeedScreen(
-            // THE FEED'S THREAD IS THE ONE EVERY LIST RAISES ([ListThread]); a person
-            // tapped in it opens through the sheet's own door.
+            // THE FEED'S THREAD IS EVERY LIST'S ([ListThread]); its people open by its own door.
             commentsSheet = { postId, onDismiss ->
                 ListThread(
                     postId = postId,
