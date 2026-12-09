@@ -22,6 +22,8 @@ WHEN press I accept the risk GIVEN the server answers INTERNAL, FORBIDDEN, ACTOR
 
 WHEN the attach is refused because the application was approved meanwhile GIVEN the ceremony opened from the key-elsewhere card -> the dialog and the ceremony close AND the feed opens with the member's key-elsewhere card at its head, as KeyCeremony says AND NEVER a fault line or Retry stands AND NEVER a snackbar answers
 
+WHEN press I accept the risk GIVEN another tab replaced the account's key while the steps ran -> the dialog and the ceremony close as KeyCeremony says, as for an account whose key is attached, AND the reader returns where the ceremony began AND NEVER a line, a Retry or a snackbar answers (jakob 2026-12-09, question 12)
+
 ALWAYS the pledge reads Everything you publish is signed with a key that is created on this browser and stays in your hands — CoGra never holds it and can never reissue it. on the web, and says in this app in the app GIVEN the ceremony stands beneath the dialog
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach

@@ -34,6 +34,8 @@ WHEN press I've written it down GIVEN the code was made by the ceremony -> the k
 
 WHEN press I've written it down GIVEN the code was made by the ceremony and the ceremony finds that the account already runs on the key this device holds -> the ceremony ends as for an account whose key is attached AND the reader returns where the ceremony began AND the snackbar reads That code doesn't work for this account. You can make a new one in settings. (the words blessed, jakob 2026-12-04, question 34; the place blessed, jakob 2026-12-07, ApplicantWaiting's ending) AND NEVER the snackbar reads Key made and backed up.
 
+WHEN press I've written it down GIVEN the code was made by the ceremony and another tab replaced the account's key while the steps ran -> the ceremony ends as KeyCeremony says, as for an account whose key is attached, AND the reader returns where the ceremony began AND NEVER a line, a Retry or a snackbar answers (jakob 2026-12-09, question 12)
+
 WHEN press I've written it down GIVEN the code was made or replaced from settings -> the new backup uploads AND Settings opens AND the snackbar reads Your key is backed up with the new code.
 
 WHEN press I've written it down GIVEN the code was made by the ceremony and the attach is refused because the application was approved meanwhile -> the ceremony ends AND the feed opens with the member's key-elsewhere card at its head, as KeyCeremony says AND NEVER the new key is attached AND NEVER the backup uploads AND NEVER a fault line or Retry stands
