@@ -1479,7 +1479,26 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
     await act(async () => finish());
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    // The dialog closes once the session's end has run to its last step
+    // (`endSession(true).then(...)`), a turn AFTER the tokens are cleared — so
+    // it is waited for in its own right, never read in the same breath.
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+  });
+
+  // The order the assertion above rests on: the tokens are cleared while the
+  // dialog still stands, and it goes only after.
+  it("Erase them and sign out clears the tokens first and closes the dialog after", async () => {
+    const r = await openDialog();
+    let dialogAtClear: boolean | null = null;
+    const unsubscribe = r.tokens.subscribe(() => {
+      if (r.tokens.accessToken() === null && dialogAtClear === null) {
+        dialogAtClear = screen.queryByTestId("settings.dialog") !== null;
+      }
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    unsubscribe();
+    expect(dialogAtClear).toBe(true);
   });
 
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
