@@ -151,11 +151,13 @@ fun PostDetailRoute(
     aimReply: Boolean = false,
     /** Just signed here (`ComposeLanded`): the snackbar says so once. */
     published: Boolean = false,
+    /** Opened by the reader's own edit, taken from a card: the edit lands at once (EditCompose.md:133). */
+    edited: Boolean = false,
     viewModel: PostDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn, afterOwnEdit = edited) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.
@@ -1089,9 +1091,6 @@ private fun DetailCardFoot(
     node: DataNode,
     rowLine: (@Composable () -> Unit)?,
 ) {
-    if (post.landing.isPending) {
-        PendingMarker(testTag = "detail_pending")
-    }
     // The license, the topics and the citations rode the payload away.
     if (!removed) {
         // THE WHOLE LINE IS THE OPENER on a detail surface (`TopicsLine.jsx`),
@@ -1124,6 +1123,11 @@ private fun DetailCardFoot(
                 registered = POST_DETAIL / "refsSheet",
             )
         }
+    }
+    // `Still settling` stands after the tags line, directly above the row,
+    // and never in the row's line slot (`PostCard.jsx`).
+    if (post.landing.isPending) {
+        PendingMarker(testTag = "detail_pending")
     }
     // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
     // RemoveConfirm.md:37): the row and its slot are one child of the card.

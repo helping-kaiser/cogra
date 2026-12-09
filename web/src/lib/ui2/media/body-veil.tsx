@@ -174,7 +174,7 @@ export function BodyVeil({
           <div
             aria-hidden={revealed ? undefined : "true"}
             style={revealed ? CONTENTS : { filter: "blur(6px)", opacity: 0.75 }}
-            className={revealed ? undefined : "min-w-0 flex-1 select-none"}
+            className={revealed ? undefined : "min-w-0 flex-1 select-none **:select-none"}
           >
             {body}
           </div>
@@ -245,7 +245,7 @@ export function BodyVeil({
       <div
         aria-hidden={revealed ? undefined : "true"}
         style={revealed ? CONTENTS : { filter: "blur(24px)", transform: "scale(1.06)" }}
-        className={revealed ? undefined : "min-w-0 flex-1 overflow-hidden select-none"}
+        className={revealed ? undefined : "min-w-0 flex-1 overflow-hidden select-none **:select-none"}
       >
         {body}
       </div>

@@ -1168,7 +1168,19 @@ private fun CommentCardBody(
         },
         sensitiveReason = comment.sensitiveReason,
     )
-    // The soft marker, friendly not forensic (design.md §9).
+    // The same one line a post wears (`CommentCard.jsx`).
+    TopicsLine(
+        topics = comment.topics,
+        referenceCount = comment.citationCount,
+        onOpenTopic = onOpenTopic,
+        // THE COUNT IS A DOOR on every comment too (TopicsLine.jsx:202-212):
+        // the tags-and-references sheet, stacked over the thread.
+        onOpenReferences = { onOpenReferences(comment) },
+        testTagPrefix = "comment_${comment.id}",
+    )
+    // The markers stand after the tags line, directly above the row, and never
+    // in the row's line slot (`CommentCard.jsx`): the soft `Edited`, friendly
+    // not forensic (design.md §9), then `Still settling`.
     if (comment.updatedAt.isAfter(comment.createdAt)) {
         Text(
             text = stringResource(R.string.content_comment_edited),
@@ -1180,16 +1192,6 @@ private fun CommentCardBody(
     if (comment.landing.isPending) {
         PendingMarker(testTag = "comment_pending_${comment.id}")
     }
-    // The same one line a post wears (`CommentCard.jsx`).
-    TopicsLine(
-        topics = comment.topics,
-        referenceCount = comment.citationCount,
-        onOpenTopic = onOpenTopic,
-        // THE COUNT IS A DOOR on every comment too (TopicsLine.jsx:202-212):
-        // the tags-and-references sheet, stacked over the thread.
-        onOpenReferences = { onOpenReferences(comment) },
-        testTagPrefix = "comment_${comment.id}",
-    )
 }
 
 /**

@@ -54,6 +54,14 @@ describe("KeyExportView", () => {
     expect(backup.revealRetained).toHaveBeenCalled();
   });
 
+  // Seam 631: the key export is a value a person may copy by hand, even with
+  // Copy beside it — content, selectable; the page around it stays chrome.
+  it("offers both forms of the key as selectable content", async () => {
+    renderExport({ seed: new Uint8Array(32) });
+    expect((await screen.findByTestId("key_export_pem")).className).toContain("cg-selectable");
+    expect(screen.getByTestId("key_export_hex").className).toContain("cg-selectable");
+  });
+
   it("a sealed key asks for the current code first", async () => {
     const { backup } = renderExport({ keyOnDevice: true });
     const field = await screen.findByTestId("key_export_code");

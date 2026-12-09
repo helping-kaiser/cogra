@@ -147,10 +147,15 @@ impl Rig {
         cadence: &mut api::ingest::StrandedCadence,
         at: std::time::Instant,
     ) -> api::ingest::IngestOutcome {
-        let outcome =
-            api::ingest::ingest_pass(&self.boundary, &self.pool, GC, cadence.checks_at(at))
-                .await
-                .expect("ingests");
+        let outcome = api::ingest::ingest_pass(
+            &self.boundary,
+            &self.pool,
+            GC,
+            cadence.checks_at(at),
+            &mut api::ingest::FloorRepair::default(),
+        )
+        .await
+        .expect("ingests");
         cadence.record(at, Some(&outcome));
         outcome
     }

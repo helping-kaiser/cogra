@@ -201,6 +201,8 @@ describe("ProfileScreen", () => {
     // The bar carries the handle, so the header does not repeat it
     // (ProfileHeader `showHandle`, ProfileOther.md:3).
     expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
+    // The handle standing alone in the bar is content, selectable (seam 631).
+    expect(screen.getByTestId(byNode("profile.header.title"))).toHaveClass("cg-selectable");
     expect(screen.queryByTestId(byNode("profile.identity.handle"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("profile.identity.bio"))).toHaveTextContent("Curious.");
     expect(screen.getByTestId(byNode("profile.identity.website"))).toHaveAttribute("href", "https://ada.example");

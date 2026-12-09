@@ -96,7 +96,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { RowLine } from "@/lib/ui/row-line";
-import { RowLineSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
+import { RowLineSlot, SettlingSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
@@ -1016,7 +1016,7 @@ export function CommentsSheet({
             nodeId={comment.id}
             signature={sensitiveSignature(comment)}
           >
-            <p className={`text-body-medium ${WRITTEN}`}>{comment.content.value}</p>
+            <p className={`cg-selectable text-body-medium ${WRITTEN}`}>{comment.content.value}</p>
             {/* A COMMENT IS WORDS FIRST and its pictures join them: below the
                 words, INSET at the card's medium rung rather than full-bleed
                 (they are an attachment, not the body), and capped at comment
@@ -1100,56 +1100,64 @@ export function CommentsSheet({
               draws it. NO EDIT BUTTON on any comment card, the own one's
               included: Edit is a row of its ⋮ (jakob on #423, seam 304). */}
           <WithRowLineSlot>
-            {(rowSlot, setRowSlot) => (
-              <>
-                <div
-                  className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
-                  {...testAttributes(part(card, "actionRow"))}
-                >
-                  <StanceControl
-                    target={{ id: comment.id, kind: "comment", label: "this comment" }}
-                    testIdPrefix={`comment-stance-${comment.id}`}
-                    node={part(card, "actionRow.stance")}
-                    rowSlot={rowSlot}
-                  />
-                  {phase !== "resolving" && (
-                    // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
-                    // a guest's asks to join instead (ReplyEntry.md:23).
-                    // The other door — "Add a comment" at the foot of the thread —
-                    // pins the post instead. An applicant's stands at the disabled
-                    // opacity and stays tappable (ReplyEntry.md:29).
-                    <button
-                      type="button"
-                      {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
-                      onClick={() => openComposer(commentTarget(comment))}
-                      className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
+            {(settlingSlot, setSettlingSlot) => (
+              <WithRowLineSlot>
+                {(rowSlot, setRowSlot) => (
+                  <>
+                    {/* The opinion's own `Still settling`, over the row
+                        (`CommentCard.jsx:460`), placed here by the control. */}
+                    <SettlingSlot slotRef={setSettlingSlot} testId={`comment-${comment.id}`} />
+                    <div
+                      className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
+                      {...testAttributes(part(card, "actionRow"))}
                     >
-                      Reply
-                    </button>
-                  )}
-                </div>
-                {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
-                    2026-12-07, point 5 (a); ReplyEntry.md:55-57,
-                    CommentRemoveConfirm.md:37): the stance's own lines first, placed
-                    there by the control, then a save or unsave of this comment, or a
-                    hide of its author made from it, that did not go through
-                    (CommentMenu.md:15, :21), and the own comment's removal after its
-                    dialog closed (CommentRemoveConfirm.md:23-29) — `Removing…` while
-                    it is out, `That didn't go through.` with `Retry` if it did not
-                    go through. */}
-                <RowLineSlot slotRef={setRowSlot} testId={`comment-${comment.id}`}>
-                  {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
-                    <RowLine
-                      state={{
-                        kind: "didntGoThrough",
-                        onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
-                      }}
-                      testId={`comment-${comment.id}-row-line`}
-                    />
-                  )}
-                  <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
-                </RowLineSlot>
-              </>
+                      <StanceControl
+                        target={{ id: comment.id, kind: "comment", label: "this comment" }}
+                        testIdPrefix={`comment-stance-${comment.id}`}
+                        node={part(card, "actionRow.stance")}
+                        rowSlot={rowSlot}
+                        settlingSlot={settlingSlot}
+                      />
+                      {phase !== "resolving" && (
+                        // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
+                        // a guest's asks to join instead (ReplyEntry.md:23).
+                        // The other door — "Add a comment" at the foot of the thread —
+                        // pins the post instead. An applicant's stands at the disabled
+                        // opacity and stays tappable (ReplyEntry.md:29).
+                        <button
+                          type="button"
+                          {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
+                          onClick={() => openComposer(commentTarget(comment))}
+                          className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
+                        >
+                          Reply
+                        </button>
+                      )}
+                    </div>
+                    {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
+                        2026-12-07, point 5 (a); ReplyEntry.md:55-57,
+                        CommentRemoveConfirm.md:37): the stance's own lines first, placed
+                        there by the control, then a save or unsave of this comment, or a
+                        hide of its author made from it, that did not go through
+                        (CommentMenu.md:15, :21), and the own comment's removal after its
+                        dialog closed (CommentRemoveConfirm.md:23-29) — `Removing…` while
+                        it is out, `That didn't go through.` with `Retry` if it did not
+                        go through. */}
+                    <RowLineSlot slotRef={setRowSlot} testId={`comment-${comment.id}`}>
+                      {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
+                        <RowLine
+                          state={{
+                            kind: "didntGoThrough",
+                            onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
+                          }}
+                          testId={`comment-${comment.id}-row-line`}
+                        />
+                      )}
+                      <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
+                    </RowLineSlot>
+                  </>
+                )}
+              </WithRowLineSlot>
             )}
           </WithRowLineSlot>
         </Card>

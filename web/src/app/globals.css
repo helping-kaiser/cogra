@@ -305,6 +305,36 @@
 }
 
 /*
+ * ONLY CONTENT IS SELECTABLE (design → impl seam 631, jakob 2026-12-09): app
+ * chrome — every control, label, count, icon, spinner, the pad and its dot, and
+ * all text on a card — takes no selection and so no caret, even with a
+ * browser's caret browsing on. The default is set once at the root, so nothing
+ * drawn later can take a caret by omission (MDN `user-select`: `auto` resolves
+ * to the parent's `none`). Content opts back in through ONE named utility,
+ * `cg-selectable`, so the list of what is content is one grep. Fields keep the
+ * platform's selection and caret: `auto` on an editable element is `contain`,
+ * but WebKit lets an inherited `none` reach a field, so they are named. A
+ * dialog is named beside the root: Chromium computes `text` on a modal dialog
+ * in the top layer rather than its parent's `none` (measured, lane w-select),
+ * and every sheet and help dialog here is one.
+ */
+@layer base {
+  html,
+  dialog {
+    user-select: none;
+  }
+  input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"]),
+  textarea,
+  [contenteditable]:not([contenteditable="false"]) {
+    user-select: text;
+  }
+}
+
+@utility cg-selectable {
+  user-select: text;
+}
+
+/*
  * `body-large` is Material's role for reading content, so it is what unclassed
  * text lands on rather than the browser's 16px/normal default.
  */
