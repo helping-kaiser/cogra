@@ -1229,8 +1229,10 @@ Does CoGra claim the courtesy handshake standard at the swap?
 
 - **No.** CoGra realizes the closure properties with its own
   transcript, claims no courtesy edition, and documents its removal
-  and its rendering as its own rules. The text prescribes no form or
-  place for the statement that a realization claims no edition.
+  and its rendering as its own rules. In the L1 team's later text a
+  deployment may declare that it does not adopt a named courtesy
+  standard and edition; no form or place is prescribed for it (the L1
+  team's answer, 2026-11-25).
 - **Yes, with the API as the addressed carrier.** A new body edition
   with the extension on the server and both clients; removal as
   forget requests, signed or under equivalent attributable

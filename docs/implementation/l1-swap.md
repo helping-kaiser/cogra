@@ -325,15 +325,18 @@ Whether the network's host claims the courtesy standard is undecided
 (2026-11-23). A body with no extension is a valid act: the body
 includes any opaque signed extension bytes, and absence of a value
 asks nothing (``def:graph:proposal-pre-commitment``,
-``def:graph:requested-publication-intent``). The text gives no byte
-form for absence; the L1 team places it in the courtesy edition's
-serialization. Under the standard the initial intent addresses each
-party that receives a projection's opening with the proposal: CoGra's
-API for the content projection, the host for the dependency
-projection (``def:graph:requested-publication-intent``); which value
-an author signs for the dependency projection is unanswered. The text
-prescribes no form or place for a statement that a realization claims
-no handshake edition. Second-device approval and envelope
+``def:graph:requested-publication-intent``). The L1 team's later text
+has no extension slot: other bytes bind to an act only through an
+optional commitment used as its act nonce, and without that binding
+nothing else changes (the L1 team's answers, 2026-11-27 and
+2026-12-02). Under the standard an initial intent addresses a party
+that receives a projection's opening: CoGra's API for the content
+projection, the host for the dependency projection
+(``def:graph:requested-publication-intent``); which value an author
+states for the dependency projection is unanswered. A deployment may
+declare that it does not adopt a named courtesy standard and edition;
+how and where a realization states that it claims one is unprescribed
+(the L1 team's answer, 2026-11-25). Second-device approval and envelope
 verification may change with the edition:
 [Q33](../open-questions.md#q33--cross-device-handshake-continuation),
 [Q54](../open-questions.md#q54--semantic-verification-of-the-payload-envelope-on-clients).
