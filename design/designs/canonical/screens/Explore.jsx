@@ -76,7 +76,7 @@ export function Screen() {
           </Card>
         </div>
         <div style={{ padding: "0 var(--space-6) var(--space-2)" }}>
-          <ContentRow variant="door" title="Your tags" second="5 held" letter="#" onOpen={() => {}} node="topics" />
+          <ContentRow variant="door" title="Your tags" second="5 held" letter="#" onOpen={() => {}} node="yourTagsDoor" />
         </div>
         <SectionLabel node="recentLabel">Recent</SectionLabel>
         <RecentRow text="@sol salt" node="recent" nodeKey="sol-salt" />

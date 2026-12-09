@@ -25,8 +25,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/** The result sections, in the order the server stands them. */
-enum class SearchSection { PEOPLE, TOPICS, CONTENT }
+/** The result sections, in the order the server stands them; the lowercased name keys `explore.seam`. */
+enum class SearchSection { PEOPLE, TAGS, CONTENT }
 
 /** A row's mark (`NodeMark`): the kind the leading tile or avatar says. */
 enum class ResultKind { POST, COMMENT, PERSON, TOPIC }
@@ -123,7 +123,7 @@ fun formatRank(score: Double): String = String.format(Locale.ROOT, "%.2f", score
 
 private fun SearchNode.section(): SearchSection = when (this) {
     is SearchNode.Person -> SearchSection.PEOPLE
-    is SearchNode.Tag -> SearchSection.TOPICS
+    is SearchNode.Tag -> SearchSection.TAGS
     is SearchNode.Post, is SearchNode.Comment -> SearchSection.CONTENT
 }
 
@@ -223,6 +223,6 @@ fun layoutResults(
  */
 private fun captionOf(section: SearchSection, profilesAlone: Boolean): ResultItem? = when (section) {
     SearchSection.PEOPLE -> ResultItem.ProfilesLabel.takeUnless { profilesAlone }
-    SearchSection.TOPICS -> ResultItem.TagsLabel
+    SearchSection.TAGS -> ResultItem.TagsLabel
     SearchSection.CONTENT -> ResultItem.ContentLabel
 }

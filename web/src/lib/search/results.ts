@@ -42,7 +42,8 @@ export const BEYOND_YOUR_REACH = "Beyond your reach — newest first";
 export const SEARCH_ORIGIN = "search";
 
 export type ResultKind = "post" | "comment" | "person" | "topic";
-export type Section = "people" | "topics" | "content";
+/** A result's section; also `explore.seam`'s registry key. Never stored. */
+export type Section = "people" | "tags" | "content";
 
 export type ResultRow = {
   readonly type: "row";
@@ -99,7 +100,7 @@ function sectionOf(node: SearchNode): Section {
     case "User":
       return "people";
     case "Hashtag":
-      return "topics";
+      return "tags";
     default:
       return "content";
   }
