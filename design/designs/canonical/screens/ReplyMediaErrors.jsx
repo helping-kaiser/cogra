@@ -44,7 +44,7 @@ export function Screen() {
             src="comment-camera.jpg"
           />
 
-          <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["I have the whole walk on film somewhere — these four are the ones that survived."]} />
+          <WordsBody rows={REPLY_WORDS_ROWS} cap={REPLY_WORDS_CAP} paragraphs={["I have the whole walk on film somewhere. These four are the ones that survived."]} />
 
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
             <MediaThumb src="comment-camera.jpg" alt="A person holding a film camera" size={72} onRemove={() => {}} />

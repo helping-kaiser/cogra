@@ -47,6 +47,20 @@
    `ApplicantRejected` names the same shell: the card is `application`, its ask
    link `link`, and `Got it` is `dismiss`, as on the vouch-back card. */
 export const NODE = "feed";
+/* THE `ending` CHIP'S `void-code` (jakob 2026-12-04, question 34, the
+   words blessed "as rec"; the place blessed jakob 2026-12-07, "as rec";
+   seam 575 point 5):
+   on the code road the ceremony found that the account already runs on the
+   key this device holds (an earlier try landed, its answer lost), so the
+   code just written down and typed back will never open anything. The
+   ceremony ends as for an account whose key is attached, here, and the
+   snackbar says so in the place `Key made and backed up.` takes at the
+   ceremony's end (the decline's `Key made — no backup yet. You can make a
+   code in settings.` the model): `That code doesn't work for this account.
+   You can make a new one in settings.` A drawn copy, carrying no name; the
+   resting snackbar stands at `none`. */
+export const PROPS = { ending: { editor: "enum", options: ["none", "void-code"], default: "none" } };
+export const VALS = `waitSnackShown: this.props.ending === "void-code" ? "none" : "contents", voidCodeShown: this.props.ending === "void-code" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
@@ -77,7 +91,12 @@ export function Screen() {
         <PostCard {...ADA_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
         <PostCard {...TOBIAS_POST} signedIn={false} stanceOpacity="var(--state-disabled)" node="card" />
       </FeedList>
-      <Snackbar message="You can post once you're in." node="snackbar" />
+      <div style={{ display: "{{waitSnackShown}}" }}>
+        <Snackbar message="You can post once you're in." node="snackbar" />
+      </div>
+      <div style={{ display: "{{voidCodeShown}}" }}>
+        <Snackbar message="That code doesn't work for this account. You can make a new one in settings." />
+      </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline composeOpacity="var(--state-disabled)" node="bottomBar" />
     </>
   );

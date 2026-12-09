@@ -24,7 +24,7 @@ function citation(id: string, label: string, relevance = 0.1, support = 0.1) {
   };
 }
 
-const SETTLED: SealUploads = { pending: 0, failed: 0, done: 0, total: 0, video: false };
+const SETTLED: SealUploads = { pending: 0, failed: 0, done: 0, total: 0, video: false, refused: false };
 
 function renderSeal(
   overrides: Partial<ReplyState> = {},
@@ -237,6 +237,22 @@ describe("ReplySealStep — the board's rows and lines", () => {
     expect(screen.getByTestId("reply-open-tags")).toBeInTheDocument();
   });
 
+  // The post seal's measured fold (_shared.jsx:1935-1943, `sealTagsRow` is one
+  // factory for both seals): a tag too long for the slot reads `1 tag`.
+  it("folds one tag too long for the slot to `1 tag`, the row the door to the sheet", () => {
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const width = this.hasAttribute("data-seal-tags-slot") ? 181 : this.hasAttribute("data-seal-tags-probe") ? 963 : 0;
+      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const name = `${"sweepfixture-".repeat(9)}end`;
+    const { onSheet } = renderSeal({ tags: [{ name, relevance: 0.5, confidence: 0.5 }] as never });
+    const door = screen.getByRole("button", { name: "Manage the 1 tag" });
+    expect(door).toHaveTextContent("1 tag");
+    fireEvent.click(door);
+    expect(onSheet).toHaveBeenCalledWith("tags");
+    spy.mockRestore();
+  });
+
   it("says a refused tag on its own row, with Remove it as the way out", () => {
     const tags = [{ name: "reserved", relevance: 0.5, confidence: 0.5 }] as never;
     const { onTags } = renderSeal({ tags }, "none", { tagErrors: { 0: "That tag can't be used." } });
@@ -282,8 +298,8 @@ describe("ReplySealStep — the board's rows and lines", () => {
 // THE GATE AND THE HELD PRESS, line by line (ReplySealUploading.md,
 // ReplySealUploadFailed.md; `_shared.jsx` `ReplySealBody` at `uploading`).
 describe("ReplySealStep — the gate on the reply's media", () => {
-  const twoPictures: SealUploads = { pending: 1, failed: 0, done: 1, total: 2, video: false };
-  const theClip: SealUploads = { pending: 1, failed: 0, done: 0, total: 1, video: true };
+  const twoPictures: SealUploads = { pending: 1, failed: 0, done: 1, total: 2, video: false, refused: false };
+  const theClip: SealUploads = { pending: 1, failed: 0, done: 0, total: 1, video: true, refused: false };
 
   it("ReplySealUploading.md:3 the line Uploading N of M — signing waits for the pictures. stands above Sign comment", () => {
     renderSeal({}, "none", { uploads: twoPictures });
@@ -345,7 +361,7 @@ describe("ReplySealStep — the gate on the reply's media", () => {
 
   it("ReplySealUploadFailed.md:3,7,9 a failed picture: the fact in error ink, Signing waits for it. quiet, Retry, Sign comment disabled", () => {
     renderSeal({}, "none", {
-      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false },
+      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false, refused: false },
       blocked: "One picture didn't upload.",
     });
     const line = screen.getByTestId("reply-seal-blocked");
@@ -357,7 +373,7 @@ describe("ReplySealStep — the gate on the reply's media", () => {
 
   it("ReplySealUploadFailed.md:5 a failed clip: The video didn't upload. Signing waits for it.", () => {
     renderSeal({}, "none", {
-      uploads: { pending: 0, failed: 1, done: 0, total: 1, video: true },
+      uploads: { pending: 0, failed: 1, done: 0, total: 1, video: true, refused: false },
       blocked: "The video didn't upload.",
     });
     expect(screen.getByTestId("reply-seal-blocked")).toHaveTextContent(
@@ -366,9 +382,21 @@ describe("ReplySealStep — the gate on the reply's media", () => {
     expect(screen.getByTestId("reply-sign")).toBeDisabled();
   });
 
+  it("ReplySealUploading.md:17, ReplySealUploadFailed.md:9 a clip whose re-encode failed: The video didn't upload. alone, no Retry", () => {
+    renderSeal({}, "none", {
+      uploads: { pending: 0, failed: 1, done: 0, total: 1, video: true, refused: true },
+      blocked: "The video didn't upload.",
+    });
+    const line = screen.getByTestId("reply-seal-blocked");
+    expect(line).toHaveTextContent(/^The video didn't upload\.$/);
+    expect(within(line).getByText("The video didn't upload.")).toHaveClass("text-error");
+    expect(screen.queryByTestId("reply-seal-blocked-retry")).toBeNull();
+    expect(screen.getByTestId("reply-sign")).toBeDisabled();
+  });
+
   it("ReplySealUploadFailed.md:11,13 every row reads back as it did, and no Remove it stands on the seal", () => {
     renderSeal({}, "none", {
-      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false },
+      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false, refused: false },
       blocked: "One picture didn't upload.",
     });
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
@@ -378,7 +406,7 @@ describe("ReplySealStep — the gate on the reply's media", () => {
 
   it("ReplySealUploadFailed.md:17 Retry runs the gate again and signs nothing", () => {
     const { onRetryUploads, onSign } = renderSeal({}, "none", {
-      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false },
+      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false, refused: false },
       blocked: "One picture didn't upload.",
     });
     fireEvent.click(screen.getByTestId("reply-seal-blocked-retry"));
@@ -388,7 +416,7 @@ describe("ReplySealStep — the gate on the reply's media", () => {
 
   it("ReplySealUploadFailed.md:19 a press on the disabled commit signs nothing", () => {
     const { onSign } = renderSeal({}, "none", {
-      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false },
+      uploads: { pending: 0, failed: 1, done: 1, total: 2, video: false, refused: false },
       blocked: "One picture didn't upload.",
     });
     fireEvent.click(screen.getByTestId("reply-sign"));

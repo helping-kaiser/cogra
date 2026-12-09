@@ -362,7 +362,7 @@ describe("LOCK (§3.5)", () => {
     await w.engine.lock(A, clearTokens(w));
     const first = await w.identity.lockedSet(A);
     // A late commit with what an emptied slot reads now.
-    expect(await w.identity.commitLock(A, [])).toBe(false);
+    expect(await w.identity.commitLock(A, [], false)).toBe(false);
     expect(await w.identity.lockedSet(A)).toEqual(first);
     expect(held.id).toBe(await w.identity.lockIdOf(A));
   });
@@ -387,16 +387,29 @@ describe("the remote path (§3.6)", () => {
     expect(await hasDraftCustody(w.idb, A)).toBe(false);
   });
 
-  it("remote_end_purges_a_backed_key_but_locks_draft_and_kept_picks", async () => {
-    await signedInForget(w, { backed: true });
+  it("remote_end_keeps_a_backed_key_in_place_and_locks_everything_with_bytes", async () => {
+    const { pre } = await signedInForget(w, { backed: true });
+    const address = await (await w.identity.actorKey())!.address();
     expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("locked");
-    const kinds = (await w.identity.lockedSet(A))!.map((r) => r.kind);
-    expect(kinds.every((k) => k === "draft")).toBe(true);
-    expect(kinds.length).toBe(2);
-    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: false, backupBlob: null, handshakes: [] });
-    expect((await signInAgain(w, A, true)).ready).toBe(true);
+    // Everything that has bytes is sealed — the parked blob and the handshake
+    // too, never purged; the key has none (the seed went at upload) and stays.
+    const keys = (await w.identity.lockedSet(A))!.map((r) => `${r.kind}/${r.key}`);
+    expect(keys.sort()).toEqual(
+      ["draft/" + A, "draft/sealed:" + A + ":write-1", "handshake/staged-1", "identity/pendingBackup"].sort(),
+    );
+    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: true, seed: null, backupBlob: null, handshakes: [] });
+    // Refused while signed out: no custody read resolves to the account.
     expect(await w.identity.actorKey()).toBeNull();
+    // The same key again at the next sign-in: no restore, and it signs.
+    expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: false });
+    const back = (await w.identity.actorKey())!;
+    expect(await back.address()).toBe(address);
+    expect(await back.preSign(sampleProposal(address))).toBeDefined();
+    expect((await w.identity.handshake("staged-1"))?.preSignature).toEqual(pre.preSignature);
+    expect(await w.identity.pendingBackupBlob()).toEqual(Uint8Array.of(9, 9, 9));
     expect((await w.drafts.load())?.words).toBe("working draft");
+    // Still a backed key: the unlock never invents a seed for it.
+    expect(await w.identity.actorSeed()).toBeNull();
   });
 
   it("remote_end_with_unknown_backup_state_locks", async () => {
@@ -453,18 +466,172 @@ describe("the remote path (§3.6)", () => {
     expect(w.seenForgotten).toEqual([A]);
   });
 
-  it("the backed-key purge never removes an unbacked key, whoever calls it", async () => {
-    const { seed } = await signedInForget(w, { holdLock: false });
-    await w.identity.purgeBackedKeyMaterial(A);
-    expect(equalBytes((await w.identity.actorSeed())!, seed)).toBe(true);
-    expect(await w.identity.pendingBackupBlob()).not.toBeNull();
+  it("a remote end without a lock keeps a backed key too, refused, and the draft", async () => {
+    await signedInForget(w, { backed: true, holdLock: false });
+    const address = await (await w.identity.actorKey())!.address();
+    expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("refused");
+    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: true, backupBlob: Uint8Array.of(9, 9, 9) });
+    expect((await w.identity.custodyOf(A)).handshakes.map((h) => h.id)).toEqual(["staged-1"]);
+    expect(await hasDraftCustody(w.idb, A)).toBe(true);
+    expect(await w.identity.actorKey()).toBeNull();
+    expect((await signInAgain(w, A, true)).ready).toBe(true);
+    expect(await (await w.identity.actorKey())!.address()).toBe(address);
   });
 
-  it("a remote end without a lock still purges a backed key, and keeps the draft", async () => {
-    await signedInForget(w, { backed: true, holdLock: false });
+  it("a remote end racing in a second tab after the lock never purges the kept backed key", async () => {
+    // Both tabs learn of the dead session; the second finds no lock held.
+    await signedInForget(w, { backed: true });
+    expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("locked");
     expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("refused");
+    expect((await w.identity.custodyOf(A)).hasActor).toBe(true);
+    expect((await signInAgain(w, A, true)).ready).toBe(true);
+    expect(await w.identity.actorKey()).not.toBeNull();
+  });
+
+  it("an interrupted remote lock of a backed key completes on start and keeps the key", async () => {
+    await signedInForget(w, { backed: true });
+    // A crash right after the remote lock's step 2 (its pending mark carries no purge).
+    await w.identity.setLockPending(A, true);
+    w.active.account = null;
+    await w.engine.recover();
+    expect(await w.identity.lockedSet(A)).not.toBeNull();
+    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: true, backupBlob: null });
+    expect(await w.identity.pendingLockPurgesKey(A)).toBe(false);
+    expect((await signInAgain(w, A, true)).ready).toBe(true);
+    expect(await w.identity.actorKey()).not.toBeNull();
+    expect((await w.drafts.load())?.words).toBe("working draft");
+  });
+
+  it("a dead lock over a kept backed key never claims the key is lost", async () => {
+    await signedInForget(w, { backed: true });
+    const id = (await w.identity.lockIdOf(A))!;
+    await w.engine.endLocalSession(A, clearTokens(w));
+    w.server.locks.delete(id);
+    expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: false });
+    expect(await w.identity.actorKey()).not.toBeNull();
+  });
+
+  it("a dead lock over a sealed unbacked key still says so", async () => {
+    await signedInForget(w);
+    const id = (await w.identity.lockIdOf(A))!;
+    await w.engine.endLocalSession(A, clearTokens(w));
+    w.server.locks.delete(id);
+    expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: true });
+    expect(await w.identity.actorKey()).toBeNull();
+  });
+});
+
+/**
+ * THE KEY CURE (RULINGS 2026-12-03): a session ended elsewhere never erases
+ * key material, backed or not. On the web every such event — `Sign out
+ * everywhere else`, a session revoked from another device, a password
+ * changed or reset, a reused refresh token, an expired session, an executed
+ * deletion — reaches the device as one refresh answer, REFRESH_TOKEN_INVALID
+ * (`refresher.ts`), and so as one call, `endLocalSession`. The matrix is that
+ * call over {backed, unbacked} × {lock held, none}.
+ */
+describe("a session ended elsewhere, every custody state", () => {
+  const states = [
+    { backed: false, holdLock: true, end: "locked", keySealed: true },
+    { backed: false, holdLock: false, end: "refused", keySealed: false },
+    { backed: true, holdLock: true, end: "locked", keySealed: false },
+    { backed: true, holdLock: false, end: "refused", keySealed: false },
+  ] as const;
+
+  it.each(states)(
+    "backed=$backed lock=$holdLock: the key stays, refused, and only its own account gets it back",
+    async ({ backed, holdLock, end, keySealed }) => {
+      const { seed } = await signedInForget(w, { backed, holdLock });
+      const address = await (await w.identity.actorKey())!.address();
+      expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe(end);
+
+      // What is in the slot: the key, sealed in the set or in place — never gone.
+      const custody = await w.identity.custodyOf(A);
+      const sealed = ((await w.identity.lockedSet(A)) ?? []).some((r) => r.kind === "identity" && r.key === "actor");
+      expect(sealed).toBe(keySealed);
+      expect(custody.hasActor).toBe(!keySealed);
+      if (!backed && !keySealed) expect(equalBytes(custody.seed!, seed)).toBe(true);
+
+      // What signs while signed out: nothing.
+      expect(await w.identity.actorKey()).toBeNull();
+
+      // Another account on the same browser never reads or uses it — not
+      // while signed in, not by its own sign-out's purge, not by its own
+      // session ended elsewhere.
+      const lockedA = await w.identity.lockedSet(A);
+      const untouched = async () => {
+        expect((await w.identity.custodyOf(A)).hasActor).toBe(!keySealed);
+        expect(await w.identity.lockedSet(A)).toEqual(lockedA);
+      };
+      expect((await signInAgain(w, B, true)).ready).toBe(true);
+      await w.identity.setEphemeral(true);
+      expect(await w.identity.actorKey()).toBeNull();
+      expect(await w.identity.actorSeed()).toBeNull();
+      expect(await w.engine.endLocalSession(B, clearTokens(w))).toBe("locked");
+      await untouched();
+      expect((await signInAgain(w, B, true)).ready).toBe(true);
+      await w.identity.purgeIfEphemeral();
+      w.active.account = null;
+      await untouched();
+
+      // Its own account's next sign-in finds the same key, and it signs.
+      expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: false });
+      const back = (await w.identity.actorKey())!;
+      expect(await back.address()).toBe(address);
+      expect(await back.preSign(sampleProposal(address))).toBeDefined();
+      expect((await w.drafts.load())?.words).toBe("working draft");
+    },
+  );
+
+  it("a remembered account's key is untouched, backed or not", async () => {
+    for (const backed of [false, true]) {
+      w = world();
+      await w.identity.saveActor(randomBytes(32), !backed);
+      expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("kept");
+      w.active.account = A;
+      expect(await w.identity.actorKey()).not.toBeNull();
+    }
+  });
+});
+
+describe("the person's own sign-out here is unchanged", () => {
+  it("keep_them_locked_still_purges_a_backed_key_and_locks_the_draft", async () => {
+    await signedInForget(w, { backed: true });
+    expect(await w.engine.lock(A, clearTokens(w))).toBe(true);
+    const kinds = (await w.identity.lockedSet(A))!.map((r) => r.kind);
+    expect(kinds.every((k) => k === "draft")).toBe(true);
+    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: false, backupBlob: null, handshakes: [] });
+    expect((await signInAgain(w, A, true)).ready).toBe(true);
+    expect(await w.identity.actorKey()).toBeNull();
+    expect((await w.drafts.load())?.words).toBe("working draft");
+  });
+
+  it("an interrupted own lock of a backed key completes on start as the own lock would", async () => {
+    await signedInForget(w, { backed: true });
+    await w.identity.setLockPending(A, true, true);
+    expect(await w.identity.pendingLockPurgesKey(A)).toBe(true);
+    w.active.account = null;
+    await w.engine.recover();
+    expect(await w.identity.lockedSet(A)).not.toBeNull();
     expect((await w.identity.custodyOf(A)).hasActor).toBe(false);
-    expect(await hasDraftCustody(w.idb, A)).toBe(true);
+    expect(await w.identity.pendingLockPurgesKey(A)).toBe(false);
+  });
+
+  it("a dead lock after the own sign-out of a backed key still says the key is gone", async () => {
+    await signedInForget(w, { backed: true });
+    const id = (await w.identity.lockIdOf(A))!;
+    await w.engine.lock(A, clearTokens(w));
+    w.server.locks.delete(id);
+    expect(await signInAgain(w, A, true)).toEqual({ ready: true, lockLost: true });
+  });
+
+  it("the explicit don't-remember sign-out purges the key, backed or not", async () => {
+    for (const backed of [false, true]) {
+      w = world();
+      await signedInForget(w, { backed, holdLock: false });
+      await w.identity.purgeIfEphemeral();
+      expect((await w.identity.custodyOf(A)).hasActor).toBe(false);
+    }
   });
 });
 
@@ -598,7 +765,7 @@ describe("the carried expectation rides the draft (PR-88)", () => {
     expect(await carried.get("carried-1")).toEqual(Uint8Array.of(7, 7, 7));
   });
 
-  it("a_backed_remote_end_purges_the_key_but_locks_the_carried_expectation_with_the_draft", async () => {
+  it("a_backed_remote_end_keeps_the_key_and_locks_the_carried_expectation_with_the_draft", async () => {
     await signedInForget(w, { backed: true });
     await carriedOf(w).save("carried-1", Uint8Array.of(7, 7, 7));
     expect(await w.engine.endLocalSession(A, clearTokens(w))).toBe("locked");
@@ -627,7 +794,7 @@ describe("the kept picks ride the draft (auth.md \"Sign-out\", PadKeyAbsent.md)"
     expect(back.map((k) => [k.target, k.pick, k.family])).toEqual([[POST, PICK, "opinion"]]);
   });
 
-  it("a_backed_remote_end_purges_the_key_but_locks_the_kept_picks_never_destroying_one", async () => {
+  it("a_backed_remote_end_keeps_the_key_and_locks_the_kept_picks_never_destroying_one", async () => {
     await signedInForget(w, { backed: true });
     const kept = createKeptPickStore({ idb: () => w.idb });
     await kept.keep(A, POST, PICK, "opinion");

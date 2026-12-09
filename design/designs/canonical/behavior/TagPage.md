@@ -6,6 +6,12 @@ ALWAYS tagPage.header.title stands on one line and ends in … GIVEN the tag's n
 
 ALWAYS tagPage.name prints the tag's whole name, # and all, under the header and above the topic's row, wrapping at its hyphens and breaking inside the name where a run has none, GIVEN the name is too long for the header's one line
 
+ALWAYS tagPage.name stands at the largest whole pixel from the title role's 22px down at which the whole name holds two lines, never below 12px, its line-height round(size × 28 / 22) px, the profile head's two-line rule with a floor
+
+ALWAYS tagPage.name stands at 12px on as many lines as it needs there GIVEN the whole name holds two lines at no size down to 12px
+
+ALWAYS tagPage.name is never cut and is hidden from assistive technology, the header's title speaking the whole name
+
 ALWAYS no heading stands under the header GIVEN the tag's name fits the header's one line
 
 ALWAYS tagPage.name is the one place a tag's name wraps
@@ -28,7 +34,15 @@ ALWAYS tagPage.commentCard carries tagPage.commentCard.tagsLine, its tags as tag
 
 WHEN tap tagPage.commentCard.tagsLine.counts -> the comment's tags-and-references sheet rises over the tag page, as a feed card's count opens it
 
-WHEN tap tagPage.commentCard.tagsLine.tag -> that tag's page opens
+WHEN tap tagPage.commentCard.tagsLine.tag GIVEN it names another tag -> that tag's page opens
+
+WHEN tap tagPage.card.tagsLine.tag GIVEN it names another tag -> that tag's page opens
+
+WHEN tap tagPage.card.tagsLine.tag or tagPage.commentCard.tagsLine.tag GIVEN it names the page's own tag -> NEVER anything changes, the page already being open
+
+WHEN tap a tag row in a tags-and-references sheet opened from the tag page GIVEN it names the page's own tag -> NEVER anything changes, the sheet staying up over the page it was opened from
+
+WHEN tap a tag row in a tags-and-references sheet opened from the tag page GIVEN it names another tag -> that tag's page opens
 
 ALWAYS a tagged comment's ⋮ holds the comment's whole menu, the reader's comment menu on someone else's, removed or not, and the own comment menu on the reader's own, less Edit and Remove once it was removed
 
@@ -43,6 +57,12 @@ WHEN tagPage.commentCard is tapped outside tagPage.commentCard.target and its ow
 WHEN the tag page is next derived GIVEN the feed's filter has Removed on -> a removed tagged post stands in its row as the feed's removed card AND a removed tagged comment stands in its row as tagPage.commentCard with tagPage.commentCard.removalMark in the words' place, each Removed by its author with the removal's date, under its claim
 
 WHEN the tag page is next derived GIVEN the feed's filter keeps Removed off -> a removed tagged post or comment is not listed AND NEVER the tag page carries a switch of its own
+
+ALWAYS tagPage.leftOut.line stands under the last listed thing in the quiet register, reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., with tagPage.leftOut.help at its end, GIVEN the feed's filter keeps Removed off and at least one tagged thing is removed
+
+ALWAYS tagPage.empty reads Only removed things carry this tag right now. in the rows' place, tagPage.leftOut.line under it reading {n} removed things aren't shown., with tagPage.leftOut.help at its end, GIVEN every tagged thing is removed and the feed's filter keeps Removed off (jakob 2026-12-07, point 4 (b))
+
+WHEN tap tagPage.leftOut.help -> a plain dialog titled Removed things opens over the page with the two paragraphs copy-voice gives it (the tag's glimpse line) and Close as its one answer
 
 ALWAYS every row carries the claim above it, its exact pair painting only in geek mode
 
@@ -93,3 +113,5 @@ WHEN a link or a typed address opens a tag page GIVEN its name cannot be a tag n
 ALWAYS the page for a name that cannot be a tag is the answer no, never the failure voice and never the error colour, and nothing on it retries
 
 ALWAYS a legal name nothing carries opens the tag page empty, reading Nothing carries this tag right now., and never This tag doesn't exist.
+
+ALWAYS a tagged post or comment removed under the platform's rules stands as the author's removal does, its mark reading Removed under the platform's rules with the removal's date, GIVEN the feed's filter has Removed on

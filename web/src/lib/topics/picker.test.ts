@@ -27,6 +27,9 @@ describe("readTagName", () => {
   it("refuses a character no name may carry", () => {
     expect(readTagName("#salt maps")).toEqual({ kind: "refused", refusal: TAG_NAME_CHARSET_REFUSAL });
     expect(readTagName("salz·karte")).toEqual({ kind: "refused", refusal: TAG_NAME_CHARSET_REFUSAL });
+    // A letter outside a–z is refused, which is why the line says plain
+    // letters (a–z) (design question 40).
+    expect(readTagName("Café")).toEqual({ kind: "refused", refusal: TAG_NAME_CHARSET_REFUSAL });
     // Only ONE leading # is stripped; a second is a character no name carries.
     expect(readTagName("##salt")).toEqual({ kind: "refused", refusal: TAG_NAME_CHARSET_REFUSAL });
   });
@@ -55,7 +58,7 @@ describe("signsAs", () => {
 // own `a topic name …` text (TagPickerRefused.md).
 describe("tagNameRefusal", () => {
   it("states the two lines exactly as TagPickerRefused draws them", () => {
-    expect(TAG_NAME_CHARSET_REFUSAL).toBe("A tag name is letters, digits, dot, dash and underscore.");
+    expect(TAG_NAME_CHARSET_REFUSAL).toBe("A tag name is plain letters (a–z), digits, dot, dash and underscore.");
     expect(TAG_NAME_LENGTH_REFUSAL).toBe("A tag name is at most 128 characters.");
   });
 

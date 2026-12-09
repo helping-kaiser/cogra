@@ -18,6 +18,7 @@ import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.inFlight
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.settledWith
+import com.cogra.feature.content.wizard.uploadsRefused
 import com.cogra.feature.content.wizard.withAltText
 import com.cogra.feature.content.wizard.withSourceRatio
 import com.cogra.feature.content.wizard.withUpload
@@ -197,6 +198,12 @@ data class ReplyWizardState(
     val keyAbsent: Boolean = false,
     /** A refusal that named no field of its own, in the server's words. */
     val refusal: String? = null,
+    /**
+     * `This shouldn't have happened` stands in Sign comment's place: a staged
+     * act refused whose target landed, which the picking should have blocked
+     * (ReplySeal.md:25, SealFaultBug.md) — no row marked, no server words.
+     */
+    val bugNotice: Boolean = false,
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,
     val outcome: ReplyOutcome? = null,
@@ -234,6 +241,9 @@ data class ReplyWizardState(
         }
 
     val uploadsFailed: Boolean get() = picked.any { it.upload is AssetUpload.Failed }
+
+    /** Every failure is one no retry can change: the seal's gate reads the fact alone. */
+    val uploadsRefused: Boolean get() = picked.uploadsRefused()
 
     /**
      * Every pick has an id: the gallery can be attached as it stands.

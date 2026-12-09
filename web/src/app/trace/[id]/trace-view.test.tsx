@@ -436,15 +436,19 @@ describe("RankPath.md — one path", () => {
     expect(trailing).toEqual(["8d", "2h"]);
     expect(screen.getAllByTestId(byNode("feedEntry.step.title")).map((t) => t.textContent)).toEqual([
       "Your opinion of @ada",
-      "@ada published it",
+      "Published it",
     ]);
   });
 
-  it("a_borrowed_step_reads_in_the_third_person", async () => {
+  it("a_borrowed_step_reads_in_the_other_persons_form_naming_no_giver (RankPath.md:21,37)", async () => {
     render(borrowedAnswer(), { level, viewer: MIRA.id });
-    expect((await screen.findAllByTestId(byNode("feedEntry.step.title")))[0]).toHaveTextContent(
-      "@mira's opinion of @ada",
-    );
+    expect((await screen.findAllByTestId(byNode("feedEntry.step.title")))[0]).toHaveTextContent(/^Opinion of @ada$/);
+  });
+
+  it("a_steps_title_stands_on_one_line_cut_with_an_ellipsis (RankPath.md:39)", async () => {
+    render(ownAnswer(), { level });
+    const title = (await screen.findAllByTestId(byNode("feedEntry.step.title")))[1]!;
+    expect(title).toHaveClass("whitespace-nowrap", "text-ellipsis", "overflow-hidden");
   });
 
   it("a step opens its own level", async () => {
@@ -465,6 +469,13 @@ describe("RankHop.md — one step", () => {
     expect(screen.getByTestId(byNode("feedEntry.newest.value"))).toHaveTextContent("8d");
     expect(screen.getByTestId(byNode("feedEntry.note"))).toHaveTextContent(/^Your opinion of @ada$/);
     expect(screen.getByTestId(byNode("feedEntry.header.back"))).toHaveAccessibleName("Back to the path");
+  });
+
+  it("the_note_over_a_borrowed_step_keeps_the_givers_handle_on_two_lines_at_most (RankHop.md:7,9)", async () => {
+    render(borrowedAnswer(), { level, viewer: MIRA.id });
+    const note = await screen.findByTestId(byNode("feedEntry.note"));
+    expect(note).toHaveTextContent(/^@mira's opinion of @ada$/);
+    expect(note).toHaveClass("line-clamp-2");
   });
 
   it("the_steps_value_is_the_fold_of_its_records — said in the reader's own word", async () => {
@@ -505,6 +516,25 @@ describe("RankRecords.md — what landed", () => {
     );
     expect(screen.getByTestId(byNode("feedEntry.header.back"))).toHaveAccessibleName("Back to the step");
     expect(screen.getByTestId(byNode("feedEntry.header.title"))).toHaveTextContent("What landed");
+  });
+
+  it("under_a_borrowed_view_the_line_keeps_the_handle_and_each_record_reads_the_steps_row_words (RankRecords.md:3,5,15)", async () => {
+    render(borrowedAnswer(), { level, viewer: MIRA.id });
+    const note = await screen.findByTestId(byNode("feedEntry.note"));
+    expect(note).toHaveTextContent(/^The two records behind @mira's opinion of @ada\.$/);
+    expect(note).toHaveClass("line-clamp-2");
+    for (const what of screen.getAllByTestId(byNode("feedEntry.record.what"))) {
+      expect(what).toHaveTextContent(/^Opinion of @ada$/);
+    }
+  });
+
+  it("no_line_stands_over_a_publish_steps_one_record_its_row_saying_what_it_is (RankRecords.md:5)", async () => {
+    render(ownAnswer(), { level: { kind: "records", path: 1, step: 2 } });
+    const records = await screen.findAllByTestId(byNode("feedEntry.record"));
+    expect(records).toHaveLength(1);
+    expect(screen.getByTestId(byNode("feedEntry.record.what"))).toHaveTextContent(/^Published it$/);
+    expect(screen.queryByTestId(byNode("feedEntry.note"))).toBeNull();
+    expect(screen.queryByText(/records? behind/)).toBeNull();
   });
 
   it("a record says what it is in its step's own title, its pair, its age and its key", async () => {

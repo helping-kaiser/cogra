@@ -394,19 +394,25 @@ internal fun ReferenceTargetFields.toDomain(): ReferenceTargetView? {
     val comment = onComment
     val user = onUser
     return when {
+        // A removed target's words are never carried on: the sheet never
+        // says the removed name (RefPairEdit.md:21).
         post != null -> ReferenceTargetView.Content(
             kind = ReferenceContentKind.POST,
             id = post.id,
-            title = post.title.value,
-            snippet = post.content.value,
+            title = post.title.value.takeIf { post.removal == null },
+            snippet = post.content.value.takeIf { post.removal == null },
             authorHandle = post.author?.handle,
             authorDisplayName = post.author?.displayName?.value,
+            removed = post.removal != null,
+            removedBy = post.removal?.by?.toDomain(),
         )
         comment != null -> ReferenceTargetView.Content(
             kind = ReferenceContentKind.COMMENT,
             id = comment.id,
             title = null,
-            snippet = comment.content.value,
+            removed = comment.removal != null,
+            removedBy = comment.removal?.by?.toDomain(),
+            snippet = comment.content.value.takeIf { comment.removal == null },
             authorHandle = comment.author?.handle,
             authorDisplayName = comment.author?.displayName?.value,
             // The post that carries it, walked up: directly, or through
@@ -472,7 +478,12 @@ internal fun com.cogra.network.graphql.type.LandingState.toDomain(): LandingStat
 internal fun PostFields.Landing.toDomain() = Landing(state.toDomain(), epoch)
 internal fun CommentFields.Landing.toDomain() = Landing(state.toDomain(), epoch)
 
-internal fun PostFields.toDomain(): PostView = PostView(
+/**
+ * A post as its read drew it. [references] is the list where the read
+ * selected it beside the fragment (`PostDetail`); every card read leaves it
+ * null and carries only the count.
+ */
+internal fun PostFields.toDomain(references: List<ReferenceClaimView>? = null): PostView = PostView(
     id = id,
     title = title.toDomain(),
     description = description.toDomain(),
@@ -485,7 +496,8 @@ internal fun PostFields.toDomain(): PostView = PostView(
     landing = landing.toDomain(),
     license = LicenseChoice(license.attribution, license.provenance),
     topics = topics.map { it.toDomain() },
-    references = references.map { it.referenceClaimFields.toDomain() },
+    references = references,
+    referenceCount = referenceCount,
     attachments = attachments.map { it.mediaFields.toDomain() },
     attachmentsStatus = attachmentsStatus.toDomain(),
     moderation = moderationStatus.toDomain(),
@@ -494,7 +506,8 @@ internal fun PostFields.toDomain(): PostView = PostView(
     viewerBookmarkedAt = viewerBookmarkedAt,
 )
 
-internal fun CommentFields.toDomain(): CommentView = CommentView(
+/** A comment as its read drew it; [references] as [PostFields.toDomain]'s (`CommentForEdit`). */
+internal fun CommentFields.toDomain(references: List<ReferenceClaimView>? = null): CommentView = CommentView(
     id = id,
     content = content.toDomain(),
     author = author?.let {
@@ -505,7 +518,8 @@ internal fun CommentFields.toDomain(): CommentView = CommentView(
     landing = landing.toDomain(),
     license = LicenseChoice(license.attribution, license.provenance),
     topics = topics.map { it.toDomain() },
-    references = references.map { it.referenceClaimFields.toDomain() },
+    references = references,
+    referenceCount = referenceCount,
     attachments = attachments.map { it.mediaFields.toDomain() },
     attachmentsStatus = attachmentsStatus.toDomain(),
     moderation = moderationStatus.toDomain(),

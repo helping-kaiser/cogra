@@ -56,7 +56,7 @@ function post(id: string, authorId = "u1") {
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: [],
-    references: [],
+    referenceCount: 0,
   };
 }
 
@@ -303,7 +303,7 @@ describe("the feed's post menu", () => {
     const sheet = screen.getByTestId("postDetail.opinionsSheet") as HTMLDialogElement;
     expect(sheet.open).toBe(true);
     expect(sheet).toHaveTextContent("Opinions on this post");
-    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "bob"))).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.opinionsSheet.opinion", "u-bob"))).toBeInTheDocument();
     expect(reads).toEqual(["p1"]);
   });
 
@@ -498,44 +498,86 @@ describe("the feed's post menu", () => {
     await waitFor(() => expect(sheet.open).toBe(false));
   });
 
-  // ReportConfirm.md:15 — the day's reports spent (FC-G15).
-  it("a_rate_limited_report_answers_with_the_no_answer_snackbar", async () => {
-    const report = reportHandler("rate-limited");
-    server.use(...rankedFeed([post("p1")]), report.handler);
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    const sheet = await openReport();
-    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
-    expect(sheet.open).toBe(true);
-    expect(snackbar()).not.toHaveTextContent("Reported.");
-  });
-
-  // ReportConfirm.md:15 — the thing gone (FC-G15).
-  it("a_refused_report_keeps_the_sheet_and_snackbars_that_didnt_send", async () => {
-    const report = reportHandler("not-found");
-    server.use(...rankedFeed([post("p1")]), report.handler);
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    const sheet = await openReport();
-    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
-    expect(sheet.open).toBe(true);
-  });
-
-  // ReportConfirm.md:13 — no answer reaches the device.
-  it("a_report_with_no_answer_keeps_the_sheet_and_snackbars_that_didnt_send", async () => {
+  // FeedReportConfirm.md:11 — no answer: the line in the sheet above the pair,
+  // the commit reading Retry, never the snackbar.
+  it("a_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry", async () => {
     const report = reportHandler("no-answer");
     server.use(...rankedFeed([post("p1")]), report.handler);
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
-    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent(
-      "That didn't send. Try again.",
-    );
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
     expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+    // The line stands above the pair, inside the sheet.
+    const line = within(sheet).getByRole("alert");
+    expect(line.compareDocumentPosition(screen.getByTestId("feed.reportSheet.cancel")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // FeedReportConfirm.md:13 — refused or the thing gone.
+  it("a_refused_report_keeps_the_sheet_with_the_not_through_line_and_retry_never_reported", async () => {
+    const report = reportHandler("not-found");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Retry$/);
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+  });
+
+  // FeedReportConfirm.md:15 — the day's reports spent: Report keeps its word.
+  it("a_rate_limited_report_says_too_many_tries_and_keeps_report_never_retry", async () => {
+    const report = reportHandler("rate-limited");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      /^Too many tries\. Wait a little, then try again\.$/,
+    );
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
+    expect(within(sheet).queryByText("Retry")).toBeNull();
+    expect(sheet.open).toBe(true);
+    expect(screen.queryByTestId("feed.snackbar.message")).toBeNull();
+  });
+
+  it("retry_sends_again_and_a_report_that_goes_out_closes_onto_reported", async () => {
+    let calls = 0;
+    server.use(
+      ...rankedFeed([post("p1")]),
+      gqlLink.mutation("SendReport", () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: { sendReport: { __typename: "SendReportPayload", reportedAt: "2026-10-13T12:00:00Z", userErrors: [] } },
+        });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    await within(sheet).findByRole("alert");
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    expect(await screen.findByTestId("feed.snackbar.message")).toHaveTextContent("Reported.");
+    await waitFor(() => expect(sheet.open).toBe(false));
+    expect(calls).toBe(2);
+  });
+
+  it("a_report_sheet_raised_again_after_a_failure_asks_afresh", async () => {
+    const report = reportHandler("no-answer");
+    server.use(...rankedFeed([post("p1")]), report.handler);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    let sheet = await openReport();
+    fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
+    await within(sheet).findByRole("alert");
+    fireEvent.click(screen.getByTestId("feed.reportSheet.cancel"));
+    await waitFor(() => expect(sheet.open).toBe(false));
+    sheet = await openReport();
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
   });
 
   // ReportConfirm.md:21
@@ -660,5 +702,145 @@ describe("the feed's post menu", () => {
     // Retry asks the same removal again.
     fireEvent.click(screen.getByTestId("feed.dialog.remove"));
     await waitFor(() => expect(calls).toBe(2));
+  });
+
+  // THE CLOSED ROAD, FeedRemoveConfirm.md:21-29 (round 37; round 74's
+  // `closedFailed`). The removal answers only when the test lets it.
+  describe("the removal closed on", () => {
+    let release: (answer: "lost" | "taken") => void = () => {};
+    let calls = 0;
+    const at = () => new Date(Date.now() - 60_000).toISOString();
+
+    function gatedRemoval() {
+      return [
+        gqlLink.mutation("RemoveContent", async () => {
+          calls += 1;
+          const answer = await new Promise<"lost" | "taken">((resolve) => {
+            release = resolve;
+          });
+          return answer === "lost"
+            ? HttpResponse.error()
+            : HttpResponse.json({
+                data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+              });
+        }),
+        gqlLink.query("PostRemoval", ({ variables }) =>
+          HttpResponse.json({
+            data: {
+              post: { __typename: "Post", id: variables.id, removal: { __typename: "Removal", at: at(), by: "AUTHOR" } },
+            },
+          }),
+        ),
+      ];
+    }
+
+    beforeEach(() => {
+      calls = 0;
+    });
+
+    async function openAndAsk() {
+      server.use(...rankedFeed([post("p1", "acct-1"), post("p2")]), ...gatedRemoval());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      await openMenu();
+      fireEvent.click(screen.getByTestId("feed.menuSheet.remove"));
+      return (await screen.findByTestId("feed.dialog")) as HTMLDialogElement;
+    }
+
+    async function pressRemove() {
+      const dialog = await openAndAsk();
+      fireEvent.click(screen.getByTestId("feed.dialog.remove"));
+      await waitFor(() => expect(calls).toBe(1));
+      return dialog;
+    }
+
+    const line = () => screen.queryByTestId("feed-post-p1-removal-line");
+
+    // :21 WHEN press Remove -> Keep it reads Close in its place from the
+    // press itself, filled and live AND NEVER Close dims
+    it("reads_close_in_keep_its_place_from_the_press_filled_and_live", async () => {
+      await openAndAsk();
+      const atRest = screen.getByTestId("feed.dialog.keep").className;
+      fireEvent.click(screen.getByTestId("feed.dialog.remove"));
+      const close = screen.getByTestId("feed.dialog.keep");
+      try {
+        expect(close).toHaveTextContent("Close");
+        expect(close.className).toContain("bg-primary");
+        // Live and never dimmed: it wears exactly what Keep it wore.
+        expect(close.className).toBe(atRest);
+        expect(close).not.toHaveAttribute("aria-disabled");
+        expect(close).not.toBeDisabled();
+      } finally {
+        await waitFor(() => expect(calls).toBe(1));
+        release("taken");
+      }
+    });
+
+    // :23 WHEN tap Close GIVEN Remove was pressed and has not answered ->
+    // the dialog closes AND the removal goes on AND the card's row, under its
+    // words, reads Removing… AND NEVER the removal is cancelled; :25 taken ->
+    // the line goes AND the card stands as its mark.
+    it("closing_mid_removal_leaves_removing_under_the_card_then_its_mark", async () => {
+      await pressRemove();
+      fireEvent.click(screen.getByTestId("feed.dialog.keep"));
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      expect(line()).toHaveTextContent("Removing…");
+      expect(line()).toHaveAttribute("role", "status");
+      expect(line()!.className).toContain("text-on-surface-variant");
+      // :29 in the card's row-line slot, inside the card under its action
+      // row, never inside the row.
+      const card = screen.getByTestId(byNode("feed.card", "p1"));
+      const row = screen.getByTestId(byNode("feed.card.actionRow", "p1"));
+      expect(card).toContainElement(line());
+      expect(row).not.toContainElement(line());
+      expect(row.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toHaveTextContent(
+        "Removed by its author",
+      );
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+      expect(calls).toBe(1);
+    });
+
+    // :27 WHEN the removal does not go through GIVEN the dialog was closed ->
+    // the card stands as it was AND the line reads That didn't go through.
+    // followed by Retry AND NEVER the snackbar carries it AND NEVER a
+    // DidntSign row; :29 Retry asks the same removal again, Removing… once
+    // 200ms pass.
+    it("a_removal_failing_after_close_reads_didnt_go_through_with_retry_under_the_card", async () => {
+      await pressRemove();
+      // Escape is a way out too (the dialog's `cancel`).
+      fireEvent(screen.getByTestId("feed.dialog"), new Event("cancel", { cancelable: true }));
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      release("lost");
+      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
+      expect(line()).toHaveAttribute("role", "alert");
+      expect(line()).not.toHaveTextContent("Try again");
+      expect(within(line()!).getByText("That didn't go through.").className).toContain("text-error");
+      expect(screen.getByTestId(byNode("feed.card", "p1"))).toHaveTextContent("body of p1");
+      expect(screen.queryByTestId(byNode("feed.card.removalMark", "p1"))).not.toBeInTheDocument();
+      expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument();
+      expect(snackbar()).not.toBeInTheDocument();
+      expect(screen.queryByText("That didn't sign.")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("feed-post-p1-removal-line-retry"));
+      await waitFor(() => expect(calls).toBe(2));
+      // Not before 200ms…
+      expect(line()).not.toBeInTheDocument();
+      // …then Removing…, on the card's row.
+      await waitFor(() => expect(line()).toHaveTextContent("Removing…"), { timeout: 600 });
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toBeInTheDocument();
+      await waitFor(() => expect(line()).not.toBeInTheDocument());
+    });
+
+    // :23 the scrim is a way out while the removal is out, as Close is.
+    it("the_scrim_closes_the_dialog_while_the_removal_goes_on", async () => {
+      const dialog = await pressRemove();
+      fireEvent.click(dialog);
+      await waitFor(() => expect(screen.queryByTestId("feed.dialog")).not.toBeInTheDocument());
+      expect(line()).toHaveTextContent("Removing…");
+      release("taken");
+      expect(await screen.findByTestId(byNode("feed.card.removalMark", "p1"))).toBeInTheDocument();
+    });
   });
 });

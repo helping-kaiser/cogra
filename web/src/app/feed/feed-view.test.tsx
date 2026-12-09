@@ -1,10 +1,17 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { securityNotices } from "@/lib/session/security-notices";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { createTokenStore } from "@/lib/session/token-store";
-import { fakeIdentityStore } from "@/test/identity";
+import { toBase64 } from "@/lib/crypto/bytes";
+import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere, meHandler as sharedMeHandler } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
@@ -15,7 +22,7 @@ import {
   setsPageVisibility,
   whenObserved,
 } from "@/test/media-env";
-import { FeedView } from "./feed-view";
+import { FeedView, FIRST_LOADING_AFTER_MS } from "./feed-view";
 import { announceFeedDone } from "@/lib/feed/feed-done";
 import { FEED_FILTER_DEFAULT } from "@/lib/feed/feed-filter";
 import { resetSeenQueueForTests } from "@/lib/history/seen-queue";
@@ -27,6 +34,12 @@ import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { RegistrationProgress } from "@/lib/signing/registration-signer";
 import { byNode } from "@/test/data-node";
 import { announceStanceSigned } from "@/lib/stance/signed-events";
+
+/** A behavior sidecar, read whole, so a test pins its words to the law's own bytes. */
+const lawOf = (board: string) =>
+  readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8");
+/** Feed.md:17, :21 — the feed's no-answer line, copied from the sidecar. */
+const FEED_FAULT_LAW = "Can't reach the server — the feed can't load right now.";
 
 // The feed reads `?compose=` to say that the last post did not land, and
 // rewrites the URL when the notice is dismissed.
@@ -157,7 +170,7 @@ function post(
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics,
-    references: [],
+    referenceCount: 0,
   };
 }
 
@@ -211,7 +224,10 @@ function windowOf(nodes: readonly PostNode[], ids: readonly string[]) {
 function rankedFeed(
   nodes: readonly PostNode[] | (() => readonly PostNode[]),
   reads: FeedReads = feedReads(),
-  { failWindow }: { failWindow?: (call: number) => boolean } = {},
+  {
+    failWindow,
+    holdWindow,
+  }: { failWindow?: (call: number) => boolean; holdWindow?: (call: number) => Promise<void> | undefined } = {},
 ) {
   let current: readonly PostNode[] = typeof nodes === "function" ? [] : nodes;
   return [
@@ -220,10 +236,12 @@ function rankedFeed(
       if (typeof nodes === "function") current = nodes();
       return HttpResponse.json({ data: rankingOf(current) });
     }),
-    gqlLink.query("Feed", ({ variables }) => {
+    gqlLink.query("Feed", async ({ variables }) => {
       const ids = variables.orderedIds as string[];
       reads.windows.push(ids);
-      if (failWindow?.(reads.windows.length)) return HttpResponse.error();
+      const call = reads.windows.length;
+      await holdWindow?.(call);
+      if (failWindow?.(call)) return HttpResponse.error();
       return HttpResponse.json({ data: windowOf(current, ids) });
     }),
   ];
@@ -254,7 +272,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toHaveTextContent("First");
     expect(screen.queryByTestId("feed-borrowed-view-action")).not.toBeInTheDocument();
     expect(screen.getByTestId("feed-post-p1-link")).toHaveAttribute("href", "/posts/p1");
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // A FEED POST IS A FULL-WIDTH CONTAINER with 8px of surface as the seam
@@ -673,6 +691,28 @@ describe("FeedView", () => {
     expect(screen.getByTestId("collapsing-top")).toContainElement(restore);
   });
 
+  // W-HUSK-COMPARE-ATTACHED, KeyElsewhere.md:3 ("signed in on a device the key
+  // is not on"): a member whose slot holds a key the account has NOT attached
+  // gets the key card; the attached key in the slot gets none.
+  it.each([
+    ["holds a key the account has not attached", true],
+    ["holds the account's attached key", false],
+  ])("a member whose browser %s: key card %s", async (_, elsewhere) => {
+    server.use(...rankedFeed([post("p1", "First")]));
+    server.use(
+      elsewhere
+        ? meAttachedElsewhere("MEMBER", "acct-1")
+        : sharedMeHandler("MEMBER", "acct-1", "ada", toBase64(FAKE_SLOT_PUBLIC_KEY)),
+    );
+    renderWithProviders(<FeedView store={fakeIdentityStore({ keyOnDevice: true })} />, { store: signedInStore() });
+    expect(await screen.findByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    if (elsewhere) {
+      expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+    } else {
+      await waitFor(() => expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument());
+    }
+  });
+
   it("names the genesis moderator's view to a signed-out reader, with the way in", async () => {
     server.use(
       ...rankedFeed([post("p1", "First")]),
@@ -765,9 +805,56 @@ describe("FeedView", () => {
     const list = screen.getByTestId("feed-list");
     const item = card.closest("li");
     expect(item?.parentElement).toBe(list);
-    expect(list.firstElementChild).toBe(item);
+    // Only the security notice's row stands before it, empty with no notice.
+    const noticeRow = screen.getByTestId("feed-security-notice");
+    expect(list.firstElementChild).toBe(noticeRow);
+    expect(noticeRow).toBeEmptyDOMElement();
+    expect(noticeRow.nextElementSibling).toBe(item);
     expect(item).not.toHaveAttribute("data-seen-id");
     expect(card.querySelector("[data-seen-id]")).toBeNull();
+  });
+
+  // VouchBack.md:58: the security notice stands first, then the vouch card.
+  it("stands the security notice above the vouch card", async () => {
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      gqlLink.query("Me", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "acct-1",
+              handle: "noa",
+              displayName: { __typename: "ModeratedText", value: null },
+              accountState: "MEMBER",
+              hasReciprocated: false,
+              vouchBackDismissed: false,
+              invitedBy: {
+                __typename: "User",
+                id: "inv-1",
+                handle: "mira",
+                displayName: { __typename: "ModeratedText", value: "Mira Voss" },
+                avatar: null,
+              },
+            },
+          },
+        }),
+      ),
+    );
+    securityNotices.post("2026-08-10T09:30:00Z", "acct-1");
+    try {
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const card = await screen.findByTestId("feed.vouchCard");
+      const notice = await screen.findByTestId("security_notice");
+      const list = screen.getByTestId("feed-list");
+      const head = screen.getByTestId("feed-security-notice");
+      expect(list.firstElementChild).toBe(head);
+      expect(head).toContainElement(notice);
+      expect(head.nextElementSibling).toBe(card.closest("li"));
+      expect(screen.getByRole("region", { name: "Account status" })).toBeEmptyDOMElement();
+    } finally {
+      securityNotices.dismiss();
+    }
   });
 
   // The band wears the vantage's own face (`... on User { avatar }`).
@@ -855,7 +942,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId("feed.borrowedViewBand")).toBeInTheDocument();
     // The band's read and the ranking's own viewer read (Apollo may answer
     // both with one request when they are in flight together).
-    await screen.findByTestId("feed-empty");
+    await screen.findByTestId(byNode("feed.empty"));
     const before = reads;
 
     act(() => announceStanceSigned());
@@ -922,7 +1009,7 @@ describe("FeedView", () => {
     );
     server.use(meHandler(), borrowedViewHandler(null));
     renderWithProviders(<FeedView />, { store: signedInStore() });
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
   });
 
@@ -931,7 +1018,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-back")).not.toBeInTheDocument();
   });
 
@@ -940,7 +1027,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
   });
 
   // THE NEXT PAGE ARRIVES BECAUSE THE READER KEPT GOING (design readme §13,
@@ -998,11 +1085,11 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    expect(await screen.findByTestId("feed-load-more-error")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
 
     intersect(true);
     await waitFor(() => expect(reads.windows).toHaveLength(2));
-    expect(screen.getByTestId("feed-load-more-retry")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.moreFault.retry"))).toBeInTheDocument();
   });
 
   // HT-2. The restore ask and the key ceremony are different accounts'
@@ -1048,6 +1135,63 @@ describe("FeedView", () => {
         keyOnDevice: false,
       });
       expect(await screen.findByTestId("feed.keyCard.restore")).toHaveAttribute("href", "/restore");
+    });
+
+    // ApplicantFeed.jsx: the applicant's task cards are `FeedList`'s first
+    // children, full width above the first post — never the banners' gutter.
+    it("stands_the_applicants_cards_at_the_head_of_the_list", async () => {
+      server.use(meHandler("APPLICANT"));
+      renderFeed({
+        kind: "awaitingApproval",
+        emailVerified: false,
+        keyAttached: true,
+        keyOnDevice: true,
+      });
+      const first = await screen.findByTestId(byNode("feed.card", "p1"));
+      const verify = await screen.findByTestId("feed.verifyCard");
+      const list = screen.getByTestId("feed-list");
+      const head = screen.getByTestId("feed-applicant-cards");
+      expect(verify.parentElement).toBe(head);
+      expect(head.parentElement).toBe(list);
+      // Only the security notice's row stands before it, empty with no notice.
+      const noticeRow = screen.getByTestId("feed-security-notice");
+      expect(list.firstElementChild).toBe(noticeRow);
+      expect(noticeRow).toBeEmptyDOMElement();
+      expect(noticeRow.nextElementSibling).toBe(head);
+      expect(head.nextElementSibling).toContainElement(first);
+      expect(screen.getByRole("region", { name: "Account status" })).toBeEmptyDOMElement();
+    });
+
+    // FeedSecurityNotice.jsx:35-46: the notice is `FeedList`'s first child,
+    // above an applicant's cards too (FeedSecurityNotice.md:5) — never the
+    // banners' gutter.
+    it("stands_the_security_notice_first_above_the_applicants_cards", async () => {
+      server.use(meHandler("APPLICANT"));
+      securityNotices.post("2026-08-10T09:30:00Z", "acct-1");
+      try {
+        renderFeed({
+          kind: "awaitingApproval",
+          emailVerified: false,
+          keyAttached: true,
+          keyOnDevice: true,
+        });
+        const notice = await screen.findByTestId("security_notice");
+        const verify = await screen.findByTestId("feed.verifyCard");
+        const list = screen.getByTestId("feed-list");
+        const head = screen.getByTestId("feed-security-notice");
+        expect(head.parentElement).toBe(list);
+        expect(list.firstElementChild).toBe(head);
+        expect(head).toContainElement(notice);
+        expect(head.nextElementSibling).toBe(screen.getByTestId("feed-applicant-cards"));
+        expect(screen.getByTestId("feed-applicant-cards")).toContainElement(verify);
+        expect(screen.getByRole("region", { name: "Account status" })).toBeEmptyDOMElement();
+
+        fireEvent.click(screen.getByTestId("security_notice_dismiss"));
+        expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+        expect(head).toBeEmptyDOMElement();
+      } finally {
+        securityNotices.dismiss();
+      }
     });
 
     // A member's loop never reports, so a null progress must not withhold the
@@ -1160,7 +1304,7 @@ describe("FeedView", () => {
       act(() => navigate(true));
       // Synchronously, on the first render — and with nothing re-fetched.
       expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
-      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument();
       expect(scroller.scrollTop).toBe(1240);
       expect(reads.ranks).toHaveLength(1);
       expect(reads.windows).toHaveLength(1);
@@ -1319,16 +1463,24 @@ describe("FeedView", () => {
       scroller.remove();
     });
 
-    it("says it is asking, in the list's own loading line", async () => {
+    // Feed.md:119-123: a pull's wait is the platform's own indicator, and
+    // the system draws none of its own; `feed.loading` is the first page's,
+    // in the posts' place (:15), never over posts already on screen.
+    it("draws no wait of its own over the posts on screen", async () => {
       const calls = { n: 0 };
       servePosts(calls);
       const scroller = feedIn(undefined);
       await screen.findByTestId(byNode("feed.card", "p1"));
+      let seen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[data-testid="feed.loading"]') !== null) seen = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
 
       pull(scroller);
-      expect(screen.getByTestId("feed-loading")).toHaveTextContent("Loading…");
       await screen.findByTestId(byNode("feed.card", "p2"));
-      expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+      observer.disconnect();
+      expect(seen).toBe(false);
       scroller.remove();
     });
 
@@ -1381,51 +1533,287 @@ describe("FeedView", () => {
     expect(listing).not.toHaveBeenCalled();
   });
 
-  it("keeps loaded posts readable and faults at the load-more slot when a page fetch fails", async () => {
+  // Feed.md:17 WHEN the feed's first page does not arrive GIVEN nothing is on
+  // screen -> feed.fault ... reading Can't reach the server — the feed can't
+  // load right now. over feed.fault.retry, outlined AND NEVER the line names posts.
+  it(":17 nothing_on_screen_says_the_feed_line_over_an_outlined_retry", async () => {
+    expect(lawOf("Feed")).toContain(`reading ${FEED_FAULT_LAW} over feed.fault.retry, outlined`);
+    server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
+    renderWithProviders(<FeedView />);
+    const fault = await screen.findByTestId(byNode("feed.fault"));
+    expect(fault).toHaveTextContent(FEED_FAULT_LAW);
+    expect(fault.textContent).not.toMatch(/posts/i);
+    // Over, not beside: the line and Retry stack in one column.
+    expect(fault.className).toContain("flex-col");
+    const retry = within(fault).getByTestId(byNode("feed.fault.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    expect(retry.className).toContain("border-outline");
+    expect(screen.queryByTestId(byNode("feed.refreshFault"))).toBeNull();
+  });
+
+  // Feed.md:25 WHEN the feed's next page does not arrive -> the posts on
+  // screen stay AND feed.moreFault ends the list, reading Couldn't load more
+  // with feed.moreFault.retry, Retry ... AND NEVER the line takes the error colour.
+  it(":25 a next page that did not arrive ends the list with the quiet Couldn't load more and its Retry", async () => {
+    expect(lawOf("Feed")).toContain(
+      "feed.moreFault ends the list, reading Couldn't load more with feed.moreFault.retry, Retry",
+    );
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(Object.keys(registry.screens.Feed!.nodes)).toEqual(
+      expect.arrayContaining(["feed.moreFault", "feed.moreFault.retry"]),
+    );
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call > 1 }));
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    expect(await screen.findByTestId("feed-load-more-error")).toBeInTheDocument();
-    // The fault surfaces where the failed fetch was requested — where the page
-    // would have been, not the top-of-page banner.
+    const fault = await screen.findByTestId(byNode("feed.moreFault"));
+    expect(fault).toHaveTextContent(/^Couldn't load more — Retry$/);
+    expect(fault.className).toContain("text-on-surface-variant");
+    expect(fault.className).not.toContain("text-error");
+    const retry = within(fault).getByTestId(byNode("feed.moreFault.retry"));
+    expect(retry).toHaveTextContent("Retry");
+    // Inline, never the outlined button the whole list's fault wears.
+    expect(retry.className).not.toContain("border-outline");
+    // It ends the list: after the last post on screen, never at the top.
+    const last = screen.getByTestId(byNode("feed.card", "p20"));
+    expect(last.compareDocumentPosition(fault) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId("feed-transport-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.refreshFault"))).toBeNull();
+    // The posts on screen stay.
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
-  it("holds the load-more error through a failed retry instead of flashing", async () => {
-    server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call > 1 }));
+  // Feed.md:27 WHEN tap feed.moreFault.retry -> the next page is asked for
+  // again AND Loading… stands in the row's place once the read is 200ms late.
+  it(":27 a Retry asks the page again, and Loading… takes the row's place only once the read is 200ms late", async () => {
+    expect(lawOf("Feed")).toContain(
+      "WHEN tap feed.moreFault.retry -> the next page is asked for again AND Loading… stands in the row's place once the read is 200ms late",
+    );
+    const reads = feedReads();
+    let release: () => void = () => {};
+    server.use(
+      ...rankedFeed(posts(25), reads, {
+        failWindow: (call) => call > 1,
+        holdWindow: (call) =>
+          call === 3
+            ? new Promise<void>((resolve) => {
+                release = resolve;
+              })
+            : undefined,
+      }),
+    );
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    await screen.findByTestId("feed-load-more-error");
-    fireEvent.click(screen.getByTestId("feed-load-more-retry"));
-    expect(screen.getByTestId("feed-load-more-error")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("feed-load-more-retry")).toBeEnabled());
-    expect(screen.getByTestId("feed-load-more-error")).toBeInTheDocument();
+    await screen.findByTestId(byNode("feed.moreFault"));
+    fireEvent.click(screen.getByTestId(byNode("feed.moreFault.retry")));
+    await waitFor(() => expect(reads.windows).toHaveLength(3));
+    expect(reads.windows[2]).toEqual(reads.windows[1]);
+    // Inside the first 200ms the row holds: a quick answer never flashes it.
+    expect(screen.getByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
+    expect(screen.queryByTestId("feed-loading-more")).not.toBeInTheDocument();
+    // Past 200ms Loading… stands in the row's place.
+    expect(await screen.findByTestId("feed-loading-more", {}, { timeout: 1000 })).toHaveTextContent("Loading…");
+    expect(screen.queryByTestId(byNode("feed.moreFault"))).not.toBeInTheDocument();
+    // A second failure brings the row back, the posts still standing.
+    act(() => release());
+    expect(await screen.findByTestId(byNode("feed.moreFault"))).toBeInTheDocument();
+    expect(screen.queryByTestId("feed-loading-more")).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
   it("holds the banner through a failed retry instead of flashing", async () => {
     server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
     renderWithProviders(<FeedView />);
     await screen.findByTestId("feed-transport-error");
-    fireEvent.click(screen.getByTestId("feed-retry"));
+    fireEvent.click(screen.getByTestId(byNode("feed.fault.retry")));
     // The flag reflects the last completed fetch: still set the moment
     // the retry starts, still set once the retry has also failed.
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument());
     expect(screen.getByTestId("feed-transport-error")).toBeInTheDocument();
   });
 
-  it("clears the load-more error when a retried page fetch succeeds", async () => {
+  // Feed.md:15 WHEN the feed's first page has not arrived 200ms after it was
+  // asked for -> feed.loading stands in the posts' place, reading Loading… AND
+  // NEVER an empty line stands meanwhile; :19 WHEN tap feed.fault.retry -> …
+  // feed.loading stands in the fault's place once the read is 200ms late.
+  describe("the first page's wait (Feed.md:15, :19)", () => {
+    /** A first page held until the test lets it go. */
+    function heldFirstPage(nodes: readonly PostNode[], failFirst = false) {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.use(
+        ...rankedFeed(nodes, feedReads(), {
+          holdWindow: (call) => (call === (failFirst ? 2 : 1) ? held : undefined),
+          failWindow: (call) => failFirst && call === 1,
+        }),
+      );
+      return () => act(() => release());
+    }
+
+    it("the sidecar rules it", () => {
+      const law = readFileSync(
+        join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "Feed.md"),
+        "utf8",
+      );
+      expect(law).toContain(
+        "WHEN the feed's first page has not arrived 200ms after it was asked for -> feed.loading stands in the posts' place, reading Loading… AND NEVER an empty line stands meanwhile AND NEVER a skeleton card or a spinner appears",
+      );
+      expect(law).toContain(
+        "WHEN tap feed.fault.retry -> the first page is read again AND feed.loading stands in the fault's place once the read is 200ms late",
+      );
+      expect(FIRST_LOADING_AFTER_MS).toBe(200);
+    });
+
+    it("shows nothing for 199ms, then Loading… at 200ms, never the empty line", async () => {
+      const release = heldFirstPage([post("p1", "First")]);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        renderWithProviders(<FeedView />);
+        await act(async () => void (await vi.advanceTimersByTimeAsync(FIRST_LOADING_AFTER_MS - 1)));
+        expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+        expect(screen.getByTestId(byNode("feed.loading"))).toHaveTextContent(/^Loading…$/);
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
+        release();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+      } finally {
+        // A timer started under the fake clock is run out before the real one
+        // comes back: dropped, it would hold up the tests after this one.
+        await act(async () => void (await vi.runOnlyPendingTimersAsync()));
+        vi.useRealTimers();
+      }
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+    });
+
+    it("a first page answered inside 200ms never shows Loading…", async () => {
+      server.use(...rankedFeed([post("p1", "First")]));
+      let seen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[data-testid="feed.loading"]') !== null) seen = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      renderWithProviders(<FeedView />);
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      await new Promise((resolve) => setTimeout(resolve, FIRST_LOADING_AFTER_MS + 50));
+      observer.disconnect();
+      expect(seen).toBe(false);
+    });
+
+    it("a Retry of the empty feed's fault holds the fault, then Loading… takes its place once 200ms late", async () => {
+      const release = heldFirstPage([post("p1", "First")], true);
+      renderWithProviders(<FeedView />);
+      await screen.findByTestId(byNode("feed.fault"));
+      fireEvent.click(screen.getByTestId(byNode("feed.fault.retry")));
+      expect(screen.getByTestId(byNode("feed.fault"))).toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+      expect(await screen.findByTestId(byNode("feed.loading"), {}, { timeout: 1000 })).toHaveTextContent("Loading…");
+      expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
+      release();
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+    });
+  });
+
+  // Feed.md:13 ALWAYS the feed's own lines, its wait, its faults and its empty
+  // line, stand below every head card ... in the posts' place (jakob
+  // 2026-11-30, 16e; `FeedFirstPage` draws every line under the head cards).
+  describe("the feed's own lines stand below the head cards (Feed.md:13)", () => {
+    // One object: `useSyncExternalStore` reads a new snapshot as a change.
+    const applying: RegistrationProgress = {
+      kind: "awaitingApproval",
+      emailVerified: false,
+      keyAttached: true,
+      keyOnDevice: true,
+    };
+    const applicantFlow: RegistrationFlow = {
+      progress: () => applying,
+      subscribe: () => () => {},
+      ensureAdvancing: () => {},
+      consumeLanded: () => false,
+      reset: () => {},
+    };
+
+    function renderApplicant() {
+      server.use(meHandler("APPLICANT"));
+      return renderWithProviders(<FeedView store={fakeIdentityStore()} />, {
+        store: signedInStore(),
+        flow: applicantFlow,
+      });
+    }
+
+    /** Each head in turn stands before `line`, which stands in the list. */
+    function expectBelow(line: HTMLElement, heads: readonly HTMLElement[]) {
+      expect(screen.getByTestId("feed-list")).toContainElement(line);
+      for (const head of heads) {
+        expect(head.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+    }
+
+    it("the sidecar and the registry rule it", () => {
+      expect(lawOf("Feed")).toContain(
+        "ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below every head card, the security notice, the applicant's cards, the vouch card, a notice card and feed.didntSign, in the posts' place",
+      );
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+      expect(Object.keys(registry.screens.Feed!.nodes)).toEqual(
+        expect.arrayContaining(["feed.loading", "feed.fault", "feed.fault.retry", "feed.refreshFault", "feed.empty"]),
+      );
+    });
+
+    it("Loading… stands under the applicant's cards, never above them", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.use(...rankedFeed([post("p1", "First")], feedReads(), { holdWindow: (call) => (call === 1 ? held : undefined) }));
+      renderApplicant();
+      const loading = await screen.findByTestId(byNode("feed.loading"), {}, { timeout: 1000 });
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(loading, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+      act(() => release());
+      await screen.findByTestId(byNode("feed.card", "p1"));
+    });
+
+    it("the first page's fault stands under the applicant's cards", async () => {
+      server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
+      renderApplicant();
+      const fault = await screen.findByTestId(byNode("feed.fault"));
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(fault, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+    });
+
+    it("the empty line stands under the did-not-land card", async () => {
+      searchParams = new URLSearchParams("compose=expired");
+      server.use(...rankedFeed([]), meHandler());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const empty = await screen.findByTestId(byNode("feed.empty"));
+      expect(empty).toHaveTextContent(/^Nothing here yet — write the first post\.$/);
+      expectBelow(empty, [screen.getByTestId("feed-security-notice"), await screen.findByTestId("compose-expired")]);
+    });
+  });
+
+  it("a retried next page that arrives takes the row away and stands its posts", async () => {
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call === 2 }));
     renderWithProviders(<FeedView />);
     await screen.findByTestId(byNode("feed.card", "p1"));
     intersect(true);
-    await screen.findByTestId("feed-load-more-error");
-    fireEvent.click(screen.getByTestId("feed-load-more-retry"));
+    await screen.findByTestId(byNode("feed.moreFault"));
+    fireEvent.click(screen.getByTestId(byNode("feed.moreFault.retry")));
     expect(await screen.findByTestId(byNode("feed.card", "p21"))).toBeInTheDocument();
-    expect(screen.queryByTestId("feed-load-more-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.moreFault"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 });
@@ -1651,6 +2039,15 @@ describe("FeedView's ranked data path", () => {
     pullsAtTop(scroller, PULL_THRESHOLD);
     expect(await screen.findByTestId("feed-transport-error")).toBeInTheDocument();
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    // Feed.md:21 — the same line, never `posts`, with feed.refreshFault.retry.
+    expect(lawOf("Feed")).toContain(`reading ${FEED_FAULT_LAW} with feed.refreshFault.retry`);
+    const fault = screen.getByTestId(byNode("feed.refreshFault"));
+    expect(fault).toHaveTextContent(FEED_FAULT_LAW);
+    expect(fault.textContent).not.toMatch(/posts/i);
+    expect(within(fault).getByTestId(byNode("feed.refreshFault.retry"))).toHaveTextContent("Retry");
+    expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
+    // Directly above the first post (Feed.md:21): the list's row before it.
+    expect(fault.closest("li")?.nextElementSibling).toContainElement(screen.getByTestId(byNode("feed.card", "p1")));
     scroller.remove();
   });
 
@@ -1688,7 +2085,7 @@ describe("FeedView's ranked data path", () => {
     expect(reads.ranks).toHaveLength(1);
     expect(reads.windows).toHaveLength(1);
     expect(cardIds()).toEqual(["p1", "p2"]);
-    expect(screen.queryByTestId("feed-loading")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.loading"))).not.toBeInTheDocument();
   });
 
   // §4.3: the record is the reader's, on the reader's device — a borrowing
@@ -1790,7 +2187,7 @@ describe("FeedView's ranked data path", () => {
     await screen.findByTestId("feed.seenSeparator");
     expect(tailIds()).toEqual(["p1", "p2"]);
     expect(cardIds()).toEqual(["p1", "p2"]);
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // PR-83's named device test (jakob, seam 199: "seen list is
@@ -1953,5 +2350,159 @@ describe("FeedView's stream door (RL-1)", () => {
     expect(streamBack(stream!.snapshot.origin)).toEqual({ href: "/feed", label: "Back to feed" });
     expect(reads.ranks.length).toBe(ranks);
     forgetStream();
+  });
+});
+
+// ProfileEdit.md:101, ComposeExpired.md:13, :15: a taken profile change that
+// never lands arrives in the feed as the did-not-land card of its family,
+// read off the waiting write's own `stagedWrite` as the feed opens.
+describe("a profile change that did not land", () => {
+  const stagedWriteIs = (state: string | null) =>
+    gqlLink.query("StagedWrite", ({ variables }) =>
+      HttpResponse.json({
+        data: {
+          stagedWrite:
+            state === null
+              ? null
+              : {
+                  __typename: "StagedWrite",
+                  id: variables.id,
+                  state,
+                  carried: false,
+                  family: "REGISTRATION",
+                  canonicalProposal: "AA==",
+                  verifiedAct: null,
+                  record: null,
+                },
+        },
+      }),
+    );
+
+  beforeEach(() => {
+    window.localStorage.removeItem("cogra.profileChangeFate.acct-1");
+    searchParams = new URLSearchParams();
+  });
+
+  it.each([
+    ["EXPIRED", "EXPIRED"],
+    ["reaped", null],
+  ])("stands the profile family's notice when its write comes back %s, and Dismiss takes it away", async (_, state) => {
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWriteIs(state));
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+
+    const card = await screen.findByTestId("compose-expired-profile");
+    expect(within(card).getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
+    // The post family is not raised by it.
+    expect(screen.queryByTestId("compose-expired")).not.toBeInTheDocument();
+    // In the list, above the posts.
+    const list = screen.getByTestId("feed-list");
+    const first = await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list).toContainElement(card);
+
+    fireEvent.click(within(card).getByTestId("compose-expired-profile-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
+  });
+
+  it.each(["RELAYING", "LANDED"])("stands nothing while its write reads %s", async (state) => {
+    let asked = 0;
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", ({ variables }) => {
+        asked += 1;
+        return HttpResponse.json({
+          data: {
+            stagedWrite: {
+              __typename: "StagedWrite",
+              id: variables.id,
+              state,
+              carried: false,
+              family: "REGISTRATION",
+              canonicalProposal: "AA==",
+              verifiedAct: null,
+              record: null,
+            },
+          },
+        });
+      }),
+    );
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    await waitFor(() => expect(asked).toBe(1));
+    expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument();
+  });
+
+  it("asks nothing when no profile change waits", async () => {
+    const asked = vi.fn();
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", () => {
+        asked();
+        return HttpResponse.json({ data: { stagedWrite: null } });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(asked).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument();
+  });
+
+  it("stands both families together when a post and a profile change did not land", async () => {
+    searchParams = new URLSearchParams("compose=expired");
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWriteIs("EXPIRED"));
+    profileChangeFates.watch("acct-1", ["w-profile"]);
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const profile = await screen.findByTestId("compose-expired-profile");
+    const postNotice = screen.getByTestId("compose-expired");
+    expect(within(postNotice).getByRole("heading", { name: "Your post didn't land" })).toBeInTheDocument();
+    expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(profile).getByTestId("compose-expired-profile-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("compose-expired-profile")).not.toBeInTheDocument());
+    expect(screen.getByTestId("compose-expired")).toBeInTheDocument();
+  });
+
+  // ComposeExpired.md:17 ALWAYS the did-not-land cards stand newest first, as
+  // the rows on DidntSign stand, GIVEN two or more stand at once (jakob
+  // 2026-12-04, question 13).
+  describe("newest first (ComposeExpired.md:17)", () => {
+    it("the sidecar rules it", () => {
+      expect(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),
+      ).toContain(
+        "ALWAYS the did-not-land cards stand newest first, as the rows on DidntSign stand, GIVEN two or more stand at once (jakob 2026-12-04, question 13)",
+      );
+    });
+
+    it("a profile change that did not land after the post stands above the post's card", async () => {
+      searchParams = new URLSearchParams("compose=expired&at=1000");
+      server.use(...rankedFeed([post("p1", "First")]), meHandler());
+      window.localStorage.setItem(
+        "cogra.profileChangeFate.acct-1",
+        JSON.stringify({ watching: [], expiredAt: 2000 }),
+      );
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const profile = await screen.findByTestId("compose-expired-profile");
+      const postNotice = screen.getByTestId("compose-expired");
+      expect(profile.compareDocumentPosition(postNotice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("a post that did not land after the profile change stands above the profile's card", async () => {
+      searchParams = new URLSearchParams("compose=expired&at=3000");
+      server.use(...rankedFeed([post("p1", "First")]), meHandler());
+      window.localStorage.setItem(
+        "cogra.profileChangeFate.acct-1",
+        JSON.stringify({ watching: [], expiredAt: 2000 }),
+      );
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const profile = await screen.findByTestId("compose-expired-profile");
+      const postNotice = screen.getByTestId("compose-expired");
+      expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 });

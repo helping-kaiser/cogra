@@ -41,19 +41,24 @@ import { sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-dr
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { KEY_CEREMONY_FROM_SETTINGS, keyMade, YOUR_KEY_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { ReplayIntro } from "@/lib/intro/intro-gate";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { seenRecord } from "@/lib/history/seen-record";
 import { forgetSeen } from "@/lib/history/seen-sync";
 import { forgetRecents } from "@/lib/search/recents";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
-import { useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
+import { forgetKeptWords } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
+import { securityNotices } from "@/lib/session/security-notices";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { eraseEverything } from "@/lib/settings/erase-everything";
 import {
@@ -72,16 +77,21 @@ import {
   carriedExpectationStore,
   type CarriedExpectationStore,
 } from "@/lib/signing/carried";
-import { useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
-import { useStanceInputMode, type StanceInputMode } from "@/lib/stance/input-mode";
+import { forgetConfirmMultiAction, useConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
+import {
+  forgetStanceInputMode,
+  useStanceInputMode,
+  type StanceInputMode,
+} from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
+import { DIDNT_GO_THROUGH_ROW, DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { dateline, ladderAge } from "@/lib/ui/timestamp";
 import { TransportError } from "@/lib/ui/transport-error";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { SegmentedFilter } from "@/lib/ui2/segmented-filter";
-import { SettingsGroup, SettingsRow } from "@/lib/ui2/settings-row";
+import { SettingsGroup, SettingsRow, Switch } from "@/lib/ui2/settings-row";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { EraseConfirm } from "./erase-confirm";
@@ -98,7 +108,8 @@ import {
   settingsNoticeOf,
   signOutPath,
 } from "./settings-logic";
-import { SignOutConfirm } from "./sign-out-confirm";
+import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
+import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -139,9 +150,6 @@ const DELETE_FOOTNOTE_APPLICANT = "Nothing is deleted here. The next screen says
 /** What a row-level act that got no answer says (copy-voice *Faults by code*). */
 const NO_ANSWER = "That didn't send. Try again.";
 
-/** The unveil switch's second line, by state (`_shared.jsx`, #141; the On words ruled in seam 132). */
-const UNVEIL_OFF_STATUS = "Off, the veil stays until you tap it.";
-const UNVEIL_ON_STATUS = "On, sensitive content stands unveiled wherever you read.";
 
 /**
  * The Clearing data group's footnote, by backup state (Settings.md:139, :141):
@@ -180,7 +188,7 @@ export function SettingsView({
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
-  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard">;
+  deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "discard" | "lock">;
 } = {}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -206,6 +214,8 @@ export function SettingsView({
   const notice = settingsNoticeOf(useSearchParams().get("done"));
   const keyOnDevice = useKeyOnDeviceState(store);
   const keptPicks = useKeptPicks(useActiveAccountId());
+  // The kept batch a closed seal left not through, for its owner only (`kept-batch.ts`).
+  const keptBatch = useKeptBatch();
   const deletionStatus = useAccountDeletion();
   const refreshDeletion = deletionStatus.refresh;
 
@@ -231,11 +241,18 @@ export function SettingsView({
     queueMicrotask(() => hiddenRow.current?.focus());
   }, []);
   const [revoking, setRevoking] = useState<string | null>(null);
+  /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
+  const [revokeFailed, setRevokeFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
+  const [lockFault, setLockFault] = useState<LockFault | null>(null);
+  /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
+  const [signOutPressed, setSignOutPressed] = useState<SignOutPress | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its Retry. */
   const [licenseFailed, setLicenseFailed] = useState<License | null>(null);
 
@@ -300,14 +317,26 @@ export function SettingsView({
 
   const sessions = account === null ? [] : orderedSessions(account.sessions ?? []);
 
+  const markRevokeFailed = (id: string, failed: boolean) =>
+    setRevokeFailed((current) => {
+      if (current.has(id) === failed) return current;
+      const next = new Set(current);
+      if (failed) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const onRevoke = async (session: SessionView, index: number) => {
     if (revoking !== null) return;
+    // A Retry asks the same revoke again: its line gives way to Revoke's wait.
+    markRevokeFailed(session.id, false);
     setRevoking(session.id);
     const outcome = await guard.run(() => revokeSession(client, session.id));
     setRevoking(null);
     if (outcome.kind !== "success") {
-      // The network error answers and the row stays (Settings.md).
-      setSnackbar(NO_ANSWER);
+      // No answer and an answered refusal alike: the row stays with its own
+      // line and Retry, never the snackbar (Settings.md:111).
+      markRevokeFailed(session.id, true);
       return;
     }
     const remaining = sessions.filter((s) => s.id !== session.id);
@@ -363,10 +392,12 @@ export function SettingsView({
 
   /** Only the latest flip's failure may put the switch back. */
   const unveilSave = useRef(0);
+  /** The value whose write did not go through, kept for its Retry; null while none stands. */
+  const [unveilFailed, setUnveilFailed] = useState<boolean | null>(null);
 
-  const onUnveil = async () => {
+  const onUnveil = async (on: boolean) => {
     const before = accountFilterLevel();
-    const on = !alwaysUnveil;
+    setUnveilFailed(null);
     // Saved optimistically (R8; seam 044 K4.1): the switch flips at once,
     // every veil in this tab answers it, and no dialog asks.
     setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
@@ -377,10 +408,10 @@ export function SettingsView({
       setAccountFilterLevel(outcome.value);
       return;
     }
-    // Both values are valid, so the only failure is no answer: the switch
-    // goes back and the shared no-answer line says so (digest item 95).
+    // No answer and an answered refusal alike: the switch goes back and its
+    // row's second line says so with Retry, never the snackbar (Settings.md:57).
     setAccountFilterLevel(before);
-    setSnackbar(NO_ANSWER);
+    setUnveilFailed(on);
   };
 
   // ---------------------------------------------------------------- sign out
@@ -437,6 +468,22 @@ export function SettingsView({
         // sign-out proceeds regardless
       }
     }
+    // A pending security notice is a device-local flag, purged with the rest
+    // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
+    if (accountId !== null) securityNotices.forget(accountId);
+    // The profile change's watch and its did-not-land notice are the same
+    // device-local tier (`profile/profile-change-fate.ts`).
+    if (accountId !== null) profileChangeFates.forget(accountId);
+    // The report's kept words are this account's, as its draft is, and go
+    // with it (`report/report-problem.ts`; seam 504 D2).
+    if (accountId !== null) forgetKeptWords(accountId);
+    // The stance input and the multi-action confirmation are this account's
+    // choices kept on this device, and go with its other device material
+    // (`settings/account-preference.ts`; design/backlog.md item 20.10).
+    if (accountId !== null) {
+      forgetStanceInputMode(accountId);
+      forgetConfirmMultiAction(accountId);
+    }
   };
 
   const endSession = async (purge: boolean) => {
@@ -456,7 +503,18 @@ export function SettingsView({
 
   const onSignOut = async () => {
     if (signingOut) return;
-    const keyHere = keyOnDevice === "present";
+    // A tap before the key check answered waits for the answer, the row busy
+    // as any slow sign-out (Settings.md:187): "not known yet" must never read
+    // as "no key here", or an unbacked key goes without the dialog.
+    let key = keyOnDevice;
+    if (forget && key === "resolving") {
+      setSigningOut(true);
+      key = await store.actorKey().then(
+        (found): KeyOnDevice => (found === null ? "absent" : "present"),
+        (): KeyOnDevice => "unavailable",
+      );
+    }
+    const keyHere = key === "present";
     // A backup is positively known from the account's own read; without the
     // read, an absent retained seed still proves the upload happened
     // (`store.ts`), and anything else is unknown — which asks.
@@ -464,12 +522,50 @@ export function SettingsView({
     if (account === null && keyHere) {
       backed = await store.actorSeed().then((seed) => seed === null, () => false);
     }
-    const path = signOutPath({ forget, keyHere, backed });
+    const path = signOutPath({ forget, key, backed });
     if (path === "ask") {
+      setSigningOut(false);
+      setLockFault(null);
       setConfirmOpen(true);
       return;
     }
     await endSession(path === "purge");
+  };
+
+  /**
+   * The dialog's `Sign out, keep them locked` (SignOutConfirm.md:19): the
+   * session ends, and the key, the draft and any kept picks stay here sealed
+   * until this account signs in here again — `sign-out-locked.ts`. The seen
+   * record is never part of a lock and goes, as on the remote path (PR-69).
+   * With no lock to seal under, nothing is touched and the reader stays, the
+   * dialog up with the fault's line in it (NetworkError.md:67-69) — never
+   * on the snackbar.
+   */
+  const onKeepLocked = async () => {
+    if (signingOut) return;
+    const accountId = tokens.activeAccountId();
+    if (accountId === null) return;
+    setSigningOut(true);
+    setSignOutPressed("lock");
+    const outcome = await signOutKeepingLocked({
+      account: accountId,
+      lock,
+      revoke: () => guard.run(() => revokeSession(client, null)),
+      clearTokens: () => tokens.clear(),
+    });
+    if (outcome.kind === "stayed") {
+      setSigningOut(false);
+      setSignOutPressed(null);
+      setLockFault(outcome.fault);
+      return;
+    }
+    setConfirmOpen(false);
+    forgetRecents(accountId);
+    try {
+      await forgetSeenRecord(accountId);
+    } catch {
+      // a cache of the server's view log; the sealing is what must not fail
+    }
   };
 
   const onForget = async () => {
@@ -682,18 +778,37 @@ export function SettingsView({
         {/* THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS DEVICE'S (#141): its own
             group, because Reading's footnote promises "this device" and this
             does not. One switch, off by default, never a sheet. */}
-        <SettingsGroup
-          label="Sensitive content"
-          footnote="This choice follows your account to every device."
-          node={node("sensitive")}
-        >
-          <SettingsRow
-            checked={alwaysUnveil}
-            label="Always unveil sensitive content"
-            status={alwaysUnveil ? UNVEIL_ON_STATUS : UNVEIL_OFF_STATUS}
-            onOpen={() => void onUnveil()}
-            node={node("sensitive.unveil")}
-          />
+        <SettingsGroup label="Sensitive content" node={node("sensitive")}>
+          {unveilFailed === null ? (
+            // No second line on or off, and no footnote: a setting that follows
+            // the account never says so (Settings.md:59-61).
+            <SettingsRow
+              checked={alwaysUnveil}
+              label="Always unveil sensitive content"
+              onOpen={() => void onUnveil(!alwaysUnveil)}
+              node={node("sensitive.unveil")}
+            />
+          ) : (
+            // THE WRITE DID NOT GO THROUGH (Settings.jsx `unveil` `failed`): the
+            // switch stands back, and the row's one act is the line's Retry,
+            // which asks the same write again.
+            <SettingsRow
+              label="Always unveil sensitive content"
+              status={
+                <>
+                  <span role="alert" className="text-error">
+                    {DIDNT_GO_THROUGH_ROW}
+                  </span>{" "}
+                  <InlineAction size="sm" onClick={() => void onUnveil(unveilFailed)} testId="settings-unveil-retry">
+                    Retry
+                  </InlineAction>
+                </>
+              }
+              inert
+              trailing={<Switch checked={alwaysUnveil} />}
+              node={node("sensitive.unveil")}
+            />
+          )}
         </SettingsGroup>
 
         <SettingsGroup
@@ -726,13 +841,31 @@ export function SettingsView({
           {/* THE KEPT PICKS WAITING FOR THEIR REVIEW, last in the group, only
               while the key is here (Settings.md:73-81): no status line, no
               badge, no colour, and nothing elsewhere reminds of it. */}
-          {keyOnDevice === "present" && keptWaiting > 0 && (
-            <SettingsRow
-              label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
-              onOpen={() => router.push(keptPicksHref("/settings"))}
-              node={node("backup.kept")}
-            />
-          )}
+          {keyOnDevice === "present" && keptWaiting > 0 &&
+            (keptBatch?.kind === "failed" ? (
+              // The kept picks' batch was closed on while it signed and did
+              // not go through (Settings.md:205-207): the failure voice in the
+              // second line, Retry in the trailing slot, the row inert apart
+              // from its Retry, which asks the whole batch again.
+              <SettingsRow
+                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
+                status={DIDNT_SIGN_ROW}
+                statusTone="error"
+                inert
+                trailing={
+                  <InlineAction onClick={keptBatch.retry} testId="settings-kept-retry">
+                    Retry
+                  </InlineAction>
+                }
+                node={node("backup.kept")}
+              />
+            ) : (
+              <SettingsRow
+                label={`${keptWaiting} kept ${keptWaiting === 1 ? "pick" : "picks"} waiting`}
+                onOpen={() => router.push(keptPicksHref("/settings"))}
+                node={node("backup.kept")}
+              />
+            ))}
         </SettingsGroup>
 
         {/* After Key backup, because the loss it warns of is the key's
@@ -764,6 +897,7 @@ export function SettingsView({
               session={session}
               position={index + 1}
               revoking={revoking === session.id}
+              failed={revokeFailed.has(session.id)}
               onRevoke={() => void onRevoke(session, index)}
               rowRef={(element) => {
                 sessionRows.current.set(session.id, element);
@@ -812,10 +946,14 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup label="About" node={node("about")}>
-          {/* DRIFT (the intro, Report a problem packets; Privacy and Terms
-              await their documents): rows whose destination is not built yet
-              open nothing. */}
-          <SettingsRow label="Watch the intro again" onOpen={() => {}} node={node("about.intro")} />
+          {/* DRIFT (Privacy and Terms await their documents): rows whose
+              destination is not built yet open nothing. The intro re-opens
+              at its first card (Settings.md:135). */}
+          <SettingsRow
+            label="Watch the intro again"
+            onOpen={() => setIntroOpen(true)}
+            node={node("about.intro")}
+          />
           <SettingsRow
             label="About CoGra"
             onOpen={() => router.push("/about?from=settings")}
@@ -827,7 +965,7 @@ export function SettingsView({
             onOpen={() => router.push("/settings/whats-new")}
             node={node("about.whatsNew")}
           />
-          <SettingsRow label="Report a problem" onOpen={() => {}} node={node("about.report")} />
+          <SettingsRow label="Report a problem" onOpen={() => router.push("/settings/report")} node={node("about.report")} />
           <SettingsRow
             label="Contact"
             value={CONTACT_ADDRESS}
@@ -902,6 +1040,9 @@ export function SettingsView({
         />
       )}
 
+      {/* The intro over Settings; Skip and Start reading bring Settings back. */}
+      {introOpen && <ReplayIntro onLeave={() => setIntroOpen(false)} />}
+
       {licenseOpen && (
         <SettingsLicenseSheet
           license={currentLicense}
@@ -923,9 +1064,20 @@ export function SettingsView({
             setConfirmOpen(false);
             router.push("/settings/backup");
           }}
+          onLock={() => void onKeepLocked()}
+          pressed={signOutPressed}
+          slow={signOutSlow}
+          fault={lockFault}
           onErase={() => {
-            setConfirmOpen(false);
-            void endSession(true);
+            // The dialog holds while the erase signs out, its pressed answer
+            // reading `Signing out…` past 200ms (SignOutConfirm.md); the
+            // session's end takes the page away.
+            if (signingOut) return;
+            setSignOutPressed("erase");
+            void endSession(true).then(() => {
+              setConfirmOpen(false);
+              setSignOutPressed(null);
+            });
           }}
           onDismiss={() => {
             setConfirmOpen(false);
@@ -965,12 +1117,15 @@ function SessionRow({
   session,
   position,
   revoking,
+  failed,
   onRevoke,
   rowRef,
 }: {
   session: SessionView;
   position: number;
   revoking: boolean;
+  /** The last revoke did not go through: the line and Retry stand last on the row. */
+  failed: boolean;
   onRevoke: () => void;
   rowRef: (element: HTMLElement | null) => void;
 }) {
@@ -979,11 +1134,28 @@ function SessionRow({
   return (
     <SettingsRow
       label={sessionLabel(session)}
-      status={sessionStatus(session)}
+      status={
+        failed ? (
+          <>
+            {sessionStatus(session)}
+            <br />
+            <span role="alert" className="text-error">
+              {DIDNT_GO_THROUGH_ROW}
+            </span>{" "}
+            <InlineAction size="sm" onClick={onRevoke} testId={`settings-session-${session.id}-retry`}>
+              Retry
+            </InlineAction>
+          </>
+        ) : (
+          sessionStatus(session)
+        )
+      }
       inert
       rowRef={rowRef}
       trailing={
-        session.isCurrent ? undefined : (
+        // While the line stands its Retry is the row's one act (Settings.jsx
+        // `session` `failed`), so Revoke gives way to it.
+        session.isCurrent || failed ? undefined : (
           <InlineAction
             onClick={onRevoke}
             busy={revoking}

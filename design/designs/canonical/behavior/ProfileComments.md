@@ -30,6 +30,14 @@ WHEN the first page has not arrived 200ms after profile.comments.moreFault.retry
 
 WHEN the retried first page arrives -> its cards stand below profile.tabRow AND profile.comments.moreFault goes
 
+WHEN the next page has not arrived 200ms after it was asked for -> Loading… stands where the next page will take its place AND NEVER a spinner appears
+
+WHEN the next page does not arrive -> profile.comments.moreFault, Couldn't load more with profile.comments.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
+
+WHEN the pull's refresh does not arrive GIVEN comments stand on screen -> profile.comments.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
+
+WHEN tap profile.comments.refreshFault.retry -> the profile refreshes again AND profile.comments.refreshFault goes once the refresh arrives
+
 ALWAYS profile.comments.commentCard.removalMark.when reads the removal's own moment under the mark, in the one age vocabulary, never the comment's age, GIVEN the comment was removed
 
 ALWAYS the header block above profile.tabRow stands unchanged in every tab view, and only the list below profile.tabRow changes
@@ -87,3 +95,5 @@ ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the profile
 WHEN pull down GIVEN the comments view stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
+
+ALWAYS profile.comments.commentCard.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.comments.commentCard.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the comment was removed under the platform's rules

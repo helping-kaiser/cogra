@@ -29,7 +29,8 @@ never re-derive it from `application.*`.
 enum AccountDeletionPath {
 	"""
 	deleteApplicantAccount — removed at once (an applicant whose
-	address was never funded).
+	Registration was never sent to Layer 1, whether or not an approval
+	funded its address).
 	"""
 	IMMEDIATE
 	"""
@@ -39,8 +40,8 @@ enum AccountDeletionPath {
 	"""
 	BY_LINK
 	"""
-	Neither verb opens: funded, Registration not yet in the mirror,
-	not a member.
+	Neither verb opens: the applicant's Registration was sent and has
+	not landed.
 	"""
 	LOCKED
 }
@@ -562,6 +563,40 @@ type ChangePasswordPayload {
 	userErrors: [UserError!]!
 }
 
+"""
+One entry of a person's chronicle (`User.chronicle`): a record that is
+ordered fact, or a post or a comment they signed that is still
+settling, read off its own `landing`. Once it lands, the post or
+comment stands on the chronicle as its minting record. A union, as
+the list's members share no interface (GraphQL spec §3.8, *Unions*).
+"""
+union ChronicleEntry = Record | Post | Comment
+
+type ChronicleEntryConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [ChronicleEntryEdge!]!
+}
+
+"""
+An edge in a connection.
+"""
+type ChronicleEntryEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: ChronicleEntry!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
+}
+
 type Comment implements Node {
 	id: UUID!
 	"""
@@ -934,9 +969,14 @@ enum ErrorCode {
 	"""
 	ASK_LINK_UNUSABLE
 	"""
-	The handle is already held in the one actor namespace.
+	The handle is already held in the one actor namespace, or is one
+	CoGra reserves.
 	"""
 	HANDLE_TAKEN
+	"""
+	The display name is one CoGra reserves.
+	"""
+	DISPLAY_NAME_RESERVED
 	"""
 	Under the length floor or in the breach corpus.
 	"""
@@ -1011,6 +1051,14 @@ enum ErrorCode {
 	the next submit resumes the move.
 	"""
 	CARRIED_MEDIA_UNPUBLISHED
+	"""
+	The approval may have reached the host, but no answer from it is
+	recorded: the act may still be ordered and land. Not a refusal —
+	the write reads APPROVAL_UNCONFIRMED or RELAYING; keep the
+	material, and re-send the same approval or read the write before
+	anything else.
+	"""
+	APPROVAL_OUTCOME_UNKNOWN
 }
 
 type FeedConnection {
@@ -1352,7 +1400,9 @@ type InviteLink {
 	usable: Boolean!
 	"""
 	The inviter's approval queue: applications staged through this
-	link, with their status, rejected ones included.
+	link, with their status, rejected ones included. An applicant whose
+	account deletion executed leaves it, unless their application
+	landed.
 	"""
 	applications(after: String, before: String, first: Int, last: Int): ApplicationConnection!
 }
@@ -1841,7 +1891,8 @@ type Mutation {
 	exists, so this writes only the queue entry; approving it is the
 	ordinary approveApplicants act, with the stance values chosen
 	there, and the entry waits with no timer. ASK_LINK_UNUSABLE when
-	the id is unknown, the applicant has already landed, or an
+	the id is unknown, the applicant's account deletion has executed,
+	the applicant has already landed, or an
 	application of theirs already waits in the caller's own queue — or
 	sits there approved, the caller's vouch still in flight; a live
 	application in another member's queue never refuses (several
@@ -1860,8 +1911,10 @@ type Mutation {
 	first vouch-Opinion on any of its paths have both confirmed; a vouch
 	that never lands lapses and its path waits again. Requires an
 	approvable application: email verified and key attached; an
-	already-approved, rejected, or foreign-queue application, or one
-	whose applicant already landed, refuses with BAD_INPUT pinned to
+	already-approved, rejected, or foreign-queue application, one
+	whose applicant already landed, or one whose applicant's account
+	deletion executed (`no longer approvable`, refused before anything
+	is charged, funded or staged), refuses with BAD_INPUT pinned to
 	its entry.
 	"""
 	approveApplicants(input: ApproveApplicantsInput!): PreparePayload!
@@ -1911,9 +1964,9 @@ type Mutation {
 	"""
 	refreshSession(input: RefreshSessionInput!): RefreshPayload!
 	"""
-	Revoke one session (the current one if no id is given). The
-	associated access token cannot be invalidated mid-TTL but cannot
-	be refreshed past expiry.
+	Revoke one session (the current one if no id is given). Its access
+	token is refused from its next request on, and its refresh token
+	renews nothing.
 	"""
 	revokeSession(input: RevokeSessionInput!): RevokeSessionPayload!
 	"""
@@ -1994,7 +2047,9 @@ type Mutation {
 	"""
 	Renames the account in the one actor namespace — L2 account
 	state, not graph or profile payload. Subject to the global handle
-	rules: 3–30 chars of [a-z0-9_], case-folded.
+	rules: 3–30 chars of [a-z0-9_], case-folded. A reserved handle
+	answers HANDLE_TAKEN, as a held one does, unless it is the
+	account's own.
 	"""
 	changeHandle(input: ChangeHandleInput!): ChangeHandlePayload!
 	"""
@@ -2188,14 +2243,16 @@ type Mutation {
 	cancelAccountDeletion: AccountDeletionPayload!
 	"""
 	Deletes an applicant account at once — DeleteAccount's applicant
-	case: account, credentials, application, staged acts (those carried
-	with the application included), key backup and device locks go
-	immediately, every session with them, and no mail is sent. Nothing
-	of it reached L1. Answers only on `User.deletionPath == IMMEDIATE`,
+	case: account, credentials, application, staged acts (an unsent
+	Registration and those carried with the application included), key
+	backup and device locks go immediately, every session with them,
+	and no mail is sent. Nothing of it reached L1. A voucher's Opinion
+	for it is expired with it; an approval's funding and burn stay with
+	the address. Answers only on `User.deletionPath == IMMEDIATE`,
 	re-checked under the account lock: FORBIDDEN for a member, who takes
-	the mailed path, and for an applicant whose address approval funded
-	— the burn is spent and the Registration staged, so nothing may
-	vanish under it; once it lands, the mailed path applies.
+	the mailed path, and for an applicant whose Registration was sent —
+	it is on its way to Layer 1, so nothing may vanish under it; once it
+	lands, the mailed path applies.
 	"""
 	deleteApplicantAccount: DeleteApplicantAccountPayload!
 	"""
@@ -2225,7 +2282,9 @@ type Mutation {
 	conviction than one record can walk back needs several
 	(feed-ranking.md §8.1). A bundle an empty sign left at `(0, 0)`
 	walks back in one `(0, 0)` record; one with nothing standing — no
-	record, or already severed — is refused.
+	record, or already severed — is refused. Every counter-record
+	declares the in-flight records it nets as dependencies, so the
+	walk-back of an opinion that never lands never lands either.
 	"""
 	prepareSeverance(input: PrepareSeveranceInput!): PreparePayload!
 	"""
@@ -2351,7 +2410,9 @@ type Mutation {
 	Prepares an update of the viewer's profile — a parallel
 	Registration, L1's own profile-update idiom: payload only, never
 	identity (substrate.md §9). Chained behind the current head; one
-	in-flight update per profile.
+	in-flight update per profile. A display name CoGra reserves
+	answers DISPLAY_NAME_RESERVED on `displayName`, unless the account
+	already holds it.
 	"""
 	prepareProfileUpdate(input: PrepareProfileUpdateInput!): PreparePayload!
 	"""
@@ -2384,7 +2445,10 @@ type Mutation {
 	"""
 	Relays the approval witnesses — only an approved act is orderable
 	— and drives retries across epoch boundaries. Landing stays
-	asynchronous; observe via `stagedWrite`.
+	asynchronous; observe via `stagedWrite`. An entry whose approval
+	may have reached the host without a recorded answer refuses as
+	APPROVAL_OUTCOME_UNKNOWN, never as a code that says it did not
+	work; re-sending the same approval is idempotent and settles it.
 	"""
 	approveActs(input: ApproveActsInput!): ApproveActsPayload!
 }
@@ -3197,7 +3261,9 @@ input PrepareStanceInput {
 One standalone topic declaration on existing content — the gesture
 that adds a topic after creation, and, at `(0,0)`, the one that
 withdraws it. Tags are never edit fields: changing a post's topics is
-its own priced act (post.md §3).
+its own priced act (post.md §3). A tag declares the author's in-flight
+tags of the same content and topic as dependencies, so an earlier one
+never lands after it.
 """
 input PrepareTagInput {
 	"""
@@ -3289,7 +3355,8 @@ type Query {
 	"""
 	Anonymous pre-stage check of an ask link, so a member following
 	one sees who is asking before anything is written, and the app can
-	gate the staging call. Null when the id references no link. It
+	gate the staging call. Null when the id references no link, or its
+	account's deletion has executed. It
 	reads and never writes; with a viewer, `usable` and `reason` answer
 	for that viewer's own queue (WAITING_ON_VIEWER).
 	"""
@@ -4607,6 +4674,11 @@ type StageApplicantPayload {
 
 type StagedWrite {
 	id: UUID!
+	"""
+	Where the handshake stands. A write whose approval has left for the
+	host reads APPROVAL_UNCONFIRMED until the host's answer is recorded,
+	never AWAITING_APPROVAL.
+	"""
 	state: StagedWriteState!
 	"""
 	Whether the write was carried with the author's application —
@@ -4684,8 +4756,19 @@ enum StagedWriteState {
 	SEALING
 	"""
 	The sealed act is back and awaits the device's approval witness.
+	No approval of it has left for the host: nothing can be ordered.
 	"""
 	AWAITING_APPROVAL
+	"""
+	The approval witness was sent to the host and no answer is
+	recorded: the host may hold it, and the act may still be ordered
+	and land. While the device's own approveActs call is still open
+	this is that call in progress; after a lost answer the act's fate
+	is unknown. Never retire or re-prepare the write in this state:
+	sending the same approval again settles it (RELAYING, or a
+	refusal), and so does its landing.
+	"""
+	APPROVAL_UNCONFIRMED
 	"""
 	Approved and submitted for ordering; the backend drives retries
 	across epoch boundaries — including relaying the approval of an
@@ -5009,6 +5092,15 @@ type User implements Node & Actor {
 	"""
 	comments(after: String, before: String, first: Int, last: Int, includePending: Boolean! = true): CommentConnection!
 	"""
+	The person's chronicle — the profile's Everything view: every
+	record they authored, newest-first in landing order, the posts
+	and comments they signed that are still settling ahead of them in
+	the content listings' own order, each wearing its `landing`. Any
+	other act joins once it has landed, as its record.
+	`includePending: false` serves the records alone.
+	"""
+	chronicle(after: String, before: String, first: Int, last: Int, includePending: Boolean! = true): ChronicleEntryConnection!
+	"""
 	The account's name in the one actor namespace: 3–30 characters of
 	[a-z0-9_], case-folded.
 	"""
@@ -5196,7 +5288,7 @@ type User implements Node & Actor {
 	"""
 	Whether the viewer's reciprocal Opinion toward invitedBy exists —
 	confirmed in the record mirror (latched on the landed application
-	row) or in flight as one of the viewer's staged writes. Drives
+	row) or in flight as one of the viewer's signed staged writes. Drives
 	the first-login reciprocation prompt (auth.md "Reciprocation is
 	the joiner's own act"). Vacuously true when invitedBy is null —
 	and for any viewer but the account's own: the field exists only
@@ -5287,7 +5379,10 @@ type User implements Node & Actor {
 	rejected — oldest first. An application whose applicant has landed
 	through another member's vouch leaves the queue at that landing: the
 	row is filtered out on read, nothing is written, and approving it is
-	BAD_INPUT. Field-level: resolves only for the approving account.
+	BAD_INPUT. An application whose applicant's account deletion has
+	executed leaves the same way, and approving it is BAD_INPUT `no
+	longer approvable`; a deletion still in its grace leaves nothing.
+	Field-level: resolves only for the approving account.
 	"""
 	approvalQueue(after: String, before: String, first: Int, last: Int): ApplicationConnection
 	"""

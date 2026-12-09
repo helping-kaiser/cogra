@@ -85,12 +85,75 @@ describe("CollapsingTop", () => {
   // from the first synchronous check, matching the restore's own pre-paint
   // landing (`scroll-pin.ts`).
   it("starts hidden when the caller already knows the reader lands scrolled", () => {
+    Object.defineProperty(window, "scrollY", { value: 600, configurable: true });
     render(
       <CollapsingTop initiallyHidden>
         <p>header</p>
       </CollapsingTop>,
     );
     expectShown(false);
+  });
+
+  // THE BAND IS NEVER MISSING AT REST (finding 1.6.15). A caller seeds the band
+  // hidden from the place it restores, but something after the restore — Next's
+  // navigation scrolling a fresh page to its top — can still move the page to
+  // its hard top before this listens. The region decides from where the page
+  // stands when it starts listening, not only from the seed.
+  it("shows the band when the page stands at its top as the region starts listening, whatever the seed", () => {
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    render(
+      <CollapsingTop initiallyHidden>
+        <p>header</p>
+      </CollapsingTop>,
+    );
+    expectShown(true);
+  });
+
+  // The same hole closed for a move too small to count as a scroll: a hidden
+  // band at the hard top is a band missing at rest.
+  it("shows a hidden band once a move of a few pixels reaches the hard top", async () => {
+    Object.defineProperty(window, "scrollY", { value: 3, configurable: true });
+    render(
+      <CollapsingTop initiallyHidden>
+        <p>header</p>
+      </CollapsingTop>,
+    );
+    expectShown(false);
+    await scrollTo(0);
+    expectShown(true);
+  });
+
+  // `still` (Explore at rest): the region stands in the flow, unpinned, and no
+  // scroll hides it; switched live, it collapses as any other — and going
+  // still again shows it whole, with its children never remounted.
+  it("a still region neither pins nor hides, and collapses once it is live", async () => {
+    const { rerender } = render(
+      <CollapsingTop still>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    stubLayout(0);
+    const field = screen.getByLabelText("field");
+    expect(screen.getByTestId("collapsing-top").className).not.toContain("sticky");
+    await scrollTo(600);
+    expectShown(true);
+
+    rerender(
+      <CollapsingTop still={false}>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    expect(screen.getByTestId("collapsing-top").className).toContain("sticky");
+    await scrollTo(1200);
+    expectShown(false);
+
+    rerender(
+      <CollapsingTop still>
+        <input aria-label="field" />
+      </CollapsingTop>,
+    );
+    expectShown(true);
+    expect(screen.getByLabelText("field")).toBe(field);
   });
 
   it("starts shown by default, and when the caller says the landing is the top", () => {

@@ -168,6 +168,10 @@ class IdentityStoreImpl @Inject constructor(
         key(SEED)?.let { store.put(it, seed) }
     }
 
+    override suspend fun clearActorSeed() {
+        key(SEED)?.let { store.remove(it) }
+    }
+
     override suspend fun pendingBackupBlob(): ByteArray? = key(PENDING_BLOB)?.let { store.get(it) }
 
     override suspend fun savePendingBackupBlob(blob: ByteArray) {
@@ -267,9 +271,8 @@ class IdentityStoreImpl @Inject constructor(
     }
 
     // No adoption: carried expectations arrived after multi-account custody,
-    // so no flat legacy record can exist. The slot name is no key material
-    // (`LockCustodyStoreImpl.isKeyMaterial`), so a lock locks it with the
-    // draft even when the key itself is purged as backed.
+    // so no flat legacy record can exist. A lock locks it with the draft and
+    // the key.
     override suspend fun carriedExpectation(stagedWriteId: String): ByteArray? =
         account()?.let { store.get(scoped(it, CARRIED_PREFIX + stagedWriteId)) }
 
@@ -295,6 +298,42 @@ class IdentityStoreImpl @Inject constructor(
 
     override suspend fun putApplicationCardAway() {
         key(APPLICATION_CARD_PUT_AWAY)?.let { store.put(it, byteArrayOf(1)) }
+    }
+
+    // Under the account's own slot, so it shows only while that account is
+    // active and goes with the slot in a forgetting sign-out's purge. At rest
+    // it is the detection time the server gave, and nothing else; a value
+    // that does not read as one is no notice.
+    override val securityNotice: Flow<java.time.Instant?> =
+        tokens.tokens.flatMapLatest { pair ->
+            val account = pair?.accountId ?: return@flatMapLatest flowOf(null)
+            store.watch(scoped(account, SECURITY_NOTICE)).map { bytes ->
+                bytes?.decodeToString()?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+            }
+        }
+
+    override suspend fun keepSecurityNotice(account: String, detectedAt: java.time.Instant) {
+        store.put(scoped(account, SECURITY_NOTICE), detectedAt.toString().encodeToByteArray())
+    }
+
+    override suspend fun dropSecurityNotice() {
+        account()?.let { store.remove(scoped(it, SECURITY_NOTICE)) }
+    }
+
+    // The dead lock's notice, kept as the security notice is: a mark in the
+    // account's own slot, with nothing of the lost set in it.
+    override val lockLostNotice: Flow<Boolean> =
+        tokens.tokens.flatMapLatest { pair ->
+            val account = pair?.accountId ?: return@flatMapLatest flowOf(false)
+            store.watch(scoped(account, LOCK_LOST_NOTICE)).map { it != null }
+        }
+
+    override suspend fun keepLockLostNotice(account: String) {
+        store.put(scoped(account, LOCK_LOST_NOTICE), byteArrayOf(1))
+    }
+
+    override suspend fun dropLockLostNotice() {
+        account()?.let { store.remove(scoped(it, LOCK_LOST_NOTICE)) }
     }
 
     // Follows the active account: a Settings change has to reach controls
@@ -344,10 +383,13 @@ class IdentityStoreImpl @Inject constructor(
 
     override suspend fun setKeyBacked(value: Boolean) {
         val account = account() ?: return
-        // Read by the device lock by name (`LockCustodyStoreImpl.BACKED`).
+        // Named in the lock's namespace (`LockCustodyStoreImpl.BACKED`).
         val name = scoped(account, LockCustodyStoreImpl.BACKED)
         if (value) store.put(name, byteArrayOf(1)) else store.remove(name)
     }
+
+    override suspend fun keyBacked(): Boolean =
+        account()?.let { store.get(scoped(it, LockCustodyStoreImpl.BACKED)) } != null
 
     override suspend fun purgeCustodySet() {
         val account = account() ?: return
@@ -374,6 +416,8 @@ class IdentityStoreImpl @Inject constructor(
         const val PENDING_BLOB = "pending_backup_blob"
         const val STANCE_PAD_TAUGHT = "stance_pad_taught"
         const val APPLICATION_CARD_PUT_AWAY = "application_card_put_away"
+        const val SECURITY_NOTICE = "security_notice"
+        const val LOCK_LOST_NOTICE = "lock_lost_notice"
         const val STANCE_INPUT_MODE = "stance_input_mode"
         const val CONFIRM_MULTI_ACTION = "confirm_multi_action_submits"
         const val FORGET = "forget_on_sign_out"

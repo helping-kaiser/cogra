@@ -2,6 +2,7 @@ package com.cogra.feature.profile
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -9,8 +10,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.crypto.Family
 import com.cogra.domain.FieldStatus
@@ -25,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
 
@@ -86,8 +91,13 @@ class ProfileScreensTest {
         }
     }
 
+    /**
+     * A profile standing on Everything: this class draws the chronicle. The
+     * landing (Posts lit) is the ViewModel's, pinned in `ProfileLandingTest`.
+     */
     private fun loaded(own: Boolean = false, applicant: Boolean = false) = ProfileUiState(
         loading = false,
+        tab = ProfileTab.EVERYTHING,
         profile = testProfile(
             id = "u1",
             handle = "ada",
@@ -101,6 +111,7 @@ class ProfileScreensTest {
 
     private fun deleted() = ProfileUiState(
         loading = false,
+        tab = ProfileTab.EVERYTHING,
         profile = testProfile(id = "u9", handle = "x7q").copy(
             displayName = ModeratedField(null, FieldStatus.REDACTED),
             bio = ModeratedField(null, FieldStatus.REDACTED),
@@ -124,10 +135,12 @@ class ProfileScreensTest {
         assertThat(opened).isEqualTo(1)
     }
 
+    // A change taken reads the seal's line (ProfileEditSeal.md:45, AvatarSeal.md:37).
     @Test
     fun aSavedEditConfirmsOnTheProfilesOwnSnackbar() {
         render(loaded(own = true), profileSavedResult = true)
-        compose.onNodeWithTag("profile.snackbar.message").assertTextEquals("Profile saved")
+        compose.onNodeWithTag("profile.snackbar.message")
+            .assertTextEquals("Signed — your profile shows it now, still settling.")
     }
 
     @Test
@@ -465,9 +478,10 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profile.chronicle.act.aside", useUnmergedTree = true).assertTextEquals("on @mira")
     }
 
-    // Profile.md:21 and every board: the row lands on Everything.
+    // Profile.md:73 — standing on Everything, the Posts tab switches; the
+    // chronicle's explainer stands on Everything. The landing is ProfileLandingTest's.
     @Test
-    fun theTabRowLandsOnEverythingAndSwitches() {
+    fun theTabRowOnEverythingSwitchesToPosts() {
         var picked: ProfileTab? = null
         render(loaded(), onTabChange = { picked = it })
         compose.onNodeWithTag("profile.tabRow.everythingTab").assertIsSelected()
@@ -560,19 +574,23 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profile_edit_save").assertExists()
     }
 
+    // design/readme.md "Browse collapses, task pins" (backlog item 98): an
+    // edit stage pins its top, so the way back never leaves mid-task.
+    @Test
+    @Config(qualifiers = "w360dp-h480dp")
+    fun theEditsTopStaysOnScreenAsTheFormScrolls() {
+        renderEdit(ProfileEditUiState(loading = false, displayName = "Ada", bio = "Hi\n".repeat(30)))
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile_edit_back").assertIsDisplayed()
+    }
+
     @Test
     fun theEmptyNameErrorRenders() {
         renderEdit(ProfileEditUiState(loading = false, emptyName = true))
         compose.onNodeWithTag("profile_edit_display_name").assertExists()
         // The supporting text rides the field's semantics; the save
         // still submits (the refusal is the ViewModel's).
-    }
-
-    @Test
-    fun refusalAndSigningErrorsRender() {
-        renderEdit(ProfileEditUiState(loading = false, refused = true, signingFailed = true))
-        compose.onNodeWithTag("profile_edit_refused").assertExists()
-        compose.onNodeWithTag("profile_edit_signing_failed").assertExists()
     }
 
     @Test

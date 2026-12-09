@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +18,45 @@ beforeEach(() => {
   search = new URLSearchParams("from=settings");
 });
 
+/**
+ * The board's topics, read from `About.jsx` itself: each `<Topic title="…">`
+ * and the string paragraphs of its answer, in the drawn order.
+ */
+function boardTopics(): { title: string; answer: string[] }[] {
+  const board = readFileSync(
+    join(process.cwd(), "..", "design", "designs", "canonical", "screens", "About.jsx"),
+    "utf8",
+  );
+  const topics: { title: string; answer: string[] }[] = [];
+  for (const found of board.matchAll(/<Topic title="([^"]+)"[^>]*>\s*\{\[([\s\S]*?)\]\}\s*<\/Topic>/g)) {
+    // The answer's paragraphs are plain JS string literals, quotes escaped.
+    const answer = [...found[2]!.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((line) => JSON.parse(`"${line[1]}"`) as string);
+    topics.push({ title: found[1]!, answer });
+  }
+  return topics;
+}
+
 describe("About CoGra", () => {
+  it("says every topic word for word as the board draws it, in its order", () => {
+    const board = boardTopics();
+    expect(board).toHaveLength(9);
+    expect(TOPICS.map((t) => ({ title: t.title, answer: [...t.answer] }))).toEqual(board);
+  });
+
+  // About.jsx:203-204 — an applicant reads and waits; nothing of theirs waits
+  // with the application (the once-each road was never offered).
+  it("tells an applicant they post and give opinions once they're in", () => {
+    render(<AboutView />);
+    fireEvent.click(row("getting-in-and-being-let-in"));
+    const words = topic("getting-in-and-being-let-in").textContent ?? "";
+    expect(words).toContain(
+      "you are an applicant: you can read everything, and you can post and give opinions once you're in.",
+    );
+    expect(words).toContain("If your application is closed, your account stays — anyone can still vouch you in.");
+    expect(words).not.toContain("write one post");
+    expect(words).not.toContain("These wait with your application");
+  });
+
   it("keys every topic the way the registry does", () => {
     expect(TOPICS.map((t) => topicKey(t.title))).toEqual([
       "what-this-is",

@@ -122,6 +122,7 @@ export const KEY_RULES = {
   tagCard: "the tag's id, the lowercase UUID the wire carries (the tag feed card)",
   topic: "the topic's title, lowercased, each run of other characters one -, none leading or trailing (About's topics)",
   thumb: "the picture's position in the draft's media, counted from 1 (PickedRow)",
+  unsigned: "the act's position on the Didn't sign page, newest first, counted from 1 (DidntSign)",
   tier: "the reading's position on its license axis, the least asked first, counted from 1 (LicenseAxis)",
   seam: "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)",
   session: "the session's position in the list, this device first, counted from 1 (Settings' sessions)",

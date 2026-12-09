@@ -118,12 +118,13 @@ lost member device costs nothing: the creator issues a fresh
 split. No event in the membership fold ever forces a key
 rotation.
 
-Two dependencies are open with the L1 team
+Two dependencies are open
 ([open-questions.md Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation)):
 the signature scheme L1 verifies (a Schnorr-family scheme makes
 the 2-of-2 a standard threshold-signing configuration), and
-actor key rotation — same actor, new key — without which a
-compromised creator key is unfixable. Until the splits ship,
+whether a creator's key follows a person's key-change rule — same
+actor, new key — without which a compromised creator key is
+unfixable. Until the splits ship,
 backend custody remains the implementation stopgap.
 
 ---

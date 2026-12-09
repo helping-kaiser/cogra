@@ -36,6 +36,20 @@ import { nameInLine } from "../people/ActorChip.jsx";
 const DESCRIPTION_CLAMP_LINES = 2;
 const CHARS_PER_LINE = 49;
 
+/* `More` UNFOLDS THE WORDS UPWARD, IN THE CAPTION'S OWN COLUMN (jakob
+   2026-11-30, 29.6). The column keeps its insets — clear of the rail on the
+   right, its foot clear of the seek line's target — and grows from its foot,
+   so the words rise over the clip and nothing else moves. It stands at most
+   half the stage tall; past that the description scrolls inside it, the
+   handle, the title and the opener staying in view. The clip plays on. The
+   opener then reads `Less`, the card's own fold word (`PostCard`), and a tap
+   on it folds the words back; so does a swipe to another clip.
+
+   `unfolded` takes a boolean. A board whose chip draws both faces passes the
+   chip's holes instead, one per value below (`Reel`'s `caption` chip). */
+const FOLDED = { display: "-webkit-box", clamp: DESCRIPTION_CLAMP_LINES, overflow: "hidden", maxHeight: "none", label: "More", expanded: "false" };
+const UNFOLDED = { display: "block", clamp: "none", overflow: "auto", maxHeight: "50%", label: "Less", expanded: "true" };
+
 /* THE STREAM'S OWN LINE RIDES AT THE CAPTION'S HEAD (`notice`, jakob
    2026-10-12, the slice-3 round): the last clip's line and the load that did
    not come stand on a `ReelPlate` above the handle, so the caption keeps its
@@ -45,7 +59,8 @@ const CHARS_PER_LINE = 49;
    line at its head is the placer's (`notice`, on its plate). The veil names
    only its control, a leaf beside the words it blurs, so the description's
    path holds in both states. */
-export function ReelCaption({ handle, title, description, bottom = 86, onMore, sensitive = false, notice, node }) {
+export function ReelCaption({ handle, title, description, bottom = 86, onMore, unfolded = false, sensitive = false, notice, node }) {
+  const face = unfolded === true ? UNFOLDED : unfolded === false ? FOLDED : unfolded;
   // The veil wraps the clamped line, never the text inside it — the clamp clips
   // first, so the blur's halo stays soft on every side (PostCard's reason).
   const veiled = (words) => (sensitive ? <SensitiveVeil kind="text" node={node && "show"}>{words}</SensitiveVeil> : words);
@@ -57,6 +72,7 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, s
         left: 16,
         right: 76,
         bottom: `${bottom}px`,
+        maxHeight: face.maxHeight,
         zIndex: 3,
         display: "flex",
         flexDirection: "column",
@@ -99,10 +115,11 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, s
             lineHeight: "var(--text-body-small--line-height)",
             letterSpacing: "var(--text-body-small--letter-spacing)",
             fontWeight: "var(--text-body-small--font-weight)",
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
+            display: face.display,
+            WebkitLineClamp: face.clamp,
             WebkitBoxOrient: "vertical",
-            overflow: "hidden",
+            overflow: face.overflow,
+            minHeight: 0,
           }}
         >
           {description}
@@ -111,6 +128,7 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, s
       {description && description.length > DESCRIPTION_CLAMP_LINES * CHARS_PER_LINE && (
         <button
           type="button"
+          aria-expanded={face.expanded}
           onClick={onMore ?? (() => {})}
           data-node={node && "more"}
           className="cg-state cg-focus cg-hit"
@@ -128,7 +146,7 @@ export function ReelCaption({ handle, title, description, bottom = 86, onMore, s
             color: "#fff",
           }}
         >
-          More
+          {face.label}
         </button>
       )}
     </div>

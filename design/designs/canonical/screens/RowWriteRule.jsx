@@ -5,8 +5,9 @@
    this plate for the write rule's outcome.
 
    THE ROW, IN THE NOTICE'S REGISTER. A hold has no surface to re-raise, so
-   its outcome stands where the gesture was given — under the face, in the
-   slot `Signing…` and the pending marker use. The write rule's refusal is a
+   its outcome stands where the gesture was given — on the card, in its one
+   row-line slot under the action row, the face level with the other
+   actions (jakob 2026-12-04, questions 4 and 19 (a)). The write rule's refusal is a
    notice, not a fault, so the line is `SigningPending`'s `quiet` row form:
    `You can't sign right now.` in `--text-secondary`, announced politely, and
    never the failure voice `RowSigning`'s `That didn't sign.` wears.

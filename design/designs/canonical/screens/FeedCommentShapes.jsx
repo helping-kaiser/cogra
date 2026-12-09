@@ -61,9 +61,14 @@ export const FRAME = { width: 390, height: 3482 };
    `deleted-comment` — `Deleted account` over its first words, spoken `On a
    deleted account's comment`; `swept-post` — `Removed by its author` over
    `Deleted account`, spoken `On a deleted account's removed post`;
-   `swept-comment` — `Deleted account` over `Removed by its author`. Never
-   the removed thing's title or words (`commentTarget`). */
+   `swept-comment` — `Deleted account` over `Removed by its author`;
+   `moderated-post` and `moderated-comment` (round 80) — the two removed
+   shapes with the platform's mark's line in the mark's place, `Removed under
+   the platform's rules` (copy-voice, *Two removal marks, never
+   interchangeable*), spoken as the removed shapes are. Never the removed
+   thing's title or words (`commentTarget`). */
 const DELETED_COMMENT = { author: DELETED_POST.author, content: "The tunnel is faster; the coast road is the reason to drive at all." };
+const PLATFORM_MARK = "Removed under the platform's rules";
 const ANSWERING = [
   ["removed-post", { author: ADA, removed: true }, "post"],
   ["removed-comment", { author: TOBIAS, removed: true }, "comment"],
@@ -71,6 +76,8 @@ const ANSWERING = [
   ["deleted-comment", DELETED_COMMENT, "comment"],
   ["swept-post", { author: DELETED_POST.author, removed: true }, "post"],
   ["swept-comment", { author: DELETED_POST.author, removed: true }, "comment"],
+  ["moderated-post", { author: ADA, removed: PLATFORM_MARK }, "post"],
+  ["moderated-comment", { author: TOBIAS, removed: PLATFORM_MARK }, "comment"],
 ];
 const answeringHole = (value) => "answering" + value.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
 export const PROPS = {
@@ -79,7 +86,7 @@ export const PROPS = {
 export const VALS = ANSWERING.map(([value]) => `${answeringHole(value)}: this.props.answering === "${value}" ? "contents" : "none"`).join(", ");
 
 const LONG_COMMENT =
-  "Drove it twice this summer, once in each direction, and the second time I stopped at every lay-by between the tunnel mouth and the third headland. The light does something different on the way back — lower, warmer, and it catches the salt crust on the flats so the whole shore looks drawn in chalk. Worth the four hours, and worth doing backwards.";
+  "Drove it twice this summer, once in each direction, and the second time I stopped at every lay-by between the tunnel mouth and the third headland. The light does something different on the way back. Lower, warmer, and it catches the salt crust on the flats so the whole shore looks drawn in chalk. Worth the four hours, and worth doing backwards.";
 
 export function Screen() {
   return (
@@ -88,7 +95,7 @@ export function Screen() {
       <FeedList>
         <CommentFeedCard
           author={ADA}
-          content="Got there late — the honey was gone by nine, so this is the last of the light instead."
+          content="Got there late. The honey was gone by nine, so this is the last of the light instead."
           timestamp="2h"
           parent={MIRA_GALLERY_POST}
           media={[{ src: "gallery-honey.jpg", ratio: "square", fit: "cover", alt: "A jar of honey in low sun." }]}
@@ -126,7 +133,7 @@ export function Screen() {
         />
         <CommentFeedCard
           author={SOL}
-          content="Same bend, same habit — mine lives under the passenger seat."
+          content="Same bend, same habit. Mine lives under the passenger seat."
           timestamp="40m"
           parent={{ author: TOBIAS, content: TOBIAS_COMMENT }}
           parentKind="comment"
@@ -134,7 +141,7 @@ export function Screen() {
         />
         <CommentFeedCard
           author={TOBIAS}
-          content="Found this on the flats at low tide — the rubbing came out sharper than the photo."
+          content="Found this on the flats at low tide. The rubbing came out sharper than the photo."
           timestamp="5h"
           parent={SOL_POST}
           sensitive={{ reason: "A dead seabird in the second frame.", source: "author" }}
@@ -143,7 +150,7 @@ export function Screen() {
         />
         <CommentFeedCard
           author={MIRA}
-          content="Six works — I'll bring the tide table and the good boots."
+          content="Six works. I'll bring the tide table and the good boots."
           timestamp="50m"
           parent={TOBIAS_POST}
           score="6.40"
@@ -152,7 +159,7 @@ export function Screen() {
           <div key={value} style={{ display: `{{${answeringHole(value)}}}` }}>
             <CommentFeedCard
               author={TOBIAS}
-              content="Kept the rubbing from that morning anyway — the salt held the line."
+              content="Kept the rubbing from that morning anyway. The salt held the line."
               timestamp="6h"
               parent={parent}
               parentKind={parentKind}

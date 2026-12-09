@@ -7,10 +7,14 @@
 package com.cogra.feature.explore
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,6 +22,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.search.SearchFilter
@@ -242,10 +250,79 @@ class ExploreScreenTest {
 
     @Test
     fun `a failed read with nothing loaded says the house line with Retry`() {
+        // ExploreSearch.md:69 — the noun form, and NEVER the line says try again.
         render(member.copy(query = "salt", failed = true))
-        compose.onNodeWithText("Can't reach the server. Check your connection and try again.", useUnmergedTree = true)
+        compose.onNodeWithText("Can't reach the server — results can't load right now.", useUnmergedTree = true)
             .assertExists()
         compose.onNodeWithText("Retry", useUnmergedTree = true).assertExists()
+    }
+
+    private fun manyResults(): ExploreUiState {
+        val filter = SearchFilter()
+        val hits = (1..40).map { post("p$it", "Salt maps $it") }
+        val page = ExploreResults(hits, null, false, false, "salt", filter)
+        return member.copy(query = "salt", filter = filter, results = page)
+    }
+
+    /** ExploreSearch.md:5: the field and the trigger row leave together on the way down, as History's top does. */
+    @Test
+    fun `searching, the field and the trigger row collapse together on the way down`() {
+        render(manyResults())
+        compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("explore.filterTrigger", useUnmergedTree = true).assertExists()
+
+        compose.onNodeWithTag("explore_results").performTouchInput { swipeUp() }
+
+        compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("explore.filterTrigger", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("explore.help", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** ExploreSearch.md:5: ...and return together on the way up. */
+    @Test
+    fun `searching, the field and the trigger row return together on the way up`() {
+        render(manyResults())
+        compose.onNodeWithTag("explore_results").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("explore_results").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("explore_results").performTouchInput { swipeDown() }
+
+        compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("explore.filterTrigger", useUnmergedTree = true).assertExists()
+        // Together: the trigger row stands directly under the field.
+        assertThat(top("explore.filterTrigger")).isGreaterThan(top("explore.searchField"))
+    }
+
+    /** At rest the top is unchanged: the field stands whatever the scroll. */
+    @Test
+    fun `at rest the field never collapses`() {
+        render(member.copy(recents = (1..30).map { "salt $it" }))
+        compose.onNodeWithTag("explore_rest").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("explore.searchField", useUnmergedTree = true).assertExists()
+    }
+
+    /**
+     * Explore.md:9: the first keystroke keeps the field it was typed into —
+     * the collapsing region is the same element at rest and searching.
+     */
+    @Test
+    fun `the first keystroke keeps the field it was typed into across the collapsing top`() {
+        var state by mutableStateOf(member)
+        compose.setContent {
+            ExploreScreen(
+                state = state,
+                doors = doors,
+                actions = ExploreActions(onQueryChange = { state = state.copy(query = it) }),
+                onChats = {},
+                now = now,
+            )
+        }
+        val input = compose.onNodeWithTag("explore.searchField.input", useUnmergedTree = true)
+        input.performClick()
+        input.performTextInput("s")
+        compose.onNodeWithTag("explore.searchField.input", useUnmergedTree = true).assertIsFocused()
+        compose.onNodeWithTag("explore.filterTrigger", useUnmergedTree = true).assertExists()
     }
 
     // -- ExploreNone.md / ExploreUnscoped.md --

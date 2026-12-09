@@ -9,17 +9,12 @@
 // controls rather than a degraded version of the gesture.
 //
 // The choice replaces the pad everywhere, not per-screen (§8.6), so it is
-// a stored preference rather than component state. It is a rendering
-// preference with nothing private in it, so it lives in `localStorage`
-// beside the session's own — no account key, and no server round-trip.
-//
-// `useSyncExternalStore` is React's documented way to read an external
-// store: it gives the server snapshot for SSR and re-renders every
-// mounted control when the preference changes, in this tab or another.
+// a stored preference rather than component state. It is the account's
+// choice kept on this device (design/backlog.md item 20, point 10; Android
+// keys it by account too), so `account-preference.ts` holds it under
+// `cogra.stanceInputMode.<account>` — no server round-trip.
 
-import { useCallback, useSyncExternalStore } from "react";
-
-import { safeStorage } from "@/lib/safe-storage";
+import { accountPreference } from "@/lib/settings/account-preference";
 
 export type StanceInputMode = "pad" | "sliders" | "entry";
 
@@ -27,46 +22,18 @@ export const STANCE_INPUT_MODES: readonly StanceInputMode[] = ["pad", "sliders",
 
 export const DEFAULT_STANCE_INPUT_MODE: StanceInputMode = "pad";
 
-const STORAGE_KEY = "cogra.stanceInputMode";
+const isMode = (value: string): value is StanceInputMode =>
+  (STANCE_INPUT_MODES as readonly string[]).includes(value);
 
-function isMode(value: string | null): value is StanceInputMode {
-  return value !== null && (STANCE_INPUT_MODES as readonly string[]).includes(value);
-}
+const stanceInputMode = accountPreference<StanceInputMode>({
+  prefix: "cogra.stanceInputMode",
+  legacyKey: "cogra.stanceInputMode",
+  parse: (raw) => (isMode(raw) ? raw : null),
+  serialize: (mode) => mode,
+  fallback: DEFAULT_STANCE_INPUT_MODE,
+});
 
-export function readStanceInputMode(): StanceInputMode {
-  if (typeof window === "undefined") return DEFAULT_STANCE_INPUT_MODE;
-  const stored = safeStorage().getItem(STORAGE_KEY);
-  return isMode(stored) ? stored : DEFAULT_STANCE_INPUT_MODE;
-}
-
-const listeners = new Set<() => void>();
-
-function announce() {
-  for (const listener of listeners) listener();
-}
-
-export function writeStanceInputMode(mode: StanceInputMode): void {
-  if (typeof window === "undefined") return;
-  safeStorage().setItem(STORAGE_KEY, mode);
-  // `storage` fires in OTHER tabs only, so this tab is told directly.
-  announce();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
-export function useStanceInputMode(): [StanceInputMode, (mode: StanceInputMode) => void] {
-  const mode = useSyncExternalStore(
-    subscribe,
-    readStanceInputMode,
-    () => DEFAULT_STANCE_INPUT_MODE,
-  );
-  const set = useCallback((next: StanceInputMode) => writeStanceInputMode(next), []);
-  return [mode, set];
-}
+export const readStanceInputMode = stanceInputMode.read;
+export const writeStanceInputMode = stanceInputMode.write;
+export const forgetStanceInputMode = stanceInputMode.forget;
+export const useStanceInputMode = stanceInputMode.use;

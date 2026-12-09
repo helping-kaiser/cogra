@@ -4,7 +4,7 @@ ALWAYS the board is a composite demonstration, never one reachable moment: it dr
 
 WHEN press Create account GIVEN the password is shorter than 12 characters and Repeat password differs from it -> the Password field's line reads A password is at least 12 characters. AND the Repeat password field's line reads The two passwords don't match. AND NEVER the registration is sent AND NEVER the Email field changes
 
-WHEN press Create account GIVEN every local check passes and the handle is taken -> the Handle field's line reads That handle is taken. AND NEVER the Email field changes
+WHEN press Create account GIVEN every local check passes and the handle is taken or reserved -> the Handle field's line reads That handle is taken. AND NEVER the Email field changes
 
 ALWAYS That handle is taken. never stands together with a local refusal: a local refusal stops the press before anything is sent
 
@@ -53,6 +53,12 @@ WHEN the account is created GIVEN the form opened over the signed-in state -> th
 WHEN press Create account GIVEN a field still fails -> its line updates in place AND NEVER the screen changes
 
 WHEN press Create account GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
+
+WHEN press Create account GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
+
+WHEN the registration is refused by its budget, per IP or per invite link -> the fields keep what was typed AND the line Too many tries. Wait a little, then try again. stands first under the fields, above the Terms line AND Create account stays
+
+WHEN the registration is refused because the invite link can no longer be used -> JoinInvalid opens
 
 ALWAYS the header's "?" is the screen's one explanation, named About CoGra, as on Join
 

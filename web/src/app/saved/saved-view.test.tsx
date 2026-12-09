@@ -4,6 +4,9 @@
 // the returned card; the one search law over the saved set, run on the server
 // (`bookmarks(query:)`); hidden accounts' things staying.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
@@ -88,7 +91,7 @@ function postNode(id: string, title: string | null, savedAt: string, writtenDays
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: tags.map(topic),
-    references: [],
+    referenceCount: 0,
     viewerBookmarkedAt: savedAt,
     comments: { __typename: "CommentConnection", totalCount: 0 },
   };
@@ -113,7 +116,7 @@ function commentNode(id: string, savedAt: string, tags: string[] = []) {
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: tags.map(topic),
-    references: [],
+    referenceCount: 0,
     viewerBookmarkedAt: savedAt,
     target: {
       __typename: "Post",
@@ -259,6 +262,13 @@ describe("SavedScreen — a feed of kept things", () => {
     expect(await screen.findByTestId(byNode("saved.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
+    // In each card's row-line slot under its action row (Saved.md:137-139),
+    // the face level with the other actions: never inside the row.
+    for (const [card, key] of [["saved.card", "p1"], ["saved.commentCard", "c1"]] as const) {
+      const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
+      expect(screen.getByTestId(byNode(card, key))).toContainElement(marker);
+      expect(screen.getByTestId(byNode(`${card}.actionRow`, key))).not.toContainElement(marker);
+    }
     expect(await screen.findByTestId(byNode("saved.commentCard.actionRow.stance.pending", "c1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
@@ -690,6 +700,30 @@ describe("SavedScreen — search what you saved", () => {
     expect(screen.getByTestId("saved.searchField")).toBeInTheDocument();
   });
 
+  it("the_header_and_the_field_stand_as_one_gapless_block_in_the_collapsing_top", async () => {
+    // Saved.jsx stacks PageHeader and SearchBar with no gap of their own: the
+    // field's pill at 48 + 4 = 52, never pushed down by the region's column gap.
+    serve(THREE);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    const top = screen.getByTestId("collapsing-top");
+    expect(top.children).toHaveLength(1);
+    const block = top.children[0]!;
+    expect(block).toContainElement(screen.getByTestId("saved.header"));
+    expect(block).toContainElement(screen.getByTestId("saved.searchField"));
+    expect(block.className).not.toMatch(/\bgap-/);
+  });
+
+  it("the_list_stands_8px_under_the_field_by_its_own_top_and_the_region_adds_none", async () => {
+    // FeedList's `padding: 8px 0 0` (_shared.jsx) is the list's own; a region
+    // `pb-2` on top of it doubled the step to 16.
+    serve(THREE);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    const list = await screen.findByTestId("saved-list");
+    expect(list).toHaveClass("pt-2");
+    expect(screen.getByTestId("collapsing-top")).not.toHaveClass("pb-2");
+  });
+
   it("the_whole_list_is_read_with_no_query", async () => {
     const reads = serveSaved(() => page(THREE));
     renderWithProviders(<SavedScreen />, { store: signedIn() });
@@ -839,6 +873,29 @@ describe("SavedScreen — states", () => {
     expect(screen.getByTestId("saved.empty.title").className).not.toContain("text-error");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("saved.searchField")).not.toBeInTheDocument();
+  });
+
+  // THE NODE IS EmptyState's OWN BOX (EmptyState.jsx: `data-node` on the div
+  // padded `--space-2 0`), inside the board's unregistered `8px 24px` wrapper
+  // (SavedEmpty.jsx, SavedNone.jsx). jsdom has no layout; the harness measures.
+  it.each([
+    ["the empty state", [] as const, null],
+    ["the none state", THREE, "brackish cartography"],
+  ])("saved_empty_is_the_empty_states_own_box_in_%s", async (_, items, query) => {
+    serveSaved(({ query: asked }) => page(asked === null ? items : []));
+    renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    if (query !== null) {
+      await screen.findByTestId("saved-list");
+      search(query);
+    }
+    const title = await screen.findByTestId("saved.empty.title");
+    const node = screen.getByTestId("saved.empty");
+    expect(title.parentElement).toBe(node);
+    expect(node.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col", "items-start", "gap-3", "py-2"]));
+    expect(node.className).not.toMatch(/\bp[xtl]-/);
+    expect(node.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["px-6", "py-2"]));
+    expect(node.parentElement!.hasAttribute("data-testid")).toBe(false);
+    expect(title.className).not.toMatch(/\bp[ytb]?-/);
   });
 
   it("a_failed_next_page_uses_the_load_more_fault", async () => {
@@ -1000,5 +1057,170 @@ describe("the stream from Saved", () => {
     expect(reads.map((read) => read.after)).toEqual([null, "c3"]);
     expect(stream!.snapshot.hasMore).toBe(false);
     forgetStream();
+  });
+
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the pages loaded and the place, as the feed's memory.
+  it("back_from_the_stream_lands_on_saved_as_the_reader_left_it_its_pages_and_its_place", async () => {
+    const { forgetStream } = await import("@/lib/reel/stream-session");
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetStream();
+    forgetAllOrigins();
+    const later = { node: clip("v9", "9:16", at(9)), bookmarkedAt: at(9) };
+    const reads = serveSaved(({ after }) =>
+      after === null
+        ? page([{ node: clip("v1", "9:16", SAVED[0]), bookmarkedAt: SAVED[0] }, THREE[1]!], {
+            hasNextPage: true,
+            endCursor: "c1",
+          })
+        : page([later]),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <SavedScreen />
+        </ScrollHostProvider>,
+        { store: signedIn() },
+      );
+    const first = mount();
+    await screen.findByTestId("saved-list");
+    // The reader reads on: the second page lands, and they stand down the list.
+    intersect(true);
+    await waitFor(() => expect(screen.getByTestId(byNode("saved.card", "v9"))).toBeInTheDocument());
+    scroller.scrollTop = 900;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("saved-post-v9-stream-link"));
+    expect(recallOrigin<{ entries: unknown[] }>("saved", "me")?.place.offset).toBe(900);
+    first.unmount();
+    expect(reads).toHaveLength(2);
+
+    // The stream's back disc: Saved comes back with both pages and its place,
+    // and reads nothing.
+    scroller.scrollTop = 0;
+    const back = mount();
+    expect(screen.getByTestId(byNode("saved.card", "v1"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("saved.card", "v9"))).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(900);
+    await act(async () => {});
+    expect(reads).toHaveLength(2);
+    back.unmount();
+
+    // Held one return long: the next arrival reads Saved afresh, at its top.
+    mount();
+    await waitFor(() => expect(reads.length).toBeGreaterThanOrEqual(3));
+    expect(reads[2]).toEqual({ query: null, after: null });
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
+    forgetStream();
+  });
+});
+
+// A COMMENT'S MEDIA ON SAVED (round 65, seam 424/444; Saved.jsx:66-70, :101;
+// `_shared.jsx` `CommentMediaCopies`, :503-529): History's twin — a kept media
+// comment stands as the feed's own comment card, registering
+// `saved.commentCard.media`, `.media.dots`, `.media.frame` keyed
+// `<comment id>/<position>` and `.media.frame.soundDisc`.
+describe("SavedScreen — a comment's media, as the feed's comment card draws it (Saved.md:35, :95, :97)", () => {
+  const REGISTRY = JSON.parse(
+    readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+  ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+  const mediaPaths = Object.keys(REGISTRY.screens.Saved!.nodes).filter((path) =>
+    path.startsWith("saved.commentCard.media"),
+  );
+
+  const picture = (n: number) => ({
+    __typename: "MediaAttachment",
+    id: `m${n}`,
+    url: `https://media.test/${n}.jpg`,
+    altText: null,
+    status: "NORMAL",
+    mimeType: "image/jpeg",
+    options: { __typename: "MediaOptions", aspectRatio: "1:1", durationMs: null },
+    coverMedia: null,
+    coverTaken: false,
+  });
+  const clip = () => ({
+    ...picture(9),
+    url: "https://media.test/9.mp4",
+    mimeType: "video/mp4",
+    options: { __typename: "MediaOptions", aspectRatio: "9:16", durationMs: 12_000 },
+  });
+  const withMedia = (id: string, attachments: unknown[], extra: Record<string, unknown> = {}): Entry => ({
+    node: { ...commentNode(id, SAVED[1]), attachments, ...extra },
+    bookmarkedAt: SAVED[1],
+  });
+  const keys = (path: string) => screen.queryAllByTestId(path).map((element) => element.getAttribute("data-testid-key"));
+  const show = (entries: Entry[]) => {
+    serve(entries);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+  };
+
+  it("registers_the_four_media_paths_the_round_65_board_names", () => {
+    expect(mediaPaths.sort()).toEqual([
+      "saved.commentCard.media",
+      "saved.commentCard.media.dots",
+      "saved.commentCard.media.frame",
+      "saved.commentCard.media.frame.soundDisc",
+    ]);
+  });
+
+  it("a_comment_with_pictures_and_one_with_a_clip_wear_every_media_path_with_its_key", async () => {
+    show([withMedia("c-pictures", [picture(1), picture(2)]), withMedia("c-clip", [clip()]), THREE[0]!]);
+    const pictures = await screen.findByTestId(byNode("saved.commentCard", "c-pictures"));
+    expect(keys("saved.commentCard.media")).toEqual(["c-pictures", "c-clip"]);
+    expect(keys("saved.commentCard.media.frame")).toEqual(["c-pictures/1", "c-pictures/2", "c-clip/1"]);
+    expect(keys("saved.commentCard.media.dots")).toEqual(["c-pictures"]);
+    expect(keys("saved.commentCard.media.frame.soundDisc")).toEqual(["c-clip/1"]);
+    expect(within(pictures).getByTestId(byNode("saved.commentCard.media.dots", "c-pictures"))).toBeInTheDocument();
+    const worn = new Set([...document.querySelectorAll("[data-testid^='saved.commentCard.media']")].map((e) => e.getAttribute("data-testid")));
+    expect(mediaPaths.filter((path) => !worn.has(path))).toEqual([]);
+  });
+
+  it("a_comment_with_four_pictures_frames_each_by_its_position", async () => {
+    show([withMedia("c-four", [picture(1), picture(2), picture(3), picture(4)])]);
+    await screen.findByTestId(byNode("saved.commentCard", "c-four"));
+    expect(keys("saved.commentCard.media.frame")).toEqual(["c-four/1", "c-four/2", "c-four/3", "c-four/4"]);
+    expect(keys("saved.commentCard.media.dots")).toEqual(["c-four"]);
+  });
+
+  it("a_veiled_clip_has_no_sound_disc_until_the_reader_shows_it", async () => {
+    // Saved.md:73, :95, :97.
+    show([withMedia("c-veiled", [clip()], { attachmentsStatus: "SENSITIVE", sensitiveSelfMark: true })]);
+    await screen.findByTestId(byNode("saved.commentCard", "c-veiled"));
+    expect(screen.getByTestId("saved-comment-c-veiled-veil")).toBeInTheDocument();
+    expect(keys("saved.commentCard.media.frame.soundDisc")).toEqual([]);
+    fireEvent.click(screen.getByTestId("saved-comment-c-veiled-veil-reveal"));
+    await waitFor(() => expect(keys("saved.commentCard.media.frame.soundDisc")).toEqual(["c-veiled/1"]));
+  });
+
+  it("a_comment_without_media_wears_no_media_path", async () => {
+    show(THREE);
+    await screen.findByTestId(byNode("saved.commentCard", "c1"));
+    expect(document.querySelectorAll("[data-testid^='saved.commentCard.media']")).toHaveLength(0);
+  });
+
+  it("a_removed_media_comment_wears_its_mark_and_none_of_its_media", async () => {
+    // Saved.md:67.
+    show([
+      withMedia("c-gone", [{ ...picture(1), status: "REDACTED" }], {
+        content: moderated(null, "REDACTED"),
+        removal: { __typename: "Removal", at: at(0.01), by: "AUTHOR" },
+      }),
+    ]);
+    await screen.findByTestId(byNode("saved.commentCard", "c-gone"));
+    expect(screen.getByTestId("saved-comment-c-gone-removed")).toHaveTextContent("Removed by its author");
+    expect(document.querySelectorAll("[data-testid^='saved.commentCard.media']")).toHaveLength(0);
+  });
+
+  it("tapping_a_comments_pictures_opens_its_thread_landed_on_it_with_back_to_saved", async () => {
+    // Saved.md:35.
+    show([withMedia("c-pictures", [picture(1), picture(2)])]);
+    const frame = await screen.findByTestId(byNode("saved.commentCard.media.frame", "c-pictures/1"));
+    fireEvent.click(frame);
+    expect(push).toHaveBeenCalledWith("/posts/p1?comment=c-pictures&from=saved");
   });
 });

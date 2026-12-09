@@ -84,7 +84,7 @@ function post(id: string, change: Record<string, unknown> = {}): Node {
     genesisRecordId: `rec-${id}`,
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: [],
-    references: [],
+    referenceCount: 0,
     ...change,
   };
 }
@@ -110,7 +110,7 @@ function comment(id: string): Node {
     genesisRecordId: `rec-${id}`,
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: [],
-    references: [],
+    referenceCount: 0,
     viewerBookmarkedAt: null,
     target: {
       __typename: "Post",
@@ -402,6 +402,9 @@ describe("the feed filter", () => {
       const tide = within(sheet()).getByTestId(byNode("feed.filterSheet.topic.tag", "tidepools"));
       expect(within(sheet()).queryByTestId(byNode("feed.filterSheet.topic.tag", "harbour"))).toBeNull();
       expect(salt).toHaveTextContent("#saltmaps");
+      // `Chip`'s `cut` (Chip.jsx:103-106, round 62): a tag too long for the
+      // sheet ends in "…" and the pill never runs past the row's edge.
+      expect(salt).toHaveAttribute("data-cut", "");
       fireEvent.click(salt);
       fireEvent.click(tide);
       expect(salt).toHaveAttribute("aria-checked", "false");

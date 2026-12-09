@@ -6,7 +6,7 @@ ALWAYS the signed-out sentence stands under the heading in the secondary ink
 
 ALWAYS the draft and any picks kept pending stay on the device through the sign-in
 
-ALWAYS an unbacked key and any picks kept pending stay on the device, sealed, until this device signs in again online with the account's current credentials GIVEN the account is set to forget this device and its session was ended from elsewhere
+ALWAYS the key, backed or not, and any picks kept pending stay on the device, sealed where the device can seal them, otherwise kept and refused by the app, until this device signs in again online with the account's current credentials GIVEN the account is set to forget this device and its session was ended from elsewhere
 
 ALWAYS every control on the screen is SignIn's, with SignIn's outcomes
 
@@ -45,6 +45,8 @@ WHEN the sign-in is taken -> the app opens where app-open lands for that account
 WHEN the sign-in is refused for its email and password -> the line That email and password don't match. stands above Sign in AND the fields keep what was typed
 
 WHEN press Sign in GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands above Sign in AND Sign in stays, the retry
+
+WHEN press Sign in GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands above Sign in AND Sign in stays, the retry
 
 ALWAYS a line the server answered stands until the next press of Sign in, and only a field's local format line re-checks as the text changes
 

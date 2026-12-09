@@ -9,6 +9,7 @@ package com.cogra.feature.content
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,8 +27,10 @@ import com.cogra.domain.Landing
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
+import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileComment
+import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.saved.CommentTarget
@@ -77,14 +80,18 @@ class HostedCardsTest {
         removal = removal,
     )
 
-    private fun comment(removal: Removal? = null, replies: Int = 2) = ProfileComment(
+    private fun comment(
+        removal: Removal? = null,
+        replies: Int = 2,
+        landing: Landing = Landing.landed(2),
+    ) = ProfileComment(
         comment = CommentView(
             id = "c1",
             content = text(if (removal == null) "The glovebox camera earns its keep." else null),
             author = ada,
             createdAt = now.minusSeconds(86_400),
             updatedAt = now.minusSeconds(86_400),
-            landing = Landing.landed(2),
+            landing = landing,
             license = LicenseChoice.PublicDomain,
             replyCount = replies,
             removal = removal,
@@ -114,26 +121,30 @@ class HostedCardsTest {
         body: @Composable (HostedCards) -> Unit,
     ) {
         compose.setContent {
-            HostedCardsScope(
-                doors = doors,
-                routes = HostedCardRoutes(
-                    viewerId = viewerId,
-                    signedIn = signedIn,
-                    onEditPost = {},
-                    onCitePost = {},
-                    onReply = {},
-                    onEditComment = { _, _ -> },
-                    onSignInOrJoin = {},
-                ),
-                hooks = CardHooks(viewerId = viewerId),
-                revealed = emptyMap(),
-                tag = if (placement == HostedPlacement.Profile) "profile" else "tagPage",
-                notify = {},
-                placement = placement,
-                tagHere = tagHere,
-            ) { hosted -> Column { body(hosted) } }
+            CompositionLocalProvider(LocalReferenceReads provides reads.reads) {
+                HostedCardsScope(
+                    doors = doors,
+                    routes = HostedCardRoutes(
+                        viewerId = viewerId,
+                        signedIn = signedIn,
+                        onEditPost = {},
+                        onCitePost = {},
+                        onReply = {},
+                        onEditComment = { _, _ -> },
+                        onSignInOrJoin = {},
+                    ),
+                    hooks = CardHooks(viewerId = viewerId),
+                    revealed = emptyMap(),
+                    tag = if (placement == HostedPlacement.Profile) "profile" else "tagPage",
+                    notify = {},
+                    placement = placement,
+                    tagHere = tagHere,
+                ) { hosted -> Column { body(hosted) } }
+            }
         }
     }
+
+    private val reads = ScriptedReferenceReads()
 
     private fun shown(tag: String) =
         compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -165,6 +176,33 @@ class HostedCardsTest {
     fun aStillSettlingPostWearsItsMarker() {
         host { it.post(post(landing = Landing.Pending), posts) }
         assertThat(shown("profile_post_pending_p1")).isTrue()
+    }
+
+    // ProfilePosts.md:11, ProfilePostsOwn.md:19 — a post removed before it
+    // lands wears both marks: the removal mark in the content's place and
+    // `Still settling`.
+    @Test
+    fun aPostRemovedBeforeItLandsWearsBothMarks() {
+        host { it.post(post(landing = Landing.Pending, removal = Removal(now, RemovalAgent.AUTHOR)), posts) }
+        assertThat(shown("profile.posts.card.removalMark")).isTrue()
+        compose.onNodeWithTag("profile_post_pending_p1", useUnmergedTree = true).assertTextEquals("Still settling")
+    }
+
+    // ProfileComments.md:5, ProfileCommentsOwn.md:7 — a still-settling comment
+    // wears `Still settling`, as the thread's landed reply does; a landed one
+    // wears none.
+    @Test
+    fun aStillSettlingCommentWearsItsMarker() {
+        host {
+            it.comment(comment(landing = Landing.Pending), cards, replies, null)
+        }
+        compose.onNodeWithTag("profile_comment_c1_pending", useUnmergedTree = true).assertTextEquals("Still settling")
+    }
+
+    @Test
+    fun aLandedCommentWearsNoSettlingMarker() {
+        host { it.comment(comment(), cards, replies, null) }
+        assertThat(shown("profile_comment_c1_pending")).isFalse()
     }
 
     // ProfileComments.md:7 — the card leads with its pointer to what it
@@ -272,6 +310,38 @@ class HostedCardsTest {
         assertThat(opened).containsExactly("actor:mira")
     }
 
+    // api-spec.md "Query budgets" (jakob 2026-11-23): a hosted comment card
+    // carries the count its read served, and its sheet reads the rows by id.
+    @Test
+    fun aHostedCommentCardCountsAndItsSheetReadsTheRowsById() {
+        reads.answer = Outcome.Success(
+            listOf(testReferenceClaim(testMentionTarget("mira")), testReferenceClaim(testMentionTarget("ada"))),
+        )
+        val listed = comment().let {
+            it.copy(comment = it.comment.copy(topics = listOf(testTopicClaim("saltmaps")), referenceCount = 2))
+        }
+        host { it.comment(listed, cards, replies, null) }
+        compose.onNodeWithTag("profile_comment_c1_topics_counts", useUnmergedTree = true)
+            .assertTextEquals("· 2 references")
+        assertThat(reads.asked).isEmpty()
+        compose.onNodeWithTag("profile_comment_c1_topics_counts", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("profile_comment_c1_refs_reference_l1-user-mira").assertExists()
+        compose.onNodeWithTag("profile_comment_c1_refs_reference_l1-user-ada").assertExists()
+        assertThat(reads.asked).containsExactly(ReferenceContentKind.COMMENT to "c1")
+    }
+
+    // The post card hosted on a profile reads its own post's rows.
+    @Test
+    fun aHostedPostCardsSheetReadsThePostsRowsById() {
+        reads.answer = Outcome.Success(listOf(testReferenceClaim(testMentionTarget("mira"))))
+        host { it.post(post().copy(topics = listOf(testTopicClaim("saltmaps")), referenceCount = 1), posts) }
+        compose.onNodeIn("profile.posts.card:p1", "profile.posts.card.tagsLine.counts", useUnmergedTree = true)
+            .assertTextEquals("· 1 reference")
+            .performClick()
+        compose.onNodeWithTag("profile_post_p1_refs_reference_l1-user-mira").assertExists()
+        assertThat(reads.asked).containsExactly(ReferenceContentKind.POST to "p1")
+    }
+
     // jakob 2026-11-23 — on a tag's own page its chip opens nothing, as the
     // person's own name opens nothing on their profile: no second page of the
     // tag, and the tap never falls through to the card's door. Every other tag
@@ -334,14 +404,15 @@ class HostedCardsTest {
     }
 
     // ProfileComments.md:7, :9 — a removed comment keeps its place, its mark
-    // where its words were, its author chip, time and pointer, and its ⋮.
+    // where its words were, its author chip, time and pointer, and its ⋮;
+    // the author's mark carries no detail (CommentRemoved.md:5).
     @Test
     fun aRemovedCommentKeepsItsPlaceItsPointerAndItsMenu() {
         host { it.comment(comment(removal = Removal(now, RemovalAgent.AUTHOR)), cards, replies, null) }
         compose.onNodeWithTag("profile.comments.commentCard.removalMark.line", useUnmergedTree = true)
             .assertTextEquals("Removed by its author")
         compose.onNodeWithTag("profile.comments.commentCard.removalMark.detail", useUnmergedTree = true)
-            .assertTextEquals("The comment's place in the thread, and every response, remain.")
+            .assertDoesNotExist()
         assertThat(shown("profile.comments.commentCard.authorChip")).isTrue()
         assertThat(shown("profile.comments.commentCard.target")).isTrue()
         assertThat(shown("profile.comments.commentCard.menu")).isTrue()

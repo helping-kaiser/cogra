@@ -17,12 +17,14 @@
 package com.cogra.domain.removal
 
 import com.cogra.domain.CommentView
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.UserError
 import com.cogra.domain.valueOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +48,12 @@ interface RemovalRepository {
 
     /** The node's own mark, read fresh; null where it answers none. */
     suspend fun removal(kind: RemovalKind, id: String): Outcome<Removal?>
+
+    /**
+     * The post a comment's thread hangs under, at any depth — where a comment
+     * removed meanwhile is shown (CommentEdit.md:169); null where none.
+     */
+    suspend fun threadPostOf(commentId: String): Outcome<String?>
 }
 
 /**
@@ -93,6 +101,43 @@ class RemoveContent @Inject constructor(
     }
 }
 
+/**
+ * A refusal at exactly the edit's own `id`: the one-change-in-flight rule's
+ * code, and the same code refusing an edit of a node removed while the edit
+ * stood open (EditCompose.md:159, CommentEdit.md:167).
+ */
+fun refusedAtId(errors: List<UserError>): Boolean =
+    errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("id") }
+
+/**
+ * WAS IT REMOVED WHILE THE EDIT STOOD OPEN? The refusal is read, never
+ * guessed: the node's own mark is read afresh, and a mark found is recorded
+ * for every surface, so the post's page the edit closes onto stands with it
+ * (EditCompose.md:161, CommentEdit.md:169). No mark, or no answer, is the
+ * refusal's other meaning, and the edit's own flows answer it.
+ */
+class RemovedMeanwhile @Inject constructor(
+    private val repository: RemovalRepository,
+    private val marks: RemovedMarks,
+) {
+    /** Null where [id] was not removed; else the page the edit closes onto. */
+    suspend operator fun invoke(kind: RemovalKind, id: String): RemovedWhileOpen? {
+        val mark = repository.removal(kind, id).valueOrNull() ?: return null
+        marks.record(id, mark)
+        return when (kind) {
+            RemovalKind.Post -> RemovedWhileOpen(postId = id)
+            RemovalKind.Comment -> RemovedWhileOpen(postId = repository.threadPostOf(id).valueOrNull())
+        }
+    }
+}
+
+/**
+ * A node removed while its edit stood open: the post whose page the edit
+ * closes onto — for a comment, its thread's post; null where that read did
+ * not answer, and the edit returns to the thread it was opened from.
+ */
+data class RemovedWhileOpen(val postId: String?)
+
 private val GONE = ModeratedField(value = null, status = FieldStatus.REDACTED)
 
 /**
@@ -110,6 +155,7 @@ fun PostView.withRemoval(removal: Removal): PostView = copy(
     attachmentsStatus = FieldStatus.REDACTED,
     topics = emptyList(),
     references = emptyList(),
+    referenceCount = 0,
 )
 
 /** The comment wearing [removal], as [PostView.withRemoval]; its replies are untouched. */
@@ -120,6 +166,7 @@ fun CommentView.withRemoval(removal: Removal): CommentView = copy(
     attachmentsStatus = FieldStatus.REDACTED,
     topics = emptyList(),
     references = emptyList(),
+    referenceCount = 0,
     sensitiveSelfMark = false,
     sensitiveReason = null,
 )

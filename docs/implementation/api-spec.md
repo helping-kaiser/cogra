@@ -155,13 +155,15 @@ chronicle behind every fold is reachable through the generic
 record surface (`records`), so any consumer can replay any fold
 from public records.
 
-Reads serve pending content. A record is its author's content from
-the moment they sign it, so node reads and listings serve it to
+Reads serve pending content. Display content — a post, a comment,
+an edit of either, a profile change — is its author's from the
+moment they sign it, so node reads, listings and search serve it to
 **every** viewer — not only its author — with its pending state
 visible and ahead of the newest landed entry
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 Landing is a state content reaches, never the condition of its
-being read.
+being read. Any other act in flight — a tag, a citation, an
+Opinion — is served to its author alone.
 
 Consequently there is no destructive verb on graph state: no
 `delete`/`unlike`/`unfollow`. A stance is changed by a new
@@ -230,16 +232,22 @@ epoch above every real one and orders among pending entries by
 because nothing serializes two authors' signatures apart. Under
 `OLDEST_FIRST` they close the page set instead, since they are the
 newest; the cursor namespaces are unchanged. A
-pending entry's cursor changes when it lands, because its position
-in the order changes; a content cursor therefore carries the
-entry's own id alongside the key, so a walk resuming from it can
-find where the entry went instead of serving it twice. Cursors
+content cursor carries the entry's own id alongside the key, and
+the walk's horizon: the newest landing its first page read. Every
+later page of the walk reads the listing as of that horizon — an
+entry landed since keeps its place among the pending entries — so
+an entry that lands between two pages is served exactly once, in
+either direction; a first page reads the listing afresh. Cursors
 stay opaque: what rides inside is the server's business, and a
 client reads no structure into them. Every content listing takes
 `includePending` (default true): false serves only what has landed
 on L1 — including, on a landed node carrying an unlanded edit, the
-version that landed — for a reader who wants the settled graph. The
-chronicle takes no such argument: the record set has no pending
+version that landed — for a reader who wants the settled graph. A
+person's chronicle (`User.chronicle`) takes it too: the posts and
+comments they signed that are still settling lead it, and false
+serves their records alone, whose targets read as any node read does
+([Q41](../open-questions.md#q41--a-settled-content-serving-mode-for-the-chronicles-targets)).
+The record set (`records`) takes no such argument: it has no pending
 namespace, so a record is listed exactly when it is ordered fact.
 
 **A page is a snapshot, not a live view.** A listing read computes
@@ -304,9 +312,10 @@ replies (Q49): the reader unfolds a branch with its own
 `CommentReplies` read, so a post-detail read prices its comments
 once, not its comments times a reply page. A standing test
 replays the whole corpus under both postures and fails by
-operation name, and re-measures it by bisection so a document
-growing *into* the headroom fails before it grows past the
-ceiling. Both postures carry the *same* ceilings: a looser dev
+operation name on any validation error, a tripped budget or a
+document the schema refuses, and re-measures it by bisection
+so a document growing *into* the headroom fails before it grows
+past the ceiling. Both postures carry the *same* ceilings: a looser dev
 budget stops being a preview of release, and a document refused
 only in production is the failure this rule exists to prevent.
 
@@ -333,8 +342,8 @@ unread, an undeclared one is cut at the ceiling while it streams.
 
 **Uploads need a session at the door.** A multipart body is
 parsed only for a verified viewer — the same bearer verification
-every authenticated operation gets, account login included, done
-from the headers. Every multipart request is an `uploadMedia`,
+every authenticated operation gets, the session's liveness
+included, done from the headers. Every multipart request is an `uploadMedia`,
 which needs a session anyway, and the parse spools the file
 before a resolver could refuse it. A multipart request with no
 verified viewer gets the answer an unauthenticated `uploadMedia`
@@ -348,7 +357,11 @@ answer reaches a client that sends its whole body before reading,
 instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
 answered at once with `Connection: close`. The ceilings above,
-413 included, are a signed-in request's to meet.
+413 included, are a signed-in request's to meet. The upload part
+route keeps the same door: the bearer and its session, the member state and the
+session's owner and part number are checked from the path and the
+headers, a refused part's body is absorbed up to one part the same
+way, and only the session's owner meets the route's body limit.
 
 **Introspection is disabled in release builds** — not secrecy
 (the repo is public; the contract travels as the checked-in
@@ -374,8 +387,9 @@ later call pinned there reproduces it and no cursor ever re-ranks.
 
 Every graph write is an L1 act signed **twice** by the acting
 actor's own key, on their device — the pre-commitment over the
-proposal, then the approval witness over the exact host-sealed
-verified act; the backend cannot author, alter, or sign one
+proposal, then the approval witness over the exact act the host
+sealed — its body and both commitments; the backend cannot author,
+alter, or sign one
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 The mutation surface therefore has three legs:
 
@@ -442,8 +456,10 @@ never by convenience:
 A failed **write-rule pre-check** is the canonical expected
 failure: an insolvent actor (W1) or one below the wall (W2a) is a
 normal, visible account state, not an auth fault — prepare
-returns it as a `userError` with the restoration flow left to the
-product surface
+returns it as a `userError`. No member-facing surface restores
+capacity: the operator's `l1-dev burn` raises one account's budget,
+and the admission burn is sized so that an account does not run out
+while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
 The per-account signing budget is the third such refusal and rides
 the same `WRITE_RULE_FAILED`: there is only so much to sign at a
@@ -568,7 +584,7 @@ enum AccountState { GUEST APPLICANT MEMBER }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required
+  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   NOT_FOUND                    # an id resolved to nothing
@@ -580,7 +596,8 @@ enum ErrorCode {
   INVALID_CREDENTIALS          # email / password pair did not match
   INVITE_UNUSABLE              # invite link invalid, expired, revoked, or consumed
   ASK_LINK_UNUSABLE            # ask link unknown, or its applicant is landed or already waiting in your own queue
-  HANDLE_TAKEN                 # the requested handle is already in use
+  HANDLE_TAKEN                 # the requested handle is already in use, or reserved (auth.md "Reserved names")
+  DISPLAY_NAME_RESERVED        # the display name is one CoGra reserves (auth.md "Reserved names")
   WEAK_PASSWORD                # under the length floor or in the breach corpus
   EMAIL_IN_USE                 # the email already belongs to an account
   ACTOR_KEY_IN_USE             # the actor key is bound to a different account
@@ -598,6 +615,7 @@ enum ErrorCode {
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
   CARRIED_MEDIA_UNPUBLISHED    # a released carried write names media not yet published to the live store; retryable
+  APPROVAL_OUTCOME_UNKNOWN     # the approval may have reached the host and no answer is recorded; the act may land — never "did not work"
 }
 ```
 
@@ -726,7 +744,10 @@ interface Actor implements Node {
    neither approved nor rejected — oldest first. An application
    whose applicant has landed through another member's vouch leaves
    the queue at that landing: the row is filtered out on read,
-   nothing is written, and approving it is BAD_INPUT. Field-level
+   nothing is written, and approving it is BAD_INPUT. An application
+   whose applicant's account deletion has executed leaves the same
+   way, and approving it is BAD_INPUT `no longer approvable`; a
+   deletion still in its grace leaves nothing. Field-level
    like inviteLinks: resolves only for the approving actor (or, for
    a Collective, its authorized members); null otherwise."
   approvalQueue(first: Int, after: String, last: Int, before: String): ApplicationConnection
@@ -1264,6 +1285,13 @@ type User implements Node & Actor {
    they answer, in the thread read's newest-first order: pending
    entries first, a removed comment included, never an edit."
   comments(first: Int, after: String, last: Int, before: String, includePending: Boolean! = true): CommentConnection!
+  "The person's chronicle — the profile's Everything view: every
+   record they authored, newest first in landing order, the posts and
+   comments they signed that are still settling ahead of them in the
+   content listings' order, each wearing its `landing`. Any other act
+   joins once it has landed, as its record; a settling post or comment,
+   once landed, stands as its minting record."
+  chronicle(first: Int, after: String, last: Int, before: String, includePending: Boolean! = true): ChronicleEntryConnection!
 
   # Private viewer state — each field resolves only when the authenticated
   # viewer is this User; null otherwise (see "Private viewer state" below).
@@ -1417,7 +1445,7 @@ type User implements Node & Actor {
   invitedBy: Actor
   "Whether the viewer's reciprocal Opinion toward invitedBy exists —
    confirmed in the record mirror (latched on the landed application
-   row) or in flight as one of the viewer's staged writes. Drives
+   row) or in flight as one of the viewer's signed staged writes. Drives
    the first-login reciprocation prompt (auth.md \"Reciprocation is
    the joiner's own act\"). Vacuously true when invitedBy is null —
    and for any viewer but the account's own: the field exists only
@@ -1440,6 +1468,11 @@ type User implements Node & Actor {
    account."
   deletionPath: AccountDeletionPath
 }
+
+"One entry of a person's chronicle: a record that is ordered fact, or
+ a post or a comment they signed that is still settling, read off its
+ own `landing`. A union, as the members share no interface."
+union ChronicleEntry = Record | Post | Comment
 
 "A group acting through one graph identity (household, band, co-op,
  company, …) — one L1 Actor + Profile like any other; membership is
@@ -2820,7 +2853,8 @@ type Query {
 
   "Anonymous pre-stage check of an ask link, so a member following
    one sees who is asking before anything is written, and the app
-   can gate the staging call. Null when the id references no link."
+   can gate the staging call. Null when the id references no link,
+   or its account's deletion has executed."
   askLinkCheck(id: UUID!): AskLinkCheck
 
   "Anonymous pre-sign-in check of an email change's new-address link,
@@ -3620,8 +3654,8 @@ The system view is
 [architecture.md "The write path"](architecture.md#the-write-path);
 these are its API types. A prepare validates, pre-checks the write
 rule — solvency, and the per-account signing budget (a failure is
-a `WRITE_RULE_FAILED` userError — a normal account state with a
-product-surfaced restoration flow, never an auth fault) — stages
+a `WRITE_RULE_FAILED` userError — a normal account state, never an
+auth fault) — stages
 the write, and returns the canonical material.
 The device checks every proposal of the batch against the gesture
 its user ordered, refusing the whole batch on any difference
@@ -3632,7 +3666,7 @@ host-sealed verified act, it verifies the seal, the exact body and
 pre-commitment, the editions, the content commitment over its own
 content pre-digest and the dependency commitment over the
 dependency list before signing the approval witness over the act
-and its seal — **the
+alone, not its seal — **the
 user never signs blind bytes, at either step**
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 `approveActs` relays the approvals; `stagedWrite` (and
@@ -3684,7 +3718,14 @@ type PreparePayload {
  pre-commitment not yet submitted. SEALING: pre-signed and
  submitted; the backend awaits the host-sealed verified act.
  AWAITING_APPROVAL: the sealed act is back and awaits the device's
- approval witness. RELAYING: approved and submitted for ordering;
+ approval witness; no approval of it has left for the host.
+ APPROVAL_UNCONFIRMED: the approval was sent to the host and no
+ answer is recorded — the host may hold it and order the act. It
+ reads so from the send on: during the device's own open approveActs
+ call, and after a lost answer, when the act's fate is unknown. A
+ device never retires or re-prepares a write in this state; re-sending
+ the same approval settles it (RELAYING, or a refusal), and so does
+ its landing. RELAYING: approved and submitted for ordering;
  the backend drives retries across epoch boundaries — including an
  admission Registration whose funding has not settled, whose
  approval it relays once the burn settles. LANDED: the
@@ -3696,6 +3737,7 @@ enum StagedWriteState {
   AWAITING_PRE_SIGN
   SEALING
   AWAITING_APPROVAL
+  APPROVAL_UNCONFIRMED
   RELAYING
   LANDED
   EXPIRED
@@ -3703,10 +3745,11 @@ enum StagedWriteState {
 
 "One staged write — the observation point for the handshake and
  the asynchronous confirm. Field-authorized to the staging actor's
- session: the handshake is the author's own business. The staged
- *content* is nobody's secret — it reads through the ordinary node
- and listing surfaces from the pre-commitment onward, for every
- viewer. The one exception is an act carried with an application:
+ session: the handshake is the author's own business. Staged
+ display content is nobody's secret — it reads through the ordinary
+ node and listing surfaces from the pre-commitment onward, for every
+ viewer; any other staged act is its author's read until it lands.
+ The one exception is an act carried with an application:
  it is its author's alone until the landing — no node or listing
  surface serves it, only its author's own stagedWrites and
  stance reads — and it is never pre-committed before the landing
@@ -3734,7 +3777,8 @@ type StagedWrite {
    with both salts. It carries neither the payload nor a nonce: the
    device checks the seal, equality with what it pre-signed, and
    both commitments against what it holds itself, then signs the
-   approval witness over it. Null in earlier states."
+   approval witness over the act it names — the body and both
+   commitments. Null in earlier states."
   verifiedAct: String
   "The accepted record once LANDED; null before."
   record: Record
@@ -3815,7 +3859,15 @@ extend type Mutation {
    retryable: nothing is recorded, the next submit resumes the move."
   submitProposals(input: SubmitProposalsInput!): SubmitProposalsPayload!
   "Relay approval witnesses — only an approved act is orderable.
-   Landing stays asynchronous; observe via stagedWrite."
+   Landing stays asynchronous; observe via stagedWrite. The answer
+   tells the two failures apart: a refusal, or a fault before the
+   approval left, is answered by its own code and the act was not
+   taken (the write reads AWAITING_APPROVAL); a failure after the
+   approval may have reached the host — its transport failing, or
+   its acceptance not recorded — is APPROVAL_OUTCOME_UNKNOWN and the
+   write reads APPROVAL_UNCONFIRMED. No answer at all is the same
+   unknown: read stagedWrite before anything else. Re-sending the
+   same approval is idempotent."
   approveActs(input: ApproveActsInput!): ApproveActsPayload!
 }
 ```
@@ -3876,7 +3928,10 @@ input PrepareStanceInput {
  current bundle needs, each its own priced act, so the batch length
  is the gesture's cost (conventions). A bundle an empty sign left at
  (0, 0) walks back in one (0, 0) record. Refused when nothing
- stands to walk back — no record, or already severed."
+ stands to walk back — no record, or already severed. Every
+ counter-record declares the in-flight records it nets as
+ dependencies, so the walk-back of an opinion that never lands
+ never lands either."
 input PrepareSeveranceInput {
   target: UUID!
   actAs: UUID
@@ -4010,7 +4065,9 @@ reader chooses the **L1 view** — only what has landed — or the
 **L2 view**, which also counts the viewer's own acts in flight
 from the pre-commitment onward. Severance computes its batch
 against the L2 view, so severing and refetching reads `(0, 0)` at
-once rather than an epoch later.
+once rather than an epoch later. The faces at one depth of a
+document share one batch, a constant number of reads whatever the
+page's size.
 
 **The borrowed view's stance.** `borrowedStance: BorrowedStance`
 sits beside `viewerStance` on every stance-able node and serves a
@@ -4024,7 +4081,7 @@ recordCount, inert, severed }`, the readings that account's own
 shape: no `targetGraphId`, `severanceCost` or `projected`, nothing
 a gesture starts from. It is null with a session, and null where
 the borrowed view holds no landed record toward the node — the
-hollow face. Only the landed half is served, because an act in
+hollow face. Only the landed half is served, because a stance in
 flight is its own author's read. A sessionless `viewerStance`
 stays null. The faces at one depth of a document share one batch:
 the vantage and one grouped bundle read, whatever the page's size.
@@ -4313,7 +4370,12 @@ input PreparePostInput {
  takes no edit: the edit would become its newest version and put
  words back where its author took them away, so it is refused
  BAD_INPUT at `id` — at prepare, and again at the pre-sign leg
- for an edit prepared while the removal ran."
+ for an edit prepared while the removal ran. One edit per post and
+ author is in flight (substrate.md §9), prepares arriving at the
+ same instant included: an earlier edit the author has not signed
+ is superseded — it expires, and its pre-signature answers
+ STAGED_WRITE_EXPIRED — and a signed one refuses this edit
+ BAD_INPUT at `id`."
 input PreparePostEditInput {
   id: UUID!
   title: String
@@ -4355,9 +4417,9 @@ input PrepareCommentInput {
   actAs: UUID
 }
 
-"Edit a Comment — the same complete-state edit a post's is, and the
- same refusal: a removed comment takes no edit (BAD_INPUT at
- `id`)."
+"Edit a Comment — the same complete-state edit a post's is, with the
+ same refusals: a removed comment takes no edit, and one edit per
+ comment and author is in flight (both BAD_INPUT at `id`)."
 input PrepareCommentEditInput {
   id: UUID!
   content: String!
@@ -4373,7 +4435,9 @@ input PrepareCommentEditInput {
  further Tag. Tags are never edit fields; changing a post's topics
  is its own priced act (post.md §3). Tagging is not restricted to
  the content's author — the read side separates the author's own
- declarations from third-party claims."
+ declarations from third-party claims. A tag declares the author's
+ in-flight tags of the same content and topic as dependencies, so
+ an earlier one never lands after it."
 input PrepareTagInput {
   "The content being tagged."
   target: UUID!
@@ -4428,7 +4492,8 @@ input PrepareReferenceInput {
  count differs re-states it before signing. A bundle that netted to
  `(0, 0)` meanwhile refuses at `target`. Every counter-record
  declares the in-flight records it nets as dependencies, so the
- walk-back of a citation that never lands never lands either.
+ walk-back of a citation that never lands never lands either, and
+ is collected with it.
 
  A citation whose target this instance cannot type is not
  addressable here: the mutation names its target by L2 id, and a
@@ -4459,7 +4524,10 @@ actually carries. Each is refused field-level at its own path
  displayName included — a profile with no name written is
  presented by its handle. For a Collective's profile, actAs routes
  through its governed edit flow. The handle is L2 account state,
- not profile payload — see changeHandle."
+ not profile payload — see changeHandle. One update per author is
+ in flight, under the post edit's rule: an unsigned earlier update
+ is superseded, and a signed one refuses this update BAD_INPUT at
+ `input`."
 input PrepareProfileUpdateInput {
   displayName: String
   bio: String
@@ -5543,7 +5611,8 @@ type AttachActorKeyPayload { user: User }
  exists, so this writes only the queue entry; approving it is the
  ordinary approveApplicants act, with the stance values chosen
  there, and the entry waits with no timer (auth.md \"Expiry\").
- ASK_LINK_UNUSABLE when the id is unknown, the applicant has
+ ASK_LINK_UNUSABLE when the id is unknown, the applicant's account
+ deletion has executed, the applicant has
  already landed, or an application of theirs already waits in the
  caller's own queue — or sits there approved, the caller's vouch
  still in flight; a live application in another member's queue
@@ -5568,7 +5637,11 @@ type StageApplicantPayload { application: Application }
  vouch-Opinion to confirm, on any path; a vouch that never lands
  lapses, the path waits again, and any member may vouch anew — no
  second burn. An application whose applicant already landed
- refuses with BAD_INPUT.
+ refuses with BAD_INPUT, and so does one whose applicant's account
+ deletion has executed (`no longer approvable`): it is refused
+ before anything is charged, funded or staged, and re-checked under
+ the account lock the deletion's execution takes, so the two
+ serialize.
  An entry that funds a fresh address spends the inviter's admission
  funding budget, priced with the batch: a batch it cannot carry is
  refused whole with WRITE_RULE_FAILED before anything is burned.
@@ -6003,7 +6076,8 @@ type RemoveContentPayload { records: [Record!]! }
 "Begin account deletion (identity-only by default; opt into
  content-level redaction with includeContent). What remains after
  execution is the L1 husk: structural records, standing, and title
- persist; identity association, display content, and payloads go
+ persist; identity association, private per-user state (the
+ notification list among it), display content, and payloads go
  (erasure.md). Answers only on `User.deletionPath == BY_LINK`: a member,
  or an applicant whose Registration has landed, vouched or not; any
  other account refuses FORBIDDEN, re-checked under the account lock.
@@ -6060,34 +6134,38 @@ type AccountDeletion {
 "How the viewer's own account is deleted from here (`User.deletionPath`).
  Derived top-down in one place, which both deletion verbs re-check
  under the account lock: a member is BY_LINK; an applicant whose
- Registration is in the record mirror is BY_LINK; an applicant whose
- address has a funding row in any state is LOCKED; any other applicant
- is IMMEDIATE. `application.approvedAt` is never an input: a lapsed
- vouch clears it, the funding stays, so IMMEDIATE stays shut while
- funded. Whether the account is in its grace is `User.accountDeletion`,
+ Registration is in the record mirror is BY_LINK; an applicant one of
+ whose staged writes may have reached Layer 1 — a send of its approval
+ open, the host's acceptance recorded — is LOCKED; any other applicant
+ is IMMEDIATE, funded or not. `application.approvedAt` is never an
+ input. Whether the account is in its grace is `User.accountDeletion`,
  not this."
 enum AccountDeletionPath {
   "deleteApplicantAccount — removed at once (an applicant whose
-   address was never funded)."
+   Registration was never sent to Layer 1, whether or not an approval
+   funded its address)."
   IMMEDIATE
   "requestAccountDeletion, then the mailed link and the seven-day
    grace (a member, or an applicant whose Registration landed: the
    husk path)."
   BY_LINK
-  "Neither verb opens: funded, Registration not yet in the mirror,
-   not a member."
+  "Neither verb opens: the applicant's Registration was sent and has
+   not landed."
   LOCKED
 }
 
 "Delete an applicant account at once — DeleteAccount's applicant
  case. Nothing has landed, so nothing waits: account, credentials,
- application, staged acts and any key backup go immediately, like
- the reaper's sweep, every session is revoked, and no mail is sent.
+ application, staged acts (an approval's unsent Registration
+ included) and any key backup go immediately, like the reaper's
+ sweep, every session is revoked, and no mail is sent. A voucher's
+ Opinion for the account is expired with it; an approval's funding
+ row and burn stay with the address, and nothing is refunded.
  Answers only on `User.deletionPath == IMMEDIATE`, re-checked under
- the account lock: FORBIDDEN for a member (members go through
- requestAccountDeletion), and FORBIDDEN for a funded applicant —
- approval already burned for its address and staged the
- Registration, so nothing may vanish under it. DeleteAccount is locked in that window (design
+ the account lock with the account's staged writes held: FORBIDDEN
+ for a member (members go through requestAccountDeletion), and
+ FORBIDDEN for an applicant whose Registration was sent — it is on
+ its way to Layer 1, so nothing may vanish under it. DeleteAccount is locked in that window (design
  Settings.md), the client answers the tap itself, and this refusal
  is the backstop; the member path applies once the Registration
  lands. A dedicated verb,
@@ -6143,9 +6221,12 @@ extend type Mutation {
   rejectLinkApplications(input: RejectLinkApplicationsInput!): RejectLinkApplicationsPayload!
   logIn(input: LogInInput!): LogInPayload!
   refreshSession(input: RefreshSessionInput!): RefreshPayload!
-  "Revoke one session (the current one if no id is given)."
+  "Revoke one session (the current one if no id is given). Its
+   access token is refused from its next request on (auth.md
+   'Access token')."
   revokeSession(input: RevokeSessionInput!): RevokeSessionPayload!
-  "Revoke every session except the one making the request."
+  "Revoke every session except the one making the request; each is
+   refused from its next request on."
   revokeOtherSessions: RevokeSessionsPayload!
   requestPasswordReset(input: RequestPasswordResetInput!): RequestPasswordResetPayload!
   confirmPasswordReset(input: ConfirmPasswordResetInput!): ConfirmPasswordResetPayload!

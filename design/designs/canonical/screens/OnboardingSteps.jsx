@@ -10,9 +10,18 @@
    real `MonogramAvatar`; the card is a likeness at `PostCard`'s own fill,
    corner and author line (`_shared.jsx`, the intro block's note).
 
-   NO NUMBERS ANYWHERE ON IT. A step's weight is a real thing the product can
-   show (the score's drill-down does), and showing it here would make the first
-   screen a reader ever sees the one that introduced arithmetic. */
+   NO WEIGHTS OR SCORES ANYWHERE ON IT. A step's weight is a real thing the
+   product can show (the score's drill-down does), and showing it here would
+   make the first screen a reader ever sees the one that introduced
+   arithmetic. The sample post's age is a post's ordinary furniture.
+
+   THE PEOPLE ARE THE INTRO'S OWN (jakob 2026-11-30, question 27; the intro
+   block's note in `_shared.jsx`): the middle face is `@cogra_dev`, the
+   flower; the post is the lake.
+
+   REGISTERED under the `onboarding` prefix (round 7), the frame's own names
+   (`IntroFrame`), as `OnboardingVouch` is. */
+export const NODE = "onboarding";
 
 const STAGE = { width: 342, height: 336 };
 
@@ -33,17 +42,17 @@ export function Screen() {
           <polygon points="166,118 176,118 171,128" fill="var(--border-field)" />
         </IntroLines>
         <IntroFace x={61} y={44} name="Sol Ferreira" />
-        <IntroFace x={171} y={44} name="Ada Okonkwo" src="comment-camera.jpg" />
+        <IntroFace x={171} y={44} name={COGRA_DEV.displayName} src={COGRA_DEV.src} />
         <IntroFace x={281} y={44} name="Tobias Lindqvist" />
         <IntroCaption x={61} y={72}>you</IntroCaption>
-        <IntroCaption x={171} y={72}>@ada</IntroCaption>
+        <IntroCaption x={171} y={72}>@cogra_dev</IntroCaption>
         <IntroCaption x={281} y={72}>@tobias</IntroCaption>
         <div style={{ position: "absolute", left: 0, top: 130, width: "100%" }}>
           <IntroPostCard
             author={TOBIAS}
-            title="Low tide at six tomorrow — anyone walking the flats?"
+            title="Up at the lake on Sunday, anyone coming?"
             timestamp="1h"
-            src="post-photo.jpg"
+            src="intro-lake.jpg"
             height={130}
           />
         </div>

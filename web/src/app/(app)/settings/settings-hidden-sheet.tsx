@@ -34,11 +34,15 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 const SHEET: DataNode = { path: "settings.hiddenSheet" };
 const LIST = part(SHEET, "list");
 
-/** The row's node: `account` by handle, `redactedAccount` by actor id. */
+/**
+ * The row's node, keyed by the hidden person's id (the lowercase UUID the wire
+ * carries) so the key outlives a handle change: `account` for a person,
+ * `redactedAccount` for a deleted account (nodes.json).
+ */
 function rowNode(entry: HiddenEntry): DataNode {
   return entry.redacted || entry.handle === null
     ? instance(LIST, "redactedAccount", entry.id)
-    : instance(LIST, "account", entry.handle);
+    : instance(LIST, "account", entry.id);
 }
 
 function discOf(entry: HiddenEntry): ContentRowDisc {

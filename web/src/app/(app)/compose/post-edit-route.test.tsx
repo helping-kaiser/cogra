@@ -13,6 +13,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -169,17 +170,34 @@ function serve(data: ReturnType<typeof editablePost>, { backing = 0.1 as number 
 }
 
 function draw(
-  options: { keyOnDevice?: boolean; signer?: ReturnType<typeof fakeWriteSigner> } = {},
+  options: { keyOnDevice?: boolean; signer?: ReturnType<typeof fakeWriteSigner>; settlingPollMs?: number } = {},
 ) {
   const signer = options.signer ?? fakeWriteSigner();
   renderWithProviders(
     <PostEditRoute
       postId="p1"
       store={fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
+      settlingPollMs={options.settlingPollMs}
     />,
     { store: signedInStore(), writeSigner: signer },
   );
   return signer;
+}
+
+/** The edit's own read of where the post stands (`PostEditStanding`). */
+function standing({ landed, removed = false }: { landed: boolean; removed?: boolean }) {
+  return gqlLink.query("PostEditStanding", () =>
+    HttpResponse.json({
+      data: {
+        post: {
+          __typename: "Post",
+          id: "p1",
+          landing: { __typename: "Landing", state: landed ? "LANDED" : "PENDING" },
+          removal: removed ? { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" } : null,
+        },
+      },
+    }),
+  );
 }
 
 const footer = () => screen.getByTestId("postEdit.acts.line");
@@ -383,7 +401,9 @@ describe("PostEditRoute — your backing (EditCompose, EditPad)", () => {
                 __typename: "AuthSession",
                 accessToken: "access-2",
                 refreshToken: "refresh-2",
-                user: { __typename: "User", id: "u1" },
+                // The account the stored pair names: a refresh rotates a
+                // session, it never hands the tab another account.
+                user: { __typename: "User", id: "acct-1" },
               },
               userErrors: [],
             },
@@ -707,7 +727,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     await screen.findByTestId("postEdit.header");
     fireEvent.click(sign());
     const line = await screen.findByTestId("post-edit-tag-error-0");
-    expect(line).toHaveTextContent("A tag name is letters, digits, dot, dash and underscore.");
+    expect(line).toHaveTextContent("A tag name is plain letters (a–z), digits, dot, dash and underscore.");
     expect(screen.getByTestId("post-edit")).not.toHaveTextContent(/topic name/);
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
@@ -897,6 +917,25 @@ describe("PostEditRoute — signing", () => {
       }),
     );
     draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(prepared).toBe(false);
+  });
+
+  // W-HUSK-COMPARE-ATTACHED: the key-absent seal stands for a slot key the
+  // account has not attached as for none.
+  it("stands the key-absent seal when this browser's key is not the account's attached key", async () => {
+    let prepared = false;
+    serve(editablePost());
+    server.use(
+      meAttachedElsewhere(),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared = true;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    draw({ keyOnDevice: true });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
@@ -1645,5 +1684,309 @@ describe("PostEditRoute — opening", () => {
     draw();
     const heading = await screen.findByRole("heading", { name: "Edit post" });
     await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+});
+
+// RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, EditCompose.md:79):
+// the batch this edit prepared, never a second prepare — which the server
+// would refuse while the first is in flight.
+describe("PostEditRoute — Retry after a signing that did not answer", () => {
+  beforeEach(() => push.mockClear());
+
+  it("asks the first batch again: preparePostEdit runs once and the post opens", async () => {
+    let prepares = 0;
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepares += 1;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    const signer = fakeWriteSigner({
+      signStaged: async (write) => ({ kind: "failed", id: write.id, cause: new Error("no answer") }),
+      signAgain: vi.fn(async (ids: readonly string[]) =>
+        ids.map((id) => ({ kind: "done" as const, id, state: "RELAYING" as const })),
+      ),
+    });
+    draw({ signer });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    fireEvent.click(await screen.findByTestId("post-edit-retry"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(prepares).toBe(1);
+    expect(signer.signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
+  });
+
+  // K-REJECTED-SAME-INTENT-SKIPS-STATE-READ: the same edit, its re-ask refused
+  // by the device's intent check, over a first edit whose approval went out
+  // with its answer lost: it is landing, and nothing is prepared again.
+  it("a re-ask the device refuses reads the states first: an edit already relaying finishes as taken", async () => {
+    let prepares = 0;
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepares += 1;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+      gqlLink.query("StagedWrite", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            stagedWrite: {
+              __typename: "StagedWrite",
+              id: variables.id,
+              state: "RELAYING",
+              carried: false,
+              family: "PUBLISH",
+              canonicalProposal: "AA==",
+              verifiedAct: null,
+              record: null,
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner({
+      signStaged: async (write) => ({ kind: "failed", id: write.id, cause: new Error("no answer") }),
+      signAgain: vi.fn(async (ids: readonly string[]) =>
+        ids.map((id) => ({ kind: "rejectedByDevice" as const, id, reason: "intent mismatch" })),
+      ),
+    });
+    draw({ signer });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    fireEvent.click(await screen.findByTestId("post-edit-retry"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
+    expect(prepares).toBe(1);
+  });
+
+  // EditCompose.md:161 — BAD_INPUT at id for a post removed while the edit
+  // stood open closes the edit onto the post's page, its mark standing:
+  // nothing signed, no Retry, no bug notice.
+  it("closes onto the post's page when the post was removed while the edit stood open", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
+  it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
+    let tagPrepares = 0;
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                {
+                  __typename: "UserError",
+                  code: "BAD_INPUT",
+                  message: "removed content takes no edit",
+                  field: ["id"],
+                },
+              ],
+            },
+          },
+        }),
+      ),
+      // The edit's own read finds the post landed and whole: the refusal is
+      // the general one, never the hold (EditCompose.md:159).
+      standing({ landed: true }),
+      gqlLink.mutation("PrepareTag", () => {
+        tagPrepares += 1;
+        return HttpResponse.json({
+          data: { prepareTag: { __typename: "PreparePayload", writes: writes(1, "TAG"), userErrors: [] } },
+        });
+      }),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(await screen.findByTestId("postEdit.tags.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Name a tag" }), {
+      target: { value: "saltmaps" },
+    });
+    fireEvent.click(await screen.findByTestId(byNode("tagPicker.tag", "saltmaps")));
+    fireEvent.click(screen.getByTestId("tagPicker.done"));
+    await screen.findByTestId("postEdit.header");
+    fireEvent.click(sign());
+
+    await screen.findByTestId("post-edit-refused");
+    expect(tagPrepares).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+});
+
+// BN-EDIT-SETTLING: one edit of a post is in flight at a time, so while the
+// post or its last edit has not landed the edit holds (EditCompose.md:147-161,
+// EditComposeVideo.md:119-123, EditWords.md:77-81).
+describe("PostEditRoute — the edit holds while the last change settles (EditCompose.md:147-161)", () => {
+  beforeEach(() => push.mockClear());
+
+  function pendingPost() {
+    const data = editablePost();
+    return { post: { ...data.post, landing: { __typename: "Landing", state: "PENDING" } } };
+  }
+
+  it("opens_held_while_the_last_edit_has_not_landed", async () => {
+    let prepared = false;
+    serve(pendingPost());
+    server.use(
+      standing({ landed: false }),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared = true;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    const signer = draw();
+    const line = await screen.findByTestId("postEdit.settling.line");
+    expect(line).toHaveTextContent("Your last change is still settling.");
+    // A status, politely announced, in the quiet voice — never the failure one.
+    expect(screen.getByTestId("postEdit.settling")).toHaveAttribute("role", "status");
+    expect(line.className).toContain("text-on-surface-variant");
+    expect(line.className).not.toContain("text-error");
+    // In the foot's place: the count line is not drawn beside it.
+    expect(screen.queryByTestId("postEdit.acts")).toBeNull();
+    // Sign the edit stays visible and inert, even with a change staged.
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: "new words" } });
+    expect(sign()).toBeVisible();
+    expect(sign()).toBeDisabled();
+    expect(sign()).toHaveTextContent("Sign the edit");
+    fireEvent.click(sign());
+    expect(prepared).toBe(false);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+  });
+
+  it("the_hold_goes_when_the_last_edit_lands_and_the_footer_reads_the_batch", async () => {
+    let landed = false;
+    serve(pendingPost());
+    server.use(
+      gqlLink.query("PostEditStanding", () =>
+        HttpResponse.json({
+          data: {
+            post: {
+              __typename: "Post",
+              id: "p1",
+              landing: { __typename: "Landing", state: landed ? "LANDED" : "PENDING" },
+              removal: null,
+            },
+          },
+        }),
+      ),
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+    );
+    const signer = draw({ settlingPollMs: 20 });
+    await screen.findByTestId("postEdit.settling.line");
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: "new words" } });
+    landed = true;
+    await waitFor(() => expect(screen.queryByTestId("postEdit.settling")).toBeNull());
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    expect(sign()).not.toBeDisabled();
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
+  it("a_refusal_at_id_while_the_last_edit_settles_holds_the_edit_never_the_bug_notice", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                {
+                  __typename: "UserError",
+                  code: "BAD_INPUT",
+                  message: "an edit of this content is already in flight",
+                  field: ["id"],
+                },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false }),
+    );
+    const signer = draw();
+    const words = await screen.findByTestId("postEdit.body.words.input");
+    fireEvent.change(words, { target: { value: "new words" } });
+    fireEvent.click(sign());
+
+    await screen.findByTestId("postEdit.settling.line");
+    expect(sign()).toBeDisabled();
+    // Everything the reader chose stays as it was; nothing signs, nothing retries.
+    expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("new words");
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByTestId("post-edit-failed")).toBeNull();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+  });
+
+  it("a_refusal_at_id_the_read_cannot_place_is_the_no_answer_line_never_the_hold", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "x", field: ["id"] }],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("PostEditStanding", () => HttpResponse.error()),
+    );
+    draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await screen.findByTestId("post-edit-failed");
+    expect(screen.queryByTestId("postEdit.settling")).toBeNull();
+  });
+
+  it("a_landed_post_opens_and_signs_as_before", async () => {
+    serve(editablePost());
+    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    expect(screen.queryByTestId("postEdit.settling")).toBeNull();
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 });

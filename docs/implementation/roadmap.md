@@ -130,9 +130,9 @@ edit surface), the default-license setting, and share.
 
 **Slice 2.6 is built on both clients.** Saved, hidden actors,
 `markSeen` with the seen tail, the History screens (reached from the
-own profile's menu), and the server-stored preferences.
-`hasSeenOnboarding` is stored and no client reads it: the intro is
-not built.
+own profile's menu), the server-stored preferences, and the intro:
+five cards over the first feed an account enters, `hasSeenOnboarding`
+set the moment it shows, and Settings' Watch the intro again.
 
 **Slice 2.7 is built on both clients.** One server matcher answers
 `search` and `referenceCandidates`. Explore — at rest and searching,
@@ -148,8 +148,10 @@ people cut on the device; the feed filter sheet (kinds, forms of
 post, the one order with the seen toggle, what else is admitted,
 whose people, one topic), which also sets the reader's default from
 Settings; and the comment, profile, and tag cards in the feed.
-Web alone has the score readout (`/trace/<id>` over `feedTrace`),
-the Reel stream, the detail's opinions and cited-by rows, the
+The Reel stream opens from the feed, Saved, History, the profile and
+a tag page on both clients. Web alone has the score readout
+(`/trace/<id>` over `feedTrace`), the Reel's rail with its stance,
+comments and share, the detail's opinions and cited-by rows, the
 opinions pages (ProfileStances), the profile's Posts and Comments
 tabs as card lists, the tag and reference pickers, and the kept
 picks with their review and seal.
@@ -187,12 +189,13 @@ deploy scripts, and `deployment.md`. The server, the domain, and the
 mail vendor are not stood up. **Slice 10** has no code yet: the
 release build is unsigned and unshrunk.
 
-**Queued.** Android: the score readout, the Reel, the detail's
+**Queued.** Android: the score readout, the Reel's
+rail acts and its veiled and unloaded faces, the detail's
 opinions and cited-by rows, ProfileStances, the tag and reference
-pickers, the kept picks, and the profile's card lists. Both clients:
-the intro, the Report a problem page, the invite-link vantage, the
-settings, entry, applicant, About, and What's new conformance
-re-audits, and the W8 copy sweep, last.
+pickers, the kept picks, and the profile's card lists. Both
+clients: the invite-link vantage, the settings, entry, applicant,
+About, and What's new conformance re-audits, and the W8 copy sweep,
+last.
 
 ## The stand-in and the swap
 
@@ -222,10 +225,27 @@ interim wall controller (layer1-interface.md §11.8); with no standing
 solve its width input is the constant 1, so θ sits at the reference,
 50_186 µ — q(1) on the stand-in's micro-unit grid, rounded up. The
 deployment declares the structural floor 3/37, and its marker policy
-is the epoch close itself. Each epoch package carries, beside its
-records, the closure outputs the stand-in computes: the dependent-set
-partition, the closure cause, the final ledger with its debit vintage,
-the controller step and the marker policy. Epochs closed before the
+is the epoch close itself; it declares no verification case. Each
+accepted act is published at the replay floor: its record carries the
+act — the approved body, both commitments, the public key it maps
+both signatures to and the approval witness over the act alone, where
+the stand-in differs from the interface document
+([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak)) — and
+beside it the seal attestation — the signed pre-commitment, the
+formation edition each commitment names, the frame version and the
+host seal — so that each signature verifies under that key, the seal
+under the host key, and the act's formation, all from the record
+alone — and never an opening
+(layer1-interface.md §13.3, "Published Epoch Replay Floor"; §8.4, "Act
+envelope"). No record check relates the key to the stated Actor. Each
+epoch package carries, beside its records, the closure
+outputs the stand-in computes: the dependent-set partition, the closure
+cause, the final ledger with its debit vintage, the controller step,
+the marker policy, the verification-case declarations in force —
+the empty set — and the approval form its witnesses verify in. Epochs
+closed before the approval covered the act alone keep the form over
+the verified act and its host seal, and an act approved in that form
+lands in an epoch of that form. Epochs closed before the
 controller keep the debit they were charged, and the next close
 charges the declared initialization.
 
@@ -577,11 +597,12 @@ the start — and delivery splits by content kind.
   transport — play/pause and a seekable timeline, uniform for every
   clip, its chrome auto-hiding — and so does the fullscreen viewer
   (2.5.3); the stream (slice 3) carries sound and a drag-to-seek line.
-  A portrait clip's tap opens the post detail here, like every other
-  media tap; the stream takes that tap when it ships in slice 3.
-- **A clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
+  A portrait or square clip's tap opens the post detail here, like
+  every other media tap; the stream takes that tap when it ships in
+  slice 3.
+- **A card's clip keeps its own ratio, clamped to tall**: 16:9 and 1:1
   display true, anything taller than 4:5 centre-crops to 4:5, and
-  the cover crops identically. Nothing is letterboxed. Where the
+  the cover crops identically. Nothing on a card is letterboxed. Where the
   device suppresses autoplay, the card wears a **play disc** in the
   sound disc's place and a tap plays it there.
 - **Hand test:** post a video from the phone; watch it autoplay
@@ -681,11 +702,12 @@ from the media path and carrying their own doc write-back:
   controls toward the same node — the references they authored
   toward that Profile — and tells them, so the author can close
   those through the citation withdrawal that owns them.
-- **The reel view** — a **portrait** clip's tap in the feed opens the
-  stream fullscreen and swipes through to the next one; every other
-  media tap opens the post. The stream is **the default feed narrowed
-  to those clips**: the same slice, the same graph ranking, one shape
-  admitted. There is no second algorithm and no separate ranker,
+- **The reel view** — a **portrait or square** clip's tap in the feed
+  opens the stream and swipes through to the next one; every other
+  media tap opens the post. Every clip stands whole on the stream's
+  black, never cropped. The stream is **the default feed narrowed
+  to those clips**: the same slice, the same graph ranking, only
+  clips at least as tall as wide admitted. There is no second algorithm and no separate ranker,
   because a feed a reader did not choose the shape of is exactly what
   this product refuses — and the no-AI-in-ranking rule has no
   exception for a surface that is fun. Nothing labels the stream: the

@@ -1,14 +1,22 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PostView } from "@/lib/api/content-api";
+import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
+import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { expectWrapsLongWords } from "@/test/written";
 import { createTokenStore } from "@/lib/session/token-store";
 import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
+import { useSavedWrites } from "@/lib/saved/provider";
+import { keepPick } from "@/lib/stance/kept-picks";
+import { writeStanceTaught } from "@/lib/stance/stance-coach";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PostCard } from "./post-card";
+import { LONG_PRESS_MS } from "./stance-control";
 
 // The card's ⋮ rows navigate, so the card reaches the router the way every
 // other surface that pushes a route does.
@@ -59,7 +67,7 @@ function post(over: Record<string, unknown> = {}): PostView {
     genesisRecordId: "rec-genesis",
     license: { __typename: "License", attribution: 0, provenance: 0 },
     topics: [],
-    references: [],
+    referenceCount: 0,
     comments: { __typename: "CommentConnection", totalCount: 0 },
     ...over,
   } as unknown as PostView;
@@ -96,23 +104,43 @@ const tagged = () => ({
       pending: false,
     },
   ],
-  references: [
-    {
-      __typename: "ReferenceClaim",
-      targetId: "l1-mira",
-      relevance: 0.1,
-      support: 0.1,
-      withdrawalCost: 1,
-      pending: false,
-      target: {
-        __typename: "User",
-        id: "u2",
-        handle: "mira",
-        displayName: moderated("Mira Voss"),
-      },
-    },
-  ],
+  // A card read carries the count; the rows are the sheet's own read.
+  referenceCount: 1,
 });
+
+/** The one citation `tagged` counts, as `PostReferences` serves it. */
+const MIRA = {
+  __typename: "ReferenceClaim",
+  targetId: "l1-mira",
+  relevance: 0.1,
+  support: 0.1,
+  withdrawalCost: 1,
+  rawRelevance: 0.1,
+  rawSupport: 0.1,
+  pending: false,
+  target: {
+    __typename: "User",
+    id: "u2",
+    handle: "mira",
+    displayName: moderated("Mira Voss"),
+  },
+};
+
+const server = startMswServer();
+
+/** Answers `PostReferences` with `rows`, counting the reads it is asked. */
+function servedReferences(rows: unknown[], hold?: Promise<void>) {
+  const log = { reads: 0 };
+  server.use(
+    gqlLink.query("PostReferences", async ({ variables }) => {
+      log.reads += 1;
+      expect(variables).toMatchObject({ id: "p1", includePending: true });
+      await hold;
+      return HttpResponse.json({ data: { post: { __typename: "Post", id: "p1", references: rows } } });
+    }),
+  );
+  return log;
+}
 
 function mount(
   node: PostView,
@@ -320,7 +348,8 @@ describe("PostCard", () => {
   // THE COUNTS ARE THE WAY IN (graph.json: every `reference count` edge
   // advances to `RefsSheet`), and which control opens it is the master's own
   // split between a summary card and a detail surface.
-  it("opens the tags-and-references sheet from the counts on a summary card", () => {
+  it("opens the tags-and-references sheet from the counts on a summary card", async () => {
+    servedReferences([MIRA]);
     mount(post(tagged()));
     expect(screen.getByTestId("card-refs-sheet")).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("card-topics-counts"));
@@ -329,12 +358,97 @@ describe("PostCard", () => {
     expect(screen.getByTestId("card-refs-sheet-topic-photography-pair")).toHaveTextContent(
       "+0.40 / 0.90",
     );
+    expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
   });
 
   it("makes the whole line the opener on the detail surface", () => {
-    mount(post(tagged()), { variant: "detail" });
+    const log = servedReferences([MIRA]);
+    mount(post({ ...tagged(), references: [MIRA] }), { variant: "detail" });
     fireEvent.click(screen.getByTestId("card-topics"));
-    expect(screen.getByTestId("card-refs-sheet")).toHaveAttribute("open");
+    // Over the detail the sheet wears the board's registered paths (RefsSheet.jsx).
+    expect(screen.getByTestId("postDetail.refsSheet")).toHaveAttribute("open");
+    // The detail's own read carried the list: the sheet holds it and reads nothing.
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.reference", "1"))).toHaveTextContent("@mira");
+    expect(screen.queryByTestId("card-refs-sheet-rows-place")).toBeNull();
+    expect(log.reads).toBe(0);
+  });
+
+  // THE CARD CARRIES THE COUNT; THE SHEET READS THE ROWS AS IT RISES (api-spec.md
+  // "Query budgets", jakob 2026-11-23). What the reader sees is the same number
+  // and the same rows — only WHEN the rows are read moves.
+  describe("a card's citations, counted on the card and read by the sheet", () => {
+    it("prints the card's referenceCount on its line, as the list's length did", () => {
+      mount(post({ ...tagged(), referenceCount: 3 }));
+      expect(screen.getByTestId("card-topics-counts")).toHaveTextContent("3 references");
+    });
+
+    it("reads the rows by id when the sheet opens, never before, and the Loading… line stands meanwhile", async () => {
+      let release!: () => void;
+      const log = servedReferences([MIRA], new Promise<void>((resolve) => (release = resolve)));
+      mount(post(tagged()));
+      await act(async () => {});
+      expect(log.reads).toBe(0);
+      fireEvent.click(screen.getByTestId("card-topics-counts"));
+      // The sheet opens at its final height from the card's count (jakob
+      // 2026-11-30): the caption and one row's place stand before the answer.
+      expect(screen.getByText("References")).toBeInTheDocument();
+      expect(screen.getByTestId("card-refs-sheet-rows-place").style.minHeight).toBe("3rem");
+      await waitFor(() => expect(log.reads).toBe(1));
+      // The house ladder: past 200ms the wait says Loading… where the rows go.
+      expect(await screen.findByTestId("card-refs-sheet-loading", {}, { timeout: 1000 })).toHaveTextContent(
+        "Loading…",
+      );
+      expect(screen.queryByTestId("card-refs-sheet-reference-l1-mira")).toBeNull();
+      release();
+      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      expect(screen.queryByTestId("card-refs-sheet-loading")).toBeNull();
+      expect(screen.getByText("References")).toBeInTheDocument();
+    });
+
+    it("reads afresh every time the sheet rises", async () => {
+      const log = servedReferences([MIRA]);
+      mount(post(tagged()));
+      fireEvent.click(screen.getByTestId("card-topics-counts"));
+      await screen.findByTestId("card-refs-sheet-reference-l1-mira");
+      // Following a row drops the sheet (`RefsSheet`); the next rise is a new read.
+      fireEvent.click(screen.getByRole("link", { name: /@mira/ }));
+      fireEvent.click(screen.getByTestId("card-topics-counts"));
+      await waitFor(() => expect(log.reads).toBe(2));
+    });
+
+    // RefsSheet.md:37 — the references' noun line over Retry.
+    it("says the references' line over Retry when the read gets no answer, and Retry reads again", async () => {
+      let fail = true;
+      let reads = 0;
+      server.use(
+        gqlLink.query("PostReferences", () => {
+          reads += 1;
+          if (fail) return HttpResponse.error();
+          return HttpResponse.json({ data: { post: { __typename: "Post", id: "p1", references: [MIRA] } } });
+        }),
+      );
+      mount(post(tagged()));
+      fireEvent.click(screen.getByTestId("card-topics-counts"));
+      expect(await screen.findByTestId("card-refs-sheet-error")).toHaveTextContent(
+        "Can't reach the server — references can't load right now.",
+      );
+      fail = false;
+      fireEvent.click(screen.getByTestId("card-refs-sheet-retry"));
+      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      expect(screen.queryByTestId("card-refs-sheet-error")).toBeNull();
+      expect(reads).toBe(2);
+    });
+
+    it("reads nothing for a card that cites nothing", async () => {
+      const log = servedReferences([]);
+      // The detail painted off the cache holds no list; its whole line opens the sheet.
+      mount(post({ ...tagged(), referenceCount: 0 }), { variant: "detail" });
+      fireEvent.click(screen.getByTestId("card-topics"));
+      expect(screen.getByTestId("postDetail.refsSheet")).toHaveAttribute("open");
+      await act(async () => {});
+      expect(log.reads).toBe(0);
+      expect(screen.queryByText("References")).toBeNull();
+    });
   });
 
   // THE ⋮ IS ON EVERY NON-DETAIL CARD (`PostCard.jsx:262`), and the menu it
@@ -549,5 +663,129 @@ describe("PostCard's veil faces", () => {
       screen.getByRole("button", { name: "Sensitive — tap to view. The author's warning" }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("card-veil-source")).toHaveLength(1);
+  });
+});
+
+// THE ROW-LINE SLOT (jakob 2026-12-04, questions 4 and 19 (a); 2026-12-07,
+// points 2 (a) and 8): every line the card's row carries stands in one slot
+// inside the card under the action row, so the row keeps one line and the face
+// stays level with the other actions.
+describe("PostCard's row-line slot", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    writeStanceTaught();
+    // Every clock but `setImmediate`: fake-indexeddb answers on it
+    // (`stance-control.test.tsx`).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function settle(ms = 0) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  async function hold() {
+    const anchor = screen.getByTestId("card-stance");
+    fireEvent.pointerDown(anchor, { pointerId: 1, clientX: 0, clientY: 0 });
+    await settle(LONG_PRESS_MS + 1);
+    await act(async () => {
+      fireEvent.pointerUp(anchor, { pointerId: 1 });
+      fireEvent.click(anchor);
+    });
+    await settle();
+  }
+
+  const row = () => screen.getByTestId("card-affordances");
+  const slot = () => screen.getByTestId("card-row-slot");
+
+  /** `a` stands before `b` in the document. */
+  function before(a: Element, b: Element) {
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+
+  // RowSigning.md:23, :25 — the hold's failure line in the slot, the row
+  // keeping its one line.
+  it("stands a hold's That didn't sign. in the slot under the action row, never inside it", async () => {
+    mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ offline: true }) });
+    await settle();
+    await hold();
+    const line = screen.getByTestId("card-stance-row-line");
+    expect(line).toHaveTextContent("That didn't sign.");
+    expect(slot()).toContainElement(line);
+    expect(row()).not.toContainElement(line);
+    before(row(), slot());
+    expect(screen.getByTestId("card")).toContainElement(slot());
+  });
+
+  // RowWriteRule.md:7 — the write rule's quiet line in the same slot.
+  it("stands the write rule's You can't sign right now. in the slot", async () => {
+    mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
+    await settle();
+    await hold();
+    const line = screen.getByTestId("card-stance-row-line");
+    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(slot()).toContainElement(line);
+    expect(row()).not.toContainElement(line);
+  });
+
+  // PadPending.md:5 — the kept pick's marker in the slot; its path stays the
+  // stance control's `pending`.
+  it("stands Waiting for your key in the slot, the face's row free of it", async () => {
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.5, pInterest: 0.5 });
+    mount(
+      post(),
+      { node: { path: "feed.card", key: "p1" } },
+      { store: storeFor("u1"), stanceData: createStubStanceData({ keyAbsent: true }) },
+    );
+    await settle();
+    const marker = screen.getByTestId(byNode("feed.card.actionRow.stance.pending", "p1"));
+    expect(marker).toHaveTextContent("Waiting for your key");
+    expect(slot()).toContainElement(marker);
+    expect(screen.getByTestId(byNode("feed.card.actionRow", "p1"))).not.toContainElement(marker);
+  });
+
+  // RowSigning.md:37 (H5) — a kept pick's marker and a line of another act
+  // both stand, the marker first.
+  it("stands the kept pick's marker first and a failed save's line under it", async () => {
+    server.use(gqlLink.mutation("SetBookmark", () => HttpResponse.json({ errors: [{ message: "boom" }] })));
+    await keepPick("u1", { kind: "post", id: "p1" }, { pDirected: 0.5, pInterest: 0.5 });
+    function SaveIt() {
+      const writes = useSavedWrites();
+      return <button type="button" data-testid="save-p1" onClick={() => writes.keep("p1", null)} />;
+    }
+    renderWithProviders(
+      <>
+        <PostCard
+          post={post()}
+          href="/posts/p1"
+          testId="card"
+          authorTestId="card-author"
+          stanceTestId="card-stance"
+          comments={0}
+          onLinkCopied={() => {}}
+        />
+        <SaveIt />
+      </>,
+      { store: storeFor("u1"), stanceData: createStubStanceData({ keyAbsent: true }) },
+    );
+    await settle();
+    fireEvent.click(screen.getByTestId("save-p1"));
+    // RTL's `waitFor` polls on the faked clock; the save's answer comes
+    // through MSW in a few real turns.
+    for (let turn = 0; turn < 20 && screen.queryByTestId("card-row-line") === null; turn += 1) await settle(50);
+    expect(screen.getByTestId("card-row-line")).toHaveTextContent("That didn't go through.");
+    const marker = screen.getByTestId("card-stance-kept");
+    const line = screen.getByTestId("card-row-line");
+    expect(marker).toHaveTextContent("Waiting for your key");
+    expect(row()).not.toContainElement(marker);
+    expect(row()).not.toContainElement(line);
+    before(row(), marker);
+    before(marker, line);
   });
 });

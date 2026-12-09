@@ -6,8 +6,11 @@
 // - THE SENTENCE, one per kind, the actor's handle its subject. A deleted
 //   actor reads `A deleted account …` and wears the reserved disc (design
 //   digest items 18, 56a).
-// - THE SECOND LINE: a comment's or a reply's words; `in <title>` for a
-//   mention or a citation; nothing else.
+// - THE SECOND LINE: a comment's or a reply's words, its removal mark by who
+//   removed it once it went; `in <title>` for a mention or a citation a post
+//   carries, `in @mira's removed post` once that post was removed; a carrying
+//   comment's own first words, `in @tobias's removed comment` once it went;
+//   nothing else.
 // - THE DISC: the opinion row wears the opinion's face, the withdrawal row 🤷;
 //   the approvable row the applicant's monogram, never a picture; every other
 //   row the actor's picture, else their monogram.
@@ -23,12 +26,12 @@ package com.cogra.domain.notifications
 
 import com.cogra.domain.saved.REMOVED_BY_AUTHOR
 import com.cogra.domain.saved.SavedNode
-import com.cogra.domain.saved.mediaStandIn
 import com.cogra.domain.saved.oneLine
 import com.cogra.domain.saved.postTitle
 import com.cogra.domain.saved.redacted
 import com.cogra.domain.saved.sensitiveReason
 import com.cogra.domain.saved.text
+import com.cogra.domain.stance.removalMark
 
 /** NotificationsEmpty.md:3, verbatim. */
 const val NOTIFICATIONS_EMPTY =
@@ -38,7 +41,7 @@ const val NOTIFICATIONS_EMPTY =
 /** The prose name a deleted actor takes inside a sentence (design digest item 18). */
 const val DELETED_ACTOR_PROSE = "A deleted account"
 
-/** The roots a bell stands on, each with the back arrow's words (Notifications.md:49). */
+/** The roots a bell stands on, each with the back arrow's words (Notifications.md:71). */
 enum class BellRoot(val backLabel: String) {
     FEED("Back to feed"),
     EXPLORE("Back to Explore"),
@@ -55,7 +58,7 @@ sealed interface NotificationDisc {
     /** The record's face; [severed] says which `(0, 0)` it would be (`Record.severed`). */
     data class Face(val directed: Double, val interest: Double, val severed: Boolean? = null) : NotificationDisc
 
-    /** 🤷 where the opinion's face would be: a stance walked back (Notifications.md:21). */
+    /** 🤷 where the opinion's face would be: a stance walked back (Notifications.md:35). */
     data object WalkedBack : NotificationDisc
 
     data object Redacted : NotificationDisc
@@ -111,7 +114,7 @@ private fun predicate(row: Notification): String = when (row.kind) {
     NotificationKind.CITATION ->
         if (row.context is NotificationContext.Comment) "cited your comment" else "cited your post"
     NotificationKind.APPLICATION_APPROVABLE -> "is ready for your approval"
-    NotificationKind.INVITE_LANDED -> "landed through your invite"
+    NotificationKind.INVITE_LANDED -> "landed through your vouch"
     NotificationKind.APPLICATION_APPROVED -> "approved your application"
     NotificationKind.APPLICATION_REJECTED -> "closed your application"
     NotificationKind.UNKNOWN -> "did something"
@@ -119,24 +122,37 @@ private fun predicate(row: Notification): String = when (row.kind) {
 
 private fun contentOf(row: Notification): SavedNode? = (row.subject as? NotificationSubject.Content)?.node
 
+/**
+ * The second line. A comment's or a reply's row (Notifications.md:19, :21): a
+ * removed comment reads the removal mark's first line by who removed it —
+ * AUTHOR and ACCOUNT `Removed by its author`, a passed proposal `Removed under
+ * the platform's rules`; with no mark served, the author's line. A standing
+ * one carries its words.
+ */
 private fun secondLine(row: Notification): String? = when (row.kind) {
-    NotificationKind.COMMENT, NotificationKind.REPLY -> (contentOf(row) as? SavedNode.Comment)?.let(::wordsLine)
+    NotificationKind.COMMENT, NotificationKind.REPLY -> (contentOf(row) as? SavedNode.Comment)?.let { comment ->
+        if (comment.removed) removalMark(comment.removedBy) ?: REMOVED_BY_AUTHOR else commentWords(comment)
+    }
     NotificationKind.MENTION, NotificationKind.CITATION -> contentOf(row)?.let(::carryingLine)
     else -> null
 }
 
-/** A comment's or a reply's words — NT-G3 (e) removed, (d) sensitive gives way to its reason, (c) wordless: none. */
-private fun wordsLine(comment: SavedNode.Comment): String? = if (comment.content.redacted()) {
-    REMOVED_BY_AUTHOR
-} else {
+/** The comment was removed: its words went, or a removal mark was served (`Comment.removal`). */
+private val SavedNode.Comment.removed: Boolean get() = content.redacted() || removedBy != null
+
+/**
+ * A standing comment's words as a second line: one line of them, a sensitive
+ * comment's reason in their place (NT-G3(d)), and nothing for a wordless one
+ * (NT-G3(c)).
+ */
+private fun commentWords(comment: SavedNode.Comment): String? =
     sensitiveReason(comment.moderation, comment.sensitiveReason)
         ?: oneLine(comment.content.text()).takeIf { it.isNotEmpty() }
-}
 
 /** `in <title>` of the piece that carries a mention or a citation. */
 private fun carryingLine(node: SavedNode): String? = when (node) {
     is SavedNode.Post -> if (node.title.redacted() || node.content.redacted()) {
-        REMOVED_BY_AUTHOR
+        removedPostPointer(node)
     } else {
         "in ${postTitle(node.title, node.content, node.mimeTypes, node.authorHandle)}"
     }
@@ -144,14 +160,32 @@ private fun carryingLine(node: SavedNode): String? = when (node) {
     else -> null
 }
 
-/** NT-G3(a): a comment carrying it reads its thread's post. */
-private fun commentCarryingLine(node: SavedNode.Comment): String {
-    val post = node.post
-    return when {
-        node.content.redacted() -> REMOVED_BY_AUTHOR
-        post != null -> "in ${postTitle(post.title, post.content, post.mimeTypes, post.authorHandle)}"
-        else -> "in " + oneLine(node.content.text()).ifEmpty { mediaStandIn(node.mimeTypes, node.authorHandle) }
-    }
+/**
+ * The pointer to a removed post that carries a mention or a citation: its
+ * author by handle, or a deleted account once the account is gone, and never
+ * its title (Notifications.md:15, :31; copy-voice *Naming a removed or deleted
+ * thing*). A pointer names no remover, so an author's, an account's and a
+ * moderator's removal read alike. A post whose author does not resolve keeps
+ * the removal's words: the law names no pointer without an author.
+ */
+private fun removedPostPointer(post: SavedNode.Post): String = when {
+    post.authorDeleted -> "in a deleted account's removed post"
+    post.authorHandle != null -> "in @${post.authorHandle}'s removed post"
+    else -> REMOVED_BY_AUTHOR
+}
+
+/**
+ * A comment carrying a mention or a citation (Notifications.md:25, :29): a
+ * standing one reads its own first words; a removed one points at its author
+ * by handle, or a deleted account once the account is gone, never its words,
+ * whoever removed it. A removed comment whose author does not resolve keeps
+ * the removal's words, as the post's pointer does.
+ */
+private fun commentCarryingLine(node: SavedNode.Comment): String? = when {
+    !node.removed -> commentWords(node)
+    node.authorDeleted -> "in a deleted account's removed comment"
+    node.authorHandle != null -> "in @${node.authorHandle}'s removed comment"
+    else -> REMOVED_BY_AUTHOR
 }
 
 private fun destination(row: Notification): NotificationTarget? = when (row.kind) {

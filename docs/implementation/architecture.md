@@ -76,7 +76,7 @@ ever what a record *is* — that is always the L1 record itself.
 |---|---|
 | Backend language | Rust — latest stable toolchain (`rust-toolchain.toml` tracks `stable`), 2024 edition |
 | API | Axum + async-graphql |
-| Store | PostgreSQL 16 (SQLx) — record mirror, overlay, L2 truth |
+| Store | PostgreSQL 19 (SQLx) — record mirror, overlay, L2 truth |
 | Media | A standalone S3-compatible object store, digest-verified against payload envelopes |
 | Graph substrate | PeerNetworks Layer 1, behind one interface boundary |
 | Admission balance | Burn value `B_i` from a realization, consume-only |
@@ -337,12 +337,21 @@ steps:
    editions, the content commitment over the content pre-digest it
    recomputes from its own payload and content nonce, and the
    dependency commitment over the dependency list, then signs the
-   **approval witness** over the verified act and its seal — only then is
-   the act orderable. The backend relays the approval and drives
+   **approval witness** over the act alone — its body and both
+   commitments, not the seal, where the stand-in differs from the
+   interface document
+   ([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak))
+   — only then is the act orderable. The backend relays the approval and drives
    retries across epoch boundaries. It records on the staged write
    that an approval is being sent before it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an
-   unknown outcome leaves the write marked as possibly orderable.
+   unknown outcome leaves the write marked as possibly orderable,
+   and the write reads `APPROVAL_UNCONFIRMED`, never
+   `AWAITING_APPROVAL`, until the host's answer is recorded — the
+   acceptance and the `relaying` state in one transaction. A failure
+   after the mark that is not a definite refusal is answered as
+   `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
+   ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
    Both signatures cover the
    act, so the relay can neither alter it nor author one unasked.
 5. **Confirm** (ingestion). When the accepted act arrives in the
@@ -388,12 +397,17 @@ checked product, so a balance of exactly θ × acts writes
 ([layer1-interface.md §13.2](../primitive/layer1-interface.md#132-replay-verification-and-verdict-certificates)).
 A failed check is a normal, visible account state, not an auth
 failure: authentication gates the *service*, write standing gates
-the *graph* ([auth.md](auth.md)). The product surfaces the state
-and its restoration flow — an insolvent actor (W1) restores
-capacity immediately by committing burns; re-crossing the wall
-(W2a) needs the recomputed standing to pass it, which neither new
-burns nor admissible vouch-positive connections guarantee
-(``thm:epoch:burn-response``).
+the *graph* ([auth.md](auth.md)). The product surfaces the state.
+On L1 an insolvent actor (W1) restores capacity by committing
+further burns, and the stand-in honours them; CoGra has no
+member-facing top-up — the operator's `l1-dev burn`
+([development.md](development.md#the-l1-dev-cli)) raises one
+account's budget — and the admission burn is sized so that an
+account does not run out while the stand-in runs
+([development.md](development.md), `ADMISSION_BURN_MICRO`).
+Re-crossing the wall (W2a) needs the recomputed standing to pass
+it, which neither new burns nor admissible vouch-positive
+connections guarantee (``thm:epoch:burn-response``).
 Who funds the debits is economics
 ([economics.md](../primitive/economics.md)).
 
@@ -405,8 +419,13 @@ Who funds the debits is economics
 
 Per epoch, the backend ingests the accepted ordered act sequence
 `𝒬_k` through the L1 boundary and appends it to the mirror
-tables — each record with its key of record (epoch, position) and
-the act time it carries, each epoch with its asserted boundary timestamp
+tables — each record with its key of record (epoch, position), the
+act time it carries and its replay floor (the act's approval — the
+approved body, both commitments, the public key the record maps both
+signatures to and the approval witness — and the seal attestation
+beside it — the signed pre-commitment, the formation editions, the
+frame version and the host seal), each epoch with its approval form
+and its asserted boundary timestamp
 (the host's assertion, checkable only for consistency with the
 published duration bounds) —
 advancing a stored epoch cursor. The contract is

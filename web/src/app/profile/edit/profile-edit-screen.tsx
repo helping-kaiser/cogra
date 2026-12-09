@@ -31,7 +31,7 @@
 // it always did (seam 325, G-A4); the seal (`ProfileEditSeal`) then holds
 // the prepared change and its commit signs it.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -66,9 +66,16 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
-import { outcomeOf, PROFILE_SIGNED } from "@/lib/profile/profile-change";
-import { AvatarCrop } from "./avatar-crop";
-import { changeSummary, type ProfileFields } from "./change-summary";
+import { outcomeOf, PROFILE_SIGNED, useProfileChange } from "@/lib/profile/profile-change";
+import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { useReaderIsApplicant } from "@/lib/session/reader-state";
+import type { SignedProfileChange, SignedProfileFields } from "@/lib/profile/signed-profile";
+import { screenAvatarPick } from "@/lib/profile/avatar-pick";
+import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
+import { ActsFooter, SettlingLine } from "@/lib/ui2/compose/edit-acts";
+import { part, type DataNode } from "@/lib/ui/data-node";
+import { anythingStaged, changeSummary, NOTHING_STAGED, type StagedFields } from "./change-summary";
 import { ProfileEditSeal } from "./profile-edit-seal";
 import {
   PictureDisc,
@@ -77,22 +84,54 @@ import {
   type ProfileMediaChoice,
 } from "./profile-media-field";
 
+// The Display name field's own line for a reserved name (ProfileEdit.md:81);
+// it stands until the next press of Save (ProfileEdit.md:85), never on typing.
+const NAME_RESERVED_LINE = "That name isn't available.";
+
+/** The registered screen (nodes.json `profileEdit`, ProfileEdit.jsx). */
+const NODE: DataNode = { path: "profileEdit" };
+
 /** The prepared change the seal holds and signs. */
 type Sealing = {
   readonly writes: readonly StagedWriteView[];
   readonly expected: Expectation;
   readonly summary: string;
+  readonly signed: SignedProfileChange;
 };
 
-export function ProfileEditScreen({ store = identityStore }: { store?: IdentityStore }) {
+export function ProfileEditScreen({
+  store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
+}: {
+  store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
+}) {
   const phase = useAuthPhase();
   const router = useRouter();
+  // EVERY WAY BACK IS A RETURN (Profile.md:105): the profile puts its list and
+  // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
+  // off (`use-router.md`, "Disabling scroll to top") or it lands over the
+  // restore.
+  const backToProfile = () => router.push("/profile", { scroll: false });
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
-  // The fields as the profile carried them, to say what the change holds.
-  const [before, setBefore] = useState<ProfileFields>({ displayName: "", bio: "", websiteUrl: "" });
+  // THE HOLD (ProfileEdit.md:95-99): one profile or picture change is in
+  // flight at a time. The profile reads PENDING while the last change is
+  // unlanded (`User.landing`); a change this tab is still signing holds it
+  // too. An applicant's profile reads PENDING until their Registration lands,
+  // which is no change of theirs, so only a member's open read holds.
+  const applicant = useReaderIsApplicant();
+  const changeSigning = useProfileChange()?.kind === "signing";
+  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
+  const holdSettling = settling.hold;
+  const settlingHeld = settling.held || changeSigning;
+  // Which fields hold a staged change: a field typed in is staged, even when
+  // typed back (ProfileEdit.md:39 — the staged change, never the bytes).
+  const [staged, setStaged] = useState<StagedFields>(NOTHING_STAGED);
   const [sealing, setSealing] = useState<Sealing | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -102,13 +141,21 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
+  const [nameReserved, setNameReserved] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
-  // A picture on its crop screen, before Next hands it back to the row.
-  const [cropping, setCropping] = useState<{ file: File; crop: Crop } | null>(null);
-  const croppingFile = cropping?.file ?? null;
+  // A picture on its crop screen, before Next hands it back to the row — or
+  // the refusal of the picked file, which opens the crop empty
+  // (AvatarCrop.md:49, :63).
+  const [cropping, setCropping] = useState<
+    { readonly kind: "fine"; readonly file: File; readonly crop: Crop } | { readonly kind: "refused"; readonly line: string } | null
+  >(null);
+  // Only the latest pick opens the crop: a second pick made while the first
+  // is still being read wins, whichever answers first.
+  const latestPick = useRef(0);
+  const croppingFile = cropping?.kind === "fine" ? cropping.file : null;
   const croppingSrc = useMemo(
     () => (croppingFile === null ? null : URL.createObjectURL(croppingFile)),
     [croppingFile],
@@ -135,11 +182,6 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
           setDisplayName(outcome.value.displayName.value ?? "");
           setBio(outcome.value.bio.value ?? "");
           setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
-          setBefore({
-            displayName: outcome.value.displayName.value ?? "",
-            bio: outcome.value.bio.value ?? "",
-            websiteUrl: outcome.value.websiteUrl.value ?? "",
-          });
           setAvatarUrl(outcome.value.avatar?.url ?? null);
         } else {
           setTransportFailed(true);
@@ -149,6 +191,23 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
       cancelled = true;
     };
   }, [client, guard, phase]);
+
+  // The edit's own read of where the profile stands, as it opens and again
+  // once a change this tab was signing has answered: a taken change is
+  // unlanded from then on. A read without an answer holds nothing — the
+  // server's refusal at `input` still holds the edit at the press.
+  useEffect(() => {
+    if (phase !== "signedIn" || applicant || changeSigning) return;
+    let cancelled = false;
+    void guard
+      .run(() => fetchMyProfileStanding(client))
+      .then((outcome) => {
+        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, guard, phase, applicant, changeSigning, holdSettling]);
 
   if (phase !== "signedIn") return null;
 
@@ -161,21 +220,24 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
    */
   const resolve = async (
     choice: ProfileMediaChoice,
-  ): Promise<{ selection: MediaSelection; ledger: MediaLedger; error?: string }> => {
+  ): Promise<{ selection: MediaSelection; ledger: MediaLedger; picture?: SignedProfileFields["avatar"]; error?: string }> => {
     const none: MediaLedger = new Map();
     if (choice.kind === "unchanged") return { selection: "unchanged", ledger: none };
-    if (choice.kind === "cleared") return { selection: { clear: true }, ledger: none };
+    if (choice.kind === "cleared") return { selection: { clear: true }, ledger: none, picture: null };
     const uploaded = await uploadProfilePicture(client, guard, choice);
     return uploaded.kind === "uploaded"
-      ? { selection: uploaded.selection, ledger: uploaded.ledger }
+      ? { selection: uploaded.selection, ledger: uploaded.ledger, picture: uploaded.picture }
       : { selection: "unchanged", ledger: none, error: uploaded.message };
   };
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
+    // anything is signed (Save is inert; an Enter in a field lands here too).
+    if (settlingHeld || submitting || !anythingStaged(staged, avatar)) return;
     setSubmitting(true);
     setRefusedMessage(null);
+    setNameReserved(null);
     setTransportFailed(false);
 
     // The pictures go up BEFORE the record is prepared: an update naming an
@@ -196,8 +258,29 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
       avatar: uploaded[0].selection,
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
+    if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:85, Profile.md:105): a
+      // refusal at `input` holds the edit where the profile reads unlanded,
+      // never the bug notice. The same code also refuses an update that
+      // changes nothing; a landed profile says that is what this was.
+      const reading = readingOf(await readStanding());
+      if (reading === "settling") {
+        setSubmitting(false);
+        holdSettling();
+        return;
+      }
+      if (reading === "unread") {
+        setSubmitting(false);
+        setTransportFailed(true);
+        return;
+      }
+    }
     if (prepared.kind === "refused") {
       setSubmitting(false);
+      if (prepared.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
+        setNameReserved(NAME_RESERVED_LINE);
+        return;
+      }
       setRefusedMessage(firstRefusalMessage(prepared.errors, "The server refused this update."));
       return;
     }
@@ -221,7 +304,18 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
     setSealing({
       writes: prepared.value,
       expected: expectation([profileUpdate(profile)]),
-      summary: changeSummary(before, { displayName, bio, websiteUrl }, avatar),
+      summary: changeSummary(staged, avatar),
+      // What the profile's head wears once the change is taken: the fields as
+      // sent, the picture only where the change touched it.
+      signed: {
+        profileId: profileNode,
+        fields: {
+          displayName: sent.displayName,
+          bio: sent.bio,
+          websiteUrl: sent.websiteUrl,
+          ...(uploaded[0].picture !== undefined && { avatar: uploaded[0].picture }),
+        },
+      },
     });
   };
 
@@ -232,6 +326,10 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
   const displayNameTooLong = displayNameProblem(displayName);
   const bioTooLong = bioProblem(bio);
   const websiteUrlTooLong = websiteUrlProblem(websiteUrl);
+  // ProfileEdit.md:41, :43: with nothing staged Save stays visible and inert
+  // and `Nothing to sign yet` stands on it; the first staged change takes the
+  // line away and Save answers (:47).
+  const atRest = !anythingStaged(staged, avatar);
 
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
@@ -242,33 +340,47 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
         change={sealing.summary}
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
         sign={async () => outcomeOf(await signer.sign(sealing.writes, sealing.expected))}
+        signed={sealing.signed}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);
-          router.push("/profile");
+          backToProfile();
         }}
         onBack={() => setSealing(null)}
-        onLeave={() => router.push("/profile")}
-        onClosed={() => router.push("/profile")}
+        onLeave={backToProfile}
+        onClosed={backToProfile}
       />
     );
   }
 
   // THE PICTURE'S OWN CROP SCREEN stands in the edit's place while it is up;
   // the edit's fields wait in this component's state, untouched.
-  if (cropping !== null && croppingSrc !== null) {
+  const picked: AvatarCropPicked | null =
+    cropping === null
+      ? null
+      : cropping.kind === "refused"
+        ? cropping
+        : croppingSrc === null
+          ? null
+          : { kind: "fine", src: croppingSrc };
+  if (cropping !== null && picked !== null) {
     return (
       <AvatarCrop
-        src={croppingSrc}
-        crop={cropping.crop}
-        onCrop={(crop) => setCropping({ ...cropping, crop })}
+        picked={picked}
+        crop={cropping.kind === "fine" ? cropping.crop : CENTERED}
+        onCrop={(crop) => {
+          if (cropping.kind === "fine") setCropping({ ...cropping, crop });
+        }}
         onNext={() => {
-          // AvatarCrop.md:19: the edit comes back holding the new picture, and
+          // AvatarCrop.md:61: a refused pick moves nothing on.
+          if (cropping.kind !== "fine") return;
+          // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
           setAvatar({ kind: "picked", file: cropping.file, crop: cropping.crop });
           setCropping(null);
         }}
         onBack={() => setCropping(null)}
-        onLeave={() => router.push("/profile")}
+        onLeave={backToProfile}
+        opener="edit"
       />
     );
   }
@@ -283,7 +395,7 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
       <HeaderBar
         title="Edit profile"
         backLabel="Back"
-        onBack={() => router.push("/profile")}
+        onBack={backToProfile}
         testId="profile-edit-header"
         focusTitle
       />
@@ -309,23 +421,37 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
               currentUrl={avatarUrl}
               choice={avatar}
               onChoice={setAvatar}
-              onPick={(file) => setCropping({ file, crop: CENTERED })}
+              onPick={(file) => {
+                // The pick is screened before its crop opens (AvatarCrop.md:49):
+                // a refused file opens the crop empty, under its line.
+                const mine = ++latestPick.current;
+                void screenAvatarPick(file).then((pick) => {
+                  if (latestPick.current !== mine) return;
+                  setCropping(pick.kind === "fine" ? { kind: "fine", file: pick.file, crop: CENTERED } : pick);
+                });
+              }}
               testIdPrefix="profile-edit"
             />
             <TextField
               label="Display name"
               optional
               value={displayName}
-              onChange={setDisplayName}
+              onChange={(value) => {
+                setDisplayName(value);
+                setStaged((was) => ({ ...was, displayName: true }));
+              }}
               testId="profile-edit-display-name"
               cap={DISPLAY_NAME_MAX_CHARS}
-              error={displayNameTooLong ?? undefined}
+              error={displayNameTooLong ?? nameReserved ?? undefined}
             />
             <TextField
               label="Bio"
               optional
               value={bio}
-              onChange={setBio}
+              onChange={(value) => {
+                setBio(value);
+                setStaged((was) => ({ ...was, bio: true }));
+              }}
               multiline
               rows={3}
               testId="profile-edit-bio"
@@ -336,7 +462,10 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
               label="Website"
               optional
               value={websiteUrl}
-              onChange={setWebsiteUrl}
+              onChange={(value) => {
+                setWebsiteUrl(value);
+                setStaged((was) => ({ ...was, websiteUrl: true }));
+              }}
               testId="profile-edit-website"
               cap={WEBSITE_URL_MAX_CHARS}
               error={websiteUrlTooLong ?? undefined}
@@ -350,11 +479,22 @@ export function ProfileEditScreen({ store = identityStore }: { store?: IdentityS
             )}
             {transportFailed && displayName !== "" && <TransportError testId="profile-edit-submit-transport" />}
           </div>
+          {/* THE HOLD (ProfileEdit.md:95-99; the board's `state: settling`):
+              the line on Save, where Nothing to sign yet stands, and Save
+              visible and inert until the last change lands. */}
+          {settlingHeld ? (
+            <SettlingLine node={part(NODE, "settling")} />
+          ) : (
+            atRest && <ActsFooter count={0} onOpen={() => {}} testId="profile-edit-acts" node={part(NODE, "acts")} />
+          )}
           <PillButton
             testId="profile-edit-save"
+            node={part(NODE, "save")}
             type="submit"
             full
             disabled={
+              settlingHeld ||
+              atRest ||
               submitting ||
               displayNameTooLong !== null ||
               bioTooLong !== null ||

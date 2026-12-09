@@ -159,6 +159,10 @@ pub struct SealedParts {
     pub content_commitment: Vec<u8>,
     pub deps_commitment: Vec<u8>,
     pub host_seal: Vec<u8>,
+    /// Sealed before the approval covered the act alone: the host takes an
+    /// approval in the sealed-act form for it too
+    /// (`common::l1::handshake::approval_form_of`).
+    pub sealed_before_switch: bool,
 }
 
 impl From<&PreSigned> for PreSignedParts {
@@ -210,6 +214,14 @@ impl StagedWrite {
                 .pre_signed(&self.proposal)
                 .submission(),
         )
+    }
+
+    /// Whether the write's act was sealed before the approval covered the
+    /// act alone, so the host takes a sealed-act witness for it too.
+    pub fn sealed_before_switch(&self) -> bool {
+        self.sealed
+            .as_ref()
+            .is_some_and(|sealed| sealed.sealed_before_switch)
     }
 
     /// The host-sealed verified act, once the seal has returned.
@@ -449,7 +461,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
                 deps, payload, state, author_pubkey, content_nonce,
                 dependency_nonce, pre_signature,
                 content_salt, deps_salt, content_commitment, deps_commitment,
-                host_seal, prepared_epoch, node_id, pre_signed_at, carried,
+                host_seal, sealed_before_switch, prepared_epoch, node_id, pre_signed_at, carried,
                 payload_reaped_at, payload_custodied_at,
                 kept_at IS NOT NULL AS \"kept!\"
          FROM staged_writes WHERE id = $1",
@@ -581,6 +593,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
             content_commitment,
             deps_commitment,
             host_seal,
+            sealed_before_switch: row.sealed_before_switch,
         }),
         (None, None, None, None, None) => None,
         _ => return Err(corrupt("seal leg")),
@@ -600,11 +613,17 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
     Ok((Promotable::Full(Box::new(write)), kept))
 }
 
-/// Whether the actor has a live staged write of the family toward the
-/// target — the in-flight half of a graph-derived read (auth.md
-/// "Reciprocation is the joiner's own act"). Expired stagings are
-/// ignored; a landed one is fine — its record is in the mirror anyway.
-pub async fn has_live_targeting(
+/// Whether the actor has signed a staged write of the family toward the
+/// target that has not expired — the in-flight half of a graph-derived
+/// read (auth.md "Reciprocation is the joiner's own act").
+///
+/// Signed is the test every pending read uses: the pre-commitment reached
+/// the server, or the act is carried and signs with the vouch-in batch.
+/// A prepare nobody signed is no act in flight (see
+/// [`supersede_unsigned_targeting`]); the vouch card leaves at the
+/// signature and returns when a signed one expires (VouchBack.md:66). A
+/// landed row still counts — its record is in the mirror anyway.
+pub async fn has_signed_targeting(
     pool: &PgPool,
     actor_id: Uuid,
     family: Family,
@@ -614,6 +633,7 @@ pub async fn has_live_targeting(
         r#"SELECT EXISTS(
                SELECT 1 FROM staged_writes
                WHERE actor_id = $1 AND family = $2 AND target = $3
+                 AND (pre_signed_at IS NOT NULL OR carried)
                  AND state <> 'expired'
            ) AS "exists!""#,
         actor_id,
@@ -627,10 +647,52 @@ pub async fn has_live_targeting(
 /// Whether the actor has an unlanded, unexpired staged write of the
 /// family toward the target — the edit-serialization guard (post.md §4:
 /// the backend serializes edits per (node, author)). Unlike
-/// `has_live_targeting`, a landed row does not count: its record is in
+/// [`has_signed_targeting`], a landed row does not count: its record is in
 /// the mirror and the next edit chains behind it.
+///
+/// On the pool this is the early answer only: a concurrent prepare can
+/// stage its write after this read. The answer that holds is
+/// [`chained_edit_in_flight`], on the staging transaction itself.
 pub async fn has_pending_targeting(
     pool: &PgPool,
+    actor_id: Uuid,
+    family: Family,
+    target: &str,
+) -> Result<bool, StagedError> {
+    let mut conn = pool.acquire().await?;
+    pending_targeting(&mut conn, actor_id, family, target).await
+}
+
+/// The edit-serialization guard on the staging transaction: supersedes
+/// the actor's unsigned chained writes of the family toward the target
+/// (as [`supersede_unsigned_targeting`]), then answers whether one is
+/// still in flight (as [`has_pending_targeting`]) — so a prepare that
+/// meets a predecessor here gets exactly the answer it would have got
+/// arriving after that predecessor committed.
+///
+/// Run it after [`allocate_seq`] on the same transaction. That `UPDATE`
+/// holds the author's counter row until the transaction ends, so a second
+/// prepare by the author waits there until this one commits or rolls back
+/// (PostgreSQL "Explicit Locking", row-level locks), and its own guard
+/// then reads under a fresh snapshot that includes this one's staged row
+/// (Read Committed: each statement sees what committed before it began).
+/// The check and the write it guards are one step per author, and with
+/// them per (node, author): two prepares can no longer both pass and
+/// stage two records declaring the same parent — a branch, which never
+/// advances the head (substrate.md §9).
+pub async fn chained_edit_in_flight(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    actor_id: Uuid,
+    family: Family,
+    target: &str,
+    current_epoch: i64,
+) -> Result<bool, StagedError> {
+    supersede_unsigned_on(tx, actor_id, family, target, current_epoch).await?;
+    pending_targeting(tx, actor_id, family, target).await
+}
+
+async fn pending_targeting(
+    conn: &mut PgConnection,
     actor_id: Uuid,
     family: Family,
     target: &str,
@@ -645,14 +707,15 @@ pub async fn has_pending_targeting(
         family.as_str(),
         target,
     )
-    .fetch_one(pool)
+    .fetch_one(conn)
     .await?)
 }
 
 /// Expires the actor's unsigned chained writes of the family toward the
 /// target, returning how many — what the edit-serialization guard runs
 /// before it asks [`has_pending_targeting`], so a staging nobody signed
-/// does not hold the next edit until GC.
+/// does not hold the next edit until GC. [`chained_edit_in_flight`] runs
+/// the same step on the staging transaction.
 ///
 /// Unsigned means the pre-commitment never reached the server: the write
 /// carries no signature of the author's, as `stance::has_live_opinion_from` reads
@@ -677,6 +740,18 @@ pub async fn supersede_unsigned_targeting(
     current_epoch: i64,
 ) -> Result<u64, StagedError> {
     let mut tx = pool.begin().await?;
+    let count = supersede_unsigned_on(&mut tx, actor_id, family, target, current_epoch).await?;
+    tx.commit().await?;
+    Ok(count)
+}
+
+async fn supersede_unsigned_on(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    actor_id: Uuid,
+    family: Family,
+    target: &str,
+    current_epoch: i64,
+) -> Result<u64, StagedError> {
     let expired = sqlx::query_as!(
         StagedRows,
         "UPDATE staged_writes
@@ -690,11 +765,10 @@ pub async fn supersede_unsigned_targeting(
         target,
         current_epoch,
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await?;
     let count = expired.len() as u64;
-    discard_pending_content(&mut tx, expired.into_iter()).await?;
-    tx.commit().await?;
+    discard_pending_content(tx, expired.into_iter()).await?;
     Ok(count)
 }
 
@@ -953,21 +1027,32 @@ pub async fn revert_to_pre_sign(pool: &PgPool, id: Uuid) -> Result<(), StagedErr
 /// retry writes nothing twice.
 ///
 /// The caller runs this once the host has accepted the approval it marked
-/// sent ([`mark_approval_sent`]), so the approval moment
-/// ([`mark_approved`]) is written first and on its own: it is the host's
-/// fact, and it stands even when the GC expired the write between the
-/// relay and this transition.
+/// sent ([`mark_approval_sent`]). The approval moment ([`mark_approved`])
+/// and the transition are one transaction, so no crash leaves an accepted
+/// approval on a write that still reads `awaiting_approval` with no send
+/// open. The moment is the host's fact and stands even when the
+/// transition misses because the GC expired the write, or it landed,
+/// between the relay and this call: the transaction then commits the
+/// moment alone and the miss is returned.
 pub async fn record_relaying(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
-    mark_approved(pool, id).await?;
     let mut tx = pool.begin().await?;
-    transition(
+    mark_approved_on(&mut tx, id).await?;
+    let moved = transition(
         &mut tx,
         pool,
         id,
         &[StagedState::AwaitingApproval, StagedState::Relaying],
         StagedState::Relaying,
     )
-    .await?;
+    .await;
+    match moved {
+        Ok(()) => {}
+        Err(missed @ (StagedError::WrongState { .. } | StagedError::NotFound(_))) => {
+            tx.commit().await?;
+            return Err(missed);
+        }
+        Err(e) => return Err(e),
+    }
     crate::notifications::write_approved(&mut tx, id).await?;
     tx.commit().await?;
     Ok(())
@@ -1069,6 +1154,29 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
     Ok(())
 }
 
+/// Whether the write's approval has left for the host, as the row records
+/// it now: a send is open ([`mark_approval_sent`]), the host's acceptance
+/// is recorded ([`mark_approved`]), or the write has moved past the
+/// approval. This is the fact a write in `awaiting_approval` cannot show
+/// on its state alone: between the mark and the recorded answer, and after
+/// an answer that never came, the column still reads `awaiting_approval`
+/// while the host may hold the approval and order the act.
+///
+/// A row that is gone answers false: the GC deletes only writes with no
+/// send open and no acceptance ([`reap_expired`]).
+pub async fn approval_left(pool: &PgPool, id: Uuid) -> Result<bool, StagedError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT (approval_sends_open > 0
+                   OR approved_at IS NOT NULL
+                   OR state IN ('relaying', 'landed')) AS "left!"
+           FROM staged_writes WHERE id = $1"#,
+        id,
+    )
+    .fetch_optional(pool)
+    .await?
+    .unwrap_or(false))
+}
+
 /// Records that the host accepted the write's approval: the first moment
 /// is kept, whatever state the write is in by now, and the send that
 /// carried it is settled in the same statement, so no moment holds
@@ -1076,6 +1184,13 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
 /// ([`reap_expired`]): an approved act can still be ordered, so its row
 /// is kept.
 async fn mark_approved(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
+    let mut conn = pool.acquire().await?;
+    mark_approved_on(&mut conn, id).await
+}
+
+/// [`mark_approved`] on the caller's connection, so [`record_relaying`]
+/// writes the moment in the transaction that moves the state.
+async fn mark_approved_on(conn: &mut PgConnection, id: Uuid) -> Result<(), StagedError> {
     sqlx::query!(
         "UPDATE staged_writes
          SET approved_at = COALESCE(approved_at, NOW()),
@@ -1083,7 +1198,7 @@ async fn mark_approved(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
          WHERE id = $1",
         id,
     )
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(())
 }
@@ -1196,6 +1311,167 @@ pub async fn promote_landed(pool: &PgPool, epoch: i64) -> Result<Vec<PromotedWri
         .collect())
 }
 
+/// Landed profile updates whose version row is still pending: writes
+/// [`promote_landed`] marked `landed` whose confirm-side promotion never
+/// completed — it failed, or the pass that marked them ended before it
+/// ran. No later [`promote_landed`] returns them again, since they are
+/// already landed, so this is how the landing pass finds them.
+///
+/// Driven from the pending side, which holds only in-flight updates: the
+/// row is named by the write's actor and authoring instant, as
+/// `profile::land_profile_version` names it.
+pub async fn landed_with_pending_profile(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
+    let rows = sqlx::query!(
+        "SELECT s.id, s.actor_id, s.act_id, s.family
+         FROM actor_profile_versions v
+         JOIN staged_writes s
+           ON s.actor_id = v.actor_id AND s.pre_signed_at = v.created_at
+         WHERE v.pending
+           AND s.state = 'landed'
+           AND s.family = $1
+           AND cardinality(s.asserted_parents) > 0
+         ORDER BY s.act_id",
+        Family::Registration.as_str(),
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| PromotedWrite {
+            id: r.id,
+            actor_id: r.actor_id,
+            act_id: r.act_id,
+            family: r.family,
+        })
+        .collect())
+}
+
+/// Landed content writes whose display row is still pending: a new post
+/// or comment, or an edit of one, that [`promote_landed`] marked `landed`
+/// and whose confirm-side promotion never completed — the twin of
+/// [`landed_with_pending_profile`]. Every such write owns a pending
+/// version row: a new node's genesis version and an edit's version are
+/// both named by the node and the write's authoring instant, as
+/// `content::land_post_version` / `land_comment_version` name them, and a
+/// new node's entity row lands in the same transaction as that version.
+///
+/// Driven from the pending versions, joined to the write on its node
+/// (`staged_writes_node_idx`), each version table paired with the family
+/// that writes it.
+pub async fn landed_with_pending_content(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
+    let rows = sqlx::query!(
+        r#"SELECT s.id AS "id!", s.actor_id AS "actor_id!",
+                  s.act_id AS "act_id!", s.family AS "family!"
+           FROM (SELECT post_id AS node_id, created_at, $1::text AS family
+                 FROM post_versions WHERE pending
+                 UNION ALL
+                 SELECT comment_id, created_at, $2::text
+                 FROM comment_versions WHERE pending) v
+           JOIN staged_writes s
+             ON s.node_id = v.node_id
+            AND s.pre_signed_at = v.created_at
+            AND s.family = v.family
+           WHERE s.state = 'landed'
+           ORDER BY s.act_id"#,
+        Family::Publish.as_str(),
+        Family::Review.as_str(),
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| PromotedWrite {
+            id: r.id,
+            actor_id: r.actor_id,
+            act_id: r.act_id,
+            family: r.family,
+        })
+        .collect())
+}
+
+/// Landed profile updates that own no version row at all: a write that
+/// landed after expiry took its pending row ([`expire_due`]), so only the
+/// promotion's insert branch writes one, and that insert never committed.
+/// [`landed_with_pending_profile`] cannot see them, having no pending row
+/// to start from.
+///
+/// A write whose carriage is reduced is left out: its landing builds no
+/// row ([`load_promotable`]'s reaped case, or a redaction during the
+/// promotion), so nothing is missing.
+///
+/// Driven from the landed writes, which no index narrows: the read scans
+/// `staged_writes` and probes each landed update's instant.
+pub async fn landed_without_profile_row(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
+    let rows = sqlx::query!(
+        "SELECT s.id, s.actor_id, s.act_id, s.family
+         FROM staged_writes s
+         WHERE s.state = 'landed'
+           AND s.family = $1
+           AND cardinality(s.asserted_parents) > 0
+           AND s.pre_signed_at IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM actor_profile_versions v
+                           WHERE v.actor_id = s.actor_id
+                             AND v.created_at = s.pre_signed_at)
+           AND NOT EXISTS (SELECT 1 FROM act_payloads c
+                           WHERE c.act_id = s.act_id AND c.payload_state = 'reduced')
+         ORDER BY s.act_id",
+        Family::Registration.as_str(),
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| PromotedWrite {
+            id: r.id,
+            actor_id: r.actor_id,
+            act_id: r.act_id,
+            family: r.family,
+        })
+        .collect())
+}
+
+/// Landed content writes that own no version row at all — the content
+/// twin of [`landed_without_profile_row`]: a new post or comment, or an
+/// edit, whose version is named by the write's node and authoring instant
+/// as in [`landed_with_pending_content`], and whose pending row was gone
+/// when it landed — expiry took it, or the expiry of the node it replies
+/// to (`content::discard_pending_many`) — so that only the promotion's
+/// insert writes one, and the insert never committed.
+pub async fn landed_without_content_row(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
+    let rows = sqlx::query!(
+        "SELECT s.id, s.actor_id, s.act_id, s.family
+         FROM staged_writes s
+         WHERE s.state = 'landed'
+           AND s.family IN ($1, $2)
+           AND s.node_id IS NOT NULL
+           AND s.pre_signed_at IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM post_versions v
+                           WHERE s.family = $1
+                             AND v.post_id = s.node_id
+                             AND v.created_at = s.pre_signed_at)
+           AND NOT EXISTS (SELECT 1 FROM comment_versions v
+                           WHERE s.family = $2
+                             AND v.comment_id = s.node_id
+                             AND v.created_at = s.pre_signed_at)
+           AND NOT EXISTS (SELECT 1 FROM act_payloads c
+                           WHERE c.act_id = s.act_id AND c.payload_state = 'reduced')
+         ORDER BY s.act_id",
+        Family::Publish.as_str(),
+        Family::Review.as_str(),
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| PromotedWrite {
+            id: r.id,
+            actor_id: r.actor_id,
+            act_id: r.act_id,
+            family: r.family,
+        })
+        .collect())
+}
+
 /// Expires one staged write immediately — the terminal path for a
 /// handshake that can never complete (a seal lost before it was stored).
 ///
@@ -1233,13 +1509,24 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
 /// device polling a lost handshake sees the terminal state rather than a
 /// vanished id, and the payload stays with it, invisible, so a record
 /// that lands late can still be promoted.
+///
+/// A write that declares a dependency collected before any approval of it
+/// left expires in the same pass, whatever its own horizon: the relay
+/// never approves an expired write, so that dependency can never be
+/// ordered, and the host orders no act ahead of its dependencies
+/// (layer1-interface.md §8.2). A walk-back netting such a dependency would
+/// otherwise stay pending beside it, and the author's own read would net
+/// the walk-back alone — the negation of what it cancelled. The pass
+/// repeats until no write moves, and a write it expired is a dead
+/// dependency in turn, approved or not, so a chain of dependents goes
+/// together.
 pub async fn expire_due(
     pool: &PgPool,
     current_epoch: i64,
     gc_after_epochs: i64,
 ) -> Result<u64, StagedError> {
     let mut tx = pool.begin().await?;
-    let expired = sqlx::query_as!(
+    let mut expired = sqlx::query_as!(
         StagedRows,
         "UPDATE staged_writes
          SET state = 'expired', expired_epoch = $1, updated_at = NOW()
@@ -1251,6 +1538,35 @@ pub async fn expire_due(
     )
     .fetch_all(&mut *tx)
     .await?;
+    let mut dead: Vec<String> = Vec::new();
+    loop {
+        let dependents = sqlx::query!(
+            "UPDATE staged_writes w
+             SET state = 'expired', expired_epoch = $1, updated_at = NOW()
+             WHERE w.state NOT IN ('landed', 'expired', 'carried')
+               AND (w.deps && $2::text[]
+                    OR EXISTS (
+                        SELECT 1 FROM staged_writes d
+                        WHERE d.act_id = ANY (w.deps)
+                          AND d.state = 'expired'
+                          AND d.approved_at IS NULL
+                          AND d.approval_sends_open = 0
+                    ))
+             RETURNING act_id, node_id, pre_signed_at",
+            current_epoch,
+            &dead,
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        if dependents.is_empty() {
+            break;
+        }
+        dead = dependents.iter().map(|w| w.act_id.clone()).collect();
+        expired.extend(dependents.into_iter().map(|w| StagedRows {
+            node_id: w.node_id,
+            pre_signed_at: w.pre_signed_at,
+        }));
+    }
     let count = expired.len() as u64;
     discard_pending_content(&mut tx, expired.into_iter()).await?;
     tx.commit().await?;

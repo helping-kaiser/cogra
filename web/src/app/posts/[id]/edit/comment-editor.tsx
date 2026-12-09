@@ -24,11 +24,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
-import { fetchCommentSelfMark, prepareCommentEdit } from "@/lib/api/content-api";
+import { fetchCommentSelfMark, isPending, prepareCommentEdit } from "@/lib/api/content-api";
+import { fetchEditStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
-import type { StagedWriteView } from "@/lib/api/writes-api";
+import type { Removal } from "@/lib/api/removal-api";
+import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
+import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { fetchKnownMedia } from "@/lib/api/media-api";
@@ -80,14 +86,17 @@ import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
 import { kindOf, sensitiveReasonProblem, type CoverAsset, type PickedAsset } from "@/lib/compose/wizard";
 import { captureFrameZero } from "@/lib/ui2/media/video";
 import type { SealFault } from "@/lib/compose/seal-fault";
-import { useWaitedPast, SLOW_NETWORK_MS } from "@/lib/ui2/waiting-commit";
+import { useWaitedPast, SLOW_ANSWER_MS, SLOW_NETWORK_MS } from "@/lib/ui2/waiting-commit";
+import type { ReferenceClaimNode } from "@/lib/references/claims";
+import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { CENTERED } from "@/lib/ui2/media/crop";
 import { DescribeSheet } from "@/lib/ui2/compose/describe-sheet";
 import { DiscardConfirm } from "@/lib/ui2/compose/discard-confirm";
+import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
-import { CommentEditView } from "./comment-edit-view";
+import { CommentEditView, CommentEditWaiting } from "./comment-edit-view";
 
 /** The comment pager's square — the window a comment clip's face is cut to (CoverCrop.md). */
 const COMMENT_COVER_RATIO = 1;
@@ -132,8 +141,11 @@ function tagDrafts(
   }));
 }
 
+/** A comment as the edit holds it: the card's read, and the citations read for the edit. */
+type EditedComment = CommentFieldsFragment & { readonly references: readonly ReferenceClaimNode[] };
+
 /** The comment as it arrived, ready to edit — an untouched editor stages nothing (F10). */
-function editingOf(comment: CommentFieldsFragment): Editing {
+function editingOf(comment: EditedComment): Editing {
   const tags = tagDrafts(comment.topics);
   // A claim CoGra cannot type has no L2 id to name it back by, so it is left
   // out of the section — never staged, never read as a removal.
@@ -160,14 +172,7 @@ function writeRuleIn(errors: readonly UserError[]): boolean {
   return errors.some((error) => error.code === "WRITE_RULE_FAILED");
 }
 
-export function CommentEditor({
-  comment,
-  parentId,
-  postId,
-  targetLabel,
-  onLeave,
-  onSigned,
-}: {
+type CommentEditorProps = {
   /** The comment as any read serves it — the thread's, or a card's off the thread (`comment-edit-door.tsx`). */
   comment: CommentFieldsFragment;
   /** The comment this one hangs under, or null at the top level — the node it answers. */
@@ -179,10 +184,68 @@ export function CommentEditor({
   onLeave: () => void;
   /** The signing was taken: the host it was opened from shows the edit settling. */
   onSigned: () => void;
-}) {
+  /**
+   * The comment was removed while the edit stood open (CommentEdit.md:169):
+   * the host closes the edit onto the post's page, the comment wearing its
+   * mark.
+   */
+  onRemoved: (removal: Removal) => void;
+  /** Test injection: the custody that holds this edit's handshake material. */
+  store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
+};
+
+/**
+ * THE EDIT OPENS ON THE WHOLE CITATION SET, OR NOT AT ALL. A comment's card
+ * carries its citations as a count (`referenceCount`), so the edit reads the
+ * rows by id as it opens (`useReferencesOnOpen`) and holds its fields back
+ * until they are in: an edit that opened on fewer citations than stand would
+ * offer a set the author never chose, and its batch is reckoned against what
+ * it loaded (`referenceChanges`). Until then the edit's own header stands with
+ * the house `Loading…` past 200ms (readme §4, *Loading*), and a read with no
+ * answer says the house line over `Retry`, as the thread's read does.
+ */
+export function CommentEditor(props: CommentEditorProps) {
+  const { comment, onLeave } = props;
+  const cited = useReferencesOnOpen({
+    open: true,
+    node: { kind: "Comment", id: comment.id },
+    count: comment.referenceCount,
+  });
+  const late = useWaitedPast(cited.references === null && !cited.failed, SLOW_ANSWER_MS);
+  if (cited.references !== null) {
+    return <LoadedCommentEditor {...props} comment={{ ...comment, references: cited.references }} />;
+  }
+  return <CommentEditWaiting late={late} failed={cited.failed} onRetry={cited.retry} onLeave={onLeave} />;
+}
+
+function LoadedCommentEditor({
+  comment,
+  parentId,
+  postId,
+  targetLabel,
+  onLeave,
+  onSigned,
+  onRemoved,
+  store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
+}: Omit<CommentEditorProps, "comment"> & { comment: EditedComment }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  // THE HOLD (CommentEdit.md:159-169): the comment as the edit opens on it
+  // says whether its last change landed — an unlanded edit, or a comment not
+  // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
+  const readStanding = () => fetchEditStanding(client, "comment", comment.id);
+  const settling = useSettlingHold({
+    initiallyHeld: isPending(comment),
+    read: readStanding,
+    pollMs: settlingPollMs,
+  });
+  // The batch this edit prepared and that did not answer: what Retry asks
+  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
+  const attempt = useRef<SigningAttempt | null>(null);
 
   const [editing, setEditing] = useState<Editing>(() => editingOf(comment));
   const [describing, setDescribing] = useState<string | null>(null);
@@ -191,6 +254,8 @@ export function CommentEditor({
   // Two help doors — the header's "Editing" and the mark sheet's "?" — plus
   // the write rule's own: the state is which topic is open.
   const [help, setHelp] = useState<HelpTopic | null>(null);
+  /** The bug notice's `Report a problem`: the one report page, over the edit (ReportProblem.md:3,31). */
+  const { openReport, reportLayer } = useReportProblem();
   const [sensitiveOpen, setSensitiveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState(false);
@@ -435,7 +500,52 @@ export function CommentEditor({
       { tags: changes, references: referenceChangeList },
       graphIds.value,
     );
+    const intent = intentOf({
+      record: editing.recordStaged ? sent : null,
+      tags: changes,
+      references: referenceChangeList,
+    });
 
+    // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27,
+    // CommentEdit.md:133): the batch this edit prepared, never a second
+    // prepare beside it — the server refuses a second edit while the first is
+    // in flight, and a second citation would be summed with the first.
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const asked = await askAgain(
+        {
+          signer,
+          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+          retire: (id) => store.clearHandshake(id),
+        },
+        remembered,
+        intent,
+        expected,
+      );
+      if (asked.kind === "unread") {
+        end();
+        unanswered(asked.outcome);
+        return;
+      }
+      if (asked.kind === "landing") {
+        // The FIRST version was approved and is landing; an edit keeps no
+        // draft (SigningAfterClose.md:45), so the edit finishes as taken.
+        end();
+        attempt.current = null;
+        onSigned();
+        return;
+      }
+      if (asked.kind === "signed") {
+        settle(asked.results);
+        return;
+      }
+      // Retired: nothing of it can land, and a fresh prepare may run.
+      attempt.current = null;
+    }
+
+    // THE RECORD IS PREPARED FIRST, and a refused record stops the batch: no
+    // tag or citation is staged for an edit the server will not take.
+    let recordRefused = false;
     if (editing.recordStaged) {
       const prepared = await guard.run(() => prepareCommentEdit(client, sent));
       if (prepared.kind === "failed") {
@@ -443,7 +553,35 @@ export function CommentEditor({
         unanswered(prepared);
         return;
       }
+      if (prepared.kind === "refused" && refusedAt(prepared.errors, "id")) {
+        // ONE EDIT IN FLIGHT (CommentEdit.md:165-167): a refusal at the
+        // comment's id holds the edit where the edit's own read finds the
+        // comment or its last edit unlanded — never the bug notice, never
+        // Retry, everything chosen kept. A removed comment is the same code's
+        // other meaning.
+        const read = await readStanding();
+        const reading = readingOf(read);
+        if (reading === "settling") {
+          end();
+          settling.hold();
+          return;
+        }
+        if (reading === "removed" && read.kind === "success" && read.value?.removal) {
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): nothing of
+          // the edit can be tried again, so it closes onto the post's page,
+          // the comment wearing its mark.
+          end();
+          onRemoved(read.value.removal);
+          return;
+        }
+        if (reading === "unread") {
+          end();
+          setFailedLine(NO_ANSWER_LINE);
+          return;
+        }
+      }
       if (prepared.kind === "refused") {
+        recordRefused = true;
         if (writeRuleIn(prepared.errors)) nextFault = { kind: "writeRule" };
         else if (wholeActLine(prepared.errors) !== null) notThrough = notThrough ?? wholeActLine(prepared.errors);
         else general = firstRefusalMessage(prepared.errors, "The server refused this write.");
@@ -452,7 +590,7 @@ export function CommentEditor({
       }
     }
 
-    for (const change of changes) {
+    for (const change of recordRefused ? [] : changes) {
       const prepared = await guard.run(() =>
         prepareTag(client, {
           target: comment.id,
@@ -493,7 +631,7 @@ export function CommentEditor({
 
     // One Reference act per added or re-tuned reference; a removal is a
     // WITHDRAWAL, whose counter-records the server assembles (D11).
-    for (const change of referenceChangeList) {
+    for (const change of recordRefused ? [] : referenceChangeList) {
       const prepared = await guard.run(() =>
         change.kind === "reference"
           ? prepareReference(client, {
@@ -569,9 +707,17 @@ export function CommentEditor({
       return;
     }
 
-    const results = await signer.sign(writes, expected);
-    end();
+    // The batch is remembered BEFORE it is signed, so a press after a signing
+    // that did not answer asks this one again (same-signing.ts).
+    attempt.current = { node: comment.id, writes: writes.map((write) => write.id), intent };
+    settle(await signer.sign(writes, expected));
+  };
+
+  /** What one signing of the batch answered, read onto the edit. */
+  const settle = (results: readonly WriteResult[]) => {
+    setBusy(false);
     if (results.every((result) => result.kind === "done")) {
+      attempt.current = null;
       // The edit settles IN THE THREAD (`CommentEdit` → the thread).
       onSigned();
       return;
@@ -613,6 +759,7 @@ export function CommentEditor({
     // edit's reason is never sent (`sensitiveInput`).
     // A comment needs words (the reply's own gate), whatever else it carries.
     if (
+      settling.held ||
       signing ||
       count === 0 ||
       editing.draft.trim() === "" ||
@@ -727,6 +874,7 @@ export function CommentEditor({
         actsOpen={actsOpen}
         busy={busy}
         held={held}
+        settling={settling.held}
         slow={slow}
         countChanged={countChanged}
         fault={fault}
@@ -823,8 +971,7 @@ export function CommentEditor({
           setFault(null);
           void submit();
         }}
-        // Introduced-but-inert, as on the seal: the report path ships later.
-        onReport={() => {}}
+        onReport={openReport}
         onDiscard={() => setConfirmingDiscard(true)}
         onRemoveRefusedCitation={(targetId) => {
           setFault(null);
@@ -879,6 +1026,7 @@ export function CommentEditor({
         topic={help ?? HELP_TOPICS.editing}
         testId="comment-edit-help-dialog"
       />
+      {reportLayer}
     </>
   );
 }

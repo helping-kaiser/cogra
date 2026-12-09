@@ -16,7 +16,9 @@
    THE TWO CASES THE POST EDIT DRAWS, AT COMMENT SCALE (jakob 2026-10-05, the
    134 residue's 3a and 3b; `EditCompose`'s docblock says them in full). A
    standing citation whose target was removed wears `KeptPicksReview`'s
-   removed-mark face, its pair and controls kept (the `target` chip). An edit
+   removed-mark face, its pair and controls kept (the `target` chip:
+   `removed` the author's mark, `moderated` the platform's, which wraps to a
+   second line and grows the row, jakob 2026-12-03, question 74 (a)). An edit
    that took new pictures gates `Sign the edit` on their upload in the seal's
    grammar — enabled at rest, `Signing the edit…` once pressed, the held press
    dropped by a failed upload, the slow line counted from the press (the
@@ -68,7 +70,7 @@
    the line does not. */
 export const NODE = "commentEdit";
 export const PROPS = {
-  target: { editor: "enum", options: ["live", "removed"], default: "live" },
+  target: { editor: "enum", options: ["live", "removed", "moderated"], default: "live" },
   /* `recrop-failed` (round 53 act 2, jakob 2026-11-17, B2 = (b)): the
      comment's own picture, re-framed in its square crop, did not upload —
      its tile marked, `Retry · Undo` under the pictures, `Undo` dropping the
@@ -88,10 +90,22 @@ export const PROPS = {
   /* THE `fault` CHIP (round 51, jakob 2026-11-17, impl 348): the signing
      failed while the edit stood open — `unsent` (no answer) or `refused`
      (an answered refusal) — its line in `Sign the edit`'s place with an
-     outlined `Retry` under it, the count kept above (`editFault`). */
-  fault: { editor: "enum", options: ["none", "unsent", "refused"], default: "none" },
+     outlined `Retry` under it, the count kept above (`editFault`). `bug`
+     (round 74, seam 508 and 510) is a refusal of one staged act whose target
+     landed: `SealFaultBug`'s notice in the commit's place, `Try again` in it,
+     `Report a problem` and `Discard the edit` under it. */
+  fault: { editor: "enum", options: ["none", "unsent", "refused", "bug"], default: "none" },
+  /* THE `last` CHIP (round 77; jakob 2026-11-30, 21: one edit in flight):
+     `settling` is the edit opened while the last edit of this comment has
+     not landed, `EditCompose`'s `settling` at comment scale — its
+     `Withdrawn:` lines kept (jakob 2026-12-04, question 24), `Your last
+     change is still settling.` in the footer's place,
+     `Sign the edit` visible and inert, never the bug notice. The same
+     drawing stands for a comment that has itself never landed, a PROPOSAL
+     for jakob (round 77). */
+  last: { editor: "enum", options: ["landed", "settling"], default: "landed" },
 };
-export const VALS = `signRestShown: this.props.signing === "signing" || this.props.fault !== "none" || this.props.upload === "recrop-failed" ? "none" : "block", signBusyShown: this.props.signing === "signing" && this.props.fault === "none" && this.props.upload !== "recrop-failed" ? "block" : "none", signRecropShown: this.props.upload === "recrop-failed" && this.props.fault === "none" ? "block" : "none", thumbRestShown: this.props.upload === "recrop-failed" ? "none" : "contents", thumbRecropShown: this.props.upload === "recrop-failed" ? "block" : "none", faultUnsentShown: this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: this.props.fault === "refused" ? "flex" : "none", liveShown: this.props.target === "removed" ? "none" : "block", removedShown: this.props.target === "removed" ? "block" : "none", gateShown: this.props.upload === "uploading" && this.props.fault === "none" ? "block" : "none", picturesShown: this.props.body === "words" ? "none" : "flex", addLabel: this.props.body === "words" ? "+ Add pictures or a video" : "+ Add pictures · 1 of 4", postLiveShown: this.props.post === "live" ? "block" : "none", postRemovedShown: this.props.post === "removed" ? "block" : "none", postDeletedShown: this.props.post === "deleted" ? "block" : "none", postSweptShown: this.props.post === "swept" ? "block" : "none", tagRing: this.props.tag === "refused" ? "1px solid var(--error)" : "none", tagRefusedShown: this.props.tag === "refused" ? "block" : "none", tagSecondShown: this.props.tag === "refused" ? "inline-flex" : "none"`;
+export const VALS = `signRestShown: this.props.last === "settling" ? "none" : this.props.signing === "signing" || this.props.fault !== "none" || this.props.upload === "recrop-failed" ? "none" : "block", signBusyShown: this.props.last === "settling" ? "none" : this.props.signing === "signing" && this.props.fault === "none" && this.props.upload !== "recrop-failed" ? "block" : "none", signRecropShown: this.props.last === "settling" ? "none" : this.props.upload === "recrop-failed" && this.props.fault === "none" ? "block" : "none", thumbRestShown: this.props.upload === "recrop-failed" ? "none" : "contents", thumbRecropShown: this.props.upload === "recrop-failed" ? "block" : "none", faultUnsentShown: this.props.last === "settling" ? "none" : this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: this.props.last === "settling" ? "none" : this.props.fault === "refused" ? "flex" : "none", faultBugShown: this.props.last === "settling" ? "none" : this.props.fault === "bug" ? "flex" : "none", liveShown: this.props.target === "live" ? "block" : "none", removedShown: this.props.target === "removed" ? "block" : "none", moderatedShown: this.props.target === "moderated" ? "block" : "none", gateShown: this.props.last === "settling" ? "none" : this.props.upload === "uploading" && this.props.fault === "none" ? "block" : "none", picturesShown: this.props.body === "words" ? "none" : "flex", addLabel: this.props.body === "words" ? "+ Add pictures or a video" : "+ Add pictures · 1 of 4", postLiveShown: this.props.post === "live" ? "block" : "none", postRemovedShown: this.props.post === "removed" ? "block" : "none", postDeletedShown: this.props.post === "deleted" ? "block" : "none", postSweptShown: this.props.post === "swept" ? "block" : "none", tagRing: this.props.tag === "refused" ? "1px solid var(--error)" : "none", tagRefusedShown: this.props.last === "settling" ? "none" : this.props.tag === "refused" ? "block" : "none", tagSecondShown: this.props.tag === "refused" ? "inline-flex" : "none", withdrawnShown: "block", footShown: this.props.last === "settling" ? "none" : "flex", settlingShown: this.props.last === "settling" ? "flex" : "none", signSettlingShown: this.props.last === "settling" ? "block" : "none"`;
 
 export function Screen() {
   return <CommentEditBody holes bodyChip />;

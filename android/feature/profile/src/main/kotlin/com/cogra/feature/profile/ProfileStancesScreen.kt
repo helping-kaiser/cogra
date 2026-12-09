@@ -209,18 +209,18 @@ private fun Rows(rows: List<HeldOpinion>, onOpenPerson: (String) -> Unit) {
 }
 
 /**
- * A row's node: a person is `list.row` keyed by the handle the row names; a
- * DELETED ACCOUNT is `list.redactedRow` keyed by the account's id, having no
- * handle to key by (nodes.json, round 27). An address no account fronts keeps
- * a `row`, keyed by that address.
+ * A row's node, keyed by the id of the person the row names so the key
+ * outlives a handle change (nodes.json `profileStances.list.row`); a DELETED
+ * ACCOUNT is `list.redactedRow` keyed by that same id. An address no account
+ * fronts has no account id: it keeps a `row`, keyed by that address.
  */
 internal fun rowNode(opinion: HeldOpinion): DataNode {
     val holder = opinion.holder
-    val deletedId = holder.actorId?.takeIf { holder.redacted }
-    return if (deletedId != null) {
-        (LIST / "redactedRow").keyed(deletedId)
+    val id = holder.actorId
+    return if (id != null && holder.redacted) {
+        (LIST / "redactedRow").keyed(id)
     } else {
-        (LIST / "row").keyed(holder.handle ?: opinion.holderId)
+        (LIST / "row").keyed(id ?: opinion.holderId)
     }
 }
 

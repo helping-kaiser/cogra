@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Open in discussion with the L1 team. |
+| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are the scheme, a freeze by the login, a Collective creator's key and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
 | 2b. Erasure slice | 1 | **Q53** | What a redaction marks — the usage or the asset row. The direction is ruled; what stays open is the carrier for a per-usage mark, the junction tables having no redaction columns today, and what the bytes-are-the-problem case does to an asset's other parents. |
@@ -85,7 +85,7 @@ questions are closed.
 - Q27 — see [collectives.md §6 "Example configurations"](instances/collectives.md#example-configurations) and ["Action keys"](instances/collectives.md#action-keys-and-dispatch). Resolved as a hybrid split on how binding one member's gesture is: ``actas:vote:Proposal`` stays — the Collective's vote in someone else's tally is re-castable by any eligible member while that tally is live — but Item transfer routes through a new ``decision:transfer:Item`` entry (household unanimous, co-op ≥ 2/3), because the owner's transfer signature is the sole gate on the asset and irrevocable once the counterparty signs ([items.md §4](instances/items.md#4-transfer-the-settlement-handshake)). The `decision:` namespace gains the outward-gesture form `decision:<gesture>:<target_type>`, whose cascade performs the gesture the matching `actas:` key would execute immediately — the only expressible concurrence on an outgoing gesture, act-as rules being eligibility-only per [governance.md "Co-signed acts"](primitive/governance.md#co-signed-acts-threshold--1).
 - Q29 — see [auth.md "Key recovery"](implementation/auth.md#key-recovery) (user posture) and [collectives.md §2](instances/collectives.md#2-custody) (Collective custody). **Users:** email recovery restores the login only; the actor is restored by an opt-in client-encrypted key backup — the device generates a high-entropy recovery code alongside the signing key, encrypts the key locally, and CoGra stores only ciphertext it cannot decrypt (zero-custody preserved; theft needs code *and* login, so redundant copies of the code are safe against loss in a way raw-key copies never are). Generated codes only — a user-chosen passphrase over a stored blob is the offline-crackable failure mode, viable only behind guess-limited secure hardware this posture avoids depending on. Declining backup keeps husk semantics (device loss = actor loss, stated at key creation); a passkey-wrapped (WebAuthn PRF) second unlock is a foreseen extension. **Collectives:** the creator holds the full key (full custody from founding, censorship escape, same recovery posture); every other act-as-eligible member signs via a per-member 2-of-2 split — member device holds one half, the backend the other, the full key never assembled — so the backend alone can sign nothing (no operator custody) and a member cannot sign around the contract: the backend co-signs only after checking the member's user-key-signed instruction against the governance map (action-key eligibility, passed decision where required). Removal = the backend deletes its half; no membership event forces a re-key. Rejected: member-threshold signatures (human-quorum ceremony weight, resharing on every membership change) and per-member L1-registered full keys (any holder could sign decision-gated acts unilaterally); the per-member device+server split is the standard embedded-wallet architecture. The two L1 dependencies (signature scheme, actor key rotation) split off as Q30.
 - Q31 — see [nodes.md §1](primitive/nodes.md#1-l1-node-types-the-shared-graph). L1 rules genesis **per record**: `mint` takes an *act* identifier, so a per-family reading would falsify the identifier algebra's arity. An act of a mint-capable family whose terminal target equals the mint of its own identifier is the genesis act and mints; an act of the same family toward an existing node mints nothing — it is an update record, the formation footing under [substrate.md §9](primitive/substrate.md#9-node-values-and-updates)'s per-family carriers. [layer1-interface.md §8.1](primitive/layer1-interface.md#81-acts-projections-partition-and-passivity) carries the rule.
-- Q32 — see [auth.md "Tokens"](implementation/auth.md#tokens) ("Reuse detection" and "The security notice"). The promise gained its carrier as a narrow field: refresh-token reuse stamps `user_credentials.reuse_detected_at`, and the first successful login after detection carries the stamp as `LogInPayload.reuseDetectedAt` — read-and-cleared atomically behind the verified password, delivered exactly once, never on a refusal. Refresh-time codes stay collapsed into `REFRESH_TOKEN_INVALID` so the presenter — possibly the thief — never learns detection fired. Clients render a dismissible alert on the signed-in shell via an in-memory hand-off; a client death before rendering loses the notice, the accepted narrow-carrier trade-off. If more security-event kinds ever arise, the narrow field is removed in favor of a general security-event surface, not extended field-by-field. (The other gap the web port surfaced — a dedicated `RESET_TOKEN_INVALID` code — had already shipped with slice 1.1's custody change.) When revocation reasons landed (auth.md "Reuse detection"), a second notice kind — "you signed this device out from elsewhere" for benign owner-revoked replays — was considered and declined: those replays now refuse plainly without the theft alarm, and a distinct notice is exactly the general security-event surface this record reserves, so it waits until that surface is warranted.
+- Q32 — see [auth.md "Tokens"](implementation/auth.md#tokens) ("Reuse detection" and "The security notice"). The promise gained its carrier as a narrow field: refresh-token reuse stamps `user_credentials.reuse_detected_at`, and the first successful login after detection carries the stamp as `LogInPayload.reuseDetectedAt` — read-and-cleared atomically behind the verified password, delivered exactly once, never on a refusal. Refresh-time codes stay collapsed into `REFRESH_TOKEN_INVALID` so the presenter — possibly the thief — never learns detection fired. Clients render a dismissible alert on the signed-in shell; the web keeps the stamp it received on the device, for the account it belongs to, until the reader dismisses it — across reloads and restarts — and a forgetting account's sign-out purges it with its other device-local flags. If more security-event kinds ever arise, the narrow field is removed in favor of a general security-event surface, not extended field-by-field. (The other gap the web port surfaced — a dedicated `RESET_TOKEN_INVALID` code — had already shipped with slice 1.1's custody change.) When revocation reasons landed (auth.md "Reuse detection"), a second notice kind — "you signed this device out from elsewhere" for benign owner-revoked replays — was considered and declined: those replays now refuse plainly without the theft alarm, and a distinct notice is exactly the general security-event surface this record reserves, so it waits until that surface is warranted.
 - Q44 — raised and resolved in one design session (2026-08-27); the ruling is recorded in [design/readme.md §13](../design/readme.md#13-decided-in-design-sessions) until it moves into the product docs. **An anonymous or applicant reader's feed borrows a vantage point.** Ranking consumes only viewer-rooted forward paths and a guest has none, so a guest feed would have no order but newest. Decided: an invite link carries its inviter's perspective — the visitor browses the feed as the inviter sees it, which [auth.md](implementation/auth.md)'s "a frontend can serve any actor's view of it to any reader" already licenses; a bare arrival borrows the genesis moderator's view (a human account, never a system one); the borrowed view is always named on screen ("Browsing from @mira's view — join to build your own."), persists through the applicant days, and hands over at the member's first stance, on anyone — their own graph then exists, so their own feed does. No new exposure: everything a borrowed view reveals is derivable from the public record. Carriers to update at implementation time: [feed-ranking.md](primitive/feed-ranking.md) (the anonymous read path) and [auth.md](implementation/auth.md) (the applicant shell).
 - Q43 — resolved in the compose design session (2026-08-27): **a creation batch is all-or-nothing.** The prepare quotes the whole batch and refuses it whole when the balance cannot carry it — an author never keeps a half-staged batch. On screen the count of signed actions is the only cost unit ("This creates 4 signed actions"), stated before signing with "they land together, or none does"; θ is never rendered, and the community pool that covers members' signings is named at the seal ([design/readme.md §13](../design/readme.md#13-decided-in-design-sessions)). The server-side cumulative pre-check is in implementation as of this ruling. Carrier to update: [api-spec.md](implementation/api-spec.md) (the write flow's batch semantics).
 - Q45 — raised and resolved in the compose design session (2026-08-27); rulings recorded in [design/readme.md §13](../design/readme.md#13-decided-in-design-sessions) until they move into the product docs. **The compose flow's product rulings:** (1) a post's body is words OR media — one picture, a set, or one video with a cover — never both; words beside media go in the description; title and description stay optional. The current API (`content` required, `attachments` beside it) needs the XOR. (2) Media carries one crop per post: Tall 4:5, Square 1:1, or Wide 1.91:1, section chosen per picture. (3) A comment stays text plus optional media. (4) Authors can self-mark content sensitive with an optional public reason; the mark veils body and description per the per-field model while the title stays readable — a new field on the creation inputs and a policy for [moderation.md](instances/moderation.md)'s read-side flags. (5) Accounts carry a default-license setting (Public domain until changed) that the composer reads. (6) An edit is one batch: the content edit plus topic/citation adds and withdrawals sign together under the all-or-nothing rule. (7) Drafts are local-only, one per target, kept automatically on leaving. (8) The did-not-land notice (Q38) is a calm card in the shell naming the post, that nothing was spent, and that the draft is saved. **Ported:** (1) the body XOR to [api-spec.md](implementation/api-spec.md) and [post.md §1](instances/post.md), (2) the per-post crop to [design/readme.md §7](../design/readme.md#7-components), (3) the comment's text-plus-media asymmetry to [comment.md §1](instances/comment.md), (6)–(8) as built. (4) the sensitive self-mark shipped with the media slice ([moderation.md](instances/moderation.md), [api-spec.md](implementation/api-spec.md)). **Still unported:** (5) the default-license account setting, carried by the settings surface (design backlog item 20).
@@ -100,8 +100,10 @@ questions are closed.
 [collectives.md §2](instances/collectives.md#2-custody) (custody),
 [substrate.md §6](primitive/substrate.md#6-authoring-path-and-admission)
 (client-signed authoring),
-[auth.md "Key recovery"](implementation/auth.md#key-recovery)
-**Status:** open (in discussion with the L1 team)
+[auth.md "Key recovery"](implementation/auth.md#key-recovery),
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+**Status:** open (the signature scheme and the points below; the key
+change's direction is ruled — jakob, 2026-12-04)
 
 ### Context
 
@@ -134,8 +136,20 @@ migration deployment concerns, and says nothing about rotation
 (``post:graph:act-authentication-requirements``,
 ``rem:graph:authentication-realization-out-of-scope``;
 [layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-Both questions stay open, now aimed at that postulate's
-realization rather than at silence.
+The scheme question stays open, aimed at that postulate's
+realization.
+
+**Key change is CoGra's own rule.** The L1 team answered
+(2026-12-04) that which key speaks for an Actor is the deployment's
+own rule; the text prescribes none and does not comment on key loss
+or theft. A burned amount never moves to another identifier, and a
+landed act keeps its author. The direction is ruled and recorded in
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+and [auth.md "Key recovery"](implementation/auth.md#key-recovery):
+no key change at launch; a person's identity outlives their key, a
+requirement built at the swap; the old key or a separate recovery
+secret authorizes a change, the secret winning, never the login; and
+a freeze by the key itself, soon after the launch.
 
 **Interim realization (stand-in only).** The L1 stand-in's
 handshake runs on Ed25519 signatures, SHA-256 salted hash
@@ -143,8 +157,19 @@ commitments, and canonical CBOR serialization
 (`common::l1::crypto`) — the Schnorr-family lean this question
 already records, chosen so slice work can sign records today.
 A stand-in-scoped deployment choice, not a Q30 resolution: the
-real substrate's schemes replace it at the swap, and rotation
-remains unaddressed.
+real substrate's schemes replace it at the swap.
+
+### The question
+
+- Which signature scheme the network verifies (above).
+- Whether a freeze may also be triggered by the login. It helps a
+  person who no longer holds the key, and gives CoGra's operator the
+  power to silence an account.
+- Whether a Collective creator's key follows a person's rule or needs
+  its own.
+- The form of a key change: its messages, where the key history is
+  published, how the recovery secret relates to the recovery code,
+  and its screens.
 
 ---
 
@@ -262,21 +287,22 @@ usage is real.
 
 ### Context
 
-The chronicle guarantees *membership*: a record is listed exactly
-when it is ordered fact, with no pending namespace to opt out of.
-But a chronicle row points at a node, and a node read is always
-current — a landed post carrying an unlanded edit serves the
-pending version, marked PENDING. Content listings offer
-`includePending: false` ("the version that landed"), so the
-settled graph is reachable through `posts` — but not by
-traversing from `records`.
+The chronicle's switch is over *membership*: `records` lists a
+record exactly when it is ordered fact, and `User.chronicle`'s
+`includePending: false` drops the settling posts and comments
+leading it. But a chronicle row points at a node, and a node read
+is always current — a landed post carrying an unlanded edit serves
+the pending version, marked PENDING. Content listings'
+`includePending: false` also serves the version that landed, so the
+settled graph is reachable through `posts` — but not by traversing
+from `records` or `User.chronicle`.
 
 ### The question
 
 Should the chronicle's *targets* grow a settled-content serving
-mode — an `includePending`-style switch on `records` that makes
-traversed nodes serve the landed version — or is the membership
-guarantee the chronicle's whole contract, with settled reading
+mode — `User.chronicle`'s `includePending: false`, or a switch on
+`records`, making traversed nodes serve the landed version — or is
+membership the chronicle's whole contract, with settled reading
 left to the content listings? Decide when a real reader wants the
 settled graph through a profile.
 
@@ -1032,7 +1058,10 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; answered in part by the L1 team 2026-11-23)
+swap; answered in part by the L1 team 2026-11-23; their answer of
+2026-12-04 leaves which key speaks for an Actor to the deployment,
+and which rule and address format the network declares is
+unanswered)
 
 ### Context
 
@@ -1090,6 +1119,14 @@ address on the network, and what happens to existing accounts?
     with its backup blob and device custody renewed.
   - **Start over.** Accounts re-run the ceremony on the new network
     (Q72).
+
+A requirement narrows it (jakob, 2026-12-04;
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)):
+the Actor identifier outlives the key, so through a change of key a
+person keeps it with the burned amount, standing and history. The
+address therefore cannot be a function of the current signing key,
+and the rule cannot refuse every key that does not give the author's
+address.
 
 ### Related
 

@@ -170,7 +170,8 @@ class ProfileStancesScreenTest {
     fun eachRowIsAPersonWithTheOpinionItIsAbout() {
         render(state(rows = listOf(person("tobias", "Tobias Lindqvist", 0.7, 0.4))))
         val row = "profileStances.list.row"
-        node("$row:tobias").assertExists()
+        node("$row:id-tobias").assertExists()
+        node("$row:tobias").assertDoesNotExist()
         node("$row.name").assertTextEquals("Tobias Lindqvist")
         node("$row.handle").assertTextEquals("@tobias")
         node("$row.avatar").assertExists()
@@ -240,7 +241,7 @@ class ProfileStancesScreenTest {
     @Test
     fun tappingARowOpensThatPersonsProfile() {
         render(state())
-        node("profileStances.list.row:mira").performClick()
+        node("profileStances.list.row:id-mira").performClick()
         assertThat(opened).containsExactly("mira")
     }
 

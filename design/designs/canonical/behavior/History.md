@@ -110,7 +110,7 @@ WHEN the reader types in history.searchField -> History narrows to what matches 
 
 ALWAYS history.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 
-ALWAYS plain text in history.searchField matches a person when any word of their display name or their handle starts with what is typed, and a thing when any word of its title, of its author's display name or of its author's handle starts with what is typed, never needing an @
+ALWAYS plain text in history.searchField matches a person when any word of their display name or their handle starts with what is typed, and a post when any word of its title or of its author's display name starts with what is typed, never needing an @, a handle match bringing the person alone, what they made following only the @, and a comment never found by plain text
 
 ALWAYS a query reaches everything the reader has seen, never only the cards already loaded
 
@@ -146,8 +146,8 @@ WHEN tap the back arrow -> the reader's own profile comes back, in the state it 
 
 ALWAYS the back arrow reads Back to your profile
 
-ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your key under the kept pick's face GIVEN a pick is kept pending on the card's thing and the key is not on this device
+ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your key, in the row-line slots under history.card.actionRow and history.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, points 2 (a) and 5 (a)), GIVEN a pick is kept pending on the card's thing and the key is not on this device
 
-ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review, in the row-line slots under history.card.actionRow and history.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS history.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
