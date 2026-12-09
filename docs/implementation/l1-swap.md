@@ -223,13 +223,15 @@ computed from the current key.
 address is, and how existing accounts move: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
 The L1 team confirmed (2026-11-23) that the closure alone accepts an
 act signed by any well-formed key and that a host may refuse at
-sealing without a case ("Layer 1 requires" above). The L1
-author reads that a deployment may be its own second party, its
-key-derivation rule needing no outside data; any declared case still
-pins a proof object for every act
-(``post:deployment:pinned-author-authority-proof-objects``). The
-network has no deployment of record yet: which case it declares is
-undecided, and what an Actor's address is on it is unanswered.
+sealing without a case ("Layer 1 requires" above). In the L1 team's
+later text a published rule that computes the Actor from the signing
+key is itself a complete public authority history: it needs no
+outside data, and the epoch record carries no authority proof object
+(the L1 team's answer, 2026-11-25). The network has no deployment of
+record yet: which rule it declares and what an Actor's address is on
+it are undecided. The L1 team said they will write when that decision
+has a text (2026-11-23, 2026-11-25); whether that still holds was
+asked again on 2026-12-04, answer awaited.
 The signature scheme, whether a freeze may be triggered by the login,
 whether a Collective creator's key follows the person's rule, and the
 form of a key change: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation).

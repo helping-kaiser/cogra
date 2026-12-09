@@ -1058,10 +1058,10 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; answered in part by the L1 team 2026-11-23; their answer of
-2026-12-04 leaves which key speaks for an Actor to the deployment,
-and which rule and address format the network declares is
-unanswered)
+swap; answered in part by the L1 team 2026-11-23 and 2026-11-25;
+their answer of 2026-12-04 leaves which key speaks for an Actor to
+the deployment, and which rule and address format the network
+declares is unanswered, asked again 2026-12-04)
 
 ### Context
 
@@ -1086,8 +1086,10 @@ the life of the graph and not a signing key
 (``def:comparator:frame-binding``).
 
 The network has no deployment of record yet (the L1 team,
-2026-11-23): which case it declares is undecided, and what an Actor's
-address is on it is unanswered.
+2026-11-23, 2026-11-25): which rule it declares and what an Actor's
+address is on it are undecided. They said they will write when that
+decision has a text; whether that still holds was asked again on
+2026-12-04, answer awaited.
 
 ### The question
 
@@ -1101,11 +1103,12 @@ address on the network, and what happens to existing accounts?
     permits a refusal at sealing without a case
     (``rem:graph:authentication-realization-out-of-scope``).
   - **A declared author-authority case.** The rule becomes replayable
-    by third parties, at the cost of a case declaration, proof objects
-    per act (``post:deployment:pinned-author-authority-proof-objects``)
-    and a withdrawal path when the rule changes. The L1 author reads
-    that the deployment may be its own second party, its
-    key-derivation rule needing no outside data.
+    by third parties, at the cost of a case declaration and a
+    withdrawal path when the rule changes. In the L1 team's later
+    text a published rule that computes the Actor from the key is
+    itself a complete public authority history, needing no outside
+    data and no proof object in the epoch record (the L1 team's
+    answer, 2026-11-25).
   - **No rule.** The closure alone decides; any well-formed key could
     act for any author, and that author pays.
 - **The address.** A function of the signing key as today, or the
