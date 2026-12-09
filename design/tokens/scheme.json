@@ -1,6 +1,5 @@
 {
   "seed": "#EF6C1A",
-  "successDesignColor": "#00897B",
   "light": {
     "primary": "#9F4100",
     "onPrimary": "#FFFFFF",
@@ -37,11 +36,7 @@
     "surfaceContainerHigh": "#FBE3D9",
     "surfaceContainerHighest": "#F5DED4",
     "surfaceContainerLow": "#FFF1EB",
-    "surfaceContainerLowest": "#FFFFFF",
-    "success": "#006C4F",
-    "onSuccess": "#FFFFFF",
-    "successContainer": "#98F5CE",
-    "onSuccessContainer": "#002116"
+    "surfaceContainerLowest": "#FFFFFF"
   },
   "dark": {
     "primary": "#FF8D50",
@@ -79,10 +74,6 @@
     "surfaceContainerHigh": "#2C2928",
     "surfaceContainerHighest": "#373433",
     "surfaceContainerLow": "#1E1B1A",
-    "surfaceContainerLowest": "#100E0D",
-    "success": "#7CD8B3",
-    "onSuccess": "#003828",
-    "successContainer": "#00513B",
-    "onSuccessContainer": "#98F5CE"
+    "surfaceContainerLowest": "#100E0D"
   }
 }

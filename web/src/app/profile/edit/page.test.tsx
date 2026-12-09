@@ -187,7 +187,7 @@ describe("the profile edit as its board draws it", () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     fireEvent.click(await screen.findByLabelText("Back"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
   });
 });
 
@@ -328,7 +328,7 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     fireEvent.click(await screen.findByLabelText("Leave"));
 
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(prepare).not.toHaveBeenCalled();
   });
 
@@ -530,7 +530,7 @@ describe("ProfileEditPage", () => {
     // ProfileEdit.md:15: Save opens the seal and signs nothing; its commit does.
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(
       "Signed — your profile shows it now, still settling.",
@@ -828,7 +828,7 @@ describe("ProfileEditPage", () => {
 
       await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
       fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
-      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     });
 
     it("refuses an avatar whose echo is not the bytes it sent, naming nothing", async () => {

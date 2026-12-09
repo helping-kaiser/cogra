@@ -60,7 +60,6 @@ data class SettingsUiState(
     val now: Instant = Instant.EPOCH,
     val theme: ThemeChoice = ThemeChoice.AUTO,
     val stanceInputMode: StanceInputMode = StanceInputMode.Default,
-    val confirmMultiActionSubmits: Boolean = true,
     val showExactValues: Boolean = false,
     val forgetOnSignOut: Boolean = false,
     /** The session whose revoke is in flight. */
@@ -195,11 +194,6 @@ class SettingsViewModel @Inject constructor(
             identity.stanceInputMode.collect { mode -> _state.update { it.copy(stanceInputMode = mode) } }
         }
         viewModelScope.launch {
-            identity.confirmMultiActionSubmits.collect { on ->
-                _state.update { it.copy(confirmMultiActionSubmits = on) }
-            }
-        }
-        viewModelScope.launch {
             readerDefaults.current.collect { default -> _state.update { it.copy(readerDefault = default) } }
         }
         viewModelScope.launch {
@@ -250,12 +244,6 @@ class SettingsViewModel @Inject constructor(
 
     fun onStanceInputMode(mode: StanceInputMode) {
         viewModelScope.launch { identity.setStanceInputMode(mode) }
-    }
-
-    /** Flips with no dialog (Settings.md "Confirm multi-action submits"). */
-    fun onConfirmMultiActionSubmits() {
-        val next = !_state.value.confirmMultiActionSubmits
-        viewModelScope.launch { identity.setConfirmMultiActionSubmits(next) }
     }
 
     fun onShowExactValues() {

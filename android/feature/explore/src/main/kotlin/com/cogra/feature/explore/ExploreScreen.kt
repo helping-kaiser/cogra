@@ -370,8 +370,8 @@ private fun AtRest(state: ExploreUiState, list: LazyListState, doors: ExploreDoo
         item(key = "sky") { SkyCard() }
         // NO DOOR FOR A GUEST (Explore.md:37): no guest can hold a topic.
         if (state.resolved && !state.guest) {
-            item(key = "topics") {
-                val topics = EXPLORE / "topics"
+            item(key = "yourTagsDoor") {
+                val topics = EXPLORE / "yourTagsDoor"
                 val held = state.heldCount?.let { stringResource(R.string.explore_topics_held, it) }
                 ContentRow(
                     title = stringResource(R.string.explore_topics),
@@ -875,10 +875,10 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
     },
 )
 
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `topics`). */
+/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
 private fun FeedKind.chipValue(): String = when (this) {
     FeedKind.POST -> "posts"
     FeedKind.COMMENT -> "comments"
     FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "topics"
+    FeedKind.TAG -> "tags"
 }
