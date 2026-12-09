@@ -34,6 +34,10 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN Clo
 
 WHEN the closing is taken GIVEN the dialog was closed while it answered -> the line goes AND the row leaves this reader's list AND the applicant is told
 
+WHEN the row's close is tapped again GIVEN its closing is still out after the dialog was closed -> the dialog opens showing Close it reading Closing it… and Keep it reading Close AND NEVER a second closing is asked (jakob 2026-12-09)
+
+WHEN the closing is taken GIVEN the dialog was opened again over it -> the dialog closes AND the row leaves this reader's list AND the applicant is told
+
 WHEN the closing does not go through GIVEN the dialog was closed while it answered -> the row on Invites stands as it was AND the line under the application's row reads That didn't go through. in the failure voice followed by Retry, which asks the same closing again, AND NEVER the snackbar carries the failure AND NEVER the closing stands as a row on DidntSign
 
 WHEN tap Retry under the application's row -> the same closing is asked again AND the line reads Closing it… once 200ms pass without an answer
