@@ -1,0 +1,214 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, actor_id, act_id, author, seq, family, middle,\n                target, p_d, p_i, settlement_ref, license, asserted_parents,\n                deps, payload, state, author_pubkey, content_nonce,\n                dependency_nonce, pre_signature,\n                content_salt, deps_salt, content_commitment, deps_commitment,\n                host_seal, sealed_before_switch, prepared_epoch, node_id, pre_signed_at, carried,\n                payload_reaped_at, payload_custodied_at,\n                kept_at IS NOT NULL AS \"kept!\"\n         FROM staged_writes WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "actor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "act_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "author",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "seq",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "family",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "middle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "target",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "p_d",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "p_i",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "settlement_ref",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "license",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "asserted_parents",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 13,
+        "name": "deps",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 14,
+        "name": "payload",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 15,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "author_pubkey",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 17,
+        "name": "content_nonce",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 18,
+        "name": "dependency_nonce",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 19,
+        "name": "pre_signature",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 20,
+        "name": "content_salt",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 21,
+        "name": "deps_salt",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 22,
+        "name": "content_commitment",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 23,
+        "name": "deps_commitment",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 24,
+        "name": "host_seal",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 25,
+        "name": "sealed_before_switch",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 26,
+        "name": "prepared_epoch",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 27,
+        "name": "node_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 28,
+        "name": "pre_signed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 29,
+        "name": "carried",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 30,
+        "name": "payload_reaped_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 31,
+        "name": "payload_custodied_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 32,
+        "name": "kept!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "54c53442a7514cb25d717fcfddfe458c024409daabf86d37978d8df68b4cfb8b"
+}

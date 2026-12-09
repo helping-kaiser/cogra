@@ -7,7 +7,9 @@
 // answered thing's mark, its title, its author — and the comment hung under
 // it on a connector rule, the way a reply hangs under what it answers.
 //
-// THE DOUBLE DOOR. The head row opens what it names. The rest of the card
+// THE DOUBLE DOOR. The head row opens what it names — a post itself, at its
+// top with its comment section closed; a comment in its thread, landed on it
+// (jakob 2026-11-23, seams 405 and 417). The rest of the card
 // opens the comment's own place — the post's comment section, scrolled to
 // this comment. Things with their own meaning keep it: the author chip, the
 // chips, the row.
@@ -31,8 +33,8 @@
 // comments — the card leads with the one-line `On …` pointer instead of the
 // head row, its words stand whole, and its row is the thread's own: the
 // opinion, then the text `Reply`, with the collapsed "View n replies" line
-// under the card. Every door — the pointer, Reply and the replies line — opens
-// the thread the comment lives in.
+// under the card. The pointer is the head row's door, to what it names; Reply
+// opens the thread the comment lives in.
 //
 // IN BOTH SHAPES THE CARD IS THE DOOR TO THE COMMENT'S PLACE: a tap anywhere
 // outside what it answers and its own controls opens the post's comment
@@ -58,13 +60,16 @@ import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { Notify } from "@/lib/saved/save-row";
+import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
+import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { REPORT_COMMENT_TITLE, commentMenuItems } from "@/lib/ui2/comment-menu";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
@@ -73,9 +78,9 @@ import {
   type RemovalReason,
 } from "@/lib/ui2/media/removed-placeholder";
 import { MenuSheet, OverflowTrigger, menuHostOf, menuSheetNodes } from "@/lib/ui2/overflow-menu";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
 import { RemoveConfirm } from "@/lib/ui2/remove-confirm";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { ActorChip } from "./actor-chip";
 import { buttonClassName } from "./button";
 import { Card } from "./card";
@@ -97,6 +102,7 @@ import {
   sensitiveSignature,
 } from "./post-media";
 import { RowLine } from "./row-line";
+import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { commentCover } from "@/lib/score/cover";
@@ -197,6 +203,23 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   const handle = target.author?.handle ?? null;
   const by = handle === null ? "" : `@${handle}`;
   if (target.__typename === "Comment") {
+    // A removed comment keeps its row: its author's handle over the removal
+    // mark's line where its words were, the tile empty, never its words
+    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
+    // line, seam 546).
+    if (
+      (target.removal !== null && target.removal !== undefined) ||
+      target.content?.status === "REDACTED"
+    ) {
+      return {
+        kind: "comment",
+        title: by,
+        sub: REMOVED_LINE[removalReason(target)],
+        cover: null,
+        removed: true,
+        label: handle === null ? "a removed comment" : `@${handle}'s removed comment`,
+      };
+    }
     return {
       kind: "comment",
       title: by,
@@ -269,6 +292,7 @@ export function CommentFeedCard({
   scoreOrigin,
   shape = "thread",
   authorHere = false,
+  tagHere = null,
   reply = "open",
   onRemoved,
   attach = false,
@@ -287,6 +311,11 @@ export function CommentFeedCard({
    * open the page it is on: the chip is inert (ProfileComments.md:21).
    */
   authorHere?: boolean;
+  /**
+   * The canonical name of the tag whose page the card stands on: that tag's
+   * chip would open the page it is on, so it is inert (`PostCard`'s `tagHere`).
+   */
+  tagHere?: string | null;
   /** The line shape's text Reply, for this reader. */
   reply?: LineReply;
   /**
@@ -319,7 +348,6 @@ export function CommentFeedCard({
   // first ask on so its exit is drawn; a guest is asked to join instead.
   const [reportAsked, setReportAsked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // THE OWN COMMENT'S REMOVAL, OFF THE THREAD (RM-G9's build word: the
   // `OWN_COMMENT_MENU` rows, and the card standing as its mark in place). The
@@ -333,6 +361,7 @@ export function CommentFeedCard({
   const comment = taken === null ? current : withRemoval(current, taken);
   const own = viewerId !== null && comment.author?.id === viewerId;
   const comfort = useComfortLine(comment.id);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
   const [unfolded, setUnfolded] = useState(false);
   const [licenseShown, setLicenseShown] = useState<License | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
@@ -344,6 +373,16 @@ export function CommentFeedCard({
   const [opinions, setOpinions] = useState<{
     readonly opinions: readonly HeldOpinionView[] | null;
   } | null>(null);
+  // THE COMMENT'S TAGS-AND-REFERENCES SHEET, raised by its line's counts over
+  // the card's host, as a feed card's count raises the post's (History.md:51,
+  // Saved.md:29, ProfileComments.md:11, TagPage.md:35, LadderTopics.md:17).
+  // The card carries the count; the rows are read by id as it rises.
+  const [refsOpen, setRefsOpen] = useState(false);
+  const cited = useReferencesOnOpen({
+    open: refsOpen,
+    node: { kind: "Comment", id: comment.id },
+    count: comment.referenceCount,
+  });
 
   const line = shape === "line";
   const threadPost = comment.post?.id ?? null;
@@ -353,6 +392,11 @@ export function CommentFeedCard({
   const place =
     threadPost === null ? null : `/posts/${threadPost}?comment=${comment.id}&from=${origin}`;
   const head = comment.target ? headRowOf(comment.target) : null;
+  // THE POINTER OPENS WHAT IT NAMES, in both shapes and on every host (jakob
+  // 2026-11-23, seams 405 and 417; FeedKinds.md:27, TagPage.md:23,
+  // ProfileComments.md:45): a post is opened itself, at its top, its comment
+  // section closed — a removed post's as much, its detail shows the mark; a
+  // comment is opened in its thread, landed on it.
   const headHref =
     comment.target === null || comment.target === undefined
       ? null
@@ -360,12 +404,7 @@ export function CommentFeedCard({
         ? threadPost === null
           ? null
           : `/posts/${threadPost}?comment=${comment.target.id}&from=${origin}`
-        : line
-          // THE POINTER OPENS THE THREAD THE COMMENT LIVES IN
-          // (ProfileComments.md:23; graph.json: "the post, its thread open"),
-          // landed on the comment that answers it.
-          ? place
-          : `/posts/${comment.target.id}?from=${origin}`;
+        : `/posts/${comment.target.id}?from=${origin}`;
 
   const redacted = payloadIsRedacted(comment);
   const words = redacted ? "" : (comment.content.value ?? "");
@@ -427,19 +466,18 @@ export function CommentFeedCard({
       ? undefined
       : () => openEditWith(comment);
 
-  // THE COMMIT SENDS THE MAIL; refused or unanswered, the sheet stays and the
-  // snackbar never claims a report that did not go out (ReportConfirm.md:13-17).
-  const commitReport = async () => {
-    if (sending) return;
-    setSending(true);
-    const outcome = await guard.run(() => sendReport(client, comment.id));
-    setSending(false);
-    if (outcome.kind === "success") {
+  // THE COMMIT SENDS THE MAIL; otherwise the sheet stays with its line and the
+  // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
+  const reportCommit = useReportCommit(
+    () => guard.run(() => sendReport(client, comment.id)),
+    () => {
       setReportOpen(false);
       onNotify(REPORTED);
-    } else {
-      onNotify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReportOpen(false);
+    reportCommit.clear();
   };
 
   // THE OPEN SHEET WEARS ITS HOST'S NODES (`history.menuSheet.citedBy`): every
@@ -618,9 +656,10 @@ export function CommentFeedCard({
             {reportAsked && (
               <ReportConfirm
                 open={reportOpen}
-                onClose={() => setReportOpen(false)}
-                onReport={() => void commitReport()}
-                sending={sending}
+                onClose={closeReport}
+                onReport={() => void reportCommit.commit()}
+                sending={reportCommit.sending}
+                fault={reportCommit.fault}
                 title={REPORT_COMMENT_TITLE}
                 testId={`${testId}-report-sheet`}
               />
@@ -668,18 +707,38 @@ export function CommentFeedCard({
       )}
       {/* THE ONE LINE A COMMENT CARD WEARS (`CommentCard.jsx`): two chips,
           then the counts. It wears its host's registered node
-          (`feed.commentCard.tagsLine`, `tagPage.commentCard.tagsLine`). */}
+          (`feed.commentCard.tagsLine`, `tagPage.commentCard.tagsLine`). The
+          counts raise the comment's sheet; the chips still navigate. */}
       {!redacted && (
-        <TopicsLine
-          topics={comment.topics.map((claim) => ({
-            name: claim.hashtag.name.value ?? "",
-            pending: claim.pending,
-          }))}
-          references={comment.references.length}
-          testIdPrefix={testId}
-          node={part(node, "tagsLine")}
-          from={from}
-        />
+        <>
+          <TopicsLine
+            topics={comment.topics.map((claim) => ({
+              name: claim.hashtag.name.value ?? "",
+              pending: claim.pending,
+            }))}
+            references={comment.referenceCount}
+            testIdPrefix={testId}
+            node={part(node, "tagsLine")}
+            onOpenReferences={() => setRefsOpen(true)}
+            from={from}
+            here={tagHere}
+          />
+          {/* Over the host, unregistered, as a list's post card raises its
+              own (`post-card.tsx`): its rows carry the list's origin, and on a
+              tag page that tag's row stands inert (TagPage.md:43). */}
+          <RefsSheet
+            open={refsOpen}
+            onClose={() => setRefsOpen(false)}
+            topics={comment.topics}
+            count={comment.referenceCount}
+            references={cited.references}
+            failed={cited.failed}
+            onRetry={cited.retry}
+            from={from}
+            here={tagHere}
+            testId={`${testId}-refs-sheet`}
+          />
+        </>
       )}
     </>
   );
@@ -693,11 +752,16 @@ export function CommentFeedCard({
       onOpen={place === null ? undefined : () => router.push(place)}
     >
       {/* THE TARGET POINTER (`CommentCard`'s line shape; ProfileComments.md:5):
-          one line, one tap to the thread — the target kind's glyph, then
-          `On …` in the quiet ink, ellipsized. */}
+          one line, one tap to what it names — the target kind's glyph, then
+          `On …` in the quiet ink, ellipsized. Its own link beside the card's
+          others, never inside one (`Card`'s redundant-click pattern). */}
       {line && head !== null && headHref !== null && (
         <Link
           href={headHref}
+          // Named as it reads, as the head row is: the cut line's parts are
+          // flex items, which accessible-name rules may join without their
+          // space.
+          aria-label={`On ${head.label}`}
           {...testAttributes(part(node, "target"), `${testId}-target`)}
           className="cg-state cg-focus cg-hit flex max-w-full items-center gap-2 rounded-small text-left text-on-surface-variant"
         >
@@ -718,7 +782,8 @@ export function CommentFeedCard({
           <Link
             href={headHref}
             aria-label={`On ${head.label}`}
-            data-testid={`${testId}-head`}
+            // The master's `data-node="target"` in both shapes (CommentCard.jsx).
+            {...testAttributes(part(node, "target"), `${testId}-head`)}
             className="cg-state cg-focus flex items-center gap-3 rounded-small"
           >
             <NodeMark kind={head.kind} src={head.cover} redacted={head.removed} testId={`${testId}-head-mark`} />
@@ -731,7 +796,9 @@ export function CommentFeedCard({
                 // targetDetail.removed ? 400 : …`), the register `Deleted
                 // account` takes.
                 className={`truncate ${
-                  head.removed
+                  // A removed comment's title stays its author's handle; the
+                  // mark is its second line, already in the quiet ink.
+                  head.removed && head.kind === "post"
                     ? "text-label-large [font-weight:400] text-on-surface-variant"
                     : "text-label-large"
                 }`}
@@ -762,6 +829,7 @@ export function CommentFeedCard({
           target={{ id: comment.id, kind: "comment", label: "this comment" }}
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
+          rowSlot={rowSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN THE REPLY GLYPH (FeedKinds.md:3),
             the row and its controls wearing the card's registered
@@ -821,9 +889,15 @@ export function CommentFeedCard({
           />
         )}
       </div>
-      {/* THE ROW LINE, under the face (RowSigning.md): a save or unsave of this
-          comment that did not go through. */}
-      {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
+          2026-12-07, point 5 (a); `CommentCard.jsx`'s `rowLine`): the stance's
+          own lines first, placed there by the control (`rowSlot`), then a save
+          or unsave of this comment that did not go through, and the author's
+          removal after its dialog closed (CommentRemoveConfirm.md:23-29, :37). */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId}>
+        {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+        <RemovalLine node={comment.id} testId={`${testId}-removal-line`} />
+      </RowLineSlot>
     </Card>
   );
   // NO VIEW-REPLIES LINE on any host of this card (ProfileComments.md:47,

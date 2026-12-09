@@ -10,7 +10,7 @@ ALWAYS the cards left stay fully live, and the first row of each one's ⋮ reads
 
 WHEN tap Undo -> the card that went comes back AND Saved stands as it was before the unsave
 
-WHEN tap Undo GIVEN the undo does not go through -> the card that came back stays AND the line under its face reads That didn't go through. with Retry
+WHEN tap Undo GIVEN the undo does not go through -> the card that came back stays AND its row line reads That didn't go through. with Retry
 
 WHEN tap Retry on the returned card's failure line -> the restore is asked again
 
@@ -18,7 +18,9 @@ WHEN tap Unsave on another card's ⋮ GIVEN the snackbar stands -> that card lea
 
 WHEN the snackbar has stood 4s without Undo -> the snackbar clears AND the list stays without the card
 
-WHEN saved.commentCard.target is tapped -> the post it answers opens AND its back arrow reads Back to Saved
+WHEN saved.commentCard.target is tapped GIVEN it names a post -> the post it answers opens AND its back arrow reads Back to Saved
+
+WHEN saved.commentCard.target is tapped GIVEN it names a comment -> the post's comment section opens scrolled to the comment it names
 
 WHEN saved.commentCard is tapped outside saved.commentCard.target and its own controls -> the post's comment section opens scrolled to that comment AND the post's back arrow beneath the thread reads Back to Saved
 

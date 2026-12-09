@@ -19,7 +19,7 @@ use common::l1::census::Family;
 use common::l1::identifier::NodeId;
 use common::l1::wire;
 use postgres_store::content::ThreadOrder;
-use postgres_store::references::ReferenceView;
+use postgres_store::references::{ReferenceCountKey, ReferenceView};
 use postgres_store::topics::{TagChannel, TopicView};
 use postgres_store::{
     PgPool, auth as store, mirror, profile as profile_store, references as references_store,
@@ -34,7 +34,7 @@ use crate::l1::StandInBoundary;
 use crate::loaders::{
     ActorByAddressLoader, ActorByIdLoader, CommentByNodeLoader, CommentGalleryLoader,
     CommentRemovalLoader, MediaByIdLoader, PayloadStateLoader, PostByNodeLoader, PostGalleryLoader,
-    PostRemovalLoader, SeveringRecordLoader,
+    PostRemovalLoader, ReferenceCountLoader, SeveringRecordLoader,
 };
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
 
@@ -197,6 +197,43 @@ impl StanceBundle {
     }
 }
 
+/// The borrowed view's own landed stance toward one node, as a
+/// sessionless reader sees it (`design/guidelines/stance-control.md`
+/// "A guest's view"; api-spec.md "The generic stance"). The same fold as
+/// [`StanceBundle`], served read-only: no node to bind an act to, no
+/// severance cost, no projection — nothing a gesture could start from.
+pub struct BorrowedStance(common::l1::fold::Standing);
+
+#[Object]
+impl BorrowedStance {
+    /// The folded valence as it stands.
+    async fn p_directed(&self) -> Dimension {
+        Dimension(self.0.sum.fold().p_d)
+    }
+
+    /// The folded connection as it stands.
+    async fn p_interest(&self) -> Dimension {
+        Dimension(self.0.sum.fold().p_i)
+    }
+
+    /// How many landed records the bundle folds, an empty sign's `(0, 0)`
+    /// included.
+    async fn record_count(&self) -> i32 {
+        self.0.sum.records.try_into().unwrap_or(i32::MAX)
+    }
+
+    /// Either axis at zero — the bundle carries nothing on it.
+    async fn inert(&self) -> bool {
+        self.0.sum.fold().is_inert()
+    }
+
+    /// Walked back to nothing: the bundle nets to `(0, 0)` and its newest
+    /// record said something — `StanceBundle.severed`'s reading.
+    async fn severed(&self) -> bool {
+        self.0.is_severed()
+    }
+}
+
 /// The author's own Publish bundle toward their post: the sum of every
 /// Publish-family record they wrote toward it — the genesis record and
 /// each edit — before and after the clip. A post's creator authors this
@@ -293,7 +330,7 @@ pub(crate) async fn borrowed_vantage(
 
 /// Whether the account's reciprocal Opinion toward the member who vouched
 /// it in exists — confirmed in the mirror (latched on the landed
-/// application row) or in flight as one of its staged writes (auth.md
+/// application row) or in flight as one of its signed staged writes (auth.md
 /// "Reciprocation is the joiner's own act"). True with no admitting voucher
 /// — before landing, or for the genesis account: there is nothing to
 /// reciprocate yet.
@@ -322,7 +359,7 @@ pub(crate) async fn has_reciprocated(
         store::latch_reciprocated(pool, account.id).await?;
         return Ok(true);
     }
-    Ok(staged::has_live_targeting(pool, account.id, Family::Opinion, &target).await?)
+    Ok(staged::has_signed_targeting(pool, account.id, Family::Opinion, &target).await?)
 }
 
 /// Resolves the `viewerStance` field shared by every stance-able node.
@@ -332,26 +369,53 @@ pub(crate) async fn has_reciprocated(
 /// Nothing about the viewer's own stance is an error on a read: a viewer
 /// without an attached actor key has no bundle to read, and an id this
 /// viewer could not stance has none either. Both answer null.
+///
+/// Batched through [`crate::loaders::ViewerStanceLoader`], keyed on the
+/// session's own viewer, so a page of faces costs a constant number of
+/// reads whatever its size.
 pub(crate) async fn viewer_stance(
     ctx: &Context<'_>,
-    target: Uuid,
+    target: crate::stance::FaceTarget,
     pick: Option<StancePickInput>,
     include_pending: bool,
 ) -> async_graphql::Result<Option<StanceBundle>> {
     let Some(Some(viewer)) = ctx.data_opt::<Option<Viewer>>() else {
         return Ok(None);
     };
-    let pool = ctx.data::<PgPool>()?;
-    match crate::stance::bundle(pool, viewer.user_id, target, include_pending).await {
-        Ok(read) => Ok(Some(StanceBundle {
-            target: read.node.to_string(),
-            standing: read.standing,
-            pick: pick.map(|p| (p.p_directed.0, p.p_interest.0)),
-        })),
-        Err(crate::stance::StanceError::BadInput { .. })
-        | Err(crate::stance::StanceError::Internal(_)) => Ok(None),
-        Err(e) => Err(e.into()),
+    let loader = ctx.data::<DataLoader<crate::loaders::ViewerStanceLoader>>()?;
+    let key = crate::stance::FaceKey {
+        viewer: viewer.user_id,
+        target,
+        include_pending,
+    };
+    Ok(loader.load_one(key).await?.map(|read| StanceBundle {
+        target: read.node.to_string(),
+        standing: read.standing,
+        pick: pick.map(|p| (p.p_directed.0, p.p_interest.0)),
+    }))
+}
+
+/// Resolves the `borrowedStance` field shared by every stance-able node:
+/// the borrowed view's landed bundle toward `node`, for a request with no
+/// session — the vantage `Query.borrowedView` answers it, the Genesis
+/// Moderator. Null with a session, for a node with no graph identifier
+/// yet, and where the borrowed view holds no landed record toward it.
+///
+/// Batched through [`crate::loaders::GuestStanceLoader`], so a page of
+/// faces costs two reads whatever its size.
+pub(crate) async fn borrowed_stance(
+    ctx: &Context<'_>,
+    node: Option<NodeId>,
+) -> async_graphql::Result<Option<BorrowedStance>> {
+    if !matches!(ctx.data_opt::<Option<Viewer>>(), None | Some(None)) {
+        return Ok(None);
     }
+    let Some(node) = node else {
+        return Ok(None);
+    };
+    let loader =
+        ctx.data::<async_graphql::dataloader::DataLoader<crate::loaders::GuestStanceLoader>>()?;
+    Ok(loader.load_one(node.to_string()).await?.map(BorrowedStance))
 }
 
 /// Resolves the `viewerBookmarkedAt` field shared by every saveable node:
@@ -399,8 +463,11 @@ pub enum ErrorCode {
     /// Ask link unknown, or its applicant is landed or already waiting in
     /// your own queue.
     AskLinkUnusable,
-    /// The handle is already held in the one actor namespace.
+    /// The handle is already held in the one actor namespace, or is one
+    /// CoGra reserves.
     HandleTaken,
+    /// The display name is one CoGra reserves.
+    DisplayNameReserved,
     /// Under the length floor or in the breach corpus.
     WeakPassword,
     /// The email already belongs to an account.
@@ -441,6 +508,12 @@ pub enum ErrorCode {
     /// published to the live store. Retryable: nothing was recorded, and
     /// the next submit resumes the move.
     CarriedMediaUnpublished,
+    /// The approval may have reached the host, but no answer from it is
+    /// recorded: the act may still be ordered and land. Not a refusal —
+    /// the write reads APPROVAL_UNCONFIRMED or RELAYING; keep the
+    /// material, and re-send the same approval or read the write before
+    /// anything else.
+    ApprovalOutcomeUnknown,
 }
 
 /// The refusals that end a two-signature handshake for good, so the
@@ -723,7 +796,16 @@ pub enum StagedWriteState {
     /// verified act.
     Sealing,
     /// The sealed act is back and awaits the device's approval witness.
+    /// No approval of it has left for the host: nothing can be ordered.
     AwaitingApproval,
+    /// The approval witness was sent to the host and no answer is
+    /// recorded: the host may hold it, and the act may still be ordered
+    /// and land. While the device's own approveActs call is still open
+    /// this is that call in progress; after a lost answer the act's fate
+    /// is unknown. Never retire or re-prepare the write in this state:
+    /// sending the same approval again settles it (RELAYING, or a
+    /// refusal), and so does its landing.
+    ApprovalUnconfirmed,
     /// Approved and submitted for ordering; the backend drives retries
     /// across epoch boundaries — including relaying the approval of an
     /// admission Registration whose funding has not settled yet, once it
@@ -1121,8 +1203,19 @@ impl StagedWriteType {
         self.0.id
     }
 
-    async fn state(&self) -> StagedWriteState {
-        StagedWriteState::from_store(self.0.state)
+    /// Where the handshake stands. A write whose approval has left for the
+    /// host reads APPROVAL_UNCONFIRMED until the host's answer is recorded,
+    /// never AWAITING_APPROVAL.
+    async fn state(&self, ctx: &Context<'_>) -> async_graphql::Result<StagedWriteState> {
+        if self.0.state != staged::StagedState::AwaitingApproval {
+            return Ok(StagedWriteState::from_store(self.0.state));
+        }
+        let pool = ctx.data::<PgPool>()?;
+        Ok(if staged::approval_left(pool, self.0.id).await? {
+            StagedWriteState::ApprovalUnconfirmed
+        } else {
+            StagedWriteState::AwaitingApproval
+        })
     }
 
     /// Whether the write was carried with the author's application —
@@ -1520,6 +1613,85 @@ impl User {
             },
         )
         .await
+    }
+
+    /// The person's posts — the profile's Posts view and its `Posts`
+    /// figure: every post they published, newest-first in the post
+    /// listing's own order — pending entries first, then landed ones in
+    /// landing order — a removed post included, never an edit.
+    /// `totalCount` counts exactly what the pages serve.
+    /// `includePending: false` serves only what has landed on L1.
+    #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
+    async fn posts(
+        &self,
+        ctx: &Context<'_>,
+        after: Option<String>,
+        before: Option<String>,
+        first: Option<i32>,
+        last: Option<i32>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<PostConnection> {
+        let page = keyset_page(first, after, last, before)?;
+        posts_connection(ctx, Some(self.identity.id), page, include_pending).await
+    }
+
+    /// The person's comments — the profile's Comments view: every comment
+    /// they made, whatever it answers, newest-first in the thread read's
+    /// own order — pending entries first, then landed ones in landing
+    /// order — a removed comment included, never an edit.
+    /// `includePending: false` serves only what has landed on L1.
+    #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
+    async fn comments(
+        &self,
+        ctx: &Context<'_>,
+        after: Option<String>,
+        before: Option<String>,
+        first: Option<i32>,
+        last: Option<i32>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<CommentConnection> {
+        let page = keyset_page(first, after, last, before)?;
+        authored_comments_connection(ctx, self.identity.id, page, include_pending).await
+    }
+
+    /// The person's chronicle — the profile's Everything view: every
+    /// record they authored, newest-first in landing order, the posts
+    /// and comments they signed that are still settling ahead of them in
+    /// the content listings' own order, each wearing its `landing`. Any
+    /// other act joins once it has landed, as its record.
+    /// `includePending: false` serves the records alone.
+    #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
+    async fn chronicle(
+        &self,
+        ctx: &Context<'_>,
+        after: Option<String>,
+        before: Option<String>,
+        first: Option<i32>,
+        last: Option<i32>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<ChronicleEntryConnection> {
+        let page = keyset_page(first, after, last, before)?;
+        let Some(address) = self.identity.realization_address.as_deref() else {
+            return Ok(chronicle_connection(
+                postgres_store::content::Listing {
+                    items: Vec::new(),
+                    horizon: None,
+                },
+                &page,
+            ));
+        };
+        let pool = ctx.data::<PgPool>()?;
+        let rows = postgres_store::content::chronicle(
+            pool,
+            self.identity.id,
+            address,
+            content_cursor(page.cursor),
+            page.backward,
+            page.limit + 1,
+            include_pending,
+        )
+        .await?;
+        Ok(chronicle_connection(rows, &page))
     }
 
     /// The account's name in the one actor namespace: 3–30 characters of
@@ -2116,12 +2288,30 @@ impl User {
         pick: Option<StancePickInput>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<Option<StanceBundle>> {
-        viewer_stance(ctx, self.identity.id, pick, include_pending).await
+        viewer_stance(
+            ctx,
+            crate::stance::FaceTarget::Node(self.identity.id),
+            pick,
+            include_pending,
+        )
+        .await
+    }
+
+    /// The borrowed view's own landed stance toward this person's
+    /// Profile, for a request with no session — read-only, what a guest's
+    /// face wears. Null with a session, for an account with no Profile
+    /// on the graph, and where the borrowed view holds none.
+    async fn borrowed_stance(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<BorrowedStance>> {
+        let node = self.identity.realization_address.clone().map(NodeId::Prof);
+        borrowed_stance(ctx, node).await
     }
 
     /// Whether the viewer's reciprocal Opinion toward invitedBy exists —
     /// confirmed in the record mirror (latched on the landed application
-    /// row) or in flight as one of the viewer's staged writes. Drives
+    /// row) or in flight as one of the viewer's signed staged writes. Drives
     /// the first-login reciprocation prompt (auth.md "Reciprocation is
     /// the joiner's own act"). Vacuously true when invitedBy is null —
     /// and for any viewer but the account's own: the field exists only
@@ -2328,7 +2518,10 @@ impl User {
     /// rejected — oldest first. An application whose applicant has landed
     /// through another member's vouch leaves the queue at that landing: the
     /// row is filtered out on read, nothing is written, and approving it is
-    /// BAD_INPUT. Field-level: resolves only for the approving account.
+    /// BAD_INPUT. An application whose applicant's account deletion has
+    /// executed leaves the same way, and approving it is BAD_INPUT `no
+    /// longer approvable`; a deletion still in its grace leaves nothing.
+    /// Field-level: resolves only for the approving account.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn approval_queue(
         &self,
@@ -2427,14 +2620,15 @@ impl AccountDeletion {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum AccountDeletionPath {
     /// deleteApplicantAccount — removed at once (an applicant whose
-    /// address was never funded).
+    /// Registration was never sent to Layer 1, whether or not an approval
+    /// funded its address).
     Immediate,
     /// requestAccountDeletion, then the mailed link and the seven-day
     /// grace (a member, or an applicant whose Registration landed: item
     /// 69's husk path).
     ByLink,
-    /// Neither verb opens: funded, Registration not yet in the mirror,
-    /// not a member.
+    /// Neither verb opens: the applicant's Registration was sent and has
+    /// not landed.
     Locked,
 }
 
@@ -2663,7 +2857,9 @@ impl InviteLink {
     }
 
     /// The inviter's approval queue: applications staged through this
-    /// link, with their status, rejected ones included.
+    /// link, with their status, rejected ones included. An applicant whose
+    /// account deletion executed leaves it, unless their application
+    /// landed.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn applications(
         &self,
@@ -3435,6 +3631,17 @@ impl PostType {
         reference_claims(ctx, &self.0.l1_node_id, self.0.author_id, include_pending).await
     }
 
+    /// How many rows `references` serves under the same `includePending`
+    /// for the same viewer — the number a card prints, without the rows or
+    /// their targets. Priced as one field.
+    async fn reference_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<i32> {
+        reference_count_of(ctx, &self.0.l1_node_id, self.0.author_id, include_pending).await
+    }
+
     /// The viewer's own stance bundle toward this post, and — with
     /// `pick` — where a candidate stance would land it. Null for a
     /// viewer with no bundle to read. `includePending: false` folds
@@ -3445,7 +3652,23 @@ impl PostType {
         pick: Option<StancePickInput>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<Option<StanceBundle>> {
-        viewer_stance(ctx, self.0.id, pick, include_pending).await
+        viewer_stance(
+            ctx,
+            crate::stance::FaceTarget::Node(self.0.id),
+            pick,
+            include_pending,
+        )
+        .await
+    }
+
+    /// The borrowed view's own landed stance toward this post, for a
+    /// request with no session — read-only, what a guest's face wears.
+    /// Null with a session, and where the borrowed view holds none.
+    async fn borrowed_stance(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<BorrowedStance>> {
+        borrowed_stance(ctx, NodeId::parse(&self.0.l1_node_id).ok()).await
     }
 
     /// The viewer's own Publish bundle toward this post — the raw sum of
@@ -3778,6 +4001,17 @@ impl CommentType {
         reference_claims(ctx, &self.0.l1_node_id, self.0.author_id, include_pending).await
     }
 
+    /// How many rows `references` serves under the same `includePending`
+    /// for the same viewer — the same count `Post.referenceCount` reads.
+    /// Priced as one field.
+    async fn reference_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<i32> {
+        reference_count_of(ctx, &self.0.l1_node_id, self.0.author_id, include_pending).await
+    }
+
     /// The viewer's own stance bundle toward this comment, and — with
     /// `pick` — where a candidate stance would land it. Null for a
     /// viewer with no bundle to read. `includePending: false` folds
@@ -3788,7 +4022,23 @@ impl CommentType {
         pick: Option<StancePickInput>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<Option<StanceBundle>> {
-        viewer_stance(ctx, self.0.id, pick, include_pending).await
+        viewer_stance(
+            ctx,
+            crate::stance::FaceTarget::Node(self.0.id),
+            pick,
+            include_pending,
+        )
+        .await
+    }
+
+    /// The borrowed view's own landed stance toward this comment, for a
+    /// request with no session — read-only, what a guest's face wears.
+    /// Null with a session, and where the borrowed view holds none.
+    async fn borrowed_stance(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<BorrowedStance>> {
+        borrowed_stance(ctx, NodeId::parse(&self.0.l1_node_id).ok()).await
     }
 
     /// When the viewer saved this comment; null when not kept, or with no
@@ -3899,20 +4149,24 @@ impl HashtagType {
         pick: Option<StancePickInput>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<Option<StanceBundle>> {
-        let Some(Some(viewer)) = ctx.data_opt::<Option<Viewer>>() else {
-            return Ok(None);
-        };
-        let pool = ctx.data::<PgPool>()?;
-        match crate::stance::topic_bundle(pool, viewer.user_id, &self.name, include_pending).await {
-            Ok(read) => Ok(Some(StanceBundle {
-                target: read.node.to_string(),
-                standing: read.standing,
-                pick: pick.map(|p| (p.p_directed.0, p.p_interest.0)),
-            })),
-            Err(crate::stance::StanceError::BadInput { .. })
-            | Err(crate::stance::StanceError::Internal(_)) => Ok(None),
-            Err(e) => Err(e.into()),
-        }
+        viewer_stance(
+            ctx,
+            crate::stance::FaceTarget::Topic(self.name.clone()),
+            pick,
+            include_pending,
+        )
+        .await
+    }
+
+    /// The borrowed view's own landed Affinity bundle toward this topic,
+    /// for a request with no session — read-only, what a guest's follow
+    /// face wears. Null with a session, and where the borrowed view holds
+    /// none.
+    async fn borrowed_stance(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<BorrowedStance>> {
+        borrowed_stance(ctx, NodeId::name(&self.name).ok()).await
     }
 }
 
@@ -4346,16 +4600,9 @@ async fn reference_claims(
     include_pending: bool,
 ) -> async_graphql::Result<Vec<ReferenceClaim>> {
     let pool = ctx.data::<PgPool>()?;
-    let Some(author) = ctx
-        .data::<DataLoader<ActorByIdLoader>>()?
-        .load_one(author_id)
-        .await?
-        .and_then(|identity| identity.realization_address)
-    else {
+    let Some((author, counts_pending)) = citing_view(ctx, author_id, include_pending).await? else {
         return Ok(Vec::new());
     };
-    let viewer = viewer_address(ctx).await?;
-    let counts_pending = include_pending && viewer.as_deref() == Some(author.as_str());
     let rows = references_store::references_of(
         pool,
         l1_node_id,
@@ -4376,6 +4623,55 @@ async fn reference_claims(
             pending: row.pending,
         })
         .collect())
+}
+
+/// Whose bundles a citing artifact's reference row reads, and whether
+/// their in-flight acts count: the carrier's author, and pending only when
+/// the viewer is that author and asked for it. `None` for an author with
+/// no address — nothing of theirs can stand on the graph.
+///
+/// Shared by [`reference_claims`] and [`reference_count_of`], so the list
+/// and its count are always read under the same view.
+async fn citing_view(
+    ctx: &Context<'_>,
+    author_id: Uuid,
+    include_pending: bool,
+) -> async_graphql::Result<Option<(String, bool)>> {
+    let Some(author) = ctx
+        .data::<DataLoader<ActorByIdLoader>>()?
+        .load_one(author_id)
+        .await?
+        .and_then(|identity| identity.realization_address)
+    else {
+        return Ok(None);
+    };
+    let viewer = viewer_address(ctx).await?;
+    let counts_pending = include_pending && viewer.as_deref() == Some(author.as_str());
+    Ok(Some((author, counts_pending)))
+}
+
+/// How many rows [`reference_claims`] serves for the same artifact,
+/// viewer and `includePending`, through the loader that counts a whole
+/// page of cards in one grouped read.
+async fn reference_count_of(
+    ctx: &Context<'_>,
+    l1_node_id: &str,
+    author_id: Uuid,
+    include_pending: bool,
+) -> async_graphql::Result<i32> {
+    let Some((author, with_pending)) = citing_view(ctx, author_id, include_pending).await? else {
+        return Ok(0);
+    };
+    let count = ctx
+        .data::<DataLoader<ReferenceCountLoader>>()?
+        .load_one(ReferenceCountKey {
+            artifact: l1_node_id.to_string(),
+            author,
+            with_pending,
+        })
+        .await?
+        .unwrap_or(0);
+    Ok(i32::try_from(count).unwrap_or(i32::MAX))
 }
 
 /// Types one citation's far end from its raw L1 identifier.
@@ -4567,6 +4863,7 @@ pub(crate) fn record_cursor(r: &mirror::RecordFull) -> CursorKey {
         epoch: r.epoch,
         position: r.position,
         id: None,
+        horizon: None,
     }
 }
 
@@ -5526,6 +5823,7 @@ async fn hydrate_vouched_in(
                 epoch: row.epoch,
                 position: row.position,
                 id: None,
+                horizon: None,
             }),
             Actor::User(User {
                 identity,
@@ -5779,6 +6077,48 @@ pub(crate) fn record_connection(
     )
 }
 
+/// One entry of a person's chronicle (`User.chronicle`): a record that is
+/// ordered fact, or a post or a comment they signed that is still
+/// settling, read off its own `landing`. Once it lands, the post or
+/// comment stands on the chronicle as its minting record. A union, as
+/// the list's members share no interface (GraphQL spec §3.8, *Unions*).
+#[derive(async_graphql::Union)]
+pub enum ChronicleEntry {
+    Record(Record),
+    Post(PostType),
+    Comment(CommentType),
+}
+
+impl From<postgres_store::content::ChronicleEntry> for ChronicleEntry {
+    fn from(entry: postgres_store::content::ChronicleEntry) -> Self {
+        use postgres_store::content::ChronicleEntry as Stored;
+        match entry {
+            Stored::Record(r) => Self::Record(Record(r)),
+            Stored::Post(p) => Self::Post(PostType(p)),
+            Stored::Comment(c) => Self::Comment(CommentType(c)),
+        }
+    }
+}
+
+/// A chronicle page.
+pub type ChronicleEntryConnection = KeysetConnection<ChronicleEntry>;
+
+/// A page of the chronicle, each entry under the content listings'
+/// cursor: its place in the walk, for a settling entry its id, and the
+/// walk's horizon.
+fn chronicle_connection(
+    listing: postgres_store::content::Listing<postgres_store::content::ChronicleEntry>,
+    page: &KeysetPage,
+) -> ChronicleEntryConnection {
+    let horizon = listing.horizon;
+    keyset_connection(
+        listing.items,
+        page,
+        |e| listing_cursor_key(e, horizon),
+        ChronicleEntry::from,
+    )
+}
+
 /// A page of a ranking slice's records, counted over the same slice.
 pub(crate) fn slice_record_connection(
     rows: Vec<mirror::RecordFull>,
@@ -5814,13 +6154,22 @@ pub type CommentConnection = KeysetConnectionWith<CommentType, CommentConnection
 /// [`i32::MAX`]: GraphQL's `Int` is 32-bit, no thread is that deep, and
 /// saturating beats failing the read.
 pub struct CommentConnectionFields {
-    target: Uuid,
+    scope: CommentScope,
     include_pending: bool,
+}
+
+/// Whose comments a comment connection lists: one target's direct
+/// children (a thread), or one person's comments (a profile's Comments
+/// view).
+#[derive(Debug, Clone, Copy)]
+enum CommentScope {
+    Thread(Uuid),
+    Author(Uuid),
 }
 
 #[Object]
 impl CommentConnectionFields {
-    /// How many entries this thread holds in total, across every page —
+    /// How many entries this list holds in total, across every page —
     /// the count behind a "view n replies" affordance, independent of
     /// the cursor. Counted under the same filter that served the edges:
     /// by default pending entries beside landed ones,
@@ -5828,26 +6177,145 @@ impl CommentConnectionFields {
     #[graphql(complexity = 0)]
     async fn total_count(&self, ctx: &Context<'_>) -> async_graphql::Result<i32> {
         let pool = ctx.data::<PgPool>()?;
-        let total = postgres_store::content::count_comments_for_target(
-            pool,
-            self.target,
-            self.include_pending,
-        )
-        .await?;
+        let total = match self.scope {
+            CommentScope::Thread(target) => {
+                postgres_store::content::count_comments_for_target(
+                    pool,
+                    target,
+                    self.include_pending,
+                )
+                .await?
+            }
+            CommentScope::Author(author) => {
+                postgres_store::content::count_comments_by_author(
+                    pool,
+                    author,
+                    self.include_pending,
+                )
+                .await?
+            }
+        };
         Ok(i32::try_from(total).unwrap_or(i32::MAX))
     }
+}
+
+/// A post listing: the post page plus the listing's own count.
+pub type PostConnection = KeysetConnectionWith<PostType, PostConnectionFields>;
+
+/// `PostConnection`'s connection-level fields: the listing's coordinates,
+/// so the count runs only when asked and under the walk's own filter —
+/// priced at zero for [`CommentConnectionFields`]' reason.
+pub struct PostConnectionFields {
+    author: Option<Uuid>,
+    include_pending: bool,
+}
+
+#[Object]
+impl PostConnectionFields {
+    /// How many posts this listing holds in total, across every page,
+    /// independent of the cursor — one per post, never an edit, a removed
+    /// post included. Counted under the same filter that served the
+    /// edges: by default pending entries beside landed ones,
+    /// `includePending: false` only what has landed on L1.
+    #[graphql(complexity = 0)]
+    async fn total_count(&self, ctx: &Context<'_>) -> async_graphql::Result<i32> {
+        let pool = ctx.data::<PgPool>()?;
+        let total =
+            postgres_store::content::count_posts(pool, self.author, self.include_pending).await?;
+        Ok(i32::try_from(total).unwrap_or(i32::MAX))
+    }
+}
+
+/// A page of the post listing — every post (`author` None) or one
+/// person's — in the listing's two cursor namespaces.
+pub(crate) async fn posts_connection(
+    ctx: &Context<'_>,
+    author: Option<Uuid>,
+    page: KeysetPage,
+    include_pending: bool,
+) -> async_graphql::Result<PostConnection> {
+    let pool = ctx.data::<PgPool>()?;
+    let cursor = content_cursor(page.cursor);
+    let listing = match author {
+        None => {
+            postgres_store::content::list_posts(
+                pool,
+                cursor,
+                page.backward,
+                page.limit + 1,
+                include_pending,
+            )
+            .await?
+        }
+        Some(author) => {
+            postgres_store::content::list_posts_by_author(
+                pool,
+                author,
+                cursor,
+                page.backward,
+                page.limit + 1,
+                include_pending,
+            )
+            .await?
+        }
+    };
+    let horizon = listing.horizon;
+    Ok(keyset_connection_with(
+        listing.items,
+        &page,
+        |p| listing_cursor_key(p, horizon),
+        PostType,
+        PostConnectionFields {
+            author,
+            include_pending,
+        },
+    ))
+}
+
+/// A page of one person's comments, newest-first, pending entries ahead.
+async fn authored_comments_connection(
+    ctx: &Context<'_>,
+    author: Uuid,
+    page: KeysetPage,
+    include_pending: bool,
+) -> async_graphql::Result<CommentConnection> {
+    let pool = ctx.data::<PgPool>()?;
+    let listing = postgres_store::content::comments_by_author(
+        pool,
+        author,
+        content_cursor(page.cursor),
+        page.backward,
+        page.limit + 1,
+        include_pending,
+    )
+    .await?;
+    let horizon = listing.horizon;
+    Ok(keyset_connection_with(
+        listing.items,
+        &page,
+        |c| listing_cursor_key(c, horizon),
+        CommentType,
+        CommentConnectionFields {
+            scope: CommentScope::Author(author),
+            include_pending,
+        },
+    ))
 }
 
 /// A keyset cursor: the landing-order key, plus — on content
 /// connections — the entry's own id. Cursors are opaque per the Relay
 /// spec, so what rides inside is the server's to choose; the id is what
 /// lets a pending entry that has since landed be found again instead of
-/// served twice (api-spec.md "Pagination").
+/// served twice (api-spec.md "Pagination"). A listing that pages across
+/// the settling and landed namespaces also carries its walk's horizon
+/// (`ContentCursor::horizon`), the key of record its first page was read
+/// as of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CursorKey {
     pub epoch: i64,
     pub position: i64,
     pub id: Option<Uuid>,
+    pub horizon: Option<(i64, i64)>,
 }
 
 impl CursorKey {
@@ -5862,24 +6330,30 @@ impl CursorKey {
 pub(crate) fn content_cursor(
     key: Option<CursorKey>,
 ) -> Option<postgres_store::content::ContentCursor> {
-    key.map(|k| postgres_store::content::ContentCursor {
-        order: postgres_store::content::LandingOrder {
-            landed_epoch: k.epoch,
-            position: k.position,
-        },
+    use postgres_store::content::{ContentCursor, LandingOrder};
+    let order = |(landed_epoch, position)| LandingOrder {
+        landed_epoch,
+        position,
+    };
+    key.map(|k| ContentCursor {
+        order: order((k.epoch, k.position)),
         id: k.id,
+        horizon: k.horizon.map(order),
     })
 }
 
-/// The wire cursor of one listing entry: its sort key and its id.
-pub(crate) fn content_cursor_key(
-    order: postgres_store::content::LandingOrder,
-    id: Uuid,
+/// The wire cursor of one listing entry, served by a walk under
+/// `horizon`: its place in that walk, its id, and the horizon.
+pub(crate) fn listing_cursor_key<T: postgres_store::content::Listed>(
+    entry: &T,
+    horizon: Option<postgres_store::content::LandingOrder>,
 ) -> CursorKey {
+    let cursor = postgres_store::content::ContentCursor::of(entry, horizon);
     CursorKey {
-        epoch: order.landed_epoch,
-        position: order.position,
-        id: Some(id),
+        epoch: cursor.order.landed_epoch,
+        position: cursor.order.position,
+        id: cursor.id,
+        horizon: cursor.horizon.map(|h| (h.landed_epoch, h.position)),
     }
 }
 
@@ -5946,18 +6420,29 @@ pub fn encode_landing_cursor(key: CursorKey) -> String {
         epoch,
         position,
         id,
+        horizon,
     } = key;
-    match id {
-        Some(id) => B64.encode(format!("{epoch}:{position}:{id}")),
-        None => B64.encode(format!("{epoch}:{position}")),
+    match (id, horizon) {
+        (Some(id), None) => B64.encode(format!("{epoch}:{position}:{id}")),
+        (None, None) => B64.encode(format!("{epoch}:{position}")),
+        (id, Some((he, hp))) => {
+            let id = id.map_or_else(|| HORIZON_NO_ID.to_string(), |id| id.to_string());
+            B64.encode(format!("{epoch}:{position}:{id}:{he}:{hp}"))
+        }
     }
 }
 
+/// The id slot of a cursor that carries a horizon but names no entry id
+/// (a record's place in the chronicle).
+const HORIZON_NO_ID: &str = "-";
+
 /// The wire form is `epoch:position[:id]`, the key of record and the
-/// optional entry id. A cursor without the trailing id is accepted and
-/// paginates on the key alone. Anything else is refused as an invalid
-/// cursor — a cursor is opaque, so a client holding one the server no
-/// longer reads restarts the walk.
+/// optional entry id, or `epoch:position:id:he:hp` with the walk's horizon
+/// (`-` in the id slot when there is none). A cursor without the trailing
+/// id is accepted and paginates on the key alone; one without a horizon
+/// pages as it did before the horizon was carried. Anything else is
+/// refused as an invalid cursor — a cursor is opaque, so a client holding
+/// one the server no longer reads restarts the walk.
 fn decode_landing_cursor(cursor: &str) -> async_graphql::Result<CursorKey> {
     let invalid = || super::query::bad_input("invalid cursor");
     let raw = B64.decode(cursor).map_err(|_| invalid())?;
@@ -5966,15 +6451,28 @@ fn decode_landing_cursor(cursor: &str) -> async_graphql::Result<CursorKey> {
     let [epoch, position, rest @ ..] = parts.as_slice() else {
         return Err(invalid());
     };
-    let id = match rest {
-        [] => None,
-        [id] => Some(Uuid::parse_str(id).map_err(|_| invalid())?),
+    let parse_id = |id: &str| Uuid::parse_str(id).map_err(|_| invalid());
+    let (id, horizon) = match rest {
+        [] => (None, None),
+        [id] => (Some(parse_id(id)?), None),
+        [id, he, hp] => {
+            let id = match *id {
+                HORIZON_NO_ID => None,
+                id => Some(parse_id(id)?),
+            };
+            let horizon = (
+                he.parse().map_err(|_| invalid())?,
+                hp.parse().map_err(|_| invalid())?,
+            );
+            (id, Some(horizon))
+        }
         _ => return Err(invalid()),
     };
     Ok(CursorKey {
         epoch: epoch.parse().map_err(|_| invalid())?,
         position: position.parse().map_err(|_| invalid())?,
         id,
+        horizon,
     })
 }
 
@@ -6086,7 +6584,7 @@ async fn comments_connection(
 ) -> async_graphql::Result<CommentConnection> {
     let pool = ctx.data::<PgPool>()?;
     let page = keyset_page(first, after, last, before)?;
-    let rows = postgres_store::content::comments_for_target(
+    let listing = postgres_store::content::comments_for_target(
         pool,
         thread.target,
         content_cursor(page.cursor),
@@ -6096,13 +6594,14 @@ async fn comments_connection(
         thread.order,
     )
     .await?;
+    let horizon = listing.horizon;
     Ok(keyset_connection_with(
-        rows,
+        listing.items,
         &page,
-        |c| content_cursor_key(c.sort_key(), c.id),
+        |c| listing_cursor_key(c, horizon),
         CommentType,
         CommentConnectionFields {
-            target: thread.target,
+            scope: CommentScope::Thread(thread.target),
             include_pending: thread.include_pending,
         },
     ))
@@ -6389,45 +6888,80 @@ mod page_tests {
     #[test]
     fn the_cursor_carries_the_key_of_record() {
         let id = Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+        let plain = CursorKey {
+            epoch: 7,
+            position: 3,
+            id: None,
+            horizon: None,
+        };
         for key in [
             CursorKey {
-                epoch: 7,
-                position: 3,
                 id: Some(id),
+                ..plain
             },
-            CursorKey {
-                epoch: 7,
-                position: 3,
-                id: None,
-            },
+            plain,
         ] {
             let wire = encode_landing_cursor(key);
             assert_eq!(decode_landing_cursor(&wire).expect("round-trips"), key);
         }
         assert_eq!(
-            B64.decode(encode_landing_cursor(CursorKey {
-                epoch: 7,
-                position: 3,
-                id: None,
-            }))
-            .expect("base64"),
+            B64.decode(encode_landing_cursor(plain)).expect("base64"),
             b"7:3"
         );
-        let earlier = CursorKey {
-            epoch: 7,
-            position: 3,
-            id: None,
-        };
+        let earlier = plain;
         let later = CursorKey {
-            epoch: 7,
             position: 4,
-            id: None,
+            ..plain
         };
         assert!(later.order() > earlier.order());
         for old in [format!("7:900:3:{id}"), "7:900:3".to_string()] {
             let refused = decode_landing_cursor(&B64.encode(old.as_bytes()))
                 .expect_err("an act-time cursor is refused");
             assert_eq!(refused.message, "invalid cursor", "{old}");
+        }
+    }
+
+    /// A listing cursor carries its walk's horizon and round-trips it, with
+    /// or without an entry id; a cursor issued before the horizon was
+    /// carried still decodes, horizon-less, and a malformed horizon is
+    /// refused like any other malformed cursor.
+    ///
+    /// A listing cursor round-trips its walk's horizon, and a cursor without one still decodes.
+    /// ´claim:pagination:a-listing-cursor-carries-its-walks-horizon´
+    #[test]
+    fn a_listing_cursor_carries_its_walks_horizon() {
+        let id = Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+        let settling = CursorKey {
+            epoch: i64::MAX,
+            position: 1_800_000_000_000_000,
+            id: Some(id),
+            horizon: Some((4, 2)),
+        };
+        let record = CursorKey {
+            epoch: 4,
+            position: 1,
+            id: None,
+            horizon: Some((4, 2)),
+        };
+        for key in [settling, record] {
+            let wire = encode_landing_cursor(key);
+            assert_eq!(decode_landing_cursor(&wire).expect("round-trips"), key);
+        }
+        assert_eq!(
+            B64.decode(encode_landing_cursor(record)).expect("base64"),
+            b"4:1:-:4:2"
+        );
+        let before_the_horizon = B64.encode(format!("{}:7:{id}", i64::MAX).as_bytes());
+        assert_eq!(
+            decode_landing_cursor(&before_the_horizon)
+                .expect("an older cursor still decodes")
+                .horizon,
+            None
+        );
+        for bad in ["4:1:-:4", "4:1:-:x:2", "4:1:nope:4:2"] {
+            let refused = decode_landing_cursor(&B64.encode(bad.as_bytes()))
+                .expect_err("a malformed horizon is refused");
+            assert_eq!(refused.message, "invalid cursor", "{bad}");
         }
     }
 

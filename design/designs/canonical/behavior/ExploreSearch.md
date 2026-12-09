@@ -2,6 +2,8 @@
 
 WHEN the reader types in explore.searchField -> the results refine as the reader types
 
+ALWAYS explore.searchField and the trigger row under it collapse together on the way down and return together on the way up, as History's search top does
+
 ALWAYS full matches stand before partial matches, a full match being a name or title equal to the query, case aside, each tier ordered by the reader's ranker and never newest by default GIVEN the order is Ranked
 
 ALWAYS what the ranker cannot score stands behind a visible seam, newest first GIVEN the order is Ranked
@@ -32,7 +34,7 @@ ALWAYS search matches names and titles, and never a body, a description or a bio
 
 ALWAYS plain text matches a person when any word of their display name or their handle starts with what is typed, as Mod finds Genesis Moderator and enesis finds nobody, and never needs an @
 
-ALWAYS plain text matches a thing when any word of its title, of its author's display name or of its author's handle starts with what is typed
+ALWAYS plain text matches a post when any word of its title or of its author's display name starts with what is typed, and never needs an @, while a handle match brings the person alone, what they made following only the @
 
 ALWAYS a comment result appears only for a query scoped by @handle or #tag
 

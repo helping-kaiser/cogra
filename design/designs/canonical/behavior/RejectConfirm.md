@@ -12,7 +12,7 @@ ALWAYS the dialog carries no error colour and no deletion language
 
 ALWAYS the invites list beneath the scrim stays inert while the dialog is up
 
-WHEN press Close it -> the dialog stays up until the closing answers AND Close it refuses a second press AND NEVER Close it dims
+WHEN press Close it -> the dialog stays up until the closing answers or the reader closes it AND Close it refuses a second press AND NEVER Close it dims
 
 WHEN the closing has not answered 200ms after the press -> Close it reads Closing it… AND NEVER a spinner appears
 
@@ -34,6 +34,10 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN Clo
 
 WHEN the closing is taken GIVEN the dialog was closed while it answered -> the line goes AND the row leaves this reader's list AND the applicant is told
 
-WHEN the closing does not go through GIVEN the dialog was closed while it answered -> the application's own row on Invites stands as it was AND says That didn't sign. in the failure voice followed by Retry, which asks the same act again, AND NEVER the snackbar carries the failure
+WHEN the closing does not go through GIVEN the dialog was closed while it answered -> the row on Invites stands as it was AND the line under the application's row reads That didn't go through. in the failure voice followed by Retry, which asks the same closing again, AND NEVER the snackbar carries the failure AND NEVER the closing stands as a row on DidntSign
+
+WHEN tap Retry under the application's row -> the same closing is asked again AND the line reads Closing it… once 200ms pass without an answer
+
+ALWAYS closing an application signs nothing, so its failure is never a signing's failure
 
 ALWAYS the failed closing's line stands under the application's row, its words and its Retry drawn as a removal's after Close

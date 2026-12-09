@@ -54,39 +54,15 @@ internal fun TraceStep.family(): TraceFamily? =
     carrying.records.firstOrNull()?.family ?: hops.first().records.firstOrNull()?.family
 
 /**
- * A step's title (RankPath.md:15-31), in the second person for the reader's
- * own steps in their own view and the third person for everyone else's — the
- * lender's included, under a borrowed view.
+ * A step's row title (RankPath.md:21-37): it names NO GIVER, the faces above
+ * the steps saying who gave it — `Published it`, `Opinion of @tobias`, `How
+ * they feel about #saltmaps`; the reader's own steps keep `Your` / `you` in
+ * their own view, and under a borrowed view every step takes the other
+ * person's form. A record says what it is in these same words
+ * (RankRecords.md:15).
  */
-fun stepTitle(path: TracePath, step: TraceStep, context: TraceContext): String {
-    val own = context.isOwn(giverOf(step, path))
-    return familyTitle(
-        family = step.family(),
-        own = own,
-        who = if (own) "You" else handleOf(giverOf(step, path)),
-        thing = thingName(path, step.to, context),
-        carrier = step.through.firstOrNull()?.let { thingName(path, it, context) },
-        comment = context.targetKind == TraceThingKind.COMMENT,
-    )
-}
-
-/** The family's drawn words; any family the boards draw no title for reads as the opinion it carries. */
-private fun familyTitle(
-    family: TraceFamily?,
-    own: Boolean,
-    who: String,
-    thing: String,
-    carrier: String?,
-    comment: Boolean,
-): String = when (family) {
-    TraceFamily.AFFINITY -> if (own) "How you feel about $thing" else "How $who feels about $thing"
-    // A comment reached through its own writing reads `wrote it` (RankPath.md:19).
-    TraceFamily.PUBLISH -> if (thing == "it" && comment) "$who wrote it" else "$who published $thing"
-    TraceFamily.REVIEW -> "$who replied to $thing"
-    TraceFamily.REFERENCE -> if (carrier == null) "$who cited $thing" else "$who cited $thing in $carrier"
-    TraceFamily.TAG -> if (carrier == null) "$who tagged $thing" else "$who tagged $thing $carrier"
-    else -> if (own) "Your opinion of $thing" else "$who's opinion of $thing"
-}
+fun stepTitle(path: TracePath, step: TraceStep, context: TraceContext): String =
+    familyTitle(step, own = context.isOwn(giverOf(step, path)), who = null, path, context)
 
 internal fun newestLanding(records: List<TraceRecord>): Instant? = records.maxOfOrNull { it.landedAt }
 

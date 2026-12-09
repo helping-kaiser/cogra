@@ -1,10 +1,11 @@
 // THE STREAM'S HELD STATE — the list it was opened from, narrowed, and where
 // the reader stands in it (Reel.md:3, :31-47; the reel packet's BD-R2 hold).
 //
-// WHAT IT HOLDS. "ALWAYS the stream carries only clips taller than they are
-// wide, from the list it was opened from narrowed to them in that list's order
-// — the feed it narrowed, Saved's cards, History's rows or the profile's posts
-// — and by no ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
+// WHAT IT HOLDS. "ALWAYS the stream carries every clip at least as tall as it
+// is wide, portrait or square, of the list it was opened from and only those,
+// that list narrowed to them in its order — the feed it narrowed, Saved's
+// cards, History's rows, the profile's posts or a tag page's list … and by no
+// ranking of its own" (Reel.md:3). So a session is that ORIGIN, the origin's
 // rows narrowed by the one predicate (`stream-clip.ts`), the clip on screen,
 // and the origin's own way to its next page. Nothing here ranks, sorts or
 // compares: rows enter in the origin's order and stay in it.
@@ -33,7 +34,8 @@
 import type { Outcome } from "@/lib/api/outcome";
 import type { PostView } from "@/lib/api/content-api";
 
-import { personHref, personOrigin } from "@/lib/ui/back-origin";
+import { onAccountChange } from "@/lib/session/account-change";
+import { backFor, personHref, personOrigin, tagOrigin } from "@/lib/ui/back-origin";
 
 import { isStreamClip } from "./stream-clip";
 
@@ -59,6 +61,17 @@ export type StreamOrigin =
        * Profile tab's root: the way back returns there, still naming it yours.
        */
       readonly byHandle?: boolean;
+    }
+  | {
+      /**
+       * A tag's page (TagPage.md:71; Reel.md:3, "a tag page's list, whose
+       * clips are the ones tagged with that tag"): `name` as the page was
+       * asked for, the name its own doors carry (`tagOrigin`).
+       */
+      readonly kind: "tag";
+      readonly name: string;
+      /** Where the tag page was itself opened from, which the way back hands it again. */
+      readonly from?: string | null;
     };
 
 /** The way back, by the stream's noun table (Reel.md:79, :85; readme §13, the nav-noun sweep). */
@@ -79,6 +92,11 @@ export function streamBack(origin: StreamOrigin): { readonly href: string; reado
             href: personHref(origin.handle, origin.from ?? null),
             label: origin.own ? "Back to your profile" : "Back to the profile",
           };
+    case "tag":
+      // "Back to with the tag's name from a tag page" (Reel.md:111), the
+      // blessed `Back to #<thattag>` — the origin table's own tag row, so the
+      // stream and the page's other doors cannot name it two ways.
+      return backFor(tagOrigin(origin.name, origin.from ?? null));
   }
 }
 
@@ -96,6 +114,11 @@ export function streamOriginToken(origin: StreamOrigin): string | null {
       return origin.kind;
     case "profile":
       return origin.own && origin.byHandle !== true ? "profile" : personOrigin(origin.handle, origin.from ?? null);
+    case "tag":
+      // The page's own `from` chained, so the bar lights the root the tag page
+      // stands in (readme.md:4147-4148, "a stream opened from a tag page lights
+      // that same root").
+      return tagOrigin(origin.name, origin.from ?? null);
   }
 }
 
@@ -131,6 +154,11 @@ export function atTheEnd(state: StreamState): boolean {
   return state.index === state.clips.length - 1 && !state.hasMore;
 }
 
+/** "Nothing here yet." — every clip the stream held has left it (round 73's `emptied`; jakob 2026-11-30, 29.4). */
+export function emptied(state: StreamState): boolean {
+  return state.clips.length === 0;
+}
+
 export class StreamSession {
   private state: StreamState;
   private readonly listeners = new Set<() => void>();
@@ -138,6 +166,21 @@ export class StreamSession {
   private failedLoad = false;
   /** The reader swiped up past the loaded clips since the last load landed. */
   private wanted = false;
+  /**
+   * EVERY CLIP THE LIST GAVE, in its order, the ones a hide took out included:
+   * `state.clips` is this less `drop`, so an Undo puts them back in their
+   * places (jakob 2026-11-30, 29.4).
+   */
+  private all: PostView[];
+  private drop: (clip: PostView) => boolean = () => false;
+  /** The clip that stood when the last clip left — where an Undo from the emptied stream stands again. */
+  private emptiedOn: string | null = null;
+  /**
+   * The authors already hidden when the stream first knew the reader's hidden
+   * set (`syncHidden`): their clips came with the list it was opened from — a
+   * hidden person's own profile — and stay; only a hide made since takes clips out.
+   */
+  private hiddenAtOpen: Set<string> | null = null;
 
   constructor(
     origin: StreamOrigin,
@@ -147,6 +190,7 @@ export class StreamSession {
     hasMore: boolean,
   ) {
     const clips = rows.filter(isStreamClip);
+    this.all = clips;
     const at = clips.findIndex((clip) => clip.id === startId);
     this.state = {
       origin,
@@ -165,6 +209,88 @@ export class StreamSession {
   /** Whether `postId` is one of the stream's clips — a return into it. */
   holds(postId: string): boolean {
     return this.state.clips.some((clip) => clip.id === postId);
+  }
+
+  /**
+   * THE READER'S HIDDEN SET, AS IT STANDS NOW (ReelMenu.md: "that person's
+   * clips leave the stream at once, the one on screen too"). `isHidden` is the
+   * set's answer; `known` says the set has been read, so the authors hidden
+   * before the stream opened can be told from a hide made on it. A person
+   * unhidden since leaves that first count, so hiding them again takes their
+   * clips out.
+   */
+  syncHidden(isHidden: (author: string) => boolean, known: boolean): void {
+    if (this.hiddenAtOpen === null) {
+      if (!known) return;
+      this.hiddenAtOpen = new Set(
+        this.all.map((clip) => clip.author?.id).filter((id): id is string => id != null && isHidden(id)),
+      );
+    }
+    const atOpen = this.hiddenAtOpen;
+    for (const author of atOpen) if (!isHidden(author)) atOpen.delete(author);
+    this.exclude((clip) => {
+      const author = clip.author?.id;
+      return author != null && isHidden(author) && !atOpen.has(author);
+    });
+  }
+
+  /**
+   * Takes out the clips `drop` names and puts back the ones it no longer
+   * names, each in its place in the list. THE SCREEN STAYS ON ITS CLIP while
+   * that clip stands (29.4: "Undo puts the clips back … and the screen stays on
+   * the clip it shows"); a clip on screen that leaves hands the screen to the
+   * next clip standing after it, else to the one before it (29.4: "a hidden
+   * last clip: the one before takes the screen"), else to no clip at all — the
+   * emptied stream, which stays.
+   */
+  exclude(drop: (clip: PostView) => boolean): void {
+    this.drop = drop;
+    this.reflow();
+  }
+
+  /**
+   * The clip `post.id` as it stands now — a removal's mark taken or learned
+   * (ReelMenu.md: "the stream stays on it"; round 73, 29.5: "its mark stands
+   * on reel.stage at once"). Nothing moves.
+   */
+  replace(post: PostView): void {
+    const at = this.all.findIndex((clip) => clip.id === post.id);
+    if (at < 0) return;
+    this.all = this.all.map((clip) => (clip.id === post.id ? post : clip));
+    this.reflow();
+  }
+
+  private reflow(): void {
+    const standing = onScreen(this.state)?.id ?? this.emptiedOn;
+    const clips = this.all.filter((clip) => !this.drop(clip));
+    if (clips.length === 0) {
+      this.emptiedOn = standing;
+      this.set({ clips, index: 0, fault: false });
+      return;
+    }
+    this.emptiedOn = null;
+    let index = standing === null ? 0 : clips.findIndex((clip) => clip.id === standing);
+    let handedBack = false;
+    if (index < 0) {
+      const from = this.all.findIndex((clip) => clip.id === standing);
+      const after = this.all.slice(from + 1).find((clip) => !this.drop(clip));
+      const before = this.all
+        .slice(0, Math.max(0, from))
+        .reverse()
+        .find((clip) => !this.drop(clip));
+      handedBack = after === undefined;
+      index = Math.max(0, clips.indexOf((after ?? before)!));
+    }
+    const moved = clips[index]?.id !== standing;
+    const same =
+      index === this.state.index &&
+      clips.length === this.state.clips.length &&
+      clips.every((clip, at) => clip === this.state.clips[at]);
+    if (same) return;
+    this.set({ clips, index, fault: moved ? false : this.state.fault });
+    // The clip before took the screen as the list's last loaded one: the
+    // clips after it are asked for, as on any arrival there.
+    if (handedBack) this.prefetch();
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -247,10 +373,13 @@ export class StreamSession {
         return;
       }
       hasMore = page.value.hasMore;
-      const known = new Set(this.state.clips.map((clip) => clip.id));
+      const known = new Set(this.all.map((clip) => clip.id));
       const arrived = page.value.rows.filter((row) => isStreamClip(row) && !known.has(row.id));
-      found = arrived.length > 0;
-      this.set({ clips: [...this.state.clips, ...arrived], hasMore });
+      this.all = [...this.all, ...arrived];
+      // A page whose clips are all a hidden person's brings none to the screen.
+      found = arrived.some((clip) => !this.drop(clip));
+      this.set({ hasMore });
+      this.reflow();
     }
     this.failedLoad = false;
     this.wanted = false;
@@ -260,9 +389,17 @@ export class StreamSession {
 
 let current: StreamSession | null = null;
 
+// The held list is the opening reader's — their feed, their Saved, their
+// History. When the tab's active account ends or changes it is let go, so
+// another account arriving on one of its clips is a cold link, never a
+// reader of that list.
+onAccountChange(() => {
+  current = null;
+});
+
 /**
- * A portrait clip's tap opens the stream on it (Reel.md:3; graph.json «post
- * media», «a portrait clip — the stream opens»): the surface hands its list
+ * A portrait or square clip's tap opens the stream on it (Reel.md:3; graph.json
+ * «post media», «a portrait or square clip — the stream opens»): the surface hands its list
  * as it stands — its rows, the tapped clip, and its own way to the next page.
  */
 export function openStream({

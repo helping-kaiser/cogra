@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.MediaShape
 import com.google.common.truth.Truth.assertThat
@@ -355,40 +357,49 @@ class MediaComponentsTest {
         compose.onNodeWithText("Removed under the platform's rules").assertIsDisplayed()
     }
 
-    /** Each reason carries its own second line (`REASONS`, SensitiveVeil.jsx; Removed.md:7). */
+    /**
+     * LadderStates.md:21, Removed.md:7, FeedRemoved.md:7, CommentRemoved.md:5:
+     * the author's mark reads `Removed by its author` with only the removal's
+     * date under it — no detail.
+     */
     @Test
-    fun eachReasonReadsItsOwnSecondLineAndItsWhen() {
+    fun theAuthorsMarkCarriesOnlyItsLineAndTheRemovalsDate() {
+        val mark = DataNode("feed.card.removalMark")
         compose.setContent {
-            Cogra2PreviewTheme {
-                Column {
-                    RemovedPlaceholder(RemovalReason.Author, timestamp = "2h")
-                    RemovedPlaceholder(RemovalReason.Platform)
-                }
-            }
+            Cogra2PreviewTheme { RemovedPlaceholder(RemovalReason.Author, timestamp = "2h", node = mark) }
         }
 
-        compose.onNodeWithText(
-            "The words and pictures are gone. The post's place in the thread, and every response, remain.",
-        ).assertIsDisplayed()
-        compose.onNodeWithText("A passed proposal removed it. The decision is public.").assertIsDisplayed()
-        compose.onNodeWithText("2h").assertIsDisplayed()
+        compose.onNodeWithTag("feed.card.removalMark.line").assertTextEquals("Removed by its author")
+        compose.onNodeWithTag("feed.card.removalMark.when").assertTextEquals("2h")
+        compose.onNodeWithTag("feed.card.removalMark.detail").assertDoesNotExist()
+        compose.onNodeWithText("The words and pictures are gone.", substring = true).assertDoesNotExist()
     }
 
-    /** A comment's mark swaps the noun in its second line and nothing else (CommentRemoved.md:5). */
+    /** LadderStates.md:23: the platform's mark keeps its detail and the removal's date under that. */
     @Test
-    fun aNoteReplacesTheSecondLineAndTheMarkStands() {
+    fun thePlatformsMarkCarriesItsDetailAndTheRemovalsDate() {
+        val mark = DataNode("postDetail.card.removalMark")
         compose.setContent {
-            Cogra2PreviewTheme {
-                RemovedPlaceholder(
-                    RemovalReason.Author,
-                    note = "The comment's place in the thread, and every response, remain.",
-                )
-            }
+            Cogra2PreviewTheme { RemovedPlaceholder(RemovalReason.Platform, timestamp = "20d", node = mark) }
         }
 
-        compose.onNodeWithText("Removed by its author").assertIsDisplayed()
-        compose.onNodeWithText("The comment's place in the thread, and every response, remain.").assertIsDisplayed()
-        compose.onNodeWithText("The words and pictures are gone.", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.card.removalMark.line").assertTextEquals("Removed under the platform's rules")
+        compose.onNodeWithTag("postDetail.card.removalMark.detail")
+            .assertTextEquals("A passed proposal removed it. The decision is public.")
+        compose.onNodeWithTag("postDetail.card.removalMark.when").assertTextEquals("20d")
+    }
+
+    /** ProfileDeleted.md:19: the deleted account's mark keeps its own second line. */
+    @Test
+    fun theDeletedAccountsMarkKeepsItsSecondLine() {
+        val mark = DataNode("profile.identity.removalMark")
+        compose.setContent { Cogra2PreviewTheme { RemovedPlaceholder(RemovalReason.Account, node = mark) } }
+
+        compose.onNodeWithTag("profile.identity.removalMark.line")
+            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag("profile.identity.removalMark.detail").assertTextEquals(
+            "Their name and profile are gone. What they signed stays on the graph and still credits them.",
+        )
     }
 
     // ---- The crop -----------------------------------------------------

@@ -259,6 +259,43 @@ class VideoStageTest {
     }
 
     @Test
+    fun aClipThatDrewAFrameAndBuffersIsStalledUntilTheDataComesBack() {
+        // The web's `waiting` and `playing`: Media3's STATE_BUFFERING while
+        // the clip is meant to play, reported by the surface showing it.
+        VideoStage.claim(context, clip, Any())
+        VideoStage.rendered(clip)
+
+        VideoStage.buffering(clip, true)
+        assertThat(VideoStage.stalled).isTrue()
+        VideoStage.buffering(clip, false)
+        assertThat(VideoStage.stalled).isFalse()
+    }
+
+    @Test
+    fun bufferingBeforeTheFirstFrameIsNoStall() {
+        // Before its first picture a clip is waiting for that picture, the
+        // other face of the same wait, never a stall.
+        VideoStage.claim(context, clip, Any())
+
+        VideoStage.buffering(clip, true)
+
+        assertThat(VideoStage.stalled).isFalse()
+    }
+
+    @Test
+    fun aStallEndsWithItsClipAndNoOtherClipCanStallIt() {
+        VideoStage.claim(context, clip, Any())
+        VideoStage.rendered(clip)
+        VideoStage.buffering(other, true)
+        assertThat(VideoStage.stalled).isFalse()
+
+        VideoStage.buffering(clip, true)
+        VideoStage.claim(context, other, Any())
+
+        assertThat(VideoStage.stalled).isFalse()
+    }
+
+    @Test
     fun aSurfaceForAnotherClipCannotLiftTheCover() {
         // Every surface bound to the one player hears its frames; only a
         // surface for the clip on stage speaks for it.

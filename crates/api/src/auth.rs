@@ -132,6 +132,34 @@ pub fn verify_access_token(cfg: &AuthConfig, token: &str) -> Option<Viewer> {
     })
 }
 
+/// The viewer a verified access token still speaks for (auth.md "Access
+/// token"): None once its session has ended — revoked for any reason, run
+/// out, or gone with its account — and once the account's deletion has
+/// executed, so a revocation takes effect at the session's next request,
+/// not at the token's expiry.
+///
+/// The token names the session row it was minted with (`jti`); a refresh
+/// since then has moved the session to a successor row, so the chain is
+/// followed to its live row, and that row is the viewer's session from
+/// here on — "the current session" of the session list, sign-out and
+/// "revoke all others" all name the session as it stands now.
+///
+/// A store fault keeps the viewer as the token names it: every resolver
+/// behind it reads the same store and fails on its own, and treating an
+/// outage as a sign-out would end every client's session at once.
+pub async fn live_viewer(pool: &PgPool, viewer: Viewer) -> Option<Viewer> {
+    match store::live_session(pool, viewer.session_id, viewer.user_id).await {
+        Ok(live) => live.map(|session_id| Viewer {
+            user_id: viewer.user_id,
+            session_id,
+        }),
+        Err(e) => {
+            tracing::warn!(error = %e, "session liveness check failed; keeping the viewer");
+            Some(viewer)
+        }
+    }
+}
+
 /// A freshly generated secret: the url-safe token the client stores and
 /// the SHA-256 hash the database stores. Raw token material never
 /// persists (auth.md "Refresh token").
@@ -400,6 +428,7 @@ pub async fn refresh_session(
     let sealed = seal_successor(refresh_token, &secret.token)?;
     if !store::rotate_session(
         pool,
+        session.user_id,
         session.id,
         new_id,
         &secret.hash,
@@ -550,6 +579,101 @@ mod tests {
         let other = AuthConfig::ephemeral().expect("cfg");
         assert!(verify_access_token(&other, &token).is_none());
         assert!(verify_access_token(&cfg, "not-a-token").is_none());
+    }
+
+    /// Signs arbitrary claims with the config's own EdDSA key, so a test
+    /// can shape a token the minting path would never produce.
+    fn signed(cfg: &AuthConfig, claims: &serde_json::Value) -> String {
+        jsonwebtoken::encode(&Header::new(Algorithm::EdDSA), claims, &cfg.encoding_key)
+            .expect("signs")
+    }
+
+    fn claims_expiring_at(exp: i64) -> serde_json::Value {
+        serde_json::json!({
+            "sub": Uuid::new_v4(),
+            "iat": exp - ACCESS_TTL_MINUTES * 60,
+            "exp": exp,
+            "jti": Uuid::new_v4(),
+        })
+    }
+
+    /// Pins the expiry rule as jsonwebtoken's default `Validation` sets it:
+    /// `exp` is checked with a 60-second leeway, so a token 30 s past its
+    /// expiry still verifies and one 120 s past it does not.
+    ///
+    /// An access token is refused once its expiry lies more than the sixty-second leeway in the past.
+    /// ´claim:auth:an-access-token-dies-a-minute-after-its-expiry´
+    #[test]
+    fn an_expired_access_token_is_refused_past_the_leeway() {
+        let cfg = AuthConfig::ephemeral().expect("cfg");
+        let now = Utc::now().timestamp();
+        assert!(verify_access_token(&cfg, &signed(&cfg, &claims_expiring_at(now - 30))).is_some());
+        assert!(verify_access_token(&cfg, &signed(&cfg, &claims_expiring_at(now - 120))).is_none());
+    }
+
+    /// A token without `exp` is refused: `exp` is a required claim, not
+    /// one that is checked only when present.
+    ///
+    /// An access token that carries no expiry is refused rather than treated as never expiring.
+    /// ´claim:auth:an-access-token-without-expiry-is-refused´
+    #[test]
+    fn an_access_token_without_expiry_is_refused() {
+        let cfg = AuthConfig::ephemeral().expect("cfg");
+        let claims = serde_json::json!({
+            "sub": Uuid::new_v4(),
+            "iat": Utc::now().timestamp(),
+            "jti": Uuid::new_v4(),
+        });
+        assert!(verify_access_token(&cfg, &signed(&cfg, &claims)).is_none());
+    }
+
+    /// Only EdDSA verifies. The HMAC case is the classic algorithm
+    /// confusion: an attacker who knows the service's public key signs
+    /// HS256 with that key's PEM as the shared secret.
+    ///
+    /// An access token whose header names any algorithm but EdDSA is refused, even one keyed by the service's own public key.
+    /// ´claim:auth:an-access-token-under-another-algorithm-is-refused´
+    #[test]
+    fn an_access_token_under_another_algorithm_is_refused() {
+        let seed = [7u8; 32];
+        let cfg = AuthConfig::from_seed(seed).expect("cfg");
+        let public_pem = SigningKey::from_bytes(&seed)
+            .verifying_key()
+            .to_public_key_pem(LineEnding::LF)
+            .expect("pem");
+        let claims = claims_expiring_at(Utc::now().timestamp() + 600);
+        for secret in [
+            public_pem.as_bytes(),
+            b"some other shared secret".as_slice(),
+        ] {
+            let forged = jsonwebtoken::encode(
+                &Header::new(Algorithm::HS256),
+                &claims,
+                &EncodingKey::from_secret(secret).expect("hmac key"),
+            )
+            .expect("signs");
+            assert!(verify_access_token(&cfg, &forged).is_none());
+        }
+        assert!(verify_access_token(&cfg, &signed(&cfg, &claims)).is_some());
+    }
+
+    /// A good token's payload swapped for one naming another subject, the
+    /// header and signature left as minted, fails the signature check.
+    ///
+    /// An access token whose payload was altered after signing is refused.
+    /// ´claim:auth:a-tampered-access-token-is-refused´
+    #[test]
+    fn a_tampered_access_token_payload_is_refused() {
+        let cfg = AuthConfig::ephemeral().expect("cfg");
+        let token = mint_access_token(&cfg, Uuid::new_v4(), Uuid::new_v4()).expect("mints");
+        let parts: Vec<&str> = token.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        let payload = URL_SAFE_NO_PAD.encode(
+            serde_json::to_vec(&claims_expiring_at(Utc::now().timestamp() + 600)).expect("json"),
+        );
+        let tampered = format!("{}.{payload}.{}", parts[0], parts[2]);
+        assert!(verify_access_token(&cfg, &tampered).is_none());
+        assert!(verify_access_token(&cfg, &token).is_some());
     }
 
     /// A password hash verifies the password it was made from and rejects every other.

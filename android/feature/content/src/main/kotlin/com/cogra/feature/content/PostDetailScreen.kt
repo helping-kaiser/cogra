@@ -52,11 +52,17 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
+import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -78,7 +84,6 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.content.reply.ReplyTargetKind
-import com.cogra.feature.saved.ComfortRowLine
 import com.cogra.feature.saved.SavedHost
 import com.cogra.feature.saved.asHiddenPerson
 import com.cogra.feature.saved.rememberHiddenSet
@@ -150,7 +155,7 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.
@@ -216,9 +221,16 @@ fun PostDetailRoute(
             onRequireAccount = onRequireAccount,
             backDescription = originBack(from),
             landOn = landOn,
+            // FROM THE STREAM, THE CLIP'S TAP GOES BACK INTO IT at the clip the
+            // reader left (PostDetailVideo.md:33): the stream is the entry under
+            // this one, its place held.
+            onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
         )
     }
 }
+
+/** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
+const val POST_FROM_STREAM = "stream"
 
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
@@ -238,6 +250,7 @@ private fun originBack(from: String?): String? = when {
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
+    from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }
@@ -387,10 +400,20 @@ fun PostDetailScreen(
      * Still settling and says so once on its snackbar.
      */
     published: Boolean = false,
+    /**
+     * Where the clip's own tap goes in place of the fullscreen viewer: back
+     * into the stream the reader came from (PostDetailVideo.md:33). Null
+     * opens the viewer, as from anywhere else (:35).
+     */
+    onClipTap: (() -> Unit)? = null,
 ) {
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
     val post = rememberMarked(state.post)
+    // THE ANSWER NO IS THE WHOLE SCREEN (PostNotFound.md:3, CommentNotFound.md:3):
+    // nothing on it retries and nothing on it acts on a post (:7) — no ⋮, no
+    // pull, no thread — even over a post this device still holds from before.
+    val unresolved = state.unresolved
     val snackbar = remember { SnackbarHostState() }
     // THE PAGE'S SNACKBAR (`postDetail.snackbar`): the scope is the screen's,
     // so a confirmation outlives the sheet that raised it.
@@ -460,7 +483,7 @@ fun PostDetailScreen(
                         node = header,
                         action = {
                             DetailMenu(
-                                post = post,
+                                post = post.takeUnless { unresolved },
                                 viewerId = viewerId,
                                 onEdit = onEdit,
                                 onCite = onReference,
@@ -516,17 +539,13 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed,
+                        enabled = pullArmed && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        state.notFound -> ErrorLine(
-                            R.string.content_error_not_found,
-                            "detail_not_found",
-                            modifier = Modifier.padding(24.dp),
-                        )
+                        unresolved -> NotFoundPage(comment = state.commentNotFound)
                         state.transportFault != null && state.post == null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -551,36 +570,18 @@ fun PostDetailScreen(
                             testTag = "detail_loading",
                             modifier = Modifier.padding(24.dp),
                         )
+                        // A transport fault never blanks content already on
+                        // screen, and it surfaces where the failed fetch was
+                        // requested: a failed refresh above the card, in the
+                        // page's flow (PostDetailBody), a failed comments page
+                        // at the load-more slot in the thread (android.md
+                        // "Degrade, never crash").
                         post != null -> Column(modifier = Modifier.fillMaxSize()) {
-                            // A transport fault never blanks content already
-                            // on screen, and it surfaces where the failed
-                            // fetch was requested: a failed refresh on this
-                            // banner, a failed comments page at the load-more
-                            // slot in the thread (android.md "Degrade, never
-                            // crash").
-                            if (state.transportFault == TransportFault.REFRESH) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ErrorLine(
-                                        R.string.content_error_transport,
-                                        "detail_transport_banner",
-                                    )
-                                    TextButton(
-                                        onClick = onRefresh,
-                                        modifier = Modifier.testTag("detail_retry"),
-                                    ) {
-                                        Text(stringResource(R.string.content_retry))
-                                    }
-                                }
-                            }
                             PostDetailBody(
                                 state = state,
                                 post = post,
                                 listState = listState,
+                                onRetryRefresh = onRefresh,
                                 onSwapToNewer = onSwapToNewer,
                                 onReveal = onReveal,
                                 onOpenActor = onOpenActor,
@@ -590,6 +591,7 @@ fun PostDetailScreen(
                                 onShare = share,
                                 stanceControl = stanceControl,
                                 saved = savedHost,
+                                onClipTap = onClipTap,
                             )
                         }
                     }
@@ -602,8 +604,8 @@ fun PostDetailScreen(
             }
         }
 
-        if (commentsOpen) {
-            commentsSheet { commentsOpen = false }
+        ThreadOverPost(open = commentsOpen, mayOpen = state.threadMayOpen, sheet = commentsSheet) {
+            commentsOpen = false
         }
         // ONLY THE POST'S OWN TERMS REACH THIS MOUNT, so it is never stacked
         // (design/readme.md:2364). A comment's terms are raised from inside the
@@ -620,7 +622,7 @@ fun PostDetailScreen(
         // post stands as Removed here: the header keeps its ⋮, less Edit, Mark
         // as sensitive and Remove, the mark in the words' and pictures' place
         // (Removed.md:3, :11).
-        if (removeOpen) DetailRemoveConfirm(post, onClose = { removeOpen = false })
+        DetailRemoveConfirm(open = removeOpen, post = post, onClose = { removeOpen = false })
         // A READING, over the detail, the post still open beneath it (CitedBy.md:3).
         val readings = postReadings(onOpenPost, onOpenActor, "detail", registered = true)
         ReadingSheet(reading, post?.id, readings) { reading = null }
@@ -632,10 +634,25 @@ fun PostDetailScreen(
     }
 }
 
-/** The post's think-twice dialog over the detail, once the post is read. */
+/**
+ * The thread over the post, while it is [open]. A landing's thread waits for
+ * its comment to answer and never opens over one that is not there, nor over
+ * the answer no ([mayOpen]; CommentNotFound.md:3).
+ */
 @Composable
-private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
-    if (post == null) return
+private fun ThreadOverPost(
+    open: Boolean,
+    mayOpen: Boolean,
+    sheet: @Composable (onDismiss: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (open && mayOpen) sheet(onDismiss)
+}
+
+/** The post's think-twice dialog over the detail, while [open] and once the post is read. */
+@Composable
+private fun DetailRemoveConfirm(open: Boolean, post: PostView?, onClose: () -> Unit) {
+    if (!open || post == null) return
     RemoveConfirm(
         kind = RemovalKind.Post,
         nodeId = post.id,
@@ -644,6 +661,32 @@ private fun DetailRemoveConfirm(post: PostView?, onClose: () -> Unit) {
         testTag = "post_remove_confirm",
         node = POST_DETAIL / "dialog",
         answerKeyed = true,
+    )
+}
+
+/**
+ * THE ANSWER NO, `PostNotFound` and `CommentNotFound` (their screens'
+ * `EmptyState` in a `8px 24px` column): the answer arrived and it was no,
+ * so it is the not-found family's calm statement, never `TransportError`'s
+ * voice or its colour, and nothing on it retries (PostNotFound.md:5, :7).
+ * The header above it keeps only its back arrow.
+ */
+@Composable
+private fun NotFoundPage(comment: Boolean) {
+    // The comment that was asked for, before the post that carries it: the
+    // link named a comment (CommentNotFound.md:3).
+    val (title, testTag) = if (comment) {
+        R.string.content_comment_not_found to "detail_comment_not_found"
+    } else {
+        R.string.content_post_not_found to "detail_not_found"
+    }
+    EmptyState(
+        testTag = testTag,
+        title = stringResource(title),
+        // The screen's column stretches the state across its gutters.
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.x6, vertical = Space.x2),
     )
 }
 
@@ -715,12 +758,53 @@ private fun DetailMenu(
     )
 }
 
+/**
+ * A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`): the
+ * clip leaves the card body, heads the column above it, and wears the full
+ * transport. A post of pictures is untouched — its gallery is still the card's
+ * body. A removed record has no clip to raise.
+ */
+private fun PostView.detailClip(): MediaItem? =
+    if (removed) null else attachments.firstOrNull { it.isVideo }?.toItem()
+
+/**
+ * THE CARD'S OWN LINE IN ITS SLOT (RowSigning.md:25): a save or unsave of this
+ * post that did not go through, or its removal closed on (RemoveConfirm.md
+ * :23-29, :37).
+ */
+@Composable
+private fun rememberDetailRowLine(saved: SavedHost?, postId: String): (@Composable () -> Unit)? {
+    val removal = rememberRemovalLine(postId)
+    val line = saved?.comfortLine(postId) ?: removal
+    return line?.let { { RowLine(it, "detail_row_line") } }
+}
+
+/**
+ * A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md:15;
+ * `PostDetail`'s `read` = `refresh-failed`): the feed's refresh shape with the
+ * post's noun, directly above the post, which stays readable and live under
+ * it; Retry reads the post again and the line goes once a read arrives (:17).
+ * The board's `8px 16px 0`, and the column's 12px gap under it.
+ */
+@Composable
+private fun DetailRefreshFault(shown: Boolean, onRetry: () -> Unit) {
+    if (!shown) return
+    RefreshFault(
+        message = stringResource(R.string.content_post_refresh_fault),
+        onRetry = onRetry,
+        node = POST_DETAIL / "refreshFault",
+        modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 12.dp),
+    )
+}
+
 @Composable
 private fun PostDetailBody(
     state: PostDetailUiState,
     post: PostView,
     /** Hoisted: the refresh gesture is gated on this list's own place. */
     listState: LazyListState,
+    /** The refresh fault's Retry: the post is read again (PostDetail.md:17). */
+    onRetryRefresh: () -> Unit,
     onSwapToNewer: () -> Unit,
     /** A reader chose to look at one veiled body, as it stands. */
     onReveal: (String, SensitiveMark) -> Unit,
@@ -734,25 +818,20 @@ private fun PostDetailBody(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     saved: SavedHost?,
+    /** The clip's tap back into the stream, where the reader came from it; null opens the viewer. */
+    onClipTap: (() -> Unit)?,
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
     val removed = post.removed
-    // A VIDEO POST'S DETAIL IS ITS OWN BOARD (`screens/PostDetailVideo.jsx`):
-    // the clip leaves the card body, heads the column above it, and wears the
-    // full transport. A post of pictures is untouched — its gallery is still
-    // the card's body. A removed record has no clip to raise.
-    val clip = if (removed) {
-        null
-    } else {
-        post.attachments.firstOrNull { it.isVideo }?.toItem()
-    }
+    val clip = post.detailClip()
     // THE FULLSCREEN VIEWER, over one of this post's attachments (DV-01/H-25).
     // Null is closed; the number is which attachment it opened on. It is held
     // here rather than in the card because "it never changes the underlying
     // route" (`MediaViewer.jsx:26`) — a layer over this screen, so this screen
     // owns whether it is up.
     var viewerAt by rememberSaveable { mutableStateOf<Int?>(null) }
+    val openClip = onClipTap ?: { viewerAt = 0 }
     val attachments = remember(post.attachments) { post.attachments.map { it.toItem() } }
     // ONE SCOPE FOR THE WHOLE POST (jakob 2026-09-24, the detail-clip veil
     // ruling; `SensitiveScope` in design/components/honesty/SensitiveVeil.jsx):
@@ -800,12 +879,13 @@ private fun PostDetailBody(
                 // post's clip too), in this same row: in the page's flow, it
                 // scrolls away with the post and is never pinned (:11).
                 NewerVersionLine(state.newer != null, onSwapToNewer, POST_DETAIL / "newerVersion")
+                DetailRefreshFault(state.transportFault == TransportFault.REFRESH, onRetryRefresh)
                 if (clip != null) {
                     // The clip's two routes into the viewer — the bar's
                     // fullscreen toggle and the clip's own tap (graph.json,
                     // `PostDetailVideo` via 19 and via 3; PostDetailVideo.md:35/37).
                     // A post carries one clip, so the viewer opens on it.
-                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = { viewerAt = 0 })
+                    VeiledDetailClip(clip, veiled = clipVeiled, onReveal = reveal, onOpenViewer = openClip)
                 }
                 DetailCard(
                     post = post,
@@ -823,10 +903,8 @@ private fun PostDetailBody(
                     onOpenComments = onOpenComments,
                     onShare = onShare,
                     stanceControl = stanceControl,
+                    rowLine = rememberDetailRowLine(saved, post.id),
                 )
-                // THE ROW LINE under the face (RowSigning.md): a save or
-                // unsave of this post that did not go through.
-                ComfortRowLine(saved, post.id, "detail_row_line", Modifier.padding(horizontal = Space.x4))
             }
         }
     }
@@ -912,6 +990,8 @@ private fun DetailCard(
     onOpenComments: () -> Unit,
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+    /** The card's own row line, for its slot under the action row. */
+    rowLine: (@Composable () -> Unit)? = null,
 ) {
     // Keyed by the post's id, the key the feed's card and the web's carry.
     val card = POST_DETAIL / "card"
@@ -978,6 +1058,7 @@ private fun DetailCard(
                 onShare = onShare,
                 stanceControl = stanceControl,
                 node = card,
+                rowLine = rowLine,
             )
         }
     }
@@ -1006,6 +1087,7 @@ private fun DetailCardFoot(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
     node: DataNode,
+    rowLine: (@Composable () -> Unit)?,
 ) {
     if (post.landing.isPending) {
         PendingMarker(testTag = "detail_pending")
@@ -1019,46 +1101,61 @@ private fun DetailCardFoot(
         CoversSurface(open = refsOpen, kind = CoverKind.Suspend)
         TopicsLine(
             topics = post.topics,
-            references = post.references,
+            referenceCount = post.citationCount,
             onOpenTopic = onOpenTopic,
             testTagPrefix = "detail_post",
             onOpen = { refsOpen = true },
             node = node / "tagsLine",
         )
         if (refsOpen) {
+            // The detail's own read carries the list; a post painted off a
+            // card ([com.cogra.domain.content.SeenPosts]) has the count only,
+            // and its sheet reads the rows if it rises before the read lands.
             RefsSheet(
                 topics = post.topics,
-                references = post.references,
+                node = post.citingNode,
+                referenceCount = post.citationCount,
+                held = post.references,
                 onDismiss = { refsOpen = false },
                 onOpenTopic = onOpenTopic,
                 onOpenActor = onOpenActor,
                 onOpenPost = onOpenPost,
                 testTagPrefix = "detail_post",
+                registered = POST_DETAIL / "refsSheet",
             )
         }
     }
-    PostAffordanceRow(
-        commentCount = commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = "detail_post",
-        node = node / "actionRow",
-        // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the figure
-        // the latest fetch of the post found, wherever the detail was opened
-        // from; a post still settling reads the dash (ComposeLanded.md:5).
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = node / "actionRow" / "score",
-                testTag = "detail_post_score",
-                dashWhileSettling = true,
-            )
-        },
-    ) {
-        stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
+    // RemoveConfirm.md:37): the row and its slot are one child of the card.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = "detail_post",
+                node = node / "actionRow",
+                // THE DETAIL WEARS ITS POST'S STANDING (PostDetail.md:17-19): the
+                // figure the latest fetch of the post found, wherever the detail
+                // was opened from; a post still settling reads the dash
+                // (ComposeLanded.md:5).
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = node / "actionRow" / "score",
+                        testTag = "detail_post_score",
+                        dashWhileSettling = true,
+                    )
+                },
+            ) {
+                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+            }
+        }
+        RowLineSlotLines(slot, hostLine = rowLine)
     }
 }
 

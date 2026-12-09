@@ -28,8 +28,25 @@
    REGISTERED under the `recoveryCode` prefix (round 28, seam 254 A1), with
    `RecoveryCodeMismatch`: the empty band `header`, `title`, and the card
    `code`, holding the master's parts — the code's `value`, the `explainer`,
-   `copy`, the confirm field `confirm` and `done`. */
+   `copy`, the confirm field `confirm` and `done`.
+
+   THE `state` CHIP (round 83, part c; seam 564, 6) draws the screen's
+   answers in `RecoveryCode.md`'s words, the default `rest` the screen as it
+   always stood. `copied`: the browser's `Code copied` under Copy, the
+   master's `copied`; `copy-failed`: the refused copy's line in the same
+   place. `failed` and `refused`: the code typed back and `I've written it
+   down` pressed, the press's line above it, `That didn't send. Try again.`
+   or `That didn't go through. Try again.`, the master's `fault`, the
+   button staying the retry. `back`: a press of Back answered by the
+   snackbar `Type the code back to finish`, 16px off the foot of a page
+   with no bar (`SettingsUnhidden`'s), the screen staying — the page's
+   `snackbar`. Each answer of the card is a chip copy of `code`, keyed by
+   its value; `rest` keeps the names unkeyed. */
 export const NODE = "recoveryCode";
+export const PROPS = { state: { editor: "enum", options: ["rest", "copied", "copy-failed", "failed", "refused", "back"], default: "rest" } };
+export const VALS = `restShown: ["rest", "back"].includes(this.props.state) ? "block" : "none", copiedShown: this.props.state === "copied" ? "block" : "none", copyFailedShown: this.props.state === "copy-failed" ? "block" : "none", failedShown: this.props.state === "failed" ? "block" : "none", refusedShown: this.props.state === "refused" ? "block" : "none", backShown: this.props.state === "back" ? "contents" : "none"`;
+const RECOVERY_CODE_FIXTURE = "7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6C";
+const RECOVERY_CODE_EXPLAINER = "This is the only way to restore your key. It is shown once and never stored — keep it offline, written down, somewhere safe.";
 export function Screen() {
   return (
     <>
@@ -49,15 +66,36 @@ export function Screen() {
         </h1>
 
         <div style={{ marginTop: 24 }}>
-          <Card node="code">
-            <RecoveryCode
-              code="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6C"
-              explainer="This is the only way to restore your key. It is shown once and never stored — keep it offline, written down, somewhere safe."
-              node="code"
-            />
-          </Card>
+          <div style={{ display: "{{restShown}}" }}>
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} node="code" />
+            </Card>
+          </div>
+          <div style={{ display: "{{copiedShown}}" }} data-node-chip="state" data-node-key="copied">
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultCopy="copied" node="code" />
+            </Card>
+          </div>
+          <div style={{ display: "{{copyFailedShown}}" }} data-node-chip="state" data-node-key="copy-failed">
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultCopy="failed" node="code" />
+            </Card>
+          </div>
+          <div style={{ display: "{{failedShown}}" }} data-node-chip="state" data-node-key="failed">
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultTypedBack={RECOVERY_CODE_FIXTURE} fault="That didn't send. Try again." node="code" />
+            </Card>
+          </div>
+          <div style={{ display: "{{refusedShown}}" }} data-node-chip="state" data-node-key="refused">
+            <Card node="code">
+              <RecoveryCode code={RECOVERY_CODE_FIXTURE} explainer={RECOVERY_CODE_EXPLAINER} defaultTypedBack={RECOVERY_CODE_FIXTURE} fault="That didn't go through. Try again." node="code" />
+            </Card>
+          </div>
         </div>
       </div>
+      <span style={{ display: "{{backShown}}" }}>
+        <Snackbar message="Type the code back to finish" offset={16} node="snackbar" />
+      </span>
     </>
   );
 }

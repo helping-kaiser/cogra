@@ -59,7 +59,7 @@ import { DescribeCounter } from "@/lib/ui2/compose/picked-row";
 import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { ActsFooter, ActsSheet, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import { ActsFooter, ActsSheet, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
 import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { CoverCrop } from "@/lib/ui2/compose/cover-crop";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -67,6 +67,7 @@ import type { Crop } from "@/lib/ui2/media/crop";
 import { TagEntryField } from "@/lib/ui/tag-entry-field";
 import { ReferenceEntryField } from "@/lib/ui/reference-entry-field";
 import { TransportError } from "@/lib/ui/transport-error";
+import { Button } from "@/lib/ui/button";
 import { licenseName, type License } from "@/lib/license";
 import {
   editActCount,
@@ -81,8 +82,10 @@ import {
   coverChosen,
   describedCount,
   editUploads,
+  failedClipRowLineOf,
   failedLineOf,
   failedUploadLine,
+  failureRefused,
   failureRetryable,
   pictureAltText,
   pictureId,
@@ -110,6 +113,57 @@ const FACTS = part(NODE, "facts");
 
 /** The header X's accessible name: the edit keeps no draft (CommentEditVideo, WizardHeader boards). */
 export const COMMENT_EDIT_LEAVE_LABEL = "Leave — the edit is discarded";
+
+/**
+ * THE EDIT BEFORE ITS CITATIONS ARE IN (`comment-editor.tsx`): the edit's own
+ * layer and header, so the ways out answer at once, and under them the house
+ * `Loading…` past 200ms — or, for a read with no answer, the house line over
+ * `Retry`. No field stands until the whole citation set is read.
+ */
+export function CommentEditWaiting({
+  late,
+  failed,
+  onRetry,
+  onLeave,
+}: {
+  late: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <div
+      data-testid="comment-edit"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit comment"
+      className={`${SCREEN_LAYER_STILL} z-40 flex flex-col bg-surface text-on-surface`}
+    >
+      <HeaderBar
+        title="Edit comment"
+        backLabel="Back to the thread"
+        onBack={onLeave}
+        onLeave={onLeave}
+        leaveLabel={COMMENT_EDIT_LEAVE_LABEL}
+      />
+      <div className="flex flex-col gap-3 px-6 pb-4 pt-3">
+        {late && !failed && (
+          <p role="status" aria-live="polite" data-testid="comment-edit-loading">
+            Loading…
+          </p>
+        )}
+        {failed && (
+          <div className="flex items-center gap-3">
+            <TransportError testId="comment-edit-load-failed" />
+            <Button testId="comment-edit-load-retry" variant="outline" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** The slow and the count lines, standing under the acts footer (CommentEdit.md). */
 const SLOW_LINE = "Still signing — the network is slow right now.";
@@ -155,6 +209,7 @@ export function CommentEditView({
   actsOpen,
   busy,
   held = false,
+  settling = false,
   slow = false,
   countChanged = false,
   fault = null,
@@ -220,6 +275,12 @@ export function CommentEditView({
   busy: boolean;
   /** A press is held at the upload gate, waiting on the bytes. */
   held?: boolean;
+  /**
+   * The comment or its last edit has not landed: the edit holds (CommentEdit.md:
+   * 159-167) — `commentEdit.settling` in the foot's place, the gate and the
+   * faults gone, `Sign the edit` visible and inert.
+   */
+  settling?: boolean;
   /** The press has gone 5s unanswered. */
   slow?: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
@@ -318,7 +379,15 @@ export function CommentEditView({
   const subline = slow ? SLOW_LINE : countChanged ? COUNT_CHANGED_LINE : null;
 
   let commit: ReactNode;
-  if (fault?.kind === "writeRule") {
+  if (settling) {
+    // THE HOLD (the board's `last: settling`): visible and inert, never a
+    // fault, never Retry, never the bug notice.
+    commit = (
+      <PillButton testId="comment-edit-save" node={part(NODE, "sign")} full disabled>
+        Sign the edit
+      </PillButton>
+    );
+  } else if (fault?.kind === "writeRule") {
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {
     commit = (
@@ -481,11 +550,11 @@ export function CommentEditView({
                       />
                     </div>
                     {clipUpload?.kind === "failed" && (
-                      // The family's clip line with its two ways out; a refusal
-                      // of the bytes offers Remove it alone — a retry cannot
-                      // make a clip smaller (UploadErrorLine).
+                      // That video didn't upload. with its two ways out; a
+                      // refusal of the bytes — a failed re-encode among them —
+                      // offers Remove it alone (CommentEditVideo.md:19, :71, :103).
                       <UploadErrorLine
-                        message={failedLineOf(gallery)}
+                        message={failedClipRowLineOf(gallery) ?? failedLineOf(gallery)}
                         onRetry={clipUpload.retryable ? onRetryUploads : undefined}
                         onRemove={() => onRemovePicture(pictureId(clip))}
                         testId="comment-edit-clip-error"
@@ -775,11 +844,13 @@ export function CommentEditView({
             {/* THE GATE: while the bytes the edit took go up, the seal's line
                 over the foot — naming the cover where the edit set one; failed,
                 its fault reading with Retry. */}
-            {faulted > 0 ? (
+            {settling ? null : faulted > 0 ? (
               <UploadStatusLine
                 done={0}
                 total={0}
                 failed
+                // Nothing retryable: the fact alone, no wait, no Retry (CommentEditVideo.md:101).
+                refused={failureRefused(gallery)}
                 failedCount={faulted}
                 message={failedLineOf(gallery)}
                 onRetry={retryable ? onRetryUploads : undefined}
@@ -800,14 +871,20 @@ export function CommentEditView({
               )
             )}
 
-            {/* What the edit would sign, and the way into the detail. */}
-            <ActsFooter
-              count={count}
-              onOpen={() => onActs(true)}
-              subline={subline}
-              testId="comment-edit-signed-actions"
-              node={part(NODE, "acts")}
-            />
+            {/* What the edit would sign, and the way into the detail — or,
+                while the last change settles, the hold's line in its place
+                (CommentEdit.md:159). */}
+            {settling ? (
+              <SettlingLine node={part(NODE, "settling")} />
+            ) : (
+              <ActsFooter
+                count={count}
+                onOpen={() => onActs(true)}
+                subline={subline}
+                testId="comment-edit-signed-actions"
+                node={part(NODE, "acts")}
+              />
+            )}
 
             {commit}
           </div>

@@ -38,9 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.v2.atom.ContentRow
 import com.cogra.core.designsystem.v2.atom.ContentRowDisc
 import com.cogra.core.designsystem.v2.atom.ContentRowSecond
@@ -107,25 +110,45 @@ fun NotificationsScreen(
     val list = rememberLazyListState()
     val shown = state.copy(notifications = state.notifications.filterNot { hidden.has(it.actor.id) })
     LoadNextAtTheTail(list, shown, onLoadMore)
+    // A PAGE A READER DWELLS IN COLLAPSES ITS TOP (design/readme.md "Browse
+    // collapses, task pins", backlog item 98): the header leaves on the way
+    // down and returns on the way up.
+    val collapsingTop = rememberCollapsingTop()
     Column(Modifier.fillMaxSize().dataNodeSurface()) {
-        PageHeader(
-            title = stringResource(R.string.notifications_title),
-            onBack = onBack,
-            backContentDescription = root.backLabel,
-            node = NOTIFICATIONS / "header",
-        )
-        when {
-            shown.loading && shown.notifications.isEmpty() -> Text(
-                stringResource(com.cogra.core.designsystem.R.string.loading_state),
-                modifier = Modifier.padding(16.dp).dataNode((NOTIFICATIONS / "list" / "loading").keyed("loading")),
+        CollapsingTopBand(collapsingTop) {
+            PageHeader(
+                title = stringResource(R.string.notifications_title),
+                onBack = onBack,
+                backContentDescription = root.backLabel,
+                node = NOTIFICATIONS / "header",
             )
-
-            shown.failed && shown.notifications.isEmpty() -> LoadFailed(onRetry)
-
-            shown.notifications.isEmpty() && !shown.hasNextPage -> Empty()
-
-            else -> NotificationList(list, shown, now, onOpen, onLoadMore)
         }
+        Column(Modifier.weight(1f).collapsingTop(collapsingTop)) {
+            NotificationsBody(shown, list, now, onRetry, onOpen, onLoadMore)
+        }
+    }
+}
+
+@Composable
+private fun NotificationsBody(
+    shown: NotificationsUiState,
+    list: LazyListState,
+    now: Instant,
+    onRetry: () -> Unit,
+    onOpen: (Notification, NotificationTarget?) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    when {
+        shown.loading && shown.notifications.isEmpty() -> Text(
+            stringResource(com.cogra.core.designsystem.R.string.loading_state),
+            modifier = Modifier.padding(16.dp).dataNode((NOTIFICATIONS / "list" / "loading").keyed("loading")),
+        )
+
+        shown.failed && shown.notifications.isEmpty() -> LoadFailed(onRetry)
+
+        shown.notifications.isEmpty() && !shown.hasNextPage -> Empty()
+
+        else -> NotificationList(list, shown, now, onOpen, onLoadMore)
     }
 }
 

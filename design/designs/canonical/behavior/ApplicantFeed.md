@@ -1,5 +1,11 @@
 # ApplicantFeed · `spec:design:behavior-applicant-feed`
 
+ALWAYS feed.didntSign stands under the applicant's own cards, the last of the head cards, as on the member's feed, GIVEN the Didn't sign page holds at least one of the applicant's acts
+
+ALWAYS the registration's own handshake keeps its landing card and never becomes a row on DidntSign
+
+WHEN tap feed.didntSign.review -> DidntSign opens
+
 ALWAYS the feed reads from the view of the issuer of the invite link the applicant registered through
 
 ALWAYS the band reads Browsing from @mira's view. naming that issuer
@@ -8,11 +14,29 @@ ALWAYS the band reads Browsing from a deleted account's view. GIVEN the issuer's
 
 ALWAYS the application rides the feed as task cards above the posts
 
+ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below the applicant's cards and feed.didntSign, in the posts' place, as on the member's feed
+
+ALWAYS feed.empty reads Nothing here yet., the line alone, GIVEN the feed's first page holds nothing and the seen tail admits no row
+
+ALWAYS the application's first read draws no wait of its own: the feed's own wait is the screen's one wait, and the cards stand when their read answers
+
+WHEN the application's read is answered with a fault -> feed.applicationFault stands in the cards' place, reading That didn't go through. with feed.applicationFault.retry ending the line AND NEVER the line takes the error colour
+
+WHEN tap feed.applicationFault.retry -> the application is read again AND the cards stand in the fault's place once it answers
+
+ALWAYS the application says nothing of its own GIVEN the reader is offline: the feed's fault line says it once
+
 ALWAYS feed.verifyCard stands GIVEN the email is not verified yet
 
 ALWAYS feed.keyCard stands GIVEN no key is attached to the application yet
 
-ALWAYS feed.keyCard.body reads Your application needs a key on this browser before @mira can approve it. on the web and Your application needs a key in this app before @mira can approve it. in the app
+ALWAYS feed.keyCard.title reads Create your key GIVEN the applicant has no key yet
+
+ALWAYS feed.keyCard.body reads Your application needs a key on this browser before @mira can approve it. on the web and Your application needs a key in this app before @mira can approve it. in the app GIVEN the applicant has no key yet
+
+ALWAYS feed.keyCard.title reads Attach your key GIVEN the applicant's own key is on this device and not attached
+
+ALWAYS feed.keyCard.body reads Your key is on this browser. It hasn't reached your application yet. on the web and Your key is in this app. It hasn't reached your application yet. in the app GIVEN the applicant's own key is on this device and not attached
 
 ALWAYS either owed step can be done first, and the other's card stands until it is
 
@@ -27,6 +51,10 @@ ALWAYS no figure counts down the seven days on any surface
 WHEN the email is verified -> feed.verifyCard leaves AND the cards still owed stay
 
 WHEN the key is attached -> feed.keyCard leaves AND the cards still owed stay
+
+WHEN the applicant's own key, on this device and not yet attached, fails to attach -> feed.keyCard reads Attach your key AND feed.keyCard.attachFault reads That didn't go through. with Retry at its end in the place of Create my key, in the card's own ink AND NEVER the line takes the error colour AND NEVER a fresh key is offered in its place AND NEVER the key is said to belong to another account
+
+WHEN tap the Retry of feed.keyCard.attachFault -> the same key is attached again AND feed.keyCard leaves once it is attached
 
 WHEN the last owed step is done -> the waiting card takes the task cards' place
 

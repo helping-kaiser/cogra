@@ -37,7 +37,9 @@ import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testHashtag
+import com.cogra.domain.testing.testMentionTarget
 import com.cogra.domain.testing.testParentOf
+import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.feature.content.edit.GatedMedia
 import com.cogra.feature.content.edit.ScriptedClips
 import com.cogra.feature.content.edit.ScriptedPictures
@@ -180,6 +182,8 @@ class CommentEditViewModelTest {
     private val media = ScriptedMedia()
     private val processor = ScriptedProcessor()
     private val references = ThrowingReferenceRepository()
+    private val removals = com.cogra.domain.testing.ScriptedRemovalRepository()
+    private val marks = com.cogra.domain.removal.RemovedMarks()
 
     private fun opened(
         media: MediaRepository = this.media,
@@ -194,6 +198,7 @@ class CommentEditViewModelTest {
             topics,
             ScriptedClips(),
             com.cogra.domain.testing.ScriptedSearchRepository(),
+            com.cogra.domain.testing.removedMeanwhile(removals, marks),
         )
         vm.start(TEST_COMMENT_ID, "A post")
         dispatcher.scheduler.advanceUntilIdle()
@@ -260,6 +265,47 @@ class CommentEditViewModelTest {
 
         assertThat(vm.state.value.transportFailed).isTrue()
         assertThat(vm.state.value.refusal).isNull()
+    }
+
+    /**
+     * A card counting 3 opens an edit holding exactly those 3 citations: the
+     * card carries only the count, and the edit's own read (`CommentForEdit`)
+     * carries the list beside it — the set the edit is reckoned against.
+     */
+    @Test
+    fun anEditOpenedFromACardCountingThreeHoldsAllThreeCitations() = runTest(dispatcher) {
+        val cited = listOf("ada", "mira", "sol").map { testReferenceClaim(testMentionTarget(it)) }
+        content.loaded = Outcome.Success(
+            CommentForEdit(
+                comment = testComment(TEST_COMMENT_ID, references = cited).copy(referenceCount = 3),
+                selfMark = SelfMarkView(sensitive = false, reason = null),
+            ),
+        )
+        val vm = opened()
+
+        val section = vm.state.value.referenceSection
+        // The rows name their targets by L2 id — what a write addresses.
+        assertThat(section.references.map { it.targetId }).containsExactly("user-ada", "user-mira", "user-sol")
+        assertThat(section.loaded.map { it.targetId }).containsExactly("user-ada", "user-mira", "user-sol")
+        // Loaded as the baseline: nothing staged, nothing withdrawn.
+        assertThat(section.adds).isEmpty()
+        assertThat(vm.state.value.canSign).isFalse()
+    }
+
+    /** A read that carried the count without the list never opens an edit that would lose citations. */
+    @Test
+    fun aReadWithoutTheListOpensNoEdit() = runTest(dispatcher) {
+        content.loaded = Outcome.Success(
+            CommentForEdit(
+                comment = testComment(TEST_COMMENT_ID, references = null).copy(referenceCount = 3),
+                selfMark = SelfMarkView(sensitive = false, reason = null),
+            ),
+        )
+        val vm = opened()
+
+        assertThat(vm.state.value.loading).isFalse()
+        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(vm.state.value.referenceSection.loaded).isEmpty()
     }
 
     // -- Signing --
@@ -786,6 +832,42 @@ class CommentEditViewModelTest {
 
         assertThat(vm.state.value.fault).isEqualTo(SealFault.Bug)
         assertThat(vm.state.value.pressed).isFalse()
+    }
+
+    // CommentEdit.md:167-169 — BAD_INPUT at id, and the comment's own read
+    // finds it removed: the edit closes onto its thread's post, the comment's
+    // mark recorded for every surface; never Retry, never the bug notice.
+    @Test
+    fun aCommentRemovedMeanwhileClosesOntoThePostsPage() = runTest(dispatcher) {
+        content.editOutcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "removed", listOf("id"))))
+        val vm = opened()
+        vm.onBodyChange("Reworded")
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(removals.reads)
+            .containsExactly(com.cogra.domain.removal.RemovalKind.Comment to TEST_COMMENT_ID)
+        assertThat(vm.state.value.removed)
+            .isEqualTo(com.cogra.domain.removal.RemovedWhileOpen(com.cogra.domain.testing.TEST_POST_ID))
+        assertThat(marks.marks.value).containsKey(TEST_COMMENT_ID)
+        assertThat(vm.state.value.fault).isNull()
+        assertThat(vm.state.value.pressed).isFalse()
+        vm.onRemovedConsumed()
+        assertThat(vm.state.value.removed).isNull()
+    }
+
+    // CommentEdit.md:167 — the same code where the read finds no mark is not a removal.
+    @Test
+    fun aRefusalAtIdWithNoMarkIsNotARemoval() = runTest(dispatcher) {
+        content.editOutcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "in flight", listOf("id"))))
+        removals.readAnswers += Outcome.Success(null)
+        val vm = opened()
+        vm.onBodyChange("Reworded")
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.removed).isNull()
+        assertThat(marks.marks.value).isEmpty()
     }
 
     @Test

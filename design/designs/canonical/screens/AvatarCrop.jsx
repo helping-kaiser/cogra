@@ -34,12 +34,21 @@
    `Back to the edit` from `Change picture` on Edit profile — the arrow
    returns to that screen, so it says which. Nothing else on the crop
    differs between the two. */
+/* THE `last` CHIP (jakob 2026-12-03, question 14): `settling` is the crop
+   opened from the badge while the last profile or picture change has not
+   landed. `Next` stays visible and inert, dimmed as `ProfileEdit`'s Save
+   is in its `settling`, and `Your last change is still settling.` stands
+   over it in the same quiet register, announced as a status: the line and
+   its names are `ProfileEdit`'s, `settling` and its `line`. From
+   `Change picture` the crop holds nothing (`Next` only returns to the
+   edit, which holds), so the value draws the badge's opener alone. */
 export const NODE = "avatarCrop";
 export const PROPS = {
   opener: { editor: "enum", options: ["badge", "edit"], default: "badge" },
   picked: { editor: "enum", options: ["fine", "too-big", "gif", "unreadable"], default: "fine" },
+  last: { editor: "enum", options: ["landed", "settling"], default: "landed" },
 };
-export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", nextOpacity: this.props.picked === "fine" ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" ? "pointer" : "default"`;
+export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default"`;
 
 const REFUSAL = {
   margin: 0,
@@ -48,6 +57,14 @@ const REFUSAL = {
   lineHeight: "var(--text-label-small--line-height)",
   letterSpacing: "var(--text-label-small--letter-spacing)",
   color: "var(--error)",
+};
+const QUIET_LINE = {
+  margin: 0,
+  fontSize: "var(--text-label-small)",
+  lineHeight: "var(--text-label-small--line-height)",
+  fontWeight: "var(--text-label-small--font-weight)",
+  letterSpacing: "var(--text-label-small--letter-spacing)",
+  color: "var(--text-secondary)",
 };
 const pickedCopy = (value) => ({ "data-node-chip": "picked", "data-node-key": value });
 
@@ -73,6 +90,9 @@ export function Screen() {
           <p role="alert" style={REFUSAL} data-node="refusal">That file isn&apos;t a picture CoGra can read.</p>
         </div>
         <div style={{ flex: 1 }} />
+        <div role="status" style={{ display: "{{settlingShown}}", alignItems: "center", justifyContent: "center" }} data-node="settling">
+          <p style={QUIET_LINE} data-node="line">Your last change is still settling.</p>
+        </div>
         <Button style={{ width: "100%", opacity: "{{nextOpacity}}", cursor: "{{nextCursor}}" }} node="next">Next</Button>
       </div>
     </>

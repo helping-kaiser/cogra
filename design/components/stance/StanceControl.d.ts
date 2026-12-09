@@ -42,10 +42,10 @@ export interface StanceControlProps {
   /** The presentational variant a profile header wears: the anchor stretched to
    *  the row's width, with its words drawn beside the face. */
   wide?: boolean;
-  /** A guest's borrowed view, by handle: the wide anchor reads `@<handle>'s opinion` in `Your opinion`'s place, the handle cut first. */
+  /** A guest's borrowed view, by handle: the wide anchor reads `@<handle>'s opinion` in `Your opinion`'s place, the handle cut first; any anchor is spoken `@<handle>'s opinion on <targetLabel>` (`anchorName`). */
   vantage?: string;
-  /** Both anchor words behind display holes, `{ guest, member }`, for a board whose `reader` chip re-selects the reader. */
-  vantageHoles?: { guest: string; member: string };
+  /** For a board whose `reader` chip re-selects the reader, each a `{{hole}}`: `guest` / `member` the wide anchor's two words' displays; `label` the accessible name; `held` / `hollow` the member's held face and pair against the guest's hollow face, inside the one `face`. */
+  vantageHoles?: { guest?: string; member?: string; label?: string; held?: string; hollow?: string };
   /** The anchor restyled to sit on photography: a line-face glyph in the rail's
    *  family instead of the card's muted emoji. Restyles the anchor only. */
   overMedia?: boolean;
@@ -54,6 +54,13 @@ export interface StanceControlProps {
    *  read on, the vouch card's (`var(--on-tertiary-container)`). A set stance
    *  still shows its own emoji face. */
   lineFaceInk?: string;
+  /** The host ground's inks for the row's own lines (a hold that did not
+   *  sign, the write rule's refusal, a comfort that failed): custom
+   *  properties scoped to those lines alone, never the pad, which keeps the
+   *  page's inks on its own dialog ground. The vouch card passes the olive
+   *  register's set (`--text-failure`, `--primary`, … as
+   *  `on-tertiary-container`), so the line reads in the card's ink. */
+  rowInks?: Record<string, string>;
   /**
    * The pad's "?" accessible name (jakob's ruling A7) — the name of the
    * dialog it belongs to, not a generic one, on a board that draws a named
@@ -130,9 +137,14 @@ export interface StanceControlProps {
    * `"comfortFailed"` is not a signing: a read-side comfort (save, unsave,
    * hide, undo, unhide) that failed has reverted, and the row says `That
    * didn't go through.` with `Retry`, the hold's vehicle. Row only.
+   * `"noWordBack"` is Set's approval left with no word back, so the act may
+   * or may not be taken: pad open, the line `Can't reach the server — this
+   * may or may not have gone through.` above the commit row, an outlined
+   * `Retry` in Set's slot that asks the server first, and the way out
+   * reading `Close`, the pad locked as while it signs. Pad only.
    * Off by default.
    */
-  signing?: "pressed" | "busy" | "held" | "failed" | "writeRule" | "keyAbsent" | "comfortFailed";
+  signing?: "pressed" | "busy" | "held" | "failed" | "noWordBack" | "writeRule" | "keyAbsent" | "comfortFailed";
   /** The hold mid-way, for a board: the ring that fills around the face over the 500ms hold, drawn standing at this 0–1 fill. Absent, the ring is the press's own and fills live. */
   holdProgress?: number;
   /** The pad's knob under the finger, for a board: `StancePad`'s pressed layer (a 40px disc at 10 %) drawn around the knob. Absent, the layer is the drag's own. */
@@ -145,11 +157,16 @@ export interface StanceControlProps {
   vouchesIn?: boolean;
   /** For a board: the pad's body already explaining — `"help"`, the "?"'s lines, or `"zero"`, the unreachable landing's. */
   defaultExplaining?: false | "help" | "zero";
+  /** The host draws the row line in its own slot (`PostCard` and `CommentCard`, inside the card under the action row; jakob 2026-12-04, questions 4 and 19 (a), and 2026-12-07, point 5 (a)), with `StanceRowLine`; the control then draws none, so the face never leaves the action row's line. The kept pick's `PendingMarker` stands in the same slot (jakob 2026-12-07, point 2 (a)): the control places it there, out of its column's flow and still named `pending` under it, and the host keeps its height in the slot. Absent, the control draws its row line and the marker itself, under the face. */
+  lineBelow?: boolean;
   /** The data-node name its placer gives this control (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `anchor`, the resting control, with its `face` and `exact`; and the open pad (ruling 40, one anatomy for every pad board): `pad`, the dialog, holding `help`, `standing` (`current` and `pick`, each with `label`, `face`, `exact`), `field` (`StancePad`'s `left`, `right`, `top`, `bottom` and `square` with `zeroAcross`, `zeroDown`, `knob`, `knobLayer`), `landing` (`label`, `face`, `exact`; unreachable, `label`, `zero`, `words`; and `borrowed`), `helpPanel` with its `back`, `zeroPanel` with its `back`, `notNow`, `sever`, `cancel` and `set`. A `padNote` is the placer's, named `note` by it. */
   node?: string;
 }
 
 export declare function StanceControl(props: StanceControlProps): JSX.Element;
+
+/** The row line a row-side `signing` value carries (`failed`, `writeRule`, `comfortFailed`, `noWordBack`), for a host that set `lineBelow`; nothing for any other value. */
+export declare function StanceRowLine(props: { signing?: StanceControlProps["signing"]; onRetry?: () => void }): JSX.Element | null;
 
 /** Android's platform long-press timeout — what the pad's bloom waits for. */
 export declare const LONG_PRESS_MS: number;

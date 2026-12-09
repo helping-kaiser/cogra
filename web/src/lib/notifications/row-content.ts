@@ -7,8 +7,12 @@
 //   `@ada commented on your post` … `@kel closed your application`. A deleted
 //   actor reads `A deleted account …` and wears the reserved disc (design
 //   digest items 18, 56a).
-// - THE SECOND LINE: a comment's or a reply's words; `in <title>` for a
-//   mention or a citation; nothing else.
+// - THE SECOND LINE: a comment's or a reply's words, or once removed the
+//   mark's first line by who removed it (`Removed by its author`, `Removed
+//   under the platform's rules`); for a mention or a citation, `in <title>`
+//   of a carrying post or a carrying comment's own first words, and once
+//   that piece was removed its pointer, `in @mira's removed post`, `in
+//   @ada's removed comment`; nothing else.
 // - THE DISC: the opinion row wears the opinion's face, the withdrawal row 🤷;
 //   the approvable row the applicant's monogram, never a picture; every other
 //   row the actor's picture, else their monogram.
@@ -21,13 +25,14 @@
 // marked where they apply (packet §17): they are design's to confirm.
 
 import type { Notification } from "@/lib/api/notifications-api";
-import { mediaStandIn, postTitle, REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { postTitle, REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { removalMark } from "@/lib/stance/kept-preview";
 import type { ContentRowDisc } from "@/lib/ui2/content-row";
 
 /** The roots a bell stands on, by the slot each lights. */
 export type BellRoot = "feed" | "explore" | "wallet" | "profile";
 
-/** Where each root lives and what the list's back arrow calls it (Notifications.md:49). */
+/** Where each root lives and what the list's back arrow calls it (Notifications.md:71). */
 export const ROOTS: Record<BellRoot, { readonly href: string; readonly backLabel: string }> = {
   feed: { href: "/feed", backLabel: "Back to feed" },
   explore: { href: "/explore", backLabel: "Back to Explore" },
@@ -94,12 +99,58 @@ function predicate(row: Notification): string {
     case "APPLICATION_APPROVABLE":
       return "is ready for your approval";
     case "INVITE_LANDED":
-      return "landed through your invite";
+      return "landed through your vouch";
     case "APPLICATION_APPROVED":
       return "approved your application";
     case "APPLICATION_REJECTED":
       return "closed your application";
   }
+}
+
+/**
+ * The pointer to a removed post that carries a mention or a citation: its
+ * author by handle, or a deleted account once the account is gone, and never
+ * its title (Notifications.md:15, :31; copy-voice *Naming a removed or deleted
+ * thing*). A pointer names no remover, so an author's, an account's and a
+ * moderator's removal read alike. A post whose author does not resolve keeps
+ * the removal's words: the law names no pointer without an author.
+ */
+function removedPostPointer(
+  author: { readonly handle: string; readonly displayName: { readonly status: string } } | null,
+): string {
+  if (author === null) return REMOVED_BY_AUTHOR;
+  if (author.displayName.status === "REDACTED") return "in a deleted account's removed post";
+  return `in @${author.handle}'s removed post`;
+}
+
+/**
+ * The pointer to a removed comment that carries a mention or a citation: its
+ * author by handle, or a deleted account once the account is gone, and never
+ * its words, whoever removed it (Notifications.md:29). A comment whose author
+ * does not resolve keeps the removal's words, as the post's pointer does.
+ */
+function removedCommentPointer(
+  author: { readonly handle: string; readonly displayName: { readonly status: string } } | null,
+): string {
+  if (author === null) return REMOVED_BY_AUTHOR;
+  if (author.displayName.status === "REDACTED") return "in a deleted account's removed comment";
+  return `in @${author.handle}'s removed comment`;
+}
+
+type CarriedComment = Extract<NonNullable<Notification["subject"]>, { __typename: "Comment" }>;
+
+function commentRemoved(comment: CarriedComment): boolean {
+  return comment.content.status === "REDACTED" || (comment.removal ?? null) !== null;
+}
+
+/**
+ * A standing comment's words as a second line: one line of them, a sensitive
+ * comment's reason in their place (NT-G3(d)), and nothing for a wordless one
+ * (NT-G3(c)).
+ */
+function commentWords(comment: CarriedComment): string | undefined {
+  const words = oneLine(text(comment.content));
+  return sensitiveReason(comment) ?? (words === "" ? undefined : words);
 }
 
 /** The second line: the words that arrived, or the piece that carries them. */
@@ -109,29 +160,24 @@ function secondLine(row: Notification): string | undefined {
     case "COMMENT":
     case "REPLY": {
       if (subject?.__typename !== "Comment") return undefined;
-      // NT-G3(e): a removed comment reads its removal; (d): a sensitive one's
-      // words give way to the reason; (c): a wordless one has no second line.
-      if (subject.content.status === "REDACTED") return REMOVED_BY_AUTHOR;
-      const words = oneLine(text(subject.content));
-      return sensitiveReason(subject) ?? (words === "" ? undefined : words);
+      // Notifications.md:21: a removed comment reads the mark's first line by
+      // who removed it; :19 a standing one carries its words.
+      if (commentRemoved(subject)) return removalMark(subject.removal) ?? REMOVED_BY_AUTHOR;
+      return commentWords(subject);
     }
     case "MENTION":
     case "CITATION": {
       if (subject?.__typename === "Post") {
         if (subject.title.status === "REDACTED" || subject.content.status === "REDACTED") {
-          return REMOVED_BY_AUTHOR;
+          return removedPostPointer(subject.author ?? null);
         }
         return `in ${postTitle(subject)}`;
       }
       if (subject?.__typename === "Comment") {
-        if (subject.content.status === "REDACTED") return REMOVED_BY_AUTHOR;
-        // NT-G3(a): a mention or citation carried by a comment reads the
-        // thread's post — the saved comment row's construction turned to the
-        // citing side.
-        const post = subject.post ?? null;
-        if (post !== null) return `in ${postTitle(post)}`;
-        const words = oneLine(text(subject.content));
-        return words === "" ? `in ${mediaStandIn(subject.attachments, subject.author?.handle ?? null)}` : `in ${words}`;
+        // Notifications.md:29: a removed comment is named by its author;
+        // :25 a standing one reads its own first words.
+        if (commentRemoved(subject)) return removedCommentPointer(subject.author ?? null);
+        return commentWords(subject);
       }
       return undefined;
     }
@@ -140,7 +186,7 @@ function secondLine(row: Notification): string | undefined {
   }
 }
 
-/** Where the tap lands (Notifications.md:33-45). */
+/** Where the tap lands (Notifications.md:49-67). */
 function destination(row: Notification): string | null {
   const subject = row.subject;
   const handle = row.actor.handle;
@@ -177,7 +223,7 @@ function destination(row: Notification): string | null {
       return `/u/${handle}?${FROM}`;
     case "APPLICATION_APPROVABLE":
       // Invites, as the application now stands, and never a notice that it
-      // moved on (Notifications.md:43). Invites has no per-application focus
+      // moved on (Notifications.md:65). Invites has no per-application focus
       // yet, so it opens on the reader's queue, where the application stands.
       return `/invites?${FROM}`;
     case "APPLICATION_REJECTED":

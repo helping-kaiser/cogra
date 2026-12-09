@@ -112,6 +112,10 @@ export interface PostCardProps {
   stanceExplaining?: false | "help" | "zero";
   /** Forwarded to `StanceControl`'s `borrowed`: the reader still borrows a view, so an unreachable or severed landing warns that the pick keeps it. */
   stanceBorrowed?: boolean;
+  /** A guest's borrowed view: pass-through to `StanceControl`'s `vantage`. */
+  stanceVantage?: string;
+  /** Pass-through to `StanceControl`'s `vantageHoles`, for a board that re-selects the reader. */
+  stanceVantageHoles?: { label?: string; held?: string; hollow?: string };
   /** Forwarded to `StanceControl`'s `anchorOpacity`: the locked look on an applicant's anchor (auth.md), `var(--state-disabled)`, still tappable. */
   stanceOpacity?: string | number;
   /**
@@ -227,6 +231,18 @@ export interface PostCardProps {
    * stand. A tag's is `Tag a new post with it`. Additive.
    */
   act?: React.ReactNode;
+  /**
+   * The card's one row-line slot, inside the card under the action row (jakob
+   * 2026-12-04, questions 4 and 19 (a)): the stance's own row line stands
+   * there from `stanceSigning`; `rowLine` hands it a line of the host's own
+   * (a removal's after its dialog closed). A kept pick's `Waiting for your
+   * key` or `Waiting for your review` stands first in the same slot (jakob
+   * 2026-12-07, point 2 (a)). The action row keeps its one line.
+   * Additive.
+   */
+  rowLine?: React.ReactNode;
+  /** The slot's display hole, for a board drawing `rowLine` per chip value. Defaults to `block`. */
+  rowLineShown?: string;
   /**
    * Squares the top-left corner so a row flag (TaggedRow) fuses with the
    * card. Defaults to false.

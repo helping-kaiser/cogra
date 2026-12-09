@@ -50,6 +50,43 @@ describe("headRowOf", () => {
     expect(row).toMatchObject({ title: "Removed by its author", sub: "@ada", removed: true, cover: null });
   });
 
+  // Seam 546: a passed proposal's removal reads the platform's line in the
+  // head row (copy-voice, *Two removal marks*); AUTHOR and ACCOUNT the author's.
+  it.each([
+    ["AUTHOR", "Removed by its author"],
+    ["ACCOUNT", "Removed by its author"],
+    ["MODERATION", "Removed under the platform's rules"],
+  ])("a_post_removed_by_%s_reads_its_own_line_in_the_titles_place", (by, line) => {
+    const row = headRowOf(
+      post({
+        title: moderated(null, "REDACTED"),
+        content: moderated(null, "REDACTED"),
+        removal: { at: "2026-10-01T00:00:00Z", by },
+      }),
+    );
+    expect(row).toMatchObject({ kind: "post", title: line, sub: "@ada", removed: true, cover: null });
+    expect(row.label).toBe("@ada's removed post");
+  });
+
+  it.each([
+    ["AUTHOR", "Removed by its author"],
+    ["ACCOUNT", "Removed by its author"],
+    ["MODERATION", "Removed under the platform's rules"],
+  ])("a_comment_removed_by_%s_reads_its_author_over_its_own_line", (by, line) => {
+    const row = headRowOf({
+      __typename: "Comment",
+      id: "c0",
+      content: moderated(null, "REDACTED"),
+      author: { handle: "tobias" },
+      moderationStatus: "NORMAL",
+      removal: { at: "2026-10-01T00:00:00Z", by },
+    });
+    // FeedCommentShapes.md:23: the handle over the mark, the tile empty,
+    // spoken `On @tobias's removed comment`.
+    expect(row).toMatchObject({ kind: "comment", title: "@tobias", sub: line, removed: true, cover: null });
+    expect(row.label).toBe("@tobias's removed comment");
+  });
+
   it("a_comment_it_answers_is_named_by_its_author_over_its_first_words", () => {
     const row = headRowOf({
       __typename: "Comment",

@@ -25,8 +25,10 @@ import { checkPasswordResetLink, confirmPasswordReset, requestPasswordReset } fr
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { buttonClassName } from "@/lib/ui/button";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
+import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
@@ -65,19 +67,24 @@ export function ResetForm() {
 }
 
 /**
- * THE LINK IS READ BEFORE THE FORM STANDS (ResetNew.md: a link already used
- * or past its time opens ResetExpired "AND NEVER ResetNew opens"), so while
- * the read-only check is out the page stands bare under no header, the way
- * every reset screen carries none — nothing is drawn that the answer could
- * take back. A check that gets no answer opens the form: the press itself
- * still meets a spent link with RESET_TOKEN_INVALID and opens ResetExpired.
+ * THE LINK IS READ BEFORE THE FORM STANDS (ResetNew.md:5: "NEVER the form
+ * stands before the check answers"), so while the read-only check is out the
+ * page stands bare under no header for 200ms, then `Loading…` heads the column
+ * (`:7`). A check that does not answer with the link — no answer, an answered
+ * fault, the budget's refusal (`:9-13`) — stands as the link chip's fault in
+ * the form's place, NEVER the form, and its Retry checks the same link again
+ * (`:15`).
  */
 type LinkAnswer = { live: false } | { live: true; email: string | null };
 
 function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: LinkAnswer) => void }) {
   const client = useApolloClient();
+  const [attempt, setAttempt] = useState(0);
+  const [fault, setFault] = useState<LinkFault | null>(null);
+  const loading = useSlowAnswer(fault === null);
   // The answer lands through the newest callback, while the read runs once per
-  // link (React docs, "Removing Effect Dependencies": an event read from a ref).
+  // link and attempt (React docs, "Removing Effect Dependencies": an event read
+  // from a ref).
   const answer = useRef(onAnswer);
   useEffect(() => {
     answer.current = onAnswer;
@@ -86,14 +93,37 @@ function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: Lin
     let cancelled = false;
     void checkPasswordResetLink(client, token.trim()).then((outcome) => {
       if (cancelled) return;
-      if (outcome.kind !== "success") answer.current({ live: true, email: null });
+      // ResetNew.md:11 — a read's two answers, none and a fault, read alike;
+      // an answered refusal that is not the budget's is no link either.
+      if (outcome.kind !== "success") setFault(linkFaultOf(outcome));
       else answer.current(outcome.value === null ? { live: false } : { live: true, email: outcome.value });
     });
     return () => {
       cancelled = true;
     };
-  }, [client, token]);
-  return <TaskPage>{null}</TaskPage>;
+  }, [client, token, attempt]);
+  const retry = () => {
+    setFault(null);
+    setAttempt((n) => n + 1);
+  };
+  return (
+    <TaskPage>
+      {fault !== null ? (
+        <LinkCheckFault node={RESET} answer={fault} onRetry={retry} />
+      ) : (
+        loading && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="m-0 text-body-medium text-on-surface-variant"
+            {...testAttributes(part(RESET, "loading"))}
+          >
+            Loading…
+          </p>
+        )
+      )}
+    </TaskPage>
+  );
 }
 
 function ResetRequest() {
@@ -123,7 +153,9 @@ function ResetRequest() {
         setFault(hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : NOT_THROUGH);
         return;
       case "failed":
-        setFault(NO_ANSWER);
+        // An INTERNAL rides the errors array: answered (Reset.md:21), never
+        // the no-answer line (Reset.md:19).
+        setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
         return;
     }
   };
@@ -215,7 +247,8 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
     if (hasCode(outcome, "RESET_TOKEN_INVALID")) onExpired();
     else if (hasCode(outcome, "WEAK_PASSWORD")) setLine({ kind: "breach", text: BREACHED });
     else if (hasCode(outcome, "RATE_LIMITED")) setFault(RATE_LIMITED_LINE);
-    else setFault(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    // ResetNew.md:43 / :45 — an answered fault on the errors array is not "no answer".
+    else setFault(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
   };
 
   return (

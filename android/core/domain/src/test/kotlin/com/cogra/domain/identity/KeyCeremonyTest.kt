@@ -7,9 +7,15 @@ import com.cogra.crypto.openKeyBackup
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.crypto.sha256Tagged
 import com.cogra.crypto.verify
+import com.cogra.domain.AccountState
+import com.cogra.domain.ApplicationStatus
+import com.cogra.domain.ApplicationView
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.repo.SessionRepository
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.ThemeChoice
 import com.cogra.domain.testing.FakeDeviceData
@@ -23,12 +29,15 @@ import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.ThrowingOnboardingRepository
 import com.cogra.domain.testing.ThrowingSessionRepository
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 import java.util.Base64
 
-private class StubAccount : ThrowingAccountRepository() {
+internal class StubAccount : ThrowingAccountRepository() {
     val challenge = ByteArray(32) { 0x71 }
     var uploaded: ByteArray? = null
     var uploadedChallenge: ByteArray? = null
@@ -36,11 +45,15 @@ private class StubAccount : ThrowingAccountRepository() {
     var served: ByteArray? = null
     var failUpload = false
     var failChallenge = false
+    var refuseUpload: ErrorCode? = null
+    var challenges = 0
 
     override suspend fun keyBackup(): Outcome<ByteArray?> = Outcome.Success(served)
 
-    override suspend fun keyBackupChallenge(): Outcome<ByteArray> =
-        if (failChallenge) Outcome.Failed(IOException("challenge lost")) else Outcome.Success(challenge)
+    override suspend fun keyBackupChallenge(): Outcome<ByteArray> {
+        challenges += 1
+        return if (failChallenge) Outcome.Failed(IOException("challenge lost")) else Outcome.Success(challenge)
+    }
 
     override suspend fun uploadKeyBackup(
         blob: ByteArray,
@@ -48,6 +61,7 @@ private class StubAccount : ThrowingAccountRepository() {
         signature: ByteArray,
     ): Outcome<Unit> {
         if (failUpload) return Outcome.Failed(IOException("upload lost"))
+        refuseUpload?.let { return Outcome.Refused(listOf(UserError(it, "refused", null))) }
         uploaded = blob
         uploadedChallenge = challenge
         uploadedSignature = signature
@@ -55,15 +69,32 @@ private class StubAccount : ThrowingAccountRepository() {
     }
 }
 
-private class AttachRecorder : ThrowingOnboardingRepository() {
+internal class AttachRecorder : ThrowingOnboardingRepository() {
     val attached = mutableListOf<Pair<String, String>>()
     var outcome: Outcome<Unit> = Outcome.Success(Unit)
+    var status: Outcome<ApplicationStatus> = Outcome.Failed(IOException("offline"))
+    var statusReads = 0
 
     override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
         attached += actorPubkeyBase64 to realizationAddress
         return outcome
     }
+
+    override suspend fun applicationStatus(): Outcome<ApplicationStatus> {
+        statusReads += 1
+        return status
+    }
 }
+
+/** The application still open, [attached] the account's attached key (null: none). */
+internal fun openStanding(attached: String? = null) = Outcome.Success(
+    ApplicationStatus(
+        accountState = AccountState.APPLICANT,
+        application = ApplicationView("ada", true, attached != null, null, null),
+        stagedRegistration = null,
+        actorPubkey = attached,
+    ),
+)
 
 class KeyCeremonyTest {
 
@@ -77,32 +108,257 @@ class KeyCeremonyTest {
 
     private fun restorer() = ActorRestorer(identity, account, restoreTokens, DeviceLock(custody, restoreTokens, locks))
 
-    @Test
-    fun theCeremonyCreatesAndStoresTheKey() = runTest {
-        val public = ceremony.createActorKey()
-        val stored = ActorKey.fromSeed(checkNotNull(identity.seed))
-        assertThat(public.realizationAddress).isEqualTo(stored.address())
-        assertThat(Base64.getDecoder().decode(public.publicKeyBase64))
-            .isEqualTo(stored.publicKeyBytes())
-    }
-
+    /** The poll's repair attach sends the slot key's public halves. */
     @Test
     fun theAttachSendsTheStoredKeysPublicHalves() = runTest {
-        val public = ceremony.createActorKey()
+        identity.seed = ActorKey.generate().seed()
+        val public = checkNotNull(ceremony.publicIdentity())
         assertThat(ceremony.attachActorKey()).isEqualTo(Outcome.Success(Unit))
         assertThat(onboarding.attached).containsExactly(public.publicKeyBase64 to public.realizationAddress)
     }
 
+    /** RecoveryCode.md:7, :47; KeyCeremony.md "no key exists until the typed-back code confirms". */
     @Test
-    fun theBackupOfferSealsTheSeedUnderAFreshCode() = runTest {
-        ceremony.createActorKey()
-        val display = ceremony.createPendingBackup()
-        // The parked blob opens under the displayed code and carries the seed.
-        val opened = openKeyBackup(
-            checkNotNull(identity.pendingBlob),
-            RecoveryCode.fromInput(display),
+    fun theOfferMakesNothingBeforeTheCodeIsTypedBack() = runTest {
+        val backup = ceremony.mintWithCode()
+        // The blob opens under the shown code and carries the minted key…
+        assertThat(openKeyBackup(backup.blob, RecoveryCode.fromInput(backup.code))).isEqualTo(backup.seed)
+        // …and none of it exists anywhere yet: a kill now leaves nothing.
+        assertThat(identity.seed).isNull()
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(onboarding.attached).isEmpty()
+        assertThat(account.uploaded).isNull()
+        // Road 4: a poll pass while the code shows uploads nothing.
+        assertThat(ceremony.uploadPendingBackup()).isTrue()
+        assertThat(account.uploaded).isNull()
+        assertThat(backup.toString()).doesNotContain(backup.code)
+    }
+
+    /** RecoveryCode.md:33 — at the press: kept, attached, uploaded; only the landing marks it backed. */
+    @Test
+    fun theConfirmingPressKeepsAttachesAndUploads() = runTest {
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        val key = ActorKey.fromSeed(backup.seed)
+        assertThat(onboarding.attached)
+            .containsExactly(Base64.getEncoder().encodeToString(key.publicKeyBytes()) to key.address())
+        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(backup.code)))
+            .isEqualTo(backup.seed)
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(identity.keyBacked).isTrue()
+    }
+
+    /** RecoveryCode.md:39 — an attach without answer: nothing parked, nothing claimed; the press again works. */
+    @Test
+    fun aFailedAttachAtThePressParksNothingAndThePressAgainLands() = runTest {
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        // The key is kept, so the poll's repair attach heals a death here.
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
+        assertThat(identity.keyBacked).isFalse()
+
+        onboarding.outcome = Outcome.Success(Unit)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.keyBacked).isTrue()
+    }
+
+    /**
+     * RecoveryCode.md:37 — the attach refused because the application was
+     * approved meanwhile: the ceremony ends, the new key is never attached
+     * and its backup never uploads, and the slot's earlier key stands.
+     */
+    @Test
+    fun anApprovalMeanwhileEndsTheCeremonyWithNothingMade() = runTest {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = Outcome.Success(
+            ApplicationStatus(
+                accountState = AccountState.APPLICANT,
+                application = ApplicationView("ada", true, true, Instant.EPOCH, null),
+                stagedRegistration = null,
+                actorPubkey = "elsewhere",
+            ),
         )
-        assertThat(opened).isEqualTo(identity.seed)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(earlier)
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
+    }
+
+    private fun approvedElsewhere(state: AccountState = AccountState.APPLICANT, attached: String? = "elsewhere") =
+        Outcome.Success(
+            ApplicationStatus(
+                accountState = state,
+                application = ApplicationView("ada", true, true, Instant.EPOCH, null),
+                stagedRegistration = null,
+                actorPubkey = attached,
+            ),
+        )
+
+    private fun publicOf(seed: ByteArray) = Base64.getEncoder().encodeToString(ActorKey.fromSeed(seed).publicKeyBytes())
+
+    /**
+     * RecoveryCode.md:37, :47 — approved meanwhile on a device that held no
+     * key: the never-attached new key leaves the slot, which is empty again.
+     */
+    @Test
+    fun anApprovalMeanwhileOnAKeylessDeviceLeavesTheSlotEmpty() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("forbidden"))
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isNull()
+        assertThat(identity.pendingBlob).isNull()
+        assertThat(account.uploaded).isNull()
+        // The member's way back: an empty slot holds no account key.
+        assertThat(identity.holdsAccountKey("elsewhere")).isFalse()
+    }
+
+    /**
+     * A refusal that is not the approval's (no answer, the application still
+     * open) keeps the new key, so the same press again lands — also on a
+     * device that held no key before.
+     */
+    @Test
+    fun aRefusedAttachNotApprovedKeepsTheKeyForThePressAgain() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "refused", null)))
+        onboarding.status = Outcome.Success(
+            ApplicationStatus(
+                AccountState.APPLICANT,
+                ApplicationView("ada", true, false, null, null),
+                null,
+                null,
+            ),
+        )
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_THROUGH)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+
+        onboarding.outcome = Outcome.Success(Unit)
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+    }
+
+    /**
+     * Kill-point model: a failed press whose status read failed keeps the key
+     * (NOT_SENT); the approval lands before the press again; the press again
+     * reads the approval and empties the slot that was empty before.
+     */
+    @Test
+    fun anApprovalReadOnlyAtThePressAgainStillRollsBack() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("offline"))
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+
+        onboarding.status = approvedElsewhere()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isNull()
+    }
+
+    /**
+     * An attach that landed with its answer lost, the approval after it: the
+     * account runs on the new key, so it is never rolled back — it stays and
+     * its backup uploads. Rolling back here would erase the account's only key.
+     */
+    @Test
+    fun aLandedAttachWhoseAnswerWasLostKeepsTheKeyEvenWhenApproved() = runTest {
+        val earlier = ActorKey.generate().seed()
+        identity.seed = earlier
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        // The earlier key reads free, so the first press keeps the new one;
+        // its attach lands with the answer lost and the standing is unread.
+        onboarding.status = openStanding()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        onboarding.status = approvedElsewhere(attached = publicOf(backup.seed))
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(backup.code)))
+            .isEqualTo(backup.seed)
+        assertThat(identity.keyBacked).isTrue()
+    }
+
+    /** The same, on a device that held no key: the key stays, never emptied. */
+    @Test
+    fun aLandedAttachOnAKeylessDeviceIsNeverEmptied() = runTest {
+        val backup = ceremony.mintWithCode()
+        onboarding.outcome = Outcome.Failed(IOException("answer lost"))
+        onboarding.status = approvedElsewhere(state = AccountState.MEMBER, attached = publicOf(backup.seed))
+        account.failUpload = true
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.seed).isEqualTo(backup.seed)
+        assertThat(identity.pendingBlob).isEqualTo(backup.blob)
+    }
+
+    /** The roll-back touches only its own key: a slot rewritten meanwhile stands. */
+    @Test
+    fun theRollBackLeavesASlotThatNoLongerHoldsTheNewKey() = runTest {
+        val backup = ceremony.mintWithCode()
+        val restored = ActorKey.generate().seed()
+        val swapping = object : ThrowingOnboardingRepository() {
+            override suspend fun attachActorKey(actorPubkeyBase64: String, realizationAddress: String): Outcome<Unit> {
+                identity.seed = restored
+                return Outcome.Failed(IOException("forbidden"))
+            }
+
+            override suspend fun applicationStatus(): Outcome<ApplicationStatus> = approvedElsewhere()
+        }
+        val racing = KeyCeremony(identity, swapping, account)
+        assertThat(racing.confirmBackup(backup)).isEqualTo(CeremonyBackup.APPROVED_MEANWHILE)
+        assertThat(identity.seed).isEqualTo(restored)
+    }
+
+    /** The husk reading: no key, the account's key, a key the account does not have. */
+    @Test
+    fun holdsAccountKeyComparesTheSlotWithTheAttachedKey() = runTest {
+        val own = ActorKey.generate().seed()
+        assertThat(identity.holdsAccountKey(publicOf(own))).isFalse()
+        identity.seed = own
+        assertThat(identity.holdsAccountKey(publicOf(own))).isTrue()
+        assertThat(identity.holdsAccountKey(null)).isTrue()
+        identity.seed = ActorKey.generate().seed()
+        assertThat(identity.holdsAccountKey(publicOf(own))).isFalse()
+    }
+
+    /**
+     * RecoveryCode.md:41, :43 — a refused upload (CHALLENGE_EXPIRED) reads
+     * as its own answer, claims nothing, and the press again asks a fresh
+     * challenge and signs over it.
+     */
+    @Test
+    fun aRefusedUploadIsNotThroughAndThePressAgainTakesAFreshChallenge() = runTest {
+        account.refuseUpload = ErrorCode.CHALLENGE_EXPIRED
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_THROUGH)
+        assertThat(identity.keyBacked).isFalse()
+        assertThat(account.challenges).isEqualTo(1)
+
+        account.refuseUpload = null
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(account.challenges).isEqualTo(2)
+        assertThat(identity.keyBacked).isTrue()
+    }
+
+    /** RecoveryCode.md:39 — a lost upload: the typed-back blob stays parked, nothing claims a backup. */
+    @Test
+    fun aLostUploadAtThePressParksTheTypedBackBlobAndClaimsNothing() = runTest {
+        account.failUpload = true
+        val backup = ceremony.mintWithCode()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.NOT_SENT)
+        assertThat(identity.pendingBlob).isEqualTo(backup.blob)
+        assertThat(identity.keyBacked).isFalse()
+
+        account.failUpload = false
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
+        assertThat(account.uploaded).isEqualTo(backup.blob)
+        assertThat(identity.keyBacked).isTrue()
     }
 
     @Test
@@ -124,9 +380,9 @@ class KeyCeremonyTest {
 
     @Test
     fun theFlushProvesPossessionOfTheActorKey() = runTest {
-        ceremony.createActorKey()
-        ceremony.createPendingBackup()
-        val blob = checkNotNull(identity.pendingBlob)
+        identity.seed = ActorKey.generate().seed()
+        val blob = byteArrayOf(9)
+        identity.pendingBlob = blob
 
         assertThat(ceremony.uploadPendingBackup()).isTrue()
 
@@ -144,8 +400,8 @@ class KeyCeremonyTest {
 
     @Test
     fun aRefusedChallengeKeepsTheBlobParked() = runTest {
-        ceremony.createActorKey()
-        ceremony.createPendingBackup()
+        identity.seed = ActorKey.generate().seed()
+        identity.pendingBlob = byteArrayOf(9)
         account.failChallenge = true
 
         assertThat(ceremony.uploadPendingBackup()).isFalse()
@@ -154,23 +410,37 @@ class KeyCeremonyTest {
 
     @Test
     fun mintingAReplacementKeyDropsABlobParkedUnderTheOldOne() = runTest {
-        ceremony.createActorKey()
-        ceremony.createPendingBackup()
+        ceremony.confirmBackup(ceremony.mintWithCode().also { account.failUpload = true })
         assertThat(identity.pendingBlob).isNotNull()
 
         // Pre-approval the attached key is replaceable; the parked
         // blob's proof would never verify against the new key.
-        ceremony.createActorKey()
+        // The old key reads free: another key attached, nothing approved.
+        onboarding.status = openStanding(attached = "another")
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.pendingBlob).isNull()
     }
 
+    /** SettingsBackup.md:35, RecoveryCode.md:49 — a code made from Settings is sent nowhere before the press. */
     @Test
-    fun enableOrReplaceUploadsABlobTheNewCodeOpens() = runTest {
+    fun aSettingsCodeSendsNothingBeforeThePress() = runTest {
         identity.seed = ActorKey.generate().seed()
-        val outcome = BackupManager(identity, account).enableOrReplace()
-        val display = (outcome as Outcome.Success).value
-        val opened = openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(display))
+        val backup = (BackupManager(identity, account).makeCode() as Outcome.Success).value
+        assertThat(openKeyBackup(backup.blob, RecoveryCode.fromInput(backup.code))).isEqualTo(identity.seed)
+        assertThat(account.uploaded).isNull()
+        assertThat(identity.keyBacked).isFalse()
+    }
+
+    /** RecoveryCode.md:35 — the press uploads a blob the new code opens; the landing marks it backed. */
+    @Test
+    fun theSettingsPressUploadsABlobTheNewCodeOpens() = runTest {
+        identity.seed = ActorKey.generate().seed()
+        val manager = BackupManager(identity, account)
+        val backup = (manager.makeCode() as Outcome.Success).value
+        assertThat(manager.upload(backup)).isEqualTo(Outcome.Success(Unit))
+        val opened = openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(backup.code))
         assertThat(opened).isEqualTo(identity.seed)
+        assertThat(identity.keyBacked).isTrue()
 
         val proof = sha256Tagged(UPLOAD_PROOF_TAG, listOf(account.challenge, account.uploaded!!))
         assertThat(
@@ -183,18 +453,75 @@ class KeyCeremonyTest {
         ).isTrue()
     }
 
+    /** RecoveryCode.md:39 — a failed Settings upload claims nothing and keeps what the press needs again. */
     @Test
-    fun enableOrReplaceSurfacesAChallengeFailure() = runTest {
+    fun aFailedSettingsUploadClaimsNothingAndThePressAgainLands() = runTest {
         identity.seed = ActorKey.generate().seed()
+        val manager = BackupManager(identity, account)
+        val backup = (manager.makeCode() as Outcome.Success).value
         account.failChallenge = true
-        assertThat(BackupManager(identity, account).enableOrReplace())
-            .isInstanceOf(Outcome.Failed::class.java)
+        assertThat(manager.upload(backup)).isInstanceOf(Outcome.Failed::class.java)
+        assertThat(identity.keyBacked).isFalse()
+        assertThat(account.uploaded).isNull()
+
+        account.failChallenge = false
+        assertThat(manager.upload(backup)).isEqualTo(Outcome.Success(Unit))
+        assertThat(identity.keyBacked).isTrue()
     }
 
     @Test
-    fun enableOrReplaceWithoutAKeyFails() = runTest {
-        assertThat(BackupManager(identity, account).enableOrReplace())
+    fun aSettingsCodeWithoutAKeyFails() = runTest {
+        assertThat(BackupManager(identity, account).makeCode())
             .isInstanceOf(Outcome.Failed::class.java)
+    }
+
+    /** Road 6 (facts-63 A10): a Settings code's landing drops a parked ceremony blob the poll would lay over it. */
+    @Test
+    fun aSettingsCodeClearsTheParkedCeremonyBlob() = runTest {
+        identity.seed = ActorKey.generate().seed()
+        identity.pendingBlob = byteArrayOf(7)
+        val manager = BackupManager(identity, account)
+        val backup = (manager.makeCode() as Outcome.Success).value
+        manager.upload(backup)
+        assertThat(identity.pendingBlob).isNull()
+
+        // The poll's next pass has nothing to lay over the new code.
+        assertThat(ceremony.uploadPendingBackup()).isTrue()
+        assertThat(account.uploaded).isEqualTo(backup.blob)
+    }
+
+    /** Uploads are single-flight: the poll's flush and a Settings upload never run at once. */
+    @Test
+    fun backupUploadsNeverInterleave() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var inFlight = 0
+        var most = 0
+        val slow = object : ThrowingAccountRepository() {
+            override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32))
+
+            override suspend fun uploadKeyBackup(
+                blob: ByteArray,
+                challenge: ByteArray,
+                signature: ByteArray,
+            ): Outcome<Unit> {
+                inFlight += 1
+                most = maxOf(most, inFlight)
+                gate.await()
+                inFlight -= 1
+                return Outcome.Success(Unit)
+            }
+        }
+        identity.seed = ActorKey.generate().seed()
+        identity.pendingBlob = byteArrayOf(7)
+        val manager = BackupManager(identity, slow)
+        val backup = (manager.makeCode() as Outcome.Success).value
+        val flush = launch { KeyCeremony(identity, onboarding, slow).uploadPendingBackup() }
+        val settings = launch { manager.upload(backup) }
+        testScheduler.advanceUntilIdle()
+        gate.complete(Unit)
+        flush.join()
+        settings.join()
+        assertThat(most).isEqualTo(1)
     }
 
     @Test
@@ -257,7 +584,8 @@ class KeyCeremonyTest {
         tokens: FakeTokenStore,
         device: DeviceData,
         explore: FakeExploreDeviceStore = FakeExploreDeviceStore(),
-    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore)
+        reportWords: ReportWords = ReportWords(),
+    ) = SignOut(sessions, identity, tokens, device, DeviceLock(custody, tokens, locks), explore, reportWords)
 
     private fun offlineSessions() = object : ThrowingSessionRepository() {
         override suspend fun revokeSession(id: String?): Outcome<Unit> =
@@ -321,6 +649,46 @@ class KeyCeremonyTest {
         assertThat(explore.recentsNow(null)).containsExactly("tide")
     }
 
+    /** Seam 504 D2 — a remembered sign-out keeps the report's words, the account's own. */
+    @Test
+    fun aRememberedSignOutKeepsTheReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).signOut()
+        assertThat(words.of("u1")).isEqualTo("The seal said no.")
+        assertThat(words.of("u2")).isEqualTo("Mine.")
+    }
+
+    /** SignOutConfirm.md:21, seam 504 D2 — `Erase them and sign out` erases the leaver's words only. */
+    @Test
+    fun aDontRememberSignOutErasesTheLeavingAccountsReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        identity.forgetOnSignOut = true
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).signOut()
+        assertThat(words.of("u1")).isEmpty()
+        assertThat(words.of("u2")).isEqualTo("Mine.")
+    }
+
+    /** EraseConfirm.md:21 — erasing everything takes every account's report words. */
+    @Test
+    fun eraseEverythingErasesEveryAccountsReportWords() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        val words = ReportWords().apply {
+            keep("u1", "The seal said no.")
+            keep("u2", "Mine.")
+        }
+        signOutOf(offlineSessions(), tokens, FakeDeviceData(), reportWords = words).eraseEverything()
+        assertThat(words.of("u1")).isEmpty()
+        assertThat(words.of("u2")).isEmpty()
+    }
+
     @Test
     fun signOutPurgesTheAccountThatOptedOut() = runTest {
         val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
@@ -336,6 +704,26 @@ class KeyCeremonyTest {
         assertThat(identity.handshakes).isEmpty()
         // The explicit path clears the whole custody set, draft included.
         assertThat(identity.custodyPurges).isEqualTo(1)
+    }
+
+    /**
+     * The person's own sign-out on this phone is unchanged by the remote rule
+     * (jakob 2026-12-03): a ticked box erases a backed key, and nothing locks.
+     */
+    @Test
+    fun theOwnSignOutStillErasesABackedKeyAndLocksNothing() = runTest {
+        val tokens = FakeTokenStore().apply { save(AuthTokens("a", "r", "u1")) }
+        locks.sessionAccount = "u1"
+        identity.seed = ActorKey.generate().seed()
+        identity.keyBacked = true
+        identity.forgetOnSignOut = true
+        custody.forget += "u1"
+        custody.holdLock("u1", com.cogra.domain.store.HeldLock("lock-1", ByteArray(32)))
+        signOutOf(offlineSessions(), tokens, FakeDeviceData()).signOut()
+        assertThat(identity.seed).isNull()
+        assertThat(identity.custodyPurges).isEqualTo(1)
+        assertThat(custody.isLocked("u1")).isFalse()
+        assertThat(custody.lockId("u1")).isNull()
     }
 
     @Test
@@ -380,13 +768,13 @@ class KeyCeremonyTest {
 
     @Test
     fun theBackedFlagFollowsTheKeysBackup() = runTest {
-        ceremony.createActorKey()
+        val backup = ceremony.mintWithCode()
         assertThat(identity.keyBacked).isFalse()
-        ceremony.createPendingBackup()
-        assertThat(ceremony.uploadPendingBackup()).isTrue()
+        assertThat(ceremony.confirmBackup(backup)).isEqualTo(CeremonyBackup.BACKED_UP)
         assertThat(identity.keyBacked).isTrue()
         // A fresh key has no backup until one uploads.
-        ceremony.createActorKey()
+        onboarding.status = openStanding(attached = "another")
+        ceremony.confirmDecline(ceremony.mintDeclined())
         assertThat(identity.keyBacked).isFalse()
     }
 

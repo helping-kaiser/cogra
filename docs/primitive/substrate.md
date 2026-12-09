@@ -235,8 +235,11 @@ write runs in five steps:
    content commitment against the content pre-digest it recomputes
    from its own payload and content nonce, and the dependency
    commitment against the dependency list, and signs the **approval
-   witness** over the verified act and its seal — only then is the
-   act orderable. The
+   witness** over the act alone — its body and both commitments; the
+   host seal travels beside the act and is not signed, where the
+   stand-in differs from §8.2
+   ([l1-swap.md §3.2](../implementation/l1-swap.md#32-the-handshake-the-clients-speak))
+   — only then is the act orderable. The
    backend relays the approval and drives retries across epoch
    boundaries; relaying confers nothing: both signatures cover
    the act, so the backend cannot alter it, and the stand-in seals
@@ -249,8 +252,11 @@ write runs in five steps:
    [data-model.md "Staged writes"](../implementation/data-model.md#staged-writes).
 
 **Content exists at authoring, not at landing.** A prepared act
-is its author's content from the moment they sign it, readable by
-everyone from that moment and marked as not yet final. Landing is
+is its author's content from the moment they sign it. Display
+content — a post, a comment, an edit of either, a profile change —
+is readable by everyone from that moment and marked as not yet
+final; every other act in flight is its author's read alone until
+it lands. Landing is
 when L1 finality arrives — when the act becomes ordered fact — not
 when the content begins to exist. Landing is said of an act; an
 account lands once its Registration and a first vouch toward it

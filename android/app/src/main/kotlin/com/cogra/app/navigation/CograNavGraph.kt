@@ -55,6 +55,7 @@ import com.cogra.app.ui.DeviceLockKeeper
 import com.cogra.app.ui.SecurityNoticeHost
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.LocalGuestGate
 import com.cogra.core.designsystem.LocalOnOpenKeptPicks
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalPadBottomInset
@@ -121,6 +122,8 @@ fun CograNavGraph(
     // The reader's standing, read once by the shell and handed to every
     // posting door through the shell scope (`ReaderStanding`).
     val readerState by preferences.readerState.collectAsStateWithLifecycle()
+    // The reader's handle, the hint a profile opened by handle reads (Profile.md:27).
+    val ownHandle by preferences.ownHandle.collectAsStateWithLifecycle()
     // THE PAD PARKS 16dp ABOVE THE BOTTOM BAR where the surface has one
     // (PadStanding.md:15): the bar's 64 plus the 16, or 16 off the edge.
     var barShown by remember { mutableStateOf(false) }
@@ -137,6 +140,7 @@ fun CograNavGraph(
             navController,
             shellSnackbar,
             applicant = readerState == AccountState.APPLICANT,
+            ownHandle = ownHandle,
             onBarShown = { barShown = it },
         )
     }
@@ -153,6 +157,7 @@ private fun CograNavGraphContent(
     navController: NavHostController,
     shellSnackbar: SnackbarHostState,
     applicant: Boolean,
+    ownHandle: String?,
     onBarShown: (Boolean) -> Unit,
 ) {
     val authState: AuthStateViewModel = hiltViewModel()
@@ -333,6 +338,7 @@ private fun CograNavGraphContent(
         authState = authState,
         signedIn = signedIn,
         applicant = signedIn == true && applicant,
+        ownHandle = ownHandle.takeIf { signedIn == true },
         state = shellState,
         bellLit = bellLit,
         snackbar = shellSnackbar,
@@ -348,6 +354,29 @@ private fun CograNavGraphContent(
     val destination = backStackEntry?.destination
     val barShown = signedIn != null && destination.isReadSurface()
     SideEffect { onBarShown(barShown) }
+    // EVERY STANCE FACE A GUEST REACHES FOR RAISES THE GATE AND WEARS THE
+    // BORROWED VIEW (FeedBare.md:7, :27; GuestGate.md:3, :11) — the cards' faces
+    // included, which no host threads a gate to. The shell's own ask
+    // ([Shell.requireJoin]), remembered per phase so the faces' effects keyed
+    // on it do not restart with every recomposition of the shell.
+    val guestGate: (() -> Unit)? = remember(signedIn) {
+        if (signedIn == false) ({ shellState.joinPrompt = true }) else null
+    }
+    CompositionLocalProvider(LocalGuestGate provides guestGate) {
+        CograShellScaffold(navController, shell, shellState, shellSnackbar, destination, barShown)
+    }
+}
+
+/** The shell's one scaffold: the bar, the shell snackbar host, and the one NavHost. */
+@Composable
+private fun CograShellScaffold(
+    navController: NavHostController,
+    shell: Shell,
+    shellState: ShellState,
+    shellSnackbar: SnackbarHostState,
+    destination: NavDestination?,
+    barShown: Boolean,
+) {
     Scaffold(
         snackbarHost = {
             CograSnackbarHost(shellSnackbar, testTag = "shell_snackbar")
@@ -433,6 +462,9 @@ private val READ_SURFACES = listOf(
     History::class,
     Notifications::class,
     ScoreTrace::class,
+    // `Reel.md:19`: the bottom bar stays on the stream, lighting the root its
+    // list stands in, in the app's theme (seam 513, G14).
+    Reel::class,
 )
 
 /**
@@ -489,4 +521,5 @@ private val BAR_NODES = listOf(
     History::class to DataNode("history") / "bottomBar",
     // The trace's four levels share the `feedEntry` prefix (round 7).
     ScoreTrace::class to DataNode("feedEntry") / "bottomBar",
+    Reel::class to DataNode("reel") / "bottomBar",
 )

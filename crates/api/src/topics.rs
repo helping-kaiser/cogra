@@ -178,7 +178,8 @@ fn path(index: usize, field: &str) -> Vec<String> {
 /// The Tag gesture: the A-leg's act tuple toward the middle, terminating
 /// at the Type. `deps` orders the act behind the record that mints its
 /// middle while that record is in flight — staged in the same batch, or
-/// already pending when the tag is added later.
+/// already pending when the tag is added later — and, for a tag added
+/// later, behind the author's earlier records of its bundle still in flight.
 pub fn tag_gesture(
     author: &str,
     middle: NodeId,
@@ -292,6 +293,13 @@ async fn live_names(
 /// [`MAX_TAGS_PER_BATCH`] already bounds it well under
 /// [`MAX_LIVE_TOPICS_PER_ARTIFACT`]. This is the only gesture that can
 /// reach the cap, and it is refused before anything is staged.
+///
+/// The Tag declares the author's earlier records of the same bundle that
+/// are still in flight, beside the content's mint: under newest-wins an
+/// earlier tag or withdrawal landing after this one would become the
+/// newest and undo it. If an earlier record never lands, neither does
+/// this one — the citation withdrawal's rule
+/// (`references::prepare_reference_withdrawal`).
 pub async fn prepare_tag<B: L1Boundary>(
     pool: &PgPool,
     boundary: &B,
@@ -307,7 +315,8 @@ pub async fn prepare_tag<B: L1Boundary>(
     if let Some(message) = over_the_standing_cap(&live, std::slice::from_ref(&tag)) {
         return Err(TagError::at(vec!["name".to_string()], message).into());
     }
-    let deps = crate::nodes::deps_awaiting(&[], [&middle.awaits]);
+    let earlier = bundle_in_flight(pool, &author, &middle.node, &tag).await?;
+    let deps = crate::nodes::deps_awaiting(&earlier, [&middle.awaits]);
     let gesture = tag_gesture(&author, middle.node, &tag, deps)?;
     prepare::check_write_rule(
         boundary,
@@ -319,6 +328,27 @@ pub async fn prepare_tag<B: L1Boundary>(
     )
     .await?;
     Ok(prepare::prepare(boundary, pool, staging.gc_after_epochs, viewer, gesture).await?)
+}
+
+/// The author's in-flight records of the (author, content, Type) bundle a
+/// Tag joins, as the dependencies it declares.
+async fn bundle_in_flight(
+    pool: &PgPool,
+    author: &str,
+    middle: &NodeId,
+    tag: &PlannedTag,
+) -> Result<Vec<ActId>, TopicsError> {
+    let target = NodeId::name(&tag.name)
+        .map_err(|e| TopicsError::Internal(format!("canonical name is not an atom: {e}")))?;
+    topics_store::in_flight_of_bundle(pool, &middle.to_string(), author, &target.to_string())
+        .await
+        .map_err(|e| TopicsError::Internal(e.to_string()))?
+        .iter()
+        .map(|act| {
+            ActId::parse(act)
+                .map_err(|e| TopicsError::Internal(format!("stored act id {act}: {e}")))
+        })
+        .collect()
 }
 
 /// The minted node a tag's middle leg enters, with its minting act while

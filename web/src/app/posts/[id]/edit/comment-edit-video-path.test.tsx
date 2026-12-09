@@ -100,21 +100,29 @@ function installEncoder() {
 
 /** Each upload waits on its own latch and lands READY as `up-N` in arrival order, or fails. */
 function uploads() {
-  const latches: { release: (outcome: "land" | "fail") => void }[] = [];
+  type Outcome = "land" | "fail" | "process";
+  const latches: { release: (outcome: Outcome) => void }[] = [];
   let next = 0;
   server.use(
     gqlLink.mutation("UploadMedia", async () => {
-      const outcome = await new Promise<"land" | "fail">((resolve) => latches.push({ release: resolve }));
+      const outcome = await new Promise<Outcome>((resolve) => latches.push({ release: resolve }));
       if (outcome === "fail") return HttpResponse.error();
+      // `process`: the bytes landed and the server re-encodes them; the poll
+      // (`MediaAttachmentStatus`) says how that ended.
+      const extra = outcome === "process" ? { state: "PROCESSING" } : {};
       return HttpResponse.json({
         data: {
-          uploadMedia: { __typename: "UploadMediaPayload", media: echoedMedia(`up-${next++}`), userErrors: [] },
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: echoedMedia(`up-${next++}`, extra),
+            userErrors: [],
+          },
         },
       });
     }),
   );
   return {
-    async answer(outcome: "land" | "fail" = "land") {
+    async answer(outcome: Outcome = "land") {
       await waitFor(() => expect(latches.length).toBeGreaterThan(0));
       latches.shift()!.release(outcome);
       await act(async () => {});
@@ -174,7 +182,8 @@ function comment(attachments: Record<string, unknown>[] = []): CommentView {
     sensitiveSelfMark: false,
     sensitiveReason: null,
     topics: [],
-    references: [],
+    referenceCount: 0,
+    landing: { __typename: "Landing", state: "LANDED" },
     license: { __typename: "License", attribution: 0, provenance: 0 },
   } as unknown as CommentView;
 }
@@ -189,6 +198,7 @@ function draw(target: CommentView) {
       postId="p1"
       targetLabel="The long way home"
       onLeave={vi.fn()}
+      onRemoved={vi.fn()}
       onSigned={onSigned}
     />,
     { store: signedInStore(), writeSigner: signer },
@@ -336,7 +346,8 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     await bytes.answer("land"); // frame 0
     await bytes.answer("fail"); // the clip
     await waitFor(() => expect(gate()).toHaveTextContent("The video didn't upload. Signing waits for it."));
-    expect(screen.getByTestId("comment-edit-clip-error")).toHaveTextContent("The video didn't upload.");
+    // CommentEditVideo.md:19: the row reads That video didn't upload.
+    expect(screen.getByTestId("comment-edit-clip-error")).toHaveTextContent("That video didn't upload.");
     expect(screen.getByTestId("comment-edit-clip-failed")).toBeInTheDocument();
     expect(save()).toBeDisabled();
     expect(save()).toHaveTextContent("Sign the edit");
@@ -345,6 +356,37 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     expect(screen.queryByTestId("commentEdit.video")).not.toBeInTheDocument();
     expect(gate()).not.toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.pictures.add")).toHaveTextContent("+ Add pictures or a video");
+  });
+
+  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // a file the server refused: That video didn't upload. with Remove it alone
+  // under the clip, The video didn't upload. alone on the gate, never Retry,
+  // and never the server's own reason.
+  it("reads a failed re-encode as the server's refusal, under the clip and on the gate", async () => {
+    server.use(
+      gqlLink.query("MediaAttachmentStatus", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            mediaAttachment: {
+              ...echoedMedia(variables.id as string),
+              state: "FAILED",
+              failureReason: "ffmpeg exited with status 1",
+            },
+          },
+        }),
+      ),
+    );
+    const bytes = uploads();
+    draw(comment());
+    await pickInto("comment-edit-media-input", [aVideo()]);
+    await bytes.answer("land"); // frame 0
+    await bytes.answer("process"); // the clip, re-encoded on the server
+    const row = await screen.findByTestId("comment-edit-clip-error", {}, { timeout: 4000 });
+    expect(row).toHaveTextContent(/^That video didn't upload\. Remove it$/);
+    expect(screen.queryByTestId("comment-edit-clip-error-retry")).toBeNull();
+    expect(gate()).toHaveTextContent(/^The video didn't upload\.$/);
+    expect(screen.queryByText(/ffmpeg/)).toBeNull();
+    expect(save()).toBeDisabled();
   });
 
   it("re-sends only the clip on Retry, keeping the frame that already landed", async () => {

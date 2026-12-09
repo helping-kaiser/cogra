@@ -103,20 +103,31 @@ guest were this user right now, but unable to act as them. The stance
 anchor is the member anchor at its drawn 48px geometry, wearing the
 viewpoint's stance; wherever the viewpoint holds no stance it wears the
 hollow face, the muted 🫥. Its accessible name reads
-`@genesismod's stance on this post` — the viewpoint's handle, never
-`Your opinion` (jakob 2026-10-06). The tap opens `GuestGate`: nothing is
-staged and nothing signs.
+`@genesis_mod's opinion on this post` — the viewpoint's handle, never
+`Your opinion` (jakob 2026-10-06; the word `opinion`, 2026-11-23) — on
+the wide anchor and the narrow ones alike, and where the viewpoint holds
+an opinion its reading follows, as a member's anchor reads its own:
+`@genesis_mod's opinion on this post: <face>, <pair>.`, never the
+press-and-hold hint (`StanceControl`'s `anchorName`). The tap opens
+`GuestGate`: nothing is staged and nothing signs. A guest sees the
+viewpoint's LANDED opinions only (jakob 2026-11-30, 4): an opinion the
+viewpoint signed that is still settling is its own author's read, so the
+anchor wears the last landed one, or the hollow face where none has
+landed.
 
 **Its printed words speak the viewpoint's name too** (the vantage law,
 jakob 2026-10-13; readme §13). Where an anchor draws its words — the
 wide anchor on a profile and on a tag page, beside the hollow face — a
-guest reads `@genesismod's opinion`, never `Your opinion`. The wide
-anchor has no overflow law of its own, and on a profile it leaves its
-words about 134px, which `@genesismod's opinion` already outgrows (150px
+guest reads `@genesis_mod's opinion`, never `Your opinion`. The
+genesis moderator's view is `@genesis_mod` on every guest board, the
+bare feed's band included (jakob 2026-11-23). The wide anchor has no
+overflow law of its own, and on a profile it leaves its words 134px at
+390px and 104px at 360px, which `@genesis_mod's opinion` outgrows (158px
 measured); a name that outgrows the anchor ellipsizes, the handle
-truncating before its `'s opinion` — `@genesismo…'s opinion` — so the
-words always name whose view it is (jakob 2026-10-14). The ellipsis is
-print only: the anchor's accessible name keeps the full handle.
+truncating before its `'s opinion` — `@genesis…'s opinion`, at 360px
+`@ge…'s opinion` — so the words always name whose view it is (jakob
+2026-10-14). On a tag page the words stand whole. The ellipsis is print
+only: the anchor's accessible name keeps the full handle.
 
 **The vouch card's empty face is a line face in the card's ink** (jakob
 2026-10-14). The 🫥 emoji draws in its own fixed pale greys and cannot
@@ -337,17 +348,23 @@ never show again.
 failure pack). A gesture that stages a priced act must never be
 silent: silence reads as failure and invites the same act again. The
 anchor goes inert at the hold, and the ring that filled during the
-hold stays closed around the face while the signing runs — no line
-under the face, so the card never grows; past 200ms a visually hidden
+hold stays closed around the face while the signing runs — no row
+line, so the card never grows; past 200ms a visually hidden
 status speaks `Signing…` (jakob 2026-11-17, impl 354). Once the
 signature is taken, the ring goes, the resting target updates to the
 new opinion and a snackbar confirms it — before
 the record lands, which is what `Still settling` is for. A hold that
 did not sign leaves the face where it was, and the row says `That
-didn't sign.` with `Retry`. The snackbar never carries a failure.
+didn't sign.` with `Retry`; on a card that line stands inside the card
+under the action row, the face level with the other actions (jakob
+2026-12-04, questions 4 and 19 (a)). The snackbar never carries a failure.
 `Set` waits the same way: the pad stays open, `Setting…`, until the
 signature is taken, and a failure keeps it open at the pick with the
-fault above its commit row.
+fault above its commit row. No word back on the approval keeps it open
+too, locked as while it signs — `Close` in Cancel's place, the knob
+still — over `Can't reach the server — this may or may not have gone
+through.`, its `Retry` asking the server first (jakob 2026-11-30, 18a +
+20; `PadFailed`'s `no-word-back`).
 
 **Once Set is pressed the act is done: nothing cancels it** (jakob
 2026-11-11). The way out only closes the pad, so the reader need not
@@ -358,8 +375,14 @@ its label until 200ms pass and then reads `Setting…`. Close, a press
 outside, Back and Esc close the pad.
 Closed, the act goes on: the signing's wait moves to the target's row —
 the closed ring around the face as after a hold, `Signing…` spoken only (round 51 act 2), the anchor refusing a
-second hold, then the new face and the snackbar, or `That didn't sign.`
-with a `Retry` that asks the same pick again. A Set the reader regrets is
+second hold, then the new face and the snackbar, or, not signed, the face
+as it was and the pick a row on the `Didn't sign` page (`DidntSign`), whose
+`Retry` asks the same pick again (jakob 2026-11-30, 16b + 22). A hold is not
+a closed surface: its failure stays on the row, where the finger is, save
+a hold on the stream that got no word back, which stands as a row on
+`Didn't sign`, its `Retry` asking the server first (jakob 2026-12-04,
+question 4). A Set
+the reader regrets is
 walked back afterwards. `PadFailed`'s `moment` chip draws it. The
 alternates, the walk-back and the empty sign take the same rule: from the
 press on their act, `Cancel` or `Keep it` reads `Close` and closes the

@@ -33,20 +33,28 @@
    pressed: the pad closes and the act goes on, its wait carried by the
    target's own row — the closed ring around Ada's face, as after a hold,
    `Signing…` spoken only (round 51 act 2), the face still the standing's and the anchor refusing a
-   second hold. It ends as a hold ends (`RowSigning`): signed, the face moves
-   and the snackbar confirms; not signed, the row says `That didn't sign.`
-   with a Retry that asks the same pick again. A press outside the pad, Back
-   and Escape do what Close does, from the press on. `failed` is this
-   board's own moment.
+   second hold. Signed, the ring goes, the face moves and the snackbar
+   confirms; not signed, the ring goes, the face stands as it was, and the
+   pick is a row on `DidntSign`, whose `Retry` asks the same pick again, the
+   feed's head carrying the door card (jakob 2026-11-30, 16b + 22). A press
+   outside the pad, Back and Escape do what Close does, from the press on.
+   `failed` is this board's own moment.
+
+   `no-word-back` IS SET'S APPROVAL WITH NO WORD BACK (jakob 2026-11-30, 18a
+   + 20): the act may or may not be taken. The line `Can't reach the server —
+   this may or may not have gone through.` stands above the commit row, Set's
+   slot reads an outlined `Retry`, and the pad stays locked exactly as while
+   it signs: the way out reads `Close` and the knob does not move. `Retry` first asks the server what became of the attempt,
+   then finishes as taken or signs the same pick again.
 
    REGISTERED under the `feed` prefix (round 48, seam 320-16), named as
    `PadStanding` names the same pad over the same feed: the band, its
    `filterTrigger`, the bottom bar, and the post `card` keyed by its id in
-   each of the four `moment` copies, its open pad `card.actionRow.stance.pad.*`.
+   each of the five `moment` copies, its open pad `card.actionRow.stance.pad.*`.
    The wash stays unnamed. */
 export const NODE = "feed";
-export const PROPS = { moment: { editor: "enum", options: ["failed", "pressed", "setting", "closed"], default: "failed" } };
-export const VALS = `failedShown: this.props.moment === "failed" ? "block" : "none", pressedShown: this.props.moment === "pressed" ? "block" : "none", settingShown: this.props.moment === "setting" ? "block" : "none", closedShown: this.props.moment === "closed" ? "block" : "none", washShown: this.props.moment === "closed" ? "none" : "block"`;
+export const PROPS = { moment: { editor: "enum", options: ["failed", "no-word-back", "pressed", "setting", "closed"], default: "failed" } };
+export const VALS = `failedShown: this.props.moment === "failed" ? "block" : "none", noWordBackShown: this.props.moment === "no-word-back" ? "block" : "none", pressedShown: this.props.moment === "pressed" ? "block" : "none", settingShown: this.props.moment === "setting" ? "block" : "none", closedShown: this.props.moment === "closed" ? "block" : "none", washShown: this.props.moment === "closed" ? "none" : "block"`;
 
 const PULLED_BACK = { pDirected: -0.55, pInterest: -0.15 };
 
@@ -57,6 +65,9 @@ export function Screen() {
       <FeedList>
         <div style={{ display: "{{failedShown}}" }} data-node-chip="moment" data-node-key="failed">
           <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceOpen stancePadInset={80} stanceDefaultPick={PULLED_BACK} stanceSigning="failed" node="card" />
+        </div>
+        <div style={{ display: "{{noWordBackShown}}" }} data-node-chip="moment" data-node-key="no-word-back">
+          <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceOpen stancePadInset={80} stanceDefaultPick={PULLED_BACK} stanceSigning="noWordBack" node="card" />
         </div>
         <div style={{ display: "{{pressedShown}}" }} data-node-chip="moment" data-node-key="pressed">
           <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceOpen stancePadInset={80} stanceDefaultPick={PULLED_BACK} stanceSigning="pressed" node="card" />

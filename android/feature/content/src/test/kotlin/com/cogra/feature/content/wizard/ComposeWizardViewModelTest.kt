@@ -330,6 +330,8 @@ class ComposeWizardViewModelTest {
         stagedWrites = sealer,
         settings = settings,
         search = com.cogra.domain.testing.ScriptedSearchRepository(),
+        identity = identity,
+        tokens = com.cogra.domain.testing.signedInSession(),
     )
 
     /** SettingsLicense.md: "a new post starts from the account's default license". */
@@ -532,12 +534,13 @@ class ComposeWizardViewModelTest {
 
     /**
      * A PROCESSING asset the server only refused after accepting the
-     * bytes surfaces through the existing failure line, worded with the
-     * server's own reason — and offers no retry, because the identical
-     * bytes already made one round trip into that answer.
+     * bytes reads as a file the server refused (ComposeUploading.md:27):
+     * the refusal's own words, never the server's developer-facing
+     * `failureReason` — and no retry, because the identical bytes already
+     * made one round trip into that answer.
      */
     @Test
-    fun aProcessingPictureThatFailsSurfacesTheServersReasonWithNoRetry() = runTest(dispatcher) {
+    fun aProcessingPictureThatFailsReadsTheRefusalWithNoRetry() = runTest(dispatcher) {
         media.processing += "m1"
         media.pollAnswers["m1"] = MediaAssetState.FAILED to "not a readable picture"
         val vm = viewModel()
@@ -554,8 +557,9 @@ class ComposeWizardViewModelTest {
         assertThat(failed).isInstanceOf(AssetUpload.Failed::class.java)
         failed as AssetUpload.Failed
         assertThat(failed.reason).isEqualTo(UploadFailure.REFUSED_PICTURE)
-        assertThat(failed.serverMessage).isEqualTo("not a readable picture")
+        assertThat(failed.serverMessage).isNull()
         assertThat(failed.retryable).isFalse()
+        assertThat(vm.state.value.uploadsRefused).isTrue()
         assertThat(vm.state.value.uploadsComplete).isFalse()
         assertThat(vm.state.value.canSign).isFalse()
     }
@@ -963,6 +967,8 @@ class ComposeWizardViewModelTest {
             stagedWrites = sealer,
             settings = settings,
             search = com.cogra.domain.testing.ScriptedSearchRepository(),
+            identity = identity,
+            tokens = com.cogra.domain.testing.signedInSession(),
         )
         vm.signWords()
         assertThat(vm.state.value.outcome).isEqualTo(WizardOutcome.Landed(TEST_NODE_ID))

@@ -9,10 +9,12 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.ReaderStanding
 import com.cogra.domain.UserProfile
 import com.cogra.domain.di.WebOrigin
+import com.cogra.domain.identity.holdsAccountKey
 import com.cogra.domain.invites.InvitesRepository
 import com.cogra.domain.invites.MyApplication
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.OnboardingRepository
+import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.RegistrationFlow
 import com.cogra.domain.signing.RegistrationProgress
 import com.cogra.domain.signing.WriteSigner
@@ -178,6 +180,16 @@ class HomeViewModel @Inject constructor(
         refresh()
     }
 
+    /**
+     * `Retry` on the key that did not attach (ApplicantFeed.md:39): the poll
+     * passes at once, and its repair attach sends the same key again under
+     * its one gate — no mint, no restore. The card leaves with the pass that
+     * reads the key attached.
+     */
+    fun onRetryAttach() {
+        if (_state.value.applicant) registration.ensureAdvancing()
+    }
+
     /** Pull-to-refresh: the one manual re-pull, applicant or member. */
     fun onPullRefresh() {
         _state.update { it.copy(refreshing = true) }
@@ -187,7 +199,6 @@ class HomeViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            val seedOnDevice = identity.actorSeed() != null
             val pending = identity.handshakeIds().size
             when (val outcome = account.me()) {
                 is Outcome.Success -> {
@@ -201,6 +212,9 @@ class HomeViewModel @Inject constructor(
                         readApplication()
                     }
                     val member = profile?.accountState == AccountState.MEMBER
+                    // A key the account does not have is no key here: the
+                    // member's way back is the same card (RecoveryCode.md:37).
+                    val keyHere = identity.holdsAccountKey(profile?.actorPubkey)
                     // The pair's state is the graph's (hasReciprocated),
                     // the dismissal the account's (vouchBackDismissed);
                     // the device holds neither, and the key is no term.
@@ -216,7 +230,7 @@ class HomeViewModel @Inject constructor(
                             profile = profile,
                             // The applicant cards carry their own key
                             // guidance; the husk card is the member's.
-                            huskWarning = member && !seedOnDevice,
+                            huskWarning = member && !keyHere,
                             vouchVoucher = if (stands) profile?.invitedBy else null,
                             // A failed put-away says so "until Retry or the
                             // next fresh load" (ruling 55's comfort-revert).
@@ -323,10 +337,19 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Continues every parked handshake (process-death recovery). */
+    /**
+     * Continues every parked handshake (process-death recovery). Without
+     * the key on this device nothing signs (KeyElsewhere.md) and the
+     * material stays parked for the key's return — never a crash
+     * (android.md "Degrade, never crash").
+     */
     fun onResumePending() {
         viewModelScope.launch {
-            signer.resume()
+            try {
+                signer.resume()
+            } catch (_: NoActorKeyException) {
+                // Nothing to do here: the key card at the feed's head is the way back.
+            }
             _state.update { it.copy(pendingHandshakes = identity.handshakeIds().size) }
         }
     }

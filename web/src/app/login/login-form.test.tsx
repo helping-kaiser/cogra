@@ -135,6 +135,41 @@ describe("LoginForm", () => {
     expect(notices.reuseDetectedAt()).toBe("2026-08-10T09:30:00Z");
   });
 
+  // FeedSecurityNotice.md:9 — delivered exactly once: the notice is on the
+  // device for the account signing in before the session is saved, so a tab
+  // closed before the shell paints does not lose it; and it is that
+  // account's, not the one active when the press began.
+  it("keeps the reuse notice on this device for the signing-in account before the save", async () => {
+    server.use(loginSuccessWithNotice("2026-08-10T09:30:00Z"));
+    const before = createTokenStore();
+    before.save({ accessToken: "a-0", refreshToken: "r-0", accountId: "acct-0" });
+    const notices = createSecurityNotices();
+    const saved: (string | null)[] = [];
+    const { store } = renderWithProviders(<LoginForm notices={notices} />, { store: before });
+    const save = store.save.bind(store);
+    vi.spyOn(store, "save").mockImplementation((auth) => {
+      saved.push(window.localStorage.getItem("cogra.securityNotice.acct-1"));
+      save(auth);
+    });
+    fillAndSubmit();
+    await waitFor(() => expect(store.activeAccountId()).toBe("acct-1"));
+    expect(saved).toEqual(["2026-08-10T09:30:00Z"]);
+    expect(window.localStorage.getItem("cogra.securityNotice.acct-0")).toBeNull();
+    expect(createSecurityNotices().reuseDetectedAt()).toBe("2026-08-10T09:30:00Z");
+  });
+
+  it("posts nothing on a refused sign-in", async () => {
+    server.use(loginRefused);
+    const notices = createSecurityNotices();
+    const { store } = renderWithProviders(<LoginForm notices={notices} />);
+    fillAndSubmit();
+    await screen.findByTestId("signIn.fault");
+    expect(store.hasSession()).toBe(false);
+    expect(
+      Object.keys(window.localStorage).filter((key) => key.startsWith("cogra.securityNotice.")),
+    ).toEqual([]);
+  });
+
   it("posts nothing on a clean login", async () => {
     server.use(loginSuccess());
     const notices = createSecurityNotices();
@@ -202,6 +237,47 @@ describe("LoginForm", () => {
     fillAndSubmit();
     expect(await screen.findByTestId("signIn.fault")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  // SignIn.md:73 — the server answers INTERNAL or a BAD_INPUT naming no field.
+  it.each([
+    ["an errors-array INTERNAL", { errors: [{ message: "internal", extensions: { code: "INTERNAL" } }] }],
+    ["an errors-array BAD_INPUT", { errors: [{ message: "bad", extensions: { code: "BAD_INPUT" } }] }],
+    [
+      "a userErrors INTERNAL",
+      {
+        data: {
+          logIn: {
+            __typename: "LogInPayload",
+            auth: null,
+            reuseDetectedAt: null,
+            userErrors: [{ __typename: "UserError", code: "INTERNAL", message: "internal", field: null }],
+          },
+        },
+      },
+    ],
+    [
+      "a userErrors BAD_INPUT naming no field",
+      {
+        data: {
+          logIn: {
+            __typename: "LogInPayload",
+            auth: null,
+            reuseDetectedAt: null,
+            userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "bad", field: null }],
+          },
+        },
+      },
+    ],
+  ])("says_the_not_through_line_given_%s_and_keeps_the_fields", async (_, body) => {
+    server.use(gqlLink.mutation("LogIn", () => HttpResponse.json(body)));
+    renderWithProviders(<LoginForm />);
+    fillAndSubmit("a@b.c", "typed password 12");
+    expect(await screen.findByTestId("signIn.fault")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.getByTestId("signIn.email.input")).toHaveValue("a@b.c");
+    expect(screen.getByTestId("signIn.password.input")).toHaveValue("typed password 12");
+    expect(screen.getByTestId("signIn.commit.action")).toHaveTextContent("Sign in");
   });
 
   it("renders an errors-array rate limit as a backoff, not a connectivity failure", async () => {
@@ -303,6 +379,43 @@ describe("LoginForm", () => {
       await waitFor(() => expect(store.hasSession()).toBe(true));
       expect(notices.lockLost()).toBe(true);
     });
+  });
+
+  it("a_dead_lock_seen_for_one_account_is_never_told_to_another_signing_in_here", async () => {
+    // auth.md "Multi-account device custody": the dead lock is acct-1's; a
+    // changed credential then signs in acct-2, which is not told of it.
+    let logins = 0;
+    server.use(
+      gqlLink.mutation("LogIn", () => {
+        logins += 1;
+        return HttpResponse.json({
+          data: {
+            logIn: {
+              __typename: "LogInPayload",
+              auth: {
+                __typename: "AuthSession",
+                accessToken: `access-${logins}`,
+                refreshToken: `refresh-${logins}`,
+                user: { __typename: "User", id: `acct-${logins}` },
+              },
+              reuseDetectedAt: null,
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    const notices = createSecurityNotices();
+    const leg = fakeLeg([
+      { ready: false, lockLost: true },
+      { ready: true, lockLost: false },
+    ]);
+    const { store } = renderWithProviders(<LoginForm notices={notices} deviceLock={leg} />);
+    fillAndSubmit();
+    await screen.findByTestId("signIn.fault");
+    fillAndSubmit("other@example.com", "another password");
+    await waitFor(() => expect(store.activeAccountId()).toBe("acct-2"));
+    expect(notices.lockLost()).toBe(false);
   });
 
   it("offers the Android app as a download from the served APK path", () => {

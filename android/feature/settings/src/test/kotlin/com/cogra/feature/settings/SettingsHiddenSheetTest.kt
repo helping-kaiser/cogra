@@ -32,6 +32,12 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 class SettingsHiddenSheetTest {
 
+    private companion object {
+        // The lowercase UUIDs the wire carries; a row's key is the person's id, never the handle.
+        const val JUNO_ID = "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f"
+        const val ADA_ID = "7e9d2b4a-1c3f-4a6e-8b5d-9f0e1d2c3b4a"
+    }
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -66,10 +72,10 @@ class SettingsHiddenSheetTest {
         return repository
     }
 
-    /** The Unhide of the row keyed [handle]. */
-    private fun unhideOf(handle: String) = compose.onNode(
+    /** The Unhide of the row keyed by the person's id [id]. */
+    private fun unhideOf(id: String) = compose.onNode(
         hasTestTag("settings.hiddenSheet.list.account.trailing.unhide") and
-            hasAnyAncestor(hasTestTag("settings.hiddenSheet.list.account:$handle")),
+            hasAnyAncestor(hasTestTag("settings.hiddenSheet.list.account:$id")),
         useUnmergedTree = true,
     )
 
@@ -88,8 +94,8 @@ class SettingsHiddenSheetTest {
     fun aRowReadsNameHandleAndHiddenAgeWithUnhide() {
         renderHidden(
             listOf(
-                hiddenPerson("j", "juno", "Juno Baptiste", "2026-10-10T12:00:00Z"),
-                hiddenPerson("a", "ada", "Ada Okonkwo", "2026-09-29T12:00:00Z"),
+                hiddenPerson(JUNO_ID, "juno", "Juno Baptiste", "2026-10-10T12:00:00Z"),
+                hiddenPerson(ADA_ID, "ada", "Ada Okonkwo", "2026-09-29T12:00:00Z"),
             ),
         )
         node("settings.people.hidden").performScrollTo()
@@ -99,10 +105,11 @@ class SettingsHiddenSheetTest {
             hasText("Hidden accounts") and hasAnyAncestor(hasTestTag("settings.hiddenSheet.title")),
             useUnmergedTree = true,
         ).assertExists()
-        assertThat(top("settings.hiddenSheet.list.account:juno"))
-            .isLessThan(top("settings.hiddenSheet.list.account:ada"))
+        assertThat(top("settings.hiddenSheet.list.account:$JUNO_ID"))
+            .isLessThan(top("settings.hiddenSheet.list.account:$ADA_ID"))
+        node("settings.hiddenSheet.list.account:juno").assertDoesNotExist()
         compose.onNode(
-            hasText("Unhide") and hasAnyAncestor(hasTestTag("settings.hiddenSheet.list.account:juno")),
+            hasText("Unhide") and hasAnyAncestor(hasTestTag("settings.hiddenSheet.list.account:$JUNO_ID")),
             useUnmergedTree = true,
         ).assertExists()
     }
@@ -110,13 +117,13 @@ class SettingsHiddenSheetTest {
     /** SettingsHidden.md:23, :27 — Unhide takes the row; the last one closes the sheet onto None. */
     @Test
     fun unhidingTheLastClosesOntoSettingsReadingNone() {
-        val repository = renderHidden(listOf(hiddenPerson("j", "juno", "Juno Baptiste", "2026-10-10T12:00:00Z")))
+        val repository = renderHidden(listOf(hiddenPerson(JUNO_ID, "juno", "Juno Baptiste", "2026-10-10T12:00:00Z")))
         node("settings.people.hidden").performScrollTo()
         node("settings.people.hidden").performClick()
-        unhideOf("juno").performClick()
+        unhideOf(JUNO_ID).performClick()
         compose.waitForIdle()
 
-        assertThat(repository.unhides).containsExactly("j")
+        assertThat(repository.unhides).containsExactly(JUNO_ID)
         node("settings.hiddenSheet").assertDoesNotExist()
         node("settings.people.hidden.value").assertTextEquals("None")
     }

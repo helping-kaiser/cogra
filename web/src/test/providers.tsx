@@ -12,6 +12,7 @@ import { CommentEditDoor } from "@/lib/compose/comment-edit-door";
 import { createGuardedClient } from "@/lib/session/browser-guard";
 import { HiddenProvider } from "@/lib/hidden/provider";
 import type { KeyCeremony } from "@/lib/identity/key-ceremony";
+import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
 import { SessionProvider } from "@/lib/session/provider";
 import { settleReaderState, type ReaderAccountState } from "@/lib/session/reader-state";
@@ -77,8 +78,10 @@ export function renderWithProviders(
             <StanceDataProvider data={stanceData}>
               <SavedProvider>
                 <HiddenProvider>
-                  {/* The shell's door to a comment's edit off its thread (`shell.tsx`). */}
-                  <CommentEditDoor editor={CommentEditor}>{ui}</CommentEditDoor>
+                  <RemovalProvider>
+                    {/* The shell's door to a comment's edit off its thread (`shell.tsx`). */}
+                    <CommentEditDoor editor={CommentEditor}>{ui}</CommentEditDoor>
+                  </RemovalProvider>
                 </HiddenProvider>
               </SavedProvider>
             </StanceDataProvider>

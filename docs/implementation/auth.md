@@ -106,6 +106,17 @@ Rules the posture hangs on:
   the newest blob. Where custody wipes the raw seed after
   upload (web — [web.md "Key custody"](web.md#key-custody--webcrypto)),
   replacing re-proves the current code first.
+- **There is no change of key.** An account has one signing key,
+  and the recovery code restores that same key. A stolen key, or a
+  lost one without a code, means a new account: the burned amount,
+  standing and history stay with the old address, and a copied key
+  keeps signing for it. A person's identity outliving their key is a
+  requirement for the swap
+  ([l1-swap.md §3.1](l1-swap.md#31-identity-and-who-may-sign-for-an-actor)).
+  A freeze is decided for soon after the launch and not built yet:
+  the key signs "stop accepting me", and from then on CoGra's host
+  refuses every act under it, also signed acts that have not landed;
+  nothing is reassigned.
 - **Theft needs both factors.** The code alone is useless
   without the blob behind the user's login; the blob is useless
   without the code. Users can therefore keep redundant copies
@@ -392,16 +403,17 @@ the web without the app.
    there is no applicant-side token, no parallel auth surface.
    The account is pure L2 state; **nothing touches L1 before
    approval.**
-3. **The key ceremony, as a logged-in step.** The app generates
-   the applicant's signing key and address locally and
-   attaches the public key and address to the account. This runs
-   before approval because approval funds a burn **to the
-   applicant's own address** — the address must exist before
-   anyone can fund it. In the same step the app offers the
-   key-backup choice: generate the recovery code and seal the
-   blob on the device — or decline, with the consequence stated
-   ("Key recovery" above). The sealed blob uploads immediately
-   after the attach — the account it hangs off already exists.
+3. **The key ceremony, as a logged-in step.** The app offers the
+   key-backup choice first: a recovery code with the blob sealed
+   on the device — or decline, with the consequence stated ("Key
+   recovery" above). The applicant's signing key and address are
+   generated locally; the key is kept, and the public key and
+   address attached to the account, only when the recovery code is
+   typed back or the risk accepted. The sealed blob uploads in the
+   same step, immediately after the attach — the account it hangs
+   off already exists. This runs before approval because approval
+   funds a burn **to the applicant's own address** — the address
+   must exist before anyone can fund it.
    The attached key is replaceable until the address is funded —
    a device lost before approval costs nothing but a re-run of
    the ceremony — and immutable once it is, because the funding
@@ -604,7 +616,8 @@ auth step; auth's involvement ends at landing.
 The prompt derives from the graph, not from client state: the
 viewer-only `User.hasReciprocated` field is true iff the joiner's
 reciprocal Opinion exists — confirmed in the record mirror, or in
-flight as one of the viewer's staged writes. The confirmed check
+flight as one of the viewer's signed staged writes; a prepare nobody
+has signed is not in flight. The confirmed check
 latches: once the mirror shows the Opinion, `reciprocated_at` is
 set on the landed application row and the mirror is not queried
 again. The latch is a derived cache that cannot diverge — the
@@ -691,19 +704,37 @@ contribution:
   no-op. A request while a confirmed deletion is in its grace changes
   nothing: it never supersedes it, mails nothing, and never moves the
   deadline.
-- An unfunded applicant's deletion is immediate and in-app — no
-  mailed link, no grace window — through its own verb, and every
-  session is revoked at once. A funded applicant cannot take it: the
-  server refuses `FORBIDDEN`. Once the applicant's Registration
-  lands — vouched or not — the member path applies. Which verb
-  answers is one server-computed read, `User.deletionPath`, which both
-  verbs re-derive under the account lock; a funded address is a
-  funding row in any state, and a lapsed vouch never reopens the
-  immediate verb.
+- An applicant's deletion is immediate and in-app — no mailed link,
+  no grace window — through its own verb, and every session is
+  revoked at once, as long as its signed approval of the Registration
+  has not been sent to Layer 1, whether or not an approval funded the
+  address. The deletion takes the approval's staged, unsent
+  Registration with it and expires the voucher's Opinion that depends
+  on it; the funding row and the burn beneath L1 stay with the
+  address, which is never funded again, and nothing is refunded. From
+  the send until the Registration lands, neither verb answers: the
+  server refuses `FORBIDDEN`. "Sent" is the relay's own mark, set in a
+  committed write before every call to the host: a send is open, or
+  the host's acceptance is recorded. A held approval (`RELAYING` while
+  the burn settles) has sent nothing. Once the applicant's
+  Registration lands — vouched or not — the member path applies.
+  Which verb answers is one server-computed read, `User.deletionPath`,
+  which both verbs re-derive under the account lock, with the
+  account's staged rows held so no send is marked between the read
+  and the deletion.
 - When the deadline executes the deletion, the credentials are
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
   viewer from then on: a request carrying it is unauthenticated.
+- An executed deletion takes the account off every vouch surface: its
+  waiting applications leave the approval queues and its unlanded
+  rows leave its inviter's link listing (both filtered on read,
+  nothing written; a landed row stays), its ask link reads as unknown,
+  and approving it is refused `BAD_INPUT` `no longer approvable`
+  before anything is charged, funded or staged — re-checked under the
+  account lock the execution takes, so an approval and an execution
+  serialize. A deletion still in its grace can be cancelled and
+  changes none of this.
 
 ---
 
@@ -763,6 +794,23 @@ pinned to the offending field (`handle` / `email`).
   session it rides. A freed handle is immediately claimable
   (plain UNIQUE semantics), and links to the old handle resolve
   to nothing — or to whoever claims it — honestly.
+- **Reserved names.** A fixed list of CoGra's own handles and
+  display names nobody can pick; the lists and their refusal lines
+  live in
+  [copy-voice.md "Reserved names"](../../design/guidelines/copy-voice.md),
+  and `api::reserved` mirrors them under a drift test. A handle is
+  compared in its folded form: `register` and `changeHandle` refuse
+  a reserved one exactly as a held one — `HANDLE_TAKEN`, same
+  message, same field, at the same point in the flow — so nothing
+  tells the two apart. A display name is compared whole, trimmed,
+  whitespace runs folded to one space and lowercased:
+  `prepareProfileUpdate` refuses a reserved one as
+  `DISPLAY_NAME_RESERVED` on `displayName` before anything is
+  staged; a reserved word inside a longer name stays free. An
+  account already holding a reserved name keeps it and may save it
+  again; once it moves away, the name is kept from it too. The
+  genesis bootstrap seeds the system accounts under their reserved
+  names through its own store writes, which no request reaches.
 - **Email.** Trimmed and **lowercased** to a canonical form used
   for both the stored `user_credentials.email` and the login
   lookup, so the
@@ -885,8 +933,8 @@ running from registration.
 
 ## Tokens
 
-Two token types per session: a stateless access token and a
-stateful refresh token. The split is the standard 2024-era
+Two token types per session: a signed, self-contained access token
+and a stateful refresh token. The split is the standard 2024-era
 pattern; rationale for this project below.
 
 ### Access token
@@ -904,10 +952,17 @@ pattern; rationale for this project below.
 - **Transport.** `Authorization: Bearer <token>` HTTP header on
   every authenticated GraphQL request, validated in Axum
   middleware before reaching resolvers.
-- **Revocation.** Not directly revocable within its TTL. Achieved
-  through short lifetime + refresh-token revocation: a revoked
-  session cannot mint a new access token once the current one
-  expires.
+- **Revocation.** A revoked session is refused at its next
+  request. The token itself cannot be recalled, so the request's
+  viewer resolution checks the session it names: `jti` names the
+  refresh row the token was minted with, the chain of successors
+  is followed to the session's live row, and a session revoked for
+  any reason, run out, or gone with its account — or an account
+  whose deletion executed — resolves to no viewer, and the request
+  is unauthenticated. The live row is the viewer's session from
+  then on, so an access token minted before a refresh still speaks
+  for the session as it stands. One statement per request that
+  carries a bearer; a guest's request reads nothing.
 
 ### Refresh token
 
@@ -969,37 +1024,46 @@ pattern; rationale for this project below.
   read-and-cleared atomically behind the verified password —
   delivered exactly once, and never on a refusal, so the field
   leaks nothing to an unauthenticated caller. Clients surface it
-  as a dismissible alert on the signed-in shell: login navigates
-  away the moment the tokens land, so the value rides an
-  in-memory hand-off, and a client that dies between login and
-  rendering loses the notice — an accepted trade-off of this
-  narrow carrier. If more security-event kinds ever arise, the
+  as a dismissible alert on the signed-in shell. Both clients
+  keep the stamp they received on the device, for the account it
+  belongs to, until the reader dismisses it — across reloads and
+  restarts; a forgetting account's sign-out purges it with its
+  other device-local flags. If more security-event kinds ever arise, the
   narrow field is removed in favor of a general security-event
   surface, not extended field-by-field.
 
 ### Why split formats
 
-JWT access tokens are stateless and cheap to validate per
-request — no database round-trip for read-only authorization.
-Opaque refresh tokens are stateful so they can be explicitly
-revoked. Refresh requests are infrequent (every ~15 minutes per
-active session), so the database round-trip cost is acceptable.
+JWT access tokens carry the viewer in a signature checked without
+the database; the one read a request pays is the session's
+liveness ("Revocation" above), a primary-key walk with no
+credential work. Opaque refresh tokens are stateful so they can be
+explicitly revoked and rotated. Refresh requests are infrequent
+(every ~15 minutes per active session), so their heavier round
+trip is acceptable.
 
 ---
 
 ## Sessions
 
-A "session" is a row in `auth_refresh_tokens`. The authenticated
-user can:
+A "session" is a chain of rows in `auth_refresh_tokens`: each
+refresh consumes the live row and links its successor, so the
+session's live row is its newest. A revocation that names any row
+of the chain — an access token older than the last refresh, a
+session list read before another device refreshed — reaches the
+live row. Rotation and every revocation of one account run
+serialized, so a refresh racing a revocation never leaves a live
+successor behind. The authenticated user can:
 
-- **List active sessions** — each row's `device_label`,
+- **List active sessions** — each live row's `device_label`,
   `created_at`, `last_used_at`, plus a flag identifying the
   current session.
-- **Revoke one session** — sets `revoked_at` on the chosen row.
-  The associated access token cannot be invalidated mid-TTL but
-  cannot be refreshed past expiry.
+- **Revoke one session** — sets `revoked_at` on its live row. Its
+  access token is refused from its next request on ("Access
+  token"), and its refresh token renews nothing.
 - **Revoke all other sessions** — convenience after suspected
-  compromise.
+  compromise; every other session is refused from its next
+  request on.
 
 Server-initiated revocations:
 
@@ -1040,13 +1104,19 @@ material, draft, kept picks, seen record (ids and sync watermark;
 the server's view log is untouched) and device-local flags — is
 purged at sign-out. Without one, the device holds the only copy of the key,
 so the material is never destroyed silently: explicit sign-out
-asks first — make a recovery code, lock it, or erase it — and a
-session ended from anywhere else locks it ("Device lock" below).
-An invalidation ends sessions; it is never a remote wipe. A
-backed account's key material is purged on a session invalidation
-as at sign-out, while its draft and kept picks are locked, since
-they are the only copies of unpublished content. A remembered
-account's sign-out clears nothing, its draft included.
+asks first — make a recovery code, lock it, or erase it.
+A session ended from anywhere else — `Sign out everywhere else`,
+a session revoked from another device, a password changed or
+reset, a reused refresh token, an expired session — never erases
+key material, backed or not. The device locks what it can
+("Device lock" below), the key, draft and kept picks included; a
+key it holds in no form it can lock — on the web, a backed key,
+kept only as a non-extractable key
+([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
+refused by the app until the account signs in on that device
+again. An invalidation ends sessions; it is never a remote wipe.
+A remembered account's sign-out clears nothing, its draft
+included.
 
 ### Multi-account device custody
 
@@ -1071,8 +1141,8 @@ the first account that signs in after the update.
 The lock answers the next person at a shared device: someone with
 the browser profile or the app's storage, but not the account's
 password. It is not a remote wipe — a device learns of a session
-ended elsewhere only at its next refresh, and until then its
-custody is as live as any signed-in device's.
+ended elsewhere only at its next request to the server, and until
+then its custody is as live as any signed-in device's.
 
 A flagged account's custody on a device is locked under a
 **device lock**: a 32-byte CSPRNG secret the server mints per
@@ -1107,9 +1177,11 @@ blob's posture.
   destroy the only way back into the device's custody — and no
   session revocation touches a lock: a revoked session says
   nothing about the actor ("Sessions").
-- **Deleted with the account.** Account deletion deletes the
-  account's locks, which leaves any ciphertext still on a device
-  permanently unopenable.
+- **Deleted by a discard or with the account.** A lock goes only
+  by `discardDeviceLock` or with its account — the member
+  deletion's claim, an applicant's immediate deletion, the reaper,
+  a dead account replaced at registration — which leaves any
+  ciphertext still on a device under it permanently unopenable.
 - **Format (v1).** HKDF-SHA-256 over the 32-byte secret with a
   fresh random 16-byte salt per lock event and info
   `cogra:device-lock:v1` yields the lock key. Each locked record is
@@ -1131,10 +1203,13 @@ blob's posture.
   server's view log, so a flagged account's session ending —
   locked or not — drops that account's record and watermark, as
   the sign-out does; the next sign-in re-seeds it.
-- **A lock the server can no longer open completes the sign-in.**
-  When the release answers that the lock is gone, the sign-in
-  completes, the dead ciphertext is deleted, and the account is
-  told so once, in the same notice vehicle as the reuse notice.
+- **A locked set that can no longer open completes the sign-in.**
+  The set is dead when the release answers that the lock is gone,
+  when the device holds the set but no lock id, or when the
+  released secret does not open it. The sign-in then completes,
+  the dead ciphertext is deleted, and any dead set that held the
+  key, a draft or kept picks is told so once, in the same notice
+  vehicle as the reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

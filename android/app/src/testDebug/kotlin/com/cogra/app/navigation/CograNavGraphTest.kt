@@ -13,11 +13,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -205,15 +208,46 @@ class CograNavGraphTest {
     }
 
     @Test
-    fun theSecurityNoticeShowsAboveTheGraphAndDismissesOnce() {
-        // The shell renders the notice wherever navigation stands
-        // (auth.md "Reuse detection"); dismissal consumes it for good.
-        render()
-        notices.post(Instant.parse("2026-08-10T09:30:00Z"))
-        waitForTag("security_notice")
+    fun theSecurityNoticeIsTheFeedsFirstCardAndGotItPutsItAwayForGood() {
+        // Kept before the shell composed — as after a process death between the
+        // sign-in and the first frame (FeedSecurityNotice.md:17).
+        runBlocking { notices.post(Instant.parse("2026-08-10T09:30:00Z"), "u1") }
+        feedWithAPost()
+        waitFor(hasTestTag("security_notice") and hasAnyAncestor(hasTestTag("feed_list")))
+        // A card of the list, not a dialog over the graph.
+        assertThat(compose.onAllNodes(isDialog()).fetchSemanticsNodes()).isEmpty()
         compose.onNodeWithTag("security_notice_dismiss").performClick()
         compose.waitForIdle()
         assertThat(compose.onAllNodesWithTag("security_notice").fetchSemanticsNodes()).isEmpty()
+        assertThat(identity.securityNoticeAt.value).isNull()
+    }
+
+    @Test
+    fun changePasswordOpensTheCredentialScreenAndTheNoticeStillStands() {
+        runBlocking { notices.post(Instant.parse("2026-08-10T09:30:00Z"), "u1") }
+        feedWithAPost()
+        waitForTag("security_notice")
+        compose.onNodeWithTag("security_notice_change_password").performClick()
+        onRoute { it.hasRoute<ChangePassword>() }
+        // Nothing about the notice depends on what the reader does there.
+        assertThat(identity.securityNoticeAt.value).isNotNull()
+        compose.runOnUiThread { navController.popBackStack() }
+        waitForTag("security_notice")
+    }
+
+    @Test
+    fun theSecurityNoticeShowsOnTheFeedOnlyAndStaysKeptAcrossTheOwnProfile() {
+        // Seam 513 item 24: the feed only. The own profile carries the same
+        // banner stack, and must neither show the notice nor put it away.
+        runBlocking { notices.post(Instant.parse("2026-08-10T09:30:00Z"), "u1") }
+        feedWithAPost()
+        waitForTag("security_notice")
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.band.gear")
+        assertThat(compose.onAllNodesWithTag("security_notice").fetchSemanticsNodes()).isEmpty()
+        assertThat(identity.securityNoticeAt.value).isNotNull()
+        compose.onNode(barSlot("feed")).performClick()
+        waitFor(hasTestTag("security_notice") and hasAnyAncestor(hasTestTag("feed_list")))
     }
 
     @Test
@@ -320,6 +354,29 @@ class CograNavGraphTest {
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Topic>()).isTrue()
     }
 
+    // FeedBare.md:27 — WHEN tap a stance face GIVEN signed out -> the guest
+    // gate rises AND NEVER the pad opens; FeedBare.md:9 — the card's anchor
+    // speaks as the borrowed view's. The card's face is a leaf no host threads
+    // a gate to: the shell provides it (`LocalGuestGate`).
+    @Test
+    fun aGuestTapOnAFeedCardsFaceRaisesTheGateAndSpeaksTheBorrowedView() {
+        content.listing = listOf(com.cogra.domain.testing.testPost("p1"))
+        render()
+        waitForTag("login_browse")
+        compose.onNodeWithTag("login_browse").performScrollTo().performClick()
+        waitForTag("feed.card.actionRow.stance.anchor")
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodes(hasContentDescription("@genesis_mod's opinion on this post"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithTag("feed.card.actionRow.stance.anchor").performClick()
+
+        waitForTag("join_prompt")
+        assertThat(compose.onAllNodesWithTag("feed_post_p1_stance_pad").fetchSemanticsNodes()).isEmpty()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
+    }
+
     // TagPage.md:15, :41 — the tag page draws the feed's own post card under
     // the claim that put it there, wired by the shell: a tag chip on that card
     // opens the other tag's page, whose arrow names this tag on the way back.
@@ -351,6 +408,42 @@ class CograNavGraphTest {
                 ?.toRoute<Topic>()?.name == "fieldnotes"
         }
         compose.onNodeWithContentDescription("Back to #rust").assertExists()
+    }
+
+    // jakob 2026-11-23: on a tag's own page its chip does nothing — as a
+    // person's own name does nothing on their profile (ProfilePosts.md:25) —
+    // so no second page of the same tag stacks, and one Back leaves; the tap
+    // never falls through to the card's door either.
+    @Test
+    fun onATagsPageItsOwnChipIsInertAndOneBackLeaves() {
+        val tagged = com.cogra.domain.testing.testPost("p1").copy(
+            topics = listOf(
+                com.cogra.domain.testing.testTopicClaim("rust"),
+                com.cogra.domain.testing.testTopicClaim("fieldnotes"),
+            ),
+        )
+        content.listing = listOf(tagged)
+        topics.content["rust"] = listOf(
+            com.cogra.domain.testing.testTaggedContent("p1").copy(node = com.cogra.domain.TaggedNode.Post(tagged)),
+        )
+        render()
+        waitForTag("login_browse")
+        compose.onNodeWithTag("login_browse").performScrollTo().performClick()
+        waitForTag("feed.card.tagsLine.tag:rust")
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performClick()
+        waitForTag("tagPage.card:p1")
+
+        // Inert, the chip merges into its card: it is reached in the unmerged tree.
+        compose.onNodeWithTag("tagPage.card.tagsLine.tag:rust", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+
+        assertThat(navController.currentBackStack.value.count { it.destination.hasRoute<Topic>() }).isEqualTo(1)
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Topic>()).isTrue()
+        compose.onNodeWithTag("tagPage.card.tagsLine.tag:rust", useUnmergedTree = true).assertHasNoClickAction()
+
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForTag("feed.card:p1")
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
     }
 
     // TagPage.md:31 — a tagged card wears its score as the feed's cards do,
@@ -750,8 +843,11 @@ class CograNavGraphTest {
 
         compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello from the hand test.")
         compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        // Save opens the change's seal; its commit signs (ProfileEditSeal.md).
+        waitForTag("profileEditSeal.foot.sign")
+        compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
 
-        // The save pops back to the profile, which re-reads.
+        // The signing pops back to the profile, which re-reads.
         compose.waitUntil(timeoutMillis = 30_000) {
             navController.currentBackStackEntry?.destination?.hasRoute<Profile>() == true
         }
@@ -766,6 +862,31 @@ class CograNavGraphTest {
         // surface and would follow the reader onto another tab (HT-8).
         compose.waitUntilAtLeastOneExists(hasTestTag("profile.snackbar"), timeoutMillis = 30_000)
         assertThat(compose.onAllNodesWithTag("shell_snackbar").fetchSemanticsNodes()).isEmpty()
+    }
+
+    // ProfileEditSeal.md:61: without the key on this device the seal's notice
+    // stands in the commit's place, and `Restore the key` opens the restore route.
+    @Test
+    fun theProfileSealWithoutTheKeyOpensRestore() {
+        signIn()
+        identity.seed = null
+        account.profile = member()
+        render()
+        waitFor(barSlot("profile"))
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.identity.actionRow.edit")
+        compose.onNodeWithTag("profile.identity.actionRow.edit").performScrollTo().performClick()
+        waitForTag("profile_edit_bio")
+        compose.onNodeWithTag("profile_edit_bio").performTextInput("Hello.")
+        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
+        waitForTag("profileEditSeal.foot.sign")
+        compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
+
+        waitForTag("profile_edit_seal_restore")
+        assertThat(profiles.updates).isEmpty()
+        compose.onNodeWithTag("profile_edit_seal_restore").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Restore>()).isTrue()
     }
 
     @Test
@@ -1338,14 +1459,17 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyCeremony>()).isTrue()
 
-        // Accept the backup: mint, attach, seal, show the code once.
+        // Accept the backup: the code shows once, and nothing exists yet
+        // (RecoveryCode.md:47; KeyCeremony.md "no key exists until the
+        // typed-back code confirms").
         compose.onNodeWithTag("backup_accept").performClick()
         waitForTag("recovery_code")
-        assertThat(identity.seed).isNotNull()
-        assertThat(onboarding.attachedKeys).hasSize(1)
-        assertThat(account.uploadedBackup).isNotNull()
+        assertThat(identity.seed).isNull()
+        assertThat(onboarding.attachedKeys).isEmpty()
+        assertThat(account.uploadedBackup).isNull()
 
-        // Confirming the code — by typing it back — pops into the Home shell.
+        // Confirming the code — by typing it back — keeps, attaches and
+        // uploads at that moment (RecoveryCode.md:33), then pops into the Home shell.
         val shown = compose.onNodeWithTag("recovery_code")
             .fetchSemanticsNode()
             .config[SemanticsProperties.Text]
@@ -1356,6 +1480,13 @@ class CograNavGraphTest {
         compose.waitUntil(timeoutMillis = 30_000) {
             navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
+        assertThat(identity.seed).isNotNull()
+        // One key: the kicked poll's repair attach may send the same one
+        // again, since this fake's status still reads it unattached.
+        assertThat(onboarding.attachedKeys.toSet()).hasSize(1)
+        assertThat(account.uploadedBackup).isNotNull()
+        // Where the ceremony began, on the shell's own snackbar.
+        waitForText("Key made and backed up.")
     }
 
     // Cold-start deep links ride the same NavController.handleDeepLink

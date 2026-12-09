@@ -70,6 +70,8 @@ fun ReplyWizardRoute(
     onRestoreKey: () -> Unit,
     modifier: Modifier = Modifier,
     keyBanner: @Composable () -> Unit = {},
+    /** The bug notice's `Report a problem`: the report opens over the seal, which waits as it was. */
+    onReportProblem: () -> Unit = {},
     viewModel: ReplyWizardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -161,6 +163,8 @@ fun ReplyWizardRoute(
         tagPicker = viewModel.tagPicker,
         referencePicker = viewModel.referencePicker,
         keyBanner = keyBanner,
+        onReportProblem = onReportProblem,
+        onDiscardAsked = viewModel::onDiscardAsked,
         modifier = modifier,
     )
 }
@@ -215,6 +219,8 @@ internal fun ReplyWizardScreen(
     tagPicker: TagPickerHandlers,
     referencePicker: ReferencePickerHandlers,
     keyBanner: @Composable () -> Unit = {},
+    onReportProblem: () -> Unit = {},
+    onDiscardAsked: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Back is the header's arrow and the system gesture alike, and both
@@ -317,6 +323,8 @@ internal fun ReplyWizardScreen(
                                 onBack = onSealBack,
                                 onRestoreKey = onRestoreKey,
                                 onLeave = onLeave,
+                                onReport = onReportProblem,
+                                onDiscardAsked = onDiscardAsked,
                             )
                         }
                     }
@@ -503,7 +511,8 @@ internal fun ReplyWizardState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
     signingFailed -> "That could not be signed. Try again."
-    uploadsFailed -> "A picture did not upload. Remove it, or try again."
+    // A refusal no retry changes is the gate's and the row's alone, never "try again".
+    uploadsFailed && !uploadsRefused -> "A picture did not upload. Remove it, or try again."
     else -> null
 }
 

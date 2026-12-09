@@ -46,6 +46,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
+import com.cogra.core.designsystem.v2.compose.ActsFooter
 import com.cogra.core.designsystem.v2.compose.DescribeSheet
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.PickedRow
@@ -74,6 +75,8 @@ import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TopicEntry
 import com.cogra.feature.content.parkedPadPlacement
 import com.cogra.feature.content.toItem
+import com.cogra.feature.content.wizard.SealBugNotice
+import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.SensitiveSheet
 import com.cogra.feature.content.wizard.WizardBody
 import com.cogra.feature.content.wizard.WizardFooter
@@ -114,10 +117,14 @@ fun PostEditRoute(
     onSaved: () -> Unit,
     /** Leaves the edit toward where it began. */
     onBack: () -> Unit,
+    /** The post was removed while the edit stood open: the caller closes onto its page (EditCompose.md:161). */
+    onRemoved: () -> Unit,
     /** The key-absent seal, standing in the commit's place. */
     keyCard: @Composable () -> Unit = {},
     /** The deletion band, while the account's confirmed deletion is in its grace (`FeedDeleting.md:3`). */
     deletionBand: @Composable () -> Unit = {},
+    /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
+    onReportProblem: () -> Unit = {},
     viewModel: PostEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -126,6 +133,12 @@ fun PostEditRoute(
         if (state.saved) {
             onSaved()
             viewModel.onSavedConsumed()
+        }
+    }
+    LaunchedEffect(state.removed) {
+        if (state.removed) {
+            onRemoved()
+            viewModel.onRemovedConsumed()
         }
     }
     // Never shut at the cap: a picture past ten is refused in words on the
@@ -158,6 +171,7 @@ fun PostEditRoute(
                 coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
         )
+        .copy(onReport = onReportProblem)
     PostEditScreen(state = state, actions = actions, keyCard = keyCard, deletionBand = deletionBand)
 }
 
@@ -176,6 +190,7 @@ private fun PostEditViewModel.coreActions(onBack: () -> Unit) = PostEditActions(
     onKeepWriting = this::onKeepWriting,
     onDiscard = onBack,
     onWriteRuleNotNow = this::onWriteRuleNotNow,
+    onDiscardAsked = this::onDiscardAsked,
     onOpenBackingPad = this::onOpenBackingPad,
     onBackingPickChange = this::onBackingPickChange,
     onWalkBack = this::onWalkBack,
@@ -255,6 +270,10 @@ data class PostEditActions(
     val onDiscard: () -> Unit = {},
     /** `Not now` under the write rule's notice. */
     val onWriteRuleNotNow: () -> Unit = {},
+    /** `Report a problem` under the bug notice: the report page Settings opens too. */
+    val onReport: () -> Unit = {},
+    /** `Discard the edit` under the bug notice: asks first. */
+    val onDiscardAsked: () -> Unit = {},
     val onTagInputChange: (String) -> Unit = {},
     val onAddTag: () -> Unit = {},
     val onRemoveTag: (String) -> Unit = {},
@@ -509,6 +528,15 @@ private fun EditFoot(
             onHelp = onHelp,
             onNotNow = actions.onWriteRuleNotNow,
             testTagPrefix = "post_edit",
+        )
+        // A staged act refused whose target landed: the seals' bug notice,
+        // its discard naming the edit and asking first (EditCompose.md:129, :131).
+        state.bugNotice -> SealBugNotice(
+            onTryAgain = actions.onSign,
+            onReport = actions.onReport,
+            discardLabel = "Discard the edit",
+            onDiscard = actions.onDiscardAsked,
+            tags = SealBugTags("post_edit_bug", "post_edit_try_again", "post_edit_report", "post_edit_discard"),
         )
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading;

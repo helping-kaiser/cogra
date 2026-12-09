@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +10,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
-import { StatusBanners } from "./status-banners";
+import { SecurityNoticeHead, StatusBanners } from "./status-banners";
 
 const server = startMswServer();
 
@@ -46,12 +49,52 @@ describe("StatusBanners", () => {
     // shell says so in the notice vehicle.
     server.use(meHandler("MEMBER"));
     const notices = createSecurityNotices();
-    notices.postLockLost();
+    notices.postLockLost("acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
-    expect(screen.getByTestId("lock_lost_notice")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("lock_lost_notice_dismiss"));
-    expect(screen.queryByTestId("lock_lost_notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("feed.lockLostNotice")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
+    expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
     expect(notices.lockLost()).toBe(false);
+  });
+
+  // FeedLockLost.md (`code` = `none`, `wording` = `browser`; point 5): the
+  // title and body as drawn, and `Got it` alone, outlined.
+  it("says_the_dead_lock_in_the_drawn_words_with_got_it_alone", () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect(screen.getByTestId("feed.lockLostNotice.title")).toHaveTextContent(/^Your key is gone for good$/);
+    expect(screen.getByTestId("feed.lockLostNotice.body").textContent).toBe(
+      "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.",
+    );
+    expect(screen.getByTestId("feed.lockLostNotice").textContent).not.toContain("signed out from another device");
+    const controls = screen.getByTestId("feed.lockLostNotice").querySelectorAll("button, a");
+    expect(Array.from(controls, (control) => control.textContent)).toEqual(["Got it"]);
+  });
+
+  it("wears_every_path_the_registry_gives_FeedLockLosts_notice", () => {
+    server.use(meHandler("MEMBER"));
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const paths = Object.keys(registry.screens.FeedLockLost!.nodes).filter((path) =>
+      path.startsWith("feed.lockLostNotice"),
+    );
+    expect(paths).toHaveLength(4);
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    for (const path of paths) expect(screen.getByTestId(path)).toBeInTheDocument();
+  });
+
+  it("keeps_the_dead_locks_notice_to_the_feed", () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} surface="profile" />, { store: signedInStore() });
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
+    expect(notices.lockLost()).toBe(true);
   });
 
   it("stays quiet for a settled member and starts no poll loop", async () => {
@@ -129,13 +172,152 @@ describe("StatusBanners", () => {
   it("renders a pending security notice and dismisses it for good", async () => {
     server.use(meHandler("MEMBER"));
     const notices = createSecurityNotices();
-    notices.post("2026-08-10T09:30:00Z");
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
     expect(await screen.findByTestId("security_notice")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("security_notice_dismiss"));
     expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
     expect(notices.reuseDetectedAt()).toBeNull();
+  });
+
+  // FeedSecurityNotice.jsx:36-44 and its sidecar (lines 3, 7, 11, 13, 15): the
+  // olive task card in the board's words, `Change password` filled in inverse
+  // opening the credential screen, `Got it` outlined putting the card away.
+  it("says the security notice in the board's words, with its two controls", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    const card = await screen.findByTestId("security_notice");
+    expect(card.querySelector("h2")).toHaveTextContent(/^We signed out every device$/);
+    expect(card.querySelector("p")).toHaveTextContent(
+      /^A sign-in this account had already replaced was used again, which can mean someone else had a copy\. If your password might be known to anyone, change it\.$/,
+    );
+    expect(card).not.toHaveTextContent(/token/i);
+
+    const change = screen.getByTestId("security_notice_change_password");
+    expect(change).toHaveTextContent(/^Change password$/);
+    expect(change).toHaveAttribute("href", "/settings/password");
+    expect(change.className).toContain("bg-on-tertiary-container");
+
+    const gotIt = screen.getByTestId("security_notice_dismiss");
+    expect(gotIt).toHaveTextContent(/^Got it$/);
+    expect(gotIt.className).toContain("border-outline");
+
+    // Change password leaves the notice standing (FeedSecurityNotice.md:13, 17).
+    fireEvent.click(change);
+    expect(notices.reuseDetectedAt()).toBe("2026-08-10T09:30:00Z");
+  });
+
+  // A list that heads with the notice provides its head element: the card
+  // stands there and the banners' own region holds nothing of it.
+  it("stands the security notice in the head a list provides", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
+    const head = document.createElement("li");
+    document.body.appendChild(head);
+    try {
+      renderWithProviders(
+        <SecurityNoticeHead.Provider value={head}>
+          <StatusBanners notices={notices} />
+        </SecurityNoticeHead.Provider>,
+        { store: signedInStore() },
+      );
+      const card = await screen.findByTestId("security_notice");
+      expect(head).toContainElement(card);
+      await waitFor(() =>
+        expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole("region", { name: "Account status" })).toBeEmptyDOMElement();
+
+      fireEvent.click(screen.getByTestId("security_notice_dismiss"));
+      expect(head).toBeEmptyDOMElement();
+      expect(notices.reuseDetectedAt()).toBeNull();
+    } finally {
+      head.remove();
+    }
+  });
+
+  // FeedSecurityNotice.md:17 — the card stands across an app restart: a
+  // fresh store over the same browser storage still shows it.
+  it("stands the security notice again after a restart", async () => {
+    server.use(meHandler("MEMBER"));
+    createSecurityNotices().post("2026-08-10T09:30:00Z", "acct-1");
+    renderWithProviders(<StatusBanners notices={createSecurityNotices()} />, {
+      store: signedInStore(),
+    });
+    expect(await screen.findByTestId("security_notice")).toBeInTheDocument();
+  });
+
+  // FeedSecurityNotice.md:15 — Got it, and the card never returns: not after
+  // a restart either.
+  it("never returns the security notice after Got it, across a restart", async () => {
+    server.use(meHandler("MEMBER"));
+    createSecurityNotices().post("2026-08-10T09:30:00Z", "acct-1");
+    const first = renderWithProviders(<StatusBanners notices={createSecurityNotices()} />, {
+      store: signedInStore(),
+    });
+    fireEvent.click(await screen.findByTestId("security_notice_dismiss"));
+    first.unmount();
+    renderWithProviders(<StatusBanners notices={createSecurityNotices()} />, {
+      store: signedInStore(),
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+  });
+
+  // A shared device: another account's pending notice never shows here.
+  it("never shows another account's security notice", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-2");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    await waitFor(() =>
+      expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+  });
+
+  // Got it in another tab puts this tab's card away (the `storage` event,
+  // which the browser fires in every tab but the writing one).
+  it("puts the security notice away when another tab dismisses it", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    await screen.findByTestId("security_notice");
+    act(() => {
+      window.localStorage.removeItem("cogra.securityNotice.acct-1");
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "cogra.securityNotice.acct-1", newValue: null }),
+      );
+    });
+    expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+  });
+
+  // The feed is the notice's only surface (FeedSecurityNotice.md:3, 5; jakob,
+  // seam 513 item 24): the own profile's banners never show it, and the
+  // pending card still stands when the feed comes back.
+  it("never shows the security notice on the own profile, and keeps it for the feed", async () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.post("2026-08-10T09:30:00Z", "acct-1");
+    const profile = renderWithProviders(<StatusBanners notices={notices} surface="profile" />, {
+      store: signedInStore(),
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("home_loading")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("security_notice")).not.toBeInTheDocument();
+    expect(notices.reuseDetectedAt()).toBe("2026-08-10T09:30:00Z");
+    profile.unmount();
+
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect(await screen.findByTestId("security_notice")).toBeInTheDocument();
   });
 
   it("shows no security notice when none is pending", async () => {

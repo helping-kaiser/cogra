@@ -55,13 +55,14 @@ export function Screen() {
           timestamp="1h"
           parent={ADA_POST}
           topics={["glovebox", "coastroad"]}
+          references={1}
           score="12.40"
           node="commentCard"
         />
         <ProfileFeedCard
           person={MIRA}
           src="inviter.jpg"
-          bio="Runs the stand by the sea wall — honey from the headland hives."
+          bio="Runs the stand by the sea wall. Honey from the headland hives."
           score="11.70"
           node="profileCard"
         />

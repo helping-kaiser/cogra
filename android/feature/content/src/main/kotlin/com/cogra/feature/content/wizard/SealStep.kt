@@ -64,6 +64,7 @@ import com.cogra.core.designsystem.v2.compose.LicenseAxis
 import com.cogra.core.designsystem.v2.compose.LicenseAxisLabel
 import com.cogra.core.designsystem.v2.compose.ProvenanceTiers
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
+import com.cogra.core.designsystem.v2.compose.UploadGateRefusedLine
 import com.cogra.core.designsystem.v2.compose.UploadMedia
 import com.cogra.core.designsystem.v2.compose.UploadStatusLine
 import com.cogra.core.designsystem.v2.compose.licenseSummary
@@ -78,7 +79,11 @@ import com.cogra.domain.content.isSensitiveReasonTooLong
 import com.cogra.feature.content.BackingPad
 import com.cogra.feature.content.R
 import com.cogra.feature.content.ReferenceRow
+import com.cogra.feature.content.SEAL_TAG_GAP
+import com.cogra.feature.content.SealTagsFold
+import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.stagedName
+import com.cogra.feature.content.tagsCountWords
 
 /**
  * `ComposeSeal` — every act with its cost, before a single signature
@@ -216,22 +221,13 @@ private fun WriteRuleFoot(actions: SealActions) {
 /** `SealFaultBug`: the system telling on itself — the tertiary panel, no row marked. */
 @Composable
 private fun BugFoot(actions: SealActions) {
-    NoticePanel(title = SEAL_BUG_TITLE, testTag = "wizard_seal_bug") {
-        NoticeLine(SEAL_BUG_FACT)
-        CograButton(
-            text = "Try again",
-            onClick = actions.onSign,
-            kind = ButtonKind.Inverse,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "wizard_try_again",
-        )
-    }
-    Column(Modifier.fillMaxWidth()) {
-        // The report page Settings opens is not built on android (HAND TO
-        // FABLE): the word stands where the board draws it.
-        WideText("Report a problem", actions.onReport, "wizard_report")
-        WideText("Discard the post", actions.onDiscardPost, "wizard_discard_post")
-    }
+    SealBugNotice(
+        onTryAgain = actions.onSign,
+        onReport = actions.onReport,
+        discardLabel = "Discard the post",
+        onDiscard = actions.onDiscardPost,
+        tags = SealBugTags("wizard_seal_bug", "wizard_try_again", "wizard_report", "wizard_discard_post"),
+    )
 }
 
 /** No answer reached the seal: `TransportError`'s line over an outlined Retry and the same way back. */
@@ -286,6 +282,14 @@ private fun UploadGate(state: ComposeWizardState, onRetryUploads: () -> Unit) {
     if (state.mode != BodyMode.Media || state.picked.isEmpty()) return
     val media = if (state.isVideoPost) UploadMedia.Video else UploadMedia.Pictures
     when {
+        // ComposeSealUploading.md:17, :25, :27: what no retry can change —
+        // a clip whose re-encode failed — reads the fact alone, with no wait
+        // and no Retry; Back is the way out, to the row that holds Remove it.
+        state.uploadsRefused -> UploadGateRefusedLine(
+            media = media,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "wizard_seal_upload_refused",
+        )
         state.uploadsFailed -> UploadGateFailedLine(
             onRetry = onRetryUploads,
             media = media,
@@ -317,9 +321,6 @@ private fun WideText(text: String, onClick: () -> Unit, testTag: String) {
         testTag = testTag,
     )
 }
-
-/** How many tag chips the seal's Tags row holds before it counts (`_shared.jsx` `TAGS_ROW_HOLDS`). */
-private const val TAGS_ROW_HOLDS = 2
 
 /**
  * `ActsCard` — the container-highest card listing what one signature commits:
@@ -386,28 +387,32 @@ private fun ActsCard(
 }
 
 /**
- * THE TAGS ROW IN ITS TWO READINGS (jakob 2026-09-15): the chips while they
- * fit, past that `N tags` and the row a door to the tags sheet.
+ * THE TAGS ROW IN ITS TWO READINGS (jakob 2026-09-15; `sealTagsRow`, round
+ * 62): the chips while they fit the value slot whole, past that `N tags` — `1
+ * tag` for one too long for the slot — and the row a door to the tags sheet.
  */
 @Composable
-private fun TagsActRow(tags: List<String>, onOpenSheet: (SealSheet) -> Unit) {
-    if (tags.size in 1..TAGS_ROW_HOLDS) {
-        ActRow(label = "Tags", count = tags.size, noun = "tag") {
-            Row(
-                modifier = Modifier.clipToBounds(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                tags.forEach { CograReadoutChip(label = "#$it") }
+internal fun TagsActRow(tags: List<String>, onOpenSheet: (SealSheet) -> Unit) {
+    if (tags.isEmpty()) return
+    SealTagsFold(tags, labelWidth = ACT_LABEL, countStyle = MaterialTheme.typography.labelSmall) { folded ->
+        if (!folded) {
+            ActRow(label = "Tags", count = tags.size, noun = "tag") {
+                Row(
+                    modifier = Modifier.clipToBounds().testTag("wizard_seal_tag_chips"),
+                    horizontalArrangement = Arrangement.spacedBy(SEAL_TAG_GAP),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tags.forEach { CograReadoutChip(label = "#$it", testTag = "wizard_seal_tag_$it") }
+                }
             }
+        } else {
+            ActRow(
+                label = "Tags",
+                count = tags.size,
+                noun = "tag",
+                door = Door(manageTagsLabel(tags.size), "wizard_seal_tags") { onOpenSheet(SealSheet.Tags) },
+            ) { ActValue(tagsCountWords(tags.size)) }
         }
-    } else if (tags.size > TAGS_ROW_HOLDS) {
-        ActRow(
-            label = "Tags",
-            count = tags.size,
-            noun = "tag",
-            door = Door("Manage the ${tags.size} tags", "wizard_seal_tags") { onOpenSheet(SealSheet.Tags) },
-        ) { ActValue("${tags.size} tags") }
     }
 }
 

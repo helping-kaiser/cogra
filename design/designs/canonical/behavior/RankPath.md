@@ -18,18 +18,22 @@ ALWAYS a step is one record, a record with two legs reading as one step that nam
 
 ALWAYS a step names the thing the path reached as it, any other post by its title, a comment by its author's handle, a person by their handle and a topic by its #name
 
-ALWAYS an opinion's step reads Your opinion of @ada, or @ada's opinion of @tobias when another person gave it
+ALWAYS a step another person gave names no giver, the trace's faces above the steps telling who gave it
 
-ALWAYS a publish's step reads @ada published it, and a comment reached through its own writing reads @ada wrote it
+ALWAYS an opinion's step reads Your opinion of @ada, or Opinion of @tobias when another person gave it
 
-ALWAYS a comment's step that passes through the comment to what it answers reads @ada replied to it
+ALWAYS a publish's step reads Published it, and a comment reached through its own writing reads Wrote it
 
-ALWAYS a citation's step reads @ada cited it in, then the citing post's title, as @ada cited it in "The long way home"
+ALWAYS a comment's step that passes through the comment to what it answers reads Replied to it
 
-ALWAYS a tag's step reads @ada tagged it, then the topic, as @ada tagged it #saltmaps
+ALWAYS a citation's step reads Cited it in, then the citing post's title, as Cited it in "The long way home"
 
-ALWAYS a step of feeling about a topic reads How you feel about #saltmaps, or How @ada feels about #saltmaps when another person holds it
+ALWAYS a tag's step reads Tagged it, then the topic, as Tagged it #saltmaps
+
+ALWAYS a step of feeling about a topic reads How you feel about #saltmaps, or How they feel about #saltmaps when another person holds it
 
 ALWAYS a step the reader gave reads in the second person GIVEN the feed is the reader's own
 
-ALWAYS a step the borrowed view's account gave reads in the third person, as @mira's opinion of @ada, never in the second person, GIVEN the feed borrows a view
+ALWAYS every step reads in the form another person's step takes, as Opinion of @ada, and never in the second person GIVEN the feed borrows a view
+
+ALWAYS a step's title stands on one line and is cut at its end with …, no part of it giving way first and nothing running past the row's edge

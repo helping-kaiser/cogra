@@ -68,6 +68,7 @@ breaking the loop or the bound it sets.
 | `API_HOST` | `0.0.0.0` | API bind address |
 | `API_PORT` | `8080` | API bind port |
 | `L1_INGEST_INTERVAL_SECS` | `2` | Mirror-ingestion poll interval of the API server |
+| `L1_STRANDED_CHECK_INTERVAL_SECS` | `60` | Longest an ingestion pass that brings no epoch skips the search for landed writes left unpromoted; a pass with an epoch, the pass after a failure and the first pass always search ([data-model.md "Staged writes"](data-model.md#staged-writes)) |
 | `L1_EPOCH_CLOSE_INTERVAL_SECS` | *(unset)* | The stand-in's epoch clock, and the maximum duration every epoch package publishes: the API host closes an epoch on this interval whether or not anything is orderable, so writes land without a manual `l1-dev close` and an idle interval is an epoch of zero acts — at 3 s, 28,800 epochs a day. Everything counted in epochs therefore counts wall time. Unset, there is no clock: an epoch closes only on `l1-dev close`, so a small instance's writes wait indefinitely. Production on the stand-in sets it too ([deployment.md "Configuration"](deployment.md#configuration)) |
 | `STAGED_WRITE_GC_EPOCHS` | `1200` | Epochs before an unlanded staged write is collected ([data-model.md "Staged writes"](data-model.md#staged-writes)) — about one hour at a 3-second epoch clock |
 | `L1_STANDIN_SETTLEMENT_DELAY_EPOCHS` | `0` | Epoch closes a stand-in admission burn waits before it settles; `0` settles at the request. Above zero it opens the pending window a real realization's settlement depth has — the applicant's Registration then reads `RELAYING` until the burn settles ([auth.md "Approval and landing"](auth.md#approval-and-landing)) |
@@ -78,7 +79,7 @@ breaking the loop or the bound it sets.
 | `MAIL_FROM` | *(unset)* | The sender every message carries: an address with an optional display name, `CoGra <no-reply@example.org>` (quoted whole in `.env`, which needs quotes around a space). Required with `MAILER=smtp` |
 | `SMTP_TIMEOUT_SECS` | `30` | The bound on one delivery, the connection and every SMTP command included; past it the send is logged as failed. Provisional until the first production send is measured |
 | `WEB_ORIGIN` | `http://localhost:3000` | The per-environment web origin emailed links ride on ([auth.md "Link URLs"](auth.md#link-urls)) |
-| `ADMISSION_BURN_MICRO` | `100000000` | The community-funded admission burn per approved applicant, micro-units — operational until the economics slice wires the subsidy machinery |
+| `ADMISSION_BURN_MICRO` | `100000000000000` | The community-funded admission burn per approved applicant, micro-units — operational until the economics slice wires the subsidy machinery. 10^14 µ buys about 1.99 billion acts at the reference θ (50,186 µ), so no account runs out while the stand-in runs; the genesis cast is burned the same. The once-per-address funding guard means a changed value reaches only addresses funded after it; an existing account's budget is raised by the operator's `l1-dev burn` |
 | `ACCOUNT_REAPER_INTERVAL_SECS` | `600` | Sweep interval of the account reaper — never-verified accounts past their 7-day bound are deleted whole ([auth.md](auth.md#account-lifecycle)) |
 | `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)) |
 | `RATE_LIMIT_LOGIN_PER_IP` | `30` | Login attempts per IP per 15 min ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
@@ -98,13 +99,13 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_UPLOAD_PER_ACCOUNT` | `60` | Media uploads per account per hour — uploading is not an act, so this is the only cost control media has |
 | `RATE_LIMIT_MARK_SEEN_PER_ACCOUNT` | `600` | `markSeen` calls per account per hour — the seen-list never compacts, so this bounds how fast a script can grow it; refused as `RATE_LIMITED` ([api-spec.md "Private viewer state"](api-spec.md#private-viewer-state)) |
 | `RATE_LIMIT_REPORT_PER_ACCOUNT` | `10` | Content reports (`sendReport`) per account per day — each one mails an inbox people read; refused as `RATE_LIMITED`, nothing mailed ([api-spec.md "Auth and accounts"](api-spec.md#auth-and-accounts)) |
-| `RATE_LIMIT_SIGN_POST` | `10` | The signing budget ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
-| `RATE_LIMIT_SIGN_COMMENT` | `60` | Comment genesis acts per account per hour |
-| `RATE_LIMIT_SIGN_EDIT` | `30` | Edit records (Post, Comment, profile) per account per hour |
-| `RATE_LIMIT_SIGN_STANCE` | `300` | Opinion and Affinity acts, severance counter-records included, per account per hour |
-| `RATE_LIMIT_SIGN_CLAIM` | `300` | Tag and Reference acts — withdrawal counter-records and a creation batch's topics and citations included — per account per hour |
-| `RATE_LIMIT_SIGN_APPROVAL` | `50` | Applicant approvals per account per day |
-| `RATE_LIMIT_SIGN_ANY` | `2000` | The backstop: every staged act per account per day |
+| `RATE_LIMIT_SIGN_POST` | `200` | The signing budget ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
+| `RATE_LIMIT_SIGN_COMMENT` | `300` | Comment genesis acts per account per hour |
+| `RATE_LIMIT_SIGN_EDIT` | `200` | Edit records (Post, Comment, profile) per account per hour |
+| `RATE_LIMIT_SIGN_STANCE` | `1000` | Opinion and Affinity acts, severance counter-records included, per account per hour |
+| `RATE_LIMIT_SIGN_CLAIM` | `1000` | Tag and Reference acts — withdrawal counter-records and a creation batch's topics and citations included — per account per hour |
+| `RATE_LIMIT_SIGN_APPROVAL` | `200` | Applicant approvals per account per day |
+| `RATE_LIMIT_SIGN_ANY` | `10000` | The backstop: every staged act per account per day |
 | `RATE_LIMIT_ADMISSION_FUNDING` | `20` | Fresh admission fundings per voucher per day — approvals of an already-funded applicant spend none; refused with the approval batch as `WRITE_RULE_FAILED` ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 | `MEDIA_S3_ENDPOINT` | `http://localhost:9000` | The media service's S3 API endpoint. `stamp-net.sh` stamps it to the machine's LAN address like `DATABASE_URL` — the API and the store can live in separate WSL distros, where cross-distro localhost is dead — while the host firewall keeps the port closed to other devices; a phone reaches media through the web origin's `/media` proxy, never the store itself |
 | `MEDIA_BUCKET` | `cogra-media` | The live bucket, world-readable by design; created by the `media-init` one-shot |

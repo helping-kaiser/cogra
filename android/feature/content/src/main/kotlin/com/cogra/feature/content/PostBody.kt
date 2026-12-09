@@ -128,6 +128,8 @@ internal fun PostBody(
      * — "the card's tap opens the post, the post's tap opens the frame").
      */
     onOpenMedia: ((page: Int) -> Unit)? = null,
+    /** The media door's own name, where [onOpenMedia] opens the stream (`Open the stream`, FeedShapes.md:15). */
+    openMediaLabel: String? = null,
     /**
      * The surface is already showing this body's media above the card, so the
      * body draws none — the video detail, where "THE CLIP STANDS ABOVE THE
@@ -166,7 +168,7 @@ internal fun PostBody(
     wordsClampLines: Int = TEXT_BODY_CLAMP_LINES,
 ) {
     if (removal != null || isRemoved(content, attachments, attachmentsStatus)) {
-        RemovedBody(removal, moderation, surface, testTagPrefix, modifier, node)
+        RemovedBody(removal, moderation, testTagPrefix, modifier, node)
         return
     }
 
@@ -198,7 +200,15 @@ internal fun PostBody(
             // words and its pictures join them.
             if (surface == BodySurface.Comment) Caption(words, description?.value, testTagPrefix, node, reading)
             if (attachments.isNotEmpty() && !mediaAbove) {
-                Gallery(attachments, surface, onOpenMedia, bleed, "${testTagPrefix}_gallery", node?.div("media"))
+                Gallery(
+                    attachments = attachments,
+                    surface = surface,
+                    onOpenMedia = onOpenMedia,
+                    openLabel = openMediaLabel,
+                    bleed = bleed,
+                    testTag = "${testTagPrefix}_gallery",
+                    node = node?.div("media"),
+                )
             }
             if (surface == BodySurface.Post) Caption(words, description?.value, testTagPrefix, node, reading)
         }
@@ -378,6 +388,7 @@ private fun Gallery(
     attachments: List<MediaAssetView>,
     surface: BodySurface,
     onOpenMedia: ((page: Int) -> Unit)?,
+    openLabel: String?,
     bleed: Dp,
     testTag: String,
     node: DataNode?,
@@ -396,6 +407,7 @@ private fun Gallery(
             modifier = if (bleed > 0.dp) Modifier.bleedHorizontally(bleed) else Modifier,
             testTag = testTag,
             node = node,
+            openLabel = openLabel,
         )
 
         BodySurface.Comment -> MediaGallery(
@@ -447,20 +459,14 @@ internal fun MediaAssetView.toItem(): MediaItem {
 private fun RemovedBody(
     removal: Removal?,
     moderation: ModerationState,
-    surface: BodySurface,
     testTagPrefix: String,
     modifier: Modifier,
     node: DataNode?,
 ) {
-    val reason = removalReason(removal, moderation)
-    // A comment's mark swaps the noun in the author's second line
-    // (CommentRemoved.md:5); a verdict's line is the verdict's.
-    val commentNote = surface == BodySurface.Comment && reason == RemovalReason.Author
     RemovedPlaceholder(
-        reason = reason,
+        reason = removalReason(removal, moderation),
         modifier = modifier,
         timestamp = removal?.let { ageLadder(it.at, Instant.now()) },
-        note = if (commentNote) stringResource(R.string.content_removed_comment_note) else null,
         testTag = "${testTagPrefix}_removed",
         node = node?.div("removalMark"),
     )

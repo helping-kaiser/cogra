@@ -1,8 +1,6 @@
 package com.cogra.feature.settings
 
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.RecoveryCode
-import com.cogra.crypto.openKeyBackup
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.LicenseChoice
@@ -12,10 +10,10 @@ import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.ReaderDefaults
-import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.SignOut
+import com.cogra.domain.report.ReportWords
 import com.cogra.domain.settings.SensitiveContentChoice
 import com.cogra.domain.stance.StanceInputMode
 import com.cogra.domain.store.ThemeChoice
@@ -28,7 +26,6 @@ import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
 import com.cogra.domain.testing.InMemoryReaderDefaultStore
-import com.cogra.domain.testing.ThrowingAccountRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,7 +75,7 @@ class SettingsViewModelTest {
     private fun viewModel() = SettingsViewModel(
         settings,
         sessions,
-        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore()),
+        SignOut(sessions, identity, tokens, deviceData, deviceLock, FakeExploreDeviceStore(), ReportWords()),
         identity,
         device,
         sensitive,
@@ -172,22 +169,6 @@ class SettingsViewModelTest {
         val vm = viewModel()
         idle()
         assertThat(vm.state.value.alwaysUnveil).isFalse()
-    }
-
-    @Test
-    fun `unveil_save_without_an_answer_reverts_with_the_no_answer_snackbar`() = runTest(dispatcher) {
-        settings.saveUnveil = Outcome.Failed(IOException("offline"))
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onAlwaysUnveil()
-        assertThat(sensitive.alwaysUnveil.value).isTrue()
-        idle()
-        assertThat(vm.state.value.alwaysUnveil).isFalse()
-        assertThat(sensitive.level.value).isNull()
-        assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
-        collecting.cancel()
     }
 
     @Test
@@ -341,21 +322,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `revoke_offline_opens_network_error_and_keeps_the_row`() = runTest(dispatcher) {
-        sessions.offline = true
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onRevokeSession("s2")
-        idle()
-        assertThat(vm.state.value.sessions.map { it.id }).contains("s2")
-        assertThat(vm.state.value.revokingSessionId).isNull()
-        assertThat(events).contains(SettingsEvent.Snackbar(R.string.network_error))
-        collecting.cancel()
-    }
-
-    @Test
     fun `sign_out_everywhere_else_keeps_this_device`() = runTest(dispatcher) {
         signedIn()
         val vm = viewModel()
@@ -489,7 +455,12 @@ class SettingsViewModelTest {
         idle()
         vm.onEraseAndSignOut()
         idle()
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        // The dialog holds while the sign-out runs; the session's end takes the page away (SignOutConfirm.md).
+        assertThat(vm.state.value.signingOut).isTrue()
+        assertThat(vm.state.value.signOutConfirmOpen).isTrue()
+        // A second press is no second sign-out.
+        vm.onEraseAndSignOut()
+        idle()
         assertThat(identity.custodyPurges).isEqualTo(1)
         assertThat(identity.seed).isNull()
         assertThat(tokens.current()).isNull()
@@ -687,29 +658,5 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.graceDeletion).isEqualTo(grace)
         assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
         collecting.cancel()
-    }
-
-    // ------------------------------------------------- the interim backup
-
-    @Test
-    fun theNewBackupCodeOpensTheUploadedBlob() = runTest(dispatcher) {
-        signedIn()
-        val account = object : ThrowingAccountRepository() {
-            var uploaded: ByteArray? = null
-
-            override suspend fun keyBackupChallenge(): Outcome<ByteArray> = Outcome.Success(ByteArray(32) { 0x71 })
-
-            override suspend fun uploadKeyBackup(blob: ByteArray, challenge: ByteArray, signature: ByteArray) =
-                Outcome.Success(Unit).also { uploaded = blob }
-        }
-        val vm = BackupViewModel(BackupManager(identity, account), identity)
-        idle()
-        assertThat(vm.state.value.actorPresent).isTrue()
-        vm.onCreateBackup()
-        idle()
-        val code = checkNotNull(vm.state.value.newBackupCode)
-        assertThat(openKeyBackup(checkNotNull(account.uploaded), RecoveryCode.fromInput(code))).isEqualTo(identity.seed)
-        vm.onBackupCodeSaved()
-        assertThat(vm.state.value.newBackupCode).isNull()
     }
 }

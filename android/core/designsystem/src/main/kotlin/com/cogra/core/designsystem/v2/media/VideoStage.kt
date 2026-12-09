@@ -131,6 +131,7 @@ object VideoStage {
         // frame says nothing about this one, and inheriting it would
         // skip the cover on a clip that has not drawn anything yet.
         hasRendered = false
+        stalled = false
         val player = current?.player ?: build(context.applicationContext)
         // The source the preload manager has been reading when the clip is
         // in the list the reader is scrolling — its opening already in
@@ -351,6 +352,29 @@ object VideoStage {
     }
 
     /**
+     * The clip on stage was meant to play and has stopped for want of data —
+     * a stall. Compose state, as [hasRendered] is, so a surface saying so
+     * recomposes when the wait begins and ends.
+     */
+    var stalled: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * What the player says of its wait, reported by a surface showing [url]:
+     * Media3's `STATE_BUFFERING` while `playWhenReady` holds is "not able to
+     * immediately play … doing work toward being able to do so"
+     * (developer.android.com/reference/androidx/media3/common/Player#STATE_BUFFERING()),
+     * the web's `waiting`; any other state ends it, the web's `playing` /
+     * `canplay`. Only once the clip has drawn a frame is it a stall — before
+     * that it is still the wait for the first picture. Counted only for the
+     * clip on stage.
+     */
+    fun buffering(url: String, buffering: Boolean) {
+        if (holding?.url != url) return
+        stalled = buffering && hasRendered
+    }
+
+    /**
      * Lets go of the decoder entirely — the one path that releases the
      * player. The next claim builds a new one.
      */
@@ -363,6 +387,7 @@ object VideoStage {
         swappedOut = null
         sourceOnStage = null
         hasRendered = false
+        stalled = false
         pendingSwap = null
     }
 

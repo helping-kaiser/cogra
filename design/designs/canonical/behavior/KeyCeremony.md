@@ -8,6 +8,8 @@ WHEN tap the Recovery code row or the Your key row in settings GIVEN an applican
 
 WHEN tap the Recovery code row or the Your key row in settings GIVEN an applicant before any key, in a browser that can't hold a key -> KeyCeremonyUnsupported opens AND NEVER anything is minted
 
+WHEN the key's route /key is opened by its address GIVEN a member who has a key -> what settings' Your key row opens opens, after the same asks that row asks first, AND NEVER KeyCeremony opens
+
 WHEN press Create my key or Make a new key -> the ceremony probes this browser for WebCrypto Ed25519 before anything is minted
 
 WHEN the probe finds no Ed25519 -> KeyCeremonyUnsupported opens in the ceremony's place AND nothing is minted
@@ -30,7 +32,7 @@ WHEN press the header's back arrow GIVEN the ceremony opened from a key row in s
 
 WHEN attaching the new key is refused because the application was approved meanwhile GIVEN the ceremony opened from the key-elsewhere card -> the ceremony ends AND the feed opens with the member's key-elsewhere card at its head, KeyElsewhere's where the account has a backup and KeyElsewhereNoBackup's where it has none AND NEVER the new key is attached AND NEVER a fault line or Retry stands
 
-WHEN the tab is closed or the app is killed before the ceremony ends -> nothing is made AND the next open shows the task card exactly as it was
+WHEN the tab is closed or the app is killed before the new key is attached -> nothing is made AND the next open shows the task card exactly as it was
 
 ALWAYS the pledge reads Everything you publish is signed with a key that is created on this browser and stays in your hands — CoGra never holds it and can never reissue it. on the web, and says in this app in the app
 

@@ -59,5 +59,6 @@
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- SignIn.md:71: no answer reached the device; Sign in is the retry. -->
     <string name="login_no_answer">That didn\'t send. Try again.</string>
-    <string name="error_rate_limited">Too many attempts — wait a moment and try again.</string>
+    <!-- SignInLimited.md:3, copy-voice "Sign in, too many tries": the login backoff, no figure. -->
+    <string name="error_rate_limited">Too many tries in a row. Wait a moment, then try again.</string>
 </resources>

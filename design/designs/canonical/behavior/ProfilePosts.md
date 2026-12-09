@@ -8,6 +8,8 @@ ALWAYS the posts view lists a post the person signed that is still settling at t
 
 ALWAYS a removed post keeps its place in the list as the feed's removed card, profile.posts.card.removalMark.line reading Removed by its author where its words and pictures were, with the removal's date, and nothing more under it, whatever the feed's filter holds
 
+ALWAYS a post removed before it lands wears both marks, profile.posts.card.removalMark in the content's place and Still settling over profile.posts.card.actionRow, its score slot bare, at the head of the list among the settling posts, GIVEN the post is still settling
+
 ALWAYS a removed post keeps profile.posts.card.authorChip, its stance, its score, its comments count, its share and profile.posts.card.menu, the reader's post menu whole — Save or Unsave, Cite in a new post, Hide with the author's handle, Cited by, Opinions on this, License terms, then Report at the sheet tail — GIVEN the post is someone else's
 
 ALWAYS profile.identity.figures.posts counts every post the person published, a removed one and a still-settling one included, and never an edit, so the figure and the list agree
@@ -23,6 +25,14 @@ WHEN the tab's first page does not arrive -> profile.posts.moreFault stands wher
 WHEN the first page has not arrived 200ms after profile.posts.moreFault.retry is tapped -> Loading… stands in the row's place AND NEVER a spinner appears
 
 WHEN the retried first page arrives -> its cards stand below profile.tabRow AND profile.posts.moreFault goes
+
+WHEN the next page has not arrived 200ms after it was asked for -> Loading… stands where the next page will take its place AND NEVER a spinner appears
+
+WHEN the next page does not arrive -> profile.posts.moreFault, Couldn't load more with profile.posts.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
+
+WHEN the pull's refresh does not arrive GIVEN posts stand on screen -> profile.posts.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.posts.refreshFault.retry AND the posts on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
+
+WHEN tap profile.posts.refreshFault.retry -> the profile refreshes again AND profile.posts.refreshFault goes once the refresh arrives
 
 ALWAYS at most one clip plays in the posts view, by the feed's stage law
 
@@ -81,3 +91,5 @@ ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the profile
 WHEN pull down GIVEN the posts view stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
+
+ALWAYS profile.posts.card.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.posts.card.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the post was removed under the platform's rules

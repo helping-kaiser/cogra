@@ -26,7 +26,11 @@ ALWAYS the first row of every card's ⋮ in Saved reads Unsave, the card's own S
 
 ALWAYS no card in Saved carries a saved mark and no card carries an unsave control of Saved's own
 
-WHEN saved.commentCard.target is tapped -> the post it answers opens AND its back arrow reads Back to Saved
+WHEN tap saved.commentCard.tagsLine.counts -> the comment's tags-and-references sheet rises over Saved, as a feed card's count opens it
+
+WHEN saved.commentCard.target is tapped GIVEN it names a post -> the post it answers opens AND its back arrow reads Back to Saved
+
+WHEN saved.commentCard.target is tapped GIVEN it names a comment -> the post's comment section opens scrolled to the comment it names
 
 WHEN saved.commentCard is tapped outside saved.commentCard.target and its own controls -> the post's comment section opens scrolled to that comment AND the post's back arrow beneath the thread reads Back to Saved
 
@@ -46,7 +50,7 @@ WHEN tap Unsave on a card's ⋮ -> the sheet closes AND the card leaves the list
 
 WHEN a card's unsave lands -> focus moves to the next card, else the previous, else the empty state
 
-WHEN tap Unsave on a card's ⋮ GIVEN the unsave does not go through -> the card comes back in its place AND the line under its face reads That didn't go through. with Retry AND the first row of its ⋮ still reads Unsave AND NEVER the snackbar carries the failure
+WHEN tap Unsave on a card's ⋮ GIVEN the unsave does not go through -> the card comes back in its place AND its row line reads That didn't go through. with Retry AND the first row of its ⋮ still reads Unsave AND NEVER the snackbar carries the failure
 
 WHEN tap Retry on a card's failure line -> the unsave is asked again AND the card leaves the list again
 
@@ -88,7 +92,9 @@ WHEN scroll settles at Saved's hard top GIVEN a qualifying clip exists and the d
 
 WHEN an overscroll bounce settles back at Saved's hard top GIVEN a qualifying clip exists and the device allows autoplay -> the stage re-elects to the first qualifying clip in Saved's order
 
-ALWAYS a veiled clip has no playback and no sound-disc presence
+ALWAYS a veiled clip has no playback
+
+ALWAYS saved.commentCard.media.frame.soundDisc is absent GIVEN saved.commentCard.media.frame's clip is veiled
 
 ALWAYS saved.searchField reads Search what you saved at rest
 
@@ -96,7 +102,7 @@ WHEN the reader types in saved.searchField -> Saved narrows to what matches AND 
 
 ALWAYS saved.searchField matches by the one search rule Explore uses: names and titles, and never a body, a description or a bio
 
-ALWAYS plain text in saved.searchField matches a person when any word of their display name or their handle starts with what is typed, and a thing when any word of its title, of its author's display name or of its author's handle starts with what is typed, never needing an @
+ALWAYS plain text in saved.searchField matches a person when any word of their display name or their handle starts with what is typed, and a post when any word of its title or of its author's display name starts with what is typed, never needing an @, a handle match bringing the person alone, what they made following only the @, and a comment never found by plain text
 
 ALWAYS a query reaches everything the reader saved, never only the cards already loaded
 
@@ -128,9 +134,9 @@ WHEN tap the back arrow -> the reader's own profile comes back, in the state it 
 
 ALWAYS the back arrow reads Back to your profile
 
-ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your key under the kept pick's face GIVEN a pick is kept pending on the card's thing and the key is not on this device
+ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your key, in the row-line slots under saved.card.actionRow and saved.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, points 2 (a) and 5 (a)), GIVEN a pick is kept pending on the card's thing and the key is not on this device
 
-ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your review under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS saved.card.actionRow.stance.pending and saved.commentCard.actionRow.stance.pending read Waiting for your review, in the row-line slots under saved.card.actionRow and saved.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 WHEN the edit of a comment of the reader's own, opened from its menu on Saved, is signed -> Saved comes back as it was left AND the comment's card settles in place wearing Still settling AND NEVER the thread opens
 

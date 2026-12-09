@@ -21,3 +21,11 @@ WHEN press Back to CoGra GIVEN this browser is signed in to a different account 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
 WHEN press system Back -> the platform leaves to wherever the mail link was opened from AND NEVER a CoGra screen opens in its place
+
+WHEN the link's check is refused by its budget -> verify.fault reads Too many tries. Wait a little, then try again. over verify.fault.retry, outlined and reading Retry, leading the screen as ResetNew's link check reads it AND NEVER verify.mark or verify.title stands AND NEVER the email is verified
+
+WHEN the link's check gets no answer -> verify.fault reads Can't reach the server — this link can't be checked right now. over verify.fault.retry, the reset link's own line, leading the screen AND NEVER verify.mark or verify.title stands AND NEVER the email is verified
+
+WHEN tap verify.fault.retry -> the same link is checked again AND the screen answers as the check does
+
+WHEN tap that Retry -> the same link is checked again AND the screen answers as the check does

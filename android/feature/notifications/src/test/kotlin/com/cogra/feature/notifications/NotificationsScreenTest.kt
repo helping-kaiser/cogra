@@ -16,6 +16,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.v2.atom.WALKED_BACK_DISC_TAG
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
@@ -227,7 +230,8 @@ class NotificationsScreenTest {
     fun `a list that cannot load says it cannot reach the server`() {
         var retried = 0
         render(NotificationsUiState(loading = false, failed = true), onRetry = { retried += 1 })
-        compose.onNodeWithText("Can't reach the server. Check your connection and try again.").assertIsDisplayed()
+        // Notifications.md:65 — the noun form over the outlined Retry.
+        compose.onNodeWithText("Can't reach the server — notifications can't load right now.").assertIsDisplayed()
         compose.onNodeWithTag("notifications.list.fault.retry").performClick()
         assertThat(retried).isEqualTo(1)
     }
@@ -268,5 +272,18 @@ class NotificationsScreenTest {
     fun `back returns to the bells root with its label`() {
         render(loaded(commented), root = BellRoot.PROFILE)
         compose.onNodeWithTag("notifications.header.back").assertContentDescriptionEquals("Back to your profile")
+    }
+
+    // design/readme.md "Browse collapses, task pins" (backlog item 98): the
+    // notifications list is a browse surface, so its header leaves on the way
+    // down and returns at the top.
+    @Test
+    fun `the header collapses on the way down and returns at the top`() {
+        render(NotificationsUiState(notifications = List(30) { commented.copy(id = "n$it") }, loading = false))
+        compose.onNodeWithTag("notifications.header").assertExists()
+        compose.onNodeWithTag("notifications.list").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("notifications.header").assertDoesNotExist()
+        repeat(4) { compose.onNodeWithTag("notifications.list").performTouchInput { swipeDown() } }
+        compose.onNodeWithTag("notifications.header").assertExists()
     }
 }

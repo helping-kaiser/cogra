@@ -79,6 +79,7 @@ import com.cogra.core.designsystem.v2.atom.CograBandIdentity
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.TabBar
 import com.cogra.core.designsystem.v2.atom.chronicleTabs
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -107,6 +108,17 @@ private val PROFILE = DataNode("profile")
 @Composable
 fun ProfileRoute(
     handle: String?,
+    /**
+     * The shell's hint that [handle] is the reader's own: the screen draws
+     * nothing until its read says whose the profile is, so the reader's own
+     * never shows a frame as a drill-in (Profile.md:27).
+     */
+    likelyOwn: Boolean = false,
+    /**
+     * The read found [handle] to be the reader's own: the shell hands over to
+     * the Profile tab's root (Profile.md:27). Null on that root itself.
+     */
+    onOwnProfile: (() -> Unit)? = null,
     /** The bar's Profile slot re-tapped over this root, counted (Profile.md:61-63); 0 on a drill-in. */
     reselectSignal: Int = 0,
     handleChangedResult: Boolean,
@@ -150,8 +162,16 @@ fun ProfileRoute(
     onMention: (profileId: String) -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
     shareModel: ProfileShareViewModel = hiltViewModel(),
+    changeModel: ProfileChangeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val changeLine by changeModel.line.collectAsStateWithLifecycle()
+    val changeLanded by changeModel.landed.collectAsStateWithLifecycle()
+    // A closed seal's change was taken: the head re-reads, quietly, as a
+    // return from the edit does (ProfileEditSeal.md:45, Profile.md:97).
+    LaunchedEffect(changeLanded, state.own) {
+        if (changeLanded && state.own) viewModel.onReturn()
+    }
     val context = LocalContext.current
     LaunchedEffect(handle) { viewModel.start(handle) }
     // Settings confirmed the handle change; the edit screen confirmed
@@ -159,7 +179,7 @@ fun ProfileRoute(
     LaunchedEffect(handleChangedResult) {
         if (handleChangedResult) {
             onHandleChangedResultConsumed()
-            viewModel.refresh()
+            viewModel.onReturn()
         }
     }
     // The re-read is separated from the confirmation on purpose. The
@@ -169,15 +189,22 @@ fun ProfileRoute(
     // replaced for the whole four seconds — and drop the refetch
     // entirely whenever the snackbar was cancelled early. One read is
     // enough: a signed edit is served from its signature on, pending
-    // until it lands (substrate.md §6).
+    // until it lands (substrate.md §6). The read is quiet: no refresh
+    // indicator stands over a return (Profile.md:93, :97).
     LaunchedEffect(profileSavedResult) {
-        if (profileSavedResult) viewModel.refresh()
+        if (profileSavedResult) viewModel.onReturn()
     }
+    if (handsOverToOwnRoot(state, likelyOwn, onOwnProfile)) return
     ProfileScreen(
-        state = state,
+        state = state.copy(changeLine = changeLine),
         reselectSignal = reselectSignal,
-        profileSavedResult = profileSavedResult,
-        onProfileSavedResultConsumed = onProfileSavedResultConsumed,
+        // ONE CONFIRMATION FOR A CHANGE TAKEN, whichever way it came: back from
+        // the edit, or landing after its seal closed — on one's own profile only.
+        profileSavedResult = profileSavedResult || (changeLanded && state.own),
+        onProfileSavedResultConsumed = {
+            onProfileSavedResultConsumed()
+            changeModel.onLandedConsumed()
+        },
         onTabChange = viewModel::onTabChange,
         onLoadMore = viewModel::onLoadMore,
         onRetryPage = viewModel::onRetryPage,
@@ -208,6 +235,20 @@ fun ProfileRoute(
         seen = viewModel.seen,
         onMention = onMention,
     )
+}
+
+/**
+ * ONE'S OWN PROFILE IS NEVER A DRILL-IN (Profile.md:27): a profile opened by
+ * handle whose read names the reader hands over to the Profile tab's root
+ * through [onOwnProfile], drawing nothing. Whose it is, is the read's answer by
+ * id; the shell's handle hint ([likelyOwn]) only holds the frame until it comes.
+ * True while the route draws nothing.
+ */
+@Composable
+private fun handsOverToOwnRoot(state: ProfileUiState, likelyOwn: Boolean, onOwnProfile: (() -> Unit)?): Boolean {
+    if (onOwnProfile == null) return false
+    if (state.own) LaunchedEffect(Unit) { onOwnProfile() }
+    return state.own || (likelyOwn && state.profile == null && state.loading)
 }
 
 /**
@@ -274,6 +315,9 @@ const val INVITES_ORIGIN = "invites"
 /** The `from` a search result opens a profile with (`Back to the search`, ProfileOther.md:73). */
 const val SEARCH_ORIGIN = "search"
 
+/** The `from` the stream's rail opens its author's profile with (`Back to the stream`, Reel.md:105). */
+const val STREAM_ORIGIN = "stream"
+
 /** The `from` a tag's page opens a profile with (`Back to #coastroad`). */
 fun topicOrigin(name: String): String = "#$name"
 
@@ -292,6 +336,7 @@ internal fun backLabel(from: String?): String = when {
     from == SEARCH_ORIGIN -> stringResource(R.string.profile_back_search)
     from == OPINIONS_ORIGIN -> stringResource(R.string.profile_back_opinions)
     from == INVITES_ORIGIN -> stringResource(R.string.profile_back_invites)
+    from == STREAM_ORIGIN -> stringResource(R.string.profile_back_stream)
     from != null && from.startsWith("#") -> stringResource(R.string.profile_back_topic, from.removePrefix("#"))
     else -> stringResource(R.string.profile_back_feed)
 }
@@ -641,7 +686,10 @@ private fun ProfileColumn(
                         OtherActions(state, profile, savedHost, snackbarHostState, actions, identity, stanceControl)
                     }
                 },
-                under = { savedHost?.comfortLine(profile.id)?.let { RowLine(it, "profile_row_line") } },
+                under = {
+                    if (state.own) ProfileChangeHeadLine(state.changeLine)
+                    savedHost?.comfortLine(profile.id)?.let { RowLine(it, "profile_row_line") }
+                },
                 figures = state.figures,
                 own = state.own,
                 onFigures = actions.onOpenOpinions,
@@ -654,6 +702,7 @@ private fun ProfileColumn(
         item(key = "list-top") {
             Spacer(Modifier.fillMaxWidth().height(LIST_TOP))
         }
+        pullFault(state.pullFailed, view, actions.onRetry)
         if (state.listed == 0 && !state.rowsLoading && !state.pageFailed) {
             item(key = "empty") { TabEmpty(state.tab, state.applicant && state.own, view) }
         }
@@ -663,8 +712,31 @@ private fun ProfileColumn(
                 paging = state.rowsLoading,
                 failed = state.pageFailed,
                 onRetry = actions.onRetryPage,
+                read = state.tab,
+                firstPage = firstPageOf(state, view),
             )
         }
+    }
+}
+
+/**
+ * A PULL THAT DID NOT ARRIVE OVER WHAT THE TAB LISTS (Profile.md:99,
+ * ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37;
+ * `ChronicleRows`' and `ProfileTabRefreshFault`'s `refresh-failed`): the
+ * feed's refresh shape with the profile's noun, above the first card or act,
+ * what is shown staying live under it. Retry is the pull again; the line goes
+ * once that refresh arrives. Where it may stand is the view model's one rule
+ * (`pullFaultStands`).
+ */
+private fun LazyListScope.pullFault(failed: Boolean, view: DataNode, onRetry: () -> Unit) {
+    if (!failed) return
+    item(key = "refresh-fault") {
+        RefreshFault(
+            message = stringResource(R.string.profile_refresh_fault),
+            onRetry = onRetry,
+            node = view / "refreshFault",
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, bottom = LIST_GAP),
+        )
     }
 }
 
@@ -707,6 +779,18 @@ private fun viewNode(tab: ProfileTab): DataNode = when (tab) {
     ProfileTab.POSTS -> PROFILE / "posts"
     ProfileTab.COMMENTS -> PROFILE / "comments"
     ProfileTab.EVERYTHING -> PROFILE / "chronicle"
+}
+
+/**
+ * The tab still waiting for its first page (`ProfileTabFirstPage`,
+ * ProfilePosts.md:21-27, ProfileComments.md:25-31; Everything's twin in
+ * `ChronicleRows`, Profile.md:123-127, ProfileOther.md:125-129).
+ */
+private fun firstPageOf(state: ProfileUiState, view: DataNode): TabFirstPage? = when {
+    state.listed > 0 -> null
+    state.tab == ProfileTab.POSTS -> TabFirstPage(view, R.string.profile_posts_first_failed)
+    state.tab == ProfileTab.COMMENTS -> TabFirstPage(view, R.string.profile_comments_first_failed)
+    else -> TabFirstPage(view, R.string.profile_chronicle_first_failed)
 }
 
 /** A post card's list key, apart from a comment's and an act's. */

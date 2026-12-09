@@ -49,7 +49,19 @@ data class PostDetailUiState(
     val newer: PostView? = null,
     /** The landed-only opt-out; true is the API's own default. */
     val includePending: Boolean = true,
+    /** The post's id resolved to nothing: the whole screen is `PostNotFound` (PostNotFound.md:3). */
     val notFound: Boolean = false,
+    /**
+     * The comment the detail was opened to land on resolved to nothing: the
+     * whole screen is `CommentNotFound`, and no thread opens
+     * (CommentNotFound.md:3).
+     */
+    val commentNotFound: Boolean = false,
+    /**
+     * The comment to land on is still being looked up. The thread waits for
+     * the answer, so it never opens over a comment that is not there.
+     */
+    val landingPending: Boolean = false,
     val transportFault: TransportFault? = null,
     /**
      * The veiled bodies this reader has chosen to look at — the post's
@@ -57,7 +69,16 @@ data class PostDetailUiState(
      * App-wide, so a reveal made in the feed is already made here.
      */
     val reveals: Map<String, SensitiveMark> = emptyMap(),
-)
+) {
+    /**
+     * The answer no (PostNotFound.md:3, CommentNotFound.md:3): the whole
+     * screen, where nothing retries and nothing acts on a post (:7).
+     */
+    val unresolved: Boolean get() = notFound || commentNotFound
+
+    /** The thread may stand over the post: it is there, and so is any comment to land on. */
+    val threadMayOpen: Boolean get() = !unresolved && !landingPending
+}
 
 /**
  * One post, as its own surface reads it.
@@ -100,9 +121,10 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
-    fun start(id: String) {
+    fun start(id: String, landOn: String? = null) {
         if (postId == id) return
         postId = id
+        landOn?.let(::lookUpLanding)
         // The post the reader just tapped is already on this device, so
         // the screen opens on it and the read catches up behind. Only
         // the post: the thread is always the fresh read's, so a comment
@@ -116,6 +138,22 @@ class PostDetailViewModel @Inject constructor(
         // reader asking for the newest, so a newer version it finds waits
         // behind the line rather than landing over the opened one.
         read(indicate = false, asked = false)
+    }
+
+    /**
+     * Asks whether the comment to land on exists. Only the answer no — a read
+     * that arrived and named nothing — is `CommentNotFound`. A removed comment
+     * still answers (it keeps its place under its mark, CommentNotFound.md:9),
+     * and a read that failed or was refused leaves the thread to open as it
+     * always has: a fault is never the answer no (CommentNotFound.md:5).
+     */
+    private fun lookUpLanding(commentId: String) {
+        _state.update { it.copy(landingPending = true) }
+        viewModelScope.launch {
+            val answer = content.commentAnswers(commentId)
+            val missing = answer is Outcome.Success && answer.value == null
+            _state.update { it.copy(landingPending = false, commentNotFound = missing) }
+        }
     }
 
     /**

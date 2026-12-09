@@ -66,6 +66,26 @@ export interface CommentCardProps {
    * to `StanceControl`'s `pendingReview`.
    */
   stancePendingReview?: boolean;
+  /**
+   * The row's signing — `PostCard`'s prop of the same name. Pass-through to
+   * `StanceControl`'s `signing`; its row line stands in the card's slot.
+   */
+  stanceSigning?: import("../stance/StanceControl").StanceControlProps["signing"];
+  /**
+   * The card's one row-line slot, inside the card under the action row, as on
+   * `PostCard` (jakob 2026-12-07, point 5 (a)): the stance's own row line
+   * stands there from `stanceSigning`; `rowLine` hands it a line of the
+   * host's own (a removal's after its dialog closed). A kept pick's `Waiting
+   * for your key` or `Waiting for your review` stands first in the same slot.
+   * The action row keeps its one line. Additive.
+   */
+  rowLine?: React.ReactNode;
+  /** The slot's display hole, for a board drawing `rowLine` per chip value. Defaults to `block`. */
+  rowLineShown?: string;
+  /** A guest's borrowed view: pass-through to `StanceControl`'s `vantage`. */
+  stanceVantage?: string;
+  /** Pass-through to `StanceControl`'s `vantageHoles`, for a board that re-selects the reader. */
+  stanceVantageHoles?: { label?: string; held?: string; hollow?: string };
   onReply?: () => void;
   targetLabel?: string;
   /**
@@ -76,7 +96,15 @@ export interface CommentCardProps {
   target?: string;
   /** The target's kind, naming the glyph (`NODE_GLYPHS`). Defaults to `"post"`. */
   targetKind?: string;
-  /** Opens the target. Shown only when both `target` and this are set. */
+  /**
+   * The pointer's door, in either shape — the door to what it names, apart
+   * from the card's own door (`onOpen`, the thread at this comment). A
+   * pointer naming a post opens the post itself, at its top, its thread
+   * closed; a removed post or a deleted account's post still opens, its
+   * detail showing the mark. A pointer naming a comment (a reply's, `On
+   * @sol's comment`) opens the thread at the comment it names. Shown only
+   * when both `target` and this are set.
+   */
   onOpenTarget?: () => void;
   /**
    * How the card names what it answers: `"line"` (default — the one-line

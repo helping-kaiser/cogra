@@ -58,7 +58,9 @@ WHEN the account is created -> the applicant days begin on ApplicantFeed
 
 WHEN the account is created GIVEN the form opened over the signed-in state -> the new account's applicant days begin on ApplicantFeed AND this device switches to the new account AND the other account's sessions stay valid wherever they are
 
-WHEN the registration is refused because the handle is taken -> the Handle field's line reads That handle is taken. in place of its hint AND the field takes the error state
+WHEN the registration is refused because the handle is taken or is one of CoGra's reserved handles -> the Handle field's line reads That handle is taken. in place of its hint AND the field takes the error state
+
+ALWAYS a reserved handle and a handle an account holds read the one refusal, That handle is taken., and nothing tells them apart
 
 WHEN the registration is refused because the email already has an account -> the Email field's line reads That email already has an account. AND the field takes the error state
 
@@ -80,6 +82,12 @@ ALWAYS an errored field's line replaces its hint, and an unerrored field keeps i
 
 WHEN press Create account GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
 
+WHEN press Create account GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands first under the fields, above the Terms line, which stands directly above Create account AND Create account stays, the retry
+
+WHEN the registration is refused by its budget, per IP or per invite link -> the fields keep what was typed AND the line Too many tries. Wait a little, then try again. stands first under the fields, above the Terms line AND Create account stays
+
+WHEN the registration is refused because the invite link can no longer be used -> JoinInvalid opens
+
 ALWAYS the commit stack reads, in order, the failure line, the line By creating your account you accept the Terms., then Create account GIVEN a press got no answer
 
 WHEN tap Already have an account? Sign in -> SignIn opens
@@ -96,9 +104,9 @@ ALWAYS no checkbox stands on the form
 
 ALWAYS the notice How CoGra handles your data: the Privacy Policy. stands at the form's foot, its own line with Privacy Policy a door, and never inside the accept sentence
 
-WHEN tap Terms -> the Terms open AND the form keeps every field as it was left on the way back
+WHEN tap Terms -> the Terms page opens, its back arrow a plain Back, AND the form keeps every field as it was left on the way back
 
-WHEN tap Privacy Policy -> the Privacy Policy opens AND the form keeps every field as it was left on the way back
+WHEN tap Privacy Policy -> the Privacy page opens, its back arrow a plain Back, AND the form keeps every field as it was left on the way back
 
 ALWAYS Create account stands disabled with no line above it and its spoken description reads Waiting for a handle, your email and a password GIVEN Handle, Email, Password or Repeat password is empty
 

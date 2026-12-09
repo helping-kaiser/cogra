@@ -4,6 +4,8 @@ WHEN tap the ⋮ on profile.posts.card GIVEN the profile is the reader's own, pr
 
 ALWAYS profile.menuSheet reads Save or Unsave, then Cite in a new post, then profile.menuSheet.citedBy, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove
 
+ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+
 WHEN tap profile.menuSheet.license -> the menu closes AND the terms the post was published under come up over the profile, as any post's do
 
 WHEN tap profile.menuSheet.save -> the removed post is kept as any post is kept AND the sheet closes

@@ -11,8 +11,10 @@
    2026-11-18, C1 "as rec") is the `chronicle` chip's `removed`: the salt
    maps' act, removed as `ProfilePostsOwn`'s `removed` draws the post, its
    second line `Removed by its author` where the words were, the card still
-   the door to the post's detail (`ChronicleAct`). YOUR ACT STILL SETTLING
-   (round 61; jakob 2026-11-19, B2 (a)) is the same chip's `settling`: the
+   the door to the post's detail (`ChronicleAct`). YOUR POST STILL SETTLING
+   (round 61; jakob 2026-11-19, B2 (a); the tab shows a still-settling post
+   or comment, every other act once landed, 2026-11-23, point 6 (a)) is the
+   same chip's `settling`: the
    salt maps' act signed and not yet landed, at the head, its age `now` and
    `Still settling` under it, as `ProfilePostsOwn`'s `settling` draws the
    post. AN ACT WHOSE TARGET WAS REMOVED (round 61; the pointer rule
@@ -33,23 +35,30 @@
    jakob 2026-11-11, S3 (a)). `ProfileEditSeal` and `AvatarSeal` read `Close`
    from the press and the change goes on; the head stands as it was until the
    change is taken, and the line under it carries the wait — the row's bare
-   `Signing…`, the edit form of `SigningAfterClose` — and then, if it did not
-   sign, `That didn't sign.` with `Retry`, which asks the same signing again.
-   Taken, the line goes, the head shows the change and the snackbar confirms,
-   as each seal's landing does. The states are drawn copies; they carry no
-   names (the Handle row's precedent, `Settings`).
+   `Signing…`, the edit form of `SigningAfterClose`. Taken, the line goes, the
+   head shows the change and the snackbar confirms, as each seal's landing
+   does; not signed, the line goes, the head stands as it was, and the change
+   is a row on `DidntSign` (jakob 2026-11-30, 16b + 22). The state is a drawn
+   copy; it carries no name (the Handle row's precedent, `Settings`).
+
+   THE `load` CHIP IS THE EVERYTHING TAB'S FIRST PAGE (jakob 2026-11-30, 10;
+   `ChronicleRows`), read like the Posts and Comments tabs': `loading` the
+   chronicle's `Loading…` in the list's place, `failed` the quiet row `Can't
+   reach the server — this activity can't load right now.` with `Retry`. Its
+   values other than `loaded` show the Everything tab.
 
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), the
    surface every profile board shares: the body names its parts, and `NODE`
    carries them onto the built board and into `nodes.json`. */
 export const NODE = "profile";
 export const PROPS = {
-  change: { editor: "enum", options: ["none", "signing", "failed"], default: "none" },
+  change: { editor: "enum", options: ["none", "signing"], default: "none" },
   ...TAB_CHIP,
   ...CHRONICLE_CHIP,
   ...ACT_CHIP,
+  ...CHRONICLE_LOAD_CHIP,
 };
-export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", changeFailedShown: this.props.change === "failed" ? "block" : "none", ${TAB_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}`;
+export const VALS = `changeSigningShown: this.props.change === "signing" ? "block" : "none", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${ACT_VALS}, ${CHRONICLE_LOAD_VALS}`;
 const HEAD_LINE = { padding: "var(--space-2) var(--space-4) var(--space-3)" };
 export function Screen() {
   return (
@@ -57,13 +66,11 @@ export function Screen() {
       tab="chip"
       chronicle={CHRONICLE_OWN_FIRST}
       act
+      load
       headLine={
         <>
           <div style={{ display: "{{changeSigningShown}}", ...HEAD_LINE }}>
             <PendingMarker label="Signing…" />
-          </div>
-          <div style={{ display: "{{changeFailedShown}}", ...HEAD_LINE }}>
-            <SigningPending row onRetry={() => {}} />
           </div>
         </>
       }

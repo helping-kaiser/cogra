@@ -12,17 +12,72 @@
 //
 // IT NEVER CONNECTS TO REPORT-A-PROBLEM: reporting content must not read as
 // reporting the app, so nothing here names or opens it.
+//
+// A REPORT THAT DOES NOT GO OUT KEEPS THE SHEET UP (ReportConfirm.md:11-15,
+// FeedReportConfirm.md:11-15): its line stands in the sheet above the pair,
+// never on the snackbar, which only ever says a report went out. No answer
+// and an answered refusal (the thing gone) turn `Report` into `Retry`; the
+// day's reports spent keeps `Report`, since asking again at once meets the
+// same answer.
 
+import { useCallback, useState } from "react";
+
+import { hasCode, type Outcome } from "@/lib/api/outcome";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { part, type DataNode } from "@/lib/ui/data-node";
+import { TransportError } from "@/lib/ui/transport-error";
 import { BottomSheet } from "./bottom-sheet";
 import { PillButton } from "./pill-button";
 
+/** Why the last press did not go out: no answer, refused or gone, or the day's budget spent. */
+export type ReportFault = "failed" | "refused" | "limited";
+
+/** The board's `REPORT_FAULT_LINES` (`_shared.jsx` `ReportPostSheet`), verbatim. */
+export const REPORT_FAULT_LINES: Record<ReportFault, string> = {
+  failed: NO_ANSWER_LINE,
+  refused: NOT_THROUGH_LINE,
+  limited: "Too many tries. Wait a little, then try again.",
+};
+
+/** The fault a report's non-success outcome reads as. */
+export function reportFaultOf(outcome: Outcome<unknown>): ReportFault {
+  if (outcome.kind === "failed") return "failed";
+  return hasCode(outcome, "RATE_LIMITED") ? "limited" : "refused";
+}
+
+/**
+ * The report's commit, shared by every host: one press sends one report; gone
+ * out, `onReported` closes the sheet and says so; otherwise the fault stays
+ * for the sheet to show until it is closed (`clear`) or the next press. A
+ * `send` that answers null has nothing to report yet, and the press does nothing.
+ */
+export function useReportCommit(send: () => Promise<Outcome<unknown>> | null, onReported: () => void) {
+  const [sending, setSending] = useState(false);
+  const [fault, setFault] = useState<ReportFault | null>(null);
+  const commit = async () => {
+    if (sending) return;
+    const sent = send();
+    if (sent === null) return;
+    setSending(true);
+    const outcome = await sent;
+    setSending(false);
+    if (outcome.kind === "success") {
+      setFault(null);
+      onReported();
+    } else {
+      setFault(reportFaultOf(outcome));
+    }
+  };
+  const clear = useCallback(() => setFault(null), []);
+  return { sending, fault, commit, clear };
+}
 
 export function ReportConfirm({
   open,
   onClose,
   onReport,
   sending,
+  fault = null,
   title = "Report this post?",
   node,
   stacked = false,
@@ -35,6 +90,8 @@ export function ReportConfirm({
   onReport: () => void;
   /** A report is in flight: the commit stands down so one tap sends one mail. */
   sending: boolean;
+  /** The last press did not go out: its line stands above the pair. */
+  fault?: ReportFault | null;
   /** The heading names the thing (ReportConfirm.md:5). */
   title?: string;
   /** The registered sheet (`postDetail.reportSheet`); its parts follow. */
@@ -49,7 +106,13 @@ export function ReportConfirm({
   return (
     <BottomSheet open={open} onClose={onClose} title={title} testId={testId} node={node} stacked={stacked}>
       {/* The title, then the answers (_shared.jsx `ReportPostSheet`; seam 314:
-          the sheet says nothing more about where a report goes). */}
+          the sheet says nothing more about where a report goes). The fault line
+          is drawn unnamed, so no registered path moves. */}
+      {fault !== null && (
+        <div className="pt-2">
+          <TransportError testId={`${testId}-line`} message={REPORT_FAULT_LINES[fault]} />
+        </div>
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <PillButton
           testId={`${testId}-cancel`}
@@ -65,7 +128,7 @@ export function ReportConfirm({
           disabled={sending}
           onClick={onReport}
         >
-          Report
+          {fault === "failed" || fault === "refused" ? "Retry" : "Report"}
         </PillButton>
       </div>
     </BottomSheet>

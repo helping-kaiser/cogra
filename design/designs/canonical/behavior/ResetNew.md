@@ -8,6 +8,8 @@ WHEN the check has not answered 200ms after the link opened -> reset.loading rea
 
 WHEN the check gets no answer -> reset.fault reads Can't reach the server — this link can't be checked right now. over reset.fault.retry, outlined and reading Retry, in the form's place AND NEVER the form stands
 
+WHEN the check is answered with a fault, INTERNAL -> reset.fault reads the same Can't reach the server — this link can't be checked right now. over reset.fault.retry, a read's two answers reading alike AND NEVER the form stands
+
 WHEN the check is refused by its budget -> reset.fault reads Too many tries. Wait a little, then try again. over the same reset.fault.retry AND NEVER the form stands
 
 WHEN tap reset.fault.retry -> the same link is checked again AND the screen answers as the check does, the form when the link is live and ResetExpired when it is spent
@@ -41,6 +43,10 @@ WHEN typing in New password or Repeat password GIVEN Repeat password carries The
 WHEN the new password is refused as one that turned up in a data breach -> New password's line reads That password has turned up in a data breach — pick another one. in place of the hint AND the field takes the error state
 
 WHEN press Set the new password GIVEN no answer reaches the device -> the fields keep what was typed AND the line That didn't send. Try again. stands above Set the new password AND Set the new password stays, the retry
+
+WHEN press Set the new password GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the fields keep what was typed AND the line That didn't go through. Try again. stands above Set the new password AND Set the new password stays, the retry AND NEVER the password changes
+
+WHEN the reset is refused by its budget -> the fields keep what was typed AND the line Too many tries. Wait a little, then try again. stands above Set the new password AND Set the new password stays AND NEVER the password changes
 
 ALWAYS a line the server answered stands until the next press of Set the new password, and only a field's local format line re-checks as the text changes
 
