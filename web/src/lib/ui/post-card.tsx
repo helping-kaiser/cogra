@@ -57,7 +57,7 @@ import { Icon } from "./icons";
 import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
-import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
+import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import {
@@ -313,6 +313,7 @@ export function PostCard({
   const narrow = useNarrowShare();
   const comfort = useComfortLine(post.id);
   const [rowSlot, setRowSlot] = useRowLineSlot();
+  const [settlingSlot, setSettlingSlot] = useRowLineSlot();
 
   const redacted = payloadIsRedacted(post);
   const media = !redacted && hasMedia(post);
@@ -663,6 +664,9 @@ export function PostCard({
       {/* Shown in full, marked quietly (design.md §9) — a pending post is real
           content whose place in the order is not yet fixed. */}
       {isPending(post) && <PendingMarker testId={`${testId}-pending`} />}
+      {/* The opinion's own `Still settling`, in the marker's place over the
+          row (`PostCard.jsx:552`), placed here by the control. */}
+      <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       {/* THE AFFORDANCE ROW. Stance leads — it is the gesture the product lives
           on — then the Post Score, then comments, then share. ONE LINE, NEVER
           WRAPPING. IT SPREADS ACROSS THE CARD (`PostCard.jsx`, jakob's ruling,
@@ -679,6 +683,7 @@ export function PostCard({
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
+          settlingSlot={settlingSlot}
         />
         {scoreOrigin !== undefined && (
           <ScoreSlot

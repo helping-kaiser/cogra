@@ -100,7 +100,7 @@ import {
   sensitiveSignature,
 } from "./post-media";
 import { RowLine } from "./row-line";
-import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
+import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { commentCover } from "@/lib/score/cover";
@@ -360,6 +360,7 @@ export function CommentFeedCard({
   const own = viewerId !== null && comment.author?.id === viewerId;
   const comfort = useComfortLine(comment.id);
   const [rowSlot, setRowSlot] = useRowLineSlot();
+  const [settlingSlot, setSettlingSlot] = useRowLineSlot();
   const [unfolded, setUnfolded] = useState(false);
   const [licenseShown, setLicenseShown] = useState<License | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
@@ -787,6 +788,8 @@ export function CommentFeedCard({
         ownPart
       )}
       {isPending(comment) && <PendingMarker testId={`${testId}-pending`} />}
+      {/* The opinion's own `Still settling`, over the row (`CommentCard.jsx:460`). */}
+      <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       {/* One affordance row, as on the post card: the opinion leads and it
           spreads across the card (`CommentCard.jsx`, jakob's ruling, the geek
           round), every control on a 48px target. */}
@@ -799,6 +802,7 @@ export function CommentFeedCard({
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
+          settlingSlot={settlingSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN THE REPLY GLYPH (FeedKinds.md:3),
             the row and its controls wearing the card's registered

@@ -57,6 +57,26 @@ export function WithRowLineSlot({
   return <>{children(slot, setSlot)}</>;
 }
 
+/**
+ * THE SETTLING SLOT, ABOVE THE ACTION ROW (`PostCard.jsx:552`,
+ * `CommentCard.jsx:460`: `PendingMarker` stands over the row, never under it;
+ * copy-voice keeps the row-line slot's marker "never `Still settling`"). The
+ * stance control portals its `Still settling` here — the kept picks just
+ * signed, until their records are ordered (PadPendingReview.md:21) — so the
+ * row-line slot under the row holds only the lines of acts. Empty, it is not
+ * drawn and spends no gap. Its element comes from `useRowLineSlot` too.
+ */
+export function SettlingSlot({
+  slotRef,
+  testId,
+}: {
+  slotRef: (element: HTMLDivElement | null) => void;
+  /** The card's test-id scope. */
+  testId: string;
+}) {
+  return <div ref={slotRef} data-testid={`${testId}-settling-slot`} className="flex flex-col empty:hidden" />;
+}
+
 export function RowLineSlot({
   slotRef,
   testId,
