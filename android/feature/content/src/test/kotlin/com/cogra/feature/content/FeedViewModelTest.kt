@@ -827,6 +827,24 @@ class FeedViewModelTest {
         assertThat(history.calls).containsExactly(listOf("p1", "p2"))
     }
 
+    // History.md:7: the reader's own posts join History as anything else does,
+    // landed or still settling — nothing on the way to the server drops them.
+    @Test
+    fun theReadersOwnCardsGoOutAsAnyOthers() = runTest(dispatcher) {
+        val me = ActorRef("u1", "me")
+        feed.posts["own-landed"] = testPost("own-landed", author = me)
+        feed.posts["own-settling"] = testPost("own-settling", author = me, landing = Landing.Pending)
+        feed.answer = Outcome.Success(rankingOf("own-landed", "own-settling"))
+        val vm = viewModel()
+        settle()
+        assertThat(vm.ids()).containsExactly("own-landed", "own-settling").inOrder()
+
+        vm.seenCards.onCardsSeen(listOf("own-landed", "own-settling"))
+        vm.seenCards.onSeenCheckpoint()
+        settle()
+        assertThat(history.calls).containsExactly(listOf("own-landed", "own-settling"))
+    }
+
     @Test
     fun aTallPostTheFeedSawEdgeByEdgeGoesOutOnceBothEdgesCame() = runTest(dispatcher) {
         val vm = viewModel()
