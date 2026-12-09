@@ -234,18 +234,22 @@
     <!-- Report — the confirm sheet (ReportConfirm.jsx; ruling 75). Report is the filled commit, Cancel the quiet way out. -->
     <string name="content_report_title_post">Report this post?</string>
     <string name="content_report_title_comment">Report this comment?</string>
-    <string name="content_report_body">It goes to the people who run CoGra for a look.</string>
     <string name="content_report_report">Report</string>
+    <string name="content_report_retry">Retry</string>
     <string name="content_report_cancel">Cancel</string>
     <string name="content_report_sent">Reported.</string>
-    <!-- A refused or unanswered report (ReportConfirm.md:13-15; item 95's shared no-answer line). -->
+    <!-- The fault lines in the sheet above the pair (ReportConfirm.md:11-15; `_shared.jsx` `REPORT_FAULT_LINES`). -->
     <string name="content_report_not_sent">That didn\'t send. Try again.</string>
+    <string name="content_report_not_through">That didn\'t go through. Try again.</string>
+    <string name="content_report_limited">Too many tries. Wait a little, then try again.</string>
     <!-- Remove — the think-twice dialog (RemoveConfirm.jsx). The SAFE action is the filled one. -->
     <string name="content_remove_title">Remove this post?</string>
     <string name="content_remove_body">The words and pictures leave every reader\'s view, along with every earlier version\'s. A visible mark stays in their place — \"Removed by its author\" — and the post\'s spot in threads stays with it.</string>
     <string name="content_remove_permanent">This is immediate and permanent.</string>
     <string name="content_remove_confirm">Remove</string>
     <string name="content_remove_keep">Keep it</string>
+    <!-- Keep it's place once Remove was pressed: the dialog lets go, the removal goes on (FeedRemoveConfirm.md:21). -->
+    <string name="content_remove_close">Close</string>
     <!-- The comment's confirm: the nouns swap and nothing else moves (REMOVE_CONFIRM_COPY.comment). -->
     <string name="content_remove_comment_title">Remove this comment?</string>
     <string name="content_remove_comment_body">The words and pictures leave every reader\'s view, along with every earlier version\'s. A visible mark stays in their place — \"Removed by its author\" — and the comment\'s spot in its thread stays with it.</string>
@@ -253,8 +257,6 @@
     <string name="content_remove_removing">Removing…</string>
     <!-- Not through (RemoveConfirm.md:13): above the pair; Remove reads Retry. -->
     <string name="content_remove_not_sent">That didn\'t send. Try again.</string>
-    <!-- A removed comment's second line (CommentRemoved.md:5; REMOVED_COMMENT_NOTE). -->
-    <string name="content_removed_comment_note">The comment\'s place in the thread, and every response, remain.</string>
     <string name="content_error_empty_body">The post needs a body.</string>
     <string name="content_error_title_too_long">A title is at most 100 characters.</string>
     <string name="content_error_description_too_long">A description is at most 500 characters.</string>
@@ -269,7 +271,10 @@
     <string name="content_error_transport">Can\'t reach the server. Check the connection and retry.</string>
     <!-- No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). -->
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <string name="content_feed_stale">Can\'t reach the server — new posts can\'t load right now.</string>
+    <!-- Feed.md:21: a refresh that did not arrive with posts on screen. -->
+    <string name="content_feed_refresh_fault">Can\'t reach the server — the feed can\'t load right now.</string>
+    <!-- PostDetail.md:15: a refresh that did not arrive with the post on screen. -->
+    <string name="content_post_refresh_fault">Can\'t reach the server — this post can\'t load right now.</string>
     <string name="content_thread_stale">Can\'t reach the server — more comments can\'t load right now.</string>
     <string name="content_error_not_found">This post no longer resolves.</string>
     <!-- The answer no for a link whose id resolves to nothing, verbatim
@@ -319,9 +324,13 @@
     <string name="content_upload_unreadable_video">That file could not be read as a video.</string>
     <string name="content_upload_unreadable_file">That file isn\'t a picture or a video CoGra can read.</string>
     <string name="content_upload_unreadable_cover">That picture could not be read as a cover.</string>
-    <string name="content_upload_refused_picture">The server would not take that picture.</string>
-    <string name="content_upload_refused_video">The server would not take that video.</string>
-    <string name="content_upload_refused_cover">The server would not take that cover.</string>
+    <!-- A file the server refused, or a clip whose re-encode failed
+         (copy-voice *A picture the server refuses at upload*;
+         ComposeUploading.md:11, :27). The cover being one picture, its
+         refusal keeps the one-picture line (CommentEditVideo.md:59). -->
+    <string name="content_upload_refused_picture">One picture didn\'t upload.</string>
+    <string name="content_upload_refused_video">That video didn\'t upload.</string>
+    <string name="content_upload_refused_cover">One picture didn\'t upload.</string>
     <string name="content_upload_picture_too_big">That picture is too big — a picture can be up to 10 MB.</string>
     <string name="content_upload_post_video_too_big">That video is too big — a post\'s video can be up to 100 MB.</string>
     <string name="content_upload_comment_video_too_big">That video is too big — a comment\'s video can be up to 50 MB.</string>

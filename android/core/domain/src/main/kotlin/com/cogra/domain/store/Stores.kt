@@ -168,6 +168,20 @@ interface IdentityStore {
     suspend fun dropSecurityNotice()
 
     /**
+     * The dead lock's notice waiting for `Got it` (FeedLockLost.md:5: it
+     * stands "after leaving the feed and coming back and across an app
+     * restart"), kept as the security notice is: in its account's own slot,
+     * hidden under another account, following the active one.
+     */
+    val lockLostNotice: Flow<Boolean>
+
+    /** Keeps the dead lock's notice for [account], before its tokens are saved. */
+    suspend fun keepLockLostNotice(account: String)
+
+    /** `Got it`: the active account's dead-lock notice goes for good. */
+    suspend fun dropLockLostNotice()
+
+    /**
      * Which surface the stance control offers, everywhere (design.md
      * §8.6). A rendering preference with nothing private in it, kept
      * here because this is the device's preference store; a Flow because
@@ -206,6 +220,13 @@ interface IdentityStore {
      * whatever it says, and the person's own sign-out asks the server.
      */
     suspend fun setKeyBacked(value: Boolean)
+
+    /**
+     * Whether the active account's key reads as backed up on this device
+     * (RecoveryCode.md:55: only once this device saw the code typed back and
+     * the upload land, or the key was restored from its backup).
+     */
+    suspend fun keyBacked(): Boolean
 
     /**
      * The explicit sign-out's purge (Settings.md "Sign out" with the

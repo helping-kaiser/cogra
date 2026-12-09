@@ -388,13 +388,12 @@ export function PostEditRoute({
       if (asked.kind === "landing") {
         // The FIRST version was approved and is landing; an edit keeps no
         // draft (SigningAfterClose.md:45), so the edit finishes as taken.
-        end();
         attempt.current = null;
-        router.push(`/posts/${postId}`);
+        await openWithTheEdit();
         return;
       }
       if (asked.kind === "signed") {
-        settle(asked.results);
+        await settle(asked.results);
         return;
       }
       // Retired: nothing of it can land, and a fresh prepare may run.
@@ -434,6 +433,14 @@ export function PostEditRoute({
         if (reading === "settling") {
           end();
           holdSettling();
+          return;
+        }
+        if (reading === "removed") {
+          // REMOVED WHILE THE EDIT STOOD OPEN (EditCompose.md:161): nothing of
+          // the edit can be tried again, so it closes onto the post's page,
+          // whose cached post the read has just marked removed.
+          end();
+          router.push(`/posts/${postId}`);
           return;
         }
         if (reading === "unread") {
@@ -536,21 +543,37 @@ export function PostEditRoute({
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: postId, writes: writes.map((write) => write.id), intent };
-    settle(await signer.sign(writes, expected));
+    await settle(await signer.sign(writes, expected));
+  };
+
+  /**
+   * THE POST OPENS WITH THE EDIT SETTLING (EditCompose.md:133). The page
+   * paints first from the cache and holds a later read that differs as a
+   * newer version (`detail-freeze.ts`) — so a cache still holding the post as
+   * this edit read it would open the version before the edit and keep the edit
+   * behind `Edited since you opened it`. The author's read serves the edit in
+   * flight, and a query's answer is normalized onto the cached post (Apollo
+   * Client, "Caching in Apollo Client", data normalization), so the post is
+   * read again before the page opens. Best effort: a read that fails opens the
+   * page all the same, whose own read then answers. Busy stays up until the
+   * page replaces the edit, so nothing signs twice meanwhile.
+   */
+  const openWithTheEdit = async () => {
+    await fetchPostDetail(client, postId);
+    router.push(`/posts/${postId}`);
   };
 
   /** What one signing of the batch answered, read onto the edit. */
-  const settle = (results: readonly WriteResult[]) => {
-    setBusy(false);
+  const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
       attempt.current = null;
-      // The post opens with the edit settling.
-      router.push(`/posts/${postId}`);
-    } else {
-      // An answered fault says its own line, never the no-answer one.
-      const answered = sealFaultOfResults(results, []);
-      setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+      await openWithTheEdit();
+      return;
     }
+    setBusy(false);
+    // An answered fault says its own line, never the no-answer one.
+    const answered = sealFaultOfResults(results, []);
+    setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
   };
 
   // Signing is the side effect: the last upload landing releases the held

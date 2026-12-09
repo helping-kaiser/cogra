@@ -36,10 +36,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN a s
 
 WHEN tap The pad, Sliders or Typed values -> that input is how every opinion and every backing is taken, everywhere AND the other two stand unselected AND the choice stays on this device
 
-WHEN tap Confirm multi-action submits -> the switch flips AND NEVER a dialog asks
-
-ALWAYS the Confirm multi-action submits choice stays on this device, as the input's and Show exact values' do, the account carrying no such preference
-
 ALWAYS the Default license row reads the account's default license in the license block's own words
 
 ALWAYS the What your feed shows row reads the default every feed opens with, in the filter pill's own words
@@ -146,7 +142,9 @@ WHEN tap Report a problem GIVEN no words were kept -> the report opens with its 
 
 WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
 
-WHEN tap Privacy or Terms -> the written document opens
+WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
+
+WHEN tap Terms -> the Terms page opens, its back arrow reading Back to settings
 
 ALWAYS the don't-remember switch's line reads Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out. on the web
 
@@ -197,6 +195,10 @@ WHEN the sign-out has not answered 200ms after the press -> Sign out reads Signi
 ALWAYS the deletion group carries no footnote
 
 ALWAYS the Delete account row's state reads User.deletionPath, the one value the server computes, and never the application's fields
+
+ALWAYS User.deletionPath reads LOCKED GIVEN the applicant's Registration was sent and has not landed
+
+ALWAYS User.deletionPath reads IMMEDIATE GIVEN the applicant's Registration was never sent, whether or not an approval funded the address
 
 WHEN tap Delete account GIVEN User.deletionPath reads IMMEDIATE or BY_LINK and no deletion is in its grace -> the deletion's request screen opens AND NEVER anything is deleted from the row
 

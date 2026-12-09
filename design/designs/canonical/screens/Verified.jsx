@@ -19,7 +19,7 @@
    verified. `limited` is the check refused by its budget, `Too many tries.
    Wait a little, then try again.`; `fault` the check with no answer, the
    reset link's own `Can't reach the server — this link can't be checked
-   right now.` (PROPOSAL, round 82: the words, backlog 366). Named `fault`
+   right now.` (the words blessed by jakob 2026-12-03, backlog 366). Named `fault`
    and its `retry`, each copy keyed by the chip's value, as on `ResetNew`;
    `verified` is the landing. */
 export const NODE = "verify";

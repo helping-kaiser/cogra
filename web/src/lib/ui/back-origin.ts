@@ -139,6 +139,29 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
 }
 
 /**
+ * A post's comments sheet as an origin — the doors out of the thread: a
+ * comment's chips (TagPage.md:89), its author, the rows of the sheets it
+ * raises (ProfileOther.md:105, "Back to the comments from the comments
+ * sheet"): `comments:<post id>:<comment id>`, then `:<via>`, the origin the
+ * thread's host was opened with. The comment is the one whose door was
+ * followed, so a way back with nothing held still lands on it.
+ */
+export function commentsOrigin(postId: string, commentId: string, via: string | null = null): string {
+  const head = `comments:${postId}:${commentId}`;
+  return via === null || via === "" ? head : `${head}:${via}`;
+}
+
+/** The thread a `from` names, with the origin its host was opened with; null where it names none. */
+export function parseCommentsOrigin(
+  from: string | null | undefined,
+): { postId: string; commentId: string; via: string | null } | null {
+  if (typeof from !== "string" || !from.startsWith("comments:")) return null;
+  const [postId, commentId, ...via] = from.slice("comments:".length).split(":");
+  if (postId === undefined || postId === "" || commentId === undefined || commentId === "") return null;
+  return { postId, commentId, via: via.length > 0 ? via.join(":") : null };
+}
+
+/**
  * The origin a chained `from` carries — the one its page was opened with,
  * null where it carries none — or undefined where `from` is no chained token.
  * The shell's lit root walks it (`detailRoot`).
@@ -150,6 +173,8 @@ export function carriedOrigin(from: string | null | undefined): string | null | 
   if (tag !== null) return tag.from;
   const post = parsePostOrigin(from);
   if (post !== null) return post.via;
+  const thread = parseCommentsOrigin(from);
+  if (thread !== null) return thread.via;
   if (streamClipOf(from) !== null) return streamViaOf(from);
   return undefined;
 }
@@ -209,6 +234,19 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
   if (post !== null && post.postId !== "") {
     const via = post.via === null ? "" : `?from=${encodeURIComponent(post.via)}`;
     return { href: `/posts/${encodeURIComponent(post.postId)}${via}`, label: "Back to the post" };
+  }
+  // A door out of a post's comments sheet reads `Back to the comments`
+  // (TagPage.md:89, ProfileOther.md:105) and returns to the post with its
+  // thread up, landed on the comment the door was taken from: as the reader
+  // left it where the thread is held (`thread-memory.ts`), at the comment
+  // otherwise (design/readme.md, the back rule and its cold fallbacks).
+  const thread = parseCommentsOrigin(from);
+  if (thread !== null) {
+    const via = thread.via === null ? "" : `&from=${encodeURIComponent(thread.via)}`;
+    return {
+      href: `/posts/${encodeURIComponent(thread.postId)}?comment=${encodeURIComponent(thread.commentId)}${via}`,
+      label: "Back to the comments",
+    };
   }
   return ORIGINS[from] ?? cold;
 }

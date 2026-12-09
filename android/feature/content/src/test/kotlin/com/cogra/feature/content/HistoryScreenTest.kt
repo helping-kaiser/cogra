@@ -326,11 +326,11 @@ class HistoryScreenTest {
         compose.onNodeWithTag("history.filterTrigger", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("history.filterSheet").assertIsDisplayed()
         compose.onNodeWithText("What your history shows").assertIsDisplayed()
-        listOf("postsChip", "commentsChip", "profilesChip", "topicsChip").forEach { chip ->
+        listOf("postsChip", "commentsChip", "profilesChip", "tagsChip").forEach { chip ->
             compose.onNodeWithTag("history.filterSheet.kinds.$chip", useUnmergedTree = true).assertIsDisplayed()
         }
         compose.onAllNodesWithContentDescription("What this means").assertCountEquals(0)
-        compose.onNodeWithTag("history.filterSheet.kinds.topicsChip", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("history.filterSheet.kinds.tagsChip", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("history.filterSheet.kinds.postsChip", useUnmergedTree = true).performClick()
         // A chip stages: History never moves behind the sheet.
         assertThat(calls).isEmpty()
@@ -344,7 +344,7 @@ class HistoryScreenTest {
     fun resetStagesTheDefaultAndReadsNothing() {
         render(whole(postEntry).copy(kinds = setOf(FeedKind.TAG), answered = HistoryAsk(null, setOf(FeedKind.TAG))))
         compose.onNodeWithTag("history.filterTrigger", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("history.filterSheet.kinds.topicsChip")
+        compose.onNodeWithTag("history.filterSheet.kinds.tagsChip")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
         compose.onNodeWithTag("history.filterSheet.foot.reset", useUnmergedTree = true).performClick()
         assertThat(calls).isEmpty()

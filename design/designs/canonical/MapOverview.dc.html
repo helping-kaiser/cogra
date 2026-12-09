@@ -21,9 +21,8 @@
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -81,11 +80,6 @@
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -134,11 +128,6 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -430,7 +419,6 @@
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -632,9 +620,8 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 [data-theme="dark"] {
   --seed: #ef6c1a;
@@ -692,11 +679,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -745,11 +727,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -1041,7 +1018,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -1246,12 +1222,12 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 </div>
 <div style="position:relative;flex:1;"><div style="position:absolute;left:20px;top:80px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Entry<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>
-<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">49 boards · 348 edges · <span style="color:var(--error);">4 gaps</span></div>
+<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">51 boards · 350 edges · <span style="color:inherit;">0 gaps</span></div>
 <div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Feed &amp; Search × 80</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Profile × 48</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Media × 18</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Compose × 11</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 22</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 9</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 9</div>
 </div>
 <div style="position:absolute;left:340px;top:80px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Compose<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>
-<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">50 boards · 369 edges · <span style="color:inherit;">0 gaps</span></div>
+<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">50 boards · 370 edges · <span style="color:inherit;">0 gaps</span></div>
 <div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Feed &amp; Search × 27</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Media × 34</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 11</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 37</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Entry × 6</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Profile × 13</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 4</div>
 </div>
 <div style="position:absolute;left:660px;top:80px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
@@ -1261,7 +1237,7 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 </div>
 <div style="position:absolute;left:980px;top:80px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Feed &amp; Search<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>
-<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">69 boards · 608 edges · <span style="color:inherit;">0 gaps</span></div>
+<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">69 boards · 613 edges · <span style="color:inherit;">0 gaps</span></div>
 <div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 62</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Compose × 82</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 28</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Profile × 78</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 52</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Entry × 30</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Media × 29</div>
 </div>
 <div style="position:absolute;left:20px;top:290px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
@@ -1271,13 +1247,13 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 </div>
 <div style="position:absolute;left:340px;top:290px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Media<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>
-<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">25 boards · 240 edges · <span style="color:inherit;">0 gaps</span></div>
+<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">25 boards · 241 edges · <span style="color:inherit;">0 gaps</span></div>
 <div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Compose × 53</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 9</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 18</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Feed &amp; Search × 32</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Profile × 18</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Entry × 6</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 6</div>
 </div>
 <div style="position:absolute;left:660px;top:290px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Profile<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>
-<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">106 boards · 863 edges · <span style="color:inherit;">0 gaps</span></div>
-<div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Compose × 97</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Feed &amp; Search × 169</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 74</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 71</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Media × 12</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Entry × 51</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 25</div>
+<div style="margin-top:6px;font-size:10px;line-height:14px;color:var(--on-surface-variant);">106 boards · 866 edges · <span style="color:inherit;">0 gaps</span></div>
+<div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Compose × 97</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Feed &amp; Search × 169</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Patterns &amp; reference × 74</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Comments × 71</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Media × 12</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Entry × 53</div><div style="margin-top:3px;font-size:10px;line-height:13px;color:var(--on-surface-variant);">→ Money &amp; Wallet × 25</div>
 </div>
 <div style="position:absolute;left:980px;top:290px;width:290px;height:180px;box-sizing:border-box;border:1px solid var(--outline-variant);border-radius:10px;background:var(--surface-container,var(--surface));padding:12px;">
 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">Patterns &amp; reference<span style="font-weight:400;font-size:10px;color:var(--primary);">wired ✓</span></div>

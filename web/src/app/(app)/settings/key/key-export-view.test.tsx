@@ -137,6 +137,25 @@ describe("KeyExportView", () => {
     expect(writeText).toHaveBeenCalledWith(SECRETS[0].hex);
   });
 
+  // YourKey.md (jakob 2026-12-04, question 7): a refused copy is silent — no
+  // Copied, no line, no Retry — the key staying on screen to copy by hand.
+  it.each([
+    ["refuses the write", { writeText: vi.fn(() => Promise.reject(new Error("denied"))) }],
+    ["has no clipboard", undefined],
+  ])("a browser that %s says nothing at either copy", async (_case, clipboard) => {
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+    renderExport({ seed: new Uint8Array(32) });
+    await screen.findByTestId("key_export_pem");
+    const before = document.body.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Copy the PEM block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(document.body.textContent).toBe(before);
+    expect(screen.getByTestId("key_export_pem")).toBeInTheDocument();
+  });
+
   // YourKeyGate.jsx / .md
   it("the gate waits for the code, and a short one answers on the field and re-checks live", async () => {
     const { backup } = renderExport({ keyOnDevice: true });

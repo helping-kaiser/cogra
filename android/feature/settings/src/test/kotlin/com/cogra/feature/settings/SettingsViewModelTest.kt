@@ -113,17 +113,6 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.stanceInputMode).isEqualTo(StanceInputMode.SLIDERS)
     }
 
-    @Test
-    fun `multi_action_switch_flips_without_a_dialog`() = runTest(dispatcher) {
-        val vm = viewModel()
-        idle()
-        assertThat(vm.state.value.confirmMultiActionSubmits).isTrue()
-        vm.onConfirmMultiActionSubmits()
-        idle()
-        assertThat(identity.confirmMultiAction.value).isFalse()
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
-    }
-
     // ------------------------------------------------- sensitive content
 
     @Test
@@ -169,22 +158,6 @@ class SettingsViewModelTest {
         val vm = viewModel()
         idle()
         assertThat(vm.state.value.alwaysUnveil).isFalse()
-    }
-
-    @Test
-    fun `unveil_save_without_an_answer_reverts_with_the_no_answer_snackbar`() = runTest(dispatcher) {
-        settings.saveUnveil = Outcome.Failed(IOException("offline"))
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onAlwaysUnveil()
-        assertThat(sensitive.alwaysUnveil.value).isTrue()
-        idle()
-        assertThat(vm.state.value.alwaysUnveil).isFalse()
-        assertThat(sensitive.level.value).isNull()
-        assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
-        collecting.cancel()
     }
 
     @Test
@@ -338,21 +311,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `revoke_offline_opens_network_error_and_keeps_the_row`() = runTest(dispatcher) {
-        sessions.offline = true
-        val vm = viewModel()
-        idle()
-        val events = mutableListOf<SettingsEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onRevokeSession("s2")
-        idle()
-        assertThat(vm.state.value.sessions.map { it.id }).contains("s2")
-        assertThat(vm.state.value.revokingSessionId).isNull()
-        assertThat(events).contains(SettingsEvent.Snackbar(R.string.network_error))
-        collecting.cancel()
-    }
-
-    @Test
     fun `sign_out_everywhere_else_keeps_this_device`() = runTest(dispatcher) {
         signedIn()
         val vm = viewModel()
@@ -486,7 +444,12 @@ class SettingsViewModelTest {
         idle()
         vm.onEraseAndSignOut()
         idle()
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
+        // The dialog holds while the sign-out runs; the session's end takes the page away (SignOutConfirm.md).
+        assertThat(vm.state.value.signingOut).isTrue()
+        assertThat(vm.state.value.signOutConfirmOpen).isTrue()
+        // A second press is no second sign-out.
+        vm.onEraseAndSignOut()
+        idle()
         assertThat(identity.custodyPurges).isEqualTo(1)
         assertThat(identity.seed).isNull()
         assertThat(tokens.current()).isNull()

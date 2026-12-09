@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"0421be0cfaa4","components/compose/PickTray.jsx":"047b445e1b25","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"2d9e849083b5","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"5c7c6b24b039","components/compose/WizardFooter.jsx":"7c6eab67e4b6","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"5fcc0f91939d","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"f3fb0c946559","components/content/ReferenceRow.jsx":"f128e6bd3f5e","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"8bab72cbe7be","components/core/BottomSheet.jsx":"adf723d42f4f","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"47f409cc5a01","components/core/ContentRow.jsx":"b29d28867e37","components/core/FactRow.jsx":"7196fc76f42d","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"ac03f38b4939","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"92067c4e71ba","components/core/QuotedRow.jsx":"0f48f27cde18","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"dddf9d79285c","components/core/Snackbar.jsx":"eaf33cd3329f","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"34a651073c95","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"e8101b30e26e","components/honesty/NoticePanel.jsx":"c3b0521519c4","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"537105aac115","components/honesty/TransportError.jsx":"acbff9ddcc19","components/media/DetailClip.jsx":"f125292ccbf5","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"117fccc1b4d3","components/media/ReelCaption.jsx":"8875051bfb7b","components/media/ReelRail.jsx":"adcae2320dfb","components/media/VideoControls.jsx":"cf8d7e6bf12a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"bea24019f095","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"fbefb06fed14","components/navigation/FeedFilter.jsx":"2b2ab1c5b9dc","components/navigation/Icon.jsx":"d3d56ec1f2af","components/navigation/OrderSection.jsx":"7a1451d8c6eb","components/navigation/PageHeader.jsx":"f18d983bac07","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"9e3be98e83e4","components/people/ProfileHeader.jsx":"c3a685867f8f","components/people/StanceRow.jsx":"600d1f20b059","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"05f4eb334b04","components/stance/SeveranceConfirm.jsx":"d9faf58c8b4e","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"84b0b7578c37","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"a5bc1989aa89","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"df9591e83c28","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"75438d50d294","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
+/* @ds-bundle: {"format":4,"namespace":"CoGraDesignSystem_9084ba","components":[{"name":"ActsCard","sourcePath":"components/compose/ActsCard.jsx"},{"name":"ActsFooter","sourcePath":"components/compose/ActsFooter.jsx"},{"name":"Caret","sourcePath":"components/compose/Caret.jsx"},{"name":"CitedSheet","sourcePath":"components/compose/CitedSheet.jsx"},{"name":"CoverRow","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CHANGE_COVER_NAME","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CoverTile","sourcePath":"components/compose/CoverRow.jsx"},{"name":"CROP_ZOOM_MIN","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_MAX","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropViewport","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_PAN_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CROP_ZOOM_NAME","sourcePath":"components/compose/CropViewport.jsx"},{"name":"CropZoom","sourcePath":"components/compose/CropViewport.jsx"},{"name":"DescribeSheet","sourcePath":"components/compose/DescribeSheet.jsx"},{"name":"MediaThumb","sourcePath":"components/compose/MediaThumb.jsx"},{"name":"PickPrompt","sourcePath":"components/compose/PickPrompt.jsx"},{"name":"PickTray","sourcePath":"components/compose/PickTray.jsx"},{"name":"PickedRow","sourcePath":"components/compose/PickedRow.jsx"},{"name":"DescribeCounter","sourcePath":"components/compose/PickedRow.jsx"},{"name":"PickedSheet","sourcePath":"components/compose/PickedSheet.jsx"},{"name":"RefusedFile","sourcePath":"components/compose/RefusedFile.jsx"},{"name":"SealFooter","sourcePath":"components/compose/SealFooter.jsx"},{"name":"StagedReference","sourcePath":"components/compose/StagedReference.jsx"},{"name":"TagsSheet","sourcePath":"components/compose/TagsSheet.jsx"},{"name":"TopicRemovable","sourcePath":"components/compose/TopicRemovable.jsx"},{"name":"UploadStatusLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"UploadErrorLine","sourcePath":"components/compose/UploadNotice.jsx"},{"name":"WizardFooter","sourcePath":"components/compose/WizardFooter.jsx"},{"name":"WizardHeader","sourcePath":"components/compose/WizardHeader.jsx"},{"name":"CommentCard","sourcePath":"components/content/CommentCard.jsx"},{"name":"GlyphAction","sourcePath":"components/content/GlyphAction.jsx"},{"name":"OverflowMenu","sourcePath":"components/content/OverflowMenu.jsx"},{"name":"PostCard","sourcePath":"components/content/PostCard.jsx"},{"name":"NodeMark","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ReferenceRow","sourcePath":"components/content/ReferenceRow.jsx"},{"name":"ShareButton","sourcePath":"components/content/ShareButton.jsx"},{"name":"TaggedRow","sourcePath":"components/content/TaggedRow.jsx"},{"name":"TopicsLine","sourcePath":"components/content/TopicsLine.jsx"},{"name":"BottomSheet","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetItem","sourcePath":"components/core/BottomSheet.jsx"},{"name":"SheetTitle","sourcePath":"components/core/BottomSheet.jsx"},{"name":"BUTTON_CLASS","sourcePath":"components/core/Button.jsx"},{"name":"InlineAction","sourcePath":"components/core/Button.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Chip","sourcePath":"components/core/Chip.jsx"},{"name":"TopicChip","sourcePath":"components/core/Chip.jsx"},{"name":"ContentRow","sourcePath":"components/core/ContentRow.jsx"},{"name":"FactRow","sourcePath":"components/core/FactRow.jsx"},{"name":"HelpDot","sourcePath":"components/core/HelpDot.jsx"},{"name":"DialogSurface","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"JoinPrompt","sourcePath":"components/core/JoinPrompt.jsx"},{"name":"CgtMark","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"MoneyFigure","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"QuietNote","sourcePath":"components/core/QuietNote.jsx"},{"name":"QuotedRow","sourcePath":"components/core/QuotedRow.jsx"},{"name":"SectionLabel","sourcePath":"components/core/SectionLabel.jsx"},{"name":"Switch","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsRow","sourcePath":"components/core/SettingsRow.jsx"},{"name":"SettingsGroup","sourcePath":"components/core/SettingsRow.jsx"},{"name":"Snackbar","sourcePath":"components/core/Snackbar.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"ATTRIBUTION_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PROVENANCE_TIERS","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PUBLIC_DOMAIN","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_MENU_LABEL","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LICENSE_SUMMARY","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseChooser","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"LicenseTerms","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"PasswordField","sourcePath":"components/forms/PasswordField.jsx"},{"name":"RecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"SearchBar","sourcePath":"components/forms/SearchBar.jsx"},{"name":"FIELD_KINDS","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldCount","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldSupport","sourcePath":"components/forms/TextField.jsx"},{"name":"FieldLabel","sourcePath":"components/forms/TextField.jsx"},{"name":"TextField","sourcePath":"components/forms/TextField.jsx"},{"name":"NoticePanel","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"NoticeLine","sourcePath":"components/honesty/NoticePanel.jsx"},{"name":"PendingMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"EditedMarker","sourcePath":"components/honesty/PendingMarker.jsx"},{"name":"SensitiveScope","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"SensitiveVeil","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"RedactedContent","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"TransportError","sourcePath":"components/honesty/TransportError.jsx"},{"name":"SigningPending","sourcePath":"components/honesty/TransportError.jsx"},{"name":"DetailClip","sourcePath":"components/media/DetailClip.jsx"},{"name":"MediaDisc","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaAttachment","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"PagerDots","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaGallery","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"MediaViewer","sourcePath":"components/media/MediaViewer.jsx"},{"name":"ReelCaption","sourcePath":"components/media/ReelCaption.jsx"},{"name":"ReelPlate","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailScore","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRailItem","sourcePath":"components/media/ReelRail.jsx"},{"name":"ReelRail","sourcePath":"components/media/ReelRail.jsx"},{"name":"GESTURE_ZONE","sourcePath":"components/media/VideoControls.jsx"},{"name":"Timeline","sourcePath":"components/media/VideoControls.jsx"},{"name":"VideoTransport","sourcePath":"components/media/VideoControls.jsx"},{"name":"SeekLine","sourcePath":"components/media/VideoControls.jsx"},{"name":"BackToTop","sourcePath":"components/navigation/BackToTop.jsx"},{"name":"BorrowedViewBand","sourcePath":"components/navigation/BorrowedViewBand.jsx"},{"name":"ALL_SLOTS","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BottomNav","sourcePath":"components/navigation/BottomNav.jsx"},{"name":"BandIcon","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CograBand","sourcePath":"components/navigation/CograBand.jsx"},{"name":"CollapsingTop","sourcePath":"components/navigation/CollapsingTop.jsx"},{"name":"DeletionBand","sourcePath":"components/navigation/DeletionBand.jsx"},{"name":"FEED_KINDS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FORMS","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ORDER","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_ALSO","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_FILTER_DEFAULT","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FEED_PEOPLE_SIGN","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"BAND_CEILING_PX","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterTrigger","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedPeopleRows","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilterSheet","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FilterFoot","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"FeedFilter","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"NODE_GLYPHS","sourcePath":"components/navigation/Icon.jsx"},{"name":"Icon","sourcePath":"components/navigation/Icon.jsx"},{"name":"FILTER_ORDER","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"FilterSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"OrderSection","sourcePath":"components/navigation/OrderSection.jsx"},{"name":"PageHeader","sourcePath":"components/navigation/PageHeader.jsx"},{"name":"SegmentedFilter","sourcePath":"components/navigation/SegmentedFilter.jsx"},{"name":"TabBar","sourcePath":"components/navigation/TabBar.jsx"},{"name":"REDACTED_RING","sourcePath":"components/people/ActorChip.jsx"},{"name":"REDACTED_ACTOR_NAME","sourcePath":"components/people/ActorChip.jsx"},{"name":"HIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"UNHIDE_ACTOR_LABEL","sourcePath":"components/people/ActorChip.jsx"},{"name":"MonogramAvatar","sourcePath":"components/people/ActorChip.jsx"},{"name":"ActorChip","sourcePath":"components/people/ActorChip.jsx"},{"name":"NameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"ProfileHeader","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"HISTORY_DOOR_LABEL","sourcePath":"components/people/StanceRow.jsx"},{"name":"StanceRow","sourcePath":"components/people/StanceRow.jsx"},{"name":"ExplainableNumber","sourcePath":"components/proposed/ExplainableNumber.jsx"},{"name":"EMPTY_SIGN_WORDS","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"EmptySignConfirm","sourcePath":"components/stance/EmptySignConfirm.jsx"},{"name":"SeveranceConfirm","sourcePath":"components/stance/SeveranceConfirm.jsx"},{"name":"StanceAlternates","sourcePath":"components/stance/StanceAlternates.jsx"},{"name":"LONG_PRESS_MS","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceRowLine","sourcePath":"components/stance/StanceControl.jsx"},{"name":"ANCHOR_NAME","sourcePath":"components/stance/StanceControl.jsx"},{"name":"StanceControl","sourcePath":"components/stance/StanceControl.jsx"},{"name":"STANCE_AXES","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_X_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AXIS_GUTTER_Y_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"FIELD_CORNER_RADIUS_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_DIAMETER_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"KNOB_TRAVEL_INSET_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"StancePad","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_FIELD_HEIGHT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"ATTACHMENT_DETENT_PX","sourcePath":"components/stance/StancePad.jsx"},{"name":"AttachmentPad","sourcePath":"components/stance/StancePad.jsx"},{"name":"DIMENSION_MIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIMENSION_MAX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ORIGIN","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RELEVANCE_FLOOR","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_RANGES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAP_DEFAULT","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"DIRECTED_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"INTEREST_POLES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_AXIS_NAMES","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HISTORY_DOOR_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SEVERED_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"NO_STANDING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_SEVERANCE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"WRITE_RULE_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BUNDLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"RESTING_FACE_EMOJI","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SR_ONLY","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"VALENCE_SIX","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_ANCHORS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"ZERO_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_PICK_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"TAG_WITHDRAWN_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceValue","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"UNREACHABLE_TAIL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"EMPTY_LANDING_WORDS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"SETTLE_MS","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"CURRENT_BACKING_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BACKING_AFTER_LABEL","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentStanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"AttachmentLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"BORROWED_KEPT_LINE","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceLandingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"HelpLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_PAD_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"STANCE_ALTERNATES_HELP","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"StanceSlider","sourcePath":"components/stance/StanceSlider.jsx"},{"name":"ComingSoonCard","sourcePath":"components/states/ComingSoonCard.jsx"},{"name":"EmptyState","sourcePath":"components/states/EmptyState.jsx"},{"name":"LoadingState","sourcePath":"components/states/EmptyState.jsx"},{"name":"EarnedChart","sourcePath":"components/wallet/EarnedChart.jsx"},{"name":"LedgerRow","sourcePath":"components/wallet/LedgerRow.jsx"},{"name":"PayoutAddressRow","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"PayoutAddress","sourcePath":"components/wallet/PayoutAddress.jsx"},{"name":"WalletBalance","sourcePath":"components/wallet/WalletBalance.jsx"},{"name":"WashCard","sourcePath":"components/wallet/WashCard.jsx"}],"sourceHashes":{"components/compose/ActsCard.jsx":"8025e1ea9a4d","components/compose/ActsFooter.jsx":"3fb19573d483","components/compose/Caret.jsx":"7c8616dba407","components/compose/CitedSheet.jsx":"484cf4ec5042","components/compose/CoverRow.jsx":"e0df45cbfc45","components/compose/CropViewport.jsx":"d4bd47849636","components/compose/DescribeSheet.jsx":"ead574ef5e67","components/compose/MediaThumb.jsx":"d3ada860f896","components/compose/PickPrompt.jsx":"0421be0cfaa4","components/compose/PickTray.jsx":"047b445e1b25","components/compose/PickedRow.jsx":"b1212a429566","components/compose/PickedSheet.jsx":"b2ce3de58e4f","components/compose/RefusedFile.jsx":"6bf885333867","components/compose/SealFooter.jsx":"7b60d0e194f1","components/compose/StagedReference.jsx":"91a2aa7e8c64","components/compose/TagsSheet.jsx":"c0033f11b9b6","components/compose/TopicRemovable.jsx":"4dcf190b9870","components/compose/UploadNotice.jsx":"5c7c6b24b039","components/compose/WizardFooter.jsx":"7c6eab67e4b6","components/compose/WizardHeader.jsx":"cd195992c464","components/content/CommentCard.jsx":"44039ec830ff","components/content/GlyphAction.jsx":"745850320ac1","components/content/OverflowMenu.jsx":"ee04b6702101","components/content/PostCard.jsx":"58c600f6e76f","components/content/ReferenceRow.jsx":"f128e6bd3f5e","components/content/ShareButton.jsx":"dbac7f7213e4","components/content/TaggedRow.jsx":"f2a4d37440d5","components/content/TopicsLine.jsx":"8bab72cbe7be","components/core/BottomSheet.jsx":"adf723d42f4f","components/core/Button.jsx":"a8359b22860b","components/core/Card.jsx":"aad4dcc1a89a","components/core/Chip.jsx":"47f409cc5a01","components/core/ContentRow.jsx":"b29d28867e37","components/core/FactRow.jsx":"7196fc76f42d","components/core/HelpDot.jsx":"e6633ace8617","components/core/JoinPrompt.jsx":"ac03f38b4939","components/core/MoneyFigure.jsx":"bfe6d45dca11","components/core/QuietNote.jsx":"92067c4e71ba","components/core/QuotedRow.jsx":"0f48f27cde18","components/core/SectionLabel.jsx":"596e97d7ab5d","components/core/SettingsRow.jsx":"dddf9d79285c","components/core/Snackbar.jsx":"eaf33cd3329f","components/forms/Checkbox.jsx":"3180057f58c7","components/forms/LicenseChooser.jsx":"10c89ad52c01","components/forms/PasswordField.jsx":"afed26cbc07c","components/forms/RecoveryCode.jsx":"2fad66ea818d","components/forms/SearchBar.jsx":"9fe2b8d63528","components/forms/TextField.jsx":"e8101b30e26e","components/honesty/NoticePanel.jsx":"c3b0521519c4","components/honesty/PendingMarker.jsx":"f7be64bd7cbd","components/honesty/SensitiveVeil.jsx":"537105aac115","components/honesty/TransportError.jsx":"c36579230c1b","components/media/DetailClip.jsx":"f125292ccbf5","components/media/MediaAttachment.jsx":"5024afbdf9d3","components/media/MediaViewer.jsx":"117fccc1b4d3","components/media/ReelCaption.jsx":"8875051bfb7b","components/media/ReelRail.jsx":"adcae2320dfb","components/media/VideoControls.jsx":"cf8d7e6bf12a","components/navigation/BackToTop.jsx":"1c9424d17472","components/navigation/BorrowedViewBand.jsx":"0a7591691c1e","components/navigation/BottomNav.jsx":"bea24019f095","components/navigation/CograBand.jsx":"561da982a156","components/navigation/CollapsingTop.jsx":"496789a57ad4","components/navigation/DeletionBand.jsx":"fbefb06fed14","components/navigation/FeedFilter.jsx":"32bce01ae1ee","components/navigation/Icon.jsx":"d3d56ec1f2af","components/navigation/OrderSection.jsx":"7a1451d8c6eb","components/navigation/PageHeader.jsx":"f18d983bac07","components/navigation/SegmentedFilter.jsx":"2ed79a7fda3f","components/navigation/TabBar.jsx":"05778c8415f3","components/people/ActorChip.jsx":"9e3be98e83e4","components/people/ProfileHeader.jsx":"c3a685867f8f","components/people/StanceRow.jsx":"2259b9991e3b","components/proposed/ExplainableNumber.jsx":"8f40fa8530e8","components/stance/EmptySignConfirm.jsx":"05f4eb334b04","components/stance/SeveranceConfirm.jsx":"d9faf58c8b4e","components/stance/StanceAlternates.jsx":"c0f8d00e4237","components/stance/StanceControl.jsx":"8ffd6591c5a0","components/stance/StancePad.jsx":"ffb7a2b6ab15","components/stance/StanceReadout.jsx":"a5bc1989aa89","components/stance/StanceSlider.jsx":"a432f68b7a15","components/states/ComingSoonCard.jsx":"68d6b017a75e","components/states/EmptyState.jsx":"ee17e47230be","components/wallet/EarnedChart.jsx":"35896e97b452","components/wallet/LedgerRow.jsx":"f4fe11e39cc1","components/wallet/PayoutAddress.jsx":"36aaf3143ef3","components/wallet/WalletBalance.jsx":"5c0847c535ef","components/wallet/WashCard.jsx":"75438d50d294","designs/core-loop/app.jsx":"0ae04108d348","designs/core-loop/data.jsx":"d70934651528"},"inlinedExternals":[],"unexposedExports":[{"name":"alternatesHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"anchorName","sourcePath":"components/stance/StanceControl.jsx"},{"name":"attachmentFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"attachmentLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"attachmentPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"bundleReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"buttonStyle","sourcePath":"components/core/Button.jsx"},{"name":"clampDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clampPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"clipFrame","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"feedFilterSummary","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"formatCgt","sourcePath":"components/core/MoneyFigure.jsx"},{"name":"formatDimension","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStancePair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatStanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatTagPair","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"formatUnsigned","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"helpKey","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"knobTravelInset","sourcePath":"components/stance/StancePad.jsx"},{"name":"landingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"landingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"licenseReadings","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"licenseSummary","sourcePath":"components/forms/LicenseChooser.jsx"},{"name":"localLanding","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"measureTriggerText","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"nameFitSize","sourcePath":"components/people/ProfileHeader.jsx"},{"name":"nameInLine","sourcePath":"components/people/ActorChip.jsx"},{"name":"nameInText","sourcePath":"components/people/ActorChip.jsx"},{"name":"nearestAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestTagAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"nearestValenceAnchor","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"padPairFrom","sourcePath":"components/stance/StancePad.jsx"},{"name":"padPercentOf","sourcePath":"components/stance/StancePad.jsx"},{"name":"padTravelHalfExtent","sourcePath":"components/stance/StancePad.jsx"},{"name":"readRecoveryCode","sourcePath":"components/forms/RecoveryCode.jsx"},{"name":"sensitiveSourceLine","sourcePath":"components/honesty/SensitiveVeil.jsx"},{"name":"severanceParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"severanceWords","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"signedLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"snapAttachment","sourcePath":"components/stance/StancePad.jsx"},{"name":"standingLine","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"standingParts","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagReadout","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"tagUnreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"triggerName","sourcePath":"components/navigation/FeedFilter.jsx"},{"name":"unreachableHead","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"unreachableHelp","sourcePath":"components/stance/StanceReadout.jsx"},{"name":"useGlobalMute","sourcePath":"components/media/MediaAttachment.jsx"},{"name":"useModalFocus","sourcePath":"components/core/BottomSheet.jsx"},{"name":"useSettled","sourcePath":"components/stance/StanceReadout.jsx"}]} */
 
 (() => {
 
@@ -4026,7 +4026,12 @@ const { NodeMark, Icon, BUTTON_CLASS, bundleReadout, EMPTY_PICK_LABEL, formatSta
    place. The controls name the row by its mark too, never by the removed
    name: the × `Remove this citation: Post, Removed by its author` (a kept
    pick's says `pick`), and the row `Post, Removed by its author — set how it
-   relates` (both blessed, jakob 2026-10-05). */
+   relates` (both blessed, jakob 2026-10-05).
+
+   THE PLATFORM'S MARK WRAPS (jakob 2026-12-03, question 74 (a)): `removed`
+   reads `Removed under the platform's rules` where a passed proposal removed
+   the target, and where that is longer than the line the mark wraps to a
+   second line, the row growing; the mark is never cut. */
 function Body({
   kind,
   name,
@@ -4065,9 +4070,17 @@ function Body({
       whiteSpace: "nowrap",
       overflow: "hidden",
       textOverflow: "ellipsis",
+      /* THE MARK IS NEVER CUT (jakob 2026-12-03, question 74 (a)): where
+         the platform's mark, `Removed under the platform's rules`, is
+         longer than the line, it wraps to a second line and the row
+         grows, as the row grows for a consequence line. A name is cut
+         with "…"; a mark never is. */
       ...(removed ? {
         fontWeight: 400,
-        color: "var(--text-secondary)"
+        color: "var(--text-secondary)",
+        whiteSpace: "normal",
+        overflow: "visible",
+        textOverflow: "clip"
       } : null)
     },
     "data-node": node && "name"
@@ -8163,24 +8176,30 @@ function TransportError({
    `row` IS THE LINE A TARGET'S ROW CARRIES (jakob, the failure pack: vehicle
    (b), the Snackbar charter untouched). A press-and-hold signs with no
    surface of its own to re-raise when it fails, so the fault stands where
-   the gesture was given — under the face, on the target's own affordance
-   row, in the slot the pending marker uses. The row is one line of controls
-   by rule, so the words are the short ones and the type is the pending
-   marker's `label-small`: the fact in `--text-failure`, then `Retry` as a
-   bare word at the end of the line (`InlineAction`, the upload error's
-   shape).
+   the gesture was given — on the target's own card, in its one row-line
+   slot under the affordance row, the face level with the other actions
+   (jakob 2026-12-04, questions 4 and 19 (a); `PostCard`). The words are the
+   short ones and the type is the pending marker's `label-small`: the fact
+   in `--text-failure`, then `Retry` as a bare word at the end of the line
+   (`InlineAction`, the upload error's shape).
 
    `quiet` IS THE WRITE RULE'S ROW LINE (jakob 2026-10-01, backlog item 117).
    The write rule's refusal is a notice, not a fault — nothing was staged or
    spent — so its line never takes `--text-failure`: it is the pending
    marker's register, `--text-secondary`, announced politely
    (`role="status"`), and it carries no Retry, because asking again at once
-   meets the same answer. The word is gone, never disabled. */
+   meets the same answer. The word is gone, never disabled.
+
+   `wrap` IS A HOLD THAT GOT NO WORD BACK (jakob 2026-12-03, question 36; on
+   a card blessed 2026-12-04, question 4): the house's no-word-back sentence
+   is longer than one line, so the line wraps in the slot under the
+   affordance row and the card grows beneath the row. */
 function SigningPending({
   needsKey = false,
   restoreHref = "/restore",
   row = false,
   quiet = false,
+  wrap = false,
   message,
   onRetry
 }) {
@@ -8193,7 +8212,7 @@ function SigningPending({
         lineHeight: "var(--text-label-small--line-height)",
         fontWeight: "var(--text-label-small--font-weight)",
         letterSpacing: "var(--text-label-small--letter-spacing)",
-        whiteSpace: "nowrap"
+        whiteSpace: wrap ? "normal" : "nowrap"
       }
     }, /*#__PURE__*/React.createElement("span", {
       style: {
@@ -9366,12 +9385,48 @@ const KEY_ABSENT_LINES = ["Signing needs your key, which isn't in this browser �
 /* AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob 2026-12-03, question 13 (a);
    `FeedLockLost`): the pad's notice says the standing card's own title and
    sentences, with no `?` (its `Your key` text promises a restore) and no
-   control in it. PROPOSAL, round 82: the card's words in the key notice's
-   panel. */
+   control in it. The card's words in the key notice's panel: round 82's
+   proposal, blessed by jakob 2026-12-03. */
 const KEY_GONE_TITLE = "This account can't sign anymore";
 const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
+/* A hold that got no word back, said on the row in the house's no-word-back
+   sentence (copy-voice, *Faults by code*; jakob 2026-12-03, question 36; on a
+   card blessed 2026-12-04, question 4). */
+const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
+/* THE ROW LINE IN A HOST'S SLOT (jakob 2026-12-04, questions 4 and 19 (a)):
+   the line a row-side `signing` value carries, drawn by a host that set
+   `lineBelow` (`PostCard` and `CommentCard`, inside the card under the action
+   row; the comment's since jakob 2026-12-07, point 5 (a)). The same
+   words and vehicle as the control's own; nothing for a value that draws no
+   line. */
+function StanceRowLine({
+  signing,
+  onRetry = () => {}
+}) {
+  if (signing === "failed") return /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    onRetry: onRetry
+  });
+  if (signing === "writeRule") return /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    quiet: true,
+    message: WRITE_RULE_ROW
+  });
+  if (signing === "comfortFailed") return /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    message: COMFORT_FAILED_ROW,
+    onRetry: onRetry
+  });
+  if (signing === "noWordBack") return /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    wrap: true,
+    message: NO_WORD_BACK_ROW,
+    onRetry: onRetry
+  });
+  return null;
+}
 /* The hold's spoken wait (round 51): the standard visually-hidden pattern,
    absolutely placed, so the row's column takes no gap for it and the card
    never grows. */
@@ -9597,12 +9652,15 @@ function StanceControl({
      press), `"busy"` the wait past 200ms (`Close` beside the commit's
      waiting label), `"failed"` the signing that did not complete,
      `"noWordBack"` the approval that left with no word back (the pad
-     locked, `Retry` asking first). `"held"`
+     locked, `Retry` asking first); with the pad closed, a hold that got no
+     word back, its line on the row (blessed for cards, jakob 2026-12-04,
+     question 4). `"held"`
      is a hold's own wait (round 51; jakob 2026-11-17, impl 354): the ring
      stays closed around the face, no line stands under it, and `Signing…`
      is spoken from a visually hidden status; `"busy"` with the pad closed is
      a closed pad's wait and draws the same (act 2: one vehicle). With the pad closed it is the hold's, and the target's row
-     carries it under the face; with the pad open it is Set's, and the pad's
+     carries it (its line, if any, in the host's slot under its action row,
+     `lineBelow`); with the pad open it is Set's, and the pad's
      commit row carries it; with the alternates up it is theirs, and with the
      walk-back or the empty sign raised it is that dialog's (seam 245, asks
      14 and 15). `"writeRule"` (jakob 2026-10-01, backlog item
@@ -9654,6 +9712,14 @@ function StanceControl({
      in place, `"zero"` the unreachable landing's. Additive — absent, the pad
      opens on its field. */
   defaultExplaining = false,
+  /* THE ROW LINE STANDS UNDER THE HOST'S ACTION ROW (jakob 2026-12-04,
+     questions 4 and 19 (a)): a card keeps one slot for its row line, inside
+     the card under the action row, so the face never leaves the row's line.
+     A host that draws that slot (`PostCard`, with `StanceRowLine`) sets this,
+     and the control draws no row line of its own; the hold's wait, which
+     draws no line, is the control's still. Additive — absent, the control
+     renders exactly as before. */
+  lineBelow = false,
   node
 }) {
   const inRowInks = line => line && rowInks ? /*#__PURE__*/React.createElement("span", {
@@ -9840,6 +9906,8 @@ function StanceControl({
      An anchor whose hold is still signing refuses a second hold. */
   const dialogUp = confirming !== null || emptyAsk !== null;
   const rowSigning = open || alternates ? undefined : signing;
+  /* The row line's own value: none when the host draws it under its row. */
+  const lineSigning = lineBelow ? undefined : rowSigning;
   const padSigning = open && !dialogUp ? signing : undefined;
   const altSigning = alternates && !dialogUp ? signing : undefined;
   const dialogSigning = dialogUp ? signing : undefined;
@@ -10062,25 +10130,40 @@ function StanceControl({
     style: {
       fontFamily: "var(--font-sans)"
     }
-  }, "Choose your opinion on ", targetLabel)), pendingPick && /*#__PURE__*/React.createElement(PendingMarker, {
+  }, "Choose your opinion on ", targetLabel)), pendingPick && (lineBelow ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      left: 0,
+      top: "calc(100% + var(--space-1))",
+      whiteSpace: "nowrap"
+    }
+  }, /*#__PURE__*/React.createElement(PendingMarker, {
     label: pendingReview ? "Waiting for your review" : "Waiting for your key",
     node: node && "pending"
-  }), holdWaiting && /*#__PURE__*/React.createElement("span", {
+  })) : /*#__PURE__*/React.createElement(PendingMarker, {
+    label: pendingReview ? "Waiting for your review" : "Waiting for your key",
+    node: node && "pending"
+  })), holdWaiting && /*#__PURE__*/React.createElement("span", {
     role: "status",
     style: VISUALLY_HIDDEN
-  }, "Signing\u2026"), inRowInks(rowSigning === "failed" && /*#__PURE__*/React.createElement(SigningPending, {
+  }, "Signing\u2026"), inRowInks(lineSigning === "failed" && /*#__PURE__*/React.createElement(SigningPending, {
     row: true,
     onRetry: () => {
       setSigned(null);
       commitChecked(sent.current ?? TAP_DEFAULT);
     }
-  })), inRowInks(rowSigning === "writeRule" && /*#__PURE__*/React.createElement(SigningPending, {
+  })), inRowInks(lineSigning === "writeRule" && /*#__PURE__*/React.createElement(SigningPending, {
     row: true,
     quiet: true,
     message: WRITE_RULE_ROW
-  })), inRowInks(rowSigning === "comfortFailed" && /*#__PURE__*/React.createElement(SigningPending, {
+  })), inRowInks(lineSigning === "comfortFailed" && /*#__PURE__*/React.createElement(SigningPending, {
     row: true,
     message: COMFORT_FAILED_ROW,
+    onRetry: () => {}
+  })), inRowInks(lineSigning === "noWordBack" && /*#__PURE__*/React.createElement(SigningPending, {
+    row: true,
+    wrap: true,
+    message: NO_WORD_BACK_ROW,
     onRetry: () => {}
   })), open && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     "aria-hidden": "true",
@@ -10366,6 +10449,7 @@ function StanceControl({
   }));
 }
 __ds_scope.LONG_PRESS_MS = LONG_PRESS_MS;
+__ds_scope.StanceRowLine = StanceRowLine;
 __ds_scope.anchorName = anchorName;
 __ds_scope.ANCHOR_NAME = ANCHOR_NAME;
 __ds_scope.StanceControl = StanceControl;
@@ -12638,7 +12722,7 @@ __ds_scope.GlyphAction = GlyphAction;
 
 // components/content/CommentCard.jsx
 try { (() => {
-const { Card, Button, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, ExplainableNumber, OverflowMenu, Icon, NODE_GLYPHS, TopicsLine, MediaGallery, RedactedContent, SensitiveVeil, ShareButton, GlyphAction, NodeMark } = __ds_scope;
+const { Card, Button, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, OverflowMenu, Icon, NODE_GLYPHS, TopicsLine, MediaGallery, RedactedContent, SensitiveVeil, ShareButton, GlyphAction, NodeMark } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* The comment (readme §7, *Intentional additions*) — author, body, timestamp,
    media, nested replies, stance control, in its top-level and nested variants. Extracted from
@@ -12725,6 +12809,16 @@ function CommentCard({
      (round 27, seam 252). Additive: absent, the card renders as before. */
   stancePendingPick,
   stancePendingReview,
+  /* THE CARD'S ROW LINE (jakob 2026-12-07, point 5 (a)): `PostCard`'s one
+     slot, inside the card under the action row, so the face never leaves the
+     row's line. The stance's own row line stands there (`StanceRowLine`,
+     from `stanceSigning`); `rowLine` hands the slot a line of the host's own
+     (a removal's after its dialog closed, `CommentRemoveConfirm`),
+     `rowLineShown` its display hole. Additive: given none, the card renders
+     as before. */
+  stanceSigning,
+  rowLine,
+  rowLineShown,
   /* A GUEST'S BORROWED VIEW (round 63), `PostCard`'s pass-throughs to
      `StanceControl`'s `vantage` and `vantageHoles`. */
   stanceVantage,
@@ -12847,6 +12941,11 @@ function CommentCard({
   /* The thread shape needs its detail and its door; without either the card
      falls back to the line, so a half-specified head row never draws. */
   const shape = target && onOpenTarget && targetDetail ? targetShape : "line";
+  // The stance's row line, drawn in the card's slot under the action row
+  // (`StanceControl`'s `lineBelow`), as on `PostCard`.
+  const stanceLine = showStance ? StanceRowLine({
+    signing: stanceSigning
+  }) : null;
   const [unfolded, setUnfolded] = React.useState(false);
   const folds = Boolean(clampLines) && String(content ?? "").length > clampLines * (shape === "thread" ? 45 : 51);
   const words = /*#__PURE__*/React.createElement("p", {
@@ -13100,8 +13199,10 @@ function CommentCard({
     onCommit: onCommit,
     pendingPick: stancePendingPick,
     pendingReview: stancePendingReview,
+    signing: stanceSigning,
     vantage: stanceVantage,
     vantageHoles: stanceVantageHoles,
+    lineBelow: true,
     node: node && "stance"
   }), score !== undefined && /*#__PURE__*/React.createElement(ExplainableNumber, {
     glyph: "graph",
@@ -13126,7 +13227,18 @@ function CommentCard({
     targetLabel: targetLabel,
     onShare: onShare,
     node: node && "share"
-  }), actions)), children, replyCount > 0 && replies.length === 0 && /*#__PURE__*/React.createElement("button", {
+  }), actions), showStance && stancePendingPick && /*#__PURE__*/React.createElement("div", {
+    "aria-hidden": "true",
+    style: {
+      height: "var(--text-label-small--line-height)",
+      marginTop: "calc(var(--space-1) - var(--card-gap))"
+    }
+  }), (rowLine ?? stanceLine) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: rowLine && rowLineShown ? rowLineShown : "block",
+      marginTop: "calc(var(--space-1) - var(--card-gap))"
+    }
+  }, rowLine ?? stanceLine)), children, replyCount > 0 && replies.length === 0 && /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: onOpenReplies,
     "data-node": node && "viewReplies",
@@ -13456,7 +13568,7 @@ __ds_scope.MediaViewer = MediaViewer;
 
 // components/content/PostCard.jsx
 try { (() => {
-const { Card, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, ExplainableNumber, MediaGallery, MediaViewer, RedactedContent, SensitiveScope, SensitiveVeil, OverflowMenu, ShareButton, Icon, TopicsLine } = __ds_scope;
+const { Card, ActorChip, PendingMarker, EditedMarker, LICENSE_MENU_LABEL, StanceControl, StanceRowLine, ExplainableNumber, MediaGallery, MediaViewer, RedactedContent, SensitiveScope, SensitiveVeil, OverflowMenu, ShareButton, Icon, TopicsLine } = __ds_scope;
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /* The post card (readme §7, *Intentional additions*) — author (avatar, display
    name, handle, timestamp), optional title, optional description, body, media
@@ -13604,6 +13716,17 @@ function PostCard({
      stand, before the share. Additive: given none, the card renders exactly
      as before. */
   act,
+  /* THE CARD'S ROW LINE (jakob 2026-12-04, questions 4 and 19 (a)): one
+     slot, inside the card under the action row, so the face never leaves
+     the row's line and the row keeps one height in every state. The
+     stance's own row line stands there (`StanceRowLine`, from
+     `stanceSigning` with the pad closed); `rowLine` hands the slot a line of
+     the host's own (a removal's after its dialog closed, `FeedRemoveConfirm`),
+     `rowLineShown` its display hole for a board drawing it per chip value.
+     Additive — given neither, and no row-side signing, the card renders
+     exactly as before. */
+  rowLine,
+  rowLineShown,
   /* THE POST'S ID, as the wire carries it (round 33, seam 264): what keys
      the card when it is named — what has an id on the wire is keyed by that
      id. Draws nothing. */
@@ -13612,6 +13735,11 @@ function PostCard({
   nodeKey
 }) {
   const detail = variant === "detail";
+  // The stance's row line, drawn in the card's slot under the action row
+  // (`StanceControl`'s `lineBelow`); none while the pad is open.
+  const stanceLine = showStance && !stanceOpen ? StanceRowLine({
+    signing: stanceSigning
+  }) : null;
   // THE SENSITIVE MARK (readme §13): one flag veils the BODY and the
   // DESCRIPTION while the title stays readable, and the veil names whose mark it
   // is — the author's warning or the platform's verdict — with the reason after
@@ -13953,6 +14081,7 @@ function PostCard({
   }, stanceAxes ? {
     axes: stanceAxes
   } : null, {
+    lineBelow: true,
     node: node && "stance"
   })), score !== undefined && /*#__PURE__*/React.createElement(ExplainableNumber, {
     glyph: "graph",
@@ -13992,7 +14121,18 @@ function PostCard({
     targetLabel: targetLabel,
     onShare: onShare,
     node: node && "share"
-  }), actions));
+  }), actions), showStance && stancePendingPick && /*#__PURE__*/React.createElement("div", {
+    "aria-hidden": "true",
+    style: {
+      height: "var(--text-label-small--line-height)",
+      marginTop: "calc(var(--space-1) - var(--card-gap))"
+    }
+  }), (rowLine ?? stanceLine) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: rowLine && rowLineShown ? rowLineShown : "block",
+      marginTop: "calc(var(--space-1) - var(--card-gap))"
+    }
+  }, rowLine ?? stanceLine));
 
   /* `attach` squares the top-left corner so a row flag (TaggedRow) fuses with
      the card instead of floating beside its curve (jakob's review, the tag
@@ -15651,7 +15791,15 @@ const { Button, TextField } = __ds_scope;
    element of its own to carry a name: the board names the `Card` it sits in,
    and the parts join under that — the code `value`, the `explainer`, `copy`
    and the line it answers with `copied`, the confirm field `confirm`, and
-   `done`. */
+   `done`.
+
+   `defaultCopy` and `fault` are how a board draws the answers at rest
+   (round 83, part c; seam 564, 6), as `defaultTypedBack` draws the typed
+   field: `defaultCopy` seeds the copy's line (`"copied"` or `"failed"`),
+   and `fault` is the press's fault line above `done`, in the failure voice
+   and announced as an alert, a form's line in SignInError's slot
+   (`RecoveryCode.md`'s no-answer and refusal lines; `NetworkError`). Its
+   part is `fault`. */
 
 /** The one normalization every recovery-code input applies (auth.md, "Blob
     format"): upper case, I/L → 1, O → 0, whitespace and dashes stripped. */
@@ -15664,11 +15812,13 @@ function RecoveryCode({
   onConfirmed,
   error,
   defaultTypedBack = "",
+  defaultCopy = null,
+  fault,
   node
 }) {
   const part = name => node ? name : undefined;
   const [typedBack, setTypedBack] = React.useState(defaultTypedBack);
-  const [copy, setCopy] = React.useState(null);
+  const [copy, setCopy] = React.useState(defaultCopy);
   const typed = readRecoveryCode(typedBack);
   const target = readRecoveryCode(code);
   const matches = typed === target;
@@ -15725,7 +15875,18 @@ function RecoveryCode({
     onChange: setTypedBack,
     error: diverged ? error : undefined,
     node: part("confirm")
-  }), /*#__PURE__*/React.createElement(Button, {
+  }), fault !== undefined && /*#__PURE__*/React.createElement("p", {
+    role: "alert",
+    style: {
+      margin: 0,
+      fontSize: "var(--text-body-medium)",
+      fontWeight: "var(--text-body-medium--font-weight)",
+      lineHeight: "var(--text-body-medium--line-height)",
+      letterSpacing: "var(--text-body-medium--letter-spacing)",
+      color: "var(--error)"
+    },
+    "data-node": part("fault")
+  }, fault), /*#__PURE__*/React.createElement(Button, {
     size: "sm",
     selfStart: true,
     disabled: !matches,
@@ -17374,7 +17535,7 @@ const FEED_KINDS = [{
   value: "profiles",
   label: "Profiles"
 }, {
-  value: "topics",
+  value: "tags",
   label: "Tags"
 }];
 const FEED_FORMS = [{
@@ -17813,7 +17974,7 @@ function FeedPeopleRows({
    name theirs — `kinds`, `forms`, `order`, `also` — each chip `<value>Chip`,
    the corner "?" `help`, and `people` with its rows (`everyone`,
    `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`), and
-   `topic` with a `tag` chip per topic, keyed by its name, and `allTopics`.
+   `tags` with a `tag` chip per tag, keyed by its name, and `allTags`.
    The feed's own `FeedFilter` passes none: `FeedSheet` draws this sheet
    beside the band, as `HistoryFilter` draws its own, and names it there. */
 function FeedFilterSheet({
@@ -17897,7 +18058,7 @@ function FeedFilterSheet({
   })), topics.length > 0 && /*#__PURE__*/React.createElement(FilterSection, {
     label: "One tag",
     hint: "Tags you hold and are for.",
-    node: node && "topic"
+    node: node && "tags"
   }, topics.map(topic => /*#__PURE__*/React.createElement(Chip, {
     key: topic,
     label: topic,
@@ -17917,7 +18078,7 @@ function FeedFilterSheet({
     size: "sm",
     selfStart: true,
     onClick: onOpenTopics,
-    node: node && "allTopics"
+    node: node && "allTags"
   }, "All your tags"))));
   return (
     /*#__PURE__*/
@@ -18708,10 +18869,9 @@ const HISTORY_DOOR_LABEL = "See how this opinion built";
    opinion it holds or is held by stays, read as any row's. The row is still a
    door: a deleted account's page is reached by structure that still points at
    it (`ProfileDeleted`). Each placer names it as its own node, keyed by the
-   actor's id — the opinions page `redactedRow`, the post's opinions sheet
-   `redactedOpinion` — because the live row's rule names the handle (`row`,
-   `opinion`), and a registered rule is never reworded (ruling 56(c),
-   `redactedAccount`'s precedent). */
+   deleted account's id — the opinions page `redactedRow`, the post's
+   opinions sheet `redactedOpinion` (ruling 56(c), `redactedAccount`'s
+   precedent). */
 function StanceRow({
   name: nameGiven,
   handle,
@@ -19247,8 +19407,8 @@ function PayoutAddressRow({
    and the caption are unchanged, because the reason they are shaped that way
    does not depend on what is behind them.
 
-   `children` STANDS UNDER THE CAPTION, the card's last line: the copy that did
-   not go through says so there, on the string's own card (seam 248). */
+   `children` STANDS UNDER THE CAPTION, the card's last line: a Revoke that
+   did not go through says so there, on the string's own card (seam 248). */
 
 function PayoutAddress({
   address,
@@ -19727,6 +19887,8 @@ __ds_ns.SeveranceConfirm = __ds_scope.SeveranceConfirm;
 __ds_ns.StanceAlternates = __ds_scope.StanceAlternates;
 
 __ds_ns.LONG_PRESS_MS = __ds_scope.LONG_PRESS_MS;
+
+__ds_ns.StanceRowLine = __ds_scope.StanceRowLine;
 
 __ds_ns.ANCHOR_NAME = __ds_scope.ANCHOR_NAME;
 

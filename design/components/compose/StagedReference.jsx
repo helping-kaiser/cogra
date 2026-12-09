@@ -75,7 +75,12 @@ import { bundleReadout, EMPTY_PICK_LABEL, formatStancePair, formatStanceWords, S
    place. The controls name the row by its mark too, never by the removed
    name: the × `Remove this citation: Post, Removed by its author` (a kept
    pick's says `pick`), and the row `Post, Removed by its author — set how it
-   relates` (both blessed, jakob 2026-10-05). */
+   relates` (both blessed, jakob 2026-10-05).
+
+   THE PLATFORM'S MARK WRAPS (jakob 2026-12-03, question 74 (a)): `removed`
+   reads `Removed under the platform's rules` where a passed proposal removed
+   the target, and where that is longer than the line the mark wraps to a
+   second line, the row growing; the mark is never cut. */
 function Body({ kind, name, sub, src, pair, stance, removed, consequence, axisNames, node }) {
   const exact = pair ? formatStancePair(pair) : null;
   const anchor = pair ? bundleReadout(pair, EMPTY_PICK_LABEL) : null;
@@ -97,7 +102,12 @@ function Body({ kind, name, sub, src, pair, stance, removed, consequence, axisNa
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
-            ...(removed ? { fontWeight: 400, color: "var(--text-secondary)" } : null),
+            /* THE MARK IS NEVER CUT (jakob 2026-12-03, question 74 (a)): where
+               the platform's mark, `Removed under the platform's rules`, is
+               longer than the line, it wraps to a second line and the row
+               grows, as the row grows for a consequence line. A name is cut
+               with "…"; a mark never is. */
+            ...(removed ? { fontWeight: 400, color: "var(--text-secondary)", whiteSpace: "normal", overflow: "visible", textOverflow: "clip" } : null),
           }}
           data-node={node && "name"}
         >

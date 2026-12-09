@@ -223,6 +223,7 @@ class PostEditViewModelTest {
                 pictures,
                 ScriptedClips(),
                 com.cogra.domain.testing.ScriptedSearchRepository(),
+                com.cogra.domain.testing.removedMeanwhile(),
             )
         vm.start(TEST_POST_ID)
         dispatcher.scheduler.advanceUntilIdle()

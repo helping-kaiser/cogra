@@ -461,6 +461,24 @@
       "page": "entry"
     },
     {
+      "file": "Terms.dc.html",
+      "title": "Terms · the reading page",
+      "x": 2880,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
+      "file": "Privacy.dc.html",
+      "title": "Privacy · the reading page",
+      "x": 3360,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "ComposePick.dc.html",
       "title": "Compose · pick the body",
       "x": 0,
@@ -2022,7 +2040,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 6755,
+      "h": 6781,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -2049,7 +2067,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 6349,
+      "h": 6491,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -2067,7 +2085,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 5768,
+      "h": 5846,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2112,7 +2130,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 10219,
+      "h": 10189,
       "page": "profile",
       "title": "Profile · flow map"
     },

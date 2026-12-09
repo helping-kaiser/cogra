@@ -70,6 +70,13 @@ data class AvatarFlowState(
     val fault: ProfileSealFault? = null,
     /** One-shot: the change was taken while the seal stood; the route leaves and confirms. */
     val saved: Boolean = false,
+    /**
+     * The crop opened from the avatar's badge holds while the last profile or
+     * picture change has not landed: `Next` stays and dims under `Your last
+     * change is still settling.` (AvatarCrop.md:27-33). Never from the edit's
+     * Change picture, whose Next only returns to the form.
+     */
+    val settling: Boolean = false,
 ) {
     val mediaId: String? get() = (upload as? AvatarUpload.Done)?.mediaId
 
@@ -109,5 +116,7 @@ fun AvatarFlowState.retreated(): AvatarFlowState? = when (step) {
 fun AvatarFlowState.advanced(): AvatarFlowState? = when {
     step != AvatarStep.Crop -> null
     uri == null -> null
+    // The picture's own seal never opens while the last change settles (AvatarCrop.md:29).
+    settling -> null
     else -> copy(step = AvatarStep.Seal)
 }

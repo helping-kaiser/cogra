@@ -67,6 +67,10 @@ const SECURITY_HEADERS = [
   // `frame-ancestors` is the modern form; this covers a browser that ignores it.
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
+  // Not a security header; it rides this array because the array is what
+  // `headers()` serves everywhere. It backs `robots.txt` for the crawlers that
+  // ignore or never fetch it, and for pages reached by a link from elsewhere.
+  { key: "X-Robots-Tag", value: "noindex" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",

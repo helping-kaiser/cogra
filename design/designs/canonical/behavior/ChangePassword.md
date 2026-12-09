@@ -18,7 +18,7 @@ WHEN tap reveal password on a field -> that field's password shows
 
 WHEN press Change password GIVEN the current password is right and the new one is accepted -> settings returns AND the snackbar reads Password changed — other devices are signed out. AND every other session ends AND this device stays signed in AND the Password row reads Changed with the new age
 
-WHEN every other session ends GIVEN another device is set to forget the account and holds an unbacked key -> that key stays on that device, sealed AND NEVER it is erased
+WHEN every other session ends GIVEN another device is set to forget the account and holds its key -> that key stays on that device, backed or not, sealed where that device can seal it, otherwise kept and refused until the account signs in there again, AND NEVER it is erased
 
 WHEN press Change password GIVEN the current password is wrong -> the Current password field reads That password isn't right. AND NEVER the password changes
 

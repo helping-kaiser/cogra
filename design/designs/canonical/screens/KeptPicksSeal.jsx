@@ -38,7 +38,10 @@
    round's 21). The review's removed row wears the removal mark where the name
    stood, and the seal reads it back the same way — `Removed by its author` in
    the system's voice, `text-secondary` at the body's weight — over the pair it
-   still signs.
+   still signs. THE `target` CHIP draws who removed it: `removed` the
+   author's mark; `moderated` the platform's, `Removed under the platform's
+   rules`, which wraps to a second line and grows the row, never cut (jakob
+   2026-12-03, question 74 (a)).
 
    THE BUG NOTICE'S WAY OUT IS `Not now` (jakob 2026-10-05, the collected
    brief's D8): `SealFaultBug` at this scale keeps `Try again` and `Report a
@@ -70,8 +73,9 @@ export const NODE = "keptPicksSeal";
 export const PROPS = {
   approval: { editor: "enum", options: ["none", "waiting"], default: "none" },
   state: { editor: "enum", options: ["rest", "signing"], default: "rest" },
+  target: { editor: "enum", options: ["removed", "moderated"], default: "removed" },
 };
-export const VALS = `approvalShown: this.props.approval === "waiting" ? "block" : "none", footRestShown: this.props.state === "signing" ? "none" : "flex", footBusyShown: this.props.state === "signing" ? "flex" : "none"`;
+export const VALS = `approvalShown: this.props.approval === "waiting" ? "block" : "none", authorMarkShown: this.props.target === "moderated" ? "none" : "block", platformMarkShown: this.props.target === "moderated" ? "block" : "none",footRestShown: this.props.state === "signing" ? "none" : "flex", footBusyShown: this.props.state === "signing" ? "flex" : "none"`;
 
 export function Screen() {
   return (
@@ -84,16 +88,25 @@ export function Screen() {
             ...keptPickFamily(pick),
             value: (
               <span style={{ display: "flex", flexDirection: "column", padding: "6px 0", minWidth: 0 }}>
-                <span
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    ...(pick.removed ? { fontWeight: 400, color: "var(--text-secondary)" } : null),
-                  }}
-                >
-                  {pick.removed || (pick.kind === "topic" ? `#${pick.name}` : pick.name)}
-                </span>
+                {pick.removed ? (
+                  /* The mark is never cut (question 74 (a)): the `target`
+                     chip's author mark, or the platform's, which wraps to a
+                     second line and grows the row. */
+                  <>
+                    <span style={{ display: "{{authorMarkShown}}", whiteSpace: "normal", fontWeight: 400, color: "var(--text-secondary)" }}>{pick.removed}</span>
+                    <span style={{ display: "{{platformMarkShown}}", whiteSpace: "normal", fontWeight: 400, color: "var(--text-secondary)" }}>Removed under the platform&apos;s rules</span>
+                  </>
+                ) : (
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {pick.kind === "topic" ? `#${pick.name}` : pick.name}
+                  </span>
+                )}
                 <StanceReadout pair={pick.pair} names={pick.kind === "topic" ? AFFINITY_AXES : undefined} />
               </span>
             ),

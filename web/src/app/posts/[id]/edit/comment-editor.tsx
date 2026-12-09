@@ -30,6 +30,7 @@ import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/c
 import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
+import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
@@ -183,6 +184,12 @@ type CommentEditorProps = {
   onLeave: () => void;
   /** The signing was taken: the host it was opened from shows the edit settling. */
   onSigned: () => void;
+  /**
+   * The comment was removed while the edit stood open (CommentEdit.md:169):
+   * the host closes the edit onto the post's page, the comment wearing its
+   * mark.
+   */
+  onRemoved: (removal: Removal) => void;
   /** Test injection: the custody that holds this edit's handshake material. */
   store?: IdentityStore;
   /** Test injection: how often a held edit asks whether the last change landed. */
@@ -220,6 +227,7 @@ function LoadedCommentEditor({
   targetLabel,
   onLeave,
   onSigned,
+  onRemoved,
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
 }: Omit<CommentEditorProps, "comment"> & { comment: EditedComment }) {
@@ -551,10 +559,19 @@ function LoadedCommentEditor({
         // comment or its last edit unlanded — never the bug notice, never
         // Retry, everything chosen kept. A removed comment is the same code's
         // other meaning.
-        const reading = readingOf(await readStanding());
+        const read = await readStanding();
+        const reading = readingOf(read);
         if (reading === "settling") {
           end();
           settling.hold();
+          return;
+        }
+        if (reading === "removed" && read.kind === "success" && read.value?.removal) {
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): nothing of
+          // the edit can be tried again, so it closes onto the post's page,
+          // the comment wearing its mark.
+          end();
+          onRemoved(read.value.removal);
           return;
         }
         if (reading === "unread") {

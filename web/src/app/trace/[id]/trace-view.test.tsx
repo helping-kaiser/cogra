@@ -528,6 +528,15 @@ describe("RankRecords.md — what landed", () => {
     }
   });
 
+  it("no_line_stands_over_a_publish_steps_one_record_its_row_saying_what_it_is (RankRecords.md:5)", async () => {
+    render(ownAnswer(), { level: { kind: "records", path: 1, step: 2 } });
+    const records = await screen.findAllByTestId(byNode("feedEntry.record"));
+    expect(records).toHaveLength(1);
+    expect(screen.getByTestId(byNode("feedEntry.record.what"))).toHaveTextContent(/^Published it$/);
+    expect(screen.queryByTestId(byNode("feedEntry.note"))).toBeNull();
+    expect(screen.queryByText(/records? behind/)).toBeNull();
+  });
+
   it("a record says what it is in its step's own title, its pair, its age and its key", async () => {
     render(ownAnswer(), { level });
     const records = await screen.findAllByTestId(byNode("feedEntry.record"));

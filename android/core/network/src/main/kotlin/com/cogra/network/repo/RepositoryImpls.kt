@@ -16,6 +16,7 @@ import com.cogra.domain.CommentPage
 import com.cogra.domain.CommentView
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.InviteCheck
+import com.cogra.domain.LandingState
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.LoginGrant
 import com.cogra.domain.MediaFieldUpdate
@@ -68,6 +69,7 @@ import com.cogra.network.graphql.KeyBackupQuery
 import com.cogra.network.graphql.LogInMutation
 import com.cogra.network.graphql.MeQuery
 import com.cogra.network.graphql.MyProfileQuery
+import com.cogra.network.graphql.MyProfileStandingQuery
 import com.cogra.network.graphql.PasswordResetLinkCheckQuery
 import com.cogra.network.graphql.PostBackingQuery
 import com.cogra.network.graphql.PostCommentsQuery
@@ -923,6 +925,12 @@ class ProfileRepositoryImpl @Inject constructor(private val client: ApolloClient
 
     override suspend fun myProfile(): Outcome<ProfileView?> = guard.run {
         client.query(MyProfileQuery()).fetch().map { data -> data.me?.profileFields?.toDomain() }
+    }
+
+    override suspend fun myProfileLanded(): Outcome<Boolean?> = guard.run {
+        client.query(MyProfileStandingQuery()).fetch().map { data ->
+            data.me?.let { it.landing.state.toDomain() == LandingState.LANDED }
+        }
     }
 
     override suspend fun chronicle(authorId: String, first: Int, after: String?): Outcome<Page<RecordRow>> =

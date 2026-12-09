@@ -629,6 +629,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 16, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 83, question 74): the same row, the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 16, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
     // Round 53 act 2: the `recrop-failed` line's Retry and the gate's come
@@ -1071,6 +1074,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Remove</button>", tag: "button" },
     { n: 2, find: ">Keep it</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The `closedFailed` line in the card's slot (round 83 part g): its Retry,
+    // the first in the markup (the failed dialog's Retry stands after the post).
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   // The same dialog at comment scale, over the thread (the comment-removal
   // round): the post's numbers, because it is the post's dialog. The thread
@@ -1651,6 +1657,8 @@ Object.assign(FLOW_MARKERS, {
     // The clip, at either shape the `shape` chip draws (round 73).
     { n: 9, find: 'alt="A man standing at the edge', tag: "img" },
     { n: 9, find: 'alt="Two hands turning a bunch of grapes', tag: "img" },
+    // The `shape` chip's 4:5 clip (round 83, question 21).
+    { n: 9, find: 'alt="A person holding a film camera"', tag: "img" },
     { n: 10, find: 'aria-label="Seek"', tag: "div" },
     ...nav(11),
     // The slice-3 round's faces (jakob 2026-10-12): the card's play disc under
@@ -1699,6 +1707,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Remove</button>", tag: "button" },
     // `emptied` (round 73): the hide's snackbar, its Undo.
     { n: 12, find: ">Undo</button>", tag: "button" },
+    // `own-remove-failed` (round 83 part g): the closed removal's Retry on the rail.
+    { n: 13, find: ">Retry</button>", tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.
@@ -1940,8 +1950,8 @@ Object.assign(FLOW_MARKERS, {
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button", all: true },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     // The `chronicle` chip's removed act (round 58) opens as the live one does.
     { n: 7, find: ">Removed by its author</span></span>", tag: "button" },
     ...nav(8),
@@ -1963,8 +1973,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: 'aria-label="Everything"', tag: "button", all: true },
     { n: 7, find: 'data-node-key="1">The long way home</span', tag: "button" },
     { n: 7, find: "The glovebox camera earns its keep", tag: "button" },
-    // The whole line, end and all: the landing's card description opens the same way (round 49).
-    { n: 7, find: "Took the coast road instead of the tunnel. Four hours longer, worth every minute.</span", tag: "button" },
+    // The older Published a post act, by its own title (round 83).
+    { n: 7, find: 'data-node-key="4">Fog over the north pier</span', tag: "button" },
     ...nav(8),
     { n: 13, find: ">Undo</button>", tag: "button" },
     // The landing's post card (round 49), the board's `tab` chip at `posts`.
@@ -2117,7 +2127,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Dark</button>", tag: "button" },
     { n: 2, find: ">Auto</button>", tag: "button" },
     { n: 3, find: 'name="settings-stance-input"', tag: "label", all: true },
-    { n: 4, find: ">Confirm multi-action submits</span>", tag: "button" },
     { n: 5, find: ">Default license</span>", tag: "button" },
     { n: 6, find: ">What your feed shows</span>", tag: "button" },
     { n: 7, find: ">Show exact values</span>", tag: "button" },
@@ -2200,10 +2209,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
-    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control and, on
-    // the `copy` chip's `failed`, its Retry — the next free numbers.
+    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control, the next
+    // free number.
     { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
-    { n: 5, find: ">Retry</button>", tag: "button" },
   ],
   // The same page before a word (jakob 2026-10-01): the same three controls,
   // the commit live from an empty field (jakob 2026-10-05, D6) — so the same
@@ -2627,10 +2635,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: "Don&#x27;t remember this account on this device", tag: "label", all: true },
     { n: 4, find: ">Restore the key</button>", tag: "button", all: true },
   ],
+  // Round 83 part c: the `state` chip's copies of the card carry the same
+  // three controls, so each marker tags every copy.
   RecoveryCode: [
-    { n: 1, find: ">Copy</button>", tag: "button" },
-    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div" },
-    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button" },
+    { n: 1, find: ">Copy</button>", tag: "button", all: true },
+    { n: 2, find: 'data-field="Type or paste the code to confirm"', tag: "div", all: true },
+    { n: 3, find: ">I&#x27;ve written it down</button>", tag: "button", all: true },
   ],
 });
 
@@ -2812,6 +2822,20 @@ FLOW_MARKERS.ApplicantLanding.push({ n: 20, find: ">Retry</button>", tag: "butto
 // Round 72: the Everything tab's failed first page (the `load` chip).
 FLOW_MARKERS.Profile.push({ n: 26, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
 FLOW_MARKERS.ProfileOther.push({ n: 24, find: 'data-node="profile.chronicle.moreFault.retry"', tag: "button" });
+// Round 83 part g: the feed's next page that did not come (`load` = `more`),
+// the post page's failed refresh (`read` = `refresh-failed`) and the
+// Everything tab's failed pull (`load` = `refresh-failed`) — each Retry the
+// board's next free number.
+FLOW_MARKERS.Feed.push({ n: 22, find: 'data-node="feed.moreFault.retry"', tag: "button" });
+FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.Profile.push({ n: 27, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileOther.push({ n: 25, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
+// Round 83 part h: the Posts and Comments tabs' failed pull (`load` =
+// `refresh-failed`), each Retry the board's next free number.
+FLOW_MARKERS.ProfilePostsOwn.push({ n: 26, find: 'data-node="profile.posts.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfilePosts.push({ n: 25, find: 'data-node="profile.posts.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileCommentsOwn.push({ n: 24, find: 'data-node="profile.comments.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.ProfileComments.push({ n: 24, find: 'data-node="profile.comments.refreshFault.retry"', tag: "button" });
 Object.assign(FLOW_MARKERS, {
   ApplicantEmail: [
     { n: 1, find: 'aria-label="Back"', tag: "a" },
@@ -3025,6 +3049,9 @@ Object.assign(FLOW_MARKERS, {
     // The `target` chip's removed-target row: the same row, named by its mark.
     { n: 15, find: 'aria-label="Post, Removed by its author — set how it relates"', tag: "button" },
     { n: 9, find: 'aria-label="Remove this citation: Post, Removed by its author"', tag: "button" },
+    // Its `moderated` copy (round 83, question 74): the same row, the platform's mark.
+    { n: 15, find: 'aria-label="Post, Removed under the platform&#x27;s rules — set how it relates"', tag: "button" },
+    { n: 9, find: 'aria-label="Remove this citation: Post, Removed under the platform&#x27;s rules"', tag: "button" },
     { n: 16, find: "+ Add pictures · 2 of 10", tag: "button" },
     { n: 17, find: 'aria-label="Undo withdrawing #coastroad"', tag: "button" },
     { n: 18, find: 'aria-label="Undo withdrawing Tide tables and the third headland — @juno"', tag: "button" },
@@ -3574,6 +3601,12 @@ Object.assign(FLOW_MARKERS, {
     { n: 16, find: ">Retry</button>", tag: "button" },
     // The `comment` chip's clip (round 62): its sound, the next free number.
     { n: 17, find: 'aria-label="Turn sound on"', tag: "button" },
+    // The `leftOut` chip (round 83; blessed 2026-12-04): the quiet line's "?", its
+    // dialog's Close and scrim, Settings' section-help numbers' pattern.
+    // `all`: the `all` value's copy under its empty sentence (round 83 part h).
+    { n: 19, find: 'aria-label="Removed things"', tag: "button", all: true },
+    { n: 20, find: ">Close</button>", tag: "button" },
+    { n: 21, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   /* The page a moment after a hide (item 83): the same body, so the same
      markers; the snackbar's Undo takes the next free number. */
@@ -3751,12 +3784,6 @@ Object.assign(FLOW_MARKERS, {
     // The kept approval's row (the `kept` chip), head of Applications.
     { n: 9, find: ">@noor<", tag: "button" },
     { n: 5, find: 'aria-label="Close @noor&#x27;s application"', tag: "button" },
-    // Seam 248's chips: the deleted asker's row (the `asker` chip) answers as
-    // any row still waiting on its applicant and closes as any row does; the
-    // failed copy's Retry (the `copy` chip) takes the next free number.
-    { n: 3, find: ">Deleted account<", tag: "button" },
-    { n: 5, find: 'aria-label="Close a deleted account&#x27;s application"', tag: "button" },
-    { n: 10, find: ">Retry</button>", tag: "button" },
     // The people you let in (the `letIn` chip; round 38, jakob's J3): every
     // row opens its person's profile, a deleted one's the deleted account's
     // page — one act, one edge.
@@ -3839,6 +3866,9 @@ Object.assign(FLOW_MARKERS, {
     // edge covers them all.
     { n: 2, find: "aria-expanded=", tag: "button", all: true },
   ],
+  // The legal pair's reading pages (round 83, question 31): the way out alone.
+  Terms: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
+  Privacy: [{ n: 1, find: 'aria-label="Back to settings"', tag: "a" }],
 });
 
 const introCard = (forward) => [

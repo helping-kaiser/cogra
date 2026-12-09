@@ -77,11 +77,15 @@ import { TopicsLine } from "@/lib/ui/topics-line";
 import type { ReplyTarget } from "@/lib/compose/reply-wizard";
 import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
+import { RefsSheet } from "@/lib/ui2/refs-sheet";
+import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
+import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
+import { holdThread, type HeldThread } from "./thread-memory";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
-import { REPORTED, REPORT_NOT_SENT } from "@/lib/ui2/post-menu-host";
-import { ReportConfirm } from "@/lib/ui2/report-confirm";
+import { REPORTED } from "@/lib/ui2/post-menu-host";
+import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { sendReport } from "@/lib/api/report-api";
 import { COMMENT_SETTLING } from "@/lib/compose/comment-edit-door";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -92,6 +96,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { RowLine } from "@/lib/ui/row-line";
+import { RowLineSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { hideRow, hiddenPersonOf } from "@/lib/hidden/hide-row";
 import { useHiddenSet } from "@/lib/hidden/provider";
@@ -132,6 +137,9 @@ const MAX_INDENT_DEPTH = 1;
  * surface raised the thread.
  */
 const COMMENT_LICENSE_SHEET: DataNode = { path: "postDetail.licenseSheet" };
+
+/** The comment's tags-and-references sheet over the thread (CommentRefsSheet.md:3). */
+const COMMENT_REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /** The one menu sheet over the thread, and its rows: the detail's `postDetail.menuSheet`. */
 const THREAD_MENU = menuSheetNodes("postDetail");
@@ -190,7 +198,24 @@ export function CommentsSheet({
   landOn = null,
   aimReply = false,
   node,
+  from = null,
+  overDetail = false,
+  resume = null,
 }: {
+  /**
+   * The origin the thread's host was opened with. Every door out of the
+   * thread carries it inside the comments origin (`commentsOrigin`), so the
+   * way back returns to the post opened with it.
+   */
+  from?: string | null;
+  /** The host is the post's own detail (`thread-memory.ts`'s `overDetail`). */
+  overDetail?: boolean;
+  /**
+   * The thread as the reader left it by one of its doors, on their way back
+   * (`recallThread`): the sheet rises on it — its page, its unfolded branches,
+   * the reader's place — instead of reading the thread afresh.
+   */
+  resume?: HeldThread | null;
   /**
    * The registered thread on a registered screen (`postDetail.threadSheet`,
    * round 24): the sheet, each comment a `commentCard` keyed by the comment's
@@ -242,10 +267,17 @@ export function CommentsSheet({
   const applicant = useReaderIsApplicant();
   const guard = useAuthGuard();
 
-  const [comments, setComments] = useState<readonly CommentView[]>([]);
-  const [endCursor, setEndCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
+  // wherever it led returns the screen with its sheet up, at the sheet's
+  // offset, its expanded branches still expanded"): the sheet mounts on the
+  // thread as it was left — its page, its unfolded branches, the reader's
+  // place — bound to it already, so nothing reads it afresh, and the return
+  // below puts the reader back in their place.
+  const held = resume !== null && resume.postId === post.id ? resume : null;
+  const [comments, setComments] = useState<readonly CommentView[]>(held?.comments ?? []);
+  const [endCursor, setEndCursor] = useState<string | null>(held?.endCursor ?? null);
+  const [hasMore, setHasMore] = useState(held?.hasMore ?? false);
+  const [loading, setLoading] = useState(held === null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [transportFault, setTransportFault] = useState<TransportFault | null>(null);
 
@@ -282,6 +314,19 @@ export function CommentsSheet({
     readonly node: string;
     readonly opinions: readonly HeldOpinionView[] | null;
   } | null>(null);
+  // THE COMMENT'S TAGS-AND-REFERENCES SHEET (CommentRefsSheet.md:3): its
+  // line's counts raise it over the thread, stacked, the thread beneath its
+  // wash. The comment it lists is held from the tap; the rows are read by id
+  // as it rises (`useReferencesOnOpen`), the card carrying only the count.
+  // The comment outlives the `open` flag, as the license's does, so the
+  // sheet's rows do not blank out mid-exit.
+  const [refsFor, setRefsFor] = useState<ThreadComment | null>(null);
+  const [refsOpen, setRefsOpen] = useState(false);
+  const refsCited = useReferencesOnOpen({
+    open: refsOpen,
+    node: { kind: "Comment", id: refsFor?.id ?? "" },
+    count: refsFor?.referenceCount ?? 0,
+  });
   // THE OWN COMMENT'S THINK-TWICE DIALOG (CommentRemoveConfirm), raised by its
   // menu's Remove over the thread, the thread still where the menu was opened.
   const [removing, setRemoving] = useState<ThreadComment | null>(null);
@@ -293,13 +338,12 @@ export function CommentsSheet({
   // the comment it names is held from the tap, as the removal's is.
   const [reporting, setReporting] = useState<ThreadComment | null>(null);
   const [reportAsked, setReportAsked] = useState(false);
-  const [reportSending, setReportSending] = useState(false);
   // Stable, so the snackbar's own timer is not restarted by every render of
   // the thread underneath it.
   const dismissCommentSigned = useCallback(() => setCommentSigned(false), []);
 
   // Reply threads expanded past their prefetched page, keyed by comment.
-  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>({});
+  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>(() => ({ ...held?.branches }));
   // The inline comment edit — the affordance renders on own comments only.
   // The editor owns its own state (`CommentEditor`); the thread holds only
   // which comment it is on, and where the return lands (Q6).
@@ -318,8 +362,10 @@ export function CommentsSheet({
   // PLACE, not an offset: the return lands into a thread that is still
   // arriving — a refetched page, a branch unfolding — and every one of those
   // lands above what the reader was reading and shoves it (`scroll-pin.ts`).
-  const place = useRef<ScrollPlace>(TOP);
-  const [restoring, setRestoring] = useState<Return | null>(null);
+  const place = useRef<ScrollPlace>(held?.place ?? TOP);
+  const [restoring, setRestoring] = useState<Return | null>(
+    held === null ? null : { place: held.place, unfolding: null },
+  );
 
   /** Read the reader's place off the body, as it stands right now. */
   const measurePlace = useCallback(() => {
@@ -442,7 +488,7 @@ export function CommentsSheet({
   // screen — the branches a reader unfolded included — and a raise of a
   // different one starts over. The read waits for the raise, because a thread
   // nobody asked for is a page nobody reads.
-  const bound = useRef<string | null>(null);
+  const bound = useRef<string | null>(held?.postId ?? null);
   useEffect(() => {
     if (!open || bound.current === post.id) return;
     bound.current = post.id;
@@ -611,6 +657,48 @@ export function CommentsSheet({
     }));
   };
 
+  // ---- the doors out, and the way back -----------------------------------
+
+  /**
+   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:89: `Back to
+   * the comments` from a comment's chips in the thread; ProfileOther.md:105:
+   * from the comments sheet): the post, the comment the door was taken from,
+   * and the host's own origin, which the way back keeps.
+   */
+  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from);
+
+  /**
+   * A DOOR FOLLOWED OUT OF THE THREAD HOLDS IT (`thread-memory.ts`), so the way
+   * back raises it as it was left. Every such door is a link carrying the
+   * comments origin — the chips, the author, the rows of the sheets the
+   * thread raises — so the press is read where it lands, on the way down,
+   * before the route changes: the link's own `from` names the comment.
+   */
+  const holdOnDoor = (event: React.MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest("a[href]");
+    if (link === null) return;
+    const href = link.getAttribute("href") ?? "";
+    const query = href.indexOf("?");
+    if (query < 0) return;
+    const door = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (door === null || door.postId !== post.id) return;
+    measurePlace();
+    holdThread({
+      reader: viewerId,
+      postId: post.id,
+      anchor: door.commentId,
+      via: from,
+      overDetail,
+      comments,
+      endCursor,
+      hasMore,
+      branches: replyThreads,
+      place: place.current,
+    });
+  };
+
   /**
    * Both doors into the cited-by sheet from here are one door: a comment's ⋮
    * row. It is raised from inside the thread, so it always stacks.
@@ -761,21 +849,21 @@ export function CommentsSheet({
     });
 
   /**
-   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:11-17), the post menu's rule:
-   * gone through, the sheet closes and the thread's snackbar says so; refused
-   * or unanswered, the sheet stays and the snackbar never claims a report.
+   * THE COMMIT SENDS THE MAIL (ReportConfirm.md:9-15), the post menu's rule:
+   * gone through, the sheet closes and the thread's snackbar says so;
+   * otherwise the sheet stays with its line and the snackbar never claims a
+   * report.
    */
-  const commitReport = async () => {
-    if (reporting === null || reportSending) return;
-    setReportSending(true);
-    const outcome = await guard.run(() => sendReport(client, reporting.id));
-    setReportSending(false);
-    if (outcome.kind === "success") {
+  const reportCommit = useReportCommit(
+    () => (reporting === null ? null : guard.run(() => sendReport(client, reporting.id))),
+    () => {
       setReporting(null);
       notify(REPORTED);
-    } else {
-      notify(REPORT_NOT_SENT);
-    }
+    },
+  );
+  const closeReport = () => {
+    setReporting(null);
+    reportCommit.clear();
   };
 
   /**
@@ -862,6 +950,9 @@ export function CommentsSheet({
                 avatarUrl={comment.author.avatar?.url}
                 testId={`comment-author-${comment.id}`}
                 node={part(card, "authorChip")}
+                // A door out of the thread: the profile reads `Back to the
+                // comments` (ProfileOther.md:105).
+                from={doorFrom(comment.id)}
               />
             )}
             {/* THE AGE AND THE ⋮ STAND TOGETHER at the line's end, 12px apart
@@ -979,8 +1070,10 @@ export function CommentsSheet({
           {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
           {/* THE SAME ONE LINE A POST WEARS (`CommentCard.jsx:163-165`): two
               chips then the counts, never two wrapping rows. The full set —
-              and the values a reader can ask for — live in the
-              topics-and-references sheet, which is not drawn here yet. */}
+              and the values a reader can ask for — live in the comment's
+              tags-and-references sheet, which the counts raise over the
+              thread (CommentRefsSheet.md:3); the chips still go to their
+              tags' pages. */}
           {/* The topics and citations rode the payload; a removed comment has
               none left to show (`CommentCard.jsx`, `!redacted`). */}
           {!removed && (
@@ -991,6 +1084,14 @@ export function CommentsSheet({
               }))}
               references={comment.referenceCount}
               testIdPrefix={`comment-${comment.id}`}
+              node={part(card, "tagsLine")}
+              // Each chip a door out of the thread: the tag's page reads
+              // `Back to the comments` (TagPage.md:89).
+              from={doorFrom(comment.id)}
+              onOpenReferences={() => {
+                setRefsFor(comment);
+                setRefsOpen(true);
+              }}
             />
           )}
           {/* ONE ACTION ROW (the thread's CommentCard, CommentRemoved): the
@@ -998,48 +1099,59 @@ export function CommentsSheet({
               at the row's far end — one spread row, as the feed's comment card
               draws it. NO EDIT BUTTON on any comment card, the own one's
               included: Edit is a row of its ⋮ (jakob on #423, seam 304). */}
-          <div
-            className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
-            {...testAttributes(part(card, "actionRow"))}
-          >
-            <StanceControl
-              target={{ id: comment.id, kind: "comment", label: "this comment" }}
-              testIdPrefix={`comment-stance-${comment.id}`}
-              node={part(card, "actionRow.stance")}
-            />
-            {phase !== "resolving" && (
-              // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
-              // a guest's asks to join instead (ReplyEntry.md:23).
-              // The other door — "Add a comment" at the foot of the thread —
-              // pins the post instead. An applicant's stands at the disabled
-              // opacity and stays tappable (ReplyEntry.md:29).
-              <button
-                type="button"
-                {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
-                onClick={() => openComposer(commentTarget(comment))}
-                className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
-              >
-                Reply
-              </button>
+          <WithRowLineSlot>
+            {(rowSlot, setRowSlot) => (
+              <>
+                <div
+                  className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
+                  {...testAttributes(part(card, "actionRow"))}
+                >
+                  <StanceControl
+                    target={{ id: comment.id, kind: "comment", label: "this comment" }}
+                    testIdPrefix={`comment-stance-${comment.id}`}
+                    node={part(card, "actionRow.stance")}
+                    rowSlot={rowSlot}
+                  />
+                  {phase !== "resolving" && (
+                    // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
+                    // a guest's asks to join instead (ReplyEntry.md:23).
+                    // The other door — "Add a comment" at the foot of the thread —
+                    // pins the post instead. An applicant's stands at the disabled
+                    // opacity and stays tappable (ReplyEntry.md:29).
+                    <button
+                      type="button"
+                      {...testAttributes(part(card, "actionRow.reply"), `comment-reply-${comment.id}`)}
+                      onClick={() => openComposer(commentTarget(comment))}
+                      className={`${buttonClassName({ variant: "text", size: "sm" })}${applicant ? " opacity-[var(--state-disabled)]" : ""}`}
+                    >
+                      Reply
+                    </button>
+                  )}
+                </div>
+                {/* THE ROW-LINE SLOT, inside the card under the action row (jakob
+                    2026-12-07, point 5 (a); ReplyEntry.md:55-57,
+                    CommentRemoveConfirm.md:37): the stance's own lines first, placed
+                    there by the control, then a save or unsave of this comment, or a
+                    hide of its author made from it, that did not go through
+                    (CommentMenu.md:15, :21), and the own comment's removal after its
+                    dialog closed (CommentRemoveConfirm.md:23-29) — `Removing…` while
+                    it is out, `That didn't go through.` with `Retry` if it did not
+                    go through. */}
+                <RowLineSlot slotRef={setRowSlot} testId={`comment-${comment.id}`}>
+                  {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
+                    <RowLine
+                      state={{
+                        kind: "didntGoThrough",
+                        onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
+                      }}
+                      testId={`comment-${comment.id}-row-line`}
+                    />
+                  )}
+                  <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
+                </RowLineSlot>
+              </>
             )}
-          </div>
-          {/* THE ROW LINE under the face (RowSigning.md): a save or unsave of
-              this comment, or a hide of its author made from it, that did not
-              go through (CommentMenu.md:15, :21). */}
-          {(writes.failure(comment.id) ?? hidden.failure(comment.id)) !== null && (
-            <RowLine
-              state={{
-                kind: "didntGoThrough",
-                onRetry: () => (writes.failure(comment.id) ?? hidden.failure(comment.id))?.retry(),
-              }}
-              testId={`comment-${comment.id}-row-line`}
-            />
-          )}
-          {/* THE OWN COMMENT'S REMOVAL, ITS DIALOG CLOSED
-              (CommentRemoveConfirm.md:23-29): the comment's own row in the
-              thread, under its words — `Removing…` while it is out, `That
-              didn't go through.` with `Retry` if it did not go through. */}
-          <RemovalLine node={comment.id} testId={`comment-${comment.id}-removal-line`} />
+          </WithRowLineSlot>
         </Card>
         {replies.length > 0 && (
           <ul className="flex flex-col gap-3">
@@ -1091,7 +1203,9 @@ export function CommentsSheet({
   };
 
   return (
-    <>
+    // Every door out of the thread and its stacked sheets is pressed inside
+    // this, which is how the thread is held on the way out (`holdOnDoor`).
+    <div className="contents" onClickCapture={holdOnDoor}>
       {/* THE THREAD IS A SHEET OVER WHATEVER RAISED IT (`_shared.jsx:1247-1257`):
           the title, the list of comments, and the entry row pinned at its foot.
           The surface underneath keeps its place — the sheet is a drawer over
@@ -1244,6 +1358,26 @@ export function CommentsSheet({
           stacked
         />
       )}
+      {/* THE COMMENT'S TAGS-AND-REFERENCES SHEET over the thread, stacked
+          (CommentRefsSheet.md:3), wearing the detail's `postDetail.refsSheet`
+          where the thread is registered. Closing it leaves the thread as it
+          was left (:13): nothing here touches the thread's state. */}
+      {refsFor !== null && (
+        <RefsSheet
+          open={refsOpen}
+          onClose={() => setRefsOpen(false)}
+          topics={refsFor.topics}
+          count={refsFor.referenceCount}
+          references={refsCited.references}
+          failed={refsCited.failed}
+          onRetry={refsCited.retry}
+          // Its rows are doors out of the thread as the chips are.
+          from={doorFrom(refsFor.id)}
+          node={node === undefined ? undefined : COMMENT_REFS_SHEET}
+          stacked
+          testId="comment-refs-sheet"
+        />
+      )}
       {/* The comment's ⋮ row, over the thread — stacked for the same reason. */}
       {citedBy !== null && (
         <CitedBySheet
@@ -1260,6 +1394,8 @@ export function CommentsSheet({
           onClose={() => setOpinionsOn(null)}
           on="comment"
           opinions={opinionsOn.opinions}
+          // A holder's profile reads `Back to the comments` (ProfileOther.md:105).
+          from={doorFrom(opinionsOn.node)}
           stacked
           testId="opinions-sheet"
         />
@@ -1311,9 +1447,10 @@ export function CommentsSheet({
       {reportAsked && (
         <ReportConfirm
           open={reporting !== null}
-          onClose={() => setReporting(null)}
-          onReport={() => void commitReport()}
-          sending={reportSending}
+          onClose={closeReport}
+          onReport={() => void reportCommit.commit()}
+          sending={reportCommit.sending}
+          fault={reportCommit.fault}
           title={REPORT_COMMENT_TITLE}
           node={node === undefined ? undefined : { path: "postDetail.reportSheet" }}
           stacked
@@ -1346,6 +1483,17 @@ export function CommentsSheet({
           postId={post.id}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): the edit
+          // closes onto the post's page, the comment wearing its mark — here,
+          // when the thread stands on that page; otherwise the page opens.
+          onRemoved={(removal) => {
+            markRemoved(editing.comment.id, removal);
+            if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
+            else {
+              setEditing(null);
+              router.push(`/posts/${post.id}`);
+            }
+          }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the
           // sheet comes back up with it and the snackbar reads over it.
           //
@@ -1357,6 +1505,6 @@ export function CommentsSheet({
         />
       )}
       {joinOpen && <JoinPrompt open onClose={() => setJoinOpen(false)} />}
-    </>
+    </div>
   );
 }

@@ -101,6 +101,7 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { backFor, personOrigin } from "@/lib/ui/back-origin";
 import { opinionsHref } from "@/lib/profile/opinions-route";
+import { knownOwnHandle, OWN_PROFILE_ROOT } from "@/lib/profile/own-profile-route";
 import { notificationsHref } from "@/lib/notifications/origin";
 import { firstArrival, useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { ProfileMenu } from "@/lib/ui2/profile-menu";
@@ -132,6 +133,20 @@ export const CHRONICLE_FIRST_PAGE_FAULT = "Can't reach the server — this activ
  */
 export function tabFirstPageFault(tab: "posts" | "comments"): string {
   return `Can't reach the server — ${tab} can't load right now.`;
+}
+/**
+ * A pull that did not arrive over a tab's list (Profile.md:99, ProfileOther.md:113,
+ * ProfilePosts.md:33, ProfilePostsOwn.md:43, ProfileComments.md:37, ProfileCommentsOwn.md:43).
+ */
+export const PROFILE_REFRESH_FAULT = "Can't reach the server — this profile can't load right now.";
+/**
+ * Whether a failed pull says the profile's line over a tab showing `shown`
+ * items. The boards draw it over items only; a failed pull over an empty tab
+ * is unruled (design seam, round 83 part h, H6) and keeps the tab's first-page
+ * fault. Ruling the line over an empty tab too is this one line.
+ */
+export function pullFaultStands(shown: number): boolean {
+  return shown > 0;
 }
 /** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:21). */
 export const LOADING_AFTER_MS = 200;
@@ -216,6 +231,12 @@ export function ProfileScreen({
   // Which read the list last asked for, as state the render can read.
   const [pageAsk, setPageAsk] = useState(0);
   const [pageFailed, setPageFailed] = useState(false);
+  // A pull that did not arrive while a tab's list stands (Profile.md:99,
+  // ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37): said
+  // above the first item, the items staying, never the next page's line.
+  const [pullFailed, setPullFailed] = useState(false);
+  // How many items the lit tab shows, for reads that resolve after a render.
+  const shownOnTab = useRef(0);
   const [endCursor, setEndCursor] = useState<string | null>(returned?.endCursor ?? null);
   const [hasMore, setHasMore] = useState(returned?.hasNextPage ?? false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -241,11 +262,19 @@ export function ProfileScreen({
   const rowsRequest = useRef(0);
 
   const loadRows = useCallback(
-    async (authorId: string, which: ChronicleFilter, after: string | null, mine: boolean) => {
+    async (authorId: string, which: ChronicleFilter, after: string | null, mine: boolean, pulled = false) => {
       const request = (rowsRequest.current += 1);
       setPageAsk(request);
       setRowsLoading(true);
       setPageFailed(false);
+      // A read that did not arrive: the pull's re-read of the first page over
+      // a list that stands says the profile's line above it, the items and
+      // the cursor they were paged with staying theirs; any other read says
+      // its page's own fault.
+      const failed = () => {
+        if (pulled && after === null && pullFaultStands(shownOnTab.current)) setPullFailed(true);
+        else setPageFailed(true);
+      };
       if (which === "posts") {
         // THE POSTS VIEW pages the same way the chronicle does, on its own read.
         const outcome = await fetchProfilePosts(client, authorId, after);
@@ -257,8 +286,9 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
@@ -273,8 +303,9 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
@@ -293,15 +324,19 @@ export function ProfileScreen({
         );
         setEndCursor(outcome.value.endCursor);
         setHasMore(outcome.value.hasNextPage);
+        if (after === null) setPullFailed(false);
       } else {
-        setPageFailed(true);
+        failed();
       }
     },
     [client],
   );
 
-  const refresh = useCallback((list: ListArrival) => {
+  // Which refresh is the live one, so only the newest pull says it failed.
+  const refreshAsk = useRef(0);
+  const refresh = useCallback((list: ListArrival, pulled = false) => {
     let cancelled = false;
+    const ask = (refreshAsk.current += 1);
     // A change this device signed before this read was asked is the read's to
     // confirm; one signed while it is out waits for the next read.
     const asked = signedProfileAsked();
@@ -332,7 +367,7 @@ export function ProfileScreen({
           setFilter("posts");
           void loadRows(loaded.id, "posts", null, mine);
         } else if (list !== "keep") {
-          void loadRows(loaded.id, list, null, mine);
+          void loadRows(loaded.id, list, null, mine, pulled);
         }
         void fetchProfileFigures(client, loaded.id).then((counted) => {
           if (!cancelled) setFigures(counted.kind === "success" ? counted.value : null);
@@ -343,6 +378,11 @@ export function ProfileScreen({
         setNotFound(true);
       } else {
         setTransportFailed(true);
+        // A pull over a tab's list that reached no server is the same failed
+        // refresh as its list's re-read failing.
+        if (pulled && ask === refreshAsk.current && pullFaultStands(shownOnTab.current)) {
+          setPullFailed(true);
+        }
       }
     })();
     return () => {
@@ -385,8 +425,11 @@ export function ProfileScreen({
   const onPull = useCallback(() => {
     releasePin();
     setLoading(true);
-    refresh(filter);
+    refresh(filter, true);
   }, [refresh, filter, releasePin]);
+  useEffect(() => {
+    shownOnTab.current = filter === "posts" ? posts.length : filter === "comments" ? comments.length : rows.length;
+  }, [filter, posts, comments, rows]);
   usePullToRefresh({ host, onPull });
 
   // A profile change taken after its seal closed: the head reads the profile
@@ -418,6 +461,7 @@ export function ProfileScreen({
     setComments([]);
     setEndCursor(null);
     setHasMore(false);
+    setPullFailed(false);
     void loadRows(profile.id, next, null, own);
   };
 
@@ -573,6 +617,21 @@ export function ProfileScreen({
       hasMore,
     });
   };
+
+  // THE READER'S OWN PROFILE REACHED BY ITS HANDLE IS THE PROFILE TAB'S ROOT
+  // (Profile.md, "from anywhere"; Reel.md's own-clip rule): the route hands
+  // over to `/profile`, in place of its own history entry, and draws no frame
+  // of a drill-in meanwhile — never a back arrow over one's own profile. Known
+  // before the read when this page load already read the viewer, else once
+  // the read finds the profile is the reader's.
+  const handsToOwnRoot =
+    handle !== null &&
+    ((phase === "signedIn" && knownOwnHandle(client, account, handle)) ||
+      (own && profile !== null && !deleted));
+  useEffect(() => {
+    if (handsToOwnRoot) router.replace(OWN_PROFILE_ROOT);
+  }, [handsToOwnRoot, router]);
+  if (handsToOwnRoot) return null;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
@@ -821,6 +880,33 @@ export function ProfileScreen({
             className={cardView ? "flex flex-col" : "flex flex-col gap-2 px-4 pt-2"}
           >
             <div className={cardView ? "flex flex-col gap-2 pt-2" : "contents"}>
+              {/* A PULL THAT DID NOT ARRIVE OVER THE LIT TAB'S LIST
+                  (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33,
+                  ProfilePostsOwn.md:43, ProfileComments.md:37,
+                  ProfileCommentsOwn.md:43; the boards' `refresh-failed`): the
+                  feed's refresh shape with the profile's noun, above the first
+                  act or card, the list readable and live under it — a card
+                  tab's at `8px 16px 0`, the chronicle's inside its own padded
+                  list. Retry is the pull again, and the line goes once that
+                  refresh arrives (Profile.md:101, ProfileOther.md:115,
+                  ProfilePosts.md:35, ProfileComments.md:39). */}
+              {pullFailed && pullFaultStands(listed) && (
+                <div
+                  className={`flex items-center gap-3 ${lineGutter}`}
+                  {...testAttributes({ path: `profile.${listNode}.refreshFault` })}
+                >
+                  <TransportError testId="profile-refresh-error" message={PROFILE_REFRESH_FAULT} />
+                  <Button
+                    testId="profile-refresh-retry"
+                    variant="outline"
+                    size="sm"
+                    node={{ path: `profile.${listNode}.refreshFault.retry` }}
+                    onClick={onPull}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
               {/* NOTHING PUBLISHED: the line alone (ProfilePosts.md:5). */}
               {filter === "posts" && posts.length === 0 && !rowsLoading && !pageFailed && (
                 <div className={lineGutter}>
@@ -1028,8 +1114,10 @@ function ChronicleAct({
 }) {
   const node = instance(CHRONICLE, "act", String(position));
   const entry = isSettlingEntry(row) ? row : null;
+  // A comment's door lands its thread on it: a settling comment's, and a tag's
+  // or a citation's of a comment (Profile.md:85, ProfileOther.md:93).
   const query = [
-    entry?.commentId ? `comment=${entry.commentId}` : null,
+    row.commentId !== null ? `comment=${row.commentId}` : null,
     origin === null ? null : `from=${encodeURIComponent(origin)}`,
   ].filter((part) => part !== null);
   const href =

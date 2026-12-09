@@ -49,13 +49,15 @@
    Its `more` is the next page that did not come (round 68),
    `ProfileTabNextPage`'s row: the board draws the list's foot, the head and
    the tab row standing — the first post hidden, the second standing over
-   the row, as `Notifications`' `more` hides its earlier rows. */
+   the row, as `Notifications`' `more` hides its earlier rows. Its
+   `refresh-failed` is the pull that did not come with cards on screen,
+   `ProfileTabRefreshFault`'s line above the first card (round 83 part h). */
 export const NODE = "profile";
 export const PROPS = {
   posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed", "moderated"], default: "some" },
-  load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
+  load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
 };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.posts !== "none" ? "flex" : "none", noneShown: this.props.load === "loaded" && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" || this.props.posts === "moderated" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", secondModerated: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" && this.props.posts !== "none" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.posts !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" || this.props.posts === "moderated" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", secondModerated: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
 const ADA_SECOND_POST = {
   id: "a2b9d4e1-6c3f-4f7a-8e5d-0b1c2d3e4f5a",
   author: ADA,
@@ -91,6 +93,7 @@ export function Screen() {
         </div>
         <TabBar ariaLabel={CHRONICLE_TABS_LABEL} value="posts" tabs={CHRONICLE_TABS} node="tabRow" />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }} data-node="posts">
+          <ProfileTabRefreshFault pad="8px 16px 0" />
           <div style={{ flex: 1, overflow: "hidden", display: "{{someShown}}", flexDirection: "column", gap: 8, padding: "8px 0 0 0" }}>
             {/* The second post still settling, at the head of the list: the
                 feed's settling row (FeedSheet.md), `Still settling` worn under

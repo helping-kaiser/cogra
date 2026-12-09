@@ -157,11 +157,16 @@ export interface StanceControlProps {
   vouchesIn?: boolean;
   /** For a board: the pad's body already explaining — `"help"`, the "?"'s lines, or `"zero"`, the unreachable landing's. */
   defaultExplaining?: false | "help" | "zero";
+  /** The host draws the row line in its own slot (`PostCard` and `CommentCard`, inside the card under the action row; jakob 2026-12-04, questions 4 and 19 (a), and 2026-12-07, point 5 (a)), with `StanceRowLine`; the control then draws none, so the face never leaves the action row's line. The kept pick's `PendingMarker` stands in the same slot (jakob 2026-12-07, point 2 (a)): the control places it there, out of its column's flow and still named `pending` under it, and the host keeps its height in the slot. Absent, the control draws its row line and the marker itself, under the face. */
+  lineBelow?: boolean;
   /** The data-node name its placer gives this control (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `anchor`, the resting control, with its `face` and `exact`; and the open pad (ruling 40, one anatomy for every pad board): `pad`, the dialog, holding `help`, `standing` (`current` and `pick`, each with `label`, `face`, `exact`), `field` (`StancePad`'s `left`, `right`, `top`, `bottom` and `square` with `zeroAcross`, `zeroDown`, `knob`, `knobLayer`), `landing` (`label`, `face`, `exact`; unreachable, `label`, `zero`, `words`; and `borrowed`), `helpPanel` with its `back`, `zeroPanel` with its `back`, `notNow`, `sever`, `cancel` and `set`. A `padNote` is the placer's, named `note` by it. */
   node?: string;
 }
 
 export declare function StanceControl(props: StanceControlProps): JSX.Element;
+
+/** The row line a row-side `signing` value carries (`failed`, `writeRule`, `comfortFailed`, `noWordBack`), for a host that set `lineBelow`; nothing for any other value. */
+export declare function StanceRowLine(props: { signing?: StanceControlProps["signing"]; onRetry?: () => void }): JSX.Element | null;
 
 /** Android's platform long-press timeout — what the pad's bloom waits for. */
 export declare const LONG_PRESS_MS: number;

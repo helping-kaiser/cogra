@@ -24,6 +24,8 @@ WHEN typing in the field GIVEN it carries A recovery code is 26 characters. -> t
 
 WHEN press Show my key GIVEN no answer reaches the device -> the field keeps what was typed AND the line That didn't send. Try again. stands above Show my key AND Show my key stays, the retry
 
+WHEN press Show my key GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Show my key AND Show my key stays, the retry AND NEVER the key is shown
+
 ALWAYS the header's arrow reads Back to settings
 
 WHEN press the header's back arrow -> Settings opens AND nothing is shown

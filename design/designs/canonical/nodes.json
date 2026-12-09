@@ -91,7 +91,7 @@
       "keys": {
         "feed.applicationFault": "the application chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -237,7 +237,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -363,7 +363,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -467,7 +467,7 @@
       "keys": {
         "feed.application.fault": "the signing chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -591,7 +591,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -716,7 +716,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -843,7 +843,7 @@
     "ApprovePad": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -1321,7 +1321,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.citedBySheet.citation": "the citation's position in the list, newest first, counted from 1 (the cited-by sheet)",
         "postDetail.citedBySheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -1451,7 +1451,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -1626,6 +1626,7 @@
         "commentEdit.fault": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "commentEdit.pictures.thumb": "the picture's position in the draft's media, counted from 1 (PickedRow)",
         "commentEdit.references.stagedReference": "the reference's position in the staged set, counted from 1 (the screen that stages it)",
+        "commentEdit.sign": "the last chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "commentEdit.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "commentEdit.target": "the post chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -1720,7 +1721,9 @@
         "commentEdit.references.withdrawn.undo": [],
         "commentEdit.settling": [],
         "commentEdit.settling.line": [],
-        "commentEdit.sign": [],
+        "commentEdit.sign": [
+          "settling"
+        ],
         "commentEdit.tags": [],
         "commentEdit.tags.add": [],
         "commentEdit.tags.label": [],
@@ -2022,7 +2025,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -2207,7 +2210,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2384,7 +2387,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2561,7 +2564,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -2734,7 +2737,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -2946,7 +2949,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -3144,7 +3147,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -3321,7 +3324,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -3505,7 +3508,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)"
       },
@@ -3667,7 +3670,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)"
       },
@@ -4031,6 +4034,111 @@
         "composeDetails.title.label": []
       }
     },
+    "ComposeExpired": {
+      "prefix": "feed",
+      "keys": {
+        "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+      },
+      "nodes": {
+        "feed.band": [],
+        "feed.band.bell": [],
+        "feed.band.chats": [],
+        "feed.band.filterTrigger": [],
+        "feed.band.mark": [],
+        "feed.band.wordmark": [],
+        "feed.bottomBar": [],
+        "feed.bottomBar.composeSlot": [],
+        "feed.bottomBar.feedSlot": [],
+        "feed.bottomBar.profileSlot": [],
+        "feed.bottomBar.searchSlot": [],
+        "feed.bottomBar.walletSlot": [],
+        "feed.card": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.comments": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.comments.count": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.score": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.score.value": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.share": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor.exact": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.actionRow.stance.anchor.face": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.avatar": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.handle": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.authorChip.name": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.description": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.media": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.media.frame": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/1"
+        ],
+        "feed.card.menu": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.opener": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine.counts": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.tagsLine.tag": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/photography",
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/coastroad"
+        ],
+        "feed.card.timestamp": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.card.title": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "feed.didntLand": [],
+        "feed.didntLand.body": [],
+        "feed.didntLand.dismiss": [],
+        "feed.didntLand.openDraft": [],
+        "feed.didntLand.title": [],
+        "feed.snackbar": [],
+        "feed.snackbar.message": []
+      }
+    },
     "ComposePicked": {
       "prefix": "composeDetails",
       "keys": {
@@ -4222,7 +4330,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -4586,7 +4694,7 @@
         "postEdit.fault": "the fault chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.gate": "the upload chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.references.stagedReference": "the reference's position in the staged set, counted from 1 (the screen that stages it)",
-        "postEdit.sign": "the signing or upload chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postEdit.sign": "the signing or upload or last or opened chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postEdit.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -4638,6 +4746,8 @@
         "postEdit.description.corner": [],
         "postEdit.description.input": [],
         "postEdit.description.label": [],
+        "postEdit.elsewhere": [],
+        "postEdit.elsewhere.line": [],
         "postEdit.facts": [],
         "postEdit.facts.backing": [],
         "postEdit.facts.backing.action": [],
@@ -4740,7 +4850,9 @@
           "none",
           "slow",
           "failed",
-          "refused"
+          "refused",
+          "settling",
+          "elsewhere"
         ],
         "postEdit.tags": [],
         "postEdit.tags.add": [],
@@ -5191,9 +5303,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -5242,11 +5351,11 @@
         "explore.skyCard.description": [],
         "explore.skyCard.field": [],
         "explore.skyCard.title": [],
-        "explore.topics": [],
-        "explore.topics.chevron": [],
-        "explore.topics.disc": [],
-        "explore.topics.second": [],
-        "explore.topics.title": []
+        "explore.yourTagsDoor": [],
+        "explore.yourTagsDoor.chevron": [],
+        "explore.yourTagsDoor.disc": [],
+        "explore.yourTagsDoor.second": [],
+        "explore.yourTagsDoor.title": []
       }
     },
     "ExploreFilter": {
@@ -5279,7 +5388,7 @@
         "explore.filterSheet.kinds.label": [],
         "explore.filterSheet.kinds.postsChip": [],
         "explore.filterSheet.kinds.profilesChip": [],
-        "explore.filterSheet.kinds.topicsChip": [],
+        "explore.filterSheet.kinds.tagsChip": [],
         "explore.filterSheet.order": [
           "member"
         ],
@@ -5354,7 +5463,7 @@
       "prefix": "explore",
       "keys": {
         "explore.result": "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
-        "explore.seam": "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)"
+        "explore.seam": "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)"
       },
       "nodes": {
         "explore.bottomBar": [],
@@ -5411,12 +5520,12 @@
         ],
         "explore.seam": [
           "people",
-          "topics",
+          "tags",
           "content"
         ],
         "explore.seam.label": [
           "people",
-          "topics",
+          "tags",
           "content"
         ],
         "explore.searchField": [],
@@ -5431,7 +5540,7 @@
       "keys": {
         "explore.contentLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "explore.result": "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
-        "explore.seam": "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)",
+        "explore.seam": "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)",
         "explore.tagsLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -5529,11 +5638,12 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.empty": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "feed.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -5663,6 +5773,12 @@
         "feed.loading": [
           "loading"
         ],
+        "feed.moreFault": [
+          "more"
+        ],
+        "feed.moreFault.retry": [
+          "more"
+        ],
         "feed.refreshFault": [
           "refresh-failed"
         ],
@@ -5675,7 +5791,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -5795,7 +5911,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -5960,7 +6076,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -6121,7 +6237,7 @@
       "prefix": "feed",
       "keys": {
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "feed.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)"
+        "feed.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)"
       },
       "nodes": {
         "feed.commentCard": [
@@ -6204,7 +6320,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6323,7 +6439,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6509,44 +6625,44 @@
     "FeedEntryKinds": {
       "prefix": "feedEntry",
       "keys": {
-        "feedEntry.block": "the kind of thing the block holds — post, comment, person or topic (FeedEntryKinds' blocks)"
+        "feedEntry.block": "the kind of thing the block holds — post, comment, person or tag (FeedEntryKinds' blocks)"
       },
       "nodes": {
         "feedEntry.block": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.flag": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.flag.value": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote.disc": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.origin.quote.snippet": [
           "post",
@@ -6557,37 +6673,37 @@
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.chevron": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.through": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.trace": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.block.path.value": [
           "post",
           "comment",
           "person",
-          "topic"
+          "tag"
         ],
         "feedEntry.header": [],
         "feedEntry.header.back": [],
@@ -6622,7 +6738,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -6744,7 +6860,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "feed.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -6991,7 +7107,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.keyCard": "the code chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -7106,7 +7222,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7249,7 +7365,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)"
       },
@@ -7384,7 +7500,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7511,7 +7627,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7648,7 +7764,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -7763,7 +7879,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -7908,7 +8024,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -8065,7 +8181,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8298,7 +8414,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8429,7 +8545,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8552,7 +8668,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8655,7 +8771,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -8804,12 +8920,12 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.filterSheet.people.everyone": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.sign": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "feed.filterSheet.people.yourPeople": "the people chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "feed.filterSheet.topic.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -8941,7 +9057,7 @@
         "feed.filterSheet.kinds.label": [],
         "feed.filterSheet.kinds.postsChip": [],
         "feed.filterSheet.kinds.profilesChip": [],
-        "feed.filterSheet.kinds.topicsChip": [],
+        "feed.filterSheet.kinds.tagsChip": [],
         "feed.filterSheet.order": [],
         "feed.filterSheet.order.label": [],
         "feed.filterSheet.order.picker": [],
@@ -8992,11 +9108,11 @@
           "everyone",
           "your-people"
         ],
-        "feed.filterSheet.topic": [],
-        "feed.filterSheet.topic.allTopics": [],
-        "feed.filterSheet.topic.hint": [],
-        "feed.filterSheet.topic.label": [],
-        "feed.filterSheet.topic.tag": [
+        "feed.filterSheet.tags": [],
+        "feed.filterSheet.tags.allTags": [],
+        "feed.filterSheet.tags.hint": [],
+        "feed.filterSheet.tags.label": [],
+        "feed.filterSheet.tags.tag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
@@ -9008,9 +9124,9 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "feed.filterSheet.topic.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.filterSheet.tags.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
         "feed.band": [],
@@ -9143,7 +9259,7 @@
         "feed.filterSheet.kinds.label": [],
         "feed.filterSheet.kinds.postsChip": [],
         "feed.filterSheet.kinds.profilesChip": [],
-        "feed.filterSheet.kinds.topicsChip": [],
+        "feed.filterSheet.kinds.tagsChip": [],
         "feed.filterSheet.order": [],
         "feed.filterSheet.order.label": [],
         "feed.filterSheet.order.picker": [],
@@ -9161,11 +9277,11 @@
         "feed.filterSheet.people.yourPeople.dot": [],
         "feed.filterSheet.people.yourPeople.hint": [],
         "feed.filterSheet.people.yourPeople.label": [],
-        "feed.filterSheet.topic": [],
-        "feed.filterSheet.topic.allTopics": [],
-        "feed.filterSheet.topic.hint": [],
-        "feed.filterSheet.topic.label": [],
-        "feed.filterSheet.topic.tag": [
+        "feed.filterSheet.tags": [],
+        "feed.filterSheet.tags.allTags": [],
+        "feed.filterSheet.tags.hint": [],
+        "feed.filterSheet.tags.label": [],
+        "feed.filterSheet.tags.tag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
@@ -9177,7 +9293,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -9296,10 +9412,10 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "history.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
         "history.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)",
@@ -9608,7 +9724,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -9777,7 +9893,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -9942,7 +10058,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
@@ -10124,7 +10240,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -10277,7 +10393,7 @@
         "history.filterSheet.kinds.label": [],
         "history.filterSheet.kinds.postsChip": [],
         "history.filterSheet.kinds.profilesChip": [],
-        "history.filterSheet.kinds.topicsChip": [],
+        "history.filterSheet.kinds.tagsChip": [],
         "history.filterSheet.title": [],
         "history.filterTrigger": [],
         "history.header": [],
@@ -10292,7 +10408,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -10502,7 +10618,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -10614,7 +10730,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -10728,7 +10844,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
         "history.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
@@ -10991,7 +11107,7 @@
       "prefix": "history",
       "keys": {
         "history.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "history.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "history.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)"
       },
@@ -11351,7 +11467,7 @@
     "InviteCreated": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -11488,7 +11604,7 @@
     "InviteExpiry": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.expirySheet.expiryOption": "the expiry's length as its row prints it, lowercased, each run of other characters one - (the invite's expiry chooser)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
@@ -11613,7 +11729,7 @@
     "InviteNew": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -11719,18 +11835,17 @@
     "Invites": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.applicationsDoor": "the applications chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.applicationsEmpty": "the sections chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)",
-        "invites.link.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.linksDoor": "the links chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.linksEmpty": "the sections chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.peopleDoor": "the letIn chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "invites.person": "the person's id, the lowercase UUID the wire carries (Invites' people you let in)",
-        "invites.redactedApplication": "the deleted asker's actor id, the lowercase UUID the wire carries (Invites' applications, where an asker who deleted their account has no handle left to key by)",
-        "invites.redactedPerson": "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)"
+        "invites.redactedPerson": "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)",
+        "invites.snackbar": "the afterPad chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "invites.application": [
@@ -11833,9 +11948,6 @@
           "5d2e8f41-0c6a-4b93-8e17-a4f6c3b9d025",
           "e71a0c36-9f24-4d58-b3e2-1c8d5a7f4b90"
         ],
-        "invites.link.copyFault": [
-          "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15/failed"
-        ],
         "invites.link.label": [
           "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15",
           "c47b19e0-3a52-4f68-b1d9-6e0a85f37c24",
@@ -11888,24 +12000,6 @@
           "c4fb60a5-9b66-4db3-a043-88986744abbc",
           "42fa3a4f-a350-4812-bd79-26561c2ffca3"
         ],
-        "invites.redactedApplication": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.close": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.disc": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.second": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.title": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
-        "invites.redactedApplication.trailing": [
-          "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608"
-        ],
         "invites.redactedPerson": [
           "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5"
         ],
@@ -11920,6 +12014,14 @@
         ],
         "invites.redactedPerson.trailing": [
           "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5"
+        ],
+        "invites.snackbar": [
+          "not-waiting",
+          "deleted-asker"
+        ],
+        "invites.snackbar.message": [
+          "not-waiting",
+          "deleted-asker"
         ]
       }
     },
@@ -12161,11 +12263,22 @@
         "keyCeremonyUnsupported.title": []
       }
     },
+    "KeyConfirm": {
+      "prefix": "keyCeremony",
+      "keys": {},
+      "nodes": {
+        "keyCeremony.dialog": [],
+        "keyCeremony.dialog.body": [],
+        "keyCeremony.dialog.cancel": [],
+        "keyCeremony.dialog.show": [],
+        "keyCeremony.dialog.title": []
+      }
+    },
     "KeyElsewhere": {
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12267,7 +12380,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12545,7 +12658,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12724,7 +12837,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12880,7 +12993,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -12985,7 +13098,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13086,7 +13199,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13280,7 +13393,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13441,8 +13554,9 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
+        "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "postDetail.refreshFault": "the read chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -13536,14 +13650,20 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
-        "postDetail.newerVersion": []
+        "postDetail.newerVersion": [],
+        "postDetail.refreshFault": [
+          "refresh-failed"
+        ],
+        "postDetail.refreshFault.retry": [
+          "refresh-failed"
+        ]
       }
     },
     "PostDetailHidden": {
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -13635,7 +13755,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.licenseSheet.terms.axis": "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)"
       },
@@ -13740,11 +13860,11 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.opinionsSheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.opinionsSheet.opinion": "the opinion holder's id, the lowercase UUID the wire carries (the opinions sheet)",
-        "postDetail.opinionsSheet.redactedOpinion": "the deleted holder's actor id, the lowercase UUID the wire carries (the opinions sheet, where a holder who deleted their account has no handle left to key by)"
+        "postDetail.opinionsSheet.redactedOpinion": "the deleted holder's id, the lowercase UUID the wire carries (the opinions sheet)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -13928,12 +14048,22 @@
         "postDetail.opinionsSheet.title": []
       }
     },
+    "Privacy": {
+      "prefix": "privacy",
+      "keys": {},
+      "nodes": {
+        "privacy.header": [],
+        "privacy.header.back": [],
+        "privacy.header.title": [],
+        "privacy.text": []
+      }
+    },
     "Profile": {
       "prefix": "profile",
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -13994,6 +14124,8 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
+        "profile.chronicle.refreshFault": [],
+        "profile.chronicle.refreshFault.retry": [],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -14212,9 +14344,10 @@
       "prefix": "profile",
       "keys": {
         "profile.comments.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "profile.comments.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.comments.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.comments.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "profile.comments.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "profile.comments.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.comments.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "profile.bottomBar": [],
@@ -14321,6 +14454,12 @@
         ],
         "profile.comments.moreFault.retry": [
           "more"
+        ],
+        "profile.comments.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.comments.refreshFault.retry": [
+          "refresh-failed"
         ],
         "profile.header": [],
         "profile.header.back": [],
@@ -14539,7 +14678,8 @@
       "prefix": "profile",
       "keys": {
         "profile.comments.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "profile.comments.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "profile.comments.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.comments.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "profile.band": [],
@@ -14627,6 +14767,12 @@
         ],
         "profile.comments.moreFault.retry": [
           "more"
+        ],
+        "profile.comments.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.comments.refreshFault.retry": [
+          "refresh-failed"
         ],
         "profile.identity": [],
         "profile.identity.actionRow": [],
@@ -15467,7 +15613,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -15645,7 +15791,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -15699,6 +15845,8 @@
         "profile.chronicle.loading": [],
         "profile.chronicle.moreFault": [],
         "profile.chronicle.moreFault.retry": [],
+        "profile.chronicle.refreshFault": [],
+        "profile.chronicle.refreshFault.retry": [],
         "profile.header": [],
         "profile.header.back": [],
         "profile.header.title": [],
@@ -15821,7 +15969,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -15943,7 +16091,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -16117,7 +16265,7 @@
       "keys": {
         "profile.chronicle.act": "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -16298,9 +16446,10 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.posts.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "profile.bottomBar": [],
@@ -16453,6 +16602,12 @@
         "profile.posts.moreFault.retry": [
           "more"
         ],
+        "profile.posts.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.posts.refreshFault.retry": [
+          "refresh-failed"
+        ],
         "profile.tabRow": [],
         "profile.tabRow.commentsTab": [],
         "profile.tabRow.everythingTab": [],
@@ -16463,7 +16618,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -16592,7 +16747,7 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -16728,9 +16883,10 @@
       "prefix": "profile",
       "keys": {
         "profile.posts.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "profile.posts.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "profile.posts.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "profile.posts.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
-        "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "profile.posts.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.posts.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "profile.band": [],
@@ -16888,6 +17044,12 @@
         ],
         "profile.posts.moreFault.retry": [
           "more"
+        ],
+        "profile.posts.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.posts.refreshFault.retry": [
+          "refresh-failed"
         ],
         "profile.tabRow": [],
         "profile.tabRow.commentsTab": [],
@@ -17120,7 +17282,7 @@
     "ProfileStances": {
       "prefix": "profileStances",
       "keys": {
-        "profileStances.list.redactedRow": "the deleted account's actor id, the lowercase UUID the wire carries (the opinions page, where a person who deleted their account has no handle left to key by)",
+        "profileStances.list.redactedRow": "the deleted account's id, the lowercase UUID the wire carries (the opinions page)",
         "profileStances.list.row": "the id of the person the row names, the lowercase UUID the wire carries — the opinion's holder on the On tab, the one it is held on on the By tab (the opinions page)",
         "profileStances.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -17369,7 +17531,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -17467,7 +17629,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -17561,17 +17723,69 @@
     },
     "RecoveryCode": {
       "prefix": "recoveryCode",
-      "keys": {},
+      "keys": {
+        "recoveryCode.code": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
-        "recoveryCode.code": [],
-        "recoveryCode.code.confirm": [],
-        "recoveryCode.code.confirm.input": [],
-        "recoveryCode.code.confirm.label": [],
-        "recoveryCode.code.copy": [],
-        "recoveryCode.code.done": [],
-        "recoveryCode.code.explainer": [],
-        "recoveryCode.code.value": [],
+        "recoveryCode.code": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.confirm": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.confirm.input": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.confirm.label": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.copied": [
+          "copied",
+          "copy-failed"
+        ],
+        "recoveryCode.code.copy": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.done": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.explainer": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.fault": [
+          "failed",
+          "refused"
+        ],
+        "recoveryCode.code.value": [
+          "copied",
+          "copy-failed",
+          "failed",
+          "refused"
+        ],
         "recoveryCode.header": [],
+        "recoveryCode.snackbar": [],
+        "recoveryCode.snackbar.message": [],
         "recoveryCode.title": []
       }
     },
@@ -17695,24 +17909,34 @@
         "reel.caption": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.description": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.handle": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.more": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.caption.title": [
           "reader",
-          "own"
+          "own",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.menuSheet": [],
         "reel.menuSheet.cite": [
@@ -17754,52 +17978,72 @@
         "reel.rail": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.author": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.comments": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.menu": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.score": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.score.value": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.share": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance.anchor": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.rail.stance.anchor.face": [
           "reader",
           "own",
-          "own-removed"
+          "own-removed",
+          "own-removing",
+          "own-remove-failed"
         ],
         "reel.seekLine": [],
         "reel.snackbar": [
@@ -18069,7 +18313,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.refsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.refsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
@@ -18213,7 +18457,7 @@
     "RejectAllConfirm": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -18311,7 +18555,7 @@
     "RejectConfirm": {
       "prefix": "invites",
       "keys": {
-        "invites.application": "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+        "invites.application": "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
         "invites.group": "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
         "invites.link": "the invite link's id, the link's last path segment (Invites' live links)"
       },
@@ -18410,7 +18654,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -18527,7 +18771,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -18790,7 +19034,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
@@ -18963,10 +19207,10 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "postDetail.threadSheet.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)"
+        "postDetail.threadSheet.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -19442,7 +19686,7 @@
       "prefix": "postDetail",
       "keys": {
         "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "postDetail.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -19534,15 +19778,10 @@
     },
     "ReportProblem": {
       "prefix": "reportProblem",
-      "keys": {
-        "reportProblem.facts.copyFault": "the copy chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
-      },
+      "keys": {},
       "nodes": {
         "reportProblem.commit": [],
         "reportProblem.facts": [],
-        "reportProblem.facts.copyFault": [
-          "failed"
-        ],
         "reportProblem.facts.runningOn": [],
         "reportProblem.facts.runningOn.label": [],
         "reportProblem.facts.runningOn.value": [],
@@ -19559,6 +19798,8 @@
         "reportProblem.header": [],
         "reportProblem.header.back": [],
         "reportProblem.note": [],
+        "reportProblem.snackbar": [],
+        "reportProblem.snackbar.message": [],
         "reportProblem.whatHappened": [],
         "reportProblem.whatHappened.input": [],
         "reportProblem.whatHappened.label": []
@@ -19674,10 +19915,10 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "saved.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -19930,7 +20171,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -20094,7 +20335,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
@@ -20292,7 +20533,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -20399,7 +20640,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -20508,7 +20749,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "saved.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
@@ -20761,7 +21002,7 @@
       "prefix": "saved",
       "keys": {
         "saved.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "saved.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "saved.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
       },
       "nodes": {
@@ -21351,9 +21592,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -21569,9 +21807,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -21722,9 +21957,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -21737,7 +21969,7 @@
       "prefix": "settings",
       "keys": {
         "settings.hiddenSheet.list.account": "the hidden person's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
-        "settings.hiddenSheet.list.redactedAccount": "the deleted account's actor id, the lowercase UUID the wire carries (the hidden-accounts sheet, where a deleted account has no handle left to key by)",
+        "settings.hiddenSheet.list.redactedAccount": "the deleted account's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
         "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
       },
       "nodes": {
@@ -21933,9 +22165,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -22092,9 +22321,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -22295,9 +22521,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -22393,7 +22616,7 @@
         "settings.feedSheet.kinds.label": [],
         "settings.feedSheet.kinds.postsChip": [],
         "settings.feedSheet.kinds.profilesChip": [],
-        "settings.feedSheet.kinds.topicsChip": [],
+        "settings.feedSheet.kinds.tagsChip": [],
         "settings.feedSheet.order": [],
         "settings.feedSheet.order.label": [],
         "settings.feedSheet.order.picker": [],
@@ -22523,9 +22746,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -22711,9 +22931,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -22828,6 +23045,7 @@
     "SignOutConfirm": {
       "prefix": "settings",
       "keys": {
+        "settings.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
       },
       "nodes": {
@@ -22885,12 +23103,47 @@
         "settings.credentials.password.chevron": [],
         "settings.credentials.password.label": [],
         "settings.credentials.password.status": [],
-        "settings.dialog": [],
-        "settings.dialog.body": [],
-        "settings.dialog.erase": [],
-        "settings.dialog.lock": [],
-        "settings.dialog.recovery": [],
-        "settings.dialog.title": [],
+        "settings.dialog": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.body": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.erase": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.line": [
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.lock": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.recovery": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
+        "settings.dialog.title": [
+          "signing",
+          "failed",
+          "refused",
+          "limited"
+        ],
         "settings.ending": [],
         "settings.ending.delete": [],
         "settings.ending.delete.chevron": [],
@@ -22972,9 +23225,6 @@
         "settings.theme.picker.darkOption": [],
         "settings.theme.picker.lightOption": [],
         "settings.writing": [],
-        "settings.writing.confirm": [],
-        "settings.writing.confirm.label": [],
-        "settings.writing.confirm.switch": [],
         "settings.writing.footnote": [],
         "settings.writing.label": [],
         "settings.writing.license": [],
@@ -23097,12 +23347,14 @@
       "prefix": "tagPage",
       "keys": {
         "tagPage.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "tagPage.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "tagPage.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "tagPage.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "tagPage.claim": "the tagged thing's id, the lowercase UUID the wire carries — the post's or the comment's the claim stands above (TaggedRow, the tag page)",
         "tagPage.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
-        "tagPage.commentCard.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
-        "tagPage.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "tagPage.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
+        "tagPage.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "tagPage.empty": "the leftOut chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "tagPage.leftOut": "the leftOut chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "tagPage.actionRow": [],
@@ -23307,9 +23559,24 @@
         "tagPage.commentCard.target": [
           "c4d2e6f8-1a3b-4d5c-8e9f-6a7b8c9d0e1f"
         ],
+        "tagPage.empty": [
+          "all"
+        ],
+        "tagPage.empty.title": [
+          "all"
+        ],
         "tagPage.header": [],
         "tagPage.header.back": [],
         "tagPage.header.title": [],
+        "tagPage.leftOut": [
+          "all"
+        ],
+        "tagPage.leftOut.help": [
+          "all"
+        ],
+        "tagPage.leftOut.line": [
+          "all"
+        ],
         "tagPage.name": []
       }
     },
@@ -23391,7 +23658,7 @@
       "prefix": "tagPage",
       "keys": {
         "tagPage.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "tagPage.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "tagPage.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "tagPage.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "tagPage.claim": "the tagged thing's id, the lowercase UUID the wire carries — the post's or the comment's the claim stands above (TaggedRow, the tag page)",
         "tagPage.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
@@ -23808,6 +24075,16 @@
         ]
       }
     },
+    "Terms": {
+      "prefix": "terms",
+      "keys": {},
+      "nodes": {
+        "terms.header": [],
+        "terms.header.back": [],
+        "terms.header.title": [],
+        "terms.text": []
+      }
+    },
     "Verified": {
       "prefix": "verify",
       "keys": {
@@ -23939,7 +24216,7 @@
       "prefix": "feed",
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
-        "feed.card.media.frame": "the picture's position in the post's media, counted from 1 (MediaGallery)",
+        "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "feed.vouchCard.dismissFault": "the vouchCard chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -24239,60 +24516,60 @@
       }
     },
     "YourTopics": {
-      "prefix": "yourTopics",
+      "prefix": "yourTags",
       "keys": {
-        "yourTopics.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "yourTopics.heldTopic": "the held topic's name, without # (Your topics)",
-        "yourTopics.redactedTopic": "the held topic's id, as the wire carries it (Your topics, where a name moderation took away leaves no name to key by)"
+        "yourTags.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "yourTags.heldTag": "the held tag's name, without # (Your tags)",
+        "yourTags.redactedTag": "the held tag's id, as the wire carries it (Your tags, where a name moderation took away leaves no name to key by)"
       },
       "nodes": {
-        "yourTopics.empty": [
+        "yourTags.empty": [
           "empty"
         ],
-        "yourTopics.empty.title": [
+        "yourTags.empty.title": [
           "empty"
         ],
-        "yourTopics.header": [],
-        "yourTopics.header.back": [],
-        "yourTopics.header.title": [],
-        "yourTopics.heldTopic": [
+        "yourTags.header": [],
+        "yourTags.header.back": [],
+        "yourTags.header.title": [],
+        "yourTags.heldTag": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.mark": [
+        "yourTags.heldTag.mark": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.name": [
+        "yourTags.heldTag.name": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.heldTopic.value": [
+        "yourTags.heldTag.value": [
           "saltmaps",
           "coastroad",
           "fieldnotes",
           "tidetables",
           "wellness"
         ],
-        "yourTopics.redactedTopic": [
+        "yourTags.redactedTag": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.mark": [
+        "yourTags.redactedTag.mark": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.name": [
+        "yourTags.redactedTag.name": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ],
-        "yourTopics.redactedTopic.value": [
+        "yourTags.redactedTag.value": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"
         ]
       }

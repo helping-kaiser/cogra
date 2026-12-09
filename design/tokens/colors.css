@@ -8,9 +8,8 @@
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -68,11 +67,6 @@
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -121,11 +115,6 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;

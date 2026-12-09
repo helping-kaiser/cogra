@@ -83,7 +83,7 @@ fun EmptyState(
     /** The registered state (`profile.chronicle.empty`): [testTag] is its tag, and the title wears `.title`. */
     registered: Boolean = false,
     /**
-     * The registered state as a node, where the board keys it (`yourTopics.empty`
+     * The registered state as a node, where the board keys it (`yourTags.empty`
      * keyed `empty`): it replaces [testTag], and its title wears the bare `title`.
      */
     node: DataNode? = null,

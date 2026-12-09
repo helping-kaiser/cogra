@@ -117,6 +117,8 @@ fun PostEditRoute(
     onSaved: () -> Unit,
     /** Leaves the edit toward where it began. */
     onBack: () -> Unit,
+    /** The post was removed while the edit stood open: the caller closes onto its page (EditCompose.md:161). */
+    onRemoved: () -> Unit,
     /** The key-absent seal, standing in the commit's place. */
     keyCard: @Composable () -> Unit = {},
     /** The deletion band, while the account's confirmed deletion is in its grace (`FeedDeleting.md:3`). */
@@ -131,6 +133,12 @@ fun PostEditRoute(
         if (state.saved) {
             onSaved()
             viewModel.onSavedConsumed()
+        }
+    }
+    LaunchedEffect(state.removed) {
+        if (state.removed) {
+            onRemoved()
+            viewModel.onRemovedConsumed()
         }
     }
     // Never shut at the cap: a picture past ten is refused in words on the

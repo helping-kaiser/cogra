@@ -18,6 +18,8 @@ import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
@@ -37,8 +39,9 @@ import { ChangeHandleView } from "@/app/(app)/settings/handle/change-handle-view
 import { LOADING_AFTER_MS, ProfileScreen } from "./profile-view";
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
 
 // The header's stance control reads its own standing, so the read is a
@@ -178,6 +181,7 @@ async function openEverything() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  replace.mockReset();
   resetSeenQueueForTests();
   forgetAllProfileViews();
   resetProfileChangeForTests();
@@ -212,6 +216,57 @@ describe("ProfileScreen", () => {
     // way back (ProfileOther.md:59).
     expect(screen.getByTestId(byNode("profile.chronicle.act.trailing", "1"))).toHaveTextContent("3d");
     expect(row.querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+  });
+
+  // ProfileOther.md:93 (Profile.md:85 on the reader's own): "WHEN tap a
+  // chronicle card for a tag or a citation of a comment -> the comment opens in
+  // its thread, landed on". A landed `Commented` row is ruled by no line and
+  // keeps opening its post.
+  it("lands a tag's or a citation's card of a comment on the comment in its thread", async () => {
+    const words = (value: string) => ({ __typename: "ModeratedText", value });
+    const onPost = { __typename: "Post", id: "p1" };
+    const comment = (id: string) => ({ __typename: "Comment", id, content: words("Words"), removal: null, target: onPost });
+    const record = (id: string, family: string, over: Record<string, unknown>) => ({
+      __typename: "Record",
+      id,
+      family,
+      act: "GENESIS",
+      targetId: `t:${id}`,
+      terminalId: null,
+      topic: null,
+      landedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      pDirected: 0.4,
+      pInterest: 0.5,
+      severed: false,
+      target: null,
+      terminal: null,
+      ...over,
+    });
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("ProfileChronicle", () =>
+        HttpResponse.json(
+          chroniclePage([
+            record("r-t", "TAG", { target: comment("c1") }),
+            record("r-x", "REFERENCE", {
+              target: { __typename: "Post", id: "p2", title: words("Mine"), content: words("Body"), removal: null },
+              terminal: comment("c2"),
+            }),
+            record("r-c", "REVIEW", {
+              target: { __typename: "Post", id: "p1", title: words("Theirs"), content: words("Body"), removal: null },
+              terminal: comment("c3"),
+            }),
+          ]),
+        ),
+      ),
+    );
+    renderWithProviders(<ProfileScreen handle="ada" />);
+    await openEverything();
+    const act = async (position: string) =>
+      (await screen.findByTestId(byNode("profile.chronicle.act", position))).querySelector("a");
+    expect(await act("1")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
+    expect(await act("2")).toHaveAttribute("href", "/posts/p1?comment=c2&from=u%3Aada");
+    expect(await act("3")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
   });
 
   // THE CHRONICLE'S ROWS (copy-voice.md, the profile's carried-over words):
@@ -744,8 +799,10 @@ describe("ProfileScreen", () => {
     const tab = renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
     await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
     tab.unmount();
+    // By its handle the reader's own hands over to the Profile tab's root
+    // (Profile.md, "from anywhere"), the root's own read adding nothing.
     renderWithProviders(<ProfileScreen handle="ada" />, { store: signedInStore() });
-    await screen.findByTestId(byNode("profile.identity.actionRow.edit"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(marked).toEqual([]);
   });
@@ -826,6 +883,19 @@ describe("ProfileScreen", () => {
       ]);
       fireEvent.click(screen.getByTestId("profile.menuSheet.report"));
       expect(await screen.findByText("Report this account?")).toBeInTheDocument();
+    });
+
+    // ReportConfirm.md:11 — a person's report that gets no answer keeps its
+    // sheet up with the line above the pair and Retry, never the snackbar.
+    it("a_persons_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry", async () => {
+      server.use(meHandler(), other(), recordsHandler([]), gqlLink.mutation("SendReport", () => HttpResponse.error()));
+      renderWithProviders(<ProfileScreen handle="ada" />, { store: signedInStore() });
+      fireEvent.click(await screen.findByTestId("profile.identity.actionRow.menu"));
+      fireEvent.click(screen.getByTestId("profile.menuSheet.report"));
+      fireEvent.click(await screen.findByTestId("profile-report-sheet-report"));
+      expect(await screen.findByTestId("profile-report-sheet-line")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+      expect(screen.getByTestId("profile-report-sheet-report")).toHaveTextContent(/^Retry$/);
+      expect((screen.getByTestId("profile-report-sheet") as HTMLDialogElement).open).toBe(true);
     });
 
     it("save_from_a_profile_keeps_the_person_and_snackbars_saved", async () => {
@@ -1056,6 +1126,29 @@ describe("ProfileScreen", () => {
     );
     renderWithProviders(<ProfileScreen handle="nobody" />);
     expect(await screen.findByTestId("profile-not-found")).toBeInTheDocument();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (KeyElsewhere.md: the key card stands until the key
+  // is restored here): on the own profile, a slot key the account has not
+  // attached is no key here, and the restore card stands; the attached key is.
+  it.each([
+    ["is not the account's attached key", true],
+    ["is the only key the account knows (none attached elsewhere)", false],
+  ])("stands the restore card on the own profile when this browser's key %s", async (_, elsewhere) => {
+    server.use(
+      elsewhere ? meAttachedElsewhere() : meHandler(),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: signedInStore(),
+    });
+    expect(await screen.findByTestId(byNode("profile.identity.actionRow.edit"))).toBeInTheDocument();
+    if (elsewhere) {
+      expect(await screen.findByText("Your key isn't on this browser")).toBeInTheDocument();
+    } else {
+      await waitFor(() => expect(screen.queryByText("Your key isn't on this browser")).toBeNull());
+    }
   });
 
   it("offers edit, settings, and invites on the own profile", async () => {
@@ -1590,6 +1683,143 @@ describe("ProfileScreen", () => {
     fireEvent.click(within(fault).getByTestId(byNode("profile.chronicle.moreFault.retry")));
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
+  });
+
+  // ProfileOther.md:113 (Profile.md:99) WHEN the pull's refresh does not arrive
+  // GIVEN profile.tabRow.everythingTab is lit and acts stand on screen ->
+  // profile.chronicle.refreshFault stands above the first act, reading Can't
+  // reach the server — this profile can't load right now. with
+  // profile.chronicle.refreshFault.retry AND the acts on screen stay readable
+  // and live under it. :115 (:101) WHEN tap profile.chronicle.refreshFault.retry
+  // -> the profile refreshes again AND profile.chronicle.refreshFault goes once
+  // the refresh arrives.
+  describe("a pull over Everything that did not arrive", () => {
+    const law = "Can't reach the server — this profile can't load right now.";
+
+    async function pulledOverActs(failWith: "list" | "profile") {
+      let profileReads = 0;
+      let profileFails = false;
+      server.use(
+        gqlLink.query("UserProfile", () => {
+          profileReads += 1;
+          return profileFails ? HttpResponse.error() : HttpResponse.json({ data: { user: profile("u2", "ada") } });
+        }),
+        recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]),
+      );
+      const scroller = document.createElement("div");
+      document.body.append(scroller);
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <ProfileScreen handle="ada" />
+        </ScrollHostProvider>,
+      );
+      await openEverything();
+      await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+      if (failWith === "list") server.use(gqlLink.query("ProfileChronicle", () => HttpResponse.error()));
+      else profileFails = true;
+      const { pullsAtTop } = await import("@/test/media-env");
+      pullsAtTop(scroller, PULL_THRESHOLD);
+      return {
+        scroller,
+        profileReads: () => profileReads,
+        heal: () => {
+          profileFails = false;
+          server.use(recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]));
+        },
+      };
+    }
+
+    it("ProfileOther:113 / Profile:99 says the profile's line with Retry above the first act, the acts staying", async () => {
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+      for (const board of ["Profile", "ProfileOther"]) {
+        expect(
+          readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+        ).toContain(
+          `profile.chronicle.refreshFault stands above the first act, reading ${law} with profile.chronicle.refreshFault.retry`,
+        );
+        // Unkeyed, as the chronicle's `loading` and `moreFault` are.
+        expect(registry.screens[board]!.nodes["profile.chronicle.refreshFault"]).toEqual([]);
+        expect(registry.screens[board]!.nodes["profile.chronicle.refreshFault.retry"]).toEqual([]);
+      }
+      const { scroller } = await pulledOverActs("list");
+      const fault = await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      expect(fault).toHaveTextContent(law);
+      expect(within(fault).getByRole("alert").className).toContain("text-error");
+      const retry = within(fault).getByTestId(byNode("profile.chronicle.refreshFault.retry"));
+      expect(retry).toHaveTextContent("Retry");
+      expect(retry.className).toContain("border-outline");
+      // Above the first act, inside the chronicle.
+      const first = screen.getByTestId(byNode("profile.chronicle.act", "1"));
+      expect(screen.getByTestId(byNode("profile.chronicle"))).toContainElement(fault);
+      expect(fault.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The acts stay; never the next page's line, never the first page's fault.
+      expect(first).toBeInTheDocument();
+      expect(screen.queryByTestId("profile-rows-failed")).not.toBeInTheDocument();
+      expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("says the same line when the pull's profile read reached no server", async () => {
+      const { scroller, profileReads } = await pulledOverActs("profile");
+      await waitFor(() => expect(profileReads()).toBe(2));
+      expect(await screen.findByTestId(byNode("profile.chronicle.refreshFault"))).toHaveTextContent(law);
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("profile.identity.name"))).toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("ProfileOther:115 / Profile:101 Retry refreshes again: the line stands through a second failure and goes once the refresh arrives", async () => {
+      for (const board of ["Profile", "ProfileOther"]) {
+        expect(
+          readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8"),
+        ).toContain(
+          "WHEN tap profile.chronicle.refreshFault.retry -> the profile refreshes again AND profile.chronicle.refreshFault goes once the refresh arrives",
+        );
+      }
+      const { scroller, profileReads, heal } = await pulledOverActs("list");
+      const fault = await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      fireEvent.click(within(fault).getByTestId(byNode("profile.chronicle.refreshFault.retry")));
+      await waitFor(() => expect(profileReads()).toBe(3));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.getByTestId(byNode("profile.chronicle.refreshFault"))).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      heal();
+      fireEvent.click(screen.getByTestId(byNode("profile.chronicle.refreshFault.retry")));
+      await waitFor(() => expect(profileReads()).toBe(4));
+      await waitFor(() =>
+        expect(screen.queryByTestId(byNode("profile.chronicle.refreshFault"))).not.toBeInTheDocument(),
+      );
+      expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+      scroller.remove();
+    });
+
+    it("leaving Everything takes the line with it", async () => {
+      server.use(
+        gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+        recordsHandler([{ id: "act:a:1:publish", family: "PUBLISH", postId: "p1" }]),
+      );
+      const scroller = document.createElement("div");
+      document.body.append(scroller);
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <ProfileScreen handle="ada" />
+        </ScrollHostProvider>,
+      );
+      await openEverything();
+      await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+      server.use(gqlLink.query("ProfileChronicle", () => HttpResponse.error()));
+      const { pullsAtTop } = await import("@/test/media-env");
+      pullsAtTop(scroller, PULL_THRESHOLD);
+      await screen.findByTestId(byNode("profile.chronicle.refreshFault"));
+      // Leaving Everything takes the line with it; it never follows the reader.
+      fireEvent.click(screen.getByTestId(byNode("profile.tabRow.postsTab")));
+      expect(screen.queryByTestId(byNode("profile.chronicle.refreshFault"))).not.toBeInTheDocument();
+      scroller.remove();
+    });
   });
 
   // ProfileOther.md:125 (Profile.md:117) WHEN tap profile.chronicle.moreFault.retry

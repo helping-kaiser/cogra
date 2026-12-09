@@ -11,6 +11,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { readSignedProfile } from "@/lib/profile/signed-profile";
@@ -159,7 +160,7 @@ async function pickThroughCrop() {
   fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), {
     target: { files: [pickFace()] },
   });
-  fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+  fireEvent.click(await screen.findByTestId("avatarCrop.next"));
   await screen.findByTestId("profile-edit");
 }
 
@@ -186,7 +187,7 @@ describe("the profile edit as its board draws it", () => {
     server.use(myProfileHandler());
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
     fireEvent.click(await screen.findByLabelText("Back"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
   });
 });
 
@@ -273,12 +274,12 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
     fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
 
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-edit")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your picture" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("avatar-crop-next"));
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
     expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
   });
 
@@ -308,7 +309,7 @@ describe("Change picture and the picture's crop screen", () => {
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
 
     fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
-    fireEvent.click(await screen.findByLabelText("Back a step"));
+    fireEvent.click(await screen.findByLabelText("Back to the edit"));
 
     await screen.findByTestId("profile-edit");
     expect(screen.queryByTestId("profile-edit-avatar-undo")).not.toBeInTheDocument();
@@ -327,7 +328,7 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
     fireEvent.click(await screen.findByLabelText("Leave"));
 
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(prepare).not.toHaveBeenCalled();
   });
 
@@ -371,6 +372,54 @@ describe("Change picture and the picture's crop screen", () => {
     fireEvent.click(screen.getByTestId("profile-edit-avatar-undo"));
     expect(screen.getByTestId("profile-edit-avatar-remove")).toHaveTextContent("Remove");
   });
+
+  // AvatarCrop.md:49-63 — the refusal holds for Change picture too: the crop
+  // opens empty under the line, Next dimmed, the arrow back to the edit.
+  it("opens the crop empty under the refusal for a picked video, and frames the next good pick", async () => {
+    installEncoder();
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "Typed first" } });
+    const clip = new File([new Uint8Array([0, 0, 0, 0x18]) as BlobPart], "clip.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [clip] } });
+
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe("That file isn't a picture CoGra can read.");
+    expect(screen.getByTestId("avatar-crop-empty")).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Zoom" })).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(screen.queryByTestId("profile-edit")).toBeNull();
+
+    // The arrow is the way out; the edit comes back as it was, nothing picked.
+    fireEvent.click(screen.getByLabelText("Back to the edit"));
+    expect(await screen.findByTestId("profile-edit-bio")).toHaveValue("Typed first");
+    expect(screen.queryByTestId("profile-edit-avatar-undo")).toBeNull();
+
+    // Picking again: a picture this time stands in the circle.
+    fireEvent.change(screen.getByTestId("profile-edit-avatar-input"), { target: { files: [pickFace()] } });
+    expect(await screen.findByRole("slider", { name: "Zoom" })).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
+    expect(await screen.findByTestId("profile-edit-avatar-undo")).toHaveTextContent("Undo");
+  });
+
+  it("opens the crop empty under the moving GIF's line", async () => {
+    installEncoder();
+    server.use(myProfileHandler());
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+    const header = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0];
+    const frame = [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0x00];
+    const wave = new File([new Uint8Array([...header, ...frame, ...frame, 0x3b]) as BlobPart], "wave.gif", {
+      type: "image/gif",
+    });
+    fireEvent.change(await screen.findByTestId("profile-edit-avatar-input"), { target: { files: [wave] } });
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe(
+      "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+    );
+    expect(screen.getByTestId("avatarCrop.next")).toBeDisabled();
+  });
 });
 
 describe("ProfileEditPage", () => {
@@ -401,6 +450,41 @@ describe("ProfileEditPage", () => {
 
     await waitFor(() => expect(seen.input).toBeDefined());
     expect(screen.queryByTestId("profile-edit-empty-name")).toBeNull();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (ProfileEditSeal, the key-absent notice): a slot key
+  // the account has not attached is no key here, and nothing signs.
+  it("puts the key-absent notice on the seal when this browser's key is not the account's attached key", async () => {
+    server.use(
+      myProfileHandler(),
+      meAttachedElsewhere(),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w1",
+                  family: "REGISTRATION",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    expect(await screen.findByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
   it("signs the update and returns to the profile; a blanked bio clears", async () => {
@@ -446,7 +530,7 @@ describe("ProfileEditPage", () => {
     // ProfileEdit.md:15: Save opens the seal and signs nothing; its commit does.
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(
       "Signed — your profile shows it now, still settling.",
@@ -744,7 +828,7 @@ describe("ProfileEditPage", () => {
 
       await waitFor(() => expect(seen.input).toHaveProperty("avatarMediaId", "m-9"));
       fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
-      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     });
 
     it("refuses an avatar whose echo is not the bytes it sent, naming nothing", async () => {

@@ -15,9 +15,8 @@
 // close; a group carries `Close all` past one waiting. Both halves stand
 // whenever one holds something, an empty half keeping its label over `No
 // applications waiting.` or `No live links.` (:29-35) — unless only people
-// let in remain, when both halves go (:21); a copy that did not go through
-// says `That didn't go through.` with Retry as the link card's last line
-// (:79-81).
+// let in remain, when both halves go (:21); a refused copy of a link is
+// silent, the link staying whole on its card (:95).
 //
 // APPROVING IS VOUCHING (ApprovePad.md:5): a ready row's tap blooms the
 // ordinary opinion pad from an anchor that takes the close's slot, over the
@@ -28,7 +27,7 @@
 // NO BOTTOM BAR (Invites.md:3): a task flow takes the back arrow, which names
 // the door it came through (:95-97).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
@@ -112,7 +111,6 @@ import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
-import { RowLine } from "@/lib/ui/row-line";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -124,7 +122,9 @@ import { AddressCard } from "@/lib/ui2/address-card";
 import { ContentRow } from "@/lib/ui2/content-row";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
-import { CloseDialog, type CloseAnswer } from "./close-dialog";
+import { CloseDialog } from "./close-dialog";
+import { ClosingLine, useClosings } from "./closing-line";
+import type { CloseResult } from "@/lib/invites/closings";
 import { InviteSheet } from "./invite-sheet";
 import { PeopleLetIn } from "./people-let-in";
 
@@ -137,6 +137,11 @@ export const REVOKING_AFTER_MS = 200;
 type Closing =
   | { readonly kind: "one"; readonly application: ApplicationView }
   | { readonly kind: "all"; readonly group: ApplicationGroup };
+
+/** What a closing closes, as the page's `Closings` keys it. */
+function closingKeyOf(closing: Closing): string {
+  return closing.kind === "one" ? `one:${closing.application.id}` : `all:${closing.group.linkId}`;
+}
 
 /** Where focus goes once a row or a card removes itself (Invites.md:61). */
 type FocusAfter = { readonly section: "application" | "link"; readonly index: number };
@@ -177,8 +182,6 @@ export function InvitesView({
   const [revoking, setRevoking] = useState<{ id: string; slow: boolean } | null>(null);
   // The revoke's fault: its answered line, or undefined for no answer (TransportError's own).
   const [revokeFault, setRevokeFault] = useState<{ readonly line: string | undefined } | null>(null);
-  // The link whose copy did not go through: its card carries the line (Invites.md:59).
-  const [copyFailed, setCopyFailed] = useState<string | null>(null);
   // What an ask link handed over on the way here: its snackbar, and the row
   // to stand at (VouchAsk.md:17, :27, :31). Read in the first render, taken
   // once the page stands.
@@ -268,12 +271,17 @@ export function InvitesView({
         document.querySelector<HTMLElement>('[data-testid="invites.empty.create"], [data-testid="invites.create"]');
       focusable?.focus();
     }
+    // The arrival names the asker by handle; the row is keyed by its
+    // application's id, so the handle is resolved to that id first.
     const at = standAt.current;
     if (at !== null) {
       standAt.current = null;
-      document
-        .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${at}"]`)
-        ?.scrollIntoView?.({ block: "center" });
+      const id = read.queue.find((application) => application.handle === at)?.id;
+      if (id !== undefined) {
+        document
+          .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${id}"]`)
+          ?.scrollIntoView?.({ block: "center" });
+      }
     }
   }, [read]);
 
@@ -315,12 +323,16 @@ export function InvitesView({
     }
   };
 
-  const commitClose = async (asked: Closing): Promise<CloseAnswer> => {
+  // THE CLOSINGS ON THEIR WAY (RejectConfirm.md:31-39, RejectAllConfirm.md:39-47):
+  // a closing outlives the dialog it was pressed in.
+  const closings = useClosings();
+
+  const sendClose = async (asked: Closing): Promise<CloseResult> => {
     const outcome =
       asked.kind === "one"
         ? await guard.run(() => rejectApplication(client, asked.application.id))
         : await guard.run(() => rejectLinkApplications(client, asked.group.linkId));
-    if (outcome.kind !== "success") return { line: outcomeFaultLine(outcome) ?? DIDNT_SEND };
+    if (outcome.kind !== "success") return { ok: false, fault: outcomeFaultLine(outcome) ?? DIDNT_SEND };
     // A kept approval's close drops the kept vouch; nothing is signed
     // (RejectConfirm.md:7, Invites.md:89).
     const closed = asked.kind === "one" ? [asked.application] : asked.group.rows;
@@ -328,30 +340,45 @@ export function InvitesView({
       account,
       closed.map((application) => application.id),
     );
-    const first = asked.kind === "one" ? asked.application : asked.group.rows[0];
-    focusAfter.current = { section: "application", index: indexOfApplication(first.id) };
-    setClosing(null);
+    return { ok: true };
+  };
+
+  // TAKEN: the row (or the group) leaves. Focus moves to what now stands in
+  // its place only when the dialog still stood (:19); closed on, the line
+  // goes as the row leaves (:35).
+  const onClosed = async (asked: Closing, dialogUp: boolean) => {
+    if (dialogUp) {
+      const first = asked.kind === "one" ? asked.application : asked.group.rows[0];
+      focusAfter.current = { section: "application", index: indexOfApplication(first.id) };
+    }
+    setClosing((standing) => (standing !== null && closingKeyOf(standing) === closingKeyOf(asked) ? null : standing));
     await refresh();
-    return "taken";
   };
 
   const rowFor = (application: ApplicationView) => (
-    <ApplicationRow
-      key={application.id}
-      application={application}
-      now={now()}
-      approving={approving === application.id}
-      onApprove={() => setApproving(application.id)}
-      onApproveEnd={() => setApproving(null)}
-      onTaken={(landing) => {
-        setApproving(null);
-        focusAfter.current = { section: "application", index: indexOfApplication(application.id) };
-        notify(signedLine(landing, 1, false, handleOf(application)));
-        void refresh();
-      }}
-      onNotReady={() => notify(finishRegistering(handleOf(application)))}
-      onClose={() => setClosing({ kind: "one", application })}
-    />
+    <Fragment key={application.id}>
+      <ApplicationRow
+        application={application}
+        now={now()}
+        approving={approving === application.id}
+        onApprove={() => setApproving(application.id)}
+        onApproveEnd={() => setApproving(null)}
+        onTaken={(landing) => {
+          setApproving(null);
+          focusAfter.current = { section: "application", index: indexOfApplication(application.id) };
+          notify(signedLine(landing, 1, false, handleOf(application)));
+          void refresh();
+        }}
+        onNotReady={() => notify(finishRegistering(handleOf(application)))}
+        onClose={() => setClosing({ kind: "one", application })}
+      />
+      <ClosingLine
+        closings={closings}
+        closingKey={closingKeyOf({ kind: "one", application })}
+        waitLabel={CLOSING_IT}
+        testId={`invites-closing-${application.id}`}
+      />
+    </Fragment>
   );
 
   return (
@@ -429,6 +456,14 @@ export function InvitesView({
                       key={group.linkId}
                       group={group}
                       onCloseAll={() => setClosing({ kind: "all", group })}
+                      line={
+                        <ClosingLine
+                          closings={closings}
+                          closingKey={closingKeyOf({ kind: "all", group })}
+                          waitLabel={CLOSING_THEM}
+                          testId={`invites-closing-${group.linkId}`}
+                        />
+                      }
                     >
                       {group.rows.map(rowFor)}
                     </GroupBlock>
@@ -451,17 +486,10 @@ export function InvitesView({
                   {links.map((link, index) => {
                     const url = joinUrl(window.location.origin, link.id);
                     const card = instance(ROOT, "link", link.id);
+                    // A refused copy is silent: never `Link copied`, no line,
+                    // no Retry, the link stays whole on the card (Invites.md:95).
                     const copy = () =>
-                      void copyLink(url).then((copied) => {
-                        if (copied) {
-                          setCopyFailed((current) => (current === link.id ? null : current));
-                          notify(LINK_COPIED);
-                        } else {
-                          // Invites.md:59 — the comfort's line on the link's own
-                          // card, never `Link copied`, never a dialog.
-                          setCopyFailed(link.id);
-                        }
-                      });
+                      void copyLink(url).then((copied) => copied && notify(LINK_COPIED));
                     return (
                       <AddressCard
                         key={link.id}
@@ -479,13 +507,7 @@ export function InvitesView({
                         }}
                         caption={linkCaption(link, now())}
                         node={card}
-                      >
-                        {copyFailed === link.id && (
-                          <div {...testAttributes(part(card, "copyFault"))}>
-                            <RowLine state={{ kind: "didntGoThrough", onRetry: copy }} testId="invites-copy-fault" />
-                          </div>
-                        )}
-                      </AddressCard>
+                      />
                     );
                   })}
                 </div>
@@ -519,8 +541,11 @@ export function InvitesView({
             commitLabel={CLOSE_IT}
             busyLabel={CLOSING_IT}
             keepLabel={KEEP_IT}
-            onCommit={() => commitClose(closing)}
-            onDismiss={() => setClosing(null)}
+            closings={closings}
+            closingKey={closingKeyOf(closing)}
+            send={() => sendClose(closing)}
+            onTaken={(dialogUp) => onClosed(closing, dialogUp)}
+            onClose={() => setClosing(null)}
           />
         ) : (
           <CloseDialog
@@ -529,8 +554,11 @@ export function InvitesView({
             commitLabel={CLOSE_THEM}
             busyLabel={CLOSING_THEM}
             keepLabel={KEEP_THEM}
-            onCommit={() => commitClose(closing)}
-            onDismiss={() => setClosing(null)}
+            closings={closings}
+            closingKey={closingKeyOf(closing)}
+            send={() => sendClose(closing)}
+            onTaken={(dialogUp) => onClosed(closing, dialogUp)}
+            onClose={() => setClosing(null)}
           />
         ))}
 
@@ -563,10 +591,13 @@ function EmptyHalf({ children, node }: { children: string; node: DataNode }) {
 function GroupBlock({
   group,
   onCloseAll,
+  line,
   children,
 }: {
   group: ApplicationGroup;
   onCloseAll: () => void;
+  /** The link's closing closed on, under its label where `Close all` stands (RejectAllConfirm.md:45). */
+  line: ReactNode;
   children: ReactNode;
 }) {
   const node = instance(ROOT, "group", group.linkId);
@@ -588,6 +619,7 @@ function GroupBlock({
           </button>
         )}
       </div>
+      {line}
       {children}
     </>
   );
@@ -628,7 +660,8 @@ function ApplicationRow({
     [client, guard, signer, base, application],
   );
   const handle = handleOf(application);
-  const node = instance(ROOT, "application", application.handle);
+  // Keyed by the application's id, the lowercase UUID the wire carries.
+  const node = instance(ROOT, "application", application.id);
   const ready = approvable(application);
 
   return (

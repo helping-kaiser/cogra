@@ -4,15 +4,19 @@
 // board is registered yet (feed-card-rework §16), so these pin behavior by test
 // id; the structural diff waits on registration.
 
+import { InMemoryCache } from "@apollo/client";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
+import { readCachedPost } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere, meHandler } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -819,6 +823,65 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     expect(signer.signStaged).toHaveBeenCalledTimes(4);
   });
 
+  // EditCompose.md:133 — "the post opens with the edit settling" (finding
+  // 1.5.7). The post page paints first from the cache (`readCachedPost`) and
+  // holds any later read that differs as a newer version (`detail-freeze.ts`),
+  // so the cache must already hold the post AFTER the edit when the page opens.
+  it("the_post_opens_with_the_edit_settling_not_the_version_before_it", async () => {
+    // The post whole, as a card carries it: the edit is opened off a post the
+    // feed already wrote into the cache, which is what the page paints from.
+    const whole = (topics: ReturnType<typeof topicClaim>[]) => {
+      const { post } = editablePost({ topics });
+      return {
+        ...post,
+        author: {
+          ...post.author,
+          displayName: { __typename: "ModeratedText", value: "Alice" },
+          avatar: null,
+        },
+        referenceCount: 0,
+        viewerBookmarkedAt: null,
+      };
+    };
+    const before = [topicClaim("wasm"), topicClaim("coast")];
+    const cache = new InMemoryCache();
+    cache.writeFragment({
+      fragment: FeedPostFragmentDoc,
+      fragmentName: "FeedPost",
+      variables: { includePending: true },
+      data: { ...whole(before), comments: { __typename: "CommentConnection", totalCount: 0 } } as unknown as FeedPostFragment,
+    });
+    let reads = 0;
+    server.use(
+      meHandler("MEMBER", "u1", "alice"),
+      gqlLink.query("PostDetail", () => {
+        reads += 1;
+        // The first read is the edit's own; any later one is after the signing,
+        // where the author's read serves the withdrawal in flight.
+        return HttpResponse.json({ data: { post: whole(reads === 1 ? before : [topicClaim("coast")]) } });
+      }),
+      postBackingHandler({ p1: 0.1 }),
+      gqlLink.mutation("PrepareTag", () =>
+        HttpResponse.json({
+          data: { prepareTag: { __typename: "PreparePayload", writes: writes(1, "TAG"), userErrors: [] } },
+        }),
+      ),
+    );
+    let paintedFirst: readonly string[] | null = null;
+    const { client } = renderWithProviders(
+      <PostEditRoute postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), cache },
+    );
+    push.mockImplementationOnce(() => {
+      paintedFirst = readCachedPost(client, "p1")?.topics.map((topic) => topic.hashtag.id) ?? null;
+    });
+    const removes = await screen.findAllByTestId("postEdit.tags.tag.remove");
+    fireEvent.click(removes[0]);
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(paintedFirst).toEqual(["ht-coast"]);
+  });
+
   it("shows the license as signed, its name and the lock, with no action", async () => {
     serve(editablePost({ license: { attribution: 1, provenance: 0 } }));
     draw();
@@ -916,6 +979,25 @@ describe("PostEditRoute — signing", () => {
       }),
     );
     draw({ keyOnDevice: false });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+    expect(prepared).toBe(false);
+  });
+
+  // W-HUSK-COMPARE-ATTACHED: the key-absent seal stands for a slot key the
+  // account has not attached as for none.
+  it("stands the key-absent seal when this browser's key is not the account's attached key", async () => {
+    let prepared = false;
+    serve(editablePost());
+    server.use(
+      meAttachedElsewhere(),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared = true;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+    draw({ keyOnDevice: true });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
@@ -1742,6 +1824,38 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     expect(prepares).toBe(1);
   });
 
+  // EditCompose.md:161 — BAD_INPUT at id for a post removed while the edit
+  // stood open closes the edit onto the post's page, its mark standing:
+  // nothing signed, no Retry, no bug notice.
+  it("closes onto the post's page when the post was removed while the edit stood open", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [
+                { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+              ],
+            },
+          },
+        }),
+      ),
+      standing({ landed: false, removed: true }),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("post-edit-refused")).toBeNull();
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
   it("a refused edit record stages nothing else: no tag is prepared for it", async () => {
     let tagPrepares = 0;
     serve(editablePost());
@@ -1765,9 +1879,9 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
           },
         }),
       ),
-      // The edit's own read finds the post removed: the refusal is that one,
-      // never the hold (EditCompose.md:159).
-      standing({ landed: true, removed: true }),
+      // The edit's own read finds the post landed and whole: the refusal is
+      // the general one, never the hold (EditCompose.md:159).
+      standing({ landed: true }),
       gqlLink.mutation("PrepareTag", () => {
         tagPrepares += 1;
         return HttpResponse.json({

@@ -69,8 +69,12 @@ const ROW =
 
 export type SettingsRowProps = {
   label: string;
-  /** The second line: status, not description — except on a switch. */
-  status?: string;
+  /**
+   * The second line: status, not description — except on a switch. A row may
+   * end it in a line of its own, as a session whose revoke did not go through
+   * ends it in the failure voice with `Retry` (Settings.md:111).
+   */
+  status?: ReactNode;
   /**
    * `error` says the status in the failure voice — a read-side comfort that
    * did not go through, in the hold's row vehicle (copy-voice *Faults by
