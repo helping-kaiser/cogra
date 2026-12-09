@@ -13,6 +13,7 @@ import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { keepPick } from "@/lib/stance/kept-picks";
+import { markSettling, resetSettlingForTests } from "@/lib/stance/settling";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PostCard } from "./post-card";
@@ -680,6 +681,7 @@ describe("PostCard's row-line slot", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    resetSettlingForTests();
   });
 
   async function settle(ms = 0) {
@@ -787,5 +789,33 @@ describe("PostCard's row-line slot", () => {
     expect(row()).not.toContainElement(line);
     before(row(), marker);
     before(marker, line);
+  });
+
+  // PadPendingReview.md:21 — the anchor wears `Still settling` until its
+  // record is ordered. The board draws the card's `PendingMarker` OVER the
+  // action row (`PostCard.jsx:552`), and the row-line slot's marker is "never
+  // `Still settling`" (copy-voice, *A pick kept pending*): the settling line
+  // stands above the row, never in the slot under it.
+  it("stands the opinion's Still settling above the action row, never in the row-line slot", async () => {
+    markSettling([{ kind: "post", id: "p1" }]);
+    mount(
+      post(),
+      {},
+      {
+        store: storeFor("u1"),
+        stanceData: createStubStanceData({
+          seed: { p1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    await settle();
+    const marker = screen.getByTestId("card-stance-settling");
+    expect(marker).toHaveTextContent(/^Still settling$/);
+    expect(screen.getByTestId("card-settling-slot")).toContainElement(marker);
+    expect(slot()).not.toContainElement(marker);
+    expect(row()).not.toContainElement(marker);
+    before(marker, row());
+    expect(screen.getByTestId("card")).toContainElement(marker);
   });
 });
