@@ -1538,7 +1538,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
     { n: 3, find: 'aria-label="Manage the pictures"', tag: "button" },
     { n: 4, find: ">Retry</button>", tag: "button" },
-    { n: 5, find: ">Remove it</button>", tag: "button" },
+    // `Remove it` on the failed upload's line and on the too-big picture's
+    // (the `upload` chip, jakob 2026-12-09): one control, one number.
+    { n: 5, find: ">Remove it</button>", tag: "button", all: true },
     { n: 6, find: ">Describe the pictures</button>", tag: "button" },
     { n: 7, find: 'data-field="Title"', tag: "div" },
     { n: 8, find: 'data-field="Description"', tag: "div" },

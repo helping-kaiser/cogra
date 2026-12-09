@@ -22,9 +22,15 @@
    A PICTURE THE SERVER REFUSES KEEPS THE WORDS AND LOSES RETRY (round 52,
    jakob 2026-11-17, decision 8): the `upload` chip's `refused` draws the
    same tile and line, `One picture didn't upload.`, with `Remove it` alone —
-   retrying cannot change an answer. */
-export const PROPS = { upload: { editor: "enum", options: ["uploading", "failed", "refused"], default: "uploading" } };
-export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" ? "block" : "none", refusedShown: this.props.upload === "refused" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
+   retrying cannot change an answer.
+
+   A PICTURE OVER ITS CAP IS REFUSED AT ITS UPLOAD WITH ITS REASON (jakob
+   2026-12-09, drawn as built): a picture is weighed as CoGra encodes it, so
+   the `upload` chip's `too-big` draws the same tile with the line saying the
+   reason itself, `That picture is too big — a picture can be up to 10 MB.`,
+   and `Remove it` alone. */
+export const PROPS = { upload: { editor: "enum", options: ["uploading", "failed", "refused", "too-big"], default: "uploading" } };
+export const VALS = `runningShown: this.props.upload === "uploading" ? "flex" : "none", failedShown: this.props.upload === "uploading" ? "none" : "flex", errorShown: this.props.upload === "failed" ? "block" : "none", refusedShown: this.props.upload === "refused" ? "block" : "none", tooBigShown: this.props.upload === "too-big" ? "block" : "none", noteShown: this.props.upload === "uploading" ? "block" : "none", nextShown: this.props.upload === "uploading" ? "block" : "none", nextFailedShown: this.props.upload === "uploading" ? "none" : "block"`;
 
 export function Screen() {
   return (
@@ -53,6 +59,9 @@ export function Screen() {
         </div>
         <div style={{ display: "{{refusedShown}}" }}>
           <UploadErrorLine onRemove={() => {}} />
+        </div>
+        <div style={{ display: "{{tooBigShown}}" }}>
+          <UploadErrorLine message="That picture is too big — a picture can be up to 10 MB." onRemove={() => {}} />
         </div>
 
         <DescribeCounter described={0} total={2} onDescribe={() => {}} />

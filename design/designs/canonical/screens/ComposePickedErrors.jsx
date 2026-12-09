@@ -20,6 +20,11 @@
    the oversized clip is refused by its cap and the good clip by the
    mixed-kind line — one file, one line, the nearest reason.
 
+   A PICTURE'S SIZE IS NOT JUDGED HERE (jakob 2026-12-09): a picture is
+   weighed as CoGra encodes it, so the picture over its cap is refused at
+   its upload, on the details step, with its reason and `Remove it`
+   (`ComposeUploading`'s `too-big`), never in this list.
+
    THE GRID STAYS UNDER THE REFUSALS (seam 245, ask 13 I, under the autonomy
    order of 2026-10-28). The step still takes picks — a removed refusal or a
    removed tile frees a place — so the roll stands where `ComposePick` draws
@@ -45,10 +50,6 @@ export function Screen() {
         ))}
       </PickTray>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 24px 0" }}>
-        <RefusedFile
-          src="gallery-honey.jpg"
-          message="That picture is too big — a picture can be up to 10 MB."
-        />
         <RefusedFile
           src="post-photo.jpg"
           video
