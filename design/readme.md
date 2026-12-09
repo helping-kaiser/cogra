@@ -4178,10 +4178,14 @@ four-rung ladder.
 - **A stack is where a screen was opened FROM, never what it is
   about.** A post detail, an actor's profile and a tag page reached
   from the feed are Feed's stack, and one screen may sit in two tabs at
-  two positions at once. The Profile TAB is your own profile; your own
-  profile reached from a chip in the feed is still Feed's. The reel
+  two positions at once. The Profile TAB is your own profile: reached
+  from anywhere, a chip in the feed or a shared link opened cold
+  included, your own profile is the Profile tab's root, never a
+  drill-in in another tab's stack (jakob 2026-12-04, question 6;
+  2026-12-09). The reel
   stream lights its origin's root, the stack of the list it was opened
-  from; an arrival with no origin, a shared link, lights Feed. A tag
+  from; an arrival with no origin, a shared link, lights Feed, save a
+  link to your own profile, which lights Profile. A tag
   page stays lit on the root it was opened from, and a stream opened
   from a tag page lights that same root (jakob 2026-11-10).
 - **The compose slot has no ladder** — it is an action, not a

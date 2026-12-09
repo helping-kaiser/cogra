@@ -47,10 +47,20 @@ WHEN tap profile.tabRow.postsTab -> the reader's posts stand below profile.tabRo
 
 WHEN tap profile.tabRow.commentsTab -> the reader's comments stand below profile.tabRow as comment cards AND the header above stays as it was
 
+ALWAYS a tab keeps its list for as long as the profile is open: a switch back to it shows the list at once, at its place, reading nothing, and a pull refreshes it (jakob 2026-12-09)
+
 WHEN tap profile.bottomBar.profileSlot GIVEN the profile is scrolled -> the profile travels back to its top AND NEVER the profile reloads
 
 WHEN tap profile.bottomBar.profileSlot GIVEN the profile stands at its top -> NEVER anything happens
 
 WHEN pull down GIVEN the profile stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
-ALWAYS the list below profile.tabRow reads Nothing here yet., the line alone, GIVEN profile.tabRow.postsTab or profile.tabRow.commentsTab is lit and the tab holds nothing, only profile.tabRow.everythingTab carrying the applicant's own line
+ALWAYS the list below profile.tabRow reads Nothing here yet., the line alone save a failed pull's line above it (jakob 2026-12-08), GIVEN the lit tab holds nothing
+
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.postsTab is lit -> profile.posts.refreshFault stands above profile.posts.empty, reading Can't reach the server — this profile can't load right now. with profile.posts.refreshFault.retry (jakob 2026-12-08)
+
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.commentsTab is lit -> profile.comments.refreshFault stands above profile.comments.empty, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry (jakob 2026-12-08)
+
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit -> profile.chronicle.refreshFault stands above profile.chronicle.empty, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry (jakob 2026-12-08)
+
+WHEN tap profile.posts.refreshFault.retry, profile.comments.refreshFault.retry or profile.chronicle.refreshFault.retry -> the profile refreshes again AND the line goes once the refresh arrives

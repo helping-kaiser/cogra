@@ -20,7 +20,7 @@ ALWAYS a removed comment keeps its place in the list, profile.comments.commentCa
 
 ALWAYS a removed comment keeps profile.comments.commentCard.authorChip, its time and profile.comments.commentCard.target, and keeps profile.comments.commentCard.menu, the reader's comment menu whole — Save or Unsave, Cite in a new post, Hide with the comment's author's handle, Cited by, Opinions on this, License terms, then Report at the sheet tail — GIVEN the comment is someone else's
 
-ALWAYS profile.comments.empty below profile.tabRow reads Nothing here yet., the line alone, GIVEN the person has written no comment
+ALWAYS profile.comments.empty below profile.tabRow reads Nothing here yet., the line alone save profile.comments.refreshFault above it after a failed pull (jakob 2026-12-08), GIVEN the person has written no comment
 
 WHEN the tab's first page has not arrived 200ms after it was asked for -> profile.comments.loading stands in the list's place, reading Loading… AND NEVER profile.comments.empty stands meanwhile AND NEVER a skeleton card or a spinner appears
 
@@ -34,7 +34,7 @@ WHEN the next page has not arrived 200ms after it was asked for -> Loading… st
 
 WHEN the next page does not arrive -> profile.comments.moreFault, Couldn't load more with profile.comments.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
 
-WHEN the pull's refresh does not arrive GIVEN comments stand on screen -> profile.comments.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
+WHEN the pull's refresh does not arrive -> profile.comments.refreshFault stands above the first comment, or above profile.comments.empty when the tab holds none (jakob 2026-12-08), reading Can't reach the server — this profile can't load right now. with profile.comments.refreshFault.retry AND the comments on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
 
 WHEN tap profile.comments.refreshFault.retry -> the profile refreshes again AND profile.comments.refreshFault goes once the refresh arrives
 

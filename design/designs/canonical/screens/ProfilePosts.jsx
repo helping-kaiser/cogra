@@ -50,14 +50,15 @@
    `ProfileTabNextPage`'s row: the board draws the list's foot, the head and
    the tab row standing — the first post hidden, the second standing over
    the row, as `Notifications`' `more` hides its earlier rows. Its
-   `refresh-failed` is the pull that did not come with cards on screen,
-   `ProfileTabRefreshFault`'s line above the first card (round 83 part h). */
+   `refresh-failed` is the pull that did not come, with cards on screen or none,
+   `ProfileTabRefreshFault`'s line above the first card, or above
+   `Nothing here yet.` over an empty tab (jakob 2026-12-08) (round 83 part h). */
 export const NODE = "profile";
 export const PROPS = {
   posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed", "moderated"], default: "some" },
   load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
 };
-export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" && this.props.posts !== "none" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.posts !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" || this.props.posts === "moderated" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", secondModerated: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.posts !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.posts === "none" ? "block" : "none", secondLanded: this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "removed" || this.props.posts === "moderated" ? "none" : "contents", secondSettling: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", firstLanded: this.props.posts === "settling-two" || this.props.load === "more" ? "none" : "contents", firstSettling: this.props.posts === "settling-two" && this.props.load !== "more" ? "contents" : "none", secondRemoved: this.props.posts === "removed" ? "contents" : "none", secondModerated: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", postsFigure: this.props.posts === "none" ? "0" : "12"`;
 const ADA_SECOND_POST = {
   id: "a2b9d4e1-6c3f-4f7a-8e5d-0b1c2d3e4f5a",
   author: ADA,

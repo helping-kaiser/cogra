@@ -1936,6 +1936,9 @@ Object.assign(FLOW_MARKERS, {
     // after the bell's 15. The `application` chip draws the card twice, open
     // and closed (jakob 2026-10-05, D9); both copy controls carry the number.
     { n: 16, find: 'aria-label="Copy your ask link"', tag: "button", all: true },
+    // The `load` chip's refresh-failed (the inspection round, jakob
+    // 2026-12-08): the failed pull's Retry over each empty tab, one control.
+    { n: 18, find: ">Retry</button>", tag: "button", all: true },
   ],
   ProfileOther: [
     // The way back is the `from` chip's hole (round 45), as ProfileStances' is.
