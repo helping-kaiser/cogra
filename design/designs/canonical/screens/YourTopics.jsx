@@ -50,8 +50,8 @@
    THE COUNT ON EXPLORE'S DOOR IS THIS LIST'S LENGTH, five here and five rows
    below: the subpage is the only place that number can be checked.
 
-   REGISTERED under its own `yourTopics` prefix (seam 248), a subpage as the
-   tag page is: `header`, and one `heldTopic` per row, keyed by its name.
+   REGISTERED under its own `yourTags` prefix (seam 248), a subpage as the
+   tag page is: `header`, and one `heldTag` per row, keyed by its name.
 
    THE `list` CHIP DRAWS TWO MORE STATES (seam 248). `empty` is a reader who
    holds nothing: the line alone, `No tags yet` (copy-voice, *The empty list*, blessed), as `empty`, and
@@ -62,8 +62,8 @@
    the system's voice (`ReferenceRow`'s `removed`, the kept-picks rows'
    grammar); it opens nothing, because the name was the page's address. It
    counts toward the door like any held topic (six here). It is
-   `redactedTopic`, keyed by the topic's id, the name being gone. */
-export const NODE = "yourTopics";
+   `redactedTag`, keyed by the tag's id, the name being gone. */
+export const NODE = "yourTags";
 export const PROPS = { list: { editor: "enum", options: ["held", "redacted", "empty"], default: "held" } };
 export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", redactedShown: this.props.list === "redacted" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none"`;
 const REDACTED_TOPIC_ID = "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41";
@@ -76,7 +76,7 @@ const heldRow = (topic) => (
     pair={topic.pair}
     pending={topic.pending}
     onOpen={() => {}}
-    node="heldTopic"
+    node="heldTag"
     nodeKey={topic.name.replace(/^#/, "")}
   />
 );
@@ -95,7 +95,7 @@ export function Screen() {
               pairFamily="stance"
               removed="Removed under the platform's rules"
               pair={{ pDirected: 0.1, pInterest: 0.2 }}
-              node="redactedTopic"
+              node="redactedTag"
               nodeKey={REDACTED_TOPIC_ID}
             />
           </div>

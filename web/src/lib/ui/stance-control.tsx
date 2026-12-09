@@ -1788,7 +1788,14 @@ export function StanceControl({
           // ONE ROW: the walk-away on the left, pushed away from the two
           // decisions on the right — a walk-away beside a commit is a misfire
           // waiting to happen.
-          <div className="flex items-center justify-end gap-2">
+          //
+          // ITS LABELS NEVER WRAP (jakob 2026-12-08, hand test 1.3.6: "make it
+          // so it does not wrap. it fits."): at their natural widths `Walk it
+          // back`, `Close` and `Setting…` need 282px of the pad's 272, so a
+          // wrapping label broke the walk-away over two lines at Set's press.
+          // Unwrapped, the buttons shrink to their 64px floor instead and the
+          // text button spends some of its transparent side padding.
+          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
             {severable && (
               <button
                 type="button"
@@ -1881,7 +1888,7 @@ export function StanceControl({
             // A long press is the shortcut, so the platform must not take
             // it for a selection or a context menu first.
             onContextMenu={(event) => event.preventDefault()}
-            className={`${BUTTON_CLASS} flex cursor-pointer touch-none select-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
+            className={`${BUTTON_CLASS} flex cursor-pointer touch-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
               wide ? "min-h-10 min-w-0 flex-1 border border-solid border-outline" : "min-h-12 min-w-12 border-0"
             }${locked ? " opacity-[var(--state-disabled)]" : ""}`}
             style={overMedia ? OVER_MEDIA_ANCHOR : undefined}

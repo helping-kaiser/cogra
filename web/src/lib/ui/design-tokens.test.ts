@@ -9,7 +9,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  Blend,
   DynamicScheme,
   Hct,
   MaterialDynamicColors,
@@ -21,12 +20,6 @@ import {
 const TOKENS_PATH = new URL("../../../../design/tokens/scheme.json", import.meta.url);
 
 const SEED = 0xffef6c1a;
-
-// The design colour behind the Success role (design/readme.md §4 Colour).
-// Teal rather than a true green: harmonizing a green into an orange-led
-// palette lands it on top of `tertiary`, and teal keeps a blue component that
-// survives red/green colour blindness.
-const SUCCESS_DESIGN_COLOR = 0xff00897b;
 
 // The Material 3 roles Compose's ColorScheme carries, in ColorScheme order so
 // the emitted file reads like the class it feeds.
@@ -43,15 +36,6 @@ const M3_ROLES = [
   "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest",
   "surfaceContainerLow", "surfaceContainerLowest",
 ] as const;
-
-// The Success table (design/readme.md §4 Colour): a CoGra extension outside
-// M3's spec, read at M3's stock error tone positions. The error above is
-// moved to tones 35/65, so success keeps Material's 40/80 and does not match
-// the error's weight.
-const SUCCESS_TONES = {
-  light: { success: 40, onSuccess: 100, successContainer: 90, onSuccessContainer: 10 },
-  dark: { success: 80, onSuccess: 20, successContainer: 30, onSuccessContainer: 90 },
-} as const;
 
 const hex = (argb: number): string =>
   "#" +
@@ -120,20 +104,12 @@ function roles(isDark: boolean): Record<string, string> {
   // *brighter* than primary on a dark screen and becomes heavier than it.
   out.error = hex(s.errorPalette.tone(isDark ? 65 : 35));
 
-  // Harmonized toward the seed the way Material Theme Builder builds custom
-  // colours, so the role is generated rather than picked.
-  const harmonized = Hct.fromInt(Blend.harmonize(SUCCESS_DESIGN_COLOR, SEED));
-  const successPalette = TonalPalette.fromHueAndChroma(harmonized.hue, harmonized.chroma);
-  for (const [role, tone] of Object.entries(SUCCESS_TONES[isDark ? "dark" : "light"])) {
-    out[role] = hex(successPalette.tone(tone));
-  }
   return out;
 }
 
 function build() {
   return {
     seed: hex(SEED),
-    successDesignColor: hex(SUCCESS_DESIGN_COLOR),
     light: roles(false),
     dark: roles(true),
   };
@@ -165,8 +141,6 @@ const ON_PAIRS = [
   ["onSurface", "surface"],
   ["onSurfaceVariant", "surfaceVariant"],
   ["inverseOnSurface", "inverseSurface"],
-  ["onSuccess", "success"],
-  ["onSuccessContainer", "successContainer"],
 ] as const;
 
 describe("design tokens", () => {

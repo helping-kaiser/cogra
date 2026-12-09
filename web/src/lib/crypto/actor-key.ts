@@ -139,7 +139,8 @@ export class ActorKey {
    * Step 4 of the write — approve: verify the exact returned act, the
    * pre-commitment and the editions, the host seal, and both commitments
    * recomputed from material this device holds itself, then sign the
-   * approval witness over the verified act and its seal. `sent` is the
+   * approval witness over the act alone, its body and both commitments.
+   * `sent` is the
    * proposal the client pre-signed; the check is exact equality against
    * what the host returned.
    *

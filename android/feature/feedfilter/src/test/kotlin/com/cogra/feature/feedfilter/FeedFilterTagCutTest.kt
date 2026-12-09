@@ -47,7 +47,7 @@ class FeedFilterTagCutTest {
             )
         }
         compose.waitForIdle()
-        val chipTag = "feed.filterSheet.topic.tag:$name"
+        val chipTag = "feed.filterSheet.tags.tag:$name"
         compose.onNodeWithTag(chipTag, useUnmergedTree = true).performScrollTo()
         val chip = compose.onNodeWithTag(chipTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertThat(chip.left.value).isAtLeast(GUTTER)

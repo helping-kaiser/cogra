@@ -67,7 +67,9 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { Notify } from "@/lib/saved/save-row";
+import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
+import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { REPORT_COMMENT_TITLE, commentMenuItems } from "@/lib/ui2/comment-menu";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
@@ -372,6 +374,16 @@ export function CommentFeedCard({
   const [opinions, setOpinions] = useState<{
     readonly opinions: readonly HeldOpinionView[] | null;
   } | null>(null);
+  // THE COMMENT'S TAGS-AND-REFERENCES SHEET, raised by its line's counts over
+  // the card's host, as a feed card's count raises the post's (History.md:51,
+  // Saved.md:29, ProfileComments.md:11, TagPage.md:35, LadderTopics.md:17).
+  // The card carries the count; the rows are read by id as it rises.
+  const [refsOpen, setRefsOpen] = useState(false);
+  const cited = useReferencesOnOpen({
+    open: refsOpen,
+    node: { kind: "Comment", id: comment.id },
+    count: comment.referenceCount,
+  });
 
   const line = shape === "line";
   const threadPost = comment.post?.id ?? null;
@@ -696,19 +708,38 @@ export function CommentFeedCard({
       )}
       {/* THE ONE LINE A COMMENT CARD WEARS (`CommentCard.jsx`): two chips,
           then the counts. It wears its host's registered node
-          (`feed.commentCard.tagsLine`, `tagPage.commentCard.tagsLine`). */}
+          (`feed.commentCard.tagsLine`, `tagPage.commentCard.tagsLine`). The
+          counts raise the comment's sheet; the chips still navigate. */}
       {!redacted && (
-        <TopicsLine
-          topics={comment.topics.map((claim) => ({
-            name: claim.hashtag.name.value ?? "",
-            pending: claim.pending,
-          }))}
-          references={comment.referenceCount}
-          testIdPrefix={testId}
-          node={part(node, "tagsLine")}
-          from={from}
-          here={tagHere}
-        />
+        <>
+          <TopicsLine
+            topics={comment.topics.map((claim) => ({
+              name: claim.hashtag.name.value ?? "",
+              pending: claim.pending,
+            }))}
+            references={comment.referenceCount}
+            testIdPrefix={testId}
+            node={part(node, "tagsLine")}
+            onOpenReferences={() => setRefsOpen(true)}
+            from={from}
+            here={tagHere}
+          />
+          {/* Over the host, unregistered, as a list's post card raises its
+              own (`post-card.tsx`): its rows carry the list's origin, and on a
+              tag page that tag's row stands inert (TagPage.md:43). */}
+          <RefsSheet
+            open={refsOpen}
+            onClose={() => setRefsOpen(false)}
+            topics={comment.topics}
+            count={comment.referenceCount}
+            references={cited.references}
+            failed={cited.failed}
+            onRetry={cited.retry}
+            from={from}
+            here={tagHere}
+            testId={`${testId}-refs-sheet`}
+          />
+        </>
       )}
     </>
   );

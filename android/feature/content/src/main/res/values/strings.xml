@@ -1,5 +1,7 @@
 <resources>
+    <!-- Feed.md:29 and :31: the empty line, a member's and an applicant's, who cannot post. -->
     <string name="content_feed_empty">Nothing here yet — write the first post.</string>
+    <string name="content_feed_empty_applicant">Nothing here yet.</string>
     <!-- FeedNothing.md:5, :7: every kind switched off, and the way back. -->
     <string name="content_feed_nothing">Everything is switched off.</string>
     <string name="content_feed_show_posts_again">Show posts again</string>
@@ -271,8 +273,8 @@
     <string name="content_error_transport">Can\'t reach the server. Check the connection and retry.</string>
     <!-- No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). -->
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <!-- Feed.md:21: a refresh that did not arrive with posts on screen. -->
-    <string name="content_feed_refresh_fault">Can\'t reach the server — the feed can\'t load right now.</string>
+    <!-- Feed.md:17 and :21: the first page, or a refresh with posts on screen, did not arrive. -->
+    <string name="content_feed_fault">Can\'t reach the server — the feed can\'t load right now.</string>
     <!-- PostDetail.md:15: a refresh that did not arrive with the post on screen. -->
     <string name="content_post_refresh_fault">Can\'t reach the server — this post can\'t load right now.</string>
     <string name="content_thread_stale">Can\'t reach the server — more comments can\'t load right now.</string>

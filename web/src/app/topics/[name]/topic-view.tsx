@@ -235,6 +235,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         backTestId="topic-back"
         node={named ? { path: `${NODE}.header` } : undefined}
         titleRef={named ? holdTitle : undefined}
+        titleSelectable={named}
       />
     </CollapsingTop>
   );
@@ -343,7 +344,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           aria-hidden="true"
           data-testid={`${NODE}.name`}
           style={nameFit === null ? undefined : { fontSize: nameFit.size, lineHeight: `${nameFit.lineHeight}px` }}
-          className="m-0 px-4 pt-1 text-title-large break-words"
+          className="cg-selectable m-0 px-4 pt-1 text-title-large break-words"
         >
           #{tagName}
         </p>
