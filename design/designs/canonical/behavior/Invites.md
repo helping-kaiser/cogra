@@ -92,9 +92,7 @@ WHEN tap a group's Close all -> the dialog asking to close all of that group's w
 
 WHEN tap a link's copy control -> the link lands on the clipboard AND the snackbar reads Link copied, save on Android 13 and later, where the system's own confirmation answers alone
 
-WHEN tap a link's copy control GIVEN the copy does not go through -> invites.link.copyFault reads That didn't go through. with Retry at its end, the line last on that link's card AND the link stays whole on the card AND NEVER the snackbar reads Link copied AND NEVER the error dialog or a notice is raised
-
-WHEN tap the Retry of invites.link.copyFault -> the copy is asked again AND the line leaves the card once the link lands on the clipboard
+WHEN tap a link's copy control GIVEN the copy is refused -> NEVER the snackbar reads Link copied AND the link stays whole on the card AND NEVER a line, a Retry, the error dialog or a notice answers
 
 WHEN tap a link's Revoke -> the card holds until the revoke answers AND Revoke refuses a second press until the revoke answers AND NEVER a dialog asks AND NEVER Undo is offered
 
@@ -108,7 +106,7 @@ WHEN a link's Revoke lands GIVEN no application waits and no other link is live 
 
 WHEN a link's Revoke lands GIVEN no application waits and no other link is live and the reader has vouched someone in -> New invite and People you let in stand AND NEVER the empty Invites stands
 
-WHEN a link's Revoke does not go through, whether no answer came or a refusal -> the card stays AND the line That didn't go through. stands last on that link's card with Retry at its end, as invites.link.copyFault stands AND NEVER the snackbar carries it AND NEVER the error dialog or a notice is raised
+WHEN a link's Revoke does not go through, whether no answer came or a refusal -> the card stays AND the line That didn't go through. stands last on that link's card with Retry at its end AND NEVER the snackbar carries it AND NEVER the error dialog or a notice is raised
 
 WHEN tap the Retry at the end of a Revoke's line -> the revoke is asked again AND past 200ms Revoke reads Revoking… AND the line leaves the card once the revoke answers
 

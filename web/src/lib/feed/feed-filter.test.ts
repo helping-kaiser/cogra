@@ -7,7 +7,9 @@ import {
   deviceCutsOf,
   doneEffectOf,
   FEED_FILTER_DEFAULT,
+  FEED_KINDS,
   feedFilterSummary,
+  kindChipName,
   measureTriggerText,
   rankArgumentsOf,
   type FeedFilterValue,
@@ -195,5 +197,20 @@ describe("the trigger's reading", () => {
   it("joins the also chips switched on past the default to the + list", () => {
     expect(feedFilterSummary(staged({ also: ["settling", "sensitive"] }))).toBe("Posts · + sensitive");
     expect(feedFilterSummary(staged({ also: ["settling", "sensitive", "removed"] }))).toBe("Posts · 1 change");
+  });
+});
+
+describe("kindChipName (round 84: the registry says tags, the stored value stays topics)", () => {
+  it("names the tag chip tagsChip and every other chip by its value", () => {
+    expect(FEED_KINDS.map((kind) => kindChipName(kind.value))).toEqual([
+      "postsChip",
+      "commentsChip",
+      "profilesChip",
+      "tagsChip",
+    ]);
+  });
+
+  it("keeps the stored kind value topics, so no saved filter changes", () => {
+    expect(FEED_KINDS.map((kind) => kind.value)).toEqual(["posts", "comments", "profiles", "topics"]);
   });
 });

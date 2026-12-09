@@ -67,6 +67,12 @@ export type RecordRow = {
   cited: "post" | "comment" | "person" | null;
   /** The person a mention names, and their picture, for the avatar its disc wears. */
   mentioned: { readonly handle: string; readonly avatar: string | null } | null;
+  /**
+   * The comment the act's door lands the thread on: a tag or a citation of a
+   * comment opens the comment in its thread, landed on (Profile.md:85,
+   * ProfileOther.md:93); null for every other act.
+   */
+  commentId: string | null;
 };
 
 /**
@@ -86,8 +92,6 @@ export type SettlingRow = Omit<RecordRow, "landedAt"> & {
   readonly pending: boolean;
   /** When its minting record was authored (`createdAt`): the age it reads. */
   readonly signedAt: string;
-  /** A comment's own id: its door lands the thread on it, as its card's does. */
-  readonly commentId: string | null;
 };
 
 /** One row of the Everything tab: a landed act, or a post or comment still settling. */
@@ -392,6 +396,16 @@ function toRow(node: RecordNode, own: boolean): RecordRow {
         : null,
     cited: family === "citation" ? (mentioned !== null ? "person" : node.terminal?.__typename === "Comment" ? "comment" : "post") : null,
     mentioned,
+    // A TAG OR A CITATION OF A COMMENT OPENS THE COMMENT IN ITS THREAD, LANDED
+    // ON (Profile.md:85, ProfileOther.md:93), as a comment's reference row
+    // opens it: the tagged comment is the record's target, the cited one its
+    // terminal. A removed one lands the same way, standing as its mark (:87).
+    commentId:
+      family === "tag"
+        ? (targetComment?.id ?? null)
+        : family === "citation"
+          ? (terminalComment?.id ?? null)
+          : null,
   };
 }
 

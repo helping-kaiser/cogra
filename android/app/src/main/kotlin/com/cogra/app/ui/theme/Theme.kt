@@ -5,10 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import com.cogra.domain.store.ThemeChoice
 
 internal val LightColors = lightColorScheme(
@@ -90,41 +86,9 @@ internal val DarkColors = darkColorScheme(
 )
 
 /**
- * The roles design.md §2.3 adds beyond Material's own set. `ColorScheme` has no
- * slot for them, so they ride the CompositionLocal pattern Android documents for
- * extending Material — not a `ColorScheme` extension property, which would have
- * to read `isSystemInDarkTheme()` at the call site and so disagree with any
- * caller that passes [CograTheme]'s `darkTheme` explicitly, as previews and
- * Robolectric tests do.
- */
-@Immutable
-internal data class CograColors(
-    val success: Color,
-    val onSuccess: Color,
-    val successContainer: Color,
-    val onSuccessContainer: Color,
-)
-
-internal val LightExtendedColors = CograColors(
-    success = LightTokens.success,
-    onSuccess = LightTokens.onSuccess,
-    successContainer = LightTokens.successContainer,
-    onSuccessContainer = LightTokens.onSuccessContainer,
-)
-
-internal val DarkExtendedColors = CograColors(
-    success = DarkTokens.success,
-    onSuccess = DarkTokens.onSuccess,
-    successContainer = DarkTokens.successContainer,
-    onSuccessContainer = DarkTokens.onSuccessContainer,
-)
-
-private val LocalCograColors = staticCompositionLocalOf { LightExtendedColors }
-
-/**
  * The app theme. Screens consume colour and typography only through
- * [MaterialTheme] and [CograTheme], so a palette change is a token edit rather
- * than a screen-by-screen rewrite.
+ * [MaterialTheme], so a palette change is a token edit rather than a
+ * screen-by-screen rewrite.
  *
  * Material You dynamic colour is deliberately absent (design.md §2.5): the brand
  * hue carries identity a wallpaper-derived palette would erase, and the
@@ -135,15 +99,11 @@ fun CograTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(
-        LocalCograColors provides if (darkTheme) DarkExtendedColors else LightExtendedColors,
-    ) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = CograTypography,
-            content = content,
-        )
-    }
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = CograTypography,
+        content = content,
+    )
 }
 
 /**
@@ -161,10 +121,4 @@ fun paintsDark(choice: ThemeChoice, systemDark: Boolean): Boolean = when (choice
 @Composable
 fun CograTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
     CograTheme(darkTheme = paintsDark(choice, isSystemInDarkTheme()), content = content)
-}
-
-/** Accessor for the roles Material does not carry — `CograTheme.colors.success`. */
-object CograTheme {
-    internal val colors: CograColors
-        @Composable get() = LocalCograColors.current
 }

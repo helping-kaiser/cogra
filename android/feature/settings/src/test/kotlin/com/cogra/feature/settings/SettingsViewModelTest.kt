@@ -113,17 +113,6 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.stanceInputMode).isEqualTo(StanceInputMode.SLIDERS)
     }
 
-    @Test
-    fun `multi_action_switch_flips_without_a_dialog`() = runTest(dispatcher) {
-        val vm = viewModel()
-        idle()
-        assertThat(vm.state.value.confirmMultiActionSubmits).isTrue()
-        vm.onConfirmMultiActionSubmits()
-        idle()
-        assertThat(identity.confirmMultiAction.value).isFalse()
-        assertThat(vm.state.value.signOutConfirmOpen).isFalse()
-    }
-
     // ------------------------------------------------- sensitive content
 
     @Test

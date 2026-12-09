@@ -33,9 +33,8 @@
    and a redacted actor still ranks, so its row stays until it is unhidden:
    `ContentRow`'s `redacted` — the reserved disc, `Deleted account` in the
    system's voice, no aside — with the hiding's moment and `Unhide` like any
-   other row. It has no handle to key by, so it is its own node,
-   `redactedAccount`, keyed by the actor's id (ruling 56(c)): `account`'s key
-   rule names the handle, and a registered rule is never reworded. It stands
+   other row. It is its own node, `redactedAccount`, keyed by the deleted
+   account's id (ruling 56(c)). It stands
    last because it was hidden longest ago, and the page beneath counts it. */
 export const NODE = "settings";
 export function Screen() {
