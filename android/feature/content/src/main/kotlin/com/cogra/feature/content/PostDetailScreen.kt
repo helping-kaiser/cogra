@@ -1091,9 +1091,6 @@ private fun DetailCardFoot(
     node: DataNode,
     rowLine: (@Composable () -> Unit)?,
 ) {
-    if (post.landing.isPending) {
-        PendingMarker(testTag = "detail_pending")
-    }
     // The license, the topics and the citations rode the payload away.
     if (!removed) {
         // THE WHOLE LINE IS THE OPENER on a detail surface (`TopicsLine.jsx`),
@@ -1126,6 +1123,11 @@ private fun DetailCardFoot(
                 registered = POST_DETAIL / "refsSheet",
             )
         }
+    }
+    // `Still settling` stands after the tags line, directly above the row,
+    // and never in the row's line slot (`PostCard.jsx`).
+    if (post.landing.isPending) {
+        PendingMarker(testTag = "detail_pending")
     }
     // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25; PostDetail.md:67-69;
     // RemoveConfirm.md:37): the row and its slot are one child of the card.
