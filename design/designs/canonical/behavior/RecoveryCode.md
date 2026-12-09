@@ -8,7 +8,7 @@ ALWAYS the code is shown once and never stored
 
 ALWAYS the header keeps its band and offers no way out
 
-ALWAYS the typed-back confirmation is the screen's only exit
+ALWAYS the typed-back confirmation is the screen's only exit, save the browser's second back on the web
 
 WHEN press Android Back -> the snackbar reads Type the code back to finish AND the screen stays AND NEVER the press is swallowed silently
 
@@ -58,4 +58,6 @@ ALWAYS the old code keeps working until the new one is typed back and its backup
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN press the browser's back on the web -> the snackbar reads Type the code back to finish AND the screen stays, as Android Back answers AND NEVER the browser leaves the screen
+WHEN press the browser's back on the web -> the snackbar reads Type the code back to finish AND the screen stays, as Android Back answers
+
+WHEN press the browser's back again on the web after the snackbar answered the first press -> the browser may leave the screen AND the leaving makes nothing, no key and no code, as a closed tab (jakob 2026-12-09, hand test H9)

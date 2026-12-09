@@ -642,8 +642,9 @@ beneath them, so their arrows are links that name a board (*The shell
 round's stops*). **System Back answers as the arrow does** (jakob
 2026-10-05): on a funnel screen it follows the arrow's link; an arrowless
 mail landing leaves to wherever the mail was opened from; and the web's
-recovery-code screen holds a history entry, so the browser's back answers
-as Android's Back does there. The ask link is not the funnel: `VouchAsk` and its two
+recovery-code screen holds a history entry, so the browser's first back
+answers as Android's Back does there; a second may leave, and the leaving
+makes nothing (jakob 2026-12-09, hand test H9). The ask link is not the funnel: `VouchAsk` and its two
 siblings follow the layer law, so an ask opened from a chat returns there
 and a cold open lands on Feed, and their arrows read a plain `Back`.
 A funnel arrow carries no origin noun: `Join` reads a plain `Back`, and
