@@ -3182,10 +3182,15 @@ function editFootSign({ unchanged, faultHoles }) {
       <div style={{ display: "{{signRefusedShown}}" }} {...chipCopy("upload", "refused")}>
         <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
-      {/* `last` = settling (round 77): the commit visible and inert, a drawn
-          copy carrying no name, so `sign`'s key rule stays as registered. */}
-      <div style={{ display: "{{signSettlingShown}}" }}>
-        <Button style={{ width: "100%" }} disabled>Sign the edit</Button>
+      {/* `last` = settling (round 77) and `opened` = elsewhere (jakob
+          2026-12-03, question 45): the commit visible and inert, one copy per
+          chip, each keyed by its own chip's value (jakob 2026-12-04,
+          question 23). */}
+      <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
+        <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
+      </div>
+      <div style={{ display: "{{signElsewhereShown}}" }} {...chipCopy("opened", "elsewhere")}>
+        <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
       </div>
     </>
   );
@@ -4502,15 +4507,14 @@ function ChangeHandleBody({ value = "" } = {}) {
    the email adress as copy to clipboard option"): the invite link's copy
    glyph (`PayoutAddress`'s control, drawn here as `ReportCopyGlyph`), named
    `Copy the address`, the master's own name. It stands whatever the device
-   has for mail, because a browser cannot know. A copy that does not go
-   through says so in the house line under the row it was pressed on
-   (`copyFault`, the `copy` chip's `failed`), as the invite link's copy fault
-   stands on its card.
+   has for mail, because a browser cannot know. A copy the browser refuses
+   is silent: no `Copied`, the address stays selectable text, no line and no
+   `Retry` (jakob 2026-12-03, question 12).
 
    REGISTERED under `reportProblem` (seam 505): the band `header`, the field
    `whatHappened`, the four rows `facts.to` / `.version` / `.runningOn` /
-   `.time` with the copy control `facts.to.copy` and its fault
-   `facts.copyFault`, the line under them `note`, `Send by email`
+   `.time` with the copy control `facts.to.copy`, the line under them
+   `note`, `Send by email`
    `commit`, and the copy's `Copied` the page's `snackbar` (`copied`, drawn
    on `ReportProblem` alone). The headline and the lead are the page's
    words, unnamed. */
@@ -4541,7 +4545,7 @@ function ReportCopyGlyph({ node }) {
   );
 }
 
-function ReportProblemBody({ words, copyFailed, copied }) {
+function ReportProblemBody({ words, copied }) {
   return (
     <>
       <PageHeader backHref="#" backLabel="Back" node="header" />
@@ -4576,13 +4580,6 @@ function ReportProblemBody({ words, copyFailed, copied }) {
 
         <div style={{ marginTop: 24, display: "flex", flexDirection: "column" }} data-node="facts">
           <FactRow label="To" value={REPORT_ADDRESS} action={<ReportCopyGlyph node="copy" />} node="to" />
-          {copyFailed && (
-            <div style={{ display: copyFailed }} data-node-chip="copy" data-node-key="failed">
-              <div data-node="copyFault">
-                <SigningPending row message="That didn't go through." onRetry={() => {}} />
-              </div>
-            </div>
-          )}
           <FactRow label="Version" value={RUNNING_VERSION} node="version" />
           <FactRow label="Running on" value="Firefox on Ubuntu" node="runningOn" />
           <FactRow label="Time" value="01.10.2026, 14:32" last node="time" />
@@ -4695,12 +4692,6 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
           footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes."
           node="writing"
         >
-          <SettingsRow
-            checked
-            label="Confirm multi-action submits"
-            onOpen={() => {}}
-            node="confirm"
-          />
           <SettingsRow label="Default license" value="Public domain" onOpen={() => {}} node="license" />
         </SettingsGroup>
 
@@ -5730,8 +5721,8 @@ function TraceStepLine({ text }) {
 
    ONE HOLDER DELETED THEIR ACCOUNT (round 29, seam 254 item 12): their row
    stands where its value puts it, `StanceRow`'s `redacted`, keyed by the
-   actor's id — the one `ProfileStances` draws — since a deleted holder has no
-   handle left. It is one of the nine the count names (`MIRA_GALLERY_POST`'s
+   deleted holder's id — the one `ProfileStances` draws. It is one of the nine
+   the count names (`MIRA_GALLERY_POST`'s
    `opinions`). */
 const POST_OPINION_HOLDERS = [
   { id: MIRA.id, name: MIRA.displayName, handle: MIRA.handle, src: "inviter.jpg", pDirected: 0.9, pInterest: 0.25 },
@@ -6806,15 +6797,13 @@ const CITING_ARTIFACTS = [
    door's tolerance for a bare one stays at the door, where a reader never has
    to think about it. */
 const SOL_INVITE_ID = "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15";
-/* The actor id of the asker who deleted their account (`Invites`' `asker`
-   chip): the lowercase UUID the wire carries, the row's only key left. */
-const DELETED_ASKER_ID = "3b9e0c47-1f62-4d85-a0b3-7c2e91d4f608";
 /* The id of a person the reader let in who has since deleted their account
    (`Invites`' `letIn` chip at `deleted`): the row's only key left. */
 const DELETED_LET_IN_ID = "e5a3c2d8-7b14-4f9e-8c06-1d9b4a72f3e5";
-/* The askers' ids (round 33): an application row keys by its asker's id,
-   the lowercase UUID the wire carries, as every person row does. */
-const ASKER_IDS = {
+/* The applications' ids, by asker: an application row keys by the
+   application's id, the lowercase UUID the wire carries, as a thing with an
+   id on the wire keys by that id (round 33's law). */
+const APPLICATION_IDS = {
   noor: "b6077abd-d6a6-4639-9956-f9a82f14f7db",
   imke: "ab2c5f9b-37c0-4bca-bbe3-2d02a387a630",
   vora81: "c1713389-4c20-4826-be12-e1e9ad9a6e13",
@@ -7163,7 +7152,7 @@ function KeptApprovalRow({ shown }) {
         action={<CloseApplication handle="@noor" node="close" />}
         onOpen={() => {}}
         node="application"
-        nodeKey={ASKER_IDS.noor}
+        nodeKey={APPLICATION_IDS.noor}
       />
     </div>
   );
@@ -7172,41 +7161,31 @@ function KeptApprovalRow({ shown }) {
 /* The element names are the `invites` prefix's (design ⇄ impl seam 078):
    `Invites` and its two closing dialogs register them, and every other board
    this page stands on renders them stripped. An application is keyed by its
-   applicant's id (round 33) — a kept approval's row is an application too, at
+   own id — a kept approval's row is an application too, at
    the head — and a group by the id of the link its applications came through. A
    live link's card is `link`, keyed by the same id; the `revoke` chip draws
    the first one twice, and each copy keeps the link's own key (jakob
    2026-10-07, ruling 39: a chip copy of a keyed instance).
 
-   THREE MORE STATES, ONE CHIP EACH (seam 248), all `Invites`' own:
+   TWO MORE STATES, ONE CHIP EACH (seam 248), both `Invites`' own:
    - `sections` — EITHER HALF CAN BE EMPTY, AND IT STILL STANDS. The page
      reads Applications, then Live links, always (the sidecar's law): a half
      with nothing in it keeps its label and says so in one quiet line,
      `No applications waiting.` or `No live links.`, the empty list's calm
      register at the list's own rung. Only both halves empty is
      `InvitesEmpty`, the teaching state. `shown` holds the display holes.
-   - `asker` — THE ASKER WHO DELETED THEIR ACCOUNT. Their application keeps
-     its place and its age; the row reads by the removal mark's grammar —
-     the disc keeps its space and fills with nothing, `Deleted account` in
-     the system's voice where the handle stood (`ContentRow`'s `redacted`),
-     and its close is spoken `Close a deleted account's application`. The row
-     has no handle left to key by, so it is `redactedApplication`, keyed by
-     the asker's actor id, the hidden-accounts sheet's rule. The data does
-     not serve this yet: the application carries no redaction signal today
-     (seam 248, an API field owed by the implementation side). Retired by
-     decision D (2026-12-03): such a row leaves the queue; the value stays
-     drawn only until round 84's breaking change deletes its paths.
    - `letIn` — THE PEOPLE YOU LET IN (round 38, jakob's J3). `none` draws
      no section, the state until someone is let in; `people` the section
      with two people, newest first; `deleted` the second one's account
-     deleted, read as `asker`'s row reads — `redactedPerson`, keyed by the
-     person's id. A person's row is `person`, keyed by the person's id
+     deleted, read by the removal mark's grammar — the disc keeps its space
+     and fills with nothing, `Deleted account` in the system's voice where
+     the name stood (`ContentRow`'s `redacted`) — `redactedPerson`, keyed by
+     the person's id. A person's row is `person`, keyed by the person's id
      (round 33), under `peopleLabel`.
-   - `copy` — A COPY THAT FAILED. Copying is a comfort, not a signature, so it
-     answers in the comfort's register on the link's own card: `That didn't
-     go through.` with `Retry`, the row line's vehicle (`RowSigning`'s),
-     where `Link copied` would have answered. The link stays whole on the
-     card, readable by hand. */
+
+   A REFUSED COPY IS SILENT (jakob 2026-12-08): no `Link
+   copied`, no line and no `Retry`; the link stays whole on the card,
+   readable by hand (`Invites.md`). */
 /* `closedFailed` draws a closing that failed after Close (jakob 2026-12-03,
    question 25: a closing signs nothing, so its failure is the row's line on
    Invites, never a `DidntSign` row): `row` the single close's, @imke's row
@@ -7268,7 +7247,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@imke" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.imke}
+            nodeKey={APPLICATION_IDS.imke}
           />
           {closedFailed && closedFailed.row !== "none" && (
             <div style={{ display: closedFailed.row, padding: "0 var(--space-4)" }}>
@@ -7285,7 +7264,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@vora81" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.vora81}
+            nodeKey={APPLICATION_IDS.vora81}
           />
           <ContentRow
             variant="chronicle"
@@ -7297,7 +7276,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             action={<CloseApplication handle="@vora82" node="close" />}
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.vora82}
+            nodeKey={APPLICATION_IDS.vora82}
           />
           {/* THE QUEUE IS CAPPED (jakob 2026-11-11 and 2026-11-12, backlog
               180): the first three rows in the queue's standing grouped
@@ -7314,35 +7293,18 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             </div>
           )}
           <div style={{ display: shown ? shown.applicationsRest : "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: shown ? shown.askerNamed : "flex", flexDirection: "column" }}>
-            <ContentRow
-              variant="chronicle"
-              chevron={false}
-              name="vora83"
-              title="@vora83"
-              second="Not fully registered yet"
-              trailing="1d"
-              action={<CloseApplication handle="@vora83" node="close" />}
-              onOpen={() => {}}
-              node="application"
-              nodeKey={ASKER_IDS.vora83}
-            />
-          </div>
-          {shown && (
-            <div style={{ display: shown.askerDeleted, flexDirection: "column" }} data-node-chip="asker" data-node-key="deleted">
-              <ContentRow
-                variant="chronicle"
-                chevron={false}
-                redacted
-                second="Not fully registered yet"
-                trailing="1d"
-                action={<CloseApplication handle="a deleted account" node="close" />}
-                onOpen={() => {}}
-                node="redactedApplication"
-                nodeKey={DELETED_ASKER_ID}
-              />
-            </div>
-          )}
+          <ContentRow
+            variant="chronicle"
+            chevron={false}
+            name="vora83"
+            title="@vora83"
+            second="Not fully registered yet"
+            trailing="1d"
+            action={<CloseApplication handle="@vora83" node="close" />}
+            onOpen={() => {}}
+            node="application"
+            nodeKey={APPLICATION_IDS.vora83}
+          />
           <div style={{ display: shown && shown.rafa ? shown.rafa : "flex", flexDirection: "column", gap: 8 }}>
           <ApplicationGroup label="Single use" count={1} node="group" nodeKey={SOL_INVITE_USED_ID} />
           <ContentRow
@@ -7370,7 +7332,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
             }
             onOpen={() => {}}
             node="application"
-            nodeKey={ASKER_IDS.rafa}
+            nodeKey={APPLICATION_IDS.rafa}
           />
           </div>
           </div>
@@ -7443,15 +7405,7 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
               caption="Expires in 7 days · 22.09.2026"
               node="link"
               nodeKey={SOL_INVITE_ID}
-            >
-              {shown && (
-                <div style={{ display: shown.copyFailed }} data-node-chip="copy" data-node-key="failed">
-                  <div data-node="copyFault">
-                    <SigningPending row message="That didn't go through." onRetry={() => {}} />
-                  </div>
-                </div>
-              )}
-            </PayoutAddress>
+            />
           </div>
           {revoke && (
             <div style={{ display: revoke.busy }} data-node-chip="revoke" data-node-key="waiting">
@@ -8048,7 +8002,7 @@ function TagPickerBody({ v = TAG_PICKER_HOLES }) {
 }
 
 /* THE CITATION PICKER'S BODY, written once (round 31): `ReferencePicker` draws it with its chip's holes, `ReferencePickerShowAll` beneath the sheet its door raises, at `seven` (`TagPickerBody`'s reason). */
-const REF_PICKER_KINDS = FEED_KINDS.filter((kind) => kind.value !== "topics");
+const REF_PICKER_KINDS = FEED_KINDS.filter((kind) => kind.value !== "tags");
 
 /* The staged sets the `state` chip draws, oldest first; the list shows the
    three newest, newest on top, each keyed by its place from the top. The

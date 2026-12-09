@@ -551,11 +551,7 @@ private fun SettingsGroupPreview() {
                 footnote = "Every signed action is paid for separately.",
                 rows = listOf(
                     {
-                        SettingsRow(
-                            label = "Confirm multi-action submits",
-                            status = "Ask first when one submit signs more than one action.",
-                            kind = SettingsRowKind.Switch(checked = true),
-                        )
+                        SettingsRow(label = "Show exact values", kind = SettingsRowKind.Switch(checked = true))
                     },
                     { SettingsRow(label = "Default license", value = "Public domain", kind = SettingsRowKind.Opens) },
                 ),
