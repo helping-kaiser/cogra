@@ -48,7 +48,15 @@ import { TextField } from "./TextField.jsx";
    element of its own to carry a name: the board names the `Card` it sits in,
    and the parts join under that — the code `value`, the `explainer`, `copy`
    and the line it answers with `copied`, the confirm field `confirm`, and
-   `done`. */
+   `done`.
+
+   `defaultCopy` and `fault` are how a board draws the answers at rest
+   (round 83, part c; seam 564, 6), as `defaultTypedBack` draws the typed
+   field: `defaultCopy` seeds the copy's line (`"copied"` or `"failed"`),
+   and `fault` is the press's fault line above `done`, in the failure voice
+   and announced as an alert, a form's line in SignInError's slot
+   (`RecoveryCode.md`'s no-answer and refusal lines; `NetworkError`). Its
+   part is `fault`. */
 
 /** The one normalization every recovery-code input applies (auth.md, "Blob
     format"): upper case, I/L → 1, O → 0, whitespace and dashes stripped. */
@@ -60,10 +68,10 @@ export function readRecoveryCode(text) {
     .replace(/O/g, "0");
 }
 
-export function RecoveryCode({ code, explainer, onConfirmed, error, defaultTypedBack = "", node }) {
+export function RecoveryCode({ code, explainer, onConfirmed, error, defaultTypedBack = "", defaultCopy = null, fault, node }) {
   const part = (name) => (node ? name : undefined);
   const [typedBack, setTypedBack] = React.useState(defaultTypedBack);
-  const [copy, setCopy] = React.useState(null);
+  const [copy, setCopy] = React.useState(defaultCopy);
   const typed = readRecoveryCode(typedBack);
   const target = readRecoveryCode(code);
   const matches = typed === target;
@@ -104,6 +112,11 @@ export function RecoveryCode({ code, explainer, onConfirmed, error, defaultTyped
         </p>
       )}
       <TextField label="Type or paste the code to confirm" mono value={typedBack} onChange={setTypedBack} error={diverged ? error : undefined} node={part("confirm")} />
+      {fault !== undefined && (
+        <p role="alert" style={{ margin: 0, fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }} data-node={part("fault")}>
+          {fault}
+        </p>
+      )}
       <Button size="sm" selfStart disabled={!matches} onClick={onConfirmed} node={part("done")}>
         I&apos;ve written it down
       </Button>

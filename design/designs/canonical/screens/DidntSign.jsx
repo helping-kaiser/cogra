@@ -1,0 +1,210 @@
+/* EVERYTHING THAT DID NOT SIGN, IN ONE PLACE (jakob 2026-11-30, 16b + 22:
+   "probably one place for all of them no? everything else would be a big load
+   of work and not fit for a soon-ish mvp release", confirmed with the final
+   read-back: one page, a card at the feed's head as its door, no
+   notification in the MVP).
+
+   A SIGNED ACT WHOSE SURFACE WAS CLOSED WHILE IT SIGNED, AND THAT DID NOT GO
+   THROUGH, IS A ROW HERE — and nowhere else. Its wait stays where the act
+   lands (`SigningAfterClose`: the feed head's `Signing and publishing…`, the
+   parent's `Signing comment…`, `Signing…` under an edited card or the
+   profile's head, the closed ring around a face); when it fails, the wait
+   ends, the place stands as it was, and the act stands on this page, the
+   feed's head carrying the door card (`Feed`'s `didntSign`) as long as a row
+   is here. A failure while its surface is still open keeps its own line on
+   that surface; a press-and-hold keeps its row line (`RowSigning`), the row
+   being where the finger is, save a hold on the stream that got no word
+   back, which is a row here (jakob 2026-12-04, question 4); a signed act
+   that expired keeps its did-not-land card (`ComposeExpired`).
+
+   THE TWIN IS `KeptPicksReview`: its header, its row's anatomy and its
+   spacing. A row is the staged row's shape (`StagedReference`): the mark of
+   what the act was about (a post's cover, a person's circle, a comment's
+   glyph), what it was about on the first line, its kind and its age on the
+   second, in the house's ladder (copy-voice, *Ages*), and its own `Retry` in
+   the trailing slot, where the review's × stands — the Settings row's
+   failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
+   never a fresh one. The kinds are the retired lines' own nouns: a post, a
+   comment, an edit, an opinion, a vouch, a profile change, and the kept
+   picks. A
+   removal signs nothing, so it is no row here: its failure after `Close`
+   is its card's own line (round 74; blessed, jakob 2026-12-03, question
+   20). Nor does closing an application: its failure is the line under its
+   row on Invites (`RejectConfirm`'s `closedFailed`; question 25).
+
+   A POST'S ROW OPENS ITS DRAFT, which stays on the device as it always did:
+   the row's body is the door, `StagedReference`'s pressable form, and
+   `Retry` stays its own control. A reply and an edit keep no draft, so
+   `Retry` is their way back.
+
+   THE KEPT PICKS' FAILED BATCH IS ONE ROW, `4 kept picks`, its `Retry`
+   signing the whole batch again; Settings keeps only the resting `4 kept
+   picks waiting` row, which is gone while the batch signs.
+
+   A PICTURE THE SERVER REFUSED AFTER ITS SEAL WAS CLOSED (23): the profile
+   change's row reads `One picture didn't upload.` and has no `Retry`, which
+   could not change the answer.
+
+   A PICK THAT DID NOT SIGN BECAUSE ITS DIALOG WAS NEVER ASKED (26): its row
+   is an opinion's row like any other, and its `Retry` opens the pad at the
+   pick with the dialog over it.
+
+   THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
+   first, the kept picks' batch its oldest row (round 82: it takes the sixth
+   place the closed application left, so the sixth row's registered key
+   stays drawn); `one` row; the `kept` batch; the refused `picture`; a row's
+   `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
+   that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
+   act closed on with `no-word-back`, its `Retry` asking the server first; a
+   `stream-hold`, a hold on the stream that got no word back, an opinion's
+   row on the clip's post in the same words, its `Retry` asking first; a
+   `vouch` left behind a taken approval, its kind `Vouch`; and
+   `empty`, the page once its last row left, `Nothing here yet.` with the back
+   arrow its way out.
+
+   REGISTERED under its own `didntSign` prefix: `header`, one `unsigned` row
+   per act keyed by its place on the page, newest first, its `mark`, `name`,
+   `kind`, `state` and `retry`, and `empty`. A row's body that opens
+   something is a button that adds no name, `StagedReference`'s pressable
+   form, so the row's parts keep one path in every state. */
+export const NODE = "didntSign";
+export const PROPS = {
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "empty"], default: "several" },
+};
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+
+const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
+const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
+const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
+/* A VOUCH BEHIND A TAKEN APPROVAL (jakob 2026-12-03, question 14, "as rec";
+   `ApprovePad.md`): the approval was taken, its vouch did not sign, and the
+   pad was left, so the vouch stands here, the applicant's handle and
+   monogram as their application's row wears them, its `Retry` signing that
+   vouch at the approved pick. Its kind is its own, `Vouch` (blessed, jakob
+   2026-12-04, question 1 (b): "it is a bit more important (especially for
+   the friend you are trying to vouch in)"). */
+const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now" };
+/* A HOLD ON THE STREAM THAT GOT NO WORD BACK (jakob 2026-12-04, question
+   4: on the stream the rail's plate cannot hold the sentence, "the field in
+   the middle of the stream looks janky anyway so these could move into the
+   Didn't sign box"): the hold is an opinion on the clip's post, so its row
+   is an opinion's, the post's cover and title as a post's row wears them,
+   the no-word-back sentence under its kind, its `Retry` asking the server
+   first. */
+const DIDNT_SIGN_STREAM_HOLD = { kind: "post", name: MIRA_CLIP_POST.title, sub: "Opinion · now", src: "clip-lakeside.jpg", state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } };
+const DIDNT_SIGN_ROWS = [
+  DIDNT_SIGN_POST,
+  { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
+  { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m" },
+  { kind: "person", name: ADA.displayName, sub: "Opinion · 12m" },
+  DIDNT_SIGN_PROFILE,
+  DIDNT_SIGN_KEPT,
+];
+
+const ROW_TEXT = (role) => ({
+  fontSize: `var(--text-${role})`,
+  letterSpacing: `var(--text-${role}--letter-spacing)`,
+  fontWeight: `var(--text-${role}--font-weight)`,
+  lineHeight: `var(--text-${role}--line-height)`,
+});
+
+/* The row's state line, under its kind: the row's own wait, `Signing…`, in
+   the pending marker's quiet register; or its failure, in the failure voice,
+   announced as an alert. */
+function DidntSignState({ state }) {
+  if (!state) return null;
+  const quiet = state.tone === "quiet";
+  return (
+    <span role={quiet ? "status" : "alert"} style={{ ...ROW_TEXT("body-small"), color: quiet ? "var(--text-secondary)" : "var(--text-failure)" }} data-node="state">
+      {state.text}
+    </span>
+  );
+}
+
+function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, retry = true, nodeKey }) {
+  const mark =
+    kind === "opinions" ? (
+      <span
+        aria-hidden="true"
+        style={{ height: 32, width: 32, flex: "none", display: "grid", placeItems: "center", borderRadius: "var(--radius-small)", background: "var(--surface-container-high)", color: "var(--text-secondary)" }}
+        data-node="mark"
+      >
+        <Icon name="sentiment_neutral" size={18} />
+      </span>
+    ) : (
+      <NodeMark kind={kind} name={markName ?? name} src={src} onCard node="mark" />
+    );
+  const body = (
+    <>
+      {mark}
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <span style={{ ...ROW_TEXT("body-medium"), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-node="name">
+          {name}
+        </span>
+        <span style={{ ...ROW_TEXT("body-small"), color: "var(--text-secondary)" }} data-node="kind">
+          {sub}
+        </span>
+        <DidntSignState state={state} />
+      </span>
+    </>
+  );
+  return (
+    <div
+      style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 48, padding: "8px 12px", borderRadius: "var(--radius-small)", background: "var(--surface-container-highest)", boxSizing: "border-box" }}
+      data-node="unsigned"
+      data-node-key={nodeKey}
+    >
+      {opens ? (
+        <button
+          type="button"
+          onClick={() => {}}
+          className="cg-state cg-focus cg-hit"
+          style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, border: 0, background: "none", padding: 0, borderRadius: "var(--radius-small)", color: "inherit", font: "inherit", letterSpacing: "inherit", textAlign: "left", cursor: "pointer" }}
+        >
+          {body}
+        </button>
+      ) : (
+        body
+      )}
+      {retry && (
+        <InlineAction size="sm" onClick={() => {}} node="retry">
+          Retry
+        </InlineAction>
+      )}
+    </div>
+  );
+}
+
+/* One copy of the list per `rows` value, each shown alone; the rows keep
+   their keys across the copies (the chip copy of a keyed instance). */
+function DidntSignList({ value, hole, rows }) {
+  return (
+    <div style={{ display: `{{${hole}}}`, flexDirection: "column", gap: 8 }} data-node-chip="rows" data-node-key={value}>
+      {rows.map((row, index) => (
+        <DidntSignRow key={index} {...row} nodeKey={String(index + 1)} />
+      ))}
+    </div>
+  );
+}
+
+export function Screen() {
+  return (
+    <>
+      <PageHeader title="Didn't sign" backHref="#" backLabel="Back" node="header" />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16, padding: "8px 24px 24px", overflow: "hidden" }}>
+        <DidntSignList value="several" hole="severalShown" rows={DIDNT_SIGN_ROWS} />
+        <DidntSignList value="one" hole="oneShown" rows={[DIDNT_SIGN_POST]} />
+        <DidntSignList value="kept" hole="keptShown" rows={[DIDNT_SIGN_KEPT]} />
+        <DidntSignList value="picture" hole="pictureShown" rows={[{ ...DIDNT_SIGN_PROFILE, opens: true, retry: false, state: { tone: "failure", text: "One picture didn't upload." } }]} />
+        <DidntSignList value="retrying" hole="retryingShown" rows={[{ ...DIDNT_SIGN_POST, retry: false, state: { tone: "quiet", text: "Signing…" } }]} />
+        <DidntSignList value="failed-again" hole="failedAgainShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "That didn't sign." } }]} />
+        <DidntSignList value="no-word-back" hole="noWordBackShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } }]} />
+        <DidntSignList value="stream-hold" hole="streamHoldShown" rows={[DIDNT_SIGN_STREAM_HOLD]} />
+        <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
+        <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
+          <EmptyState title="Nothing here yet." node="empty" />
+        </div>
+      </div>
+    </>
+  );
+}

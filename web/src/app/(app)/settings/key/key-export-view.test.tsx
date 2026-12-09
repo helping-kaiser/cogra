@@ -104,6 +104,19 @@ describe("KeyExportView", () => {
     expect(await screen.findByTestId("key_export_back")).toHaveAttribute("href", "/settings");
   });
 
+  // design/readme.md §4, "Browse collapses, task pins": a ceremony pins, and on
+  // web "pinned means `position: sticky`" — the bar rides the page's edge and
+  // never hides.
+  it("pins its header: the bar rides the page's edge and never collapses", async () => {
+    renderExport({ seed: new Uint8Array(32) });
+    const back = await screen.findByTestId("key_export_back");
+    const bar = screen.getByTestId("key-export-header-bar");
+    expect(bar.className).toMatch(/\bsticky\b/);
+    expect(bar.className).toMatch(/\btop-0\b/);
+    expect(bar).toContainElement(back);
+    expect(screen.queryByTestId("collapsing-top")).toBeNull();
+  });
+
   // YourKey.jsx: the lead, the key card with both encodings and their copies, the quiet note.
   it("the shown key reads the drawn words and copies each encoding", async () => {
     const writeText = vi.fn(() => Promise.resolve());
@@ -122,6 +135,25 @@ describe("KeyExportView", () => {
     expect(await screen.findByText("Copied")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
     expect(writeText).toHaveBeenCalledWith(SECRETS[0].hex);
+  });
+
+  // YourKey.md (jakob 2026-12-04, question 7): a refused copy is silent — no
+  // Copied, no line, no Retry — the key staying on screen to copy by hand.
+  it.each([
+    ["refuses the write", { writeText: vi.fn(() => Promise.reject(new Error("denied"))) }],
+    ["has no clipboard", undefined],
+  ])("a browser that %s says nothing at either copy", async (_case, clipboard) => {
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+    renderExport({ seed: new Uint8Array(32) });
+    await screen.findByTestId("key_export_pem");
+    const before = document.body.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Copy the PEM block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(document.body.textContent).toBe(before);
+    expect(screen.getByTestId("key_export_pem")).toBeInTheDocument();
   });
 
   // YourKeyGate.jsx / .md

@@ -11,7 +11,7 @@
 // So what is left here is the post: its card, its media, its own menu and the
 // sheets that menu raises, and the read behind all of it.
 
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
@@ -26,6 +26,7 @@ import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api"
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { Button } from "@/lib/ui/button";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
@@ -55,6 +56,10 @@ import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
+
+/** The post's first read that reached no server (PostUnreachable.md:3): the house line's noun form. */
+export const POST_UNREACHABLE = "Can't reach the server — this post can't load right now.";
+const REFRESH_FAULT: DataNode = { path: "postDetail.refreshFault" };
 
 /**
  * The post the page holds: the card's shape, painted off the feed's cache, or
@@ -184,8 +189,12 @@ export function PostView({
   // answer second: the two are the same operation with the same variables,
   // and Apollo Client deduplicates identical queries in flight
   // (`queryDeduplication`, on by default), so both settle on one answer.
+  // The ask of the last read that went out, so the refresh fault's Retry reads
+  // the post again the way the failed read would have landed it.
+  const lastAsked = useRef(false);
   const refresh = useCallback((asked = false) => {
     let cancelled = false;
+    lastAsked.current = asked;
     void fetchPostDetail(client, postId).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
@@ -327,16 +336,20 @@ export function PostView({
   if (notFound) {
     return nothingHere("This post doesn't exist.", "postDetail.notFound");
   }
+  // THE POST'S FIRST READ REACHED NO SERVER (PostUnreachable.md:3,
+  // PostUnreachable.jsx): the house line's noun form in the failure voice, an
+  // outlined Retry under it, in the page's 16px 24px column.
   if (post === null) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(false)}
-        <div className="flex items-center gap-3 px-6">
-          <TransportError testId="post-transport-error" />
+        <div className="flex flex-col items-start gap-3 px-6 py-4">
+          <TransportError testId="post-transport-error" message={POST_UNREACHABLE} />
           <Button
             testId="post-retry"
             variant="outline"
             size="sm"
+            selfStart
             onClick={() => {
               setLoading(true);
               refresh();
@@ -390,11 +403,6 @@ export function PostView({
             Loading…
           </p>
         )}
-        {/* A failed whole-post refresh, where the failed read was asked for —
-            the page, not the thread, which is a sheet the reader may never
-            open. A failed thread read surfaces inside that sheet instead
-            (web.md "Design guidelines", the Android twin). */}
-        {transportFault === "refresh" && <TransportError testId="post-thread-transport-error" />}
       </div>
       {/* THE POST IS A CARD HERE TOO (`PostCard.jsx:363` — `<Card>` for every
           variant, `detail` included). It was the page ground while its own
@@ -419,6 +427,30 @@ export function PostView({
           onSwap={() => land({ kind: "swap" })}
           node={{ path: "postDetail.newerVersion" }}
         />
+        {/* A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md
+            :15, `PostDetail`'s `read` = `refresh-failed`): the feed's refresh
+            shape with the post's noun, directly above the post, which stays
+            readable and live under it. Retry reads the post again, and the
+            line goes only once that read arrives (:17). A failed thread read
+            surfaces inside the sheet instead (web.md "Design guidelines"). */}
+        {transportFault === "refresh" && (
+          <div className="px-4 pt-2">
+            <div className="flex items-center gap-3" {...testAttributes(REFRESH_FAULT)}>
+              <TransportError testId="post-refresh-error" message={POST_UNREACHABLE} />
+              <Button
+                testId="post-refresh-retry"
+                variant="outline"
+                size="sm"
+                node={part(REFRESH_FAULT, "retry")}
+                onClick={() => {
+                  refresh(lastAsked.current);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          </div>
+        )}
         {/* THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive post's
             clip veils IN PLACE, not demoted into the card, and ONE scope spans
             both — `BodyRegion` keys the reveal on the post's own id and

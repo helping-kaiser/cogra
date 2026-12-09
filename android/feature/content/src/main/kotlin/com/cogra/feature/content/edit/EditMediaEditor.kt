@@ -48,7 +48,8 @@ internal class EditMediaEditor<S>(
      * join, one file at a time and the file before the body (copy-voice, *A
      * file is judged on its own before it is judged against the body*): a
      * format nothing here reads, then a clip — which no edit takes yet
-     * ([UploadFailure.VIDEO_AT_EDIT]) — then the cap, [overCap] past it. What
+     * ([UploadFailure.VIDEO_AT_EDIT]) — then a moving GIF
+     * ([UploadFailure.ANIMATED_GIF]), then the cap, [overCap] past it. What
      * is refused says why on the media row; NEVER a dialog (EditCompose.md).
      *
      * [mayHoldVideo] is false behind a pictures-only picker, where asking the
@@ -68,6 +69,9 @@ internal class EditMediaEditor<S>(
             when {
                 // No preview to draw for a file nothing can read, so no uri.
                 ratio == null -> refused += RefusedPick(uri = null, reason = UploadFailure.UNREADABLE_FILE)
+                // The composers' own refusal (`PickScale.screenPicture`): a
+                // moving GIF is said in words, never flattened (backlog item 33).
+                processor.isAnimatedGif(uri) -> refused += RefusedPick(uri, UploadFailure.ANIMATED_GIF)
                 room <= 0 -> refused += RefusedPick(uri, overCap)
                 else -> {
                     room -= 1

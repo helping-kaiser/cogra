@@ -32,6 +32,16 @@ describe("ChatsView", () => {
     expect(back).toHaveAttribute("aria-label", label);
   });
 
+  // design/readme.md §4: the chats list collapses, both faces (*The chats
+  // round, completed*: "the chats list … takes `CollapsingTop`").
+  it("collapses its header on the way down, the coming-soon line outside it", () => {
+    render(<ChatsView />);
+    const top = screen.getByTestId("collapsing-top");
+    expect(top).toContainElement(screen.getByTestId("chats-back"));
+    expect(top).toContainElement(screen.getByRole("heading", { name: "Chats" }));
+    expect(top).not.toContainElement(screen.getByTestId("chats-empty"));
+  });
+
   it("offers no action — nothing fills this one yet", () => {
     render(<ChatsView />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

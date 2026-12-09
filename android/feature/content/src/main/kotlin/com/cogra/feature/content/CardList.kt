@@ -43,6 +43,8 @@ data class CardDoors(
     val onOpenComment: (postId: String, commentId: String, aimReply: Boolean) -> Unit,
     val onOpenActor: (String) -> Unit,
     val onOpenTopic: (String) -> Unit,
+    /** A post card's stream clip tap: the stream opened on it over this list (`Reel.md:3`); null opens the post. */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
 )
 
 /** What a card's share hands over: the thing's own address. */

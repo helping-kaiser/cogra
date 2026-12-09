@@ -10,8 +10,10 @@
 // each of them as a device-lock record under `locked:<id>:<name>`, bound to
 // the account and the name, and removes the plaintext in the same edit. A
 // handful of the slot's own names stay plaintext through a lock, because the
-// lock itself needs them: the opt-in flag, the lock's id, the pending mark,
-// and the `backed` flag. The secret goes in the lock's edit.
+// lock itself needs them: the opt-in flag, the lock's id and the pending mark.
+// The secret goes in the lock's edit. The key is locked with the rest, backed
+// or not: a lock keeps, it never erases (a session ended elsewhere, jakob
+// 2026-12-03); erasing is the person's own sign-out (`purgeCustodySet`).
 //
 // The values here are still sealed by the store's own Tink AEAD under the
 // Keystore master key; the device lock is the second layer that the app
@@ -25,7 +27,13 @@ import com.cogra.crypto.openDeviceLockRecord
 import com.cogra.crypto.sealDeviceLockRecord
 import com.cogra.domain.store.HeldLock
 import com.cogra.domain.store.LockCustodyStore
+import com.cogra.domain.store.LockHold
+import com.cogra.domain.store.LockOpening
+import com.cogra.domain.store.StoredLockId
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.util.UUID
+import javax.crypto.AEADBadTagException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,11 +52,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
 
     private fun isControl(account: String, name: String) =
         name.removePrefix(slot(account)) in CONTROL_NAMES
-
-    private fun isKeyMaterial(account: String, name: String): Boolean {
-        val local = name.removePrefix(slot(account))
-        return local == SEED || local == PENDING_BLOB || local.startsWith(HANDSHAKE_PREFIX)
-    }
 
     /** The account's custody names as one transaction sees them — never the lock's own. */
     private fun EncryptedStore.Editor.custodyNames(account: String): List<String> =
@@ -72,23 +75,44 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         return HeldLock(id, secret)
     }
 
-    override suspend fun holdLock(account: String, lock: HeldLock): String? {
-        var replaced: String? = null
+    // THE INVARIANT, enforced here and in [dropLock]: the stored lock id, the
+    // server's row and the locked set belong together — nothing replaces or
+    // drops the id while a set locked under it is stored. A caller's own
+    // checks are stale by the time its write lands (an issue's answer, or any
+    // other edit, can come between), so each write decides inside its own
+    // `DataStore.edit`: "an atomic read-write-modify operation", and writes
+    // are serialized (developer.android.com/topic/libraries/architecture/datastore).
+    override suspend fun holdLock(account: String, lock: HeldLock): LockHold {
+        var hold = LockHold(held = false, unused = null)
         store.edit {
-            replaced = get(scoped(account, LOCK_ID))?.decodeToString()?.takeIf { it != lock.id }
-            put(scoped(account, LOCK_ID), lock.id.encodeToByteArray())
-            put(scoped(account, LOCK_SECRET), lock.secret)
+            val stored = get(scoped(account, LOCK_ID))?.decodeToString()
+            hold = when {
+                // The offered id is unused unless it is the one the set needs.
+                names(lockedPrefix(account)).isNotEmpty() ->
+                    LockHold(held = false, unused = lock.id.takeIf { it != stored })
+                stored != null && stored != lock.id && scoped(account, LOCK_SECRET) in this ->
+                    LockHold(held = true, unused = lock.id)
+                else -> {
+                    put(scoped(account, LOCK_ID), lock.id.encodeToByteArray())
+                    put(scoped(account, LOCK_SECRET), lock.secret)
+                    LockHold(held = true, unused = stored?.takeIf { it != lock.id })
+                }
+            }
         }
-        return replaced
+        return hold
     }
 
     override suspend fun lockId(account: String): String? = store.get(scoped(account, LOCK_ID))?.decodeToString()
 
-    override suspend fun dropLock(account: String) {
+    override suspend fun dropLock(account: String): String? {
+        var dropped: String? = null
         store.edit {
+            if (names(lockedPrefix(account)).isNotEmpty()) return@edit
+            dropped = get(scoped(account, LOCK_ID))?.decodeToString()
             remove(scoped(account, LOCK_ID))
             remove(scoped(account, LOCK_SECRET))
         }
+        return dropped
     }
 
     override suspend fun setLockPending(account: String, pending: Boolean) {
@@ -105,19 +129,13 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
             // Never over an existing locked set: a second lock racing the
             // first would otherwise replace it with what an emptied slot reads.
             if (names(lockedPrefix(account)).isNotEmpty()) return@edit
-            val backed = scoped(account, BACKED) in this
             for (name in custodyNames(account)) {
-                if (backed && isKeyMaterial(account, name)) {
-                    // A backed key survives in its backup: purged, not locked.
+                // A value this transaction cannot open stays where it
+                // is — locked or not, it is never what a lock destroys.
+                get(name)?.let { plain ->
+                    val record = sealDeviceLockRecord(secret, bindingOf(account, name), plain)
+                    put(lockedPrefix(account) + name, record)
                     remove(name)
-                } else {
-                    // A value this transaction cannot open stays where it
-                    // is — locked or not, it is never what a lock destroys.
-                    get(name)?.let { plain ->
-                        val record = sealDeviceLockRecord(secret, bindingOf(account, name), plain)
-                        put(lockedPrefix(account) + name, record)
-                        remove(name)
-                    }
                 }
             }
             remove(scoped(account, LOCK_SECRET))
@@ -128,28 +146,66 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
 
     override suspend fun isLocked(account: String): Boolean = store.names(lockedPrefix(account)).isNotEmpty()
 
-    override suspend fun unlock(account: String, secret: ByteArray): Boolean {
-        var unlocked = false
-        store.edit {
-            val lockedNames = names(lockedPrefix(account))
-            if (lockedNames.isEmpty()) return@edit
-            val opened = try {
-                lockedNames.map { lockedName ->
-                    val name = lockedName.removePrefix(lockedPrefix(account))
-                    val record = get(lockedName) ?: throw DeviceLockException("unreadable locked record")
-                    Triple(lockedName, name, openDeviceLockRecord(secret, record, bindingOf(account, name)))
-                }
-            } catch (_: DeviceLockException) {
-                // All or nothing: a set that does not open whole is left whole.
-                return@edit
-            }
-            for ((lockedName, name, plain) in opened) {
-                put(name, plain)
-                remove(lockedName)
-            }
-            unlocked = true
+    override suspend fun readLockId(account: String): StoredLockId = try {
+        when (val read = store.read(scoped(account, LOCK_ID))) {
+            is StoredValue.Present -> StoredLockId.Present(read.bytes.decodeToString())
+            StoredValue.Absent -> StoredLockId.Absent
+            StoredValue.Unreadable -> StoredLockId.Unreadable
         }
-        return unlocked
+    } catch (_: IOException) {
+        // DataStore's `data` "throws IOException when an exception is
+        // encountered when reading data" — a disk fault, not an absent id.
+        StoredLockId.Unreadable
+    }
+
+    // A set is dead only on PROOF: the store gave back a record whole and the
+    // server's own secret will not open it — AES-GCM's tag refuses
+    // (`Cipher.doFinal`: AEADBadTagException "if … the received authentication
+    // tag does not match"), or the container is not one this format reads.
+    // Everything else is the store failing to read its own bytes: the outer
+    // Tink layer (`Aead.decrypt` throws GeneralSecurityException for a
+    // Keystore fault and a tamper alike, so its failure says nothing about
+    // the lock), or the disk (`DataStore.edit`: "if the transform or write to
+    // disk fails, the transaction is aborted and an exception is thrown").
+    // That is no proof, so the set is left whole for the next attempt.
+    override suspend fun unlock(account: String, secret: ByteArray): LockOpening = try {
+        var opening = LockOpening.OPENED
+        store.edit { opening = openLockedSet(account, secret) }
+        opening
+    } catch (_: IOException) {
+        LockOpening.UNREADABLE
+    } catch (_: GeneralSecurityException) {
+        // The store's cipher failed to seal a value back: the edit aborted whole.
+        LockOpening.UNREADABLE
+    }
+
+    /** The unlock's transaction: all or nothing — a set that does not open whole is left whole. */
+    private fun EncryptedStore.Editor.openLockedSet(account: String, secret: ByteArray): LockOpening {
+        val lockedNames = names(lockedPrefix(account))
+        val opened = ArrayList<Triple<String, String, ByteArray>>(lockedNames.size)
+        for (lockedName in lockedNames) {
+            val name = lockedName.removePrefix(lockedPrefix(account))
+            // Named by this transaction, so a null is a value the store holds
+            // but its own cipher did not open — never an absent one.
+            val record = get(lockedName) ?: return LockOpening.UNREADABLE
+            val plain = try {
+                openDeviceLockRecord(secret, record, bindingOf(account, name))
+            } catch (e: DeviceLockException) {
+                return openingOf(e)
+            }
+            opened += Triple(lockedName, name, plain)
+        }
+        for ((lockedName, name, plain) in opened) {
+            put(name, plain)
+            remove(lockedName)
+        }
+        return LockOpening.OPENED
+    }
+
+    /** A refusal of the lock's own layer: a failing tag or a foreign container is proof; anything else is not. */
+    private fun openingOf(e: DeviceLockException): LockOpening {
+        val cause = e.cause
+        return if (cause == null || cause is AEADBadTagException) LockOpening.WILL_NOT_OPEN else LockOpening.UNREADABLE
     }
 
     override suspend fun deleteDeadLockedSet(account: String) {
@@ -157,15 +213,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
             names(lockedPrefix(account)).forEach(::remove)
             remove(scoped(account, LOCK_ID))
             remove(scoped(account, LOCK_PENDING))
-        }
-    }
-
-    override suspend fun purgeBackedKeyMaterial(account: String) {
-        store.edit {
-            // Decided inside the edit, by the one fact that proves a backup:
-            // an unbacked key is the only copy and is never removed here.
-            if (scoped(account, BACKED) !in this) return@edit
-            names(slot(account)).filter { isKeyMaterial(account, it) }.forEach(::remove)
         }
     }
 
@@ -195,9 +242,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         const val LOCKED_PREFIX = "locked:"
         const val KIND_IDENTITY = "identity"
         const val KIND_DRAFT = "draft"
-        const val SEED = "actor_seed"
-        const val PENDING_BLOB = "pending_backup_blob"
-        const val HANDSHAKE_PREFIX = "handshake:"
         const val FORGET = "forget_on_sign_out"
         const val LOCK_ID = "device_lock_id"
         const val LOCK_SECRET = "device_lock_secret"
@@ -205,6 +249,6 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         const val BACKED = "key_backed"
 
         /** The slot's names a lock leaves in plaintext: the lock itself needs them. */
-        val CONTROL_NAMES = setOf(FORGET, LOCK_ID, LOCK_SECRET, LOCK_PENDING, BACKED)
+        val CONTROL_NAMES = setOf(FORGET, LOCK_ID, LOCK_SECRET, LOCK_PENDING)
     }
 }

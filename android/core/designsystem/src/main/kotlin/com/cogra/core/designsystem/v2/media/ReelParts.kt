@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.semantics.Role
@@ -26,11 +28,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.token.StreamOverlay
+import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 
 /**
  * THE STREAM'S PLATE (`design/components/media/ReelRail.jsx:55-88`, jakob
@@ -39,10 +43,37 @@ import com.cogra.core.designsystem.v2.token.StreamOverlay
  * black at 60 %, the one surface a word can be read on over any frame. It is a
  * line, not a snackbar: it stands until it is answered and never fades on a
  * timer (`Reel.md:93`). The words keep their own ink; the plate only gives
- * them ground.
+ * them ground. [action] is the line's own answer standing after its words on
+ * the same plate, 8 apart (`gap: var(--space-2)`, `:72`) — the load that did
+ * not come and its `Retry` (`Reel.jsx:186-193`).
  */
 @Composable
-fun ReelPlate(text: String, modifier: Modifier = Modifier, node: DataNode? = null) {
+fun ReelPlate(
+    text: String,
+    modifier: Modifier = Modifier,
+    node: DataNode? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
+    if (action != null) {
+        Row(
+            modifier = modifier
+                .dataNode(node)
+                .clip(CircleShape)
+                .background(StreamOverlay.Plate)
+                .padding(horizontal = PLATE_X, vertical = PLATE_Y),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PLATE_GAP),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            action()
+        }
+        return
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -161,7 +192,8 @@ fun ReelRail(modifier: Modifier = Modifier, node: DataNode? = null, items: @Comp
 
 /**
  * The rail's author (`ReelRail.jsx:184-193`): the 44dp avatar, the door to the
- * author's profile, named by their display name.
+ * author's profile, named by their display name. It wears the rail's shadow,
+ * which the master lays on the whole column (`:181`, seam 525).
  */
 @Composable
 fun ReelRailAuthor(
@@ -176,6 +208,11 @@ fun ReelRailAuthor(
         size = RAIL_AVATAR,
         url = avatarUrl,
         modifier = modifier
+            // Before the clip, which would cut the shadow off. The avatar's own
+            // circle is its silhouette, so the shape-shadow reads as the
+            // master's `filter: drop-shadow` does
+            // (developer.android.com/develop/ui/compose/graphics/draw/shadows).
+            .dropShadow(shape = CircleShape, shadow = RAIL_SHADOW)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onOpenProfile)
             .semantics(mergeDescendants = true) { contentDescription = name }
@@ -205,6 +242,17 @@ private val RAIL_GAP = 16.dp
 
 /** `size={44}` (`ReelRail.jsx:192`). */
 private val RAIL_AVATAR = 44.dp
+
+/** `gap: "var(--space-2)"` between a plate's words and its answer (`ReelRail.jsx:72`). */
+private val PLATE_GAP = 8.dp
+
+/** `RAIL_SHADOW`, `drop-shadow(0 1px 6px rgba(0,0,0,0.75))` (`ReelRail.jsx:53`). */
+internal val RAIL_SHADOW = DropShadow(
+    radius = 6.dp,
+    offset = DpOffset(0.dp, 1.dp),
+    color = StreamOverlay.Ground,
+    alpha = 0.75f,
+)
 
 /** `padding: "4px 10px"` (`ReelRail.jsx:73`). */
 private val PLATE_X = 10.dp

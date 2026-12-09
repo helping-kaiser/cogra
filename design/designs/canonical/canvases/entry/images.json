@@ -1,10 +1,13 @@
 {
   "from": "../../img",
   "images": [
+    "clip-lakeside.jpg",
     "comment-camera.jpg",
-    "gallery-grapes.jpg",
-    "gallery-honey.jpg",
-    "gallery-market.jpg",
+    "intro-cup.jpg",
+    "intro-earrings.jpg",
+    "intro-flower.jpg",
+    "intro-lake.jpg",
+    "intro-workbench.jpg",
     "inviter.jpg",
     "post-photo.jpg"
   ]

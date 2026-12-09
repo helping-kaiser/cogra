@@ -1,6 +1,5 @@
 package com.cogra.feature.auth
 
-import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -10,7 +9,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.core.app.ApplicationProvider
 import com.cogra.domain.ErrorCode
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -59,10 +57,10 @@ class LoginScreenTest {
 
     @Test
     fun aRateLimitedRefusalRendersTheBackoffCopy() {
-        val context: Context = ApplicationProvider.getApplicationContext()
+        // SignInLimited.md:3 — the drawn words, pinned literally.
         render(LoginUiState(email = "a@b.c", password = "x", error = ErrorCode.RATE_LIMITED))
         compose.onNodeWithTag("login_error")
-            .assertTextEquals(context.getString(R.string.error_rate_limited))
+            .assertTextEquals("Too many tries in a row. Wait a moment, then try again.")
     }
 
     @Test

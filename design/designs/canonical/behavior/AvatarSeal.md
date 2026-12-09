@@ -34,7 +34,7 @@ ALWAYS Back reads Close and the X is named Close GIVEN Sign the change was press
 
 WHEN the signing has not answered 5s after the press -> the subline under the total reads Still signing — the network is slow right now. AND NEVER a progress indicator appears
 
-WHEN the signing is taken -> the profile shows the change AND the new picture shows everywhere the reader appears AND the snackbar reads Signed — your profile shows it now, still settling.
+WHEN the signing is taken -> the profile shows the change AND the new picture shows at once everywhere the reader appears AND the snackbar reads Signed — your profile shows it now, still settling. AND NEVER a list moves or reloads for it
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the place of Sign the change AND everything above the foot stays as it was
 
@@ -46,7 +46,11 @@ WHEN tap the write-rule notice's ? -> the dialog Why signing waits opens, its se
 
 WHEN tap the write-rule notice's Not now -> the seal comes back as it stood before the press AND nothing is signed or spent
 
-WHEN the signing is refused for any other reason, a bug -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
+WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it AND everything above the foot stays as it was
+
+WHEN the signer on the device refuses the change itself, with no server answer at all -> the line That didn't go through. Try again. takes the place of Sign the change AND an outlined Retry stands under it, as for an answered refusal
+
+WHEN the signing is refused GIVEN the refusal names a part of the change the crop should have stopped -> the notice This shouldn't have happened takes the place of Sign the change with Try again, Report a problem and Not now, as SealFaultBug draws it AND nothing is signed or spent
 
 WHEN tap the bug notice's Not now -> the crop returns with the picture as it was AND NEVER anything is signed
 
@@ -66,8 +70,12 @@ WHEN press Close, the header back arrow, the header X or the system's Back GIVEN
 
 WHEN the change has not answered GIVEN the seal was closed while it signed -> the reader's own profile stands as it was AND the line under its head reads Signing… in the pending marker's quiet register
 
-WHEN the signing does not go through GIVEN the seal was closed while it signed -> the profile's head stands as it was AND the line under it reads That didn't sign. in the failure voice followed by Retry AND NEVER the snackbar carries the failure
+WHEN the signing does not go through GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign AND the feed's head carries its door card AND NEVER the snackbar carries the failure
 
-WHEN the signing is refused by the write rule or for any other reason, a bug, GIVEN the seal was closed while it signed -> the profile's head stands as it was AND the line under it reads That didn't sign. in the failure voice followed by Retry, as any failure reads AND NEVER the line reads You can't sign right now.
+WHEN the signing is refused by the write rule or for any other reason GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
 
-WHEN tap Retry under the profile's head -> the same change is asked to sign again AND the line reads Signing… once 200ms pass without an answer
+WHEN the server refuses the picture GIVEN the seal was closed while it uploaded -> the line under the head goes AND the profile's head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry AND NEVER anything is signed
+
+ALWAYS a change refused because the last one is still in flight never reads as the bug notice: one profile or picture change is in flight at a time
+
+ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again

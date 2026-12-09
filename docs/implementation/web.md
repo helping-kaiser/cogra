@@ -81,6 +81,17 @@ final" needs the seed to enable or re-key a backup later — and is
 wiped the moment a blob is uploaded; from then on custody is the
 non-extractable key alone.
 
+The ceremony keeps its new key at the typed-back press, before the
+attach. When the attach is refused because the application was
+approved meanwhile, the account's slot is put back as it stood
+before the press — the earlier key with its parked blob and
+handshakes, or nothing — in one transaction, so a key the account
+never attached never stands as this browser's key
+([RecoveryCode.md](../../design/designs/canonical/behavior/RecoveryCode.md)).
+The roll-back happens only when the status does not show the new
+key attached: an attach can land with its answer lost, and then the
+account runs on the new key, which stays and is backed up.
+
 Every IndexedDB identity record — key pair, retained seed,
 pending backup blob, per-write handshake material, UX flags, the
 draft and its sealed copies, kept picks, the device lock — is
@@ -93,12 +104,33 @@ after verifying it against the account's attached key.
 
 A "don't remember" account holds its
 [device lock](auth.md#device-lock) as a non-extractable HKDF base
-key while signed in. Locking drops the `CryptoKey` and the seed
-both — a non-extractable key is still usable by any same-origin
-script, so keeping it would leave the key usable while locked —
-and writes the locked set, the draft's ciphertext included, into
-the identity database in one transaction; the unlock re-imports
-the key from the seed before the sign-in commits its tokens.
+key while signed in. Locking drops the `CryptoKey` with the seed
+it seals — a non-extractable key is still usable by any
+same-origin script, so keeping it would leave the key usable
+while locked — and writes the locked set, the draft's ciphertext
+included, into the identity database in one transaction; the
+unlock re-imports the key from the seed before the sign-in
+commits its tokens.
+
+A backed key has no seed left, so no lock can seal it. The
+explicit sign-out purges it, since it survives in its backup. A
+session ended elsewhere keeps it in place, because that event
+never erases key material
+([auth.md "Sign-out"](auth.md#sign-out)): the draft, kept picks,
+parked blob and handshake material are locked, and the
+`CryptoKey` stays in the identity database, unlocked. The app
+refuses it — no custody read resolves to an account that is not
+signed in, and every other account's reads resolve to its own
+slot — until that account signs in again in this browser; then
+it signs at once, with no restore. A kept key is not a locked
+key: until then any same-origin script in this browser profile
+can sign with it (never export it). "Non-extractable" binds
+scripts, not the device: the Web Cryptography API places no
+requirement on how a browser stores key material and says it may
+be persisted to disk, "possibly unencrypted", within reach of
+anyone with the browser's own privileges
+([Web Cryptography Level 2, security considerations for authors](https://w3c.github.io/webcrypto/)).
+No raw key bytes are kept for it.
 
 That wipe shapes the settings backup surface. While the seed is
 retained (backup declined earlier), enabling is one step: seal,
@@ -234,7 +266,7 @@ The route map (Android parity per surface):
 | `/posts/<id>` | public | PostDetail |
 | `/topics/<name>` | public, SSR for unfurl | Topic |
 | `/trace/<id>` (+`?kind=`, `?from=`, `?settling=`) | public | the feed score's trace — four levels on one route (not built on Android) |
-| `/reel/<id>` | public | Reel — the portrait-clip stream, drawing its own bar (not built on Android) |
+| `/reel/<id>` | public | Reel — the stream of portrait and square clips, drawing its own bar |
 | `/u/<handle>` | public, SSR for unfurl | Profile(handle) |
 | `/u/<handle>/opinions` (+`?tab=by`) | public | ProfileStances — the opinions page someone's figures row opens (not built on Android) |
 | `/profile` | gated | Profile (the viewer's own — the shell's profile tab) |
@@ -268,7 +300,10 @@ The route map (Android parity per surface):
 
 Everything else 404. `/join`, `/vouch`, `/verify`, `/reset`,
 `/email-change`, and `/delete-account` are the doc-fixed link URLs
-([auth.md "Link URLs"](auth.md#link-urls)).
+([auth.md "Link URLs"](auth.md#link-urls)). The web app serves a
+`robots.txt` that disallows every crawler from the whole site, and every
+response carries `X-Robots-Tag: noindex` — a crawler that obeys `robots.txt`
+never fetches a page and so never sees the header; the header is for the others.
 
 Content reads are public — the per-surface decision "Links
 unfurl" above defers: the graph is continuously readable by
@@ -321,10 +356,12 @@ while it runs). The web loop mirrors Android's `RegistrationFlow`
 semantics — the cadence is an implementation choice, mirrored for
 parity, not doc-fixed:
 
-- One pass: poll the viewer status → flush a parked backup blob
-  unconditionally → branch (member / sign the staged Registration
-  / landing awaited / the applicant cards, with a silent
-  repair-attach when the server lost the key proof).
+- One pass: poll the viewer status → branch (member / sign the
+  staged Registration / landing awaited / the applicant cards,
+  with a silent repair-attach when the server lost the key
+  proof). The loop never uploads a backup: only the recovery-code
+  screen's typed-back press does
+  ([RecoveryCode.md](../../design/designs/canonical/behavior/RecoveryCode.md)).
 - Cadence: 3 s while the wait is on a machine (landing, a
   transport retry), 30 s while it is on a human (verification,
   approval). `ensureAdvancing()` starts the loop

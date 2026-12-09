@@ -18,6 +18,7 @@ import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.inFlight
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.settledWith
+import com.cogra.feature.content.wizard.uploadsRefused
 import com.cogra.feature.content.wizard.withAltText
 import com.cogra.feature.content.wizard.withSourceRatio
 import com.cogra.feature.content.wizard.withUpload
@@ -240,6 +241,9 @@ data class ReplyWizardState(
         }
 
     val uploadsFailed: Boolean get() = picked.any { it.upload is AssetUpload.Failed }
+
+    /** Every failure is one no retry can change: the seal's gate reads the fact alone. */
+    val uploadsRefused: Boolean get() = picked.uploadsRefused()
 
     /**
      * Every pick has an id: the gallery can be attached as it stands.

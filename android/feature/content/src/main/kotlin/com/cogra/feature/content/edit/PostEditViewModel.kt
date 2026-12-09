@@ -22,6 +22,9 @@ import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.VideoProcessor
+import com.cogra.domain.removal.RemovalKind
+import com.cogra.domain.removal.RemovedMeanwhile
+import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
@@ -163,6 +166,12 @@ data class PostEditUiState(
     val transportFailed: Boolean = false,
     /** One-shot: the edit signed; the caller returns to the post. */
     val saved: Boolean = false,
+    /**
+     * One-shot: the post was removed while the edit stood open — the edit
+     * closes onto the post's page, its mark standing, never Retry and never
+     * the bug notice (EditCompose.md:161).
+     */
+    val removed: Boolean = false,
 ) {
     /** Whether the body is media: the gallery holds anything. */
     val mediaBody: Boolean get() = !gallery.isEmpty
@@ -265,6 +274,7 @@ class PostEditViewModel @Inject constructor(
     video: VideoProcessor,
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
+    private val removedMeanwhile: RemovedMeanwhile,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PostEditUiState())
@@ -385,6 +395,8 @@ class PostEditViewModel @Inject constructor(
     fun onBodyChange(v: String) = _state.update { it.copy(body = v, recordStaged = true) }
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
+
+    fun onRemovedConsumed() = _state.update { it.copy(removed = false) }
 
     /**
      * The back arrow or the X — the edit's, or a crop's raised over it. True
@@ -865,9 +877,21 @@ class PostEditViewModel @Inject constructor(
         )
         return when (outcome) {
             is Outcome.Success -> outcome.value.writes
-            is Outcome.Refused -> null.also { refuse(outcome.errors) }
+            is Outcome.Refused -> null.also { refuseRecord(postId, outcome.errors) }
             is Outcome.Failed -> null.also { failTransport() }
         }
+    }
+
+    /**
+     * The record refused at the post's own id: read whether the post was
+     * removed while the edit stood open, and close onto its page if so; any
+     * other reading falls to the record's other refusals.
+     */
+    private suspend fun refuseRecord(postId: String, errors: List<UserError>) {
+        if (refusedAtId(errors) && removedMeanwhile(RemovalKind.Post, postId) != null) {
+            return end { it.copy(removed = true) }
+        }
+        refuse(errors)
     }
 
     /** One standalone act's prepare: its writes, or null once its refusal or fault is reported. */

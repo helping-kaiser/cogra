@@ -245,6 +245,15 @@
       "page": "entry"
     },
     {
+      "file": "FeedLockLost.dc.html",
+      "title": "Signed in · what was locked here is gone",
+      "x": 3360,
+      "y": 4240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
       "file": "SignInLimited.dc.html",
       "title": "Sign in · too many tries",
       "x": 2400,
@@ -446,6 +455,24 @@
       "file": "About.dc.html",
       "title": "About CoGra · the whole page",
       "x": 2400,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
+      "file": "Terms.dc.html",
+      "title": "Terms · the reading page",
+      "x": 2880,
+      "y": 7240,
+      "w": 390,
+      "h": 844,
+      "page": "entry"
+    },
+    {
+      "file": "Privacy.dc.html",
+      "title": "Privacy · the reading page",
+      "x": 3360,
       "y": 7240,
       "w": 390,
       "h": 844,
@@ -2013,7 +2040,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 6562,
+      "h": 6781,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -2022,7 +2049,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 5318,
+      "h": 5698,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2031,7 +2058,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4361,
+      "h": 4646,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -2040,7 +2067,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 6349,
+      "h": 6491,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -2058,7 +2085,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 5404,
+      "h": 5846,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2103,7 +2130,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 10258,
+      "h": 10327,
       "page": "profile",
       "title": "Profile · flow map"
     },
@@ -2544,6 +2571,15 @@
       "title": "Signing · after Close, where the act lands",
       "x": 2880,
       "y": 964,
+      "w": 390,
+      "h": 844,
+      "page": "patterns"
+    },
+    {
+      "file": "DidntSign.dc.html",
+      "title": "Didn't sign · everything that waits for you",
+      "x": 2880,
+      "y": 1928,
       "w": 390,
       "h": 844,
       "page": "patterns"
@@ -3101,6 +3137,15 @@
       "file": "PostNotFound.dc.html",
       "title": "Post · no such post",
       "x": 2880,
+      "y": 4676,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
+      "file": "PostUnreachable.dc.html",
+      "title": "Post · can't reach the server",
+      "x": 4800,
       "y": 4676,
       "w": 390,
       "h": 844,

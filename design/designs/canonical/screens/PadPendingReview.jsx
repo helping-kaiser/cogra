@@ -18,6 +18,9 @@
    feed's stance-face edge in `graph.json` carries the case). If the key goes
    again, `PadPending` owns the anchor once more.
 
+   The line stands in the card's row-line slot under the action row, as on
+   `PadPending` (jakob 2026-12-07, point 2 (a)).
+
    REGISTERED under the `feed` prefix (seam 248), `PadPending`'s names. */
 export const NODE = "feed";
 export function Screen() {

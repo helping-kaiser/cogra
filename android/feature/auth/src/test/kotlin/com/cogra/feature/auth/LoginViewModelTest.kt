@@ -161,6 +161,30 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `a_store_that_cannot_read_the_locked_set_deletes_nothing_and_the_retry_opens_it`() = runTest(dispatcher) {
+        // A1: a read failure is no proof of a dead lock — the nearest drawn
+        // state is the release with no answer: didn't send, retry, no notice.
+        sessions.logInOutcome = Outcome.Success(u1Grant)
+        val id = lockedU1()
+        custody.unreadable = true
+        val vm = viewModel()
+        vm.fillAndSubmit(forget = true)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(tokens.current()).isNull()
+        assertThat(custody.isLocked("u1")).isTrue()
+        assertThat(custody.lockId("u1")).isEqualTo(id)
+
+        custody.unreadable = false
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(tokens.current()).isEqualTo(u1Grant.tokens)
+        assertThat(custody.custodyOf("u1")).containsKey("draft")
+        assertThat(notices.lockLost.first()).isFalse()
+        assertThat(sessions.logIns).isEqualTo(1)
+    }
+
+    @Test
     fun aChangedCredentialDropsTheHeldSessionAndLogsInAgain() = runTest(dispatcher) {
         sessions.logInOutcome = Outcome.Success(u1Grant)
         locks.online = false

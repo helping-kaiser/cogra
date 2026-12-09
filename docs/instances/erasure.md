@@ -99,9 +99,11 @@ mechanism itself is the same one-way transition either way.
 - **The identity association is forgotten.** The person ↔ actor
   map is CoGra service state, never graph state; deleting it is a
   genuine deletion of operational data. No credential CoGra holds
-  links the person to the actor afterward.
+  links the person to the actor afterward; the retention archive
+  keeps the removed profile under its hold (§4), and backups keep
+  everything until they age out (about 30 days).
 - **The Registration bundle's payloads are removed.** Profile
-  content — bio, display name, avatar and cover digests — rides
+  content — bio, display name and avatar digests — rides
   the actor's Registration payloads
   ([nodes.md §1](../primitive/nodes.md#1-l1-node-types-the-shared-graph));
   removal drops every record in the bundle to its reduced
@@ -113,11 +115,12 @@ mechanism itself is the same one-way transition either way.
   values are removed and archived per §4. The handle is account
   state rather than a profile field, so `actors.handle` is the one
   value redacted in place, to the unique form below.
-- **The avatar and cover assets** in blob storage are removed and
-  archived; their digests remain committed in the (now removed)
-  witnessed payloads.
+- **The avatar asset** in blob storage is moved to the
+  operator-only held store and kept under its hold; its digest
+  remains committed in the (now removed) witnessed payloads.
 - **Private per-user state** (preferences, bookmarks,
-  hidden-actor lists, the seen-list, chat read state) is
+  hidden-actor lists, the seen-list, chat read state, the
+  notification list and its seen pointer) is
   **deleted outright** — the
   named operational carve-outs of
   [layers.md §4](../primitive/layers.md#4-layers-on-postgres-side-display-content).
@@ -213,7 +216,7 @@ self-service path triggered the removal:
   evidence-retention window otherwise. The requester cannot
   shorten it: removal hides, the archive remembers, and only
   hold expiry destroys.
-- **Ordinary profile PII** (display name, bio, avatar, cover,
+- **Ordinary profile PII** (display name, bio, avatar,
   prior profile revisions) — typically a short or zero hold,
   expirable on user request per DSGVO storage minimization.
 
@@ -259,15 +262,17 @@ lives in [api-spec.md](../implementation/api-spec.md).
    path** post-execution — payload removal is one-way, and the
    platform commits to the redaction once executed.
 
-**An applicant's deletion is immediate.** An applicant whose
-address is unfunded has nothing on L1 — nothing is on the graph to
-redact and no one's standing to protect — so the five steps do not
-apply: one in-app press deletes the account, credentials,
-application, staged acts and any key backup at once, with no mailed
-link and no grace period, and every session ends. A funded
-applicant cannot take that path: approval has already burned for
-its address and staged the Registration, so nothing may vanish
-under it. Until that Registration lands, no deletion opens; once it
+**An applicant's deletion is immediate.** An applicant whose signed
+approval of its Registration was never sent to L1 has nothing on L1
+— nothing is on the graph to redact and no one's standing to
+protect — so the five steps do not apply: one in-app press deletes
+the account, credentials, application, staged acts and any key
+backup at once, with no mailed link and no grace period, and every
+session ends. If an approval funded the address, the burn beneath
+L1 and the address's funding row stay — the address is never funded
+again — and the voucher's Opinion, which can no longer be ordered,
+is expired with the account. Once the Registration was sent, no
+deletion opens until it lands: it is an L1 fact on its way. Once it
 lands — vouched or not — the account has a node, and the member path
 above applies.
 

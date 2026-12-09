@@ -8,6 +8,7 @@ package com.cogra.feature.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
@@ -42,7 +43,13 @@ class SecurityNoticeCardTest {
     private fun bounds(tag: String): Rect =
         compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
 
-    private fun render(state: HomeUiState, onChangePassword: () -> Unit = {}, onGotIt: () -> Unit = {}) {
+    private fun render(
+        state: HomeUiState,
+        onChangePassword: () -> Unit = {},
+        onGotIt: () -> Unit = {},
+        surface: ApplicationSurface = ApplicationSurface.FEED,
+        notice: @Composable () -> Unit = { SecurityNoticeCard(onChangePassword, onGotIt) },
+    ) {
         compose.setContent {
             Box(Modifier.width(360.dp).testTag("host")) {
                 StatusBanners(
@@ -51,7 +58,8 @@ class SecurityNoticeCardTest {
                     onResend = {},
                     onResumePending = {},
                     onStartKeyCeremony = {},
-                    securityNotice = { SecurityNoticeCard(onChangePassword, onGotIt) },
+                    application = ApplicationCardActions(surface = surface),
+                    securityNotice = notice,
                 )
             }
         }
@@ -116,5 +124,23 @@ class SecurityNoticeCardTest {
     fun theCardStandsWhileTheAccountStateStillLoads() {
         render(HomeUiState(loading = true))
         compose.onNodeWithTag("security_notice").assertExists()
+    }
+
+    @Test
+    fun theOwnProfileNeverComposesTheNoticeSoItStaysKeptForTheFeed() {
+        // Seam 513 item 24: the notice shows on the feed only. Never composing
+        // the slot on the profile means its route, and with it the one way to
+        // `Got it`, never runs there — the kept notice waits for the feed.
+        var composed = 0
+        render(
+            applicant,
+            surface = ApplicationSurface.PROFILE,
+            notice = {
+                composed++
+                SecurityNoticeCard({}, {})
+            },
+        )
+        compose.onNodeWithTag("security_notice").assertDoesNotExist()
+        assertThat(composed).isEqualTo(0)
     }
 }

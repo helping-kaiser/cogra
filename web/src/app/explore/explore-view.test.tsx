@@ -412,6 +412,44 @@ describe("Explore at rest", () => {
 });
 
 describe("Explore searching", () => {
+  // ExploreSearch.md:5 — explore.searchField and the trigger row under it
+  // collapse together on the way down and return together on the way up, as
+  // History's search top does: one CollapsingTop holds both.
+  it("explore_search_md_5_the_field_and_the_trigger_row_collapse_and_return_together", async () => {
+    serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
+    renderExplore();
+    const region = screen.getByTestId("collapsing-top");
+    // At rest the field stands in the flow: nothing pins it, nothing hides it.
+    expect(region).toContainElement(field());
+    expect(region.className).not.toContain("sticky");
+
+    type("salt");
+    const trigger = screen.getByTestId(byNode("explore.filterTrigger"));
+    expect(region).toContainElement(field());
+    expect(region).toContainElement(trigger);
+    expect(region.className).toContain("sticky");
+
+    // jsdom has no layout: the region is 100px tall over a 900px window.
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+    Object.defineProperty(region, "offsetHeight", { value: 100, configurable: true });
+    (region.previousElementSibling as HTMLElement).getBoundingClientRect = () =>
+      ({ top: -window.scrollY }) as DOMRect;
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      await act(async () => {
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      });
+    };
+    await scrollTo(600);
+    expect(region.className).toContain("-translate-y-");
+    await scrollTo(0);
+    expect(region.className).toContain("translate-y-0");
+    expect(region).toContainElement(screen.getByTestId(byNode("explore.filterTrigger")));
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+  });
+
   it("explore_search_md_3_results_refine_as_the_reader_types_once_typing_settles", async () => {
     const asks = serveSearch((ask) => answer([{ node: post("p1", `${ask.query} maps`) }]));
     renderExplore({ debounceMs: 30 });

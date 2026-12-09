@@ -198,9 +198,15 @@ function isOwn(giver: TracePerson | null, context: TraceContext): boolean {
   return giver !== null && giver.id === context.viewer;
 }
 
-/** The giver as a subject: `@ada`, or `Deleted account` where none fronts it (SR-G12). */
-function subject(giver: TracePerson | null): string {
-  return giver === null ? "Deleted account" : `@${giver.handle}`;
+/**
+ * The giver as a note names it: `@ada`, or, where the account is gone, `a
+ * deleted account` — the naming a removed or deleted thing's author takes —
+ * capitalised at the head of the note (RankHop.md:11, copy-voice "A step in
+ * words, every family").
+ */
+function subject(giver: TracePerson | null, head = true): string {
+  if (giver !== null) return `@${giver.handle}`;
+  return head ? "A deleted account" : "a deleted account";
 }
 
 /**
@@ -232,11 +238,40 @@ function familyOf(step: TraceStep): RecordFamily | null {
 }
 
 /**
- * A step's title (RankPath.md:15-31), in the second person for the reader's
- * own steps in their own view and the third person for everyone else's —
- * the lender's included, under a borrowed view.
+ * A step's row title (RankPath.md:21-37): it names NO GIVER — the faces above
+ * the steps say who gave it — so `Published it`, `Opinion of @tobias`,
+ * `How they feel about #saltmaps`; the reader's own steps keep `Your` / `you`
+ * in their own view, and under a borrowed view every step takes the other
+ * person's form (:37). A record row says what it is in these same words
+ * (RankRecords.md:15).
  */
 export function stepTitle(path: TracePath, step: TraceStep, context: TraceContext): string {
+  const own = isOwn(giverOf(step, path, context), context) && !context.borrowed;
+  const object = thingName(path, step.to, context);
+  const carrier = step.through.length > 0 ? thingName(path, step.through[0]!, context) : null;
+  switch (familyOf(step)) {
+    case "AFFINITY":
+      return own ? `How you feel about ${object}` : `How they feel about ${object}`;
+    case "PUBLISH":
+      return object === "it" && context.targetKind === "comment" ? "Wrote it" : `Published ${object}`;
+    case "REVIEW":
+      return `Replied to ${object}`;
+    case "REFERENCE":
+      return carrier === null ? `Cited ${object}` : `Cited ${object} in ${carrier}`;
+    case "TAG":
+      return carrier === null ? `Tagged ${object}` : `Tagged ${object} ${carrier}`;
+    default:
+      return own ? `Your opinion of ${object}` : `Opinion of ${object}`;
+  }
+}
+
+/**
+ * The step as its note names it where it stands alone (RankHop.md:7; the
+ * records' line, RankRecords.md:3-5): by its place AND its giver, by handle —
+ * `Your opinion of @ada`, `@ada's opinion of @tobias`, `@mira's opinion of
+ * @ada` under a borrowed view.
+ */
+export function stepNoteTitle(path: TracePath, step: TraceStep, context: TraceContext): string {
   const giver = giverOf(step, path, context);
   const own = isOwn(giver, context) && !context.borrowed;
   const who = own ? "You" : subject(giver);
@@ -244,7 +279,7 @@ export function stepTitle(path: TracePath, step: TraceStep, context: TraceContex
   const carrier = step.through.length > 0 ? thingName(path, step.through[0]!, context) : null;
   switch (familyOf(step)) {
     case "AFFINITY":
-      return own ? `How you feel about ${object}` : `How ${who} feels about ${object}`;
+      return own ? `How you feel about ${object}` : `How ${subject(giver, false)} feels about ${object}`;
     case "PUBLISH":
       return object === "it" && context.targetKind === "comment" ? `${who} wrote it` : `${who} published ${object}`;
     case "REVIEW":
@@ -305,7 +340,7 @@ export function stepSecondLine(path: TracePath, step: TraceStep, context: TraceC
   if (isOwnPublishOfTarget(path, step)) {
     const giver = giverOf(step, path, context);
     const thing = context.targetKind === "comment" ? "the comment" : "the post";
-    const whose = isOwn(giver, context) && !context.borrowed ? "Your" : `${subject(giver)}'s`;
+    const whose = isOwn(giver, context) && !context.borrowed ? "Your" : `${handleOf(giver)}'s`;
     return `${whose} own opinion rides ${thing}`;
   }
   return `${opinionsCount(carryingHop(step).records.length)} behind it`;
@@ -481,7 +516,7 @@ export function memberSum(path: TracePath, step: TraceStep): { pDirected: number
 const CLIPPED_FOLD = "Added up, they go past the limit an opinion can reach, so the step carries the limit.";
 export const CLIPPED_RECORDS = "Added up, these go past the limit an opinion can reach, so the step carries the limit.";
 
-/** The note over a step: its title alone, `Your opinion of @ada` (RankHop.md:7). */
+/** The note over a step: its note title alone, `Your opinion of @ada` (RankHop.md:7). */
 export function placeNote(title: string): string {
   return title;
 }
@@ -510,8 +545,21 @@ export function foldNote(path: TracePath, step: TraceStep, context: TraceContext
  * opinion of @ada.`, in the third person for a step another gave.
  */
 export function recordsNote(title: string, n: number): string {
-  const step = title.startsWith("Your ") ? `your ${title.slice("Your ".length)}` : title.startsWith("How you ") ? `how you ${title.slice("How you ".length)}` : title;
+  const lowered = ["Your ", "How you ", "A deleted account"].find((head) => title.startsWith(head));
+  const step = lowered === undefined ? title : `${title[0]!.toLowerCase()}${title.slice(1)}`;
   return n === 1 ? `The record behind ${step}.` : `The ${countWord(n)} records behind ${step}.`;
+}
+
+/**
+ * Whether the records open under a line naming their step (RankRecords.md:3-5,
+ * copy-voice "The floor's two lines"): an opinion's alone. A publish, a
+ * comment, a citation or a tag has one record and no line over it, its row
+ * saying what it is (jakob 2026-12-07, point 7 (a)). A feeling about a topic
+ * is the pad's opinion of it and keeps its line (build reading).
+ */
+export function recordsLineStands(step: TraceStep): boolean {
+  const family = familyOf(step);
+  return family !== "PUBLISH" && family !== "REVIEW" && family !== "REFERENCE" && family !== "TAG";
 }
 
 /** A record's age: the ladder, a date past thirty days (RankRecords.md:13). */

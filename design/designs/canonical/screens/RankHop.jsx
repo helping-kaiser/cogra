@@ -35,7 +35,9 @@ export function Screen() {
           <PathTrace people={[SCORE_VIEWER, ADA_FACED]} size={32} node="trace" />
         </div>
 
-        <QuietNote node="note">Your opinion of @ada</QuietNote>
+        <QuietNote node="note">
+          <TraceStepLine text="Your opinion of @ada" />
+        </QuietNote>
 
         <StepSummary
           pair={{ pDirected: 0.55, pInterest: 0.2 }}

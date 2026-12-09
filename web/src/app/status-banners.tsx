@@ -17,6 +17,7 @@ import { fetchMe, type MeUser } from "@/lib/api/auth-api";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
 import { useRegistrationFlow, useRegistrationProgress } from "@/lib/signing/provider";
+import { part, testAttributes } from "@/lib/ui/data-node";
 import { TransportError } from "@/lib/ui/transport-error";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
@@ -25,23 +26,26 @@ import { ApplicantStatus } from "./applicant-status";
 import { MemberStatus } from "./member-status";
 
 /**
- * PR-62's one-time notice: the sign-in found this account's custody locked on
- * this browser, the server could no longer open the lock, and the locked copy
- * was deleted.
- *
- * PLACEHOLDER WORDS — ruled "words are design's" (seam 179 item 3; vehicle
- * ruled at seam 109 item 82) and not yet drawn. Held in this one constant so
- * the drawn sentence replaces it in one place.
+ * THE DEAD LOCK'S NOTICE (FeedLockLost.md; `FeedLockLost`, `code` = `none`,
+ * `wording` = `browser`): the sign-in found this account's set locked on this
+ * browser, the lock could no longer open it, and what it held was deleted.
+ * The sign-in posts it only when no key is left here, which on a browser is
+ * the account with no recovery code: a browser never locks a backed key.
  */
+export const LOCK_LOST_TITLE = "Your key is gone for good";
 export const LOCK_LOST_NOTICE =
-  "Your key was locked on this browser, but the lock can no longer be opened, so the locked copy is gone. If you made a recovery code, you can restore your key with it.";
+  "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.";
+
+const LOCK_LOST_NODE = { path: "feed.lockLostNotice" } as const;
 
 /**
  * WHERE THE SECURITY NOTICE STANDS (FeedSecurityNotice.jsx: the card is
  * `FeedList`'s first child, full width, above the posts and above an
  * applicant's cards). A list that heads with it provides its head element
- * here and the card renders into it; without one (the profile) the card
- * stands where the banners are rendered.
+ * here and the card renders into it; without one the card stands where the
+ * banners are rendered. The feed is its only surface: no board draws it on the
+ * own profile, and a pending card waits for the feed until Got it (jakob,
+ * seam 513 item 24).
  */
 export const SecurityNoticeHead = createContext<HTMLElement | null>(null);
 
@@ -71,6 +75,29 @@ function SecurityNotice({ onDismiss }: { onDismiss: () => void }) {
           <button
             type="button"
             data-testid="security_notice_dismiss"
+            onClick={onDismiss}
+            className={pillClassName({ variant: "outlined" })}
+          >
+            Got it
+          </button>
+        </div>
+      </TaskCard>
+    </div>
+  );
+}
+
+/**
+ * The security notice's vehicle (FeedLockLost.md): the olive task card, the
+ * brand ring and the mark, `Got it` alone, outlined, and no other control.
+ */
+function LockLostNotice({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col">
+      <TaskCard tone="notice" title={LOCK_LOST_TITLE} body={LOCK_LOST_NOTICE} node={LOCK_LOST_NODE}>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            {...testAttributes(part(LOCK_LOST_NODE, "dismiss"))}
             onClick={onDismiss}
             className={pillClassName({ variant: "outlined" })}
           >
@@ -150,29 +177,23 @@ export function StatusBanners({
 
   return (
     <section aria-label="Account status" className="flex w-full flex-col gap-4">
-      {reuseDetectedAt !== null &&
+      {surface === "feed" &&
+        reuseDetectedAt !== null &&
         (noticeHead === null ? (
           <SecurityNotice onDismiss={notices.dismiss} />
         ) : (
           createPortal(<SecurityNotice onDismiss={notices.dismiss} />, noticeHead)
         ))}
-      {lockLost && (
-        <div
-          role="alert"
-          data-testid="lock_lost_notice"
-          className="flex flex-col gap-2 rounded-medium bg-error-container p-4 text-body-medium text-on-error-container"
-        >
-          <p>{LOCK_LOST_NOTICE}</p>
-          <button
-            type="button"
-            data-testid="lock_lost_notice_dismiss"
-            onClick={notices.dismissLockLost}
-            className="self-start rounded-full px-3 py-1.5 text-label-large text-on-error-container"
-          >
-            Got it
-          </button>
-        </div>
-      )}
+      {/* At the feed's head, after the security notice and before the key's
+          card (FeedLockLost.md), the feed its only surface as the security
+          notice's. */}
+      {surface === "feed" &&
+        lockLost &&
+        (noticeHead === null ? (
+          <LockLostNotice onDismiss={notices.dismissLockLost} />
+        ) : (
+          createPortal(<LockLostNotice onDismiss={notices.dismissLockLost} />, noticeHead)
+        ))}
       {loading && (
         <p role="status" data-testid="home_loading" className="text-body-medium text-on-surface-variant">
           Loading…

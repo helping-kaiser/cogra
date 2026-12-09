@@ -222,6 +222,31 @@ describe("DetailsStep", () => {
       screen.getByLabelText("Remove this video").click();
       expect(onRemove).toHaveBeenCalledWith(VIDEO_ASSET.id);
     });
+
+    // ComposeDetailsVideo.md:35 — a clip whose re-encode failed reads as a
+    // file the server refused: That video didn't upload. with Remove it alone.
+    it("reads That video didn't upload. with Remove it alone for a clip whose re-encode failed", () => {
+      const onRemove = vi.fn();
+      const onRetry = vi.fn();
+      renderStep({
+        mode: "media",
+        assets: [
+          {
+            ...VIDEO_ASSET,
+            upload: { kind: "failed", message: "That video didn't upload.", retryable: false },
+          },
+        ],
+        onRemove,
+        onRetry,
+      });
+
+      const line = screen.getByTestId("wizard-upload-error");
+      expect(line).toHaveTextContent(/^That video didn't upload\. Remove it$/);
+      expect(within(line).queryByTestId("wizard-upload-error-retry")).toBeNull();
+      fireEvent.click(within(line).getByTestId("wizard-upload-error-remove"));
+      expect(onRemove).toHaveBeenCalledWith(VIDEO_ASSET.id);
+      expect(onRetry).not.toHaveBeenCalled();
+    });
   });
 });
 

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,11 +55,13 @@ describe("VerifyView", () => {
     server.use(verifyOk);
     const { flow } = fakeFlow();
     renderWithProviders(<VerifyView />, { flow });
-    expect(await screen.findByTestId("verify_success")).toBeInTheDocument();
+    expect(await screen.findByTestId("verify.title")).toHaveTextContent("Email verified");
     expect(flow.ensureAdvancing).toHaveBeenCalled();
-    // Verified.md: the heading and line, and Back to CoGra — the sign-in without a session.
-    expect(screen.getByTestId("verify_success")).toHaveTextContent("Email verified");
-    expect(screen.getByText("You can go back to the app — it already knows.")).toBeInTheDocument();
+    // Verified.md: the mark, the heading and the line, and Back to CoGra — the sign-in without a session.
+    expect(screen.getByTestId("verify.mark")).toBeInTheDocument();
+    expect(screen.getByTestId("verify.body")).toHaveTextContent("You can go back to the app — it already knows.");
+    expect(screen.getByTestId("verify.onward")).toHaveTextContent("Back to CoGra");
+    expect(screen.queryByTestId("verify.fault")).not.toBeInTheDocument();
     expect(screen.queryByText(/moved a step/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Back" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to CoGra" }));
@@ -100,24 +102,6 @@ describe("VerifyView", () => {
     expect(replace).toHaveBeenCalledWith("/login");
   });
 
-  it("renders a rate-limited verify as a backoff — not an invalid link, not connectivity", async () => {
-    server.use(
-      gqlLink.mutation("VerifyEmail", () =>
-        HttpResponse.json({
-          errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }],
-        }),
-      ),
-    );
-    renderWithProviders(<VerifyView />);
-    expect(await screen.findByTestId("verify_rate_limited")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
-    );
-    expect(screen.queryByTestId("verify.title")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("verify_transport_error")).not.toBeInTheDocument();
-    // The token may still be good — the retry stays available.
-    expect(screen.getByTestId("verify_retry")).toBeInTheDocument();
-  });
-
   // A dev double-invoke re-runs the effect without a second request; the one
   // answer must still land (it stood on Verifying… for ever).
   it("the_one_answer_lands_under_strict_mode", async () => {
@@ -134,16 +118,6 @@ describe("VerifyView", () => {
     params.delete("token");
     renderWithProviders(<VerifyView />);
     expect(screen.getByTestId("verify.title")).toBeInTheDocument();
-  });
-
-  it("offers a retry on a transport fault, which can then succeed", async () => {
-    server.use(gqlLink.mutation("VerifyEmail", () => HttpResponse.error()));
-    renderWithProviders(<VerifyView />);
-    expect(await screen.findByTestId("verify_transport_error")).toBeInTheDocument();
-
-    server.use(verifyOk);
-    fireEvent.click(screen.getByTestId("verify_retry"));
-    await waitFor(() => expect(screen.getByTestId("verify_success")).toBeInTheDocument());
   });
 
   // VerifyExpired.md, given a session: the account's own address, the feed as the way on.
@@ -198,5 +172,115 @@ describe("VerifyView", () => {
     fireEvent.click(screen.getByTestId("verify.resend"));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+  });
+});
+
+// Verified.md:25-31 — the link's check answered with no link: the fault leads
+// the screen over an outlined Retry, never the mark or the heading.
+describe("the link's check (Verified · link chip)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    params.clear();
+    params.set("token", "token-1");
+  });
+
+  const LIMITED = "Too many tries. Wait a little, then try again.";
+  const UNCHECKED = "Can't reach the server — this link can't be checked right now.";
+
+  /** Answers each VerifyEmail with the next handler's response, counting the asks. */
+  function answers(...replies: Array<() => Response>) {
+    const asked: unknown[] = [];
+    server.use(
+      gqlLink.mutation("VerifyEmail", ({ variables }) => {
+        asked.push(variables);
+        return replies[Math.min(asked.length, replies.length) - 1]();
+      }),
+    );
+    return asked;
+  }
+  const limited = () =>
+    HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] });
+  const internal = () => HttpResponse.json({ errors: [{ message: "boom", extensions: { code: "INTERNAL" } }] });
+  const ok = () =>
+    HttpResponse.json({ data: { verifyEmail: { __typename: "VerifyEmailPayload", ok: true, userErrors: [] } } });
+  const refusedWith = (code: string) => () =>
+    HttpResponse.json({
+      data: {
+        verifyEmail: {
+          __typename: "VerifyEmailPayload",
+          ok: false,
+          userErrors: [{ __typename: "UserError", message: "refused", code, field: null }],
+        },
+      },
+    });
+
+  async function expectFault(key: "limited" | "fault", line: string) {
+    const fault = await screen.findByTestId("verify.fault");
+    expect(fault).toHaveAttribute("data-testid-key", key);
+    expect(fault).toHaveTextContent(line);
+    expect(within(fault).getByRole("alert")).toHaveTextContent(line);
+    const retry = screen.getByTestId("verify.fault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", key);
+    expect(retry).toHaveTextContent(/^Retry$/);
+    expect(retry.className).toContain("border-outline");
+    // The line stands over Retry.
+    expect(within(fault).getByRole("alert").compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("verify.mark")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("verify.title")).not.toBeInTheDocument();
+    expect(screen.queryByText("Email verified")).not.toBeInTheDocument();
+  }
+
+  it("a_check_refused_by_its_budget_reads_the_budget_line_over_retry_and_never_the_mark", async () => {
+    answers(limited);
+    renderWithProviders(<VerifyView />);
+    await expectFault("limited", LIMITED);
+    expect(screen.queryByText(UNCHECKED)).not.toBeInTheDocument();
+  });
+
+  it("a_check_with_no_answer_reads_the_reset_links_own_line_over_retry", async () => {
+    answers(() => HttpResponse.error());
+    renderWithProviders(<VerifyView />);
+    await expectFault("fault", UNCHECKED);
+    expect(screen.queryByText(LIMITED)).not.toBeInTheDocument();
+  });
+
+  it("a_check_answered_with_a_fault_reads_as_no_answer", async () => {
+    answers(internal);
+    renderWithProviders(<VerifyView />);
+    await expectFault("fault", UNCHECKED);
+  });
+
+  it("retry_checks_the_same_link_again_and_the_screen_answers_as_the_check_does", async () => {
+    const asked = answers(() => HttpResponse.error(), limited, ok);
+    const { flow } = fakeFlow();
+    renderWithProviders(<VerifyView />, { flow });
+    await expectFault("fault", UNCHECKED);
+    fireEvent.click(screen.getByTestId("verify.fault.retry"));
+    await waitFor(() => expect(screen.getByTestId("verify.fault")).toHaveAttribute("data-testid-key", "limited"));
+    await expectFault("limited", LIMITED);
+    fireEvent.click(screen.getByTestId("verify.fault.retry"));
+    expect(await screen.findByTestId("verify.title")).toHaveTextContent("Email verified");
+    expect(screen.queryByTestId("verify.fault")).not.toBeInTheDocument();
+    expect(asked).toEqual([
+      { input: { verificationToken: "token-1" } },
+      { input: { verificationToken: "token-1" } },
+      { input: { verificationToken: "token-1" } },
+    ]);
+    expect(flow.ensureAdvancing).toHaveBeenCalledTimes(1);
+  });
+
+  it("a_used_or_expired_link_opens_verify_expired_never_the_fault", async () => {
+    answers(refusedWith("VERIFICATION_TOKEN_INVALID"));
+    renderWithProviders(<VerifyView />);
+    expect(await screen.findByTestId("verify.title")).toHaveTextContent("This link doesn't work anymore");
+    expect(screen.queryByTestId("verify.fault")).not.toBeInTheDocument();
+  });
+
+  it("an_answered_refusal_of_another_kind_keeps_verify_expired_never_the_fault", async () => {
+    answers(refusedWith("EMAIL_IN_USE"));
+    renderWithProviders(<VerifyView />);
+    expect(await screen.findByTestId("verify.title")).toHaveTextContent("This link doesn't work anymore");
+    expect(screen.queryByTestId("verify.fault")).not.toBeInTheDocument();
+    expect(screen.queryByText("Email verified")).not.toBeInTheDocument();
   });
 });

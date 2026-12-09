@@ -145,6 +145,22 @@ export type AssetUpload =
     }
   | { readonly kind: "failed"; readonly message: string; readonly retryable: boolean };
 
+/**
+ * The row's line for an asset the server will never serve — a clip whose
+ * re-encode failed reads as a file the server refused (ComposeUploading.md:27):
+ * `That video didn't upload.` with `Remove it` alone. A seal's gate says
+ * `The video didn't upload.` for the same clip.
+ */
+export const SERVER_REFUSED = {
+  picture: "One picture didn't upload.",
+  video: "That video didn't upload.",
+} as const;
+
+/** Whether a failed clip is one the server refused to serve (its re-encode failed). */
+export function serverRefusedClip(upload: AssetUpload): boolean {
+  return upload.kind === "failed" && !upload.retryable && upload.message === SERVER_REFUSED.video;
+}
+
 export type PickedAsset = {
   /** Stable for the asset's whole life in the draft, including across a restore. */
   readonly id: string;

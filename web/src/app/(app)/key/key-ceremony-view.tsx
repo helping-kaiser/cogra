@@ -1,27 +1,89 @@
 "use client";
 
 // The key ceremony (auth.md "Application" step 3; Android's
-// KeyCeremonyScreen).
+// KeyCeremonyScreen), drawn by design/designs/canonical/screens/KeyCeremony.jsx
+// (registered `keyCeremony`) with its two dialogs: KeyConfirm over `Create my
+// recovery code`, KeyDecline over `Not now`. Neither dialog is registered in
+// nodes.json, so they keep their own test ids.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import type { DeclineAnswer, DeclinedKey, PreparedKey } from "@/lib/identity/key-ceremony";
+import { ceremonyBackHref } from "@/lib/identity/key-custody-routes";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
-import { Button } from "@/lib/ui/button";
-import { Card } from "@/lib/ui/card";
-import { RecoveryCode } from "@/lib/ui/recovery-code";
-import { TransportError } from "@/lib/ui/transport-error";
+import { useStanceData } from "@/lib/stance/provider";
+import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { PageHeader } from "@/lib/ui/page-header";
+import { pressFaultLine } from "@/lib/ui/recovery-code";
+import { DialogSurface } from "@/lib/ui2/dialog-surface";
+import { PillButton } from "@/lib/ui2/pill-button";
+import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
 
-export function KeyCeremonyView() {
+const SCREEN: DataNode = { path: "keyCeremony" };
+
+/** The ceremony's ending (RecoveryCode.md:33). */
+export const KEY_MADE_AND_BACKED_UP = "Key made and backed up.";
+
+/** The code road's ending over a key the account already runs on (RecoveryCode.md, jakob 2026-12-04, question 34). */
+export const VOID_RECOVERY_CODE = "That code doesn't work for this account. You can make a new one in settings.";
+
+/** The declined offer's ending (KeyDecline.md:15). */
+export const KEY_MADE_NO_BACKUP = "Key made — no backup yet. You can make a code in settings.";
+
+/** The pledge, the web's `wording` (KeyCeremony.md:37, `KEY_PLEDGE_VALS`). */
+export const KEY_PLEDGE =
+  "Everything you publish is signed with a key that is created on this browser and stays in your hands — CoGra never holds it and can never reissue it.";
+
+const KEY_NOTE =
+  "A recovery code is the one way to bring your key to another device, or back after a loss. It is shown once; you keep it somewhere safe.";
+
+const DECLINE_BODY =
+  "Without a recovery code, losing this device means losing your key. Your sign-in survives, but no one — including CoGra — can bring the key back. You can still create a code later, from settings, while the key exists.";
+
+// No board draws ACTOR_KEY_IN_USE; the explanation the screen gave before
+// KeyDecline was built stands in the dialog's fault slot (a design-backlog ask).
+const KEY_IN_USE_LINE =
+  "This device's signing key already belongs to another account. Sign in to that account to use it — a key can only ever back one account.";
+
+/** The dialog's fault line for an attach that did not go through (KeyDecline.md:17-19). */
+function declineFaultLine(answer: Exclude<DeclineAnswer, { kind: "attached" | "approvedMeanwhile" }>): string {
+  if (answer.kind === "refused" && answer.errors.some((e) => e.code === "ACTOR_KEY_IN_USE")) return KEY_IN_USE_LINE;
+  return pressFaultLine(answer);
+}
+
+/**
+ * `from` is the door the ceremony was opened by (`?from=settings` from a key
+ * row in settings, else the applicant's feed): where its back arrow and its
+ * end return (KeyCeremony.md:27-31, RecoveryCode.md:33, KeyDecline.md:15).
+ */
+export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   const ceremony = useKeyCeremony();
   const flow = useRegistrationFlow();
   const progress = useRegistrationProgress();
   const router = useRouter();
+  const home = ceremonyBackHref(from);
 
   const [inProgress, setInProgress] = useState(false);
-  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [prepared, setPrepared] = useState<PreparedKey | null>(null);
+  const recoveryCode = prepared?.code ?? null;
   const [confirmingDecline, setConfirmingDecline] = useState(false);
-  const [attachError, setAttachError] = useState<"network" | "keyInUse" | null>(null);
+  const [askingReady, setAskingReady] = useState(false);
+  const [declineLine, setDeclineLine] = useState<string | null>(null);
+  // A press in flight, read synchronously: `I accept the risk` refuses a
+  // second press until the attach answers, and never dims (KeyDecline.md:13).
+  const pressing = useRef(false);
+
+  // Whether the account already has a recovery backup, asked once as the
+  // ceremony opens so the decline's ending need not wait on it: a declined
+  // key's attach makes none, so the answer stands for the whole ceremony.
+  const stanceData = useStanceData();
+  const backedUp = useRef<Promise<boolean | null> | null>(null);
+  const backedUpRead = () => (backedUp.current ??= stanceData.keyBackedUp());
+  useEffect(() => {
+    backedUp.current ??= stanceData.keyBackedUp();
+  }, [stanceData]);
 
   // Already attached and not mid-ceremony: nothing to do here.
   const attached = progress?.kind === "awaitingApproval" && progress.keyAttached;
@@ -31,162 +93,207 @@ export function KeyCeremonyView() {
 
   // THE CODE SCREEN IS A TRAP (design/readme.md §13, entry): no back
   // affordance, and the only way out is the code typed or pasted back. The
-  // code is minted here, shown exactly once and never stored, so a
-  // navigation that leaves this screen destroys it — on the web that is the
-  // Back gesture and the reload, neither of which a drawn screen can refuse
-  // by simply omitting a control.
-  //
-  // Back is absorbed by an extra history entry: the press lands on the
-  // sentinel, which is this same URL, and the handler puts another one back.
-  // Next.js documents `window.history.pushState` as router-integrated, so
-  // the entry stays in step with the App Router
-  // (node_modules/next/dist/docs/01-app/01-getting-started/04-linking-and-navigating.md
-  // "Native History API"). Reload and tab-close get `beforeunload`, whose
-  // `preventDefault` is MDN's own way to ask the browser for its
-  // leave-this-page confirmation
-  // (https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event).
+  // browser's back is held by the code screen itself (`RecoveryCode`). Reload
+  // and tab-close get `beforeunload`, whose `preventDefault` is MDN's own way
+  // to ask the browser for its leave-this-page confirmation
+  // (https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event)
+  // — a courtesy only: nothing exists before the press, so leaving costs the
+  // unconfirmed code and nothing else (RecoveryCode.md:41).
   const showingCode = recoveryCode !== null;
   useEffect(() => {
     if (!showingCode) return;
-    const hold = () => window.history.pushState(null, "", window.location.href);
     const confirmLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
-    hold();
-    window.addEventListener("popstate", hold);
     window.addEventListener("beforeunload", confirmLeaving);
-    return () => {
-      window.removeEventListener("popstate", hold);
-      window.removeEventListener("beforeunload", confirmLeaving);
-    };
+    return () => window.removeEventListener("beforeunload", confirmLeaving);
   }, [showingCode]);
 
-  const finish = () => {
+  // Approved meanwhile: the ceremony ends into the feed, whose head is the
+  // member's key-elsewhere card — no line, no Retry, no snackbar
+  // (KeyCeremony.md:33, RecoveryCode.md:37, KeyDecline.md:21).
+  const endIntoFeed = () => {
     flow.ensureAdvancing();
     router.replace("/");
   };
 
-  const mintAndAttach = async (): Promise<boolean> => {
+  // The declined offer's key, minted at its first press and held for every
+  // retry: an attach whose answer was lost may have landed, and a fresh mint
+  // would replace what may already be the account's only bound key.
+  const declined = useRef<DeclinedKey | null>(null);
+
+  // `Create my recovery code` asks first (KeyConfirm.md:3): nothing is made
+  // and no code shows until `Show my code` answers.
+  const onAccept = () => {
+    if (inProgress || prepared !== null) return;
+    setAskingReady(true);
+  };
+
+  // Mints and seals in memory only; the key is kept, attached and backed up
+  // at the typed-back press (RecoveryCode.md:33, KeyConfirm.md:15).
+  const onShowCode = async () => {
+    if (inProgress || prepared !== null) return;
+    setAskingReady(false);
     setInProgress(true);
-    setAttachError(null);
-    await ceremony.createActorKey();
-    const outcome = await ceremony.attachActorKey();
-    if (outcome.kind !== "success") {
-      setInProgress(false);
-      setAttachError(
-        outcome.kind === "refused" && outcome.errors.some((e) => e.code === "ACTOR_KEY_IN_USE")
-          ? "keyInUse"
-          : "network",
-      );
-      return false;
+    const next = await ceremony.prepareBackedKey();
+    setInProgress(false);
+    setPrepared(next);
+  };
+
+  // `I accept the risk` (KeyDecline.md:13-21): the dialog stays up until the
+  // attach answers; a fault keeps it up with its line and `Retry`.
+  const onAcceptRisk = async () => {
+    if (pressing.current) return;
+    pressing.current = true;
+    setInProgress(true);
+    let answer: DeclineAnswer;
+    try {
+      declined.current ??= await ceremony.createActorKey();
+      answer = await declined.current.attach();
+    } catch (cause) {
+      answer = { kind: "failed", cause };
     }
-    return true;
+    switch (answer.kind) {
+      case "attached":
+        // A decline over a key that already has a backup never says "no
+        // backup" (KeyDecline.md, point 4): the account's backup, read when
+        // the ceremony opened, picks the line. A read that did not answer
+        // keeps the no-backup line, the declined key being a new one but for
+        // the rare key the account already ran on.
+        carrySnackbar((await backedUpRead()) === true ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
+        flow.ensureAdvancing();
+        router.replace(home);
+        return;
+      case "approvedMeanwhile":
+        endIntoFeed();
+        return;
+      default:
+        setDeclineLine(declineFaultLine(answer));
+        setInProgress(false);
+        pressing.current = false;
+    }
   };
 
-  const onAccept = async () => {
-    if (inProgress || recoveryCode !== null) return;
-    if (!(await mintAndAttach())) return;
-    const code = await ceremony.createPendingBackup();
-    // The code shows even when the upload fails — the blob stays parked
-    // and every poll pass retries.
-    await ceremony.uploadPendingBackup();
-    setInProgress(false);
-    setRecoveryCode(code);
-  };
-
-  const onConfirmDecline = async () => {
-    if (inProgress) return;
+  // Go back, the scrim, system Back and Escape: closed onto the ceremony with
+  // nothing made — refused while the attach is out (KeyDecline.md:3-11).
+  const closeDecline = () => {
+    if (pressing.current) return;
     setConfirmingDecline(false);
-    if (!(await mintAndAttach())) return;
-    setInProgress(false);
-    finish();
+    setDeclineLine(null);
   };
+
+  if (prepared !== null) {
+    return (
+      <RecoveryCodeScreen
+        testId="backup_code"
+        code={prepared.code}
+        onConfirmed={async () => {
+          const answer = await prepared.confirm();
+          switch (answer.kind) {
+            case "backedUp":
+              // RecoveryCode.md:33: back where the ceremony began, and the
+              // snackbar says so there — carried, since this screen is gone
+              // by the time it shows.
+              carrySnackbar(KEY_MADE_AND_BACKED_UP);
+              flow.ensureAdvancing();
+              router.replace(home);
+              return null;
+            case "approvedMeanwhile":
+              endIntoFeed();
+              return null;
+            case "alreadyAttached":
+              // The slot already held the key the account runs on, so nothing
+              // was kept and nothing uploaded: the code just noted backs
+              // nothing. The ceremony ends as for an account whose key is
+              // attached, back where it began, and the snackbar there says
+              // the code is void (RecoveryCode.md; ApplicantWaiting's
+              // `ending` = `void-code`) — never `Key made and backed up.`.
+              carrySnackbar(VOID_RECOVERY_CODE);
+              router.replace(home);
+              return null;
+            default:
+              return pressFaultLine(answer);
+          }
+        }}
+      />
+    );
+  }
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-12">
-      <h1 className="text-headline-small">Your key, your actor</h1>
-
-      {recoveryCode === null ? (
-        <>
-          <p className="text-body-medium text-on-surface-variant">
-            Your posts, relationships, and standing belong to a signing key that lives only on your
-            devices — CoGra never holds it. A recovery code lets you restore that key if this
-            browser is lost. We recommend creating one now.
-          </p>
-          {attachError === "network" && <TransportError testId="ceremony_attach_error" />}
-          {attachError === "keyInUse" && (
-            <p
-              role="alert"
-              data-testid="ceremony_key_in_use"
-              className="text-body-medium text-error"
-            >
-              This device&apos;s signing key already belongs to another account. Sign in to that
-              account to use it — a key can only ever back one account.
-            </p>
-          )}
-          {inProgress && (
-            <p role="status" data-testid="backup_progress" className="text-body-medium text-on-surface-variant">
-              Working…
-            </p>
-          )}
-          {!confirmingDecline && (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      {/* The arrow is a link to where the ceremony was opened from, and
+          nothing is made by it (KeyCeremony.md:25-31). */}
+      <PageHeader backHref={home} backLabel="Back" node={part(SCREEN, "header")} />
+      <div className="flex flex-1 flex-col px-6 pb-8 pt-2">
+        <h1 className="m-0 text-headline-small" {...testAttributes(part(SCREEN, "title"))}>
+          Your key
+        </h1>
+        <p className="m-0 mt-2 text-body-large" {...testAttributes(part(SCREEN, "body"))}>
+          {KEY_PLEDGE}
+        </p>
+        <p className="m-0 mt-4 text-body-medium text-on-surface-variant" {...testAttributes(part(SCREEN, "note"))}>
+          {KEY_NOTE}
+        </p>
+        {/* Filled create, outlined later (KeyCeremony.md:23). */}
+        <div className="mt-6 flex flex-col gap-2">
+          <PillButton testId="backup_accept" node={part(SCREEN, "create")} full onClick={onAccept}>
+            Create my recovery code
+          </PillButton>
+          <PillButton
+            testId="backup_decline"
+            node={part(SCREEN, "later")}
+            variant="outlined"
+            full
+            onClick={() => {
+              if (!inProgress) setConfirmingDecline(true);
+            }}
+          >
+            Not now
+          </PillButton>
+        </div>
+      </div>
+      {askingReady && (
+        // KeyConfirm: Cancel, the scrim, Back and Escape close it with
+        // nothing made; `Show my code` is the filled answer.
+        <DialogSurface
+          title="Ready to record your code?"
+          body={[
+            "The next screen shows your recovery code — 26 characters, shown once, meant only for your eyes. Have somewhere safe ready to keep it, and you stay on that screen until the code is confirmed.",
+          ]}
+          onDismiss={() => setAskingReady(false)}
+          testId="key_confirm"
+          actions={
             <>
-              <Button testId="backup_accept" onClick={onAccept} disabled={inProgress}>
-                Create my recovery code
-              </Button>
-              <Button
-                testId="backup_decline"
-                variant="outline"
-                onClick={() => setConfirmingDecline(true)}
-                disabled={inProgress}
-              >
-                Not now
-              </Button>
+              <PillButton testId="key_confirm_cancel" variant="text" onClick={() => setAskingReady(false)}>
+                Cancel
+              </PillButton>
+              <PillButton testId="key_confirm_show" onClick={() => void onShowCode()}>
+                Show my code
+              </PillButton>
             </>
-          )}
-          {confirmingDecline && (
-            /* Material's dialog surface and shape (§2.4, §4): a step above the
-               card tier, since it interrupts rather than sits in the flow. */
-            <div
-              role="alertdialog"
-              aria-labelledby="decline-title"
-              aria-describedby="decline-consequence"
-              className="flex flex-col gap-3 rounded-extra-large bg-surface-container-high p-4"
-            >
-              <h2 id="decline-title" className="text-headline-small">
-                Continue without a backup?
-              </h2>
-              <p
-                id="decline-consequence"
-                data-testid="backup_decline_consequence"
-                className="text-body-medium text-on-surface-variant"
-              >
-                If this browser&apos;s data is lost, your posts, relationships, and standing are
-                permanently lost with it. Your login would survive, but the actor behind it can
-                never be restored. You can create a backup later in Settings.
-              </p>
-              <Button testId="backup_decline_confirm" onClick={onConfirmDecline}>
-                I accept the risk
-              </Button>
-              <Button
-                testId="backup_decline_cancel"
-                variant="outline"
-                onClick={() => setConfirmingDecline(false)}
-              >
+          }
+        />
+      )}
+      {confirmingDecline && (
+        // KeyDecline: THE SAFE ANSWER IS THE FILLED ONE — Go back; accepting
+        // the risk stays the quiet text button the reader has to mean.
+        <DialogSurface
+          title="Continue without a backup?"
+          body={[DECLINE_BODY]}
+          onDismiss={closeDecline}
+          locked={inProgress}
+          testId="key_decline"
+          line={declineLine ?? undefined}
+          lineTestId="key_decline_line"
+          actions={
+            <>
+              <PillButton testId="backup_decline_confirm" variant="text" onClick={() => void onAcceptRisk()}>
+                {declineLine === null ? "I accept the risk" : "Retry"}
+              </PillButton>
+              <PillButton testId="backup_decline_cancel" onClick={closeDecline}>
                 Go back
-              </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <Card>
-            <RecoveryCode
-              testId="backup_code"
-              code={recoveryCode}
-              explainer="Write this code down and keep it somewhere safe. It is shown only this once — CoGra cannot recover it for you."
-              onConfirmed={finish}
-            />
-          </Card>
-        </>
+              </PillButton>
+            </>
+          }
+        />
       )}
     </main>
   );

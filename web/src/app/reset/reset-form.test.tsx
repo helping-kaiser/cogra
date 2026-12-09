@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -90,6 +90,10 @@ const rateLimited = (operation: string) =>
   gqlLink.mutation(operation, () =>
     HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] }),
   );
+
+/** An answered fault on the errors array — INTERNAL, or a BAD_INPUT (which names no field on that tier). */
+const answeredFault = (operation: string, code: "INTERNAL" | "BAD_INPUT") =>
+  gqlLink.mutation(operation, () => HttpResponse.json({ errors: [{ message: "fault", extensions: { code } }] }));
 
 const SIGN_IN_ONLY =
   "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, with your recovery code.";
@@ -183,6 +187,19 @@ describe("the reset request (Reset)", () => {
     expect(screen.getByTestId("reset.email.input")).toHaveValue("a@b.c");
     expect(screen.queryByTestId("reset_requested")).not.toBeInTheDocument();
   });
+
+  // Reset.md:21 — an answered INTERNAL or fieldless BAD_INPUT is not "no answer".
+  it.each(["INTERNAL", "BAD_INPUT"] as const)(
+    "an_answered_%s_keeps_the_field_and_says_the_not_through_line",
+    async (code) => {
+      server.use(answeredFault("RequestPasswordReset", code));
+      renderWithProviders(<ResetForm />);
+      requestFor();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+      expect(screen.getByTestId("reset.email.input")).toHaveValue("a@b.c");
+      expect(screen.queryByTestId("reset_requested")).not.toBeInTheDocument();
+    },
+  );
 
   it("renders a rate-limited request as a backoff — no sent-email claim, no connectivity copy", async () => {
     server.use(rateLimited("RequestPasswordReset"));
@@ -355,6 +372,20 @@ describe("the new password (ResetNew)", () => {
     expect(newInput("password")).toHaveValue("long enough password");
     expect(newInput("confirm")).toHaveValue("long enough password");
   });
+
+  // ResetNew.md:45 — an answered INTERNAL or fieldless BAD_INPUT is not "no answer".
+  it.each(["INTERNAL", "BAD_INPUT"] as const)(
+    "an_answered_%s_keeps_the_fields_and_says_the_not_through_line",
+    async (code) => {
+      server.use(answeredFault("ConfirmPasswordReset", code));
+      await renderNew();
+      fillConfirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+      expect(newInput("password")).toHaveValue("long enough password");
+      expect(newInput("confirm")).toHaveValue("long enough password");
+      expect(nav.replace).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // ResetExpired.jsx / ResetExpired.md
@@ -423,14 +454,34 @@ describe("the link's check (ResetNew · ResetExpired)", () => {
     expect(await screen.findByLabelText("New password")).toBeInTheDocument();
   });
 
-  it("a_check_that_gets_no_answer_opens_the_form_whose_press_still_meets_a_spent_link", async () => {
+  // ResetNew.md:5-7 — nothing for the first 200ms, then Loading… at the column's head.
+  it("the_check_in_flight_stands_bare_then_reads_loading_and_never_the_form", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     server.use(
-      gqlLink.query("PasswordResetLink", () => HttpResponse.error()),
-      confirmRefused("RESET_TOKEN_INVALID"),
+      gqlLink.query("PasswordResetLink", async () => {
+        await held;
+        return HttpResponse.json({
+          data: { passwordResetLink: { __typename: "PasswordResetLinkCheck", email: LINK_EMAIL } },
+        });
+      }),
     );
-    await renderNew();
-    fillConfirm();
-    expect(await screen.findByRole("heading", { level: 1, name: "This link doesn't work anymore" })).toBeInTheDocument();
+    renderWithProviders(<ResetForm />);
+    try {
+      expect(screen.queryByTestId("reset.loading")).not.toBeInTheDocument();
+      expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+      const loading = await screen.findByTestId("reset.loading");
+      expect(loading).toHaveTextContent(/^Loading…$/);
+      expect(loading).toHaveAttribute("role", "status");
+      expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    } finally {
+      // An unanswered check would hold the next tests' requests behind it.
+      release();
+    }
+    expect(await screen.findByLabelText("New password")).toBeInTheDocument();
+    expect(screen.queryByTestId("reset.loading")).not.toBeInTheDocument();
   });
 
   it("a_null_answer_shows_the_expired_state", async () => {
@@ -467,5 +518,101 @@ describe("the link's check (ResetNew · ResetExpired)", () => {
       expect(carries(link.getAttribute("href") ?? link.getAttribute("action"))).toBe(false);
     }
     for (const call of nav.replace.mock.calls) expect(carries(String(call[0]))).toBe(false);
+  });
+});
+
+// ResetNew.md:9-15 — a check that did not answer with the link: reset.fault
+// over an outlined Retry in the form's place, NEVER the form.
+describe("the link's check that did not answer (ResetNew · link chip)", () => {
+  beforeEach(() => {
+    nav.search = "token=token-1";
+  });
+
+  const LIMITED = "Too many tries. Wait a little, then try again.";
+  const UNCHECKED = "Can't reach the server — this link can't be checked right now.";
+
+  /** Answers each check with the next reply, counting the asks. */
+  function answers(...replies: Array<() => Response>) {
+    const asked: unknown[] = [];
+    server.use(
+      gqlLink.query("PasswordResetLink", ({ variables }) => {
+        asked.push(variables);
+        return replies[Math.min(asked.length, replies.length) - 1]();
+      }),
+    );
+    return asked;
+  }
+  const limited = () =>
+    HttpResponse.json({ errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }] });
+  const internal = () => HttpResponse.json({ errors: [{ message: "boom", extensions: { code: "INTERNAL" } }] });
+  const live = () =>
+    HttpResponse.json({ data: { passwordResetLink: { __typename: "PasswordResetLinkCheck", email: LINK_EMAIL } } });
+  const spent = () => HttpResponse.json({ data: { passwordResetLink: null } });
+
+  async function expectFault(key: "limited" | "fault", line: string) {
+    const fault = await screen.findByTestId("reset.fault");
+    expect(fault).toHaveAttribute("data-testid-key", key);
+    const alert = within(fault).getByRole("alert");
+    expect(alert).toHaveTextContent(line);
+    const retry = screen.getByTestId("reset.fault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", key);
+    expect(retry).toHaveTextContent(/^Retry$/);
+    expect(retry.className).toContain("border-outline");
+    expect(alert.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // NEVER the form stands.
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "Set a new password" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("reset.commit")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("reset.loading")).not.toBeInTheDocument();
+  }
+
+  it("a_check_that_gets_no_answer_reads_the_links_line_over_retry_and_never_the_form", async () => {
+    answers(() => HttpResponse.error());
+    renderWithProviders(<ResetForm />);
+    await expectFault("fault", UNCHECKED);
+  });
+
+  it("a_check_answered_with_a_fault_internal_reads_the_same_line", async () => {
+    answers(internal);
+    renderWithProviders(<ResetForm />);
+    await expectFault("fault", UNCHECKED);
+  });
+
+  it("a_check_refused_by_its_budget_reads_the_budget_line_over_the_same_retry", async () => {
+    answers(limited);
+    renderWithProviders(<ResetForm />);
+    await expectFault("limited", LIMITED);
+    expect(screen.queryByText(UNCHECKED)).not.toBeInTheDocument();
+  });
+
+  it("an_answered_refusal_of_another_kind_never_opens_the_form", async () => {
+    answers(() =>
+      HttpResponse.json({ errors: [{ message: "no", extensions: { code: "FORBIDDEN" } }] }),
+    );
+    renderWithProviders(<ResetForm />);
+    await expectFault("fault", UNCHECKED);
+  });
+
+  it("retry_checks_the_same_link_again_and_opens_the_form_when_it_is_live", async () => {
+    const asked = answers(() => HttpResponse.error(), limited, live);
+    renderWithProviders(<ResetForm />);
+    await expectFault("fault", UNCHECKED);
+    fireEvent.click(screen.getByTestId("reset.fault.retry"));
+    await waitFor(() => expect(screen.getByTestId("reset.fault")).toHaveAttribute("data-testid-key", "limited"));
+    await expectFault("limited", LIMITED);
+    fireEvent.click(screen.getByTestId("reset.fault.retry"));
+    expect(await screen.findByLabelText("New password")).toBeInTheDocument();
+    expect(screen.queryByTestId("reset.fault")).not.toBeInTheDocument();
+    expect(asked).toEqual([{ token: "token-1" }, { token: "token-1" }, { token: "token-1" }]);
+  });
+
+  it("retry_opens_reset_expired_when_the_link_is_spent", async () => {
+    answers(limited, spent);
+    renderWithProviders(<ResetForm />);
+    await expectFault("limited", LIMITED);
+    fireEvent.click(screen.getByTestId("reset.fault.retry"));
+    expect(await screen.findByRole("heading", { level: 1, name: "This link doesn't work anymore" })).toBeInTheDocument();
+    expect(screen.queryByTestId("reset.fault")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 });

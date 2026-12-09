@@ -50,6 +50,7 @@ import { useHostSnack } from "@/lib/saved/save-row";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { backFor, EXPLORE_COLD, tagOrigin, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
+import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { useLineCut } from "@/lib/ui/line-cut";
@@ -57,6 +58,8 @@ import { useNameFit } from "@/lib/ui/name-fit";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
 import { useScrollHost } from "@/lib/ui/scroll-host";
+import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
+import { useOriginPlace } from "@/lib/reel/origin-memory";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { ShareButton } from "@/lib/ui/share-button";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -64,9 +67,12 @@ import { AFFINITY_AXES } from "@/lib/ui/stance-format";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TaggedRow } from "@/lib/ui/tagged-row";
 import { TransportError } from "@/lib/ui/transport-error";
+import { DialogSurface } from "@/lib/ui2/dialog-surface";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { QuietNote } from "@/lib/ui2/quiet-note";
 
 /** The page's registered prefix (nodes.json `TagPage`, round 60). */
 const NODE = "tagPage";
@@ -79,11 +85,44 @@ export const TAG_UNREACHABLE = "Can't reach the server — this tag can't load r
 export const TAG_NOT_FOUND = "This tag doesn't exist.";
 /** A legal name nothing carries (TagPageEmpty.md:3). */
 export const TAG_EMPTY = "Nothing carries this tag right now.";
+/** Every thing that carries the tag is removed and the feed's Removed is off (TagPage.md:63). */
+export const TAG_ONLY_REMOVED = "Only removed things carry this tag right now.";
+
+/**
+ * The quiet line under the last standing thing: how many removed things the
+ * feed's filter leaves out of this list (TagPage.md:61; copy-voice, the tag's
+ * glimpse). One reads in the house's singular, the numeral kept.
+ */
+export const tagLeftOutLine = (count: number) =>
+  count === 1 ? "1 removed thing isn't shown." : `${count} removed things aren't shown.`;
+/** The "?" dialog's title, which is also the dot's accessible name (TagPage.jsx `HelpDot`). */
+export const TAG_LEFT_OUT_HELP_TITLE = "Removed things";
+/** The "?" dialog's two paragraphs (`TAG_LEFT_OUT_HELP`, _shared.jsx). */
+export const TAG_LEFT_OUT_HELP = [
+  "A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.",
+  "This list follows your feed's filter: while Removed is off there, removed things are left out here.",
+] as const;
+
+/**
+ * The page's read plus how many removed things the feed's filter left out of
+ * it, kept together so a return from the stream restores the line with the list.
+ */
+type TagRead = HashtagDetail & { readonly leftOut: number };
 
 export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
   const client = useApolloClient();
-  const [hashtag, setHashtag] = useState<HashtagDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const host = useScrollHost();
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+  const reader = phase === "signedIn" ? account : null;
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the page as
+  // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
+  // — this tag's page, opened from the same origin.
+  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host);
+  const returned = origin.returned;
+  const [hashtag, setHashtag] = useState<TagRead | null>(returned);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
   // copied link and every aftermath of a card's menu — a hide's Undo, a save.
@@ -95,10 +134,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   // THE FEED'S FILTER, AS THE FEED OPENS WITH IT: the one committed in the
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
-  const phase = useAuthPhase();
-  const account = useActiveAccountId();
-  const reader = phase === "signedIn" ? account : null;
-
   const refresh = useCallback(() => {
     let cancelled = false;
     void fetchHashtagDetail(client, name).then((outcome) => {
@@ -118,9 +153,14 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         // own menus stands as its mark until the next read. A removed post
         // and a removed comment alike (round 58).
         const feedFilter = readCommittedFeedFilter(reader) ?? readReaderDefault(reader);
+        // The count is what this filter left out of the read, taken here so a
+        // thing removed from the page's own menu (a mark until the next read)
+        // never joins it.
+        const standing = outcome.value.taggedContent.filter(({ node }) => admitsRemoved(feedFilter, node));
         setHashtag({
           ...outcome.value,
-          taggedContent: outcome.value.taggedContent.filter(({ node }) => admitsRemoved(feedFilter, node)),
+          taggedContent: standing,
+          leftOut: outcome.value.taggedContent.length - standing.length,
         });
       }
     });
@@ -129,12 +169,18 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     };
   }, [client, name, reader]);
 
-  useEffect(() => refresh(), [refresh]);
+  // A RETURN FROM THE STREAM READS NOTHING: its list is the one left, for as
+  // long as the page is this tag's for this reader.
+  const restoredFor = useRef(returned === null ? null : `${name}\n${reader}`);
+  useEffect(() => {
+    if (restoredFor.current === `${name}\n${reader}`) return;
+    restoredFor.current = null;
+    return refresh();
+  }, [refresh, name, reader]);
 
   // A POST OR COMMENT CARD WHOLLY ON SCREEN JOINS HISTORY (History.md:5) —
   // the card's own node, never its author or the topic. The topic's own
   // header is a page rendering, not tracked in H1 (`seen-tracker.ts`).
-  const host = useScrollHost();
   const listRef = useRef<HTMLUListElement>(null);
   const seenIds = useMemo(
     () =>
@@ -174,16 +220,23 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
   // two-line rule (`useNameFit`) with the heading's 12px floor.
   const [holdName, nameFit] = useNameFit<HTMLParagraphElement>(`#${hashtag?.name.value ?? ""}`, TAG_NAME_FLOOR);
+  // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
+  // pins": the topic page is in the Collapses column, and on web the
+  // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the
+  // header — the full name, the topic's row, the not-found and failed states —
+  // keeps its own top, as before.
   const header = (title: string, named: boolean) => (
-    <PageHeader
-      title={title}
-      backHref={back.href}
-      backScroll={false}
-      backLabel={back.label}
-      backTestId="topic-back"
-      node={named ? { path: `${NODE}.header` } : undefined}
-      titleRef={named ? holdTitle : undefined}
-    />
+    <CollapsingTop flush>
+      <PageHeader
+        title={title}
+        backHref={back.href}
+        backScroll={false}
+        backLabel={back.label}
+        backTestId="topic-back"
+        node={named ? { path: `${NODE}.header` } : undefined}
+        titleRef={named ? holdTitle : undefined}
+      />
+    </CollapsingTop>
   );
   const asked = `#${name}`;
 
@@ -234,6 +287,19 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   const tagName = hashtag.name.value;
+  // Nothing stands in the list because the filter left every tagged thing
+  // out, not because nothing carries the tag (TagPage.md:63).
+  const onlyRemoved = hashtag.taggedContent.length === 0 && hashtag.leftOut > 0;
+  const leftOutLine = (className: string) => (
+    <div className={className} data-testid={`${NODE}.leftOut`}>
+      <QuietNote node={{ path: `${NODE}.leftOut.line` }}>{tagLeftOutLine(hashtag.leftOut)}</QuietNote>
+      <HelpDot
+        ariaLabel={TAG_LEFT_OUT_HELP_TITLE}
+        onOpen={() => setHelpOpen(true)}
+        node={{ path: `${NODE}.leftOut.help` }}
+      />
+    </div>
+  );
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:71;
   // Reel.md:3, "a tag page's list, whose clips are the ones tagged with that
   // tag"): the posts this page lists, in its order, narrowed by the stream's
@@ -243,6 +309,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // origin it was opened with; its bar lights the root this page stands in
   // (`streamBack`, `streamOriginToken`).
   const openTagStream = (startId: string) => {
+    origin.hold(hashtag);
     openStream({
       origin: { kind: "tag", name, from },
       rows: hashtag.taggedContent.flatMap(({ node }) => (node.__typename === "Post" ? [node] : [])),
@@ -314,9 +381,17 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       {hashtag.taggedContent.length === 0 && (
         // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
         // board's 4px 24px 0 wrapper around it is the page's, unregistered
-        // (TagPageEmpty.jsx).
-        <div className="px-6 pt-1">
-          <EmptyState title={TAG_EMPTY} testId="topic-empty" node={{ path: `${NODE}.empty` }} />
+        // (TagPageEmpty.jsx). When every tagged thing is removed and the
+        // feed's Removed is off, the empty place carries its own sentence and
+        // the quiet line stands inside the same inset, 8px under it
+        // (`TagPageBody`'s `all`, _shared.jsx).
+        <div className={`px-6 pt-1${onlyRemoved ? " flex flex-col gap-2" : ""}`}>
+          <EmptyState
+            title={onlyRemoved ? TAG_ONLY_REMOVED : TAG_EMPTY}
+            testId="topic-empty"
+            node={{ path: `${NODE}.empty` }}
+          />
+          {onlyRemoved && leftOutLine("flex items-center gap-2")}
         </div>
       )}
       {/* THE TAG PAGE'S ONE STAGE: "ALWAYS at most one clip plays on the tag
@@ -341,7 +416,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             );
             if (node.__typename === "Post") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <PostCard
@@ -374,7 +449,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             }
             if (node.__typename === "Comment") {
               return (
-                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id }}>
+                <li key={node.id} {...{ [SEEN_ATTRIBUTE]: node.id, [ANCHOR_ATTRIBUTE]: node.id }}>
                   {claim(
                     node.id,
                     <CommentFeedCard
@@ -404,6 +479,24 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           })}
         </ul>
       </StageHost>
+      {/* THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:61; the
+          board's `leftOut` row, 8px gap, 4px 16px 0): there only while the
+          feed's Removed is off and the read left something out, with the "?"
+          at its end opening the reason. */}
+      {hashtag.leftOut > 0 && !onlyRemoved && leftOutLine("flex items-center gap-2 px-4 pt-1")}
+      {helpOpen && (
+        <DialogSurface
+          title={TAG_LEFT_OUT_HELP_TITLE}
+          body={TAG_LEFT_OUT_HELP}
+          onDismiss={() => setHelpOpen(false)}
+          testId="topic-left-out-dialog"
+          actions={
+            <Button testId="topic-left-out-close" onClick={() => setHelpOpen(false)}>
+              Close
+            </Button>
+          }
+        />
+      )}
       {/* One region for the list: a copied link, a menu's aftermath. */}
       <Snackbar
         testId="topic-snackbar"

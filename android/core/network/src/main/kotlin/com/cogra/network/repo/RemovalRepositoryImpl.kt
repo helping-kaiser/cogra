@@ -15,6 +15,7 @@ import com.cogra.domain.removal.RemovalRepository
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.CommentRemovalQuery
+import com.cogra.network.graphql.CommentThreadPostQuery
 import com.cogra.network.graphql.PostRemovalQuery
 import com.cogra.network.graphql.RemoveContentMutation
 import com.cogra.network.payload
@@ -50,6 +51,10 @@ class RemovalRepositoryImpl @Inject constructor(
                 data.comment?.removal?.let { removalOf(it.at, it.by) }
             }
         }
+    }
+
+    override suspend fun threadPostOf(commentId: String): Outcome<String?> = guard.run {
+        client.query(CommentThreadPostQuery(commentId)).fetch().map { data -> data.comment?.post?.id }
     }
 
     /** The removal's own moment, wrapped so a still-settling node's null is a value. */

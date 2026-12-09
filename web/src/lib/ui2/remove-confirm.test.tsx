@@ -12,6 +12,11 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
+import { useState } from "react";
+
+import type { Removal } from "@/lib/api/removal-api";
+import { RemovalLine } from "@/lib/removal/removal-line";
+
 import { RemoveConfirm, type RemoveKind } from "./remove-confirm";
 
 const REMOVED_AT = "2026-10-28T09:00:00Z";
@@ -201,19 +206,21 @@ describe("RemoveConfirm (RemoveConfirm.md)", () => {
   // pair AND the line That didn't send. Try again. stands in it AND Remove
   // reads Retry AND the post is not removed — a FORBIDDEN answer in the
   // not-through line instead (NetworkError.md:13: an answer, never no answer)
-  const refusal = () =>
+  const refusal = (code: "FORBIDDEN" | "BAD_INPUT") =>
     HttpResponse.json({
       data: {
         removeContent: {
           __typename: "RemoveContentPayload",
           records: [],
-          userErrors: [{ __typename: "UserError", code: "FORBIDDEN", message: "not the author", field: null }],
+          userErrors: [{ __typename: "UserError", code, message: "no", field: null }],
         },
       },
     });
   it.each([
     ["the answer is lost", "lost", "That didn't send. Try again."],
     ["the server refuses FORBIDDEN", "refused", "That didn't go through. Try again."],
+    // FeedRemoveConfirm.md:15 — a BAD_INPUT naming no field is an answered refusal.
+    ["the server refuses BAD_INPUT naming no field", "badInput", "That didn't go through. Try again."],
     // NetworkError.md:13 — an INTERNAL on the errors array is an answer too.
     ["the server answers INTERNAL", "internal", "That didn't go through. Try again."],
   ] as const)("keeps the dialog up with the line and Retry when %s", async (_, how, line) => {
@@ -223,7 +230,7 @@ describe("RemoveConfirm (RemoveConfirm.md)", () => {
           ? HttpResponse.error()
           : how === "internal"
             ? HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "INTERNAL" } }] })
-            : refusal(),
+            : refusal(how === "badInput" ? "BAD_INPUT" : "FORBIDDEN"),
       ),
     );
     const { onClose, onRemoved } = mount();
@@ -323,5 +330,132 @@ describe("CommentRemoveConfirm (CommentRemoveConfirm.md)", () => {
     fireEvent.click(screen.getByTestId("remove"));
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(sent).toEqual([]);
+  });
+});
+
+// THE CLOSED ROAD (RemoveConfirm.md:21-29): a host that takes the dialog down
+// on close, as every host does, with the node's own row line beside it.
+describe("the removal closed on (RemoveConfirm.md:21-29)", () => {
+  let release: (answer: "lost" | "taken") => void = () => {};
+
+  function gated() {
+    return gqlLink.mutation("RemoveContent", async ({ variables }) => {
+      sent.push({ record: variables.record as string });
+      const answer = await new Promise<"lost" | "taken">((resolve) => {
+        release = resolve;
+      });
+      return answer === "lost"
+        ? HttpResponse.error()
+        : HttpResponse.json({
+            data: { removeContent: { __typename: "RemoveContentPayload", records: [], userErrors: [] } },
+          });
+    });
+  }
+
+  function Host({ onRemoved }: { onRemoved: (removal: Removal) => void }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button type="button" data-testid="raise" onClick={() => setOpen(true)} />
+        <RemovalLine node="p1" testId="row-line" />
+        {open && (
+          <RemoveConfirm
+            kind="post"
+            nodeId="p1"
+            record="rec-p1"
+            onClose={() => setOpen(false)}
+            onRemoved={onRemoved}
+            testId="remove"
+          />
+        )}
+      </>
+    );
+  }
+
+  function mountHost() {
+    sent = [];
+    const onRemoved = vi.fn();
+    server.use(gated());
+    renderWithProviders(<Host onRemoved={onRemoved} />, { store: storeFor("u1") });
+    return { onRemoved };
+  }
+
+  // :21 Keep it reads Close from the press itself, filled and live.
+  it("reads Close in Keep it's place from the press, filled and live, never dimmed", async () => {
+    mountHost();
+    const atRest = keepButton().className;
+    fireEvent.click(removeButton());
+    expect(keepButton()).toHaveTextContent("Close");
+    expect(keepButton().className).toBe(atRest);
+    expect(keepButton()).not.toHaveAttribute("aria-disabled");
+    // Answered only once it has reached the server, so nothing is left hanging.
+    await waitFor(() => expect(sent).toHaveLength(1));
+    release("taken");
+  });
+
+  // :23 Close goes, the removal goes on, the row reads Removing…; :25 taken,
+  // the host gets the mark and the line goes.
+  it("closes on Close while the removal goes on, its wait on the row, then hands the mark", async () => {
+    const { onRemoved } = mountHost();
+    fireEvent.click(removeButton());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(screen.queryByTestId("row-line")).not.toBeInTheDocument();
+    fireEvent.click(keepButton());
+    expect(screen.queryByTestId("remove")).not.toBeInTheDocument();
+    expect(screen.getByTestId("row-line")).toHaveTextContent("Removing…");
+    release("taken");
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledWith(expect.objectContaining({ by: "AUTHOR" })));
+    await waitFor(() => expect(screen.queryByTestId("row-line")).not.toBeInTheDocument());
+    expect(sent).toHaveLength(1);
+  });
+
+  // :23 Escape and the scrim are ways out too, never cancelling.
+  it.each([
+    ["Escape", () => fireEvent(screen.getByTestId("remove"), new Event("cancel", { cancelable: true }))],
+    ["the scrim", () => fireEvent.click(screen.getByTestId("remove"))],
+  ] as const)("closes on %s while the removal is out", async (_, leave) => {
+    mountHost();
+    fireEvent.click(removeButton());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    leave();
+    expect(screen.queryByTestId("remove")).not.toBeInTheDocument();
+    expect(screen.getByTestId("row-line")).toHaveTextContent("Removing…");
+    release("taken");
+  });
+
+  // :27 not through after close: the row's failure line and Retry, never the
+  // dialog's words; :29 Retry asks the same removal again.
+  it("reads That didn't go through. with Retry on the row when it fails after close", async () => {
+    const { onRemoved } = mountHost();
+    fireEvent.click(removeButton());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    fireEvent.click(keepButton());
+    release("lost");
+    const line = await screen.findByText("That didn't go through.");
+    expect(screen.getByTestId("row-line")).toHaveAttribute("role", "alert");
+    expect(line.className).toContain("text-error");
+    expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(onRemoved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("row-line-retry"));
+    await waitFor(() => expect(sent).toEqual([{ record: "rec-p1" }, { record: "rec-p1" }]));
+    release("taken");
+    await waitFor(() => expect(onRemoved).toHaveBeenCalled());
+  });
+
+  // Raised again over a removal still out, the dialog is its surface again —
+  // Close, Removing… past 200ms — and closes when it is taken.
+  it("takes the removal back when the dialog is raised again over it", async () => {
+    const { onRemoved } = mountHost();
+    fireEvent.click(removeButton());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    fireEvent.click(keepButton());
+    fireEvent.click(screen.getByTestId("raise"));
+    expect(keepButton()).toHaveTextContent("Close");
+    expect(screen.queryByTestId("row-line")).not.toBeInTheDocument();
+    fireEvent.click(removeButton());
+    release("taken");
+    await waitFor(() => expect(screen.queryByTestId("remove")).not.toBeInTheDocument());
+    expect(onRemoved).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveLength(1);
   });
 });

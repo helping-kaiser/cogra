@@ -52,11 +52,14 @@ import { ActorChip } from "./actor-chip";
 import { Card } from "./card";
 import { useClampFold } from "./clamp-fold";
 import { part, testAttributes, type DataNode } from "./data-node";
+
 import { Icon } from "./icons";
 import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
+import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { RemovalLine } from "@/lib/removal/removal-line";
 import {
   VeilPart,
   PostMedia,
@@ -72,6 +75,9 @@ import { StanceControl } from "./stance-control";
 import { shortTimestamp } from "./timestamp";
 import { TopicsLine } from "./topics-line";
 import { WRITTEN } from "./written";
+
+/** The tags-and-references sheet as the detail registers it (nodes.json, RefsSheet). */
+const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /* THE CLAMPS — the media law's drawn ones (title 1 line, body 18, description
    2; tmp_dev/2026-09-11-mvp-design-queue-rulings.md): the description is the
@@ -306,6 +312,7 @@ export function PostCard({
   // layout stands.
   const narrow = useNarrowShare();
   const comfort = useComfortLine(post.id);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
 
   const redacted = payloadIsRedacted(post);
   const media = !redacted && hasMedia(post);
@@ -593,11 +600,15 @@ export function PostCard({
             open={refsOpen}
             onClose={() => setRefsOpen(false)}
             topics={post.topics}
+            count={referenceCount}
             references={cited.references}
             failed={cited.failed}
             onRetry={cited.retry}
             from={doorFrom}
             here={tagHere}
+            // Registered over the detail (RefsSheet.jsx `postDetail`); a list's
+            // card raises the same sheet unregistered.
+            node={detail ? REFS_SHEET : undefined}
             testId={`${testId}-refs-sheet`}
           />
         </>
@@ -667,6 +678,7 @@ export function PostCard({
           target={{ id: post.id, kind: "post", label: "this post" }}
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
+          rowSlot={rowSlot}
         />
         {scoreOrigin !== undefined && (
           <ScoreSlot
@@ -706,11 +718,16 @@ export function PostCard({
           />
         )}
       </div>
-      {/* THE ROW LINE, under the face (RowSigning.md): here, a read-side
-          comfort on this post that did not go through — its save or unsave
-          reverted. The hold's two states ride the same master once the stance
-          lanes wire them. */}
-      {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      {/* THE ROW-LINE SLOT, inside the card under the action row
+          (RowSigning.md:25; `PostCard.jsx`'s `rowLine`): the stance's own
+          lines first, placed there by the control (`rowSlot`), then a
+          read-side comfort on this post that did not go through — its save or
+          unsave reverted — and the author's removal after its dialog closed
+          (FeedRemoveConfirm.md:29, RemoveConfirm.md:37). */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId}>
+        {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+        <RemovalLine node={post.id} testId={`${testId}-removal-line`} />
+      </RowLineSlot>
     </Card>
   );
 }

@@ -22,8 +22,7 @@ query NotificationBell {
 #
 # The subject's selection is Saved's: a post carries its mime types for the
 # untitled stand-in, a comment carries its thread's post (`Comment.post`),
-# which a mention or citation carried by a comment names (`in <title>`) and
-# a comment row opens on. Statuses ride along so a removed or sensitive
+# which a comment row opens on. Statuses ride along so a removed or sensitive
 # thing reads through its own mark.
 query Notifications($after: String) {
   me {
@@ -71,9 +70,14 @@ query Notifications($after: String) {
               }
               moderationStatus
               sensitiveReason
+              # The pointer to a removed post names its author: the handle,
+              # or a deleted account once the account is gone (the status).
               author {
                 id
                 handle
+                displayName {
+                  status
+                }
               }
             }
             ... on Comment {
@@ -87,9 +91,20 @@ query Notifications($after: String) {
               }
               moderationStatus
               sensitiveReason
+              # A removed comment's row reads its mark by who removed it, and
+              # a mention or citation it carries points at its author: the
+              # handle, or a deleted account once the account is gone.
+              removal {
+                at
+                by
+              }
               author {
                 id
                 handle
+                displayName {
+                  value
+                  status
+                }
               }
               post {
                 id

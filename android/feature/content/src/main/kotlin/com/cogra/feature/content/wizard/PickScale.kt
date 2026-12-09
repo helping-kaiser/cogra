@@ -77,13 +77,16 @@ internal suspend fun screenPicture(
     uri: String,
     processor: MediaProcessor,
     knownReadable: Boolean = false,
-): RefusedPick? =
-    if (!knownReadable && processor.aspectRatio(uri) == null) {
-        // No preview to draw for a file nothing can read, so no uri.
+): RefusedPick? = when {
+    // No preview to draw for a file nothing can read, so no uri.
+    !knownReadable && processor.aspectRatio(uri) == null ->
         RefusedPick(uri = null, reason = UploadFailure.UNREADABLE_FILE)
-    } else {
-        null
-    }
+    // A MOVING GIF IS REFUSED IN WORDS, never flattened in silence (backlog
+    // item 33): the pipeline keeps one frame. Asked of the grid's files too —
+    // a GIF in `MediaStore` decodes, and that is exactly the trouble.
+    processor.isAnimatedGif(uri) -> RefusedPick(uri, UploadFailure.ANIMATED_GIF)
+    else -> null
+}
 
 /**
  * Whether a re-encoded clip still exceeds what this surface sends.

@@ -35,6 +35,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +90,34 @@ class AvatarFlowViewModel @Inject constructor(
     }
 
     fun onSourceRatio(ratio: Float) = _state.update { it.copy(sourceRatio = ratio) }
+
+    private var settlingWatch: Job? = null
+
+    /**
+     * THE BADGE'S CROP HOLDS WHILE THE LAST CHANGE SETTLES (AvatarCrop.md:27-33).
+     * One profile change is in flight at a time: the server refuses a second
+     * while the first is unlanded, so the crop reads where the profile stands
+     * and, while it is pending, asks again once per epoch close until it
+     * lands — or its did-not-land card arrives, which leaves it landed too. A
+     * read with no answer says nothing: the hold stands as it was and asks
+     * again. Called by the route only when the crop was opened from the badge.
+     */
+    fun watchSettling() {
+        if (settlingWatch?.isActive == true) return
+        settlingWatch = viewModelScope.launch {
+            while (true) {
+                when (val read = profiles.myProfileLanded()) {
+                    is Outcome.Success -> {
+                        val held = read.value == false
+                        _state.update { it.copy(settling = held) }
+                        if (!held) return@launch
+                    }
+                    is Outcome.Refused, is Outcome.Failed -> Unit
+                }
+                delay(SETTLING_POLL_MS)
+            }
+        }
+    }
 
     /**
      * The framing, reported by the crop stage after every composition.
@@ -202,6 +231,9 @@ class AvatarFlowViewModel @Inject constructor(
 
 /** A circle-masked square (D13's fixed avatar crop). */
 private const val AVATAR_RATIO = 1f
+
+/** How often a held crop asks whether the last change has landed: one epoch close (deployment.md, 3 s). */
+internal const val SETTLING_POLL_MS = 3_000L
 
 private const val UNREADABLE = "That file could not be read as a picture."
 

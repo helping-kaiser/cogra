@@ -236,6 +236,21 @@ class CograNavGraphTest {
     }
 
     @Test
+    fun theSecurityNoticeShowsOnTheFeedOnlyAndStaysKeptAcrossTheOwnProfile() {
+        // Seam 513 item 24: the feed only. The own profile carries the same
+        // banner stack, and must neither show the notice nor put it away.
+        runBlocking { notices.post(Instant.parse("2026-08-10T09:30:00Z"), "u1") }
+        feedWithAPost()
+        waitForTag("security_notice")
+        compose.onNode(barSlot("profile")).performClick()
+        waitForTag("profile.band.gear")
+        assertThat(compose.onAllNodesWithTag("security_notice").fetchSemanticsNodes()).isEmpty()
+        assertThat(identity.securityNoticeAt.value).isNotNull()
+        compose.onNode(barSlot("feed")).performClick()
+        waitFor(hasTestTag("security_notice") and hasAnyAncestor(hasTestTag("feed_list")))
+    }
+
+    @Test
     fun theStorageLossNoticeShowsAboveTheGraphAndAcknowledges() {
         // Secure-store data loss is surfaced, never silent; the
         // acknowledgement clears the persisted mark.
@@ -1444,14 +1459,17 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyCeremony>()).isTrue()
 
-        // Accept the backup: mint, attach, seal, show the code once.
+        // Accept the backup: the code shows once, and nothing exists yet
+        // (RecoveryCode.md:47; KeyCeremony.md "no key exists until the
+        // typed-back code confirms").
         compose.onNodeWithTag("backup_accept").performClick()
         waitForTag("recovery_code")
-        assertThat(identity.seed).isNotNull()
-        assertThat(onboarding.attachedKeys).hasSize(1)
-        assertThat(account.uploadedBackup).isNotNull()
+        assertThat(identity.seed).isNull()
+        assertThat(onboarding.attachedKeys).isEmpty()
+        assertThat(account.uploadedBackup).isNull()
 
-        // Confirming the code — by typing it back — pops into the Home shell.
+        // Confirming the code — by typing it back — keeps, attaches and
+        // uploads at that moment (RecoveryCode.md:33), then pops into the Home shell.
         val shown = compose.onNodeWithTag("recovery_code")
             .fetchSemanticsNode()
             .config[SemanticsProperties.Text]
@@ -1462,6 +1480,13 @@ class CograNavGraphTest {
         compose.waitUntil(timeoutMillis = 30_000) {
             navController.currentBackStackEntry?.destination?.hasRoute<Feed>() == true
         }
+        assertThat(identity.seed).isNotNull()
+        // One key: the kicked poll's repair attach may send the same one
+        // again, since this fake's status still reads it unattached.
+        assertThat(onboarding.attachedKeys.toSet()).hasSize(1)
+        assertThat(account.uploadedBackup).isNotNull()
+        // Where the ceremony began, on the shell's own snackbar.
+        waitForText("Key made and backed up.")
     }
 
     // Cold-start deep links ride the same NavController.handleDeepLink

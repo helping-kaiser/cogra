@@ -52,8 +52,8 @@ WHEN tap the scrim, swipe the comments sheet down, press system Back or press Es
 
 WHEN Add a comment is pressed GIVEN the reader is a member -> the reply composer opens AND NEVER a text field takes focus in the comments sheet AND NEVER the keyboard rises over it
 
-ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting for your key under the kept pick's face GIVEN a pick is kept pending on the comment and the key is not on this device
+ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting for your key in the row-line slot under postDetail.threadSheet.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, point 5 (a)), GIVEN a pick is kept pending on the comment and the key is not on this device
 
-ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting for your review under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS postDetail.threadSheet.commentCard.actionRow.stance.pending reads Waiting for your review in the row-line slot under postDetail.threadSheet.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS the post's back arrow beneath the sheet reads Back to the profile GIVEN the thread was opened from a comment on another's profile's Comments tab — its target, Reply or its replies — and Back to your profile from one on the reader's own

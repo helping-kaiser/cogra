@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 export function ListRow({
   mark,
   title,
+  quiet = false,
   // The kind, in words. Read by everyone; it is also what makes the leading
   // mark decorative rather than load-bearing.
   kind,
@@ -30,6 +31,11 @@ export function ListRow({
 }: {
   mark: ReactNode;
   title: string;
+  /**
+   * The title is a mark in the system's voice — a removed target's
+   * `Removed by its author` (`ReferenceRow`'s `removed`) — not a name.
+   */
+  quiet?: boolean;
   kind: string;
   /**
    * Where the row leads, when what it opens is a PAGE — the references
@@ -57,7 +63,11 @@ export function ListRow({
         {mark}
       </span>
       <span className="flex min-w-0 flex-1 flex-col text-left">
-        <span className="truncate text-body-medium text-on-surface">{title}</span>
+        <span
+          className={`truncate text-body-medium ${quiet ? "text-on-surface-variant" : "text-on-surface"}`}
+        >
+          {title}
+        </span>
         <span className="text-body-small text-on-surface-variant">{kind}</span>
       </span>
       {trailing}

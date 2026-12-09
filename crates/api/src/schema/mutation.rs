@@ -195,9 +195,7 @@ fn path_refusal(path: store::DeletionPath) -> async_graphql::Error {
     wrong_deletion_path(match path {
         store::DeletionPath::Immediate => "an applicant deletes through deleteApplicantAccount",
         store::DeletionPath::ByLink => "this account deletes through requestAccountDeletion",
-        store::DeletionPath::Locked => {
-            "approval funded this account; it can be deleted once it lands"
-        }
+        store::DeletionPath::Locked => "the registration was sent; it can be deleted once it lands",
     })
 }
 
@@ -963,7 +961,9 @@ struct PrepareCommentInput {
 /// One standalone topic declaration on existing content — the gesture
 /// that adds a topic after creation, and, at `(0,0)`, the one that
 /// withdraws it. Tags are never edit fields: changing a post's topics is
-/// its own priced act (post.md §3).
+/// its own priced act (post.md §3). A tag declares the author's in-flight
+/// tags of the same content and topic as dependencies, so an earlier one
+/// never lands after it.
 #[derive(InputObject)]
 struct PrepareTagInput {
     /// The content being tagged.
@@ -2009,7 +2009,8 @@ impl Mutation {
     /// exists, so this writes only the queue entry; approving it is the
     /// ordinary approveApplicants act, with the stance values chosen
     /// there, and the entry waits with no timer. ASK_LINK_UNUSABLE when
-    /// the id is unknown, the applicant has already landed, or an
+    /// the id is unknown, the applicant's account deletion has executed,
+    /// the applicant has already landed, or an
     /// application of theirs already waits in the caller's own queue — or
     /// sits there approved, the caller's vouch still in flight; a live
     /// application in another member's queue never refuses (several
@@ -2044,8 +2045,10 @@ impl Mutation {
     /// first vouch-Opinion on any of its paths have both confirmed; a vouch
     /// that never lands lapses and its path waits again. Requires an
     /// approvable application: email verified and key attached; an
-    /// already-approved, rejected, or foreign-queue application, or one
-    /// whose applicant already landed, refuses with BAD_INPUT pinned to
+    /// already-approved, rejected, or foreign-queue application, one
+    /// whose applicant already landed, or one whose applicant's account
+    /// deletion executed (`no longer approvable`, refused before anything
+    /// is charged, funded or staged), refuses with BAD_INPUT pinned to
     /// its entry.
     async fn approve_applicants(
         &self,
@@ -2284,9 +2287,9 @@ impl Mutation {
         }
     }
 
-    /// Revoke one session (the current one if no id is given). The
-    /// associated access token cannot be invalidated mid-TTL but cannot
-    /// be refreshed past expiry.
+    /// Revoke one session (the current one if no id is given). Its access
+    /// token is refused from its next request on, and its refresh token
+    /// renews nothing.
     async fn revoke_session(
         &self,
         ctx: &Context<'_>,
@@ -2295,7 +2298,7 @@ impl Mutation {
         let v = viewer(ctx)?;
         let pool = ctx.data::<PgPool>()?;
         let target = input.session.unwrap_or(v.session_id);
-        if !store::revoke_session(pool, target, v.user_id).await? {
+        let Some(revoked) = store::revoke_session(pool, target, v.user_id).await? else {
             return Ok(RevokeSessionPayload {
                 session: None,
                 user_errors: vec![UserError::at(
@@ -2304,9 +2307,9 @@ impl Mutation {
                     vec!["session".to_string()],
                 )],
             });
-        }
+        };
         Ok(RevokeSessionPayload {
-            session: store::session(pool, target).await?.map(|row| Session {
+            session: store::session(pool, revoked).await?.map(|row| Session {
                 row,
                 current_session: Some(v.session_id),
             }),
@@ -3553,14 +3556,16 @@ impl Mutation {
     }
 
     /// Deletes an applicant account at once — DeleteAccount's applicant
-    /// case: account, credentials, application, staged acts (those carried
-    /// with the application included), key backup and device locks go
-    /// immediately, every session with them, and no mail is sent. Nothing
-    /// of it reached L1. Answers only on `User.deletionPath == IMMEDIATE`,
+    /// case: account, credentials, application, staged acts (an unsent
+    /// Registration and those carried with the application included), key
+    /// backup and device locks go immediately, every session with them,
+    /// and no mail is sent. Nothing of it reached L1. A voucher's Opinion
+    /// for it is expired with it; an approval's funding and burn stay with
+    /// the address. Answers only on `User.deletionPath == IMMEDIATE`,
     /// re-checked under the account lock: FORBIDDEN for a member, who takes
-    /// the mailed path, and for an applicant whose address approval funded
-    /// — the burn is spent and the Registration staged, so nothing may
-    /// vanish under it; once it lands, the mailed path applies.
+    /// the mailed path, and for an applicant whose Registration was sent —
+    /// it is on its way to Layer 1, so nothing may vanish under it; once it
+    /// lands, the mailed path applies.
     async fn delete_applicant_account(
         &self,
         ctx: &Context<'_>,
@@ -3724,7 +3729,9 @@ impl Mutation {
     /// conviction than one record can walk back needs several
     /// (feed-ranking.md §8.1). A bundle an empty sign left at `(0, 0)`
     /// walks back in one `(0, 0)` record; one with nothing standing — no
-    /// record, or already severed — is refused.
+    /// record, or already severed — is refused. Every counter-record
+    /// declares the in-flight records it nets as dependencies, so the
+    /// walk-back of an opinion that never lands never lands either.
     async fn prepare_severance(
         &self,
         ctx: &Context<'_>,

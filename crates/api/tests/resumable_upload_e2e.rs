@@ -900,10 +900,12 @@ async fn an_anonymous_part_is_refused_before_its_body_is_read(pool: PgPool) {
 }
 
 /// A signed-in caller the session cannot take a part from is refused from
-/// the headers too, before the body: an account that is not a member, one
-/// whose deletion executed (no login, the predicate `/graphql`'s viewer
-/// resolution reads), a member whose session it is not, and the owner naming a part outside
-/// the cut — each with the answer it always got. Before the door each was
+/// the headers too, before the body: an account that is not a member, a
+/// member whose session it is not, and the owner naming a part outside
+/// the cut — each with the answer it always got. A bearer whose sign-in
+/// session has ended — the account's deletion executed, or the owner's
+/// own session signed out — is refused as unauthenticated, as
+/// `/graphql`'s viewer resolution reads it. Before the door each was
 /// answered 413 once twice a part had been buffered.
 ///
 /// A part the caller may not send is refused before its body is buffered.
@@ -935,6 +937,13 @@ async fn a_part_the_caller_may_not_send_is_refused_before_its_body(pool: PgPool)
     no_errors(&begun, "begin refused");
     let session = begun["upload"]["id"].as_str().expect("session id");
     let part_count = begun["upload"]["partCount"].as_u64().expect("part count");
+    let signed_out = rig.log_in("owner@example.com").await;
+    rig.gql(
+        Some(&signed_out),
+        "mutation { revokeSession(input: {}) { userErrors { code } } }",
+        json!({}),
+    )
+    .await;
 
     let cases = [
         (
@@ -948,8 +957,23 @@ async fn a_part_the_caller_may_not_send_is_refused_before_its_body(pool: PgPool)
             "an account whose deletion executed",
             gone.as_str(),
             1,
-            StatusCode::FORBIDDEN,
-            json!({ "code": "FORBIDDEN", "message": "only a member may upload", "field": [] }),
+            StatusCode::UNAUTHORIZED,
+            json!({
+                "code": "UNAUTHENTICATED",
+                "message": "this endpoint needs an access token",
+                "field": [],
+            }),
+        ),
+        (
+            "the owner's own session, signed out",
+            signed_out.as_str(),
+            1,
+            StatusCode::UNAUTHORIZED,
+            json!({
+                "code": "UNAUTHENTICATED",
+                "message": "this endpoint needs an access token",
+                "field": [],
+            }),
         ),
         (
             "another member",
