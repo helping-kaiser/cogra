@@ -121,7 +121,13 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
-    fun start(id: String, landOn: String? = null) {
+    /**
+     * Opens [id]. [afterOwnEdit] — the reader's own edit opened this page
+     * (EditCompose.md:133) — makes the opening read the reader's ask: the edit
+     * they just signed lands over the copy this device held, never behind
+     * `Edited since you opened it`.
+     */
+    fun start(id: String, landOn: String? = null, afterOwnEdit: Boolean = false) {
         if (postId == id) return
         postId = id
         landOn?.let(::lookUpLanding)
@@ -136,8 +142,9 @@ class PostDetailViewModel @Inject constructor(
         // see claims the screen is still arriving when it has arrived
         // (F2-9). Only a reader's own pull reports itself. Nor is it the
         // reader asking for the newest, so a newer version it finds waits
-        // behind the line rather than landing over the opened one.
-        read(indicate = false, asked = false)
+        // behind the line rather than landing over the opened one — unless
+        // the reader's own edit opened the page, which asked for exactly it.
+        read(indicate = false, asked = afterOwnEdit)
     }
 
     /**
