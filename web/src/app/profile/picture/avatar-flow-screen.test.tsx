@@ -172,7 +172,7 @@ describe("the crop, opened from the head's change badge", () => {
     server.use(myProfileHandler(), capturingPrepare(seen));
     draw();
     fireEvent.click(await screen.findByLabelText("Back to your profile"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(seen.calls).toBe(0);
     // The pick is nobody's once the flow is left.
     expect(heldPicture()).toBeNull();
@@ -185,7 +185,7 @@ describe("the crop, opened from the head's change badge", () => {
     server.use(myProfileHandler(), capturingPrepare(seen));
     draw();
     fireEvent.click(await screen.findByLabelText("Leave"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(seen.calls).toBe(0);
   });
 
@@ -266,7 +266,7 @@ describe("a pick refused at the pick, from the badge", () => {
     draw();
     await screen.findByTestId("avatarCrop.refusal");
     fireEvent.click(screen.getByLabelText("Back to your profile"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(heldPicture()).toBeNull();
   });
 
@@ -344,7 +344,7 @@ describe("the picture's seal in its flow", () => {
   it("signs the change, lands on the profile and confirms in the snackbar", async () => {
     const signer = await toSeal();
     fireEvent.click(screen.getByTestId("avatar-seal-sign"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(
       "Signed — your profile shows it now, still settling.",
@@ -378,7 +378,7 @@ describe("the picture's seal in its flow", () => {
   it("leaves the flow from the X, nothing signed (AvatarSeal.md:45)", async () => {
     const signer = await toSeal();
     fireEvent.click(screen.getByLabelText("Leave"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
@@ -479,7 +479,7 @@ describe("the picture's seal waits on its upload", () => {
     expect(seen.calls).toBe(0);
     expect(signer.signStaged).not.toHaveBeenCalled();
     upload.answer("ok");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(seen.input).toEqual({ avatarMediaId: "m-9" });
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
@@ -545,7 +545,7 @@ describe("the picture's seal waits on its upload", () => {
     const { signer, upload } = await toGate();
     fireEvent.click(screen.getByTestId("avatar-seal-sign"));
     fireEvent.click(await screen.findByTestId("avatar-seal-back"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     upload.answer("ok");
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
   });
