@@ -10,13 +10,11 @@ ALWAYS the four facts that travel with the words stand read back between the fie
 
 ALWAYS reportProblem.facts.to ends in reportProblem.facts.to.copy, the copy glyph named Copy the address, whatever the device has for mail
 
-WHEN tap reportProblem.facts.to.copy on the web -> the report address lands on the clipboard AND the snackbar reads Copied
+WHEN tap reportProblem.facts.to.copy on the web or in the app before Android 13 -> the report address lands on the clipboard AND the snackbar reads Copied
 
-WHEN tap reportProblem.facts.to.copy in the app -> the report address lands on the clipboard AND Android's own clip confirmation answers AND NEVER the snackbar reads Copied
+WHEN tap reportProblem.facts.to.copy in the app on Android 13 and later -> the report address lands on the clipboard AND Android's own clip confirmation answers AND NEVER the snackbar reads Copied
 
-WHEN tap reportProblem.facts.to.copy GIVEN the copy does not go through -> reportProblem.facts.copyFault reads That didn't go through. with Retry at its end, under reportProblem.facts.to AND NEVER the snackbar reads Copied AND NEVER the error dialog or a notice is raised
-
-WHEN tap the Retry of reportProblem.facts.copyFault -> the copy is asked again AND the line leaves once the address lands on the clipboard
+WHEN tap reportProblem.facts.to.copy GIVEN the browser refuses the copy -> NEVER the snackbar reads Copied AND the address stays in reportProblem.facts.to as selectable text AND NEVER a line, a Retry, the error dialog or a notice answers
 
 ALWAYS the report says nothing travels with the words but the four facts and the reader's own address, and never the account, the key or anything posted
 

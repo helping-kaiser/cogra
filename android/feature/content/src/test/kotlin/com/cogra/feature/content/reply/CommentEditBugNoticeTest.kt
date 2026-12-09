@@ -86,6 +86,7 @@ class CommentEditBugNoticeTest {
         ThrowingTopicRepository(),
         ScriptedClips(),
         ScriptedSearchRepository(),
+        com.cogra.domain.testing.removedMeanwhile(),
     )
 
     // CommentEdit.md:149 — the notice in the commit's place; SealFaultBug.md:29,
@@ -106,6 +107,7 @@ class CommentEditBugNoticeTest {
                     parentTitle = "A post",
                     onSaved = {},
                     onLeave = { leaves += 1 },
+                    onRemoved = {},
                     onReportProblem = onReport,
                     viewModel = vm,
                 )

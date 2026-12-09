@@ -26,15 +26,19 @@ import com.cogra.domain.PostDetail
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.SelfMarkView
 import com.cogra.domain.UserError
+import com.cogra.domain.removal.RemovalKind
+import com.cogra.domain.removal.RemovedMarks
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FaithfulMediaRepository
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.ScriptedRemovalRepository
 import com.cogra.domain.testing.ScriptedSearchRepository
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_POST_ID
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
+import com.cogra.domain.testing.removedMeanwhile
 import com.cogra.domain.testing.testPost
 import com.cogra.feature.content.REPORT_PAGE
 import com.cogra.feature.content.ReportDoorHost
@@ -88,6 +92,10 @@ class PostEditBugNoticeTest {
         ): Outcome<PreparedContentView> = outcome
     }
 
+    /** The node's own mark, read after a refusal at its id; by default the post wears one. */
+    private val removals = ScriptedRemovalRepository()
+    private val marks = RemovedMarks()
+
     private val viewModel = newViewModel()
 
     private fun newViewModel() = PostEditViewModel(
@@ -100,14 +108,22 @@ class PostEditBugNoticeTest {
         ScriptedPictures(),
         ScriptedClips(),
         ScriptedSearchRepository(),
+        removedMeanwhile(removals, marks),
     )
 
     private var leaves = 0
+    private var closedOntoThePost = 0
 
     /** The edit opened, retitled and signed once. */
     private fun signedOnce() {
         compose.setContent {
-            PostEditRoute(postId = TEST_POST_ID, onSaved = {}, onBack = { leaves += 1 }, viewModel = viewModel)
+            PostEditRoute(
+                postId = TEST_POST_ID,
+                onSaved = {},
+                onBack = { leaves += 1 },
+                onRemoved = { closedOntoThePost += 1 },
+                viewModel = viewModel,
+            )
         }
         compose.waitForIdle()
         compose.runOnIdle { viewModel.onTitleChange("Retitled") }
@@ -161,6 +177,45 @@ class PostEditBugNoticeTest {
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
     }
 
+    // EditCompose.md:159-161 — BAD_INPUT at id, and the post's own read finds it
+    // removed: the edit closes onto the post's page with its mark, never Retry,
+    // never the bug notice.
+    @Test
+    fun aPostRemovedMeanwhileClosesTheEditOntoItsPage() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "removed", field = listOf("id"))))
+        signedOnce()
+
+        assertThat(removals.reads).containsExactly(RemovalKind.Post to TEST_POST_ID)
+        assertThat(closedOntoThePost).isEqualTo(1)
+        // The page it closes onto draws the mark every surface reads.
+        assertThat(marks.marks.value).containsKey(TEST_POST_ID)
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("post_edit_try_again").assertDoesNotExist()
+        assertThat(leaves).isEqualTo(0)
+    }
+
+    // EditCompose.md:159 — the same code where the read finds no mark is not a
+    // removal: the edit does not close.
+    @Test
+    fun aRefusalAtIdWithNoMarkDoesNotCloseTheEdit() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "in flight", field = listOf("id"))))
+        removals.readAnswers += Outcome.Success(null)
+        signedOnce()
+
+        assertThat(closedOntoThePost).isEqualTo(0)
+        assertThat(marks.marks.value).isEmpty()
+    }
+
+    // Only a refusal at exactly the edit's id is read: a field's own refusal is not.
+    @Test
+    fun aRefusalElsewhereIsNeverReadAsARemoval() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "bad", field = listOf("title"))))
+        signedOnce()
+
+        assertThat(removals.reads).isEmpty()
+        assertThat(closedOntoThePost).isEqualTo(0)
+    }
+
     // EditCompose.md:131 — Discard the edit asks first, and discards nothing unasked.
     @Test
     fun discardTheEditAsksFirst() {
@@ -189,6 +244,7 @@ class PostEditBugNoticeTest {
                     postId = TEST_POST_ID,
                     onSaved = {},
                     onBack = { leaves += 1 },
+                    onRemoved = {},
                     onReportProblem = onReport,
                     viewModel = vm,
                 )

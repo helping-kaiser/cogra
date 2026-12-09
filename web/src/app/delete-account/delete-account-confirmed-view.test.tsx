@@ -268,6 +268,48 @@ describe("DeleteAccountConfirmed", () => {
     expect(await screen.findByTestId("deleteAccount.title")).toHaveTextContent("Your account is deleted in 7 days");
   });
 
+  // DeleteAccountConfirmed.md (jakob 2026-12-04, question 22; copy-voice):
+  // the link's check is a read, so an INTERNAL answer reads the same no-answer
+  // line over the same Try again, and nothing is confirmed.
+  it.each([
+    [
+      "a top-level error",
+      { data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] },
+    ],
+    [
+      "a payload refusal",
+      {
+        data: {
+          confirmAccountDeletion: {
+            __typename: "AccountDeletionPayload",
+            accountDeletion: null,
+            userErrors: [{ __typename: "UserError", message: "x", code: "INTERNAL", field: null }],
+          },
+        },
+      },
+    ],
+  ])("an INTERNAL answer as %s reads the no-answer line over Try again", async (_shape, answer) => {
+    let calls = 0;
+    server.use(
+      gqlLink.mutation("ConfirmAccountDeletion", () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json(answer) : HttpResponse.json(confirmed(false));
+      }),
+    );
+    renderLanding();
+    const fault = await screen.findByTestId(byNode("deleteAccount.fault", "fault"));
+    expect(within(fault).getByTestId("delete-account-unreachable")).toHaveTextContent(
+      "Can't reach the server — the deletion can't be confirmed right now.",
+    );
+    expect(screen.queryByTestId("deleteAccount.title")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveTextContent("That didn't go through.");
+    const retry = within(fault).getByTestId(byNode("deleteAccount.fault.retry", "fault"));
+    expect(retry).toHaveTextContent(/^Try again$/);
+    fireEvent.click(retry);
+    expect(await screen.findByTestId("deleteAccount.title")).toHaveTextContent("Your account is deleted in 7 days");
+    expect(calls).toBe(2);
+  });
+
   it(":13 a confirm refused by its budget says so over the same outlined Try again", async () => {
     let calls = 0;
     server.use(

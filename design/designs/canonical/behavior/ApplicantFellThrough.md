@@ -16,7 +16,7 @@ ALWAYS the fall-through card shows no clock and no figure counting down
 
 WHEN tap Got it -> the fall-through card steps aside AND it stays away on this device
 
-WHEN tap Copy your ask link -> the ask link lands on the clipboard AND the snackbar reads Link copied
+WHEN tap Copy your ask link -> the ask link lands on the clipboard AND the snackbar reads Link copied, save on Android 13 and later, where the system's own confirmation answers alone
 
 WHEN a member vouches the reader in again -> the landing card stands where the fall-through card stood, flipped where the reader stands AND it stands whether or not the fall-through card was put away
 

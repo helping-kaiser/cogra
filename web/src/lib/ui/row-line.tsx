@@ -80,11 +80,19 @@ export function RowLine({
         {quiet ? (
           <span className="text-on-surface-variant">{quietWords(state.kind)}</span>
         ) : (
+          // A FAILURE SAYS ITSELF IN THE PLATE'S WHITE, words and `Retry`
+          // alike (ReelRail.jsx `ReelPlate`; Reel.md:135, ReelMenu.md:51;
+          // jakob 2026-12-03, question 32): the plate's own ink, never the
+          // error red, which does not read on its black.
           <>
-            <span className="text-error">
-              {state.kind === "didntSign" ? DIDNT_SIGN_ROW : DIDNT_GO_THROUGH_ROW}
-            </span>
-            <InlineAction size="sm" onClick={state.onRetry} node={part(node, "retry")} testId={`${testId}-retry`}>
+            <span>{state.kind === "didntSign" ? DIDNT_SIGN_ROW : DIDNT_GO_THROUGH_ROW}</span>
+            <InlineAction
+              size="sm"
+              tone="inherit"
+              onClick={state.onRetry}
+              node={part(node, "retry")}
+              testId={`${testId}-retry`}
+            >
               Retry
             </InlineAction>
           </>

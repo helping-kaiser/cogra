@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,10 +51,50 @@ describe("StatusBanners", () => {
     const notices = createSecurityNotices();
     notices.postLockLost("acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
-    expect(screen.getByTestId("lock_lost_notice")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("lock_lost_notice_dismiss"));
-    expect(screen.queryByTestId("lock_lost_notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("feed.lockLostNotice")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
+    expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
     expect(notices.lockLost()).toBe(false);
+  });
+
+  // FeedLockLost.md (`code` = `none`, `wording` = `browser`; point 5): the
+  // title and body as drawn, and `Got it` alone, outlined.
+  it("says_the_dead_lock_in_the_drawn_words_with_got_it_alone", () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect(screen.getByTestId("feed.lockLostNotice.title")).toHaveTextContent(/^Your key is gone for good$/);
+    expect(screen.getByTestId("feed.lockLostNotice.body").textContent).toBe(
+      "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.",
+    );
+    expect(screen.getByTestId("feed.lockLostNotice").textContent).not.toContain("signed out from another device");
+    const controls = screen.getByTestId("feed.lockLostNotice").querySelectorAll("button, a");
+    expect(Array.from(controls, (control) => control.textContent)).toEqual(["Got it"]);
+  });
+
+  it("wears_every_path_the_registry_gives_FeedLockLosts_notice", () => {
+    server.use(meHandler("MEMBER"));
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const paths = Object.keys(registry.screens.FeedLockLost!.nodes).filter((path) =>
+      path.startsWith("feed.lockLostNotice"),
+    );
+    expect(paths).toHaveLength(4);
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    for (const path of paths) expect(screen.getByTestId(path)).toBeInTheDocument();
+  });
+
+  it("keeps_the_dead_locks_notice_to_the_feed", () => {
+    server.use(meHandler("MEMBER"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} surface="profile" />, { store: signedInStore() });
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
+    expect(notices.lockLost()).toBe(true);
   });
 
   it("stays quiet for a settled member and starts no poll loop", async () => {

@@ -525,13 +525,69 @@ describe("the settings page", () => {
     expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("Signed out of Pixel 8.");
   });
 
-  it("revoke_offline_opens_network_error_and_keeps_the_row", async () => {
-    server.use(gqlLink.mutation("RevokeSession", () => HttpResponse.error()));
+  // Settings.md:111 — no answer and an answered refusal alike: the row stays,
+  // its line last on it in the failure voice with Retry, never the snackbar.
+  it.each([
+    ["no answer", () => HttpResponse.error()],
+    [
+      "an answered refusal",
+      () =>
+        HttpResponse.json({
+          data: {
+            revokeSession: {
+              __typename: "RevokeSessionPayload",
+              session: null,
+              userErrors: [{ __typename: "UserError", code: "NOT_FOUND", message: "no such session", field: ["id"] }],
+            },
+          },
+        }),
+    ],
+  ])("a_revoke_with_%s_keeps_the_row_with_its_line_and_retry", async (_, answer) => {
+    server.use(gqlLink.mutation("RevokeSession", answer));
     renderSettings();
     await screen.findByText("Pixel 8");
     fireEvent.click(within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke"));
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(screen.getByText("Pixel 8")).toBeInTheDocument();
+    const row = () => byNode("settings.sessions.session", "2");
+    const line = await within(row()).findByRole("alert");
+    expect(line).toHaveTextContent(/^That didn't go through\.$/);
+    expect(line.className).toMatch(/\btext-error\b/);
+    const status = within(row()).getByTestId("settings.sessions.session.status");
+    // Last on the row: the age first, then the line, then Retry at its end.
+    expect(status.textContent).toBe("Last used 2dThat didn't go through. Retry");
+    // Revoke gives way while the line stands.
+    expect(within(row()).queryByTestId("settings.sessions.session.revoke")).toBeNull();
+    // Never the snackbar.
+    expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toMatch(/didn't/);
+  });
+
+  // Settings.md:113 — Retry asks the same revoke again; its wait reads Revoking….
+  it("retry_on_a_failed_revoke_asks_again_and_waits_as_revoking", async () => {
+    let calls = 0;
+    server.use(
+      gqlLink.mutation("RevokeSession", async () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        await delay(400);
+        return HttpResponse.json({
+          data: {
+            revokeSession: {
+              __typename: "RevokeSessionPayload",
+              session: { __typename: "Session", id: "s2" },
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    renderSettings();
+    await screen.findByText("Pixel 8");
+    fireEvent.click(within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke"));
+    fireEvent.click(await screen.findByTestId("settings-session-s2-retry"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const revoke = within(byNode("settings.sessions.session", "2")).getByTestId("settings.sessions.session.revoke");
+    await waitFor(() => expect(revoke).toHaveTextContent("Revoking…"));
+    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("Signed out of Pixel 8.");
+    expect(calls).toBe(2);
   });
 
   it("sign_out_everywhere_else_keeps_this_device", async () => {
@@ -679,9 +735,9 @@ describe("sensitive content (B5)", () => {
     renderSettings();
     const group = await screen.findByTestId("settings.sensitive");
     expect(screen.getByTestId("settings.sensitive.label")).toHaveTextContent("Sensitive content");
-    expect(screen.getByTestId("settings.sensitive.footnote")).toHaveTextContent(
-      "This choice follows your account to every device.",
-    );
+    // Settings.md:61 — no footnote: a setting that follows the account never says so.
+    expect(screen.queryByTestId("settings.sensitive.footnote")).toBeNull();
+    expect(group).not.toHaveTextContent("follows your account");
     const people = screen.getByTestId("settings.people");
     const backup = screen.getByTestId("settings.backup");
     expect(people.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -699,9 +755,8 @@ describe("sensitive content (B5)", () => {
     expect(screen.getByTestId("settings.sensitive.unveil.label")).toHaveTextContent(
       "Always unveil sensitive content",
     );
-    expect(screen.getByTestId("settings.sensitive.unveil.status")).toHaveTextContent(
-      "Off, the veil stays until you tap it.",
-    );
+    // Settings.md:59 — no second line, on or off.
+    expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
   });
 
   it("unveil_switch_flips_without_a_dialog_and_saves_to_the_account", async () => {
@@ -716,10 +771,7 @@ describe("sensitive content (B5)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }]));
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
-    // The On line (seam 132, G10), verbatim.
-    expect(screen.getByTestId("settings.sensitive.unveil.status").textContent).toBe(
-      "On, sensitive content stands unveiled wherever you read.",
-    );
+    expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
 
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-checked", "false");
@@ -751,16 +803,65 @@ describe("sensitive content (B5)", () => {
     expect(screen.getByTestId("settings.sensitive.unveil")).toHaveAttribute("aria-checked", "false");
   });
 
-  it("unveil_save_without_an_answer_reverts_with_the_no_answer_snackbar", async () => {
-    server.use(gqlLink.mutation("SetPreferences", () => HttpResponse.error()));
+  // Settings.md:57 — no answer and an answered refusal alike: the switch goes
+  // back, the row's second line reads the revert with Retry, never the snackbar.
+  it.each([
+    ["no answer", () => HttpResponse.error()],
+    [
+      "an answered refusal",
+      () =>
+        HttpResponse.json({
+          data: {
+            setPreferences: {
+              __typename: "SetPreferencesPayload",
+              preferences: null,
+              userErrors: [{ __typename: "UserError", code: "INTERNAL", message: "no", field: null }],
+            },
+          },
+        }),
+    ],
+  ])("an_unveil_save_with_%s_goes_back_with_its_line_and_retry", async (_, answer) => {
+    server.use(gqlLink.mutation("SetPreferences", answer));
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(row).toHaveAttribute("aria-checked", "false");
+    const line = await within(screen.getByTestId("settings.sensitive")).findByRole("alert");
+    expect(line).toHaveTextContent(/^That didn't go through\.$/);
+    expect(line.className).toMatch(/\btext-error\b/);
+    expect(screen.getByTestId("settings.sensitive.unveil.status").textContent).toBe("That didn't go through. Retry");
     expect(accountFilterLevel()).toBeNull();
+    // Never the snackbar.
+    expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toMatch(/didn't/);
+  });
+
+  it("retry_on_a_failed_unveil_asks_the_same_write_again", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      gqlLink.mutation("SetPreferences", ({ variables }) => {
+        sent.push(variables.input);
+        if (sent.length === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            setPreferences: {
+              __typename: "SetPreferencesPayload",
+              preferences: { __typename: "UserPreferences", defaultLicense: null, contentFilteringSeverityLevel: 0 },
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    fireEvent.click(await screen.findByTestId("settings-unveil-retry"));
+    await waitFor(() => expect(accountFilterLevel()).toBe(0));
+    // The same write, asked again.
+    expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }, { contentFilteringSeverityLevel: 0 }]);
+    expect(screen.getByTestId("settings.sensitive.unveil")).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
@@ -1341,6 +1442,48 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
   });
 
+  // SignOutConfirm.md (jakob 2026-12-04, question 12): past 200ms the pressed
+  // answer reads `Signing out…` in its own place, the dialog keyed `signing`;
+  // before that it keeps its word, and no spinner stands.
+  it("the pressed answer reads Signing out… past 200ms, the dialog keyed signing", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.lock.mockImplementation(
+      (_account, clear) =>
+        new Promise<boolean>((resolve) => {
+          finish = () => {
+            clear();
+            resolve(true);
+          };
+        }),
+    );
+    const answer = screen.getByTestId("settings.dialog.lock");
+    fireEvent.click(answer);
+    expect(answer).toHaveTextContent("Sign out, keep them locked");
+    await waitFor(() => expect(answer).toHaveTextContent("Signing out…"));
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
+    expect(screen.getByTestId("settings.dialog.erase")).toHaveTextContent("Erase them and sign out");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  it("Erase them and sign out holds the dialog and reads Signing out… past 200ms", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.discard.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    const answer = screen.getByTestId("settings.dialog.erase");
+    fireEvent.click(answer);
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    await waitFor(() => expect(answer).toHaveTextContent("Signing out…"));
+    expect(answer).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+  });
+
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
   // :77). With no lock to seal under, nothing can be sealed: the reader stays
   // signed in, nothing is touched, the dialog stays up with its pair, the
@@ -1600,11 +1743,11 @@ describe("clearing data (B6)", () => {
 });
 
 describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)", () => {
-  const JUNO = { id: "j", handle: "juno", displayName: "Juno Baptiste", hiddenAt: ago(3) };
-  const ADA = { id: "a", handle: "ada", displayName: "Ada Okonkwo", hiddenAt: ago(14) };
+  const JUNO = { id: "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f", handle: "juno", displayName: "Juno Baptiste", hiddenAt: ago(3) };
+  const ADA = { id: "7e9d2b4a-1c3f-4a6e-8b5d-9f0e1d2c3b4a", handle: "ada", displayName: "Ada Okonkwo", hiddenAt: ago(14) };
 
-  /** The Unhide of the row keyed `handle`. */
-  const unhideOf = (handle: string) => byNode("settings.hiddenSheet.list.account.trailing.unhide", handle);
+  /** The Unhide of the row keyed by the person's id. */
+  const unhideOf = (id: string) => byNode("settings.hiddenSheet.list.account.trailing.unhide", id);
 
   it("hidden_row_reads_the_count_and_opens_the_sheet_titled_with_no_count", async () => {
     server.use(...hiddenHandlers(hiddenLog(), { entries: [JUNO, ADA] }));
@@ -1624,12 +1767,12 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     const keys = screen
       .getAllByTestId("settings.hiddenSheet.list.account")
       .map((row) => row.getAttribute("data-testid-key"));
-    expect(keys).toEqual(["juno", "ada"]);
-    const juno = byNode("settings.hiddenSheet.list.account", "juno");
+    expect(keys).toEqual([JUNO.id, ADA.id]);
+    const juno = byNode("settings.hiddenSheet.list.account", JUNO.id);
     expect(juno).toHaveTextContent("Juno Baptiste");
     expect(juno).toHaveTextContent("@juno");
     expect(juno).toHaveTextContent("Hidden 3d");
-    expect(unhideOf("juno")).toHaveTextContent("Unhide");
+    expect(unhideOf(JUNO.id)).toHaveTextContent("Unhide");
   });
 
   it("unhide_takes_the_row_and_the_snackbar_offers_undo_which_puts_it_back_in_place", async () => {
@@ -1639,18 +1782,18 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("2"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     expect(screen.getAllByTestId("settings.hiddenSheet.list.account")).toHaveLength(1);
     expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent(
       "@juno is unhidden.",
     );
-    await waitFor(() => expect(log.unhides).toEqual(["j"]));
+    await waitFor(() => expect(log.unhides).toEqual([JUNO.id]));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     // Back in its place, with its own age (the restore passes the row's hiddenAt).
     expect(
       screen.getAllByTestId("settings.hiddenSheet.list.account").map((row) => row.getAttribute("data-testid-key")),
-    ).toEqual(["juno", "ada"]);
-    await waitFor(() => expect(log.hides).toEqual([{ actor: "j", at: JUNO.hiddenAt }]));
+    ).toEqual([JUNO.id, ADA.id]);
+    await waitFor(() => expect(log.hides).toEqual([{ actor: JUNO.id, at: JUNO.hiddenAt }]));
   });
 
   it("unhiding_the_last_closes_onto_settings_reading_none", async () => {
@@ -1659,7 +1802,7 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("1"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("None"));
     await waitFor(() =>
       expect((screen.getByTestId("settings.hiddenSheet") as HTMLDialogElement).open).toBe(false),
@@ -1673,12 +1816,12 @@ describe("hidden accounts (SettingsHidden.md; hidden-actors packet §5.4, §6)",
     await waitFor(() => expect(screen.getByTestId("settings.people.hidden.value")).toHaveTextContent("2"));
     fireEvent.click(screen.getByTestId("settings.people.hidden"));
     await screen.findByTestId("settings.hiddenSheet");
-    fireEvent.click(unhideOf("juno"));
+    fireEvent.click(unhideOf(JUNO.id));
     await waitFor(() =>
-      expect(byNode("settings.hiddenSheet.list.account", "juno")).toHaveTextContent("That didn't go through."),
+      expect(byNode("settings.hiddenSheet.list.account", JUNO.id)).toHaveTextContent("That didn't go through."),
     );
-    fireEvent.click(screen.getByTestId("settings-hidden-j-retry"));
-    await waitFor(() => expect(log.unhides).toEqual(["j", "j"]));
+    fireEvent.click(screen.getByTestId(`settings-hidden-${JUNO.id}-retry`));
+    await waitFor(() => expect(log.unhides).toEqual([JUNO.id, JUNO.id]));
   });
 
   it("a_deleted_accounts_row_reads_deleted_account_keyed_by_its_id", async () => {

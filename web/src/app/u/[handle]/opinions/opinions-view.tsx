@@ -55,19 +55,17 @@ const PAGE: DataNode = { path: "profileStances" };
 const LIST = part(PAGE, "list");
 
 /**
- * A row's node. A person is `profileStances.list.row`, keyed by the handle the
- * row names, without @. A DELETED ACCOUNT is its own node,
- * `profileStances.list.redactedRow`, keyed by the account's id — the
- * lowercase UUID the wire carries — since it has no handle left to key by
- * and `row`'s rule names the handle (nodes.json, round 27; `redactedAccount`'s
- * precedent). An address no account fronts keeps a `row`, keyed by that
- * address — opaque, one per person.
+ * A row's node, keyed by the id of the person the row names — the lowercase
+ * UUID the wire carries — so the key outlives a handle change (nodes.json
+ * `profileStances.list.row`). A DELETED ACCOUNT is its own node,
+ * `profileStances.list.redactedRow`, keyed by that same id. An address no
+ * account fronts has no account id; it keeps a `row`, keyed by that address —
+ * opaque, one per person.
  */
 export function rowNode(opinion: HeldOpinionView): DataNode {
-  if (opinion.holder.redacted && opinion.holder.actorId !== null) {
-    return instance(LIST, "redactedRow", opinion.holder.actorId);
-  }
-  return instance(LIST, "row", opinion.holder.handle ?? opinion.holderId);
+  const id = opinion.holder.actorId;
+  if (opinion.holder.redacted && id !== null) return instance(LIST, "redactedRow", id);
+  return instance(LIST, "row", id ?? opinion.holderId);
 }
 
 /**

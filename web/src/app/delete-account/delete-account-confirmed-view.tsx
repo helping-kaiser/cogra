@@ -61,7 +61,9 @@ const NOT_THROUGH = "That didn't go through. Try again.";
 /**
  * No answer reached the device: the house fault's noun form for a confirm
  * (DeleteAccountConfirmed.md:11; copy-voice *Faults by code*, round 25) — the
- * long line never stands beside a control that tries again.
+ * long line never stands beside a control that tries again. An `INTERNAL`
+ * answer reads it too, the link's check being a read (DeleteAccountConfirmed.md,
+ * jakob 2026-12-04, question 22).
  */
 const UNREACHABLE_LINE = "Can't reach the server — the deletion can't be confirmed right now.";
 

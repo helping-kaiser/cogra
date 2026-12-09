@@ -39,6 +39,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.compose.AttributionTiers
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.LicenseAxis
@@ -59,40 +60,54 @@ private val LicenseSheet = DataNode("settings") / "licenseSheet"
  * `Sign out, keep them locked` is HELD: it is the sign-out custody
  * packet's slice S (`settings.dialog.lock`), and shipping its label
  * without the lock behind it would promise a seal that does not exist.
+ *
+ * THE PRESSED ANSWER WAITS IN ITS OWN PLACE (SignOutConfirm.md, jakob
+ * 2026-12-04, question 12): while [signingOut], the dialog holds — the
+ * scrim, Back and every answer wait — and past 200ms `Erase them and sign
+ * out` reads `Signing out…`, the Settings row's word for the same act, never
+ * a spinner; the dialog then wears the `signing` key.
  */
 @Composable
 internal fun SignOutConfirm(
     onMakeRecoveryCode: () -> Unit,
     onErase: () -> Unit,
     onDismiss: () -> Unit,
+    signingOut: Boolean = false,
 ) {
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    val late = rememberParticiple(signingOut)
+    val held = { answer: () -> Unit -> { if (!signingOut) answer() } }
     // The house dialog (`DialogSurface`): 320 wide, border-box, the title the
     // whole headline-small role.
     DialogSurface(
         title = stringResource(R.string.sign_out_confirm_title),
         paragraphs = listOf(stringResource(R.string.sign_out_confirm_body)),
-        onScrimPress = onDismiss,
-        node = Dialog,
+        onScrimPress = held(onDismiss),
+        node = if (late) Dialog.keyed(SIGNING) else Dialog,
         titleFocus = titleFocus,
         // The board's order, which is the reading order: the filled answer
         // leads and the quiet one follows (SignOutConfirm.md :7).
         actions = {
             CograButton(
                 text = stringResource(R.string.sign_out_confirm_recovery),
-                onClick = onMakeRecoveryCode,
+                onClick = held(onMakeRecoveryCode),
                 modifier = Modifier.dataNode(Dialog / "recovery"),
             )
             CograButton(
-                text = stringResource(R.string.sign_out_confirm_erase),
-                onClick = onErase,
+                text = stringResource(
+                    if (late) R.string.settings_leaving_signing_out else R.string.sign_out_confirm_erase,
+                ),
+                onClick = held(onErase),
                 kind = ButtonKind.Text,
                 modifier = Modifier.dataNode(Dialog / "erase"),
             )
         },
     )
 }
+
+/** The dialog's key while its pressed answer waits (nodes.json `SignOutConfirm`, the answer chip). */
+private const val SIGNING = "signing"
 
 /**
  * `EraseConfirm` — the think-twice dialog in front of the wipe; the Clearing

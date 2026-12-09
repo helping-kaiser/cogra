@@ -198,9 +198,15 @@ function isOwn(giver: TracePerson | null, context: TraceContext): boolean {
   return giver !== null && giver.id === context.viewer;
 }
 
-/** The giver as a subject: `@ada`, or `Deleted account` where none fronts it (SR-G12). */
-function subject(giver: TracePerson | null): string {
-  return giver === null ? "Deleted account" : `@${giver.handle}`;
+/**
+ * The giver as a note names it: `@ada`, or, where the account is gone, `a
+ * deleted account` — the naming a removed or deleted thing's author takes —
+ * capitalised at the head of the note (RankHop.md:11, copy-voice "A step in
+ * words, every family").
+ */
+function subject(giver: TracePerson | null, head = true): string {
+  if (giver !== null) return `@${giver.handle}`;
+  return head ? "A deleted account" : "a deleted account";
 }
 
 /**
@@ -273,7 +279,7 @@ export function stepNoteTitle(path: TracePath, step: TraceStep, context: TraceCo
   const carrier = step.through.length > 0 ? thingName(path, step.through[0]!, context) : null;
   switch (familyOf(step)) {
     case "AFFINITY":
-      return own ? `How you feel about ${object}` : `How ${who} feels about ${object}`;
+      return own ? `How you feel about ${object}` : `How ${subject(giver, false)} feels about ${object}`;
     case "PUBLISH":
       return object === "it" && context.targetKind === "comment" ? `${who} wrote it` : `${who} published ${object}`;
     case "REVIEW":
@@ -334,7 +340,7 @@ export function stepSecondLine(path: TracePath, step: TraceStep, context: TraceC
   if (isOwnPublishOfTarget(path, step)) {
     const giver = giverOf(step, path, context);
     const thing = context.targetKind === "comment" ? "the comment" : "the post";
-    const whose = isOwn(giver, context) && !context.borrowed ? "Your" : `${subject(giver)}'s`;
+    const whose = isOwn(giver, context) && !context.borrowed ? "Your" : `${handleOf(giver)}'s`;
     return `${whose} own opinion rides ${thing}`;
   }
   return `${opinionsCount(carryingHop(step).records.length)} behind it`;
@@ -539,8 +545,21 @@ export function foldNote(path: TracePath, step: TraceStep, context: TraceContext
  * opinion of @ada.`, in the third person for a step another gave.
  */
 export function recordsNote(title: string, n: number): string {
-  const step = title.startsWith("Your ") ? `your ${title.slice("Your ".length)}` : title.startsWith("How you ") ? `how you ${title.slice("How you ".length)}` : title;
+  const lowered = ["Your ", "How you ", "A deleted account"].find((head) => title.startsWith(head));
+  const step = lowered === undefined ? title : `${title[0]!.toLowerCase()}${title.slice(1)}`;
   return n === 1 ? `The record behind ${step}.` : `The ${countWord(n)} records behind ${step}.`;
+}
+
+/**
+ * Whether the records open under a line naming their step (RankRecords.md:3-5,
+ * copy-voice "The floor's two lines"): an opinion's alone. A publish, a
+ * comment, a citation or a tag has one record and no line over it, its row
+ * saying what it is (jakob 2026-12-07, point 7 (a)). A feeling about a topic
+ * is the pad's opinion of it and keeps its line (build reading).
+ */
+export function recordsLineStands(step: TraceStep): boolean {
+  const family = familyOf(step);
+  return family !== "PUBLISH" && family !== "REVIEW" && family !== "REFERENCE" && family !== "TAG";
 }
 
 /** A record's age: the ladder, a date past thirty days (RankRecords.md:13). */

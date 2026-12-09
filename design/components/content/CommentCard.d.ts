@@ -66,6 +66,22 @@ export interface CommentCardProps {
    * to `StanceControl`'s `pendingReview`.
    */
   stancePendingReview?: boolean;
+  /**
+   * The row's signing — `PostCard`'s prop of the same name. Pass-through to
+   * `StanceControl`'s `signing`; its row line stands in the card's slot.
+   */
+  stanceSigning?: import("../stance/StanceControl").StanceControlProps["signing"];
+  /**
+   * The card's one row-line slot, inside the card under the action row, as on
+   * `PostCard` (jakob 2026-12-07, point 5 (a)): the stance's own row line
+   * stands there from `stanceSigning`; `rowLine` hands it a line of the
+   * host's own (a removal's after its dialog closed). A kept pick's `Waiting
+   * for your key` or `Waiting for your review` stands first in the same slot.
+   * The action row keeps its one line. Additive.
+   */
+  rowLine?: React.ReactNode;
+  /** The slot's display hole, for a board drawing `rowLine` per chip value. Defaults to `block`. */
+  rowLineShown?: string;
   /** A guest's borrowed view: pass-through to `StanceControl`'s `vantage`. */
   stanceVantage?: string;
   /** Pass-through to `StanceControl`'s `vantageHoles`, for a board that re-selects the reader. */

@@ -8,6 +8,7 @@ import {
   PostEditStandingDocument,
 } from "@/__generated__/graphql";
 import { fetchOutcome, success, type Outcome } from "./outcome";
+import type { Removal } from "./removal-api";
 
 /** An edited node as the hold reads it. */
 export type EditStanding = {
@@ -15,6 +16,8 @@ export type EditStanding = {
   readonly landed: boolean;
   /** Its payload was removed: an edit of it is refused for that, not for a change in flight. */
   readonly removed: boolean;
+  /** The removal itself, for the mark the edit closes onto; null where none. */
+  readonly removal: Removal | null;
 };
 
 /** The two content kinds an edit surface edits. */
@@ -32,7 +35,11 @@ export async function fetchEditStanding(
     );
     if (fetched.kind !== "success") return fetched;
     const post = fetched.value.post;
-    return success(post ? { landed: post.landing.state === "LANDED", removed: post.removal !== null } : null);
+    return success(
+      post
+        ? { landed: post.landing.state === "LANDED", removed: post.removal !== null, removal: post.removal ?? null }
+        : null,
+    );
   }
   const fetched = await fetchOutcome(() =>
     client.query({ query: CommentEditStandingDocument, variables: { id }, fetchPolicy: "network-only" }),
@@ -40,7 +47,9 @@ export async function fetchEditStanding(
   if (fetched.kind !== "success") return fetched;
   const comment = fetched.value.comment;
   return success(
-    comment ? { landed: comment.landing.state === "LANDED", removed: comment.removal !== null } : null,
+    comment
+      ? { landed: comment.landing.state === "LANDED", removed: comment.removal !== null, removal: comment.removal ?? null }
+      : null,
   );
 }
 
@@ -51,5 +60,5 @@ export async function fetchMyProfileStanding(client: ApolloClient): Promise<Outc
   );
   if (fetched.kind !== "success") return fetched;
   const me = fetched.value.me;
-  return success(me ? { landed: me.landing.state === "LANDED", removed: false } : null);
+  return success(me ? { landed: me.landing.state === "LANDED", removed: false, removal: null } : null);
 }

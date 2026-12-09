@@ -186,6 +186,7 @@ function servedCitations(rows: unknown[], answer: "rows" | "fail" = "rows") {
 function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: number) {
   const onLeave = vi.fn();
   const onSigned = vi.fn();
+  const onRemoved = vi.fn();
   renderWithProviders(
     <CommentEditor
       comment={target}
@@ -194,11 +195,12 @@ function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: 
       targetLabel="The long way home"
       onLeave={onLeave}
       onSigned={onSigned}
+      onRemoved={onRemoved}
       settlingPollMs={settlingPollMs}
     />,
     { store: signedInStore(), writeSigner: signer },
   );
-  return { signer, onLeave, onSigned };
+  return { signer, onLeave, onSigned, onRemoved };
 }
 
 function picture(name: string) {
@@ -845,14 +847,36 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
   });
 
-  it("a_refusal_at_id_of_a_removed_comment_is_not_the_hold", async () => {
+  // CommentEdit.md:169 — removed while the edit stood open: the edit closes
+  // onto the post's page, the comment wearing its mark; nothing signed, no
+  // Retry, no bug notice.
+  it("a_refusal_at_id_of_a_removed_comment_closes_onto_the_post_with_its_mark", async () => {
     servedCitations([]);
     refusedInFlight();
-    standing(() => "LANDED", true);
-    draw(comment());
+    standing(() => "PENDING", true);
+    const { signer, onRemoved, onLeave } = draw(comment());
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(onRemoved).toHaveBeenCalledWith(expect.objectContaining({ at: "2026-12-01T10:00:00Z", by: "AUTHOR" })),
+    );
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
+    expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
+    expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+  });
+
+  it("a_refusal_at_id_of_a_landed_whole_comment_is_the_general_refusal", async () => {
+    servedCitations([]);
+    refusedInFlight();
+    standing(() => "LANDED");
+    const { onRemoved } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     await screen.findByTestId("comment-edit-refused");
+    expect(onRemoved).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
   });
 });

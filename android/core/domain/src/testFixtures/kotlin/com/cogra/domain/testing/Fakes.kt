@@ -224,6 +224,23 @@ class FakeIdentityStore : IdentityStore {
         securityNoticeAt.value = null
     }
 
+    /** The kept dead-lock notice — one slot, as the security notice's. */
+    val lockLostKept = MutableStateFlow(false)
+
+    /** The account the last dead-lock notice was kept for. */
+    var lockLostAccount: String? = null
+
+    override val lockLostNotice: Flow<Boolean> = lockLostKept
+
+    override suspend fun keepLockLostNotice(account: String) {
+        lockLostAccount = account
+        lockLostKept.value = true
+    }
+
+    override suspend fun dropLockLostNotice() {
+        lockLostKept.value = false
+    }
+
     private val inputMode = MutableStateFlow(StanceInputMode.Default)
 
     override val stanceInputMode: Flow<StanceInputMode> = inputMode
@@ -251,6 +268,8 @@ class FakeIdentityStore : IdentityStore {
     override suspend fun setKeyBacked(value: Boolean) {
         keyBacked = value
     }
+
+    override suspend fun keyBacked(): Boolean = keyBacked
 
     /** How many times the explicit sign-out's custody-set purge ran. */
     var custodyPurges = 0
@@ -948,6 +967,9 @@ open class ThrowingProfileRepository : ProfileRepository {
         throw UnsupportedOperationException()
     override suspend fun myProfile(): Outcome<ProfileView?> =
         throw UnsupportedOperationException()
+
+    /** Landed: the rest state every flow that reads it stands in unless a test holds it. */
+    override suspend fun myProfileLanded(): Outcome<Boolean?> = Outcome.Success(true)
     override suspend fun chronicle(
         authorId: String,
         first: Int,

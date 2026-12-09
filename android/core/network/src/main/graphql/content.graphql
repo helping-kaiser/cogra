@@ -258,6 +258,18 @@ query CommentRemoval($id: UUID!) {
   }
 }
 
+# WHERE A COMMENT REMOVED MEANWHILE IS SHOWN (CommentEdit.md:169): the edit
+# closes onto the post's page, and a reply's thread hangs under a post the
+# edit's own reads never name — `Comment.post`, at any depth.
+query CommentThreadPost($id: UUID!) {
+  comment(id: $id) {
+    id
+    post {
+      id
+    }
+  }
+}
+
 
 # The author's own mark, read alone — what the edit form has to
 # re-state.

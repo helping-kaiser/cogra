@@ -27,8 +27,8 @@
    ends the column instead is the way out that keeps the draft.
 
    THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
-   2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
-   form): no recovery code and its only key lost. The read-back stands as
+   2026-12-03, question 13 (a); `FeedLockLost`; the form round 82's
+   proposal, blessed by jakob 2026-12-03): no recovery code and its only key lost. The read-back stands as
    here, and the notice's place says the standing card's own title and two
    sentences in the same panel, with no "?" (its `Your key` text promises a
    restore), no `Restore the key` and no `Keep the draft, restore later`:

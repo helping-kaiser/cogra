@@ -57,6 +57,7 @@ import { Icon } from "./icons";
 import { useNarrowShare } from "./narrow-share";
 import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
+import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import {
@@ -311,6 +312,7 @@ export function PostCard({
   // layout stands.
   const narrow = useNarrowShare();
   const comfort = useComfortLine(post.id);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
 
   const redacted = payloadIsRedacted(post);
   const media = !redacted && hasMedia(post);
@@ -421,7 +423,7 @@ export function PostCard({
   const hasText = (!media && heading !== null) || hasWords || hasDescription;
   const textBlock = hasText ? <div className="flex flex-col gap-1">{bodyText}</div> : null;
 
-  const card = (
+  return (
     <Card testId={testId} node={node} door={!detail && !redacted} attach={attach}>
       {/* AUTHOR, TIMESTAMP, AND THE ⋮ — the card's header line. ON A DETAIL
           SURFACE THE PAGE HEADER OWNS THE ONE OVERFLOW (`_shared.jsx:341-346`
@@ -676,6 +678,7 @@ export function PostCard({
           target={{ id: post.id, kind: "post", label: "this post" }}
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
+          rowSlot={rowSlot}
         />
         {scoreOrigin !== undefined && (
           <ScoreSlot
@@ -715,21 +718,16 @@ export function PostCard({
           />
         )}
       </div>
-      {/* THE ROW LINE, under the face (RowSigning.md): here, a read-side
-          comfort on this post that did not go through — its save or unsave
-          reverted. The hold's two states ride the same master once the stance
-          lanes wire them. */}
-      {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+      {/* THE ROW-LINE SLOT, inside the card under the action row
+          (RowSigning.md:25; `PostCard.jsx`'s `rowLine`): the stance's own
+          lines first, placed there by the control (`rowSlot`), then a
+          read-side comfort on this post that did not go through — its save or
+          unsave reverted — and the author's removal after its dialog closed
+          (FeedRemoveConfirm.md:29, RemoveConfirm.md:37). */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId}>
+        {comfort !== null && <RowLine state={comfort} testId={`${testId}-row-line`} />}
+        <RemovalLine node={post.id} testId={`${testId}-removal-line`} />
+      </RowLineSlot>
     </Card>
-  );
-  return (
-    <>
-      {card}
-      {/* THE AUTHOR'S REMOVAL, ITS DIALOG CLOSED (FeedRemoveConfirm.md:23-29,
-          RemoveConfirm.md:23-29): under the card's words, its own row beneath
-          the card as FeedRemoveConfirm.jsx's `closedFailed` draws it — on the
-          detail as in every list. */}
-      <RemovalLine node={post.id} testId={`${testId}-removal-line`} underCard />
-    </>
   );
 }

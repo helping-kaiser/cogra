@@ -38,7 +38,9 @@
    unchanged: the tile empty, `Removed by its author` in the name's place in
    the system's voice. Nothing leaves the graph, so the citation still stands —
    its pair, its row's sheet and its × stay, and the count does not move. The
-   `target` chip draws it.
+   `target` chip draws it: `removed` the author's mark, `moderated` the
+   platform's, `Removed under the platform's rules`, which wraps to a second
+   line and grows the row, never cut (jakob 2026-12-03, question 74 (a)).
 
    AN EDIT THAT TOOK NEW PICTURES GATES ITS SIGN ON THEIR UPLOAD (jakob
    2026-10-05, the 134 residue's 3b) — the seal's grammar unchanged
@@ -123,20 +125,30 @@
 /* THE `last` CHIP (round 77; jakob 2026-11-30, 21: one edit in flight).
    `landed`, the default, is every other state. `settling` is the edit opened
    while the last edit of this post has not landed — `ProfileEdit`'s
-   `settling`, mirrored (`EditSettlingLine`): nothing staged, so no
-   `Withdrawn:` line, `Your last change is still settling.` in the place the
+   `settling`, mirrored (`EditSettlingLine`): its `Withdrawn:` lines stay
+   (jakob 2026-12-04, question 24: the withdrawn lines stay while an edit
+   is held; `EditCompose.md`), `Your last change is still settling.` in the place the
    footer's `Nothing to sign yet` takes, `Sign the edit` visible and inert,
    never the bug notice. The same drawing stands for a post that has itself
-   never landed since it was signed, a PROPOSAL for jakob (round 77). It
-   overrides the other chips' foot. */
+   never landed since it was signed (round 77; blessed, jakob 2026-12-03,
+   question 48). It overrides the other chips' foot. */
+/* THE `opened` CHIP (jakob 2026-12-03, question 45): `elsewhere` is the open
+   edit the server dropped, unsigned, because the same post's edit was
+   prepared in another tab or on another device. `This edit was opened
+   somewhere else. It can't be signed from here, but your text stays to
+   copy.` stands in the footer's place in the settling line's quiet voice
+   (`EditElsewhereLine`, `EditSettlingLine`'s shape), `Sign the edit`
+   visible and inert, and the edit stands as it was typed, its withdrawn
+   lines kept. It overrides the other chips' foot, `last` included. */
 export const NODE = "postEdit";
 export const PROPS = {
-  target: { editor: "enum", options: ["live", "removed"], default: "live" },
+  target: { editor: "enum", options: ["live", "removed", "moderated"], default: "live" },
   upload: { editor: "enum", options: ["none", "uploading", "failed", "refused", "recrop-failed"], default: "none" },
   signing: { editor: "enum", options: ["none", "slow"], default: "none" },
   tag: { editor: "enum", options: ["landed", "refused"], default: "landed" },
   fault: { editor: "enum", options: ["none", "unsent", "refused", "no-word-back", "bug"], default: "none" },
   last: { editor: "enum", options: ["landed", "settling"], default: "landed" },
+  opened: { editor: "enum", options: ["here", "elsewhere"], default: "here" },
 };
 /* THE `upload` CHIP'S `recrop-failed` (round 53 act 2, jakob 2026-11-17,
    B2 = (b)): the first picture, one the post already carries, was re-framed
@@ -144,7 +156,7 @@ export const PROPS = {
    Undo` under the row in `Remove it`'s place, `Undo` dropping the re-crop
    alone; the gate's fault reading and the disabled `Sign the edit` as at
    `failed`. */
-export const VALS = `liveShown: this.props.target === "removed" ? "none" : "block", removedShown: this.props.target === "removed" ? "block" : "none", gateShown: this.props.last === "settling" ? "none" : this.props.upload === "uploading" && this.props.fault === "none" ? "block" : "none", rowShown: this.props.upload === "none" ? "block" : "none", rowUploadingShown: this.props.upload === "uploading" ? "block" : "none", rowFailedShown: this.props.upload === "failed" ? "block" : "none", errorShown: this.props.upload === "failed" ? "block" : "none", rowRecropShown: this.props.upload === "recrop-failed" ? "block" : "none", gateFailedShown: this.props.last === "settling" ? "none" : (this.props.upload === "failed" || this.props.upload === "recrop-failed") && this.props.fault === "none" ? "block" : "none", footQuietShown: this.props.last === "settling" ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "none" : "flex", footSlowShown: this.props.last === "settling" ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "flex" : "none", signRestShown: this.props.last === "settling" ? "none" : this.props.signing !== "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "block" : "none", signBusyShown: this.props.last === "settling" ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "block" : "none", signFailedShown: this.props.last === "settling" ? "none" : (this.props.upload === "failed" || this.props.upload === "recrop-failed") && this.props.fault === "none" ? "block" : "none", rowRefusedShown: this.props.upload === "refused" ? "block" : "none", gateRefusedShown: this.props.last === "settling" ? "none" : this.props.upload === "refused" && this.props.fault === "none" ? "block" : "none", signRefusedShown: this.props.last === "settling" ? "none" : this.props.upload === "refused" && this.props.fault === "none" ? "block" : "none", faultUnsentShown: this.props.last === "settling" ? "none" : this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: this.props.last === "settling" ? "none" : this.props.fault === "refused" ? "flex" : "none", faultNoWordBackShown: this.props.last === "settling" ? "none" : this.props.fault === "no-word-back" ? "flex" : "none", faultBugShown: this.props.last === "settling" ? "none" : this.props.fault === "bug" ? "flex" : "none", tagRing: this.props.tag === "refused" ? "1px solid var(--error)" : "none", tagRefusedShown: this.props.last === "settling" ? "none" : this.props.tag === "refused" ? "block" : "none", withdrawnShown: this.props.last === "settling" ? "none" : "block", settlingShown: this.props.last === "settling" ? "flex" : "none", signSettlingShown: this.props.last === "settling" ? "block" : "none"`;
+export const VALS = `liveShown: this.props.target === "live" ? "block" : "none", removedShown: this.props.target === "removed" ? "block" : "none", moderatedShown: this.props.target === "moderated" ? "block" : "none", gateShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.upload === "uploading" && this.props.fault === "none" ? "block" : "none", rowShown: this.props.upload === "none" ? "block" : "none", rowUploadingShown: this.props.upload === "uploading" ? "block" : "none", rowFailedShown: this.props.upload === "failed" ? "block" : "none", errorShown: this.props.upload === "failed" ? "block" : "none", rowRecropShown: this.props.upload === "recrop-failed" ? "block" : "none", gateFailedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : (this.props.upload === "failed" || this.props.upload === "recrop-failed") && this.props.fault === "none" ? "block" : "none", footQuietShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "none" : "flex", footSlowShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "flex" : "none", signRestShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.signing !== "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "block" : "none", signBusyShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.signing === "slow" && this.props.upload !== "failed" && this.props.upload !== "recrop-failed" && this.props.upload !== "refused" && this.props.fault === "none" ? "block" : "none", signFailedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : (this.props.upload === "failed" || this.props.upload === "recrop-failed") && this.props.fault === "none" ? "block" : "none", rowRefusedShown: this.props.upload === "refused" ? "block" : "none", gateRefusedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.upload === "refused" && this.props.fault === "none" ? "block" : "none", signRefusedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.upload === "refused" && this.props.fault === "none" ? "block" : "none", faultUnsentShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.fault === "unsent" ? "flex" : "none", faultRefusedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.fault === "refused" ? "flex" : "none", faultNoWordBackShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.fault === "no-word-back" ? "flex" : "none", faultBugShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.fault === "bug" ? "flex" : "none", tagRing: this.props.tag === "refused" ? "1px solid var(--error)" : "none", tagRefusedShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "none" : this.props.tag === "refused" ? "block" : "none", withdrawnShown: "block", settlingShown: this.props.last === "settling" && this.props.opened !== "elsewhere" ? "flex" : "none", elsewhereShown: this.props.opened === "elsewhere" ? "flex" : "none", signSettlingShown: (this.props.last === "settling" || this.props.opened === "elsewhere") ? "block" : "none"`;
 
 export function Screen() {
   return <EditComposeBody holes />;
