@@ -30,7 +30,9 @@ WHEN the next page has not arrived 200ms after it was asked for -> Loading… st
 
 WHEN the next page does not arrive -> profile.posts.moreFault, Couldn't load more with profile.posts.moreFault.retry, stands where the next page would have AND NEVER the line takes the error colour
 
-WHEN the pull's refresh does not arrive -> profile.posts.refreshFault stands above the first post, or above profile.posts.empty when the tab holds none (jakob 2026-12-08), reading Can't reach the server — this profile can't load right now. with profile.posts.refreshFault.retry AND the posts on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
+WHEN the pull's refresh does not arrive GIVEN posts stand on screen -> profile.posts.refreshFault stands above the first of them, reading Can't reach the server — this profile can't load right now. with profile.posts.refreshFault.retry AND the posts on screen stay readable and live under it, as the failed refresh under profile.tabRow.everythingTab leaves its acts (jakob 2026-12-07, point 9 (a))
+
+WHEN the pull's refresh does not arrive GIVEN the tab holds no post -> profile.posts.refreshFault stands above profile.posts.empty, reading Can't reach the server — this profile can't load right now. with profile.posts.refreshFault.retry (jakob 2026-12-08)
 
 WHEN tap profile.posts.refreshFault.retry -> the profile refreshes again AND profile.posts.refreshFault goes once the refresh arrives
 
