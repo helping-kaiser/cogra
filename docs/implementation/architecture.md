@@ -337,8 +337,11 @@ steps:
    editions, the content commitment over the content pre-digest it
    recomputes from its own payload and content nonce, and the
    dependency commitment over the dependency list, then signs the
-   **approval witness** over the verified act and its seal — only then is
-   the act orderable. The backend relays the approval and drives
+   **approval witness** over the act alone — its body and both
+   commitments, not the seal, where the stand-in differs from the
+   interface document
+   ([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak))
+   — only then is the act orderable. The backend relays the approval and drives
    retries across epoch boundaries. It records on the staged write
    that an approval is being sent before it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an
@@ -416,8 +419,13 @@ Who funds the debits is economics
 
 Per epoch, the backend ingests the accepted ordered act sequence
 `𝒬_k` through the L1 boundary and appends it to the mirror
-tables — each record with its key of record (epoch, position) and
-the act time it carries, each epoch with its asserted boundary timestamp
+tables — each record with its key of record (epoch, position), the
+act time it carries and its replay floor (the act's approval — the
+approved body, both commitments, the public key the record maps both
+signatures to and the approval witness — and the seal attestation
+beside it — the signed pre-commitment, the formation editions, the
+frame version and the host seal), each epoch with its approval form
+and its asserted boundary timestamp
 (the host's assertion, checkable only for consistency with the
 published duration bounds) —
 advancing a stored epoch cursor. The contract is
