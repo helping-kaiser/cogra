@@ -124,7 +124,6 @@ fun SettingsRoute(
         actions = SettingsActions(
             onTheme = viewModel::onTheme,
             onStanceInputMode = viewModel::onStanceInputMode,
-            onConfirmMultiActionSubmits = viewModel::onConfirmMultiActionSubmits,
             onOpenLicense = viewModel::onOpenLicense,
             onStageLicense = viewModel::onStageLicense,
             onLicenseDone = viewModel::onLicenseDone,
@@ -173,7 +172,6 @@ fun SettingsRoute(
 data class SettingsActions(
     val onTheme: (ThemeChoice) -> Unit = {},
     val onStanceInputMode: (StanceInputMode) -> Unit = {},
-    val onConfirmMultiActionSubmits: () -> Unit = {},
     val onOpenLicense: () -> Unit = {},
     val onStageLicense: (com.cogra.domain.LicenseChoice) -> Unit = {},
     val onLicenseDone: () -> Unit = {},
@@ -453,15 +451,6 @@ private fun WritingGroup(state: SettingsUiState, actions: SettingsActions, licen
         footnote = stringResource(R.string.settings_writing_footnote),
         node = group,
         rows = listOf(
-            {
-                SettingsRow(
-                    label = stringResource(R.string.settings_writing_confirm),
-                    status = stringResource(R.string.settings_writing_confirm_status),
-                    kind = SettingsRowKind.Switch(checked = state.confirmMultiActionSubmits),
-                    onClick = actions.onConfirmMultiActionSubmits,
-                    node = group / "confirm",
-                )
-            },
             {
                 val license = state.defaultLicense
                 SettingsRow(

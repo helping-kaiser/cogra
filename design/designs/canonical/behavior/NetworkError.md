@@ -68,7 +68,7 @@ WHEN a dialog's or a small sheet's commitment gets no answer -> it stays up with
 
 WHEN a dialog's or a small sheet's commitment is answered with a refusal -> it stays up with its pair AND the line That didn't go through. Try again. stands in it AND the commitment reads Retry
 
-WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays, the card's copy fault reading so already
+WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays
 
 WHEN a form's submit gets no answer -> every field keeps what was typed AND the fault line stands on the form
 

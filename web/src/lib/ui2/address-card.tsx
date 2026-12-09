@@ -13,8 +13,7 @@
 // card) — the fill and the inset go; the label, the copy control, the mono
 // block and the caption are unchanged.
 //
-// `children` STANDS UNDER THE CAPTION, the card's last line (PayoutAddress.jsx):
-// the copy that did not go through says so there (Invites.md, `copyFault`).
+// `children` STANDS UNDER THE CAPTION, the card's last line (PayoutAddress.jsx).
 
 import type { ReactNode } from "react";
 
