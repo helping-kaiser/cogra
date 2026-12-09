@@ -3789,6 +3789,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 7, find: ">Revoke</button>", tag: "button", all: true },
     // The `revoke` chip's in-flight reading of the same control.
     { n: 7, find: ">Revoking…</button>", tag: "button" },
+    // The `revoke` chip's failed: the line's Retry, last on the card
+    // (backlog 385), at the next free number.
+    { n: 15, find: 'data-node="invites.link.revokeFault.retry"', tag: "button" },
     { n: 8, find: ">Close all</button>", tag: "button" },
     // The kept approval's row (the `kept` chip), head of Applications.
     { n: 9, find: ">@noor<", tag: "button" },
