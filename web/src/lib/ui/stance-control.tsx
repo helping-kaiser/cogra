@@ -419,18 +419,27 @@ export function StanceControl({
   overMedia = false,
   lineNode,
   rowSlot,
+  settlingSlot,
   padNode: plainPadNode,
 }: {
   /**
    * THE HOST'S ROW-LINE SLOT (`StanceControl.jsx`'s `lineBelow`; jakob
    * 2026-12-04, questions 4 and 19 (a), and 2026-12-07, points 2 (a) and
    * 5 (a)): a card that draws one (`RowLineSlot`, under its action row)
-   * hands its element here, and the control places its kept pick's marker,
-   * its settling marker and its row line there instead of under the face,
-   * so the face stays level with the row's other actions. `null` while the
-   * slot is not yet in the document. Absent, the lines stand under the face.
+   * hands its element here, and the control places its kept pick's marker
+   * and its row line there instead of under the face, so the face stays
+   * level with the row's other actions. `null` while the slot is not yet in
+   * the document. Absent, the lines stand under the face.
    */
   rowSlot?: HTMLElement | null;
+  /**
+   * THE HOST'S SETTLING SLOT, ABOVE ITS ACTION ROW (`SettlingSlot`;
+   * `PostCard.jsx:552`, `CommentCard.jsx:460`): where a hosted control
+   * places `Still settling`, the card's `PendingMarker` place — never the
+   * row-line slot, whose marker is "never `Still settling`" (copy-voice).
+   * `null` while the slot is not yet in the document.
+   */
+  settlingSlot?: HTMLElement | null;
   /**
    * The registered pad of a plain (non-variant) pad (`tagPage.actionRow.stance.pad`,
    * TagPageHeldPad): the pad and the parts this control draws itself wear its
@@ -1578,6 +1587,11 @@ export function StanceControl({
   const rowSpeaksSigning = keptBatchSigning || (rowSigning && slow);
   const rowState: RowLineState | null = rowLine;
 
+  // THE KEPT PICKS JUST SIGNED, until their records are ordered
+  // (PadPendingReview.md:21) — never under a pick still kept. A card that
+  // draws a settling slot takes it above its action row (`settlingSlot`).
+  const settlingMark = !keptShown && settling && <PendingMarker testId={`${testIdPrefix}-settling`} />;
+
   // THE ROW'S LINES, the marker first and the row line under it
   // (RowSigning.md:37): drawn under the face, or placed in the host's
   // row-line slot under its action row (`rowSlot`).
@@ -1592,9 +1606,7 @@ export function StanceControl({
           label={waitingForReview ? "Waiting for your review" : "Waiting for your key"}
         />
       )}
-      {/* THE KEPT PICKS JUST SIGNED, until their records are ordered
-          (PadPendingReview.md:21) — never under a pick still kept. */}
-      {!keptShown && settling && <PendingMarker testId={`${testIdPrefix}-settling`} />}
+      {settlingSlot === undefined && settlingMark}
       {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): a hold's failure with
           Retry, or the write rule's quiet notice. Over media it stands beside
           the face instead (below). */}
@@ -2007,6 +2019,8 @@ export function StanceControl({
       {/* Under the face, or in the host's row-line slot (`rowSlot`). */}
       {anchored && rowSlot === undefined && rowMarks}
       {anchored && rowSlot !== undefined && rowSlot !== null && createPortal(rowMarks, rowSlot)}
+      {/* `Still settling` over the host's action row (`settlingSlot`). */}
+      {anchored && settlingSlot !== undefined && settlingSlot !== null && createPortal(settlingMark, settlingSlot)}
       {anchored && rowSpeaksSigning && (
         <span role="status" data-testid={`${testIdPrefix}-signing`} className="sr-only">
           {SIGNING_ROW}
