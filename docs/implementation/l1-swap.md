@@ -419,20 +419,24 @@ Whether the record must carry the two pre-digests so the
 pre-signature's covered bytes recompute from it:
 [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature).
 The envelope's field list does not name them
-(``def:graph:act-envelope``). The L1 author reads (2026-11-23) that
-the pre-commitment alone is the public input the proposal signature's
-check needs, and that the seal and the approval witness carry the
-binding the floor asks for. The floor asks that each signature verify
-"over bytes that name the stated author and act identifier"
+(``def:graph:act-envelope``), and the floor asks that each signature
+verify "over bytes that name the stated author and act identifier"
 (``def:deployment:published-epoch-replay-floor``); for the proposal
-signature a reader cannot check that without the two pre-digests. One
-key for both signatures is a valid map: no text requires the two keys
-to differ. The four edges of the declaration-end rule, as the L1
-author reads them (2026-11-23): a withdrawal appears once; a successor
-keeps the case identity and advances the edition, the edge the L1
-author holds least firmly; a withdrawal is bound package content under
-the package's authentication; and a withdrawal is not itself a
-declaration in force (``post:epoch:final-edge-set``).
+signature a reader cannot check that without the two pre-digests. The
+L1 team's later text has no proposal signature: the pre-commitment
+and the author's signature over it are outside the specified
+construction, extra data to which the text assigns no role in closure,
+read by whoever relies on it (the L1 team's answers, 2026-11-25 and
+2026-12-02). One key for both signatures is a valid map: no text
+requires the two keys to differ (2026-11-23). The four edges of the
+declaration-end rule, as the L1 author reads them (2026-11-23): a
+withdrawal appears once; a successor keeps the case identity and
+advances the edition, the edge the L1 author holds least firmly; a
+withdrawal is bound package content under the package's
+authentication; and a withdrawal is not itself a declaration in force
+(``post:epoch:final-edge-set``). In the L1 team's later text the
+epoch record binds no authority declaration, so the rule has no
+counterpart there (the L1 team's answers, 2026-11-23 and 2026-11-25).
 
 ### 3.4 Content custody and removal
 

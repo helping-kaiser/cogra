@@ -1143,7 +1143,8 @@ world moves to the network).
 [layer1-interface.md §13.3](primitive/layer1-interface.md#133-the-replay-floor-and-the-declared-cases)
 (the replay floor)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; answered by the L1 author's reading 2026-11-23)
+swap; answered by the L1 team 2026-11-23, 2026-11-25 and
+2026-12-02: their later text has no proposal signature)
 
 ### Context
 
@@ -1160,29 +1161,31 @@ CoGra's author signs the pre-commitment, a hash over the encoded body
 and the two pre-digests (`common::l1::proposal::pre_commitment`). A
 record carrying the body, the pre-commitment, the signature and the
 key lets a reader verify the signature over the pre-commitment, and
-the seal and the approval witness, which cover body and pre-commitment
-together, bind the two. A reader cannot recompute the pre-commitment
+the host seal, which covers body and pre-commitment together, binds
+the two; the approval witness covers the act alone. A reader cannot recompute the pre-commitment
 from the body: the pre-digests are not on the record, and the content
 pre-digest sits one layer under the host's blinding value. The
 stand-in keeps no content pre-digest after sealing.
 
 The envelope's field list does not name the pre-digests
-(``def:graph:act-envelope``). The L1 author reads (2026-11-23) that
-the pre-commitment alone is the public input the proposal signature's
-check needs, and that the seal and the approval witness carry the
-binding the replay floor asks for. The floor's own words ask that each
+(``def:graph:act-envelope``). The floor's own words ask that each
 signature verify "over bytes that name the stated author and act
 identifier" (``def:deployment:published-epoch-replay-floor``); for the
 proposal signature a reader cannot check that without the two
 pre-digests. One key for both signatures is a valid map: no text
-requires the two keys to differ.
+requires the two keys to differ (the L1 team, 2026-11-23). The L1
+team's later text has no proposal signature: the pre-commitment and
+the author's signature over it are outside the specified
+construction, extra data to which the text assigns no role in
+closure, read by whoever relies on it (the L1 team's answers,
+2026-11-25 and 2026-12-02).
 
 ### The question
 
 Does the record CoGra's acts produce carry the two pre-digests?
 
-- **No.** The body binds the pre-commitment through the seal and the
-  approval witness, and that discharges the check.
+- **No.** The body binds the pre-commitment through the seal, and
+  that discharges the check.
 - **Yes, from the swap on.** Each act's record carries both
   pre-digests, so the pre-commitment recomputes from the record.
 - **A new formation edition.** The author signs the body bytes
