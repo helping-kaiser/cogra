@@ -106,13 +106,6 @@ private val M3_ROLES: Map<String, (ColorScheme) -> Color> = mapOf(
     "surfaceContainerLowest" to { it.surfaceContainerLowest },
 )
 
-private val EXTENDED_ROLES: Map<String, (CograColors) -> Color> = mapOf(
-    "success" to { it.success },
-    "onSuccess" to { it.onSuccess },
-    "successContainer" to { it.successContainer },
-    "onSuccessContainer" to { it.onSuccessContainer },
-)
-
 /** The `on`-pairs design.md §2.1 guarantees at WCAG AA. */
 private val ON_PAIRS = listOf(
     "onPrimary" to "primary",
@@ -126,8 +119,6 @@ private val ON_PAIRS = listOf(
     "onSurface" to "surface",
     "onSurfaceVariant" to "surfaceVariant",
     "inverseOnSurface" to "inverseSurface",
-    "onSuccess" to "success",
-    "onSuccessContainer" to "successContainer",
 )
 
 class ColorSchemeTest {
@@ -143,15 +134,6 @@ class ColorSchemeTest {
     fun `dark scheme matches the committed tokens`() {
         for ((role, read) in M3_ROLES) {
             assertThat(read(DarkColors).hex()).isEqualTo(token("dark", role))
-        }
-    }
-
-    @Test
-    fun `extended roles match the committed tokens`() {
-        for ((themeName, extended) in listOf("light" to LightExtendedColors, "dark" to DarkExtendedColors)) {
-            for ((role, read) in EXTENDED_ROLES) {
-                assertThat(read(extended).hex()).isEqualTo(token(themeName, role))
-            }
         }
     }
 

@@ -35,13 +35,18 @@ const KIND_PATHS = [
   { kind: "topic", score: "10.30", path: { through: "@ada", people: [SCORE_VIEWER, ADA_FACED], value: "+4.40" } },
 ];
 
+/* A block keys by the kind's registry word: the record's `topic` is a tag
+   (`KEY_RULES.block`), while `ScoreOrigin` and `PathRow` look it up as
+   `topic`. */
+const BLOCK_KEYS = { topic: "tag" };
+
 export function Screen() {
   return (
     <>
       <PageHeader title="Why this reached you" backHref="#" backLabel="Back to feed" node="header" />
       <ScoreColumn>
         {KIND_PATHS.map(({ kind, score, path }) => (
-          <div key={kind} style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="block" data-node-key={kind}>
+          <div key={kind} style={{ display: "flex", flexDirection: "column", gap: 8 }} data-node="block" data-node-key={BLOCK_KEYS[kind] ?? kind}>
             <ScoreOrigin kind={kind} score={score} />
             <PathRow kind={kind} people={path.people} through={path.through} value={path.value} onOpen={() => {}} node="path" />
           </div>

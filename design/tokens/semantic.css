@@ -27,7 +27,6 @@
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);

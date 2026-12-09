@@ -277,6 +277,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         landOn = detailRoute.commentId,
         aimReply = detailRoute.aimReply,
         published = detailRoute.published,
+        edited = detailRoute.edited,
         viewerId = accountId,
         signedIn = signedIn,
         onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
