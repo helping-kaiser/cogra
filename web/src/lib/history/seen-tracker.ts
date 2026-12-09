@@ -35,8 +35,15 @@
 //   `useSeenOnOpen` reports the profile the moment the page shows it; its
 //   posts join only through the list rule, never through the opening.
 //
-// WHAT IS NOT COUNTED HERE: an opened post's detail and a topic's header
-// carry no ruled seeing of their own and are not tracked.
+// - A POST'S OWN PAGE, BY THE SAME RULE (jakob 2026-12-09, RULINGS.md "a post's
+//   own page is a seeing…"; History.md:5 names the page beside the lists in
+//   design's next round): the page tracks its one post block as a list of one,
+//   for every post, the reader's own and other people's alike — so a post met
+//   only on its page (the landing after publishing, an edit, a removal) joins
+//   History as History.md:7 asks.
+//
+// WHAT IS NOT COUNTED HERE: a topic's header carries no ruled seeing of its own
+// and is not tracked.
 //
 // WHEN IT IS SENT: batched, and flushed at the natural checkpoints
 // (feed-ranking.md §9.4; architecture.md "Render"): the scroller coming to

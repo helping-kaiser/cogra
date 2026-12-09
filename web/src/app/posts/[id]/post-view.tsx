@@ -49,6 +49,7 @@ import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
@@ -271,6 +272,20 @@ export function PostView({
   // one drag is not also a refetch of the page underneath.
   usePullToRefresh({ host, onPull, enabled: !commentsOpen });
 
+  // THE POST'S OWN PAGE IS A SEEING (jakob 2026-12-09; `seen-tracker.ts`): the
+  // post block — the clip and the card, one block — is tracked as a list of one
+  // by the lists' own rule, wholly in view or both edges of a tall post, for a
+  // signed-in reader only, once per session. A removed post counts as its card
+  // does in a list. While a sheet or the viewer covers the page, nothing under
+  // it is on screen.
+  const pageRef = useRef<HTMLElement>(null);
+  useSeenTracker({
+    root: host,
+    list: pageRef,
+    ids: post === null ? [] : [post.id],
+    suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
+  });
+
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
   //
@@ -400,7 +415,7 @@ export function PostView({
     // THE DETAIL'S COLUMN (`DetailColumn`): the post stands directly under the
     // header and the column ends 8px above the bar. No gap of its own between
     // the header and the post: PostDetail draws the card at y 48.
-    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2">
+    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
       {/* A REMOVED POST KEEPS THE HEADER'S ⋮ (Removed.md:11, RemovedOther.md:5):
           the reader's post menu whole, or the author's less Edit, Mark as
           sensitive and Remove — `postMenuItems`' `removed`, which the host
@@ -427,7 +442,7 @@ export function PostView({
           and never between its halves. Edge to edge like the card's own
           media, and in the page's flow — it scrolls with the page
           (PostDetailVideo.md:5). */}
-      <div className="flex flex-col">
+      <div className="flex flex-col" {...{ [SEEN_ATTRIBUTE]: post.id }}>
         {/* BETWEEN THE HEADER AND THE POST (PostDetail.md:7; PostDetailVideo.md
             :65 — "under the header", so above a video post's clip too): the
             line that says a fresh read found another version, and whose tap
