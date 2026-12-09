@@ -130,8 +130,6 @@ data class InvitesUiState(
     val keyAbsent: Boolean = false,
     /** `Show all` was taken: every person stands, and no control to show fewer follows (Invites.md:19). */
     val peopleOpened: Boolean = false,
-    /** The link whose copy did not go through: its card carries the line (Invites.md:79). */
-    val copyFailed: String? = null,
 ) {
     val layout: QueueLayout get() = layoutQueue(read?.queue.orEmpty())
     val links: List<InviteLinkInfo> get() = liveLinks(read?.links.orEmpty())
@@ -223,8 +221,7 @@ class InvitesViewModel @Inject constructor(
 
     /** Pull down at the top: the page refreshes (Invites.md:91). */
     fun onPull() {
-        // The fresh load ends a copy's fault line (RowLine: it stands until Retry or the next fresh load).
-        _state.update { it.copy(refreshing = true, copyFailed = null) }
+        _state.update { it.copy(refreshing = true) }
         refresh()
     }
 
@@ -365,16 +362,8 @@ class InvitesViewModel @Inject constructor(
 
     // ── The links ────────────────────────────────────────────────────────
 
-    /** A card's copy landed: `Link copied`, and that card's fault line leaves (Invites.md:77, :81). */
-    fun onLinkCopied(linkId: String? = null) = _state.update {
-        it.copy(
-            snack = InvitesSnack.LinkCopied,
-            copyFailed = it.copyFailed.takeUnless { failed -> failed == linkId },
-        )
-    }
-
-    /** A card's copy did not go through: the line on that card, never `Link copied`, never a dialog (:79). */
-    fun onCopyFailed(linkId: String) = _state.update { it.copy(copyFailed = linkId) }
+    /** A link's copy landed: `Link copied` (Invites.md:93). A refused copy calls nothing (:95). */
+    fun onLinkCopied() = _state.update { it.copy(snack = InvitesSnack.LinkCopied) }
 
     /** `Show all`: every person stands in place, the door leaves, nothing else does (Invites.md:19). */
     fun onShowAllPeople() = _state.update { it.copy(peopleOpened = true) }

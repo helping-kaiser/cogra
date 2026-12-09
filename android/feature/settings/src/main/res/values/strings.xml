@@ -41,8 +41,6 @@
     <string name="settings_stance_footnote">A tap always adds a small positive one. This is what a longer press opens, everywhere.</string>
 
     <string name="settings_writing">Writing</string>
-    <string name="settings_writing_confirm">Confirm multi-action submits</string>
-    <string name="settings_writing_confirm_status">Ask first when one submit signs more than one action.</string>
     <string name="settings_writing_license">Default license</string>
     <string name="settings_writing_footnote">Every signed action is paid for separately. A post\'s license is settled when it is first signed and never changes.</string>
     <string name="settings_save_failed">That didn\'t go through.</string>

@@ -637,24 +637,12 @@ class InvitesViewModelTest {
     }
 
     @Test
-    fun invites79_81_aCopyThatFailedStandsOnItsCardAndLeavesOnceTheLinkLands() = runTest(dispatcher) {
-        invites.links += listOf(link("one"), link("two"))
+    fun invites93_aCopyThatLandsReadsLinkCopied() = runTest(dispatcher) {
+        invites.links += link("one")
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.onCopyFailed("one")
-        assertThat(vm.state.value.copyFailed).isEqualTo("one")
-        // NEVER the snackbar reads Link copied.
-        assertThat(vm.state.value.snack).isNull()
-
-        // Another card's copy leaves this card's line where it stands.
-        vm.onLinkCopied("two")
-        assertThat(vm.state.value.copyFailed).isEqualTo("one")
-        vm.onSnackShown()
-
-        // Retry lands: the line leaves the card, `Link copied`.
-        vm.onLinkCopied("one")
-        assertThat(vm.state.value.copyFailed).isNull()
+        vm.onLinkCopied()
         assertThat(vm.state.value.snack).isEqualTo(InvitesSnack.LinkCopied)
     }
 
