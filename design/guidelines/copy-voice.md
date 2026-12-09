@@ -2934,12 +2934,14 @@ words, recorded so the registry is whole:
   while a new picture is staged (jakob 2026-11-17, his review of round
   50 and C2, C3). With nothing staged, Save stands inert under `Nothing
   to sign yet` (`EditComposeUnchanged`'s line). A write-rule refusal
-  already seen in this session stands on Save as `You can't sign right
-  now.` in the row's quiet register, with a "?" opening `Why signing
-  waits`, and Save dims, until the next staged change or the next opening
-  of the edit (C1); with none seen, Save opens the seal and the seal says
-  it at its commit, so nothing is prepared at Save, which would spend
-  the signing budget on every press (jakob 2026-12-03, question 55 (c)).
+  seen since the last staged change or the last opening of the edit
+  stands on Save as `You can't sign right now.` in the row's quiet
+  register, with a "?" opening `Why signing waits`, and Save dims, until
+  the next staged change or the next opening of the edit (C1), which gets
+  one fresh try (jakob 2026-12-09); with none seen, Save prepares the
+  change, where a reserved display name is refused as `That name isn't
+  available.`, and opens the seal, and the seal says the write rule's
+  refusal at its commit (jakob 2026-12-03, question 55 (c); 2026-12-09).
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives
   (jakob 2026-12-03, questions 52 and 53). A new picture whose upload failed reads `One picture didn't

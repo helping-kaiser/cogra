@@ -52,9 +52,11 @@ ALWAYS the edit opens with nothing staged
 
 WHEN tap Save GIVEN a change is staged -> the change's seal opens AND NEVER anything is signed before the seal's own commit
 
-WHEN tap Save GIVEN a write-rule refusal was already seen in this session -> the line You can't sign right now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER a signing is prepared to learn it
+WHEN tap Save GIVEN a write-rule refusal was seen since the last staged change or the last opening of the edit -> the line You can't sign right now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER a signing is prepared to learn it
 
-WHEN tap Save GIVEN a change is staged and no write-rule refusal was seen in this session -> the change's seal opens AND a refusal by the write rule is said there, at the seal's commit, as ProfileEditSeal reads it AND NEVER a signing is prepared at Save
+WHEN tap Save GIVEN a change is staged and no write-rule refusal was seen since the last staged change or the last opening of the edit -> the change is prepared at Save, where a reserved display name is refused as the Display name field's line reads it AND the change's seal opens once the preparation answers AND a refusal by the write rule is said there, at the seal's commit, as ProfileEditSeal reads it AND NEVER anything is signed before the seal's own commit (jakob 2026-12-09)
+
+ALWAYS the write-rule refusal's memory ends where its line ends: a new staged change, or a new opening of the edit, gets one fresh try (jakob 2026-12-09)
 
 WHEN tap the ? beside You can't sign right now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
 
