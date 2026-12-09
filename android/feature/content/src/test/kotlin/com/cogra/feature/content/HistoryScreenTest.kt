@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.cogra.domain.ActorRef
+import com.cogra.domain.Landing
 import com.cogra.domain.ModerationState
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
@@ -151,6 +152,39 @@ class HistoryScreenTest {
         compose.onNodeWithTag("history.card:p1").assertIsDisplayed()
         compose.onNodeWithTag("history.profileCard:u-mira").assertIsDisplayed()
         compose.onNodeWithTag("history.tagCard:saltmaps").assertIsDisplayed()
+    }
+
+    // History.md:7 — the reader's own posts and comments stand in History as
+    // anything else does, landed or still settling, their ⋮ opening the own menus.
+    @Test
+    fun theReadersOwnCardsStandInHistoryWithTheOwnMenus() {
+        val me = ActorRef("u-me", "me")
+        val settling = testPost("p-own", author = me, landing = Landing.Pending)
+        val ownSettling = HistoryEntry(HistoryCard.Post(settling), today)
+        val ownLanded = HistoryEntry(HistoryCard.Post(testPost("p-own2", author = me)), today)
+        val ownComment = HistoryEntry(
+            HistoryCard.Comment(
+                comment = testComment("c-own", author = me),
+                target = (commentEntry.card as HistoryCard.Comment).target,
+                threadPostId = "p1",
+            ),
+            today,
+        )
+        compose.setContent {
+            HistoryScreen(
+                state = whole(ownSettling, ownLanded, ownComment),
+                writes = null,
+                callbacks = callbacks,
+                doors = doors,
+                hooks = CardHooks(viewerId = me.id),
+                now = now,
+            )
+        }
+        compose.onNodeWithTag("history.card:p-own").assertIsDisplayed()
+        compose.onNodeWithTag("history.card:p-own2").assertIsDisplayed()
+        compose.onNodeWithTag("history.commentCard:c-own").assertIsDisplayed()
+        compose.onNodeIn("history.card:p-own", "history.card.menu").performClick()
+        compose.onNodeWithTag("history.menuSheet.edit").assertExists()
     }
 
     // HistoryRemovedMenu.md:3, :5 — another's removed post keeps its ⋮ in
