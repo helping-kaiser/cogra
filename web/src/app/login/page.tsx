@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { joinLayerOf } from "@/lib/onboarding/join-origin";
 import { LoginForm } from "./login-form";
+import { LoginFromQuery } from "./login-from-query";
 
 export const metadata: Metadata = { title: "Sign in — CoGra" };
 
-type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
-
-const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : null);
-
-export default async function LoginPage({ searchParams }: Props) {
-  const { from, invite, door } = await searchParams;
-  return <LoginForm joinLayer={joinLayerOf({ from: one(from), invite: one(invite), door: one(door) })} />;
+// A STATIC ROUTE: nothing here reads the request, so the page is prerendered and
+// a prefetch holds it whole (`login-from-query.tsx`). The prerendered frame is
+// the plain sign-in; the query's reading — the join layer — is the client's.
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginForm joinLayer={null} />}>
+      <LoginFromQuery />
+    </Suspense>
+  );
 }
