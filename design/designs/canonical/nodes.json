@@ -12274,6 +12274,43 @@
         "keyCeremony.dialog.title": []
       }
     },
+    "KeyDecline": {
+      "prefix": "keyCeremony",
+      "keys": {
+        "keyCeremony.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "keyCeremony.dialog": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.accept": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.back": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.body": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.line": [
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.title": [
+          "asking",
+          "failed",
+          "refused"
+        ]
+      }
+    },
     "KeyElsewhere": {
       "prefix": "feed",
       "keys": {
@@ -13652,10 +13689,12 @@
         "postDetail.header.menu": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
-          "refresh-failed"
+          "refresh-failed",
+          "changed-refresh-failed"
         ],
         "postDetail.refreshFault.retry": [
-          "refresh-failed"
+          "refresh-failed",
+          "changed-refresh-failed"
         ]
       }
     },
