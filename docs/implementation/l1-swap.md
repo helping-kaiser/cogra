@@ -498,8 +498,8 @@ not lapse and no moment bounds the ordering of an approved act; an
 act ordered after its content pair is gone is valid
 (``def:graph:verified-act``). How long CoGra keeps that content:
 [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered).
-The text promises no approved act that it is ever accepted, and no
-act withdrawing an approved, unaccepted act is planned; a forget ends
+Nothing promises that an approved act is ever accepted, and no act
+withdrawing an approved, unaccepted act is planned; a forget ends
 carriage, not the approval. A second act formed under the same
 identifier can be accepted instead, after which the first no longer
 can, but forming it does not revoke the first and nothing promises

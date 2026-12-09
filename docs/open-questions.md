@@ -1172,9 +1172,9 @@ and the two pre-digests (`common::l1::proposal::pre_commitment`). A
 record carrying the body, the pre-commitment, the signature and the
 key lets a reader verify the signature over the pre-commitment, and
 the host seal, which covers body and pre-commitment together, binds
-the two; the approval witness covers the act alone. A reader cannot recompute the pre-commitment
-from the body: the pre-digests are not on the record, and the content
-pre-digest sits one layer under the host's blinding value. The
+the two; the approval witness covers the act alone. A reader cannot
+recompute the pre-commitment from the body: the pre-digests are not
+on the record, and the content pre-digest sits one layer under the host's blinding value. The
 stand-in keeps no content pre-digest after sealing.
 
 The envelope's field list does not name the pre-digests
