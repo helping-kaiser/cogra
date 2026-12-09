@@ -19,7 +19,9 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
-import { whenObserved } from "@/test/media-env";
+import { intersectEach, whenObserved } from "@/test/media-env";
+import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
+import { seenRecord } from "@/lib/history/seen-record";
 import { stanceBundle, stanceHandlers } from "@/test/stance";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { PostView } from "./post-view";
@@ -5542,5 +5544,109 @@ describe("PostView — a link that names nothing", () => {
     expect(await screen.findByTestId("post-comment-c1")).toBeInTheDocument();
     expect((screen.getByTestId("postDetail.threadSheet") as HTMLDialogElement).open).toBe(true);
     expect(screen.queryByTestId(byNode("postDetail.commentNotFound"))).not.toBeInTheDocument();
+  });
+});
+
+// A POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09, RULINGS.md
+// "a post's own page is a seeing…"; History.md:5, :7): the post block, wholly in
+// view, is queued and sent by the lists' own tracker — so a post met only on
+// its page (the landing after publishing, an edit or a removal) joins History.
+describe("PostView — the post's own page is a seeing", () => {
+  beforeEach(() => {
+    resetSeenQueueForTests();
+    window.localStorage.clear();
+  });
+
+  function marking() {
+    const marked: unknown[] = [];
+    server.use(
+      gqlLink.mutation("MarkSeen", ({ variables }) => {
+        marked.push(variables.nodes);
+        return HttpResponse.json({
+          data: { markSeen: { __typename: "MarkSeenPayload", ok: true, userErrors: [] } },
+        });
+      }),
+    );
+    return marked;
+  }
+
+  async function seeThePost() {
+    await screen.findByTestId(byNode("postDetail.card"));
+    const block = document.querySelector('[data-seen-id="p1"]') as HTMLElement;
+    expect(block).not.toBeNull();
+    await whenObserved(block);
+    intersectEach([{ target: block, ratio: 1 }]);
+    return block;
+  }
+
+  it("the reader's own post, met only on its page as after publishing, joins the seen record and is sent", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", []));
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(true);
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+  });
+
+  it("someone else's post counts the same way", async () => {
+    const marked = marking();
+    server.use(...thread("u-other", []));
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+  });
+
+  // A removed card counts in a list (the feed names it to the tracker), so its
+  // page does too.
+  it("a removed post's page counts, as its card does in a list", async () => {
+    const marked = marking();
+    const removal = { at: new Date(Date.now() - 20_000).toISOString(), by: "AUTHOR" };
+    server.use(...thread("acct-1", [], undefined, false, [], [], { content: null, removal }));
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId(byNode("postDetail.card.removalMark"));
+    await seeThePost();
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+  });
+
+  it("a post only partly in view is not yet seen", async () => {
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.card"));
+    const block = document.querySelector('[data-seen-id="p1"]') as HTMLElement;
+    await whenObserved(block);
+    intersectEach([{ target: block, ratio: 0.6 }]);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+  });
+
+  it("records nothing without a session", async () => {
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await screen.findByTestId(byNode("postDetail.card"));
+    const block = document.querySelector('[data-seen-id="p1"]') as HTMLElement;
+    intersectEach([{ target: block, ratio: 1 }]);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+  });
+
+  it("records nothing while the thread covers the page", async () => {
+    server.use(...thread("acct-1", []));
+    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
+    await openComments();
+    const block = document.querySelector('[data-seen-id="p1"]') as HTMLElement;
+    intersectEach([{ target: block, ratio: 1 }]);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
   });
 });
