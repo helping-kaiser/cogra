@@ -193,8 +193,8 @@ of whoever holds its content pair — for the records CoGra carries,
 CoGra's carriage. Redaction is **payload removal**: the payload, the
 private value beside it — its content nonce — and the content salt
 are removed from carriage together, and the record drops to its
-reduced projection. Two L1 facts and one CoGra carrier rule fix the
-mechanism's shape:
+reduced projection. Two L1 facts and one rule of CoGra's own fix
+the mechanism's shape:
 
 - **Removal erases, never rewrites.** The content commitment is
   binding — no second payload is consistent with it — so a record
@@ -202,22 +202,28 @@ mechanism's shape:
   (``post:graph:separable-act-projections``). Redaction granularity
   is therefore **the record**: there is no partial rewrite, no
   per-field marker, no edited-down version.
-- **The transition is monotone — CoGra's carrier rule.** CoGra's
+- **The transition is monotone — CoGra's own rule.** CoGra's
   carriage moves payload state toward reduced only: a record enters
   carriage **full** or **full-empty** (the canonical zero-length
   payload, private value present) and can only drop to **reduced**.
-  The state names follow ``def:graph:act-payload-state``, a
-  courtesy definition. Redaction is irreversible in CoGra's
-  carriage; restoring content means authoring a new record.
+  For the state names CoGra follows the Layer 1 standard
+  ``def:graph:act-payload-state``. Redaction is irreversible in
+  CoGra's carriage; restoring content means authoring a new record.
+  Three things rest on the rule: the irreversible `illegal` removal
+  ([moderation.md §1](../instances/moderation.md#1-the-two-classification-paths)),
+  the visible mark below, and the erasure promise to users
+  ([erasure.md §1](../instances/erasure.md#1-per-content-removal)).
+  It binds CoGra's own storage: Layer 1 does not prevent another
+  holder that kept a copy of the content pair from serving it.
 - **Removal is scoring-neutral.** Later availability of an opening
   changes no L1 closure value — standing, title, weights, and epoch
   replay are the same with or without the content pair
   (``prop:graph:removable-projection-invariance``). Redaction never
   changes what a record *does*; it changes what it *shows*.
 
-**Who removes.** CoGra places removal authority with the act's
-author, after the courtesy definition
-``def:graph:act-payload-controller`` — a hyper-edge carries one act
+**Who removes.** Removal authority lies with the act's author —
+CoGra follows the Layer 1 standard
+``def:graph:act-payload-controller``: a hyper-edge carries one act
 payload, owned by its initiating author; there is no per-leg
 controller. CoGra runs centralized
 append with decentralized carriage, one of the four combinations of
