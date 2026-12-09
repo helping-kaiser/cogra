@@ -210,7 +210,6 @@ dialog.cg-sheet-out::backdrop {
   --text-secondary: var(--on-surface-variant);
   --text-link: var(--primary);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   --border-hairline: var(--outline-variant);
   --border-field: var(--outline);

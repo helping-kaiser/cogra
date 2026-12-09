@@ -89,7 +89,7 @@ const fails = [];
 
 // The transcription gate: colors.css against the generated scheme. Hex is
 // compared case-insensitively (the generator emits uppercase, colors.css
-// lowercase); successDesignColor is a generator input with no CSS role.
+// lowercase).
 const colors = perFile.get("colors.css") ?? { light: {}, dark: {} };
 const scheme = JSON.parse(readFileSync(schemePath, "utf8"));
 const cssName = (role) => "--" + role.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());

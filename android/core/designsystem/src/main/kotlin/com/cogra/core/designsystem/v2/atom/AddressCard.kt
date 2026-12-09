@@ -61,11 +61,7 @@ fun AddressCard(
     /** The registered card: its label, copy, action, address and caption are parts. */
     node: DataNode? = null,
     testTag: String? = null,
-    /**
-     * The card's last line, under the caption (`PayoutAddress.jsx`
-     * `children`): the copy that did not go through says so there, on the
-     * string's own card.
-     */
+    /** The card's last line, under the caption (`PayoutAddress.jsx` `children`). */
     footer: (@Composable () -> Unit)? = null,
 ) {
     val quiet = ink ?: MaterialTheme.colorScheme.onSurfaceVariant

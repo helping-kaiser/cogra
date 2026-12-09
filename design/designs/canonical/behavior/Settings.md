@@ -36,10 +36,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN a s
 
 WHEN tap The pad, Sliders or Typed values -> that input is how every opinion and every backing is taken, everywhere AND the other two stand unselected AND the choice stays on this device
 
-WHEN tap Confirm multi-action submits -> the switch flips AND NEVER a dialog asks
-
-ALWAYS the Confirm multi-action submits choice stays on this device, as the input's and Show exact values' do, the account carrying no such preference
-
 ALWAYS the Default license row reads the account's default license in the license block's own words
 
 ALWAYS the What your feed shows row reads the default every feed opens with, in the filter pill's own words

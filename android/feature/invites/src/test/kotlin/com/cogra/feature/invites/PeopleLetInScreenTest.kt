@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.cogra.domain.invites.ApplicationInfo
 import com.cogra.domain.invites.InviteLinkInfo
@@ -28,7 +27,7 @@ import java.time.Instant
 
 /**
  * People you let in and the halves around it, compiled from the sidecars'
- * lines (Invites.md:7-35, :79-81; InvitesEmpty.md:5). Tall, so the lazy
+ * lines (Invites.md:7-35; InvitesEmpty.md:5). Tall, so the lazy
  * column composes every section at once.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -175,7 +174,9 @@ class PeopleLetInScreenTest {
         // NEVER anything else leaves the page; NEVER a control to show fewer.
         compose.onNodeWithTag("invites.applicationsLabel").assertExists()
         compose.onNodeWithTag("invites.linksLabel").assertExists()
-        compose.onNodeWithTag("invites.application:imke").assertExists()
+        // The row is keyed by its application's id, never by the handle.
+        compose.onNodeWithTag("invites.application:application-imke").assertExists()
+        compose.onNodeWithTag("invites.application:imke").assertDoesNotExist()
         compose.onAllNodesWithText("Show fewer", substring = true, ignoreCase = true).assertCountEquals(0)
         compose.onAllNodesWithText("Show all").assertCountEquals(0)
     }
@@ -243,33 +244,5 @@ class PeopleLetInScreenTest {
         compose.onNodeWithTag("invites.linksEmpty").assertTextEquals("No live links.")
         assertThat(top("invites.linksLabel")).isLessThan(top("invites.linksEmpty"))
         compose.onNodeWithTag("invites.applicationsEmpty").assertDoesNotExist()
-    }
-
-    @Test
-    fun invites79_81_aCopyThatFailedSaysSoOnItsCardAndRetryAsksAgain() {
-        val copies = mutableListOf<String>()
-        render(
-            state(links = listOf(liveLink), queue = listOf(imke)).copy(copyFailed = liveLink.id),
-            InvitesActions(onCopy = { copies += it.id }),
-        )
-        compose.onNodeWithTag("invites.link.copyFault", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("That didn't go through.", useUnmergedTree = true).assertExists()
-        // The link stays whole on the card, and the line is the card's last.
-        compose.onNodeWithText("https://cogra.social/join/${liveLink.id}", useUnmergedTree = true).assertExists()
-        val caption = compose.onNodeWithTag("invites.link.caption", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot.top
-        val fault = compose.onNodeWithTag("invites.link.copyFault", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot.top
-        assertThat(caption).isLessThan(fault)
-        compose.onAllNodesWithText("Link copied").assertCountEquals(0)
-
-        compose.onNodeWithTag("invites_copy_fault_retry", useUnmergedTree = true).performClick()
-        assertThat(copies).containsExactly(liveLink.id)
-    }
-
-    @Test
-    fun invites79_aCopyThatWentThroughCarriesNoLine() {
-        render(state(links = listOf(liveLink), queue = listOf(imke)))
-        compose.onNodeWithTag("invites.link.copyFault", useUnmergedTree = true).assertDoesNotExist()
     }
 }
