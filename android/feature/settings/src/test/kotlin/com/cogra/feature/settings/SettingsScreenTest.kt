@@ -24,8 +24,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -278,13 +280,16 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theSwitchRowsAreTheirOwnSwitches() {
-        var flips = 0
-        render(actions = SettingsActions(onConfirmMultiActionSubmits = { flips++ }))
-        node("settings.writing.confirm").performScrollTo().assertIsOn().performClick()
-        assertThat(flips).isEqualTo(1)
+    fun theSwitchRowsAreTheirOwnSwitchesAndWritingHoldsNone() {
+        render()
         node("settings.reading.exact").performScrollTo().assertIsOff()
         node("settings.leaving.forget").performScrollTo().assertIsOff()
+        // Round 84 retired the multi-action switch row: Writing holds the default license alone.
+        node("settings.writing.license.label").performScrollTo().assertTextEquals("Default license")
+        compose.onNodeWithTag("settings.writing.confirm", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Confirm multi-action submits", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(hasAnyAncestor(hasTestTag("settings.writing")) and isToggleable(), useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test
