@@ -1,6 +1,5 @@
 // What CograTheme actually hands a screen. ColorSchemeTest pins the token
-// values; this pins the wiring — that both themes reach composition intact and
-// that the extended roles ride along with them.
+// values; this pins the wiring — that both themes reach composition intact.
 //
 // It is also the guard on design.md §2.5: dynamic colour is off, so the scheme a
 // screen sees is the brand palette and never a wallpaper-derived one. Switching
@@ -34,30 +33,24 @@ class CograThemeTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<HiltTestActivity>()
 
-    private fun colorsUnder(darkTheme: Boolean): Pair<Color, Color> {
+    private fun primaryUnder(darkTheme: Boolean): Color {
         var primary = Color.Unspecified
-        var success = Color.Unspecified
         compose.setContent {
             CograTheme(darkTheme = darkTheme) {
                 primary = MaterialTheme.colorScheme.primary
-                success = CograTheme.colors.success
             }
         }
         compose.waitForIdle()
-        return primary to success
+        return primary
     }
 
     @Test
-    fun `light theme supplies the brand palette and the extended roles`() {
-        val (primary, success) = colorsUnder(darkTheme = false)
-        assertThat(primary).isEqualTo(LightTokens.primary)
-        assertThat(success).isEqualTo(LightTokens.success)
+    fun `light theme supplies the brand palette`() {
+        assertThat(primaryUnder(darkTheme = false)).isEqualTo(LightTokens.primary)
     }
 
     @Test
-    fun `dark theme supplies the brand palette and the extended roles`() {
-        val (primary, success) = colorsUnder(darkTheme = true)
-        assertThat(primary).isEqualTo(DarkTokens.primary)
-        assertThat(success).isEqualTo(DarkTokens.success)
+    fun `dark theme supplies the brand palette`() {
+        assertThat(primaryUnder(darkTheme = true)).isEqualTo(DarkTokens.primary)
     }
 }

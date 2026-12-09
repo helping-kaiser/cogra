@@ -95,7 +95,7 @@ class FeedFilterSheetTest {
     @Test
     fun theKindsAreTheFourV10ServesInTheSheetsOrder() {
         show()
-        listOf("postsChip", "commentsChip", "profilesChip", "topicsChip").forEach {
+        listOf("postsChip", "commentsChip", "profilesChip", "tagsChip").forEach {
             tag("feed.filterSheet.kinds.$it").assertIsDisplayed()
         }
         compose.onNodeWithText("Tags").assertIsDisplayed()
@@ -188,19 +188,21 @@ class FeedFilterSheetTest {
     @Test
     fun aTopicChipTurnsOnAloneAndItsTapClearsIt() {
         show(topics = listOf(maps, rust))
-        tag("feed.filterSheet.topic.tag:saltmaps").performScrollTo().performClick()
+        // The section wears the registry's `tags` name, so the absences below are not vacuous.
+        tag("feed.filterSheet.tags").assertExists()
+        tag("feed.filterSheet.tags.tag:saltmaps").performScrollTo().performClick()
         assertThat(staged.topic).isEqualTo(maps)
-        tag("feed.filterSheet.topic.tag:rust").performClick()
+        tag("feed.filterSheet.tags.tag:rust").performClick()
         assertThat(staged.topic).isEqualTo(rust)
-        tag("feed.filterSheet.topic.tag:rust").performClick()
+        tag("feed.filterSheet.tags.tag:rust").performClick()
         assertThat(staged.topic).isNull()
-        tag("feed.filterSheet.topic.allTopics").assertIsDisplayed()
+        tag("feed.filterSheet.tags.allTags").assertIsDisplayed()
     }
 
     @Test
     fun noHeldTopicDrawsNoTopicSection() {
         show()
-        compose.onAllNodesWithTag("feed.filterSheet.topic", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("feed.filterSheet.tags", useUnmergedTree = true).assertCountEquals(0)
     }
 
     // FeedSheet.md:55-63 — the foot: Reset and Done hand over, nothing else.
@@ -234,7 +236,9 @@ class FeedFilterSheetTest {
         tag("settings.feedSheet.title.help").assertIsDisplayed()
         tag("settings.feedSheet.note").assertIsDisplayed()
         compose.onAllNodesWithTag("settings.feedSheet.help", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag("settings.feedSheet.topic", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("settings.feedSheet.tags", useUnmergedTree = true).assertCountEquals(0)
+        // Whatever the section is named, no held tag's chip stands on the settings sheet.
+        compose.onAllNodesWithText("#saltmaps", useUnmergedTree = true).assertCountEquals(0)
         tag("settings.feedSheet.kinds.postsChip").assertIsDisplayed()
     }
 

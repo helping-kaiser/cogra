@@ -119,12 +119,9 @@ export function ReportProblemView({
   const dismissCopied = useCallback(() => setCopied(null), []);
 
   const copyAddress = () => {
-    // A COPY THAT DOES NOT GO THROUGH SAYS NOTHING HERE, deliberately: the
-    // law's fault line (ReportProblem.md:17-19, `reportProblem.facts.copyFault`
-    // with Retry) is being withdrawn by the design round now under way, so it
-    // is not built — a refused write or a browser with no clipboard API leaves
-    // no line and no error, only no `Copied`, and the address stays selectable
-    // text in its row. A deviation from the text on main, named in its PR.
+    // A REFUSED COPY IS SILENT (ReportProblem.md:17): a refused write or a
+    // browser with no clipboard API leaves no line, no Retry and no error,
+    // only no `Copied`, and the address stays selectable text in its row.
     void copyLink(REPORT_ADDRESS).then((ok) => ok && setCopied((c) => ({ token: (c?.token ?? 0) + 1 })));
   };
 
