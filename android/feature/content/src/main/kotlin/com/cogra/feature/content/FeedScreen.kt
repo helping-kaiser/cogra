@@ -1538,7 +1538,6 @@ internal fun PostCard(
                     onReveal = onReveal,
                 )
             }
-            if (shown.landing.isPending) PendingMarker(testTag = "${placement.tag}_post_pending_${shown.id}")
             CardTopicsLine(
                 post = shown,
                 onOpenTopic = onOpenTopic,
@@ -1547,6 +1546,9 @@ internal fun PostCard(
                 node = card / "tagsLine",
                 testTagPrefix = tag,
             )
+            // `Still settling` stands after the tags line, directly above the
+            // row, and never in the row's line slot (`PostCard.jsx`).
+            if (shown.landing.isPending) PendingMarker(testTag = "${placement.tag}_post_pending_${shown.id}")
             CardRow(shown, card, tag, onOpenComments, onShare, stanceControl)
         }
     }
