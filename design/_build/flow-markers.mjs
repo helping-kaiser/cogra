@@ -3959,6 +3959,14 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: ">Erase them and sign out</button>", tag: "button" },
     { n: 4, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
+  // The sign-out-and-clear dialog (jakob 2026-12-09): scanExempt like every
+  // dialog board; its two answers and its scrim carry this board's numbers,
+  // stamped on the `asking` copy.
+  SignOutClear: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Sign out</button>", tag: "button" },
+    { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+  ],
   // scanExempt like every dialog board: the settings page beneath is wired on
   // `Settings`. The erase is drawn once per backup chip value — one control
   // in two states, so one number.

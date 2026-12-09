@@ -933,6 +933,12 @@
       "end": { "board": "SignOutConfirm", "via": 2 }
     },
     {
+      "name": "sign-out-and-clear",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "start": { "board": "Settings", "via": 16, "to": "SignOutClear" },
+      "end": { "board": "SignOutClear", "via": 2 }
+    },
+    {
       "name": "confirm-the-account-deletion",
       "description": "The deletion mail's link is the confirmation, signed in or not; Go to the feed opens the feed under the deletion band, which rides every signed-in surface until the deadline.",
       "start": { "board": "DeleteAccountConfirmed" },

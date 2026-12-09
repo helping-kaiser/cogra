@@ -1317,7 +1317,8 @@ the key-loss round):
   draft, walking an opinion all the way back, closing an application,
   declining a backup, changing the handle (a freed handle is claimable
   and its links die), and signing out of a device set to forget the
-  account while it holds the only copy of the key.
+  account while it holds the key, the only copy or a backed one (jakob
+  2026-12-09).
 - **Nothing** for an act the reader undoes by doing it again — a switch
   flipped back, a pick made over.
 

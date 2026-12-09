@@ -2675,6 +2675,15 @@
       "page": "profile"
     },
     {
+      "file": "SignOutClear.dc.html",
+      "title": "Settings · signing out and clearing this browser",
+      "x": 6720,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
       "file": "EraseConfirm.dc.html",
       "title": "Settings · erasing everything from this browser",
       "x": 8160,

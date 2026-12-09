@@ -2787,6 +2787,19 @@ until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
 2026-10-07; the custody clause jakob 2026-10-09)*).
 
+**Signing out and clearing this browser** (`SignOutClear`, the
+don't-remember switch on and a backed key on the device, asked at every
+such sign-out): `Sign out and clear this browser?` / `Your key, your
+draft, any opinions you kept pending and what you've seen are cleared
+from this browser. To act with this account here again you'll need your
+recovery code.` — `Cancel` · `Sign out`, `Sign out` the filled one. The
+app's twin says `this app` in both places: `Sign out and clear this
+app?` / `…are cleared from this app. …`. The body follows the switch's
+line, the picks spoken as `SignOutConfirm`'s body speaks them, and names
+no `Didn't sign` row. The wait is `Signing out…` on `Sign out`; no
+failure line, the sign-out being best effort (*jakob 2026-12-09, hand
+test H2*).
+
 **A lock that can no longer be opened** (`FeedLockLost`, jakob
 2026-11-30, 16a: "yes the words are fine"). A lock made by the reader's
 own `Sign out, keep them locked`, or when the account was signed out from

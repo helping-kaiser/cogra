@@ -186,7 +186,7 @@ ALWAYS the login form carries the same Don't remember this account on this devic
 
 WHEN tap Sign out GIVEN the don't-remember switch is off -> the session ends AND the sign-in screen opens with the account still offered AND the key stays on this device AND NEVER a dialog asks
 
-WHEN tap Sign out GIVEN the don't-remember switch is on and this device does not hold the only copy of an unbacked key -> the session ends AND the key, the draft, any picks kept pending and the seen list's copy are cleared from this device AND the sign-in screen opens AND NEVER a dialog asks
+WHEN tap Sign out GIVEN the don't-remember switch is on and this device holds a backed key -> the dialog Sign out and clear this browser? opens over settings, at every such sign-out AND NEVER the session ends before an answer AND NEVER anything is cleared before an answer (jakob 2026-12-09)
 
 WHEN tap Sign out GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the dialog Sign out without a backup? opens over settings AND NEVER the session ends before an answer AND NEVER anything is cleared before an answer
 

@@ -1,12 +1,13 @@
-/* SIGN OUT WITHOUT A BACKUP? — the one sign-out that asks first (the
+/* SIGN OUT WITHOUT A BACKUP? — a sign-out that asks first (the
    key-loss round; readme §11, Dialogs — the undo-vs-confirm rule).
 
    WHEN IT ASKS. Signing out is an auth act, not an identity act: the key
    stays on the device (auth.md, Sessions), so an ordinary sign-out asks
    nothing. The exception is the `Don't remember this account on this device`
    opt-in, made for shared and public devices, which clears the key with the
-   session. With a recovery code that costs nothing a restore cannot give
-   back, so it still asks nothing. Without one, this device holds the only
+   session. With a recovery code a restore gives the key back, so this
+   dialog does not ask; `SignOutClear` asks instead, every time, saying the
+   code is the way back (jakob 2026-12-09). Without one, this device holds the only
    copy of the key, and clearing it is irreversible — the rule's
    think-twice case, so the Sign out row raises this dialog instead of
    signing out.
