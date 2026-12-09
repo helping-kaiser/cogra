@@ -4062,7 +4062,8 @@ at most, cut with "…" past that. The one step's note for the other
 families is the row's words with the giver's handle in front: `@ada
 published it`, `@ada wrote it`, `@ada replied to it`, `@ada cited it in
 "…"`, `@ada tagged it #saltmaps`, `How @ada feels about #saltmaps`
-(*blessed (jakob 2026-12-04, question 11)*); the reader's own step says
+(*blessed (jakob 2026-12-04, question 11)*), and the comment citing the
+reached post `@genesis cited it in their comment` (jakob 2026-12-09); the reader's own step says
 it in the reader's voice: `You published it`, `You wrote it`, `You
 replied to it`, `You cited it in "…"`, `You tagged it #saltmaps`, `How
 you feel about #saltmaps` (*blessed (jakob 2026-12-07, point 6 (a))*);
