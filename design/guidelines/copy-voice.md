@@ -1718,6 +1718,11 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   2026-10-05).
 - A hold's row: `That didn't sign.` with `Retry`. **Drawn** on
   `RowSigning`.
+- Two acts that failed on one card: both lines stand in the row-line
+  slot, one under the other, each with its own `Retry`, the hold's
+  `That didn't sign.` first and the card's own `That didn't go through.`
+  under it (jakob 2026-12-08). **Drawn** on `RowSigning`'s `failure` =
+  `two-acts`.
 - The stream, the one surface with no calm place of its own for a line:
   the error snackbar, the house bar with the error glyph before the
   message, the message in the bar's own ink (jakob 2026-12-09). A hold that

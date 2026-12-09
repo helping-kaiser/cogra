@@ -28,7 +28,11 @@ WHEN tap Retry on the row line GIVEN the hold got no word back -> the server is 
 
 ALWAYS the failure line is announced as an alert
 
-ALWAYS a row line stands until Retry is pressed, another act is made on the same anchor, or the surface's next fresh load, and never fades on a timer
+ALWAYS a row line stands until its own Retry is pressed, another act of its own kind is made on the same anchor, or the surface's next fresh load, and never fades on a timer
+
+ALWAYS the failure lines of different acts on one card all stand in the card's row-line slot, one under the other, each with its own Retry, the hold's line first and the card's own act's under it (jakob 2026-12-08)
+
+WHEN tap Retry on one of two failure lines on a card -> that act is asked again AND its line goes AND the other line stays
 
 ALWAYS the kept pick's Waiting for your key or Waiting for your review and the row line of another act on the same card both stand in the card's row-line slot, the marker first and the line under it GIVEN a pick is kept pending on the card and a save, an unsave or a hide of it did not go through (jakob 2026-12-07, point 8)
 
