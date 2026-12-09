@@ -142,6 +142,7 @@ export function RefsSheet({
   from = null,
   here = null,
   node,
+  stacked = false,
   testId = "refs-sheet",
 }: {
   open: boolean;
@@ -178,6 +179,12 @@ export function RefsSheet({
    * by its place in the References section, from 1.
    */
   node?: DataNode;
+  /**
+   * Raised from inside the comments thread: a sheet over a sheet, at the
+   * same 88% ceiling (CommentRefsSheet.md:3; `CommentRefsSheet.jsx`'s
+   * `BottomSheet open stacked … maxHeight="88%"`).
+   */
+  stacked?: boolean;
   testId?: string;
 }) {
   // THE SHEET IS THE DOOR, NOT THE DESTINATION. A row that navigated left the
@@ -203,6 +210,7 @@ export function RefsSheet({
       testId={testId}
       node={node}
       rows
+      stacked={stacked}
       maxHeight={SHEET_RAISED}
     >
       {topics.length > 0 && <SectionLabel>{TAGS_LABEL}</SectionLabel>}

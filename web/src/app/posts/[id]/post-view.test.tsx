@@ -2871,7 +2871,7 @@ describe("PostView", () => {
       writeSigner: fakeWriteSigner(),
     });
     await openComments();
-    expect(await screen.findByTestId("comment-c1-topic-rust")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust"))).toBeInTheDocument();
     expect(screen.queryByTestId("comment-c1-tag-input")).not.toBeInTheDocument();
   });
 
@@ -3307,7 +3307,7 @@ describe("PostView", () => {
     );
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
-    expect(await screen.findByTestId("comment-c1-topic-wasm")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/wasm"))).toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.card.tagsLine.tag", "p1/rust"))).toBeInTheDocument();
     expect(screen.queryByTestId("comment-c1-topics-reveal")).not.toBeInTheDocument();
   });
@@ -3918,10 +3918,63 @@ describe("PostView — references", () => {
     );
     renderWithProviders(<PostView postId="p1" />);
     await openComments();
-    expect(await screen.findByTestId("comment-c1-topics-counts")).toHaveTextContent(
-      "· 1 reference",
-    );
+    expect(
+      await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.counts", "c1")),
+    ).toHaveTextContent("· 1 reference");
     expect(screen.queryByTestId("comment-c1-reference-l1-u-ada-link")).not.toBeInTheDocument();
+  });
+
+  // CommentRefsSheet.md:3, :5, :7, :13 — the comment's counts raise ITS sheet
+  // over the thread, stacked, the thread still up beneath; every signed tag
+  // and reference of the comment is a row; closing it leaves the thread.
+  it("raises a comment's tags-and-references sheet over the thread from its counts", async () => {
+    server.use(
+      ...threadFrom(() =>
+        detail("u1", [
+          {
+            id: "c1",
+            body: "First!",
+            topics: [topicClaim("alpha"), topicClaim("beta"), topicClaim("gamma", 0.1, 1)],
+            references: [referenceClaim(userTarget("u-ada", "ada"), 0.4, -0.2)],
+          },
+        ]),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" />);
+    await openComments();
+    fireEvent.click(
+      await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.counts", "c1")),
+    );
+
+    // Registered as the detail's `postDetail.refsSheet` (CommentRefsSheet.md:3).
+    const registered = screen
+      .getAllByTestId(byNode("postDetail.refsSheet"))
+      .filter((element) => element.hasAttribute("open"));
+    expect(registered).toHaveLength(1);
+    const refs = registered[0]!;
+    // A sheet over a sheet: the next tonal rung, no second scrim.
+    expect(refs.className).toContain("bg-surface-container-highest");
+    expect(within(refs).getByTestId(byNode("postDetail.refsSheet.title"))).toHaveTextContent(
+      "Tags & references",
+    );
+    for (const name of ["alpha", "beta", "gamma"]) {
+      expect(within(refs).getByTestId(byNode("postDetail.refsSheet.tag", name))).toBeInTheDocument();
+    }
+    // The comment's citation, read by id as the sheet rose (`CommentReferences`).
+    expect(
+      await within(refs).findByTestId(byNode("postDetail.refsSheet.reference", "1")),
+    ).toHaveTextContent("ada");
+    // The thread stands beneath.
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+
+    // The reader's close (Escape, the scrim, the pull all end in the dialog's `close`).
+    act(() => (refs as HTMLDialogElement).close());
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId(byNode("postDetail.refsSheet")).filter((element) => element.hasAttribute("open")),
+      ).toHaveLength(0),
+    );
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
   });
 
   // CITING RIDES THE MENU on every content (`_shared.jsx:165-175`), post and
