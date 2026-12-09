@@ -3,28 +3,39 @@
 // from a card's ⋮ — the feed, a profile, Saved, History, a tag page — the
 // post's page opens in the edit's place, marked as the reader's own ask, and
 // back from it reaches the list. The opener is told either way.
+//
+// HiltTestActivity rather than createComposeRule()'s bare ComponentActivity:
+// testDebug's robolectric.properties runs the whole source set under
+// HiltTestApplication, so the module's Compose host is the Hilt one.
 
 package com.cogra.app.navigation
 
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
+import com.cogra.app.HiltTestActivity
 import com.google.common.truth.Truth.assertThat
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
+@HiltAndroidTest
 class OwnEditLandingTest {
 
-    @get:Rule
-    val compose = createComposeRule()
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<HiltTestActivity>()
 
     private lateinit var navController: TestNavHostController
 
