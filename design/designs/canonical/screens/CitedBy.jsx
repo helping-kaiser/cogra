@@ -48,8 +48,9 @@
    blessed 2026-11-19) — the `citing` chip: `removed` the fourth row's post
    removed by its author, `swept` the third's, a deleted account's post whose
    content went with the account; each row the removal mark in the name's
-   place, the tile empty, the row inert (`ReferenceRow`'s `removed`, seam
-   248), still counted and in its place. A deleted account's citing post
+   place, the tile empty, the row still the door to the removed post's page
+   (`ReferenceRow`'s `removed`, seam 248; jakob 2026-12-09, hand test H1),
+   still counted and in its place. A deleted account's citing post
    still there keeps its title, as `live` draws it — the row prints no
    author. `moderated` (round 80) is the fourth row's post removed by a
    passed proposal: the platform's mark's line in the name's place
@@ -91,7 +92,7 @@ export function Screen() {
                 </div>
                 {marks.map((marked) => (
                   <div key={marked} style={{ display: `{{${marked}Shown}}` }} data-node-chip="citing" data-node-key={marked}>
-                    <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted node="citation" nodeKey={String(index + 1)} />
+                    <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />
                   </div>
                 ))}
               </React.Fragment>

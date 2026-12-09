@@ -97,13 +97,14 @@ export interface ReferenceRowProps {
   pending?: boolean;
   /** The removal mark that stands in the name's place when the name went
    *  (`Removed under the platform's rules`): the row keeps its mark and its
-   *  value, reads the mark in the system's voice, and opens nothing — it
-   *  renders as a plain row, never a control (seam 248). */
+   *  value, reads the mark in the system's voice, and stays a door: a
+   *  removed post's page opens, a removed comment's thread at its place
+   *  (seam 248; jakob 2026-12-09, hand test H1, H1b). */
   removed?: string;
   /** The mark's payload or owner went (round 61): `NodeMark`'s `redacted` —
    *  a removed post's tile empty and ringed; for a person, the reserved disc
    *  and `Deleted account` in the name's place, in the system's voice. The
-   *  row stays a door unless `removed` is also given. */
+   *  row stays a door. */
   redacted?: boolean;
   /** The row navigates to the node it names. */
   onOpen?: () => void;

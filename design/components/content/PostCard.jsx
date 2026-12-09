@@ -419,8 +419,28 @@ export function PostCard({
       )}
       {viewing !== null && <MediaViewer items={media} index={viewing} onClose={closeViewer} />}
       {/* The mark is named `removalMark`, the name the profile gives the same
-          master (seam 248). */}
-      {redacted ? <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} /> : linkedText}
+          master (seam 248). Off the detail it is the card's door, as the words
+          are on a live card: the removed post's page opens, its mark standing
+          there (jakob 2026-12-09, hand test H1). */}
+      {redacted ? (
+        door ? (
+          <a
+            href={href ?? "#"}
+            onClick={(event) => {
+              event.preventDefault();
+              onOpen();
+            }}
+            className="cg-focus cg-door"
+            style={{ display: "block", color: "inherit", textDecoration: "none" }}
+          >
+            <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} />
+          </a>
+        ) : (
+          <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} />
+        )
+      ) : (
+        linkedText
+      )}
       {!redacted && opener}
       {/* ONE LINE on both variants — the sheet is the full set's home. On
           detail the whole line is the sheet's opener; in the feed the chips

@@ -754,6 +754,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Mira Voss<", tag: "button" },
     { n: 3, find: ">Salt maps of the coast road<", tag: "button" },
     { n: 3, find: ">Low tide at six tomorrow, anyone walking the flats?<", tag: "button" },
+    // The `target` chip's removed rows stay doors (jakob 2026-12-09, hand test H1).
+    { n: 3, find: ">Removed by its author<", tag: "button" },
+    { n: 3, find: ">Removed under the platform&#x27;s rules<", tag: "button" },
     { n: 4, find: ">That stretch after the second bend…<", tag: "button" },
     { n: 5, find: 'class="cg-scrim-in"', tag: "div" },
   ],

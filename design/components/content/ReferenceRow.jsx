@@ -133,21 +133,20 @@ export function NodeMark({ kind, name, src, onCard = false, redacted = false, si
 /* `removed` IS A NAME THAT WENT (seam 248): the row keeps its place, its mark
    and its value, and its name's place reads the removal mark in the system's
    voice — `text-secondary` at the body's weight, the kept-picks rows' grammar
-   — and the row opens nothing, because the name was the page's address. It
-   renders as a plain row, never a control: a door to nowhere is a lie.
+   — and the row stays a door: a removed post's page still opens, its mark
+   standing there, and a removed comment's thread opens at its place (jakob
+   2026-12-09, hand test H1, H1b).
 
    `redacted` IS A MARK WHOSE PAYLOAD OR OWNER WENT (round 61, the pointer
    rule blessed 2026-11-19): `NodeMark`'s `redacted` — a removed post's tile
    empty and ringed, as `StagedReference`'s removed face; a deleted account's
    reserved disc, its name reading `Deleted account` in the system's voice,
-   as `StanceRow`'s and `ContentRow`'s `redacted`. It never closes the door
-   by itself: a deleted account's page still opens; `removed` is what makes
-   the row inert. */
+   as `StanceRow`'s and `ContentRow`'s `redacted`. It never closes the door:
+   a deleted account's page still opens. */
 export function ReferenceRow({ kind = "post", name: nameGiven, sub, src, pair, pairFamily, value, rank, trailing, pending = false, removed, redacted = false, onOpen, node, nodeKey }) {
   const name = redacted && kind === "person" ? REDACTED_ACTOR_NAME : nameGiven;
   const quiet = removed || (redacted && kind === "person");
-  const Row = removed ? "div" : "button";
-  const rowProps = removed ? {} : { type: "button", onClick: onOpen, className: "cg-state cg-focus" };
+  const rowProps = { type: "button", onClick: onOpen, className: "cg-state cg-focus" };
   const tagFamily = pairFamily === undefined ? kind === "topic" : pairFamily === "tag";
   const exact = pair ? (tagFamily ? formatTagPair(pair) : formatStancePair(pair)) : null;
   /* EVERY PAIR HAS A FACE TO FALL BACK TO (jakob's ruling, the geek round —
@@ -168,7 +167,7 @@ export function ReferenceRow({ kind = "post", name: nameGiven, sub, src, pair, p
   const anchor = pair ? (tagFamily ? tagReadout(pair) : bundleReadout(pair)) : null;
   const spokenWord = tagFamily || pairFamily === "stance";
   return (
-    <Row
+    <button
       {...rowProps}
       style={{
         display: "flex",
@@ -179,8 +178,7 @@ export function ReferenceRow({ kind = "post", name: nameGiven, sub, src, pair, p
         border: 0,
         background: "none",
         padding: "var(--space-1) var(--space-6)",
-        cursor: removed ? "default" : "pointer",
-        ...(removed ? { boxSizing: "border-box" } : null),
+        cursor: "pointer",
         fontFamily: "var(--font-sans)",
         color: "var(--on-surface)",
         textAlign: "left",
@@ -287,6 +285,6 @@ export function ReferenceRow({ kind = "post", name: nameGiven, sub, src, pair, p
           </span>
         )
       )}
-    </Row>
+    </button>
   );
 }
