@@ -153,6 +153,7 @@ internal fun feedTailIndexOf(count: Int): Int {
     return maxOf(0, count - FEED_TAIL_DISTANCE)
 }
 
+@Suppress("LongMethod") // the route's body is the stateless screen's wiring, one line per forwarded slot
 @Composable
 fun FeedRoute(
     onOpenPost: (String) -> Unit,
@@ -241,7 +242,8 @@ fun FeedRoute(
     // a card removed here stands as its mark in place (RM-G9).
     ProvideRemoval {
         FeedScreen(
-            // THE FEED'S THREAD IS EVERY LIST'S ([ListThread]); its people open by its own door.
+            // THE FEED'S THREAD IS THE ONE EVERY LIST RAISES ([ListThread]); a person
+            // tapped in it opens through the sheet's own door.
             commentsSheet = { postId, onDismiss ->
                 ListThread(
                     postId = postId,
