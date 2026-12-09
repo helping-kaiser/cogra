@@ -1869,7 +1869,7 @@ export function StanceControl({
             // A long press is the shortcut, so the platform must not take
             // it for a selection or a context menu first.
             onContextMenu={(event) => event.preventDefault()}
-            className={`${BUTTON_CLASS} flex cursor-pointer touch-none select-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
+            className={`${BUTTON_CLASS} flex cursor-pointer touch-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
               wide ? "min-h-10 min-w-0 flex-1 border border-solid border-outline" : "min-h-12 min-w-12 border-0"
             }${locked ? " opacity-[var(--state-disabled)]" : ""}`}
             style={overMedia ? OVER_MEDIA_ANCHOR : undefined}

@@ -221,6 +221,8 @@ describe("TopicView", () => {
     expect(title).toHaveTextContent("#rust");
     expect(screen.getByTestId("tagPage.header")).toContainElement(title);
     expect(title).toHaveClass("truncate");
+    // A tag's name on its own page is content, selectable (seam 631).
+    expect(title).toHaveClass("cg-selectable");
   });
 
   // TagPage.md:7 — the header carries no control; the topic's row stands
@@ -412,6 +414,7 @@ describe("TopicView", () => {
       expect(heading).toHaveAttribute("aria-hidden", "true");
       expect(heading.className).toContain("text-title-large");
       expect(heading.className).toContain("break-words");
+      expect(heading).toHaveClass("cg-selectable");
       // the header's title speaks the whole name; it is the page's one heading
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`#${LONG}`);
       expect(screen.getByTestId("tagPage.header.title")).toHaveTextContent(`#${LONG}`);

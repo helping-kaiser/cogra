@@ -322,7 +322,7 @@ function SecretBlock({
       </div>
       <p
         data-testid={testId}
-        className="m-0 whitespace-pre-wrap rounded-extra-small border border-outline p-3 font-mono text-body-small [overflow-wrap:anywhere]"
+        className="cg-selectable m-0 whitespace-pre-wrap rounded-extra-small border border-outline p-3 font-mono text-body-small [overflow-wrap:anywhere]"
       >
         {value}
       </p>
