@@ -4,17 +4,19 @@
 // board is registered yet (feed-card-rework §16), so these pin behavior by test
 // id; the structural diff waits on registration.
 
+import { InMemoryCache } from "@apollo/client";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
-import { meAttachedElsewhere } from "@/test/invites";
+import { meAttachedElsewhere, meHandler } from "@/test/invites";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
@@ -826,14 +828,37 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
   // holds any later read that differs as a newer version (`detail-freeze.ts`),
   // so the cache must already hold the post AFTER the edit when the page opens.
   it("the_post_opens_with_the_edit_settling_not_the_version_before_it", async () => {
+    // The post whole, as a card carries it: the edit is opened off a post the
+    // feed already wrote into the cache, which is what the page paints from.
+    const whole = (topics: ReturnType<typeof topicClaim>[]) => {
+      const { post } = editablePost({ topics });
+      return {
+        ...post,
+        author: {
+          ...post.author,
+          displayName: { __typename: "ModeratedText", value: "Alice" },
+          avatar: null,
+        },
+        referenceCount: 0,
+        viewerBookmarkedAt: null,
+      };
+    };
+    const before = [topicClaim("wasm"), topicClaim("coast")];
+    const cache = new InMemoryCache();
+    cache.writeFragment({
+      fragment: FeedPostFragmentDoc,
+      fragmentName: "FeedPost",
+      variables: { includePending: true },
+      data: { ...whole(before), comments: { __typename: "CommentConnection", totalCount: 0 } } as unknown as FeedPostFragment,
+    });
     let reads = 0;
     server.use(
+      meHandler("MEMBER", "u1", "alice"),
       gqlLink.query("PostDetail", () => {
         reads += 1;
         // The first read is the edit's own; any later one is after the signing,
         // where the author's read serves the withdrawal in flight.
-        const topics = reads === 1 ? [topicClaim("wasm"), topicClaim("coast")] : [topicClaim("coast")];
-        return HttpResponse.json({ data: editablePost({ topics }) });
+        return HttpResponse.json({ data: { post: whole(reads === 1 ? before : [topicClaim("coast")]) } });
       }),
       postBackingHandler({ p1: 0.1 }),
       gqlLink.mutation("PrepareTag", () =>
@@ -845,7 +870,7 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     let paintedFirst: readonly string[] | null = null;
     const { client } = renderWithProviders(
       <PostEditRoute postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />,
-      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), cache },
     );
     push.mockImplementationOnce(() => {
       paintedFirst = readCachedPost(client, "p1")?.topics.map((topic) => topic.hashtag.id) ?? null;
