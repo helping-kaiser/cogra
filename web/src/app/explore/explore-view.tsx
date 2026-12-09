@@ -36,7 +36,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { FeedKindValue } from "@/lib/feed/feed-filter";
+import { kindChipName, type FeedKindValue } from "@/lib/feed/feed-filter";
 import { fetchHeldTopicsCount } from "@/lib/api/held-topics-api";
 import { fetchSearchPage, type SearchHit } from "@/lib/api/search-api";
 import { YOUR_TOPICS_HREF } from "@/lib/topics/your-topics";
@@ -713,7 +713,7 @@ function AtRest({
             second={heldCount === null ? undefined : heldLine(heldCount)}
             href={YOUR_TOPICS_HREF}
             disc={{ kind: "letter", letter: "#" }}
-            node={node("topics")}
+            node={node("yourTagsDoor")}
             testId="explore-topics"
           />
         </div>
@@ -896,7 +896,7 @@ function FilterSheet({
           <Chip
             key={kind.value}
             testId={`explore-filter-${kind.value}`}
-            node={part(sheet, `kinds.${kind.value}Chip`)}
+            node={part(sheet, `kinds.${kindChipName(kind.value)}`)}
             selected={staged.kinds.includes(kind.value)}
             onClick={() => onStage({ ...staged, kinds: toggleKind(staged.kinds, kind.value as FeedKindValue) })}
           >

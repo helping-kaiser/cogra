@@ -1866,7 +1866,7 @@ class CograNavGraphTest {
             navController.currentBackStackEntry?.destination?.hasRoute<Invites>() == true
         }
         waitForText("@noor is already waiting in your invites.")
-        waitForTag("invites.application:noor")
+        waitForTag("invites.application:application-noor")
     }
 
     /** VouchAsk.md:13 — an applicant lands where app-open lands for them, with their line. */

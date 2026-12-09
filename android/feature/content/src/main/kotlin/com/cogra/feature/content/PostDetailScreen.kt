@@ -151,11 +151,13 @@ fun PostDetailRoute(
     aimReply: Boolean = false,
     /** Just signed here (`ComposeLanded`): the snackbar says so once. */
     published: Boolean = false,
+    /** Opened by the reader's own edit, taken from a card: the edit lands at once (EditCompose.md:133). */
+    edited: Boolean = false,
     viewModel: PostDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) { viewModel.start(postId, landOn) }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn, afterOwnEdit = edited) }
     // In an effect, not the composition body: a recomposition that never
     // commits would otherwise consume the signal and fire the refetch
     // anyway.

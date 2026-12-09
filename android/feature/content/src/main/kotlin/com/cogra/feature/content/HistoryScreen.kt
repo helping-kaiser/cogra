@@ -536,12 +536,12 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
     },
 )
 
-/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `topics`). */
+/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
 private fun FeedKind.chipValue(): String = when (this) {
     FeedKind.POST -> "posts"
     FeedKind.COMMENT -> "comments"
     FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "topics"
+    FeedKind.TAG -> "tags"
 }
 
 /**

@@ -401,17 +401,15 @@ describe("the settings page", () => {
     );
   });
 
-  it("multi_action_switch_flips_without_a_dialog", async () => {
+  // Round 84 retired the multi-action switch row: Writing holds the default
+  // license alone, and no switch stands for the batch confirmation.
+  it("the Writing group holds no multi-action switch, only the default license", async () => {
     renderSettings();
-    const row = await screen.findByTestId("settings.writing.confirm");
-    expect(row).toHaveAttribute("role", "switch");
-    expect(row).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(row);
-    await waitFor(() => expect(row).toHaveAttribute("aria-checked", "false"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // Kept for this account alone (design/backlog.md item 20.10).
-    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
-    expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits")).toBeNull();
+    const writing = await screen.findByTestId("settings.writing");
+    expect(within(writing).getByTestId("settings.writing.license")).toHaveTextContent("Default license");
+    expect(screen.queryByTestId("settings.writing.confirm")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Confirm multi-action submits");
+    expect(within(writing).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("exact_values_switch_is_device_local", async () => {
@@ -1481,7 +1479,26 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
     await act(async () => finish());
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    // The dialog closes once the session's end has run to its last step
+    // (`endSession(true).then(...)`), a turn AFTER the tokens are cleared — so
+    // it is waited for in its own right, never read in the same breath.
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+  });
+
+  // The order the assertion above rests on: the tokens are cleared while the
+  // dialog still stands, and it goes only after.
+  it("Erase them and sign out clears the tokens first and closes the dialog after", async () => {
+    const r = await openDialog();
+    let dialogAtClear: boolean | null = null;
+    const unsubscribe = r.tokens.subscribe(() => {
+      if (r.tokens.accessToken() === null && dialogAtClear === null) {
+        dialogAtClear = screen.queryByTestId("settings.dialog") !== null;
+      }
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    unsubscribe();
+    expect(dialogAtClear).toBe(true);
   });
 
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
