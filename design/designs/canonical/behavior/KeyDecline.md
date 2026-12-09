@@ -18,7 +18,7 @@ WHEN the attach is taken GIVEN the key this device holds already has a backup ->
 
 WHEN press I accept the risk GIVEN no answer reaches the device -> the dialog stays up with its pair AND the line That didn't send. Try again. stands in it AND I accept the risk reads Retry AND NEVER the snackbar Key made — no backup yet. You can make a code in settings. appears
 
-WHEN press I accept the risk GIVEN the server answers INTERNAL, FORBIDDEN or a BAD_INPUT naming no field -> the dialog stays up with its pair AND the line That didn't go through. Try again. stands in it AND I accept the risk reads Retry AND NEVER the snackbar Key made — no backup yet. You can make a code in settings. appears
+WHEN press I accept the risk GIVEN the server answers INTERNAL, FORBIDDEN, ACTOR_KEY_IN_USE or a BAD_INPUT naming no field -> the dialog stays up with its pair AND the line That didn't go through. Try again. stands in it AND I accept the risk reads Retry AND NEVER the snackbar Key made — no backup yet. You can make a code in settings. appears (ACTOR_KEY_IN_USE: jakob 2026-12-03, question 71)
 
 WHEN the attach is refused because the application was approved meanwhile GIVEN the ceremony opened from the key-elsewhere card -> the dialog and the ceremony close AND the feed opens with the member's key-elsewhere card at its head, as KeyCeremony says AND NEVER a fault line or Retry stands AND NEVER a snackbar answers
 

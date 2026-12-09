@@ -123,3 +123,5 @@ WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id becau
 WHEN the last edit lands GIVEN the edit stands open -> commentEdit.settling goes AND Sign the edit answers as the batch says
 
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> commentEdit.settling goes AND Sign the edit answers as the batch says
+
+ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again

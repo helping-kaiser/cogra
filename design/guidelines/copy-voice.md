@@ -1867,7 +1867,8 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   construction: `This link doesn't work anymore` (`ResetExpired`; *The
   collected rulings' entry lines*).
 - `ACTOR_KEY_IN_USE` — the failed attach's general line on the
-  applicant's key card, `That didn't go through.` with `Retry` (jakob
+  applicant's key card and in the decline dialog (`KeyDecline`), `That
+  didn't go through.` with `Retry` (jakob
   2026-11-23, the card for a key another account holds retired; 2026-12-03,
   question 71: only a build from before per-account key storage can carry
   such a key, so nothing of its own is needed).
@@ -3993,8 +3994,7 @@ first person would be false. The trace speaks that account by handle, the
 band's grammar: `Every path here starts with an opinion @mira gave.`; a
 step row in the handle-less form, as `Opinion of @ada`, nothing reading
 `Your`; the one step's note `@mira's opinion of @ada`; the fold `@mira has given @ada two
-opinions. They add up to one, and that one is what carries.` — the pad's
-clause left out, the pad being the reader's; the floor `The two records
+opinions. They add up to one, and that one is what carries.`; the floor `The two records
 behind @mira's opinion of @ada.`; spoken, `@mira, then @ada, then what
 reached you` (*new 2026-10-12, drafted — their wording jakob's at
 review*).
