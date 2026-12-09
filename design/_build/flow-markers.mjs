@@ -2127,7 +2127,6 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Dark</button>", tag: "button" },
     { n: 2, find: ">Auto</button>", tag: "button" },
     { n: 3, find: 'name="settings-stance-input"', tag: "label", all: true },
-    { n: 4, find: ">Confirm multi-action submits</span>", tag: "button" },
     { n: 5, find: ">Default license</span>", tag: "button" },
     { n: 6, find: ">What your feed shows</span>", tag: "button" },
     { n: 7, find: ">Show exact values</span>", tag: "button" },
@@ -2210,10 +2209,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: 'data-field="What happened"', tag: "div" },
     { n: 3, find: ">Send by email</button>", tag: "button" },
-    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control and, on
-    // the `copy` chip's `failed`, its Retry — the next free numbers.
+    // Round 70 (jakob 2026-11-30, 28d): the `To` row's copy control, the next
+    // free number.
     { n: 4, find: 'aria-label="Copy the address"', tag: "button" },
-    { n: 5, find: ">Retry</button>", tag: "button" },
   ],
   // The same page before a word (jakob 2026-10-01): the same three controls,
   // the commit live from an empty field (jakob 2026-10-05, D6) — so the same
@@ -3786,12 +3784,6 @@ Object.assign(FLOW_MARKERS, {
     // The kept approval's row (the `kept` chip), head of Applications.
     { n: 9, find: ">@noor<", tag: "button" },
     { n: 5, find: 'aria-label="Close @noor&#x27;s application"', tag: "button" },
-    // Seam 248's chips: the deleted asker's row (the `asker` chip) answers as
-    // any row still waiting on its applicant and closes as any row does; the
-    // failed copy's Retry (the `copy` chip) takes the next free number.
-    { n: 3, find: ">Deleted account<", tag: "button" },
-    { n: 5, find: 'aria-label="Close a deleted account&#x27;s application"', tag: "button" },
-    { n: 10, find: ">Retry</button>", tag: "button" },
     // The people you let in (the `letIn` chip; round 38, jakob's J3): every
     // row opens its person's profile, a deleted one's the deleted account's
     // page — one act, one edge.

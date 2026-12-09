@@ -112,6 +112,11 @@ data class PostDetail(
     val aimReply: Boolean = false,
     /** Just signed here — `ComposeLanded`'s snackbar, said once. */
     val published: Boolean = false,
+    /**
+     * Opened by the reader's own edit, taken from a card (EditCompose.md:133):
+     * the first read is the reader's ask, so it lands over a held copy.
+     */
+    val edited: Boolean = false,
 )
 
 /**

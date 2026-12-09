@@ -51,11 +51,7 @@ class PreviewThemeTokensTest {
         )
     }
 
-    /**
-     * Every role the preview scheme sets. `success` is absent by design: it is
-     * a CoGra role outside Material's set, it has no `ColorScheme` slot, and
-     * no 2.0 component uses it yet.
-     */
+    /** Every role the preview scheme sets. */
     private val roles: Map<String, (ColorScheme) -> Color> = mapOf(
         "primary" to { it.primary },
         "onPrimary" to { it.onPrimary },

@@ -221,6 +221,8 @@ describe("TopicView", () => {
     expect(title).toHaveTextContent("#rust");
     expect(screen.getByTestId("tagPage.header")).toContainElement(title);
     expect(title).toHaveClass("truncate");
+    // A tag's name on its own page is content, selectable (seam 631).
+    expect(title).toHaveClass("cg-selectable");
   });
 
   // TagPage.md:7 — the header carries no control; the topic's row stands
@@ -412,6 +414,7 @@ describe("TopicView", () => {
       expect(heading).toHaveAttribute("aria-hidden", "true");
       expect(heading.className).toContain("text-title-large");
       expect(heading.className).toContain("break-words");
+      expect(heading).toHaveClass("cg-selectable");
       // the header's title speaks the whole name; it is the page's one heading
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`#${LONG}`);
       expect(screen.getByTestId("tagPage.header.title")).toHaveTextContent(`#${LONG}`);
@@ -551,6 +554,16 @@ describe("TopicView", () => {
     const back = await screen.findByTestId("tagPage.header.back");
     expect(back).toHaveAttribute("href", "/posts/p1?from=saved");
     expect(back).toHaveAttribute("aria-label", "Back to the post");
+  });
+
+  // TagPage.md:89: "… Back to the comments from a comment's chips in the
+  // thread" — the post, its thread up on the comment, opened as it was.
+  it("backs to the comments when opened from a comment's chip in the thread", async () => {
+    serve("rust", []);
+    renderWithProviders(<TopicView name="rust" from="comments:p1:c2:saved" />, { writeSigner: fakeWriteSigner() });
+    const back = await screen.findByTestId("tagPage.header.back");
+    expect(back).toHaveAttribute("href", "/posts/p1?comment=c2&from=saved");
+    expect(back).toHaveAttribute("aria-label", "Back to the comments");
   });
 
   // History.md:57: a History tag card's page reads Back to History.

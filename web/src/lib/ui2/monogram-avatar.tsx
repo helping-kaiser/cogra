@@ -75,7 +75,7 @@ export function MonogramAvatar({
         {...testAttributes(node, testId)}
         aria-hidden="true"
         style={{ width: size, height: size }}
-        className="relative flex flex-none overflow-hidden rounded-full bg-surface-container-high select-none"
+        className="relative flex flex-none overflow-hidden rounded-full bg-surface-container-high"
       />
     );
   }
@@ -84,7 +84,7 @@ export function MonogramAvatar({
     <span
       {...testAttributes(node, testId)}
       style={{ width: size, height: size }}
-      className="relative flex flex-none items-center justify-center overflow-hidden rounded-full bg-secondary-container text-on-secondary-container select-none"
+      className="relative flex flex-none items-center justify-center overflow-hidden rounded-full bg-secondary-container text-on-secondary-container"
     >
       {showPhoto ? (
         <Image

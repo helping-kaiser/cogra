@@ -201,6 +201,8 @@ describe("ProfileScreen", () => {
     // The bar carries the handle, so the header does not repeat it
     // (ProfileHeader `showHandle`, ProfileOther.md:3).
     expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
+    // The handle standing alone in the bar is content, selectable (seam 631).
+    expect(screen.getByTestId(byNode("profile.header.title"))).toHaveClass("cg-selectable");
     expect(screen.queryByTestId(byNode("profile.identity.handle"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("profile.identity.bio"))).toHaveTextContent("Curious.");
     expect(screen.getByTestId(byNode("profile.identity.website"))).toHaveAttribute("href", "https://ada.example");
@@ -216,6 +218,57 @@ describe("ProfileScreen", () => {
     // way back (ProfileOther.md:59).
     expect(screen.getByTestId(byNode("profile.chronicle.act.trailing", "1"))).toHaveTextContent("3d");
     expect(row.querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+  });
+
+  // ProfileOther.md:93 (Profile.md:85 on the reader's own): "WHEN tap a
+  // chronicle card for a tag or a citation of a comment -> the comment opens in
+  // its thread, landed on". A landed `Commented` row is ruled by no line and
+  // keeps opening its post.
+  it("lands a tag's or a citation's card of a comment on the comment in its thread", async () => {
+    const words = (value: string) => ({ __typename: "ModeratedText", value });
+    const onPost = { __typename: "Post", id: "p1" };
+    const comment = (id: string) => ({ __typename: "Comment", id, content: words("Words"), removal: null, target: onPost });
+    const record = (id: string, family: string, over: Record<string, unknown>) => ({
+      __typename: "Record",
+      id,
+      family,
+      act: "GENESIS",
+      targetId: `t:${id}`,
+      terminalId: null,
+      topic: null,
+      landedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      pDirected: 0.4,
+      pInterest: 0.5,
+      severed: false,
+      target: null,
+      terminal: null,
+      ...over,
+    });
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("ProfileChronicle", () =>
+        HttpResponse.json(
+          chroniclePage([
+            record("r-t", "TAG", { target: comment("c1") }),
+            record("r-x", "REFERENCE", {
+              target: { __typename: "Post", id: "p2", title: words("Mine"), content: words("Body"), removal: null },
+              terminal: comment("c2"),
+            }),
+            record("r-c", "REVIEW", {
+              target: { __typename: "Post", id: "p1", title: words("Theirs"), content: words("Body"), removal: null },
+              terminal: comment("c3"),
+            }),
+          ]),
+        ),
+      ),
+    );
+    renderWithProviders(<ProfileScreen handle="ada" />);
+    await openEverything();
+    const act = async (position: string) =>
+      (await screen.findByTestId(byNode("profile.chronicle.act", position))).querySelector("a");
+    expect(await act("1")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
+    expect(await act("2")).toHaveAttribute("href", "/posts/p1?comment=c2&from=u%3Aada");
+    expect(await act("3")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
   });
 
   // THE CHRONICLE'S ROWS (copy-voice.md, the profile's carried-over words):

@@ -33,10 +33,9 @@
    puts it — `StanceRow`'s `redacted`: the reserved disc, `Deleted account`, no
    handle line, the opinion read as any row's, the row a door to the deleted
    account's page, since an account that existed and was removed is shown, not
-   hidden. It has no handle to key by, so it is its own node,
-   `redactedOpinion`, keyed by the actor's id, the lowercase UUID the wire
-   carries — `opinion`'s rule names the handle, and a registered rule is never
-   reworded (`redactedRow`'s precedent, itself `redactedAccount`'s). */
+   hidden. It is its own node, `redactedOpinion`, keyed by the deleted
+   holder's id, the lowercase UUID the wire carries (`redactedRow`'s
+   precedent, itself `redactedAccount`'s). */
 /* THE `list` CHIP DRAWS THE SHEET EMPTY AT POST SCALE (seam 248). The count
    line drops away at zero, but the post's ⋮ menu carries `Opinions on this`
    at any count (jakob 2026-11-13, M1), so a reader meets this sheet empty

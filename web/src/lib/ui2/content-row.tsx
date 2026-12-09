@@ -180,7 +180,13 @@ export function ContentRow({
   sentence = false,
   titleId,
   chevron = variant === "door",
+  nameSelectable = false,
 }: {
+  /**
+   * The title and its aside are a person's name and handle standing as plain
+   * text, on an inert row: content, selectable (seam 631). A door's never are.
+   */
+  nameSelectable?: boolean;
   /**
    * Signed and not yet landed: `Still settling` under the trailing edge
    * (ContentRow.jsx `pending`), the chronicle's still-settling post or comment.
@@ -238,10 +244,11 @@ export function ContentRow({
   // gives up its handle first, the title and the words kept (`nameInLine`).
   // An aside with no handle — a tag — ends in "…", the title keeping its room.
   const asideHandle = asideKind(aside);
+  const selectable = nameSelectable && !redacted ? " cg-selectable" : "";
   const heading = (
     <span
       id={titleId}
-      className={`${ELLIPSIS} ${HEADING_FLEX[asideHandle]} text-label-large ${quiet ? "text-on-surface-variant" : "text-on-surface"}`}
+      className={`${ELLIPSIS} ${HEADING_FLEX[asideHandle]} text-label-large ${quiet ? "text-on-surface-variant" : "text-on-surface"}${selectable}`}
       {...testAttributes(part(node, "title"), `${testId}-title`)}
     >
       {nameInLine(title)}
@@ -257,7 +264,7 @@ export function ContentRow({
           <span className="flex min-w-0 items-baseline gap-2">
             {heading}
             <span
-              className={`${ASIDE_FLEX[asideHandle]} text-label-small text-on-surface-variant`}
+              className={`${ASIDE_FLEX[asideHandle]} text-label-small text-on-surface-variant${selectable}`}
               {...testAttributes(part(node, "aside"), `${testId}-aside`)}
             >
               {asideHandle === "words" ? nameInLine(aside) : aside}

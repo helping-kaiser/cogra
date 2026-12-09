@@ -47,12 +47,13 @@ export function QuotedRow({
       <span className="flex min-w-0 flex-1 flex-col">
         {/* TEXT THAT WRAPS (QuotedRow.jsx, round 40): `The long way home — @…`
             wraps at its spaces; the handle is one unit (`nameInText`). */}
-        <span className="text-label-large [overflow-wrap:anywhere]" {...testAttributes(part(node, "title"))}>
+        {/* THE QUOTED WORDS ARE CONTENT (seam 631): selectable, the face not. */}
+        <span className="cg-selectable text-label-large [overflow-wrap:anywhere]" {...testAttributes(part(node, "title"))}>
           {nameInText(title)}
         </span>
         {snippet !== null && snippet !== undefined && snippet !== "" && (
           <span
-            className="overflow-hidden text-ellipsis whitespace-nowrap text-label-small text-on-surface-variant"
+            className="cg-selectable overflow-hidden text-ellipsis whitespace-nowrap text-label-small text-on-surface-variant"
             {...testAttributes(part(node, "snippet"))}
           >
             {snippet}

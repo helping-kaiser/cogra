@@ -55,10 +55,6 @@
   --surface-container-highest: #f5ded4;
   --surface-container-low: #fff1eb;
   --surface-container-lowest: #ffffff;
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
   /* The brand wash a page spends on its ONE moment (design/tokens/colors.css
      `--surface-hero`): the coming-soon door's card. */
   --surface-hero: linear-gradient(140deg, #feaa81 0%, #ffddc9 46%, #fff8f6 100%);
@@ -122,10 +118,6 @@
     --surface-container-highest: #373433;
     --surface-container-low: #1e1b1a;
     --surface-container-lowest: #100e0d;
-    --success: #7cd8b3;
-    --on-success: #003828;
-    --success-container: #00513b;
-    --on-success-container: #98f5ce;
     --surface-hero: linear-gradient(140deg, #743918 0%, #3a2417 52%, #151312 100%);
   }
 }
@@ -168,10 +160,6 @@
   --surface-container-highest: #373433;
   --surface-container-low: #1e1b1a;
   --surface-container-lowest: #100e0d;
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
   --surface-hero: linear-gradient(140deg, #743918 0%, #3a2417 52%, #151312 100%);
 }
 
@@ -212,10 +200,6 @@
   --color-surface-container-highest: var(--surface-container-highest);
   --color-surface-container-low: var(--surface-container-low);
   --color-surface-container-lowest: var(--surface-container-lowest);
-  --color-success: var(--success);
-  --color-on-success: var(--on-success);
-  --color-success-container: var(--success-container);
-  --color-on-success-container: var(--on-success-container);
   /*
    * Figtree carries the whole UI (design.md §3); the variable is set by
    * next/font in layout.tsx. `font-mono` is the platform's own monospace and
@@ -318,6 +302,36 @@
   --radius-medium: 12px;
   --radius-large: 16px;
   --radius-extra-large: 28px;
+}
+
+/*
+ * ONLY CONTENT IS SELECTABLE (design → impl seam 631, jakob 2026-12-09): app
+ * chrome — every control, label, count, icon, spinner, the pad and its dot, and
+ * all text on a card — takes no selection and so no caret, even with a
+ * browser's caret browsing on. The default is set once at the root, so nothing
+ * drawn later can take a caret by omission (MDN `user-select`: `auto` resolves
+ * to the parent's `none`). Content opts back in through ONE named utility,
+ * `cg-selectable`, so the list of what is content is one grep. Fields keep the
+ * platform's selection and caret: `auto` on an editable element is `contain`,
+ * but WebKit lets an inherited `none` reach a field, so they are named. A
+ * dialog is named beside the root: Chromium computes `text` on a modal dialog
+ * in the top layer rather than its parent's `none` (measured, lane w-select),
+ * and every sheet and help dialog here is one.
+ */
+@layer base {
+  html,
+  dialog {
+    user-select: none;
+  }
+  input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"]),
+  textarea,
+  [contenteditable]:not([contenteditable="false"]) {
+    user-select: text;
+  }
+}
+
+@utility cg-selectable {
+  user-select: text;
 }
 
 /*

@@ -32,7 +32,7 @@
    the feed-moments proposal's section 4b) is the `signing` chip's
    `refused`: a refusal the device's own signer makes reads as an answered
    refusal, and a card says it last on the card — `That didn't go through.`
-   with `Retry` at its end, the copy fault's form (`SigningPending row`, as
+   with `Retry` at its end, a card's line for an act on it (`SigningPending row`, as
    `ApplicantFeed`'s `attachFault`), in the ink the card's register scopes
    (`TaskCard`, round 70). The title stays. Named `fault`. */
 export const NODE = "feed";
