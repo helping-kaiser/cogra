@@ -109,6 +109,11 @@ export function ProfileEditScreen({
 }) {
   const phase = useAuthPhase();
   const router = useRouter();
+  // EVERY WAY BACK IS A RETURN (Profile.md:105): the profile puts its list and
+  // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
+  // off (`use-router.md`, "Disabling scroll to top") or it lands over the
+  // restore.
+  const backToProfile = () => router.push("/profile", { scroll: false });
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
@@ -338,11 +343,11 @@ export function ProfileEditScreen({
         signed={sealing.signed}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);
-          router.push("/profile");
+          backToProfile();
         }}
         onBack={() => setSealing(null)}
-        onLeave={() => router.push("/profile")}
-        onClosed={() => router.push("/profile")}
+        onLeave={backToProfile}
+        onClosed={backToProfile}
       />
     );
   }
@@ -374,7 +379,7 @@ export function ProfileEditScreen({
           setCropping(null);
         }}
         onBack={() => setCropping(null)}
-        onLeave={() => router.push("/profile")}
+        onLeave={backToProfile}
         opener="edit"
       />
     );
@@ -390,7 +395,7 @@ export function ProfileEditScreen({
       <HeaderBar
         title="Edit profile"
         backLabel="Back"
-        onBack={() => router.push("/profile")}
+        onBack={backToProfile}
         testId="profile-edit-header"
         focusTitle
       />
