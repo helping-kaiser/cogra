@@ -2002,11 +2002,12 @@ Object.assign(FLOW_MARKERS, {
     ...otherLandingCard(14),
   ],
   ProfileStances: [
-    // The words are the `whose` chip's holes, and the tab row is drawn once
-    // per `tab` value: one tab, one number, on both copies.
+    // The tabs read `Received` and `Given` on every page (jakob 2026-12-08),
+    // and the tab row is drawn once per `tab` value: one tab, one number, on
+    // both copies.
     { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
-    { n: 2, find: ">{{onWord}}</button>", tag: "button", all: true },
-    { n: 3, find: ">{{byWord}}</button>", tag: "button", all: true },
+    { n: 2, find: ">Received</button>", tag: "button", all: true },
+    { n: 3, find: ">Given</button>", tag: "button", all: true },
     { n: 4, find: ">Tobias Lindqvist</span>", tag: "button" },
     { n: 4, find: ">Sol Ferreira</span>", tag: "button" },
     { n: 4, find: ">Mira Voss</span>", tag: "button" },
