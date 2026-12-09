@@ -5702,7 +5702,7 @@ function TraceStepLine({ text }) {
 }
 
 /* ── WHO HOLDS AN OPINION ON THIS (backlog item 55) ────────────────────────
-   The profile's "opinions on you", mirrored onto content and UNGATED (jakob):
+   The profile's "Opinions received", mirrored onto content and UNGATED (jakob):
    everyone can check every post and every comment, the way everyone can read a
    profile's counts.
 

@@ -6,11 +6,9 @@ ALWAYS profileStances.header.title reads Opinions alone GIVEN the account was de
 
 ALWAYS the two directions stand on profileStances.tabRow, two tabs named in words, and never in one merged list
 
-ALWAYS profileStances.tabRow.onTab and profileStances.tabRow.byTab read On them and By them GIVEN the page is another person's or a deleted account's
+ALWAYS profileStances.tabRow.onTab and profileStances.tabRow.byTab read Received and Given on every page, the reader's own, another person's and a deleted account's (jakob 2026-12-08)
 
-ALWAYS profileStances.tabRow.onTab and profileStances.tabRow.byTab read On you and By you GIVEN the page is the reader's own
-
-ALWAYS the page opens on the direction of the profile's figure that opened it, profileStances.tabRow.onTab from the Opinions on figure and profileStances.tabRow.byTab from the Opinions by figure
+ALWAYS the page opens on the direction of the profile's figure that opened it, profileStances.tabRow.onTab from the Opinions received figure and profileStances.tabRow.byTab from the Opinions given figure
 
 ALWAYS each profileStances.list.row is a person with the public opinion the row is about, its face leading and its pair in the reader's reading mode
 
@@ -34,17 +32,11 @@ WHEN tap profileStances.tabRow.byTab -> the people this person holds an opinion 
 
 ALWAYS profileStances.empty stands in profileStances.list's place, calm and in no error colour, GIVEN the tab holds no one
 
-ALWAYS profileStances.empty.title reads No opinions yet. GIVEN another person's On them holds no one
+ALWAYS profileStances.empty.title reads No opinions received yet. GIVEN the Received tab holds no one, on every page (jakob 2026-12-08)
 
-ALWAYS profileStances.empty.title reads No opinions by @ada yet. GIVEN another person's By them holds no one
+ALWAYS profileStances.empty.title reads No opinions given yet. GIVEN the Given tab holds no one on the reader's own page or another person's (jakob 2026-12-08)
 
-ALWAYS profileStances.empty.title reads No opinions on you yet. GIVEN the reader's own On you holds no one
-
-ALWAYS profileStances.empty.title reads No opinions by you yet. GIVEN the reader's own By you holds no one
-
-ALWAYS profileStances.empty.title reads No opinions on this account yet. GIVEN a deleted account's On them holds no one
-
-ALWAYS profileStances.empty.title reads This account gave no opinions. GIVEN a deleted account's By them holds no one
+ALWAYS profileStances.empty.title reads This account gave no opinions. GIVEN a deleted account's Given tab holds no one (jakob 2026-12-08 21:51)
 
 WHEN tap profileStances.list.row -> that person's profile opens AND its back arrow reads Back to the opinions
 

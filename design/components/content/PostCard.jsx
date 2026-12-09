@@ -455,7 +455,7 @@ export function PostCard({
         />
       )}
       {/* WHO HOLDS AN OPINION ON THIS, on the detail surface only (backlog item
-          55; jakob's ruling, 2026-09-11). The profile's "Opinions on" mirrored
+          55; jakob's ruling, 2026-09-11). The profile's "Opinions received" mirrored
           onto content, and ungated: everyone can check every post, the way
           everyone can read a profile's counts.
 

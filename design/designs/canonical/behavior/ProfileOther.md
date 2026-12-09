@@ -4,9 +4,9 @@ ALWAYS the header bar is titled with the person's handle and carries the way bac
 
 ALWAYS the profile carries no cover image and no banner
 
-ALWAYS the figures read Posts, Opinions on them and Opinions by them, each labelled, and never one merged figure
+ALWAYS the figures read Posts, Opinions received and Opinions given, each labelled, and never one merged figure, the same words on every profile (jakob 2026-12-08)
 
-ALWAYS the two opinion figures are two doors and the Posts figure is no door, each door spoken as its figure's number and visible words and nothing more, as 6 Opinions on them and 6 Opinions by them
+ALWAYS the two opinion figures are two doors and the Posts figure is no door, each door spoken as its figure's number and visible words and nothing more, as 6 Opinions received and 6 Opinions given
 
 ALWAYS profile.identity.figures.posts counts every post the person published, a removed one and a still-settling one included, and never an edit, so the figure and profile.posts agree
 
@@ -76,9 +76,9 @@ WHEN a guest taps Message -> the guest gate opens
 
 WHEN tap the ⋮ in the actions row -> the profile's menu opens over the page
 
-WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this profile on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this profile on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this profile on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 

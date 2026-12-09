@@ -241,8 +241,8 @@ saying what they think of something; *stance* is the repo's and the
 contract's word for the two-parameter record, and it belongs to
 `docs/`, the graph and the code. So the reader is shown `Give your
 opinion`, `Your opinion on this post`, `Current opinion`, `Resulting
-opinion`, `How opinions work`, `Opinion pad`, `Opinions on you`,
-`Opinions by you`, `No opinion yet`, and the chronicle's `Gave an
+opinion`, `How opinions work`, `Opinion pad`, `Opinions received`,
+`Opinions given`, `No opinion yet`, and the chronicle's `Gave an
 opinion`. The verb is *give*, never *take*.
 
 **An opinion that rides another act is *an* opinion, never *your*
@@ -1048,9 +1048,8 @@ Spelled by the round and **blessed (jakob 2026-10-05)**:
 **The profile's figures, spoken** — K13.11's form (the check round,
 2026-10-06), on two doors since jakob's 2026-11-11 ruling: each opinion
 figure says its number and visible words and nothing more (jakob
-2026-11-12, question 17) — `{n} Opinions on them` · `{n} Opinions by them`,
-one's own `{n} Opinions on you` · `{n} Opinions by you`, a deleted account's
-as another's. `Posts` is no door and has no
+2026-11-12, question 17) — `{n} Opinions received` · `{n} Opinions given`,
+on every profile alike (jakob 2026-12-08). `Posts` is no door and has no
 spoken name of its own (`ProfileHeader`; `Profile`, `ProfileOther`,
 `ProfileDeleted`).
 
@@ -2893,9 +2892,9 @@ feedback the surface draws:
 **Carried over — blessed by use (jakob 2026-10-06).** The profile's own
 words, recorded so the registry is whole:
 
-- **The page** — the figures `Posts` · `Opinions on you` · `Opinions by
-  you` on one's own, `Opinions on them` · `Opinions by them` on
-  another's, each opinion figure counting people, never records — one
+- **The page** — the figures `Posts` · `Opinions received` · `Opinions
+  given` on every profile, one's own, another's and a deleted account's
+  (jakob 2026-12-08), each opinion figure counting people, never records — one
   person's bundle is one, however often revised (jakob 2026-11-10); the
   own page's `Edit profile`. The chronicle's tabs `Posts` ·
   `Comments` · `Everything`, named `What the chronicle shows`, every
@@ -2903,15 +2902,14 @@ words, recorded so the registry is whole:
   `Published a post` (the post's title under it), `Commented` (the
   comment's words), `Gave an opinion` (`on @mira`), and `Updated your
   profile` · `Updated their profile`.
-- **The opinions page** (`ProfileStances`) — its tabs `On them` · `By
-  them` on another's and a deleted account's page, `On you` · `By you` on
-  one's own, in the own figures' second person (round 26, seam 250). A
+- **The opinions page** (`ProfileStances`) — its tabs `Received` ·
+  `Given` on every page, the figures' own words (jakob 2026-12-08). A
   deleted account's page is titled `Opinions`, the handle dropped and
   never replaced. An empty tab says the figure's own noun at zero, in the
-  empty sheet's calm register: another's `On them` keeps `No opinions yet.`; `No opinions by @ada yet.` · `No opinions
-  on you yet.` · `No opinions by you yet.` · `No opinions on this account
-  yet.` — and a deleted account, which will give none again, `This
-  account gave no opinions.` (*blessed (jakob 2026-11-10)*).
+  empty sheet's calm register: `No opinions received yet.` · `No opinions
+  given yet.` — and a deleted account's `Given`, which will give none
+  again, `This account gave no opinions.` (*blessed (jakob 2026-11-10),
+  kept (jakob 2026-12-08)*).
 - **The edit** (`ProfileEdit`) — titled `Edit profile`, its fields
   `Display name` · `Bio` · `Website`; the picture's row `Change picture`
   alone, and with a picture standing two buttons side by side, never one

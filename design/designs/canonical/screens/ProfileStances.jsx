@@ -17,19 +17,16 @@
    THREE PAGES, ONE BOARD (round 26, seam 250). The `whose` chip draws
    another's page (@ada's), the reader's own (@sol's) and a deleted account's;
    `tab` the direction; `list` the rows or the empty line.
-   · THE OWN PAGE SPEAKS IN THE SECOND PERSON, as the own figures do
-     (`Opinions on you` · `Opinions by you`): its tabs read `On you` and
-     `By you`. The reader is no row on their own page.
+   · THE TABS READ `Received` AND `Given` ON EVERY PAGE (jakob 2026-12-08),
+     the figures' own words (`Opinions received` · `Opinions given`), no
+     pronoun. The reader is no row on their own page.
    · A DELETED ACCOUNT'S PAGE IS TITLED `Opinions`: the handle is dropped,
-     never replaced, as everywhere on the deleted account (`ProfileDeleted`);
-     its tabs keep `On them` and `By them`.
+     never replaced, as everywhere on the deleted account (`ProfileDeleted`).
    · THE EMPTY LINE IS THE FIGURE'S OWN NOUN AT ZERO, in the empty sheet's
-     calm register: another's `On them` keeps the sheet's blessed `No opinions
-     yet.`; `No opinions
-     by @ada yet.`, `No opinions on you yet.`, `No opinions by you yet.`, `No
-     opinions on this account yet.` (others still can). A deleted account will
-     give none again, so its `By them` says so in the past: `This account gave
-     no opinions.`
+     calm register: `No opinions received yet.` and `No opinions given yet.`
+     on every page, save a deleted account's `Given`: it will give none
+     again, so it says so in the past, `This account gave no opinions.`
+     (jakob 2026-12-08 21:51).
 
    REGISTERED AS `profileStances` (the web's minted ids): `header`, `tabRow`
    (its `onTab` and `byTab`, one copy per `tab` value), `list` and in it a
@@ -52,11 +49,11 @@ export const PROPS = {
   tab: { editor: "enum", options: ["on", "by"], default: "on" },
   list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
 };
-export const VALS = `title: this.props.whose === "own" ? "@sol · Opinions" : this.props.whose === "deleted" ? "Opinions" : "@ada · Opinions", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onWord: this.props.whose === "own" ? "On you" : "On them", byWord: this.props.whose === "own" ? "By you" : "By them", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.whose === "own" ? (this.props.tab === "on" ? "No opinions on you yet." : "No opinions by you yet.") : this.props.whose === "deleted" ? (this.props.tab === "on" ? "No opinions on this account yet." : "This account gave no opinions.") : (this.props.tab === "on" ? "No opinions yet." : "No opinions by @ada yet.")`;
+export const VALS = `title: this.props.whose === "own" ? "@sol · Opinions" : this.props.whose === "deleted" ? "Opinions" : "@ada · Opinions", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.tab === "on" ? "No opinions received yet." : this.props.whose === "deleted" ? "This account gave no opinions." : "No opinions given yet."`;
 
 const DIRECTIONS = [
-  { id: "on", label: "{{onWord}}" },
-  { id: "by", label: "{{byWord}}" },
+  { id: "on", label: "Received" },
+  { id: "by", label: "Given" },
 ];
 
 export function Screen() {

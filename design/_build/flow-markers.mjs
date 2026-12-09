@@ -1821,7 +1821,7 @@ const ownProfile = () => [
   { n: 4, find: 'aria-label="Change your picture"', tag: "button" },
   // The two opinion doors (round 45): On at the one door's old number, By at
   // each board's next free one.
-  { n: 5, find: ' Opinions on you"', tag: "button" },
+  { n: 5, find: ' Opinions received"', tag: "button" },
   { n: 6, find: ">Edit profile</button>", tag: "button" },
   // The waiting dot rides inside the button (the invites round), so the label
   // is no longer the last thing before the closing tag: the find stops at the
@@ -1853,7 +1853,7 @@ Object.assign(FLOW_MARKERS, {
   // head to the number, the bell at `Profile`'s 15, the cards after.
   ProfilePostsOwn: [
     ...ownProfile(),
-    { n: 23, find: ' Opinions by you"', tag: "button" },
+    { n: 23, find: ' Opinions given"', tag: "button" },
     { n: 9, find: '<a href="/u/', tag: "a", all: true },
     { n: 10, find: 'aria-label="More on this post"', tag: "button", all: true },
     { n: 11, find: ">More</button>", tag: "button", all: true },
@@ -1876,7 +1876,7 @@ Object.assign(FLOW_MARKERS, {
   ],
   ProfileCommentsOwn: [
     ...ownProfile(),
-    { n: 21, find: ' Opinions by you"', tag: "button" },
+    { n: 21, find: ' Opinions given"', tag: "button" },
     { n: 9, find: '<a href="/u/', tag: "a", all: true },
     { n: 10, find: 'aria-label="More on this comment"', tag: "button", all: true },
     { n: 11, find: 'aria-label="Give your opinion on this comment"', tag: "button", all: true },
@@ -1892,7 +1892,7 @@ Object.assign(FLOW_MARKERS, {
   ],
   Profile: [
     ...ownProfile(),
-    { n: 17, find: ' Opinions by you"', tag: "button" },
+    { n: 17, find: ' Opinions given"', tag: "button" },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
     { n: 9, find: 'data-node-key="1">Salt maps of the coast road</span', tag: "button", all: true },
     { n: 9, find: "The third headland light is real", tag: "button" },
@@ -1930,7 +1930,7 @@ Object.assign(FLOW_MARKERS, {
   ],
   ProfileApplicant: [
     ...ownProfile(),
-    { n: 17, find: ' Opinions by you"', tag: "button" },
+    { n: 17, find: ' Opinions given"', tag: "button" },
     ...nav(10),
     // The ask link's permanent home (jakob 2026-10-02): the next free number
     // after the bell's 15. The `application` chip draws the card twice, open
@@ -1941,8 +1941,8 @@ Object.assign(FLOW_MARKERS, {
     // The way back is the `from` chip's hole (round 45), as ProfileStances' is.
     { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 13, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 13, find: ' Opinions given"', tag: "button" },
     // The `reader` chip (round 63): the anchor's spoken name is a hole.
     { n: 4, find: 'aria-label="{{readerPersonName}}"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
@@ -1966,8 +1966,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileOtherHidden: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 14, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 14, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
@@ -1986,8 +1986,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileOtherHeld: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 13, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 13, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Your opinion on @ada', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
@@ -2016,8 +2016,8 @@ Object.assign(FLOW_MARKERS, {
   ProfilePosts: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 22, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 22, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 4, find: ">Choose your opinion on this post</button>", tag: "button", all: true },
@@ -2046,8 +2046,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileComments: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 18, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 18, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
     { n: 6, find: 'aria-label="Posts"', tag: "button" },
@@ -3409,8 +3409,8 @@ Object.assign(FLOW_MARKERS, {
   // via on this board renumbers behind it.
   ProfileDeleted: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
-    { n: 2, find: ' Opinions on them"', tag: "button" },
-    { n: 12, find: ' Opinions by them"', tag: "button" },
+    { n: 2, find: ' Opinions received"', tag: "button" },
+    { n: 12, find: ' Opinions given"', tag: "button" },
     { n: 3, find: 'aria-label="Give your opinion on this account"', tag: "button" },
     { n: 3, find: ">Choose your opinion on this account</button>", tag: "button" },
     { n: 4, find: 'aria-label="Posts"', tag: "button", all: true },

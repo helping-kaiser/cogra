@@ -54,9 +54,9 @@ WHEN a guest taps the wide anchor -> the guest gate opens
 
 WHEN tap the ⋮ in the actions row -> the deleted account's menu opens over the page
 
-WHEN tap the Opinions on figure -> the opinions page opens on this account on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this account on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this account on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this account on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 

@@ -37,9 +37,9 @@ WHEN tap the gear -> Settings opens
 
 WHEN tap Edit profile GIVEN the reader's Registration has not landed -> the profile edit opens as on a member's profile, its hold looking only at the reader's own last change (jakob 2026-12-04, question 16)
 
-WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this profile on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this profile on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this profile on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 

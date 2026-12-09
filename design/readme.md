@@ -1009,20 +1009,21 @@ paper over:
 - `ProfileHeader` — §6 specifies it, the product never built it, and the
   profile round (2026-09-01) made it canonical: the compact avatar-left
   shape with name and figures beside it, and the figures are the design
-  work — **Posts**, **"Opinions on them"**, **"Opinions by them"** —
+  work — **Posts**, **"Opinions received"**, **"Opinions given"**, the
+  same words on every profile (jakob 2026-12-08) —
   because the two directions are different facts and the label has to
   say which one it counts; one merged "followers" figure would describe
   a different product, where a link is one-way and carries no opinion.
   Each figure counts bundles, never records (jakob 2026-11-10): the
   posts published, never their edits, a removed post included (jakob
   2026-11-18) and a still-settling one included (jakob 2026-11-19), so
-  the figure and the Posts tab's list agree; `Opinions on them` the people who
-  hold an opinion on the person; `Opinions by them` the people they hold
+  the figure and the Posts tab's list agree; `Opinions received` the people who
+  hold an opinion on the person; `Opinions given` the people they hold
   an opinion on. One person's opinions toward one target are one
   bundle, counted once however often they were revised; a revision count
   belongs only inside that person's bundle view. Each opinion figure is
-  a door to the opinions page on its own direction — `Opinions on …` its
-  On state, `Opinions by …` its By — and Posts is no door (jakob
+  a door to the opinions page on its own direction — `Opinions received`
+  its Received state, `Opinions given` its Given — and Posts is no door (jakob
   2026-11-11). On another's profile the stance wears the wide anchor with
   Message beside it; one's own avatar wears the change badge (the
   standalone crop-and-seal shortcut). No cover image: the largest thing on
