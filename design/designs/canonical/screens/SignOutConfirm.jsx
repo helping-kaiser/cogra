@@ -20,7 +20,12 @@
    credentials. That is the same fate the key meets when the session is ended
    from somewhere else (below), so the two paths never disagree about what
    happens to it. The erase stays one press away, because the opt-in exists
-   for the shared device, and a shared device needs a clean exit. And the way
+   for the shared device, and a shared device needs a clean exit; it ends
+   the session on the device whatever the server answers, and with no
+   answer at all, so its press never meets a failure line (jakob
+   2026-12-08). The `Didn't sign` rows follow the key, unnamed in the body:
+   sealed with it and back at the next sign-in here, erased with it (jakob
+   2026-12-09). And the way
    out of the dilemma leads: `Make a recovery code`, the safe answer, filled.
 
    THE REMOTE PATH HAS NO MOMENT TO ASK, AND NEVER ERASES (jakob 2026-12-03,
@@ -52,7 +57,7 @@
    `line` slot between the body and the answers. `failed`, no answer, `That
    didn't send. Try again.`; `refused`, an answered refusal, `That didn't go
    through. Try again.` — each with the pressed answer reading `Retry`,
-   drawn on `Sign out, keep them locked`; `limited`, the device lock not
+   drawn on `Sign out, keep them locked`, the one answer they belong to; `limited`, the device lock not
    issued, `Too many tries. Wait a little, then try again.`, the lock
    answer keeping its word. `asking`, the default, is the dialog as it
    always stood and keeps its names unkeyed; each failure is a chip copy,

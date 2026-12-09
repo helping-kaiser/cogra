@@ -16,17 +16,17 @@ WHEN tap Make a recovery code -> the make-a-code screen opens AND the reader sta
 
 WHEN a recovery code has been made GIVEN the dialog was answered with Make a recovery code -> the next Sign out signs out without asking
 
-WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft and any picks kept pending stay on this device, sealed until this account signs in on this device again, online, with its current credentials AND the sign-in screen opens AND NEVER anything is erased
+WHEN tap Sign out, keep them locked -> the session ends AND the key, the draft, any picks kept pending and the rows on DidntSign stay on this device, sealed until this account signs in on this device again, online, with its current credentials, the rows standing on DidntSign again from that sign-in (jakob 2026-12-09) AND the sign-in screen opens AND NEVER anything is erased
 
 ALWAYS the words typed into Report a problem, the input mode and the security notice's seen mark stay on this device as they were, unsealed, after Sign out, keep them locked
 
-WHEN tap Erase them and sign out -> the session ends AND the key, the draft and any picks kept pending are erased from this device for good AND the sign-in screen opens
+WHEN tap Erase them and sign out -> the session ends AND the key, the draft, any picks kept pending and the rows on DidntSign are erased from this device for good AND the sign-in screen opens, whatever the server answers and with no answer at all (jakob 2026-12-08, 2026-12-09) AND NEVER a failure line stands AND NEVER Retry appears
 
 WHEN the sign-out has not answered 200ms after the press of Sign out, keep them locked or Erase them and sign out -> the pressed answer reads Signing out… in its own place, the Settings row's word for the same act AND NEVER a spinner appears (jakob 2026-12-04, question 12)
 
-WHEN tap Sign out, keep them locked or Erase them and sign out GIVEN no answer reaches the device -> the dialog stays up with its three answers AND the line That didn't send. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
+WHEN tap Sign out, keep them locked GIVEN no answer reaches the device -> the dialog stays up with its three answers AND the line That didn't send. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
 
-WHEN tap Sign out, keep them locked or Erase them and sign out GIVEN the server answers with a refusal -> the dialog stays up with its three answers AND the line That didn't go through. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
+WHEN tap Sign out, keep them locked GIVEN the server answers with a refusal -> the dialog stays up with its three answers AND the line That didn't go through. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
 
 WHEN tap Sign out, keep them locked GIVEN the server will not issue the device lock, ten an hour or the account's live locks at their cap -> the dialog stays up with its three answers AND the line Too many tries. Wait a little, then try again. stands in it AND Sign out, keep them locked keeps its word AND NEVER the session ends AND NEVER anything is erased
 
@@ -34,7 +34,7 @@ WHEN tap the scrim -> the dialog closes onto settings AND the reader is still si
 
 WHEN press system Back GIVEN the dialog is open -> the dialog closes onto settings AND the reader is still signed in AND NEVER anything is erased
 
-WHEN this device's session is ended from another device GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the key and any picks kept pending stay on this device, sealed AND NEVER they are purged AND NEVER the dialog opens
+WHEN this device's session is ended from another device GIVEN the don't-remember switch is on and this device holds the only copy of an unbacked key -> the key, any picks kept pending and the rows on DidntSign stay on this device, sealed AND NEVER they are purged AND NEVER the dialog opens
 
 WHEN the reader switches this device to another account GIVEN a pad or a dialog of the first account stands open over an act -> it closes as Close closes it AND the act goes on under the account that pressed it
 

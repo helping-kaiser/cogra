@@ -42,7 +42,7 @@ ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-ALWAYS no control gives a row up; a row leaves when its act is taken or when the server expires it
+ALWAYS no control gives a row up; a row leaves when its act is taken, when the server expires it, or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 

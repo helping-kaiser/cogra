@@ -928,7 +928,7 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft and any kept picks sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
       "start": { "board": "Settings", "via": 16, "to": "SignOutConfirm" },
       "end": { "board": "SignOutConfirm", "via": 2 }
     },
