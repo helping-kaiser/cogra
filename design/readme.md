@@ -260,6 +260,12 @@ designed, not derived by inversion.
   negative stance and never for the honesty surfaces of §9. A negative
   stance is an ordinary opinion; colouring it as an error editorialises
   it.
+- `inverseError` (`#FF6B95` / `#A5004A`, `--inverse-error`) is a CoGra
+  role outside Material's set: the error mark on the inverse ground, the
+  error snackbar's icon (`--error-on-snackbar`; jakob 2026-12-09). Each
+  theme takes the other theme's `error`, because its own reads 1.70:1 /
+  2.09:1 on `inverseSurface` and the other's 4.90:1 / 6.03:1. The
+  generator does not write it, so `scheme.json` does not carry it.
 - **`tertiaryContainer` — the olive — is the account-notice register**:
   the system speaking to the reader about their own account and what they
   have to do about it. The key-absent and write-rule panels wear it
@@ -1474,6 +1480,20 @@ printed figure. The thresholds and the rounding, stated once:
 title above it and the caption clamped below behind a `More` opener. The
 author chip still leads: §1 is not negotiable even where every other
 product puts the picture first.
+
+### The error snackbar
+
+**A named departure from Material 3**, whose snackbar guidelines say
+"Avoid adding icons to snackbars". The error snackbar (`Snackbar`'s
+`tone="error"`) puts Material's `error` glyph before its message, in
+`--error-on-snackbar`, because an error must look different from a
+confirmation (jakob 2026-12-09). Its reach is one surface: a failure
+rides the snackbar only where a surface has no calm place of its own for
+a line, today the stream alone; everywhere else a failure keeps its line
+on the surface it happened on (`NetworkError`). With `Retry` it stays
+until answered or dismissed, without an action it leaves after 10
+seconds, and either can be swiped away sooner; where there is no swipe,
+the web on a desktop, it carries a close control and Escape closes it.
 
 ### Small fixes
 
