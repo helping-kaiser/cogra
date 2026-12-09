@@ -319,7 +319,7 @@ describe("the feed filter", () => {
       expect(sheet().style.height.startsWith("min(88dvh,")).toBe(true);
       expect(sheet().style.height).not.toContain("32px");
       expect(trigger()).toHaveAttribute("aria-expanded", "true");
-      const kinds = ["postsChip", "commentsChip", "profilesChip", "topicsChip"].map((id) => chip(`kinds.${id}`));
+      const kinds = ["postsChip", "commentsChip", "profilesChip", "tagsChip"].map((id) => chip(`kinds.${id}`));
       expect(kinds.map((kind) => kind.textContent)).toEqual(["Posts", "Comments", "Profiles", "Tags"]);
       expect(kinds.map((kind) => kind.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
     });
@@ -398,10 +398,13 @@ describe("the feed filter", () => {
       server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
       renderFeed();
       await openSheet();
-      const salt = await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.tag", "saltmaps"));
-      const tide = within(sheet()).getByTestId(byNode("feed.filterSheet.topic.tag", "tidepools"));
-      expect(within(sheet()).queryByTestId(byNode("feed.filterSheet.topic.tag", "harbour"))).toBeNull();
+      const salt = await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps"));
+      const tide = within(sheet()).getByTestId(byNode("feed.filterSheet.tags.tag", "tidepools"));
+      expect(within(sheet()).queryByTestId(byNode("feed.filterSheet.tags.tag", "harbour"))).toBeNull();
       expect(salt).toHaveTextContent("#saltmaps");
+      // The section is `feed.filterSheet.tags` (round 84); the old path stands nowhere.
+      expect(within(sheet()).getByTestId("feed.filterSheet.tags")).toContainElement(salt);
+      expect(within(sheet()).queryAllByTestId(/^feed\.filterSheet\.topic(\.|$)/)).toEqual([]);
       // `Chip`'s `cut` (Chip.jsx:103-106, round 62): a tag too long for the
       // sheet ends in "…" and the pill never runs past the row's edge.
       expect(salt).toHaveAttribute("data-cut", "");
@@ -661,7 +664,7 @@ describe("the feed filter", () => {
       renderFeed();
       await screen.findByTestId(byNode("feed.card", "p1"));
       await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.tag", "saltmaps")));
+      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")));
       done();
       await waitFor(() => expect(r.ranks).toHaveLength(2));
       expect(r.ranks[1]!.topic).toBe("t-salt");
@@ -781,7 +784,7 @@ describe("the feed filter", () => {
       expect(screen.queryByTestId(byNode("feed.profileCard"))).toBeNull();
       await openSheet();
       fireEvent.click(chip("kinds.profilesChip"));
-      fireEvent.click(chip("kinds.topicsChip"));
+      fireEvent.click(chip("kinds.tagsChip"));
       done();
       await waitFor(() => expect(cardIds()).toEqual(["p1", "u3", "t1"]));
       expect(screen.getByTestId(byNode("feed.tagCard", "t1"))).toHaveTextContent("#saltmaps");
@@ -816,7 +819,7 @@ describe("the feed filter", () => {
       server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
       renderFeed();
       await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.allTopics")));
+      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.allTags")));
       expect(push).toHaveBeenCalledWith("/explore/topics?from=feed");
     });
 
@@ -826,14 +829,14 @@ describe("the feed filter", () => {
       await openSheet();
       // Staged, never applied: Newest, and the topic on.
       fireEvent.click(within(sheet()).getByRole("button", { name: "Newest" }));
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.tag", "saltmaps")));
-      fireEvent.click(within(sheet()).getByTestId(byNode("feed.filterSheet.topic.allTopics")));
+      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")));
+      fireEvent.click(within(sheet()).getByTestId(byNode("feed.filterSheet.tags.allTags")));
       first.unmount();
       renderFeed();
       await waitFor(() => expect(sheet().open).toBe(true));
       expect(within(sheet()).getByRole("button", { name: "Newest" })).toHaveAttribute("aria-pressed", "true");
       expect(
-        await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.tag", "saltmaps")),
+        await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.tag", "saltmaps")),
       ).toHaveAttribute("aria-checked", "true");
       // The feed behind it is what it was: the staged filter never applied.
       expect(trigger()).toHaveTextContent(/^Posts$/);
@@ -843,7 +846,7 @@ describe("the feed filter", () => {
       server.use(...rankedFeed([post("p1")], reads()), heldTopics(), meHandler());
       const first = renderFeed();
       await openSheet();
-      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.topic.allTopics")));
+      fireEvent.click(await within(sheet()).findByTestId(byNode("feed.filterSheet.tags.allTags")));
       first.unmount();
       const second = renderFeed();
       await waitFor(() => expect(sheet().open).toBe(true));

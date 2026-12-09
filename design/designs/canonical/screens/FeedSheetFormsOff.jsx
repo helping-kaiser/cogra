@@ -10,7 +10,7 @@
    `filterSheet.forms.hint`. */
 export const NODE = "feed";
 
-const FORMS_OFF = { ...FEED_FILTER_DEFAULT, kinds: ["profiles", "topics"] };
+const FORMS_OFF = { ...FEED_FILTER_DEFAULT, kinds: ["profiles", "tags"] };
 
 export function Screen() {
   return (

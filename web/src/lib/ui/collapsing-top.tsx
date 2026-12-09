@@ -43,6 +43,18 @@ import { scrollElementOf, scrollOffsetOf, useScrollHost, viewportHeightOf } from
  */
 export const BACK_TO_TOP_DEPTH = 3;
 
+/**
+ * Whether the region's own slot is on screen at `offset`: at the hard top it
+ * always is, and otherwise when no more than half the slot has scrolled past —
+ * the same line the hide draws. A region with no height has no slot.
+ */
+function slotShowing(offset: number, region: HTMLElement | null, sentinel: HTMLElement | null): boolean {
+  if (offset <= 0) return true;
+  const height = region?.offsetHeight ?? 0;
+  if (height === 0) return false;
+  return (sentinel?.getBoundingClientRect().top ?? 0) >= -height / 2;
+}
+
 export function CollapsingTop({
   children,
   initiallyHidden = false,
@@ -97,6 +109,14 @@ export function CollapsingTop({
   useEffect(() => {
     if (still) return;
     let lastY = scrollOffsetOf(host);
+    // THE BAND IS NEVER MISSING AT REST. A seed is the caller's word about
+    // where the restore lands, but something after the restore can still move
+    // the page before this listens — Next's navigation scrolls a fresh page to
+    // its top from the layout phase of the same commit, after a child's
+    // restore — and that move is never heard as a scroll. A passive effect runs
+    // once the commit is whole, so the page stands where it will rest: decide
+    // from there.
+    if (slotShowing(lastY, region.current, sentinel.current)) setHidden(false);
     let upRun = 0;
     let ticking = false;
     const onScroll = () => {
@@ -105,7 +125,11 @@ export function CollapsingTop({
       requestAnimationFrame(() => {
         const y = scrollOffsetOf(host);
         const delta = y - lastY;
-        if (y <= 0) setSummonedDeep(false);
+        if (y <= 0) {
+          setSummonedDeep(false);
+          // A move too small to count as a scroll can still reach the hard top.
+          setHidden(false);
+        }
         if (Math.abs(delta) > 4) {
           const height = region.current?.offsetHeight ?? 0;
           const slotTop = sentinel.current?.getBoundingClientRect().top ?? 0;
