@@ -2766,6 +2766,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">I accept the risk</button>", tag: "button" },
     { n: 2, find: ">Go back</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The `answer` chip's `failed` and `refused`: I accept the risk reading
+    // Retry, the same control, so the same number.
+    { n: 1, find: ">Retry</button>", tag: "button", all: true },
   ],
   // Round 82: the link check's Retry (the `link` chip), `ResetNew`'s.
   Verified: [{ n: 1, find: ">Back to CoGra</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
