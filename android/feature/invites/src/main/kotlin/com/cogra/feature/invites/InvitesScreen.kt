@@ -93,8 +93,6 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalSnackbarHostState
-import com.cogra.core.designsystem.RowLine
-import com.cogra.core.designsystem.RowLineState
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.StanceSignedSnackbar
 import com.cogra.core.designsystem.collapsingTop
@@ -219,7 +217,10 @@ fun InvitesRoute(
     }
 }
 
-/** A card's copy, which answers on that card when it does not go through (Invites.md:77-81). */
+/**
+ * A card's copy. A refused copy is silent: never `Link copied`, no line, no
+ * Retry, the link staying whole on its card (Invites.md:95).
+ */
 @Composable
 private fun rememberCardCopy(viewModel: InvitesViewModel): (InviteLinkInfo) -> Unit {
     val clipboard = LocalClipboard.current
@@ -227,11 +228,7 @@ private fun rememberCardCopy(viewModel: InvitesViewModel): (InviteLinkInfo) -> U
     return remember(viewModel, clipboard, scope) {
         { link ->
             scope.launch {
-                if (clipboard.copied(viewModel.joinUrl(link))) {
-                    viewModel.onLinkCopied(link.id)
-                } else {
-                    viewModel.onCopyFailed(link.id)
-                }
+                if (clipboard.copied(viewModel.joinUrl(link))) viewModel.onLinkCopied()
             }
         }
     }
@@ -241,7 +238,7 @@ private fun rememberCardCopy(viewModel: InvitesViewModel): (InviteLinkInfo) -> U
  * The link onto the clipboard, and whether it landed. The platform's
  * clipboard can refuse a write (a SecurityException for a write it does not
  * allow, a binder failure for a transaction it cannot carry); a refusal is
- * the copy that did not go through, never a crash. Cancellation still
+ * a copy that did not land, never a crash. Cancellation still
  * propagates.
  */
 internal suspend fun Clipboard.copied(url: String): Boolean =
@@ -269,7 +266,7 @@ data class InvitesActions(
     val onCloseAll: (ApplicationGroup) -> Unit = {},
     val onConfirmClose: () -> Unit = {},
     val onKeep: () -> Unit = {},
-    /** A live link's copy control; the card answers when it does not go through (Invites.md:77-81). */
+    /** A live link's copy control; a refused copy is silent (Invites.md:93-95). */
     val onCopy: (InviteLinkInfo) -> Unit = {},
     val onRevoke: (InviteLinkInfo) -> Unit = {},
     val onSnackShown: () -> Unit = {},
@@ -913,22 +910,6 @@ private fun LazyListScope.liveLinks(
                 modifier = Modifier
                     .padding(start = Space.x4, end = Space.x4, top = if (index == 0) 0.dp else Space.x2)
                     .focusRequester(requester),
-                // A COPY THAT FAILED answers in the comfort's register on the
-                // link's own card, the card's last line, the link staying
-                // whole above it (Invites.md:79-81) — never `Link copied`.
-                footer = if (state.copyFailed == link.id) {
-                    {
-                        // A block at the card's width, as the board's line stands in it.
-                        Box(Modifier.fillMaxWidth().dataNode(card / "copyFault")) {
-                            RowLine(
-                                state = RowLineState.DidntGoThrough(onRetry = { actions.onCopy(link) }),
-                                testTag = "invites_copy_fault",
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
             )
         }
     }
