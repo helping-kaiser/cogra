@@ -248,6 +248,8 @@
     <string name="content_remove_permanent">This is immediate and permanent.</string>
     <string name="content_remove_confirm">Remove</string>
     <string name="content_remove_keep">Keep it</string>
+    <!-- Keep it's place once Remove was pressed: the dialog lets go, the removal goes on (FeedRemoveConfirm.md:21). -->
+    <string name="content_remove_close">Close</string>
     <!-- The comment's confirm: the nouns swap and nothing else moves (REMOVE_CONFIRM_COPY.comment). -->
     <string name="content_remove_comment_title">Remove this comment?</string>
     <string name="content_remove_comment_body">The words and pictures leave every reader\'s view, along with every earlier version\'s. A visible mark stays in their place — \"Removed by its author\" — and the comment\'s spot in its thread stays with it.</string>
@@ -269,7 +271,10 @@
     <string name="content_error_transport">Can\'t reach the server. Check the connection and retry.</string>
     <!-- No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). -->
     <string name="content_comments_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <string name="content_feed_stale">Can\'t reach the server — new posts can\'t load right now.</string>
+    <!-- Feed.md:21: a refresh that did not arrive with posts on screen. -->
+    <string name="content_feed_refresh_fault">Can\'t reach the server — the feed can\'t load right now.</string>
+    <!-- PostDetail.md:15: a refresh that did not arrive with the post on screen. -->
+    <string name="content_post_refresh_fault">Can\'t reach the server — this post can\'t load right now.</string>
     <string name="content_thread_stale">Can\'t reach the server — more comments can\'t load right now.</string>
     <string name="content_error_not_found">This post no longer resolves.</string>
     <!-- The answer no for a link whose id resolves to nothing, verbatim

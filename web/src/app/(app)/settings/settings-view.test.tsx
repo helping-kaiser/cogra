@@ -1440,6 +1440,48 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
   });
 
+  // SignOutConfirm.md (jakob 2026-12-04, question 12): past 200ms the pressed
+  // answer reads `Signing out…` in its own place, the dialog keyed `signing`;
+  // before that it keeps its word, and no spinner stands.
+  it("the pressed answer reads Signing out… past 200ms, the dialog keyed signing", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.lock.mockImplementation(
+      (_account, clear) =>
+        new Promise<boolean>((resolve) => {
+          finish = () => {
+            clear();
+            resolve(true);
+          };
+        }),
+    );
+    const answer = screen.getByTestId("settings.dialog.lock");
+    fireEvent.click(answer);
+    expect(answer).toHaveTextContent("Sign out, keep them locked");
+    await waitFor(() => expect(answer).toHaveTextContent("Signing out…"));
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
+    expect(screen.getByTestId("settings.dialog.erase")).toHaveTextContent("Erase them and sign out");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+  });
+
+  it("Erase them and sign out holds the dialog and reads Signing out… past 200ms", async () => {
+    const r = await openDialog();
+    let finish = () => {};
+    r.deviceLock.discard.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    const answer = screen.getByTestId("settings.dialog.erase");
+    fireEvent.click(answer);
+    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
+    await waitFor(() => expect(answer).toHaveTextContent("Signing out…"));
+    expect(answer).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
+    expect(screen.getByTestId("settings.dialog")).toHaveAttribute("data-testid-key", "signing");
+    await act(async () => finish());
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+  });
+
   // EVERY WAY THE LOCK CAN FAIL STANDS IN THE DIALOG (NetworkError.md:67-69,
   // :77). With no lock to seal under, nothing can be sealed: the reader stays
   // signed in, nothing is touched, the dialog stays up with its pair, the

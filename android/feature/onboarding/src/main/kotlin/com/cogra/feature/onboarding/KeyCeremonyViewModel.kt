@@ -38,9 +38,31 @@ data class KeyCeremonyUiState(
     val confirmingDecline: Boolean = false,
     val attachError: AttachError? = null,
     val done: Boolean = false,
+    /** What the snackbar says where the ceremony ended; null when it ended with nothing to say. */
+    val ending: CeremonyEnding? = null,
+) {
     /** The ceremony ended with its backup on the server: `Key made and backed up.` (RecoveryCode.md:33). */
-    val backedUp: Boolean = false,
-)
+    val backedUp: Boolean get() = ending == CeremonyEnding.BACKED_UP
+}
+
+/** The snackbar where the ceremony's road ends, the reader back where it began. */
+enum class CeremonyEnding {
+    /**
+     * `Key made and backed up.`: the code's backup landed (RecoveryCode.md:33), or a decline over a
+     * backed key (KeyDecline.md:17).
+     */
+    BACKED_UP,
+
+    /** `Key made — no backup yet. You can make a code in settings.`: the decline's key (KeyDecline.md:15). */
+    NO_BACKUP,
+
+    /**
+     * `That code doesn't work for this account. You can make a new one in settings.`: the account already
+     * runs on the key this device holds, so the shown code seals a key it does not (RecoveryCode.md:35,
+     * ApplicantWaiting.md:33; jakob 2026-12-04, question 34).
+     */
+    VOID_CODE,
+}
 
 /**
  * The key ceremony as a logged-in step (auth.md "Application" step 3):
@@ -90,13 +112,16 @@ class KeyCeremonyViewModel @Inject constructor(
                 // (KeyRestoreBanner, the member husk).
                 // The slot's own key was the attached one (read before the
                 // keep): nothing was kept, so the ceremony ends the way it
-                // does for an account whose key is attached — no line, no
-                // snackbar.
+                // does for an account whose key is attached, and the snackbar
+                // says the shown code is void (RecoveryCode.md:35).
                 CeremonyBackup.BACKED_UP, CeremonyBackup.APPROVED_MEANWHILE, CeremonyBackup.ALREADY_ATTACHED -> {
                     unconfirmed = null
-                    _state.update {
-                        it.copy(confirming = false, backedUp = ended == CeremonyBackup.BACKED_UP)
+                    val ending = when (ended) {
+                        CeremonyBackup.BACKED_UP -> CeremonyEnding.BACKED_UP
+                        CeremonyBackup.ALREADY_ATTACHED -> CeremonyEnding.VOID_CODE
+                        else -> null
                     }
+                    _state.update { it.copy(confirming = false, ending = ending) }
                     finish()
                 }
                 CeremonyBackup.NOT_SENT -> _state.update { it.copy(confirming = false, notSent = true) }
@@ -119,12 +144,17 @@ class KeyCeremonyViewModel @Inject constructor(
         _state.update { it.copy(inProgress = true, confirmingDecline = false, attachError = null) }
         viewModelScope.launch {
             val key = declined ?: ceremony.mintDeclined().also { declined = it }
-            when (ceremony.confirmDecline(key)) {
-                // Approved meanwhile (KeyDecline.md:21): the ceremony ends with
-                // no fault line, the slot as it stood before.
-                DeclineEnd.ATTACHED, DeclineEnd.APPROVED_MEANWHILE -> {
+            when (val ended = ceremony.confirmDecline(key)) {
+                // Approved meanwhile (KeyDecline.md:23): the ceremony ends with
+                // no fault line and no snackbar, the slot as it stood before.
+                DeclineEnd.ATTACHED, DeclineEnd.ATTACHED_BACKED, DeclineEnd.APPROVED_MEANWHILE -> {
                     declined = null
-                    _state.update { it.copy(inProgress = false) }
+                    val ending = when (ended) {
+                        DeclineEnd.ATTACHED -> CeremonyEnding.NO_BACKUP
+                        DeclineEnd.ATTACHED_BACKED -> CeremonyEnding.BACKED_UP
+                        else -> null
+                    }
+                    _state.update { it.copy(inProgress = false, ending = ending) }
                     finish()
                 }
                 DeclineEnd.NOT_SENT, DeclineEnd.NOT_THROUGH ->
@@ -139,3 +169,11 @@ class KeyCeremonyViewModel @Inject constructor(
         _state.update { it.copy(done = true) }
     }
 }
+
+/** The words the snackbar says for this ending, byte for byte as the boards give them. */
+internal val CeremonyEnding.words: Int
+    get() = when (this) {
+        CeremonyEnding.BACKED_UP -> R.string.backup_made_and_backed_up
+        CeremonyEnding.NO_BACKUP -> R.string.backup_made_no_backup
+        CeremonyEnding.VOID_CODE -> R.string.backup_code_void
+    }

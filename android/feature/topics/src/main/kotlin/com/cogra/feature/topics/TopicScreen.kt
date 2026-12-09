@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -69,12 +70,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,7 +102,10 @@ import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
@@ -490,6 +496,7 @@ private class TopicSeen(
  */
 @Composable
 private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: TopicCards, seen: TopicSeen) {
+    val onHelp = rememberLeftOutHelp()
     val rows = remember(state.content) { state.content.filter { it.node != null } }
     // SEEN, AT THE LIST: a post or comment card fully in the viewport joins
     // the reader's History, as itself (History.md). The page's own title is
@@ -515,24 +522,21 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
             contentPadding = PaddingValues(top = Space.x1, bottom = Space.x4),
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
-            if (!state.contentLoading && state.content.isEmpty()) {
-                // THE EMPTIED PAGE (TagPageEmpty.md:3-7): the calm `EmptyState`,
-                // 24 at the sides and 4 under the row — no action, no error colour.
-                // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
-                // board's `4px 24px 0` wrapper around it is the page's, unregistered
-                // (TagPageEmpty.jsx) — the 4 is the list's own top padding.
-                item {
-                    Box(Modifier.padding(horizontal = Space.x6)) {
-                        EmptyState(
-                            testTag = (TAG_PAGE / "empty").tag,
-                            title = stringResource(R.string.topics_content_empty),
-                            node = TAG_PAGE / "empty",
-                        )
-                    }
-                }
-            }
+            emptied(state, onHelp)
             items(rows, key = { it.listKey() }) { entry ->
                 ScrollStageRow(entry.listKey()) { TaggedCard(entry, cards) }
+            }
+            // THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:61; the
+            // board's `leftOut` row, 8px under the list, `4px 16px 0`): only
+            // while the feed's Removed is off and the read left something out.
+            if (state.leftOut > 0 && !state.onlyRemoved && !state.contentLoading) {
+                item(key = "left-out") {
+                    LeftOutLine(
+                        state.leftOut,
+                        onHelp,
+                        Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x1),
+                    )
+                }
             }
             if (state.contentLoading) {
                 item {
@@ -545,6 +549,82 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
                 }
             }
         }
+    }
+}
+
+/**
+ * THE "?" OPENS THE REASON (TagPage.md:65): a plain dialog titled `Removed
+ * things`, copy-voice's two paragraphs, Close its one answer. Returns what the
+ * dot's tap does.
+ */
+@Composable
+private fun rememberLeftOutHelp(): () -> Unit {
+    var helpOpen by rememberSaveable { mutableStateOf(false) }
+    if (helpOpen) {
+        HelpDialog(
+            title = stringResource(R.string.topics_left_out_help_title),
+            paragraphs = listOf(
+                stringResource(R.string.topics_left_out_help_1),
+                stringResource(R.string.topics_left_out_help_2),
+            ),
+            onClose = { helpOpen = false },
+            testTag = "topic_left_out_dialog",
+        )
+    }
+    return { helpOpen = true }
+}
+
+/**
+ * THE EMPTIED PAGE (TagPageEmpty.md:3-7): the calm `EmptyState`, 24 at the
+ * sides and 4 under the row — no action, no error colour. `tagPage.empty` is
+ * the empty state's own box (EmptyState.jsx); the board's `4px 24px 0` wrapper
+ * around it is the page's, unregistered (TagPageEmpty.jsx) — the 4 is the
+ * list's own top padding.
+ *
+ * EVERY TAGGED THING REMOVED, `Removed` OFF (TagPage.md:63; `TagPage`'s
+ * `leftOut` = `all`): the same place and inset carry this case's own sentence,
+ * the quiet line and its "?" under it. `Nothing carries this tag right now.`
+ * stays the line for a name nothing carries at all.
+ */
+private fun LazyListScope.emptied(state: TopicUiState, onHelp: () -> Unit) {
+    if (state.contentLoading || state.content.isNotEmpty()) return
+    item {
+        Column(Modifier.padding(horizontal = Space.x6)) {
+            EmptyState(
+                testTag = (TAG_PAGE / "empty").tag,
+                title = stringResource(
+                    if (state.onlyRemoved) R.string.topics_only_removed else R.string.topics_content_empty,
+                ),
+                node = TAG_PAGE / "empty",
+            )
+            if (state.onlyRemoved) LeftOutLine(state.leftOut, onHelp)
+        }
+    }
+}
+
+/**
+ * `tagPage.leftOut` (TagPage.md:61): `{n} removed things aren't shown.`, the
+ * singular `1 removed thing isn't shown.`, in the quiet register
+ * ([QuietNote]), and at its end the "?" whose name is its dialog's title
+ * (`HelpDot`), 8 apart.
+ */
+@Composable
+private fun LeftOutLine(count: Int, onHelp: () -> Unit, modifier: Modifier = Modifier) {
+    val leftOut = TAG_PAGE / "leftOut"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.x2),
+        modifier = modifier.dataNode(leftOut),
+    ) {
+        QuietNote(
+            text = pluralStringResource(R.plurals.topics_left_out, count, count),
+            modifier = Modifier.weight(1f, fill = false).dataNode(leftOut / "line"),
+        )
+        HelpDot(
+            onHelp = onHelp,
+            contentDescription = stringResource(R.string.topics_left_out_help_title),
+            testTag = (leftOut / "help").tag,
+        )
     }
 }
 

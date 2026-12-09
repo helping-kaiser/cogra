@@ -49,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.RowLineState
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -79,7 +80,33 @@ data class RemoveUiState(
     val failed: Set<String> = emptySet(),
     /** The node whose removal was just taken — the UI consumes it (UI events as state). */
     val taken: String? = null,
-)
+    /**
+     * Nodes whose dialog was closed while their removal was out
+     * (FeedRemoveConfirm.md:23, RemoveConfirm.md:23, CommentRemoveConfirm.md:23):
+     * the node's own row carries the removal from then on — its wait, and its
+     * failure with Retry — until it answers or the dialog is raised again.
+     */
+    val closed: Set<String> = emptySet(),
+    /**
+     * Closed nodes whose `Removing…` stands from the attempt's start: a dialog
+     * closed on a removal already out (:23). A Retry from the row waits the
+     * 200ms first (:31).
+     */
+    val waitAtOnce: Set<String> = emptySet(),
+) {
+    /**
+     * THE REMOVAL ON THE NODE'S OWN ROW, its dialog closed — the row line's
+     * reading, or null where the row carries nothing of it: the dialog is up,
+     * nothing is out, or the removal was taken and the node wears its mark.
+     * [late] is whether a row Retry has waited its 200ms.
+     */
+    fun rowLine(nodeId: String, late: Boolean, onRetry: () -> Unit): RowLineState? = when {
+        nodeId !in closed -> null
+        working == nodeId -> RowLineState.Removing.takeIf { late || nodeId in waitAtOnce }
+        nodeId in failed -> RowLineState.DidntGoThrough(onRetry)
+        else -> null
+    }
+}
 
 /**
  * THE REMOVAL RUNS IN THIS VIEW MODEL'S SCOPE, not the dialog's, so a removal
@@ -110,21 +137,60 @@ class RemoveViewModel @Inject constructor(
             _state.update { it.copy(failed = it.failed + nodeId) }
             return
         }
+        asks[nodeId] = kind to record
         _state.update { it.copy(working = nodeId, failed = it.failed - nodeId) }
         viewModelScope.launch {
             val taken = removeContent(kind, nodeId, record) is Outcome.Success
             _state.update {
-                if (taken) {
-                    it.copy(working = null, taken = nodeId)
-                } else {
-                    it.copy(working = null, failed = it.failed + nodeId)
+                when {
+                    // Its dialog is gone: the node goes to its mark where it
+                    // stands, with nothing left to close (:25).
+                    taken && nodeId in it.closed ->
+                        it.copy(working = null, closed = it.closed - nodeId, waitAtOnce = it.waitAtOnce - nodeId)
+                    taken -> it.copy(working = null, taken = nodeId)
+                    // Closed, its failure stays on the node's row with Retry (:27).
+                    else -> it.copy(working = null, failed = it.failed + nodeId, waitAtOnce = it.waitAtOnce - nodeId)
                 }
             }
         }
     }
 
-    /** The dialog closed without removing: its failure line goes with it. */
-    fun dismissed(nodeId: String) = _state.update { it.copy(failed = it.failed - nodeId) }
+    /** What each node's last removal asked, for the row's Retry. */
+    private val asks = mutableMapOf<String, Pair<RemovalKind, String>>()
+
+    /**
+     * The dialog let go — Keep it, `Close`, the scrim, Back. A removal still
+     * out goes on, its wait now on the node's own row at once (:23); one that
+     * failed in the dialog is left as it stands, and nothing stands under the
+     * node (:33).
+     */
+    fun dismissed(nodeId: String) = _state.update {
+        if (it.working == nodeId) {
+            it.copy(closed = it.closed + nodeId, waitAtOnce = it.waitAtOnce + nodeId)
+        } else {
+            it.copy(failed = it.failed - nodeId, closed = it.closed - nodeId)
+        }
+    }
+
+    /** The row's Retry under the node's words: the same removal asked again, the dialog still closed (:31). */
+    fun retryFromRow(nodeId: String) {
+        val (kind, record) = asks[nodeId] ?: return
+        if (nodeId !in _state.value.closed) return
+        remove(kind, nodeId, record)
+    }
+
+    /**
+     * The node's Remove raised the dialog again (:35): a removal still out is
+     * the dialog's again — `Removing…` and `Close`, no second removal asked; a
+     * failed one closed on is forgotten for a fresh asking.
+     */
+    fun reopened(nodeId: String) = _state.update {
+        when {
+            it.working == nodeId -> it.copy(closed = it.closed - nodeId, waitAtOnce = it.waitAtOnce - nodeId)
+            nodeId in it.closed -> it.copy(closed = it.closed - nodeId, failed = it.failed - nodeId)
+            else -> it
+        }
+    }
 
     /** The UI acted on [RemoveUiState.taken]. */
     fun takenConsumed() = _state.update { it.copy(taken = null) }
@@ -169,8 +235,11 @@ private fun RemovalKind.bodyRes() = when (this) {
  * that drives it is [RemoveConfirm]'s.
  *
  * @param busy the removal is in flight: Remove refuses a second press and,
- *   past 200ms, reads `Removing…`; the ways out — Keep it, the scrim, Back —
- *   hold, locked and never dimmed (the walk-back's rule, one family of confirm).
+ *   past 200ms, reads `Removing…`; Keep it reads `Close` from the press itself,
+ *   filled and live, and it, the scrim and Back close the dialog while the
+ *   removal goes on (FeedRemoveConfirm.md:21-23, RemoveConfirm.md:21-23).
+ * @param waitShown the removal was already out when this dialog rose again:
+ *   `Removing…` stands from the first frame (:35).
  * @param failed the last removal did not go through: the line stands above the
  *   pair and Remove reads Retry.
  * @param node the dialog's node: `postDetail.dialog` (RemoveConfirm and the
@@ -188,11 +257,12 @@ internal fun RemoveDialog(
     node: DataNode? = null,
     /** The board draws the dialog once per answer, keyed by it (`postDetail.dialog`: `asking`, `failed`). */
     answerKeyed: Boolean = false,
+    waitShown: Boolean = false,
 ) {
-    val slow = rememberParticiple(busy)
+    val slow = rememberParticiple(busy) || (busy && waitShown)
     // A dialog over a surface suspends its stage (Feed.md:31).
     CoversSurface(open = true, kind = CoverKind.Suspend)
-    val keep = { if (!busy) onKeep() }
+    val keep = onKeep
     DialogSurface(
         title = stringResource(kind.titleRes()),
         paragraphs = listOf(stringResource(kind.bodyRes()), stringResource(R.string.content_remove_permanent)),
@@ -228,7 +298,7 @@ internal fun RemoveDialog(
                 modifier = partTag(node, "remove", "${testTag}_remove"),
             )
             CograButton(
-                text = stringResource(R.string.content_remove_keep),
+                text = stringResource(if (busy) R.string.content_remove_close else R.string.content_remove_keep),
                 onClick = keep,
                 modifier = partTag(node, "keep", "${testTag}_keep"),
             )
@@ -264,6 +334,10 @@ internal fun RemoveConfirm(
     // A host outside the app's graph has no removal to send: a press there
     // reads as one that did not go through, never as one taken.
     var unsendable by remember { mutableStateOf(false) }
+    // RAISED AGAIN OVER A REMOVAL STILL OUT (:35): the dialog is its surface
+    // again, `Removing…` from the first frame, and no second removal is asked.
+    val wasOut = remember { state.working == nodeId }
+    LaunchedEffect(nodeId) { removal?.reopened(nodeId) }
     LaunchedEffect(state.taken) {
         if (state.taken == nodeId) {
             removal?.takenConsumed()
@@ -284,7 +358,23 @@ internal fun RemoveConfirm(
         testTag = testTag,
         node = node,
         answerKeyed = answerKeyed,
+        waitShown = wasOut,
     )
+}
+
+/**
+ * THE REMOVAL ON THE NODE'S OWN ROW once its dialog was closed
+ * (FeedRemoveConfirm.md:23-31, RemoveConfirm.md:23-29, CommentRemoveConfirm.md
+ * :23-29): `Removing…` in the quiet register while it is out, `That didn't go
+ * through.` with Retry if it did not go through; nothing while the dialog
+ * stands or once the node wears its mark. A drawn copy with no name.
+ */
+@Composable
+internal fun rememberRemovalLine(nodeId: String): RowLineState? {
+    val removal = LocalRemoval.current ?: return null
+    val state by removal.state.collectAsState()
+    val late = rememberParticiple(state.working == nodeId)
+    return state.rowLine(nodeId, late) { removal.retryFromRow(nodeId) }
 }
 
 /** [post] as this device knows it now: wearing a mark taken since it was read, or as it was. */
