@@ -1720,6 +1720,84 @@ describe("FeedView", () => {
     });
   });
 
+  // Feed.md:13 ALWAYS the feed's own lines, its wait, its faults and its empty
+  // line, stand below every head card ... in the posts' place (jakob
+  // 2026-11-30, 16e; `FeedFirstPage` draws every line under the head cards).
+  describe("the feed's own lines stand below the head cards (Feed.md:13)", () => {
+    const applicantFlow: RegistrationFlow = {
+      progress: () => ({ kind: "awaitingApproval", emailVerified: false, keyAttached: true, keyOnDevice: true }),
+      subscribe: () => () => {},
+      ensureAdvancing: () => {},
+      consumeLanded: () => false,
+      reset: () => {},
+    };
+
+    function renderApplicant() {
+      server.use(meHandler("APPLICANT"));
+      return renderWithProviders(<FeedView store={fakeIdentityStore()} />, {
+        store: signedInStore(),
+        flow: applicantFlow,
+      });
+    }
+
+    /** Each head in turn stands before `line`, which stands in the list. */
+    function expectBelow(line: HTMLElement, heads: readonly HTMLElement[]) {
+      expect(screen.getByTestId("feed-list")).toContainElement(line);
+      for (const head of heads) {
+        expect(head.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+    }
+
+    it("the sidecar and the registry rule it", () => {
+      expect(lawOf("Feed")).toContain(
+        "ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below every head card, the security notice, the applicant's cards, the vouch card, a notice card and feed.didntSign, in the posts' place",
+      );
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+      expect(Object.keys(registry.screens.Feed!.nodes)).toEqual(
+        expect.arrayContaining(["feed.loading", "feed.fault", "feed.fault.retry", "feed.refreshFault", "feed.empty"]),
+      );
+    });
+
+    it("Loading… stands under the applicant's cards, never above them", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.use(...rankedFeed([post("p1", "First")], feedReads(), { holdWindow: (call) => (call === 1 ? held : undefined) }));
+      renderApplicant();
+      const loading = await screen.findByTestId(byNode("feed.loading"), {}, { timeout: 1000 });
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(loading, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+      act(() => release());
+      await screen.findByTestId(byNode("feed.card", "p1"));
+    });
+
+    it("the first page's fault stands under the applicant's cards", async () => {
+      server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
+      renderApplicant();
+      const fault = await screen.findByTestId(byNode("feed.fault"));
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(fault, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+    });
+
+    it("the empty line stands under the did-not-land card", async () => {
+      searchParams = new URLSearchParams("compose=expired");
+      server.use(...rankedFeed([]), meHandler());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const empty = await screen.findByTestId(byNode("feed.empty"));
+      expect(empty).toHaveTextContent(/^Nothing here yet — write the first post\.$/);
+      expectBelow(empty, [screen.getByTestId("feed-security-notice"), await screen.findByTestId("compose-expired")]);
+    });
+  });
+
   it("a retried next page that arrives takes the row away and stands its posts", async () => {
     server.use(...rankedFeed(posts(25), feedReads(), { failWindow: (call) => call === 2 }));
     renderWithProviders(<FeedView />);
@@ -1961,6 +2039,8 @@ describe("FeedView's ranked data path", () => {
     expect(fault.textContent).not.toMatch(/posts/i);
     expect(within(fault).getByTestId(byNode("feed.refreshFault.retry"))).toHaveTextContent("Retry");
     expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
+    // Directly above the first post (Feed.md:21): the list's row before it.
+    expect(fault.closest("li")?.nextElementSibling).toContainElement(screen.getByTestId(byNode("feed.card", "p1")));
     scroller.remove();
   });
 
