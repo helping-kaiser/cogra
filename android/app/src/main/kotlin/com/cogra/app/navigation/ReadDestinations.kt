@@ -197,6 +197,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
             consumeExpired()
             openComposer(ComposePost())
         },
+        applicant = applicant,
         onOpenPost = { id -> navController.navigate(PostDetail(id)) },
         // The profile names its way back by the door it came through.
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = FEED_ORIGIN)) },

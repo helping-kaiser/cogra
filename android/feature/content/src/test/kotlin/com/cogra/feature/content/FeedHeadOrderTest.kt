@@ -39,7 +39,7 @@ class FeedHeadOrderTest {
 
     private var retried = 0
 
-    private fun render(state: FeedUiState) {
+    private fun render(state: FeedUiState, applicant: Boolean = false) {
         compose.setContent {
             FeedScreen(
                 state = state,
@@ -51,6 +51,7 @@ class FeedHeadOrderTest {
                 banners = { Box(Modifier.fillMaxWidth().height(40.dp).testTag(BANNERS)) },
                 vouchCard = { Box(Modifier.fillMaxWidth().height(40.dp).testTag(VOUCH)) },
                 expiredLabel = "A short post",
+                applicant = applicant,
             )
         }
         compose.waitForIdle()
@@ -97,6 +98,13 @@ class FeedHeadOrderTest {
         standsBelowTheHead("feed.empty")
         compose.onNodeWithTag("feed.empty.title", useUnmergedTree = true)
             .assertTextEquals("Nothing here yet — write the first post.")
+    }
+
+    @Test
+    fun anApplicantsEmptyLineNeverAsksForAPost() {
+        render(FeedUiState(loading = false), applicant = true)
+        standsBelowTheHead("feed.empty")
+        compose.onNodeWithTag("feed.empty.title", useUnmergedTree = true).assertTextEquals("Nothing here yet.")
     }
 
     private companion object {
