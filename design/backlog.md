@@ -7783,8 +7783,8 @@ Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 w
 jakob 2026-12-03, his side question to 13: how the device was signed out and its key destroyed, and
 whether `Sign out everywhere else` could require the key. Impl's facts (seam 552, C2) and the design
 session's recommendation (seam 553: keep it on a session alone, build the sign-out dialog's third
-answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
-account was signed out from another device". Waits for: his word on the facts.
+answer, close the three roads impl lists). `FeedLockLost`'s body said the lock was lost "when this
+account was signed out from another device" (dropped, jakob 2026-12-09). Waits for: his word on the facts.
 Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
 a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
 reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
@@ -7990,7 +7990,7 @@ in the deletion process and on the seven days' screens (item 383). `DeleteAccoun
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
 
-### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08**
+### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08** · **closed 2026-12-09**
 
 Round 84, part 1. `Invites.md:109` keeps the law (the card stays, `That didn't go through.` last on that
 link's card with `Retry` at its end), and `PayoutAddress`'s `children` slot is where it stands, but no
@@ -7998,6 +7998,8 @@ board draws it and no path is registered for it: the invite link's refused copy,
 (jakob 2026-12-08), was the line's only drawn instance on the card. Settings' session `Revoke` is drawn
 (`session` = `failed`). Options: (a) draw it as a `revoke` chip value on `Invites`, registering a new path
 in an ordinary round (adds only); (b) leave it to the sidecar and the shared row line. For jakob.
+Closed by jakob 2026-12-08 (17:44), (a): `Invites`' `revoke` chip draws `failed`, the line and its `Retry`
+last on the first live link's card, named `invites.link.revokeFault` and its `retry` (the inspection round).
 
 ### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09**
 
@@ -8045,3 +8047,11 @@ theme's snackbar bar stands over a dark clip, and the bar and the video beneath 
 The error form's icon colour is set for the inverse ground, not for the video beneath. Options: (a) a
 ring or shadow on the bar over media; (b) the bar takes the dark theme's ground over a clip; (c) as
 today. Nothing changed. For jakob.
+
+### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09**
+
+The inspection round, item 23. `CommentEdit.md` and `CommentEditVideo.md` end with the dead-lock sentence
+`EditCompose.md:193` writes for a post (`the key notice says the standing card's own title and sentences,
+This account can't sign anymore over …`), but neither law has a WHEN for a comment edit signed with no key
+on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
+edit behaves without its key is unwritten. Nothing changed. For design.
