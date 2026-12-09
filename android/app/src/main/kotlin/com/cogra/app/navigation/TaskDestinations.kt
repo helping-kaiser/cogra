@@ -101,6 +101,22 @@ internal fun NavController.closeOntoPostPage(postId: String) {
 }
 
 /**
+ * A TAKEN EDIT OPENS THE POST WITH THE EDIT SETTLING (EditCompose.md:133),
+ * whichever door opened the edit: from the post's own page the edit returns to
+ * it, which re-reads as the reader's own ask; from a card's ⋮ — the feed, a
+ * profile, Saved, History, a tag page — the post's page opens in the edit's
+ * place, its first read the reader's own ask too, so it never holds the edit
+ * behind `Edited since you opened it`. The opener is told either way, so a
+ * list re-reads as before, and back from that post reaches it.
+ */
+internal fun NavController.openPostAfterOwnEdit(postId: String) {
+    val fromThePostsPage = openedFromPostPage(postId)
+    report(contentSignedKey, true)
+    popBackStack()
+    if (!fromThePostsPage) navigate(PostDetail(postId, edited = true))
+}
+
+/**
  * The comment's twin: from its post's page the thread returns as it was left,
  * the comment wearing its mark in place; elsewhere the post's page opens on
  * the comment. A thread post the read could not name leaves the edit back
@@ -197,16 +213,13 @@ private fun ShellScope.ComposeDestination(entry: NavBackStackEntry) {
         )
         return
     }
-    // The post edit, one screen and one batch (EditCompose). An
-    // edit came from its post already and simply returns to it,
-    // refreshed, the edit settling.
+    // The post edit, one screen and one batch (EditCompose). A
+    // taken edit opens the post, the edit settling, whichever door
+    // opened it (`openPostAfterOwnEdit`).
     val postId = checkNotNull(entry.toRoute<ComposePost>().postId)
     PostEditRoute(
         postId = postId,
-        onSaved = {
-            navController.report(contentSignedKey, true)
-            navController.popBackStack()
-        },
+        onSaved = { navController.openPostAfterOwnEdit(postId) },
         onBack = { navController.navigateUp() },
         // The post was removed while the edit stood open: the edit closes
         // onto the post's page, its mark standing (EditCompose.md:161).
