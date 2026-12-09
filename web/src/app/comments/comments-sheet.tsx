@@ -267,10 +267,17 @@ export function CommentsSheet({
   const applicant = useReaderIsApplicant();
   const guard = useAuthGuard();
 
-  const [comments, setComments] = useState<readonly CommentView[]>([]);
-  const [endCursor, setEndCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
+  // wherever it led returns the screen with its sheet up, at the sheet's
+  // offset, its expanded branches still expanded"): the sheet mounts on the
+  // thread as it was left — its page, its unfolded branches, the reader's
+  // place — bound to it already, so nothing reads it afresh, and the return
+  // below puts the reader back in their place.
+  const held = resume !== null && resume.postId === post.id ? resume : null;
+  const [comments, setComments] = useState<readonly CommentView[]>(held?.comments ?? []);
+  const [endCursor, setEndCursor] = useState<string | null>(held?.endCursor ?? null);
+  const [hasMore, setHasMore] = useState(held?.hasMore ?? false);
+  const [loading, setLoading] = useState(held === null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [transportFault, setTransportFault] = useState<TransportFault | null>(null);
 
@@ -336,7 +343,7 @@ export function CommentsSheet({
   const dismissCommentSigned = useCallback(() => setCommentSigned(false), []);
 
   // Reply threads expanded past their prefetched page, keyed by comment.
-  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>({});
+  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>(() => ({ ...held?.branches }));
   // The inline comment edit — the affordance renders on own comments only.
   // The editor owns its own state (`CommentEditor`); the thread holds only
   // which comment it is on, and where the return lands (Q6).
@@ -355,8 +362,10 @@ export function CommentsSheet({
   // PLACE, not an offset: the return lands into a thread that is still
   // arriving — a refetched page, a branch unfolding — and every one of those
   // lands above what the reader was reading and shoves it (`scroll-pin.ts`).
-  const place = useRef<ScrollPlace>(TOP);
-  const [restoring, setRestoring] = useState<Return | null>(null);
+  const place = useRef<ScrollPlace>(held?.place ?? TOP);
+  const [restoring, setRestoring] = useState<Return | null>(
+    held === null ? null : { place: held.place, unfolding: null },
+  );
 
   /** Read the reader's place off the body, as it stands right now. */
   const measurePlace = useCallback(() => {
@@ -479,25 +488,10 @@ export function CommentsSheet({
   // screen — the branches a reader unfolded included — and a raise of a
   // different one starts over. The read waits for the raise, because a thread
   // nobody asked for is a page nobody reads.
-  const bound = useRef<string | null>(null);
+  const bound = useRef<string | null>(held?.postId ?? null);
   useEffect(() => {
     if (!open || bound.current === post.id) return;
     bound.current = post.id;
-    // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
-    // wherever it led returns the screen with its sheet up, at the sheet's
-    // offset, its expanded branches still expanded"): the thread rises as it
-    // was left, and the return below puts the reader back in their place.
-    if (resume !== null && resume.postId === post.id) {
-      setComments(resume.comments);
-      setEndCursor(resume.endCursor);
-      setHasMore(resume.hasMore);
-      setReplyThreads({ ...resume.branches });
-      setTransportFault(null);
-      setLoading(false);
-      place.current = resume.place;
-      setRestoring({ place: resume.place, unfolding: null });
-      return;
-    }
     setComments([]);
     setEndCursor(null);
     setHasMore(false);
@@ -505,7 +499,7 @@ export function CommentsSheet({
     setTransportFault(null);
     place.current = TOP;
     read();
-  }, [open, post.id, read, resume]);
+  }, [open, post.id, read]);
 
   // THE SURFACE'S PULL REACHES THE THREAD. Zero is the token nobody pulled
   // with, so a first composition does not read on top of the bind above.
