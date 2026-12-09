@@ -113,7 +113,7 @@ describe("CommentFeedCard's tags-and-references sheet", () => {
       expect(within(sheet).getByTestId(`card-refs-sheet-topic-${name}`)).toBeInTheDocument();
     }
     // The rows are the comment's own, read by id as the sheet rose.
-    expect(await within(sheet).findByTestId("card-refs-sheet-reference-l1-u-ada")).toHaveTextContent("Ada");
+    expect(await within(sheet).findByTestId("card-refs-sheet-reference-l1-u-ada")).toHaveTextContent("@ada");
     expect(reads).toEqual(["c1"]);
     // The counts are a door of their own: the card's place is not opened.
     expect(router.push).not.toHaveBeenCalled();
