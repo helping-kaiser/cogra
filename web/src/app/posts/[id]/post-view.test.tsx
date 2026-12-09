@@ -410,7 +410,9 @@ describe("PostView", () => {
     await openComments();
     const comment = await within(screen.getByTestId("post-comment-c1")).findByText("First!");
     expect(comment.className).toContain("cg-selectable");
-    expect(screen.getByTestId("comment-author-c1").className).not.toContain("cg-selectable");
+    const chip = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"));
+    expect(chip.className).not.toContain("cg-selectable");
+    expect(chip.querySelector(".cg-selectable")).toBeNull();
   });
 
   // jakob's hand test 2026-11-19: a comment's word longer than the card's line

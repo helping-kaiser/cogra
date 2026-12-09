@@ -43,10 +43,12 @@ function ruleBody(selector: string): string {
 }
 
 describe("the root default", () => {
-  it("takes selection from the whole app at the root, in the base layer", () => {
-    const base = css.slice(css.indexOf("@layer base {"));
-    expect(base.length).toBeGreaterThan(0);
-    expect(ruleBody("  html")).toBe("user-select: none;");
+  it("takes selection from the whole app at the root and every dialog, in the base layer", () => {
+    const base = css.slice(css.indexOf("@layer base {"), css.indexOf("@utility cg-selectable"));
+    // The dialog is named because Chromium's top layer computes `text` on a
+    // modal dialog instead of inheriting the root's `none` (lane w-select's
+    // engine proof).
+    expect(base).toMatch(/\n {2}html,\s*dialog \{\s*user-select: none;\s*\}/);
   });
 
   it("gives every text field and editable region its selection back", () => {

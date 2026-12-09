@@ -329,10 +329,14 @@
  * to the parent's `none`). Content opts back in through ONE named utility,
  * `cg-selectable`, so the list of what is content is one grep. Fields keep the
  * platform's selection and caret: `auto` on an editable element is `contain`,
- * but WebKit lets an inherited `none` reach a field, so they are named.
+ * but WebKit lets an inherited `none` reach a field, so they are named. A
+ * dialog is named beside the root: Chromium computes `text` on a modal dialog
+ * in the top layer rather than its parent's `none` (measured, lane w-select),
+ * and every sheet and help dialog here is one.
  */
 @layer base {
-  html {
+  html,
+  dialog {
     user-select: none;
   }
   input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"]),
