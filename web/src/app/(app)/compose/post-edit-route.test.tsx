@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readCachedPost } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
@@ -818,6 +819,42 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     expect(tagInputs).toEqual([{ target: "p1", name: "wasm", pDirected: 0, pInterest: 0 }]);
     expect(withdrawal).toEqual({ artifact: "p1", target: "u-juno" });
     expect(signer.signStaged).toHaveBeenCalledTimes(4);
+  });
+
+  // EditCompose.md:133 — "the post opens with the edit settling" (finding
+  // 1.5.7). The post page paints first from the cache (`readCachedPost`) and
+  // holds any later read that differs as a newer version (`detail-freeze.ts`),
+  // so the cache must already hold the post AFTER the edit when the page opens.
+  it("the_post_opens_with_the_edit_settling_not_the_version_before_it", async () => {
+    let reads = 0;
+    server.use(
+      gqlLink.query("PostDetail", () => {
+        reads += 1;
+        // The first read is the edit's own; any later one is after the signing,
+        // where the author's read serves the withdrawal in flight.
+        const topics = reads === 1 ? [topicClaim("wasm"), topicClaim("coast")] : [topicClaim("coast")];
+        return HttpResponse.json({ data: editablePost({ topics }) });
+      }),
+      postBackingHandler({ p1: 0.1 }),
+      gqlLink.mutation("PrepareTag", () =>
+        HttpResponse.json({
+          data: { prepareTag: { __typename: "PreparePayload", writes: writes(1, "TAG"), userErrors: [] } },
+        }),
+      ),
+    );
+    let paintedFirst: readonly string[] | null = null;
+    const { client } = renderWithProviders(
+      <PostEditRoute postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    push.mockImplementationOnce(() => {
+      paintedFirst = readCachedPost(client, "p1")?.topics.map((topic) => topic.hashtag.id) ?? null;
+    });
+    const removes = await screen.findAllByTestId("postEdit.tags.tag.remove");
+    fireEvent.click(removes[0]);
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(paintedFirst).toEqual(["ht-coast"]);
   });
 
   it("shows the license as signed, its name and the lock, with no action", async () => {
