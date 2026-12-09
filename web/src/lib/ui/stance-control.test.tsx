@@ -2800,7 +2800,7 @@ describe("the touch path", () => {
     expect(event.defaultPrevented).toBe(true);
     // The selection callout is the same interruption by another name: the
     // app's root takes selection from all chrome (globals.css, seam 631,
-    // pinned in `selectable-content.test.ts`), and the control never opts in.
+    // pinned in `selectable-content.test.tsx`), and the control never opts in.
     expect(control().className).not.toContain("cg-selectable");
   });
 });
