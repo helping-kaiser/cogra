@@ -798,7 +798,8 @@ private fun ApplicationRow(
     modifier: Modifier = Modifier,
 ) {
     val handle = "@${application.handle}"
-    val node = (INVITES / "application").keyed(application.handle)
+    // Keyed by the application's id, the lowercase UUID the wire carries.
+    val node = (INVITES / "application").keyed(application.id)
     val pad = approvalPad()
     ContentRow(
         title = handle,

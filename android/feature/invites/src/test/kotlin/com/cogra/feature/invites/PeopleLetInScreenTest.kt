@@ -174,7 +174,9 @@ class PeopleLetInScreenTest {
         // NEVER anything else leaves the page; NEVER a control to show fewer.
         compose.onNodeWithTag("invites.applicationsLabel").assertExists()
         compose.onNodeWithTag("invites.linksLabel").assertExists()
-        compose.onNodeWithTag("invites.application:imke").assertExists()
+        // The row is keyed by its application's id, never by the handle.
+        compose.onNodeWithTag("invites.application:application-imke").assertExists()
+        compose.onNodeWithTag("invites.application:imke").assertDoesNotExist()
         compose.onAllNodesWithText("Show fewer", substring = true, ignoreCase = true).assertCountEquals(0)
         compose.onAllNodesWithText("Show all").assertCountEquals(0)
     }
