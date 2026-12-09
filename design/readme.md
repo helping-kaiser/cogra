@@ -13971,6 +13971,51 @@ and `profile.comments.refreshFault` with their `retry` (on the four tab
 boards), `tagPage.empty` and its `title` on `TagPage`, and the keys of the
 new chip values; nothing gone.
 
+### Round 84, the registry's one breaking change — 2026-12-08
+
+The registry is append-only against main; this round is its one
+deliberate break, counted path by path at `213b03e82` and agreed with the
+implementation loop (seam 611-614), both clients following on the same
+branch. Nothing is designed here: every change is ruled.
+
+- **Retired states leave with their paths:** `Invites`' `asker` chip
+  (`deleted`, `invites.redactedApplication` and its rule entry; decision
+  D, 2026-12-03, item 363), `ReportProblem`'s `copy` = `failed`
+  (`reportProblem.facts.copyFault`; question 12, 2026-12-03, item 358)
+  and `Invites`' `copy` chip (`failed`, `invites.link.copyFault`; jakob
+  2026-12-08), with their flow markers and graph edges. A refused copy is
+  silent (`Invites.md`, `ReportProblem.md`). The Revoke's failure on an
+  invite link keeps its law and has no drawing (item 385).
+- **Key rules reworded, every key unchanged:** `frame` names its post's or
+  its comment's media (item 130, 100 rule entries); `redactedAccount`,
+  `redactedRow` and `redactedOpinion` read as `redactedPerson`, the
+  deleted account's id (item 154); `application` is the application's id,
+  the wire carrying no asker id (seam 579, 580; 7 rule entries).
+- **Named:** `EditCompose`'s held `Sign the edit` under `last` and
+  `opened`, `postEdit.sign`'s rule "the signing or upload or last or
+  opened chip's value" (question 23, 2026-12-04; item 372).
+- **The multi-action switch row leaves** `Settings` and every board drawn
+  over the page (question 73, 2026-12-03; item 351; 30 board-paths); the
+  Writing group holds `Default license` alone, and Settings' flow marker 4
+  stays a gap.
+- **Tags, the screens' word** (jakob 2026-11-11, "tags everywhere"; item
+  150; 48 board-paths): `explore.yourTagsDoor`, the four filter sheets'
+  `kinds.tagsChip`, `feed.filterSheet.tags` with `.allTags`, the
+  `yourTags` prefix with `heldTag` and `redactedTag`, `explore.seam`'s key
+  `tags` and `feedEntry.block`'s key `tag`. The board stem `YourTopics`,
+  `about.topic`, the record's `topic` and the component names keep their
+  word.
+- **`success` retired** (question 35, 2026-12-03; item 138): the role
+  leaves the generator, `scheme.json`, `colors.css`, both clients' themes
+  and `tokens.json`, with its alias `--text-landed`. Nothing drawn read
+  either; every built board renders pixel-identical. The guideline card
+  `Error & success` is `Error`. The homepage tile's stripe still carries
+  the hex (item 386).
+- **Backlog:** 130, 138, 150, 154, 351, 358 and 372 closed; 348 follows
+  the retired row; filed: 385, 386.
+- **Registry:** 261 boards; 10401 → 10363 board-paths, 2540 → 2529
+  distinct paths, 666 → 663 rule entries; nothing added.
+
 
 ## 14. The canvases
 
