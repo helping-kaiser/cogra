@@ -260,10 +260,6 @@ designed, not derived by inversion.
   negative stance and never for the honesty surfaces of §9. A negative
   stance is an ordinary opinion; colouring it as an error editorialises
   it.
-- `success` (`#006C4F` / `#7CD8B3`) is a CoGra role outside Material's
-  set, and it is a **teal, not a green** — harmonising a green into an
-  orange palette lands it beside the olive `tertiary`, and red/green is
-  the pair colour-blind readers lose.
 - **`tertiaryContainer` — the olive — is the account-notice register**:
   the system speaking to the reader about their own account and what they
   have to do about it. The key-absent and write-rule panels wear it
@@ -300,10 +296,7 @@ against 6.19:1 on `surface`) and read as a second brand colour; hue 5
 doubles the separation and stays unmistakably a warning. Its tones are
 35 / 65, not 40 / 80: tone 80 holds only chroma 32.6 of the palette's
 84, a pastel brighter than `primary` on the dark surface, and the deeper
-tones make the error heavier than the brand colour in both themes.
-`success` is made the way Material Theme Builder makes a custom colour,
-`#00897B` harmonised toward the seed, and read at Material's stock error
-tones — 40 light, 80 dark — the weight Material gives an alarm. The
+tones make the error heavier than the brand colour in both themes. The
 generator, `web/src/lib/ui/design-tokens.test.ts`, carries all of this
 as code and writes `tokens/scheme.json`.
 
