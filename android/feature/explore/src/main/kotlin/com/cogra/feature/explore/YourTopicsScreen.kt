@@ -7,10 +7,9 @@
 // on the topic's own page, where the act is explained); the word "follow"
 // nowhere.
 //
-// REGISTERED as `YourTopics` (prefix `yourTopics`, design round 23); a row
-// is `heldTopic`, keyed by the topic's name without #, and the empty state
-// `empty` (round 24). The error states are not drawn, so their tags stay
-// unregistered.
+// REGISTERED as `YourTopics` (prefix `yourTags`, round 84); a row is
+// `heldTag`, keyed by the tag's name without #, and the empty state `empty`.
+// The error states are not drawn, so their tags stay unregistered.
 
 package com.cogra.feature.explore
 
@@ -41,7 +40,7 @@ import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.token.Space
 
 /** The screen's registered prefix (nodes.json `YourTopics`). */
-internal val YOUR_TOPICS = DataNode("yourTopics")
+internal val YOUR_TAGS = DataNode("yourTags")
 
 @Composable
 fun YourTopicsRoute(
@@ -81,7 +80,7 @@ fun YourTopicsScreen(
             title = stringResource(R.string.your_topics_title),
             onBack = onBack,
             backContentDescription = stringResource(R.string.your_topics_back),
-            node = YOUR_TOPICS / "header",
+            node = YOUR_TAGS / "header",
         )
         when {
             state.loading && state.topics.isEmpty() -> LoadingState(
@@ -96,10 +95,10 @@ fun YourTopicsScreen(
                 modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
             )
             state.topics.isEmpty() -> EmptyState(
-                testTag = (YOUR_TOPICS / "empty").tag,
+                testTag = (YOUR_TAGS / "empty").tag,
                 title = stringResource(R.string.your_topics_empty),
                 // YourTopics draws the empty state once per `list` value, keyed by it.
-                node = (YOUR_TOPICS / "empty").keyed("empty"),
+                node = (YOUR_TAGS / "empty").keyed("empty"),
                 modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
             )
             else -> LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(top = Space.x1)) {
@@ -110,7 +109,7 @@ fun YourTopicsScreen(
                         edge = RowEdge.Stance(StancePoint(topic.pDirected, topic.pInterest)),
                         pending = topic.pending,
                         onOpen = { onOpenTopic(topic.name) },
-                        node = (YOUR_TOPICS / "heldTopic").keyed(topic.name),
+                        node = (YOUR_TAGS / "heldTag").keyed(topic.name),
                     )
                 }
                 if (state.moreFailed) {

@@ -58,10 +58,9 @@ export const HISTORY_DOOR_LABEL = "See how this opinion built";
    opinion it holds or is held by stays, read as any row's. The row is still a
    door: a deleted account's page is reached by structure that still points at
    it (`ProfileDeleted`). Each placer names it as its own node, keyed by the
-   actor's id — the opinions page `redactedRow`, the post's opinions sheet
-   `redactedOpinion` — because the live row's rule names the handle (`row`,
-   `opinion`), and a registered rule is never reworded (ruling 56(c),
-   `redactedAccount`'s precedent). */
+   deleted account's id — the opinions page `redactedRow`, the post's
+   opinions sheet `redactedOpinion` (ruling 56(c), `redactedAccount`'s
+   precedent). */
 export function StanceRow({ name: nameGiven, handle, src, redacted = false, pDirected, pInterest, severed = false, onOpen, onOpenHistory, node, nodeKey }) {
   const name = redacted ? REDACTED_ACTOR_NAME : nameGiven;
   const zeroLabel = severed ? SEVERED_LABEL : EMPTY_PICK_LABEL;

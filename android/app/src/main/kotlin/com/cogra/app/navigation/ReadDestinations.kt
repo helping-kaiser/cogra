@@ -197,6 +197,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
             consumeExpired()
             openComposer(ComposePost())
         },
+        applicant = applicant,
         onOpenPost = { id -> navController.navigate(PostDetail(id)) },
         // The profile names its way back by the door it came through.
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = FEED_ORIGIN)) },
@@ -208,9 +209,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         // rows, so they cannot lead somewhere else.
         viewerId = accountId,
         onEditPost = { id -> navController.navigate(ComposePost(id)) },
-        onCitePost = { id ->
-            openComposer(ComposePost(referenceTargetId = id))
-        },
+        onCitePost = { id -> openComposer(ComposePost(referenceTargetId = id)) },
         // The chats affordance the band carries (jakob
         // 2026-09-01). A signed-out tap opens the guest gate,
         // which is the edge the canvas draws (`graph.json`
@@ -278,6 +277,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         landOn = detailRoute.commentId,
         aimReply = detailRoute.aimReply,
         published = detailRoute.published,
+        edited = detailRoute.edited,
         viewerId = accountId,
         signedIn = signedIn,
         onRequireAccount = { requireJoin() }.takeIf { signedIn == false },

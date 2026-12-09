@@ -1115,8 +1115,10 @@ function ChronicleAct({
 }) {
   const node = instance(CHRONICLE, "act", String(position));
   const entry = isSettlingEntry(row) ? row : null;
+  // A comment's door lands its thread on it: a settling comment's, and a tag's
+  // or a citation's of a comment (Profile.md:85, ProfileOther.md:93).
   const query = [
-    entry?.commentId ? `comment=${entry.commentId}` : null,
+    row.commentId !== null ? `comment=${row.commentId}` : null,
     origin === null ? null : `from=${encodeURIComponent(origin)}`,
   ].filter((part) => part !== null);
   const href =

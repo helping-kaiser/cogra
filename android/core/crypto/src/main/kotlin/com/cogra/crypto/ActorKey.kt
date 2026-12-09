@@ -65,7 +65,7 @@ class ActorKey private constructor(private val key: Ed25519PrivateKeyParameters)
 
     /**
      * Step 4 of the write — approve: the actor's checks, then the witness
-     * over the encoded verified act and its seal. [sent] is what this
+     * over the act alone, its body and both commitments. [sent] is what this
      * device pre-signed; every check recomputes from material it holds
      * itself, never from anything the host could have chosen:
      *

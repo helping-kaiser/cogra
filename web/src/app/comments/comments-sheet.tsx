@@ -79,6 +79,8 @@ import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
+import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
+import { holdThread, type HeldThread } from "./thread-memory";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
@@ -196,7 +198,24 @@ export function CommentsSheet({
   landOn = null,
   aimReply = false,
   node,
+  from = null,
+  overDetail = false,
+  resume = null,
 }: {
+  /**
+   * The origin the thread's host was opened with. Every door out of the
+   * thread carries it inside the comments origin (`commentsOrigin`), so the
+   * way back returns to the post opened with it.
+   */
+  from?: string | null;
+  /** The host is the post's own detail (`thread-memory.ts`'s `overDetail`). */
+  overDetail?: boolean;
+  /**
+   * The thread as the reader left it by one of its doors, on their way back
+   * (`recallThread`): the sheet rises on it — its page, its unfolded branches,
+   * the reader's place — instead of reading the thread afresh.
+   */
+  resume?: HeldThread | null;
   /**
    * The registered thread on a registered screen (`postDetail.threadSheet`,
    * round 24): the sheet, each comment a `commentCard` keyed by the comment's
@@ -248,10 +267,17 @@ export function CommentsSheet({
   const applicant = useReaderIsApplicant();
   const guard = useAuthGuard();
 
-  const [comments, setComments] = useState<readonly CommentView[]>([]);
-  const [endCursor, setEndCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
+  // wherever it led returns the screen with its sheet up, at the sheet's
+  // offset, its expanded branches still expanded"): the sheet mounts on the
+  // thread as it was left — its page, its unfolded branches, the reader's
+  // place — bound to it already, so nothing reads it afresh, and the return
+  // below puts the reader back in their place.
+  const held = resume !== null && resume.postId === post.id ? resume : null;
+  const [comments, setComments] = useState<readonly CommentView[]>(held?.comments ?? []);
+  const [endCursor, setEndCursor] = useState<string | null>(held?.endCursor ?? null);
+  const [hasMore, setHasMore] = useState(held?.hasMore ?? false);
+  const [loading, setLoading] = useState(held === null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [transportFault, setTransportFault] = useState<TransportFault | null>(null);
 
@@ -317,7 +343,7 @@ export function CommentsSheet({
   const dismissCommentSigned = useCallback(() => setCommentSigned(false), []);
 
   // Reply threads expanded past their prefetched page, keyed by comment.
-  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>({});
+  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThread>>(() => ({ ...held?.branches }));
   // The inline comment edit — the affordance renders on own comments only.
   // The editor owns its own state (`CommentEditor`); the thread holds only
   // which comment it is on, and where the return lands (Q6).
@@ -336,8 +362,10 @@ export function CommentsSheet({
   // PLACE, not an offset: the return lands into a thread that is still
   // arriving — a refetched page, a branch unfolding — and every one of those
   // lands above what the reader was reading and shoves it (`scroll-pin.ts`).
-  const place = useRef<ScrollPlace>(TOP);
-  const [restoring, setRestoring] = useState<Return | null>(null);
+  const place = useRef<ScrollPlace>(held?.place ?? TOP);
+  const [restoring, setRestoring] = useState<Return | null>(
+    held === null ? null : { place: held.place, unfolding: null },
+  );
 
   /** Read the reader's place off the body, as it stands right now. */
   const measurePlace = useCallback(() => {
@@ -460,7 +488,7 @@ export function CommentsSheet({
   // screen — the branches a reader unfolded included — and a raise of a
   // different one starts over. The read waits for the raise, because a thread
   // nobody asked for is a page nobody reads.
-  const bound = useRef<string | null>(null);
+  const bound = useRef<string | null>(held?.postId ?? null);
   useEffect(() => {
     if (!open || bound.current === post.id) return;
     bound.current = post.id;
@@ -627,6 +655,48 @@ export function CommentsSheet({
             }
           : { ...seeded, loading: false, failed: true },
     }));
+  };
+
+  // ---- the doors out, and the way back -----------------------------------
+
+  /**
+   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:89: `Back to
+   * the comments` from a comment's chips in the thread; ProfileOther.md:105:
+   * from the comments sheet): the post, the comment the door was taken from,
+   * and the host's own origin, which the way back keeps.
+   */
+  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from);
+
+  /**
+   * A DOOR FOLLOWED OUT OF THE THREAD HOLDS IT (`thread-memory.ts`), so the way
+   * back raises it as it was left. Every such door is a link carrying the
+   * comments origin — the chips, the author, the rows of the sheets the
+   * thread raises — so the press is read where it lands, on the way down,
+   * before the route changes: the link's own `from` names the comment.
+   */
+  const holdOnDoor = (event: React.MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest("a[href]");
+    if (link === null) return;
+    const href = link.getAttribute("href") ?? "";
+    const query = href.indexOf("?");
+    if (query < 0) return;
+    const door = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (door === null || door.postId !== post.id) return;
+    measurePlace();
+    holdThread({
+      reader: viewerId,
+      postId: post.id,
+      anchor: door.commentId,
+      via: from,
+      overDetail,
+      comments,
+      endCursor,
+      hasMore,
+      branches: replyThreads,
+      place: place.current,
+    });
   };
 
   /**
@@ -880,6 +950,9 @@ export function CommentsSheet({
                 avatarUrl={comment.author.avatar?.url}
                 testId={`comment-author-${comment.id}`}
                 node={part(card, "authorChip")}
+                // A door out of the thread: the profile reads `Back to the
+                // comments` (ProfileOther.md:105).
+                from={doorFrom(comment.id)}
               />
             )}
             {/* THE AGE AND THE ⋮ STAND TOGETHER at the line's end, 12px apart
@@ -1012,6 +1085,9 @@ export function CommentsSheet({
               references={comment.referenceCount}
               testIdPrefix={`comment-${comment.id}`}
               node={part(card, "tagsLine")}
+              // Each chip a door out of the thread: the tag's page reads
+              // `Back to the comments` (TagPage.md:89).
+              from={doorFrom(comment.id)}
               onOpenReferences={() => {
                 setRefsFor(comment);
                 setRefsOpen(true);
@@ -1127,7 +1203,9 @@ export function CommentsSheet({
   };
 
   return (
-    <>
+    // Every door out of the thread and its stacked sheets is pressed inside
+    // this, which is how the thread is held on the way out (`holdOnDoor`).
+    <div className="contents" onClickCapture={holdOnDoor}>
       {/* THE THREAD IS A SHEET OVER WHATEVER RAISED IT (`_shared.jsx:1247-1257`):
           the title, the list of comments, and the entry row pinned at its foot.
           The surface underneath keeps its place — the sheet is a drawer over
@@ -1293,6 +1371,8 @@ export function CommentsSheet({
           references={refsCited.references}
           failed={refsCited.failed}
           onRetry={refsCited.retry}
+          // Its rows are doors out of the thread as the chips are.
+          from={doorFrom(refsFor.id)}
           node={node === undefined ? undefined : COMMENT_REFS_SHEET}
           stacked
           testId="comment-refs-sheet"
@@ -1314,6 +1394,8 @@ export function CommentsSheet({
           onClose={() => setOpinionsOn(null)}
           on="comment"
           opinions={opinionsOn.opinions}
+          // A holder's profile reads `Back to the comments` (ProfileOther.md:105).
+          from={doorFrom(opinionsOn.node)}
           stacked
           testId="opinions-sheet"
         />
@@ -1423,6 +1505,6 @@ export function CommentsSheet({
         />
       )}
       {joinOpen && <JoinPrompt open onClose={() => setJoinOpen(false)} />}
-    </>
+    </div>
   );
 }

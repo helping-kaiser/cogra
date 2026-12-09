@@ -78,7 +78,7 @@ class FeedBannersSlotTest {
     @Test
     fun onTheEmptyFeedTheSlotSpansTheScreen() {
         render(FeedUiState(loading = false, posts = emptyList()))
-        compose.onNodeWithTag("feed_empty").assertExists()
+        compose.onNodeWithTag("feed.empty").assertExists()
         assertFullWidth()
     }
 
@@ -91,7 +91,7 @@ class FeedBannersSlotTest {
     @Test
     fun onTheTransportFaultTheSlotSpansTheScreen() {
         render(FeedUiState(loading = false, posts = emptyList(), transportFault = TransportFault.REFRESH))
-        compose.onNodeWithTag("feed_transport_error").assertExists()
+        compose.onNodeWithTag("feed.fault").assertExists()
         assertFullWidth()
     }
 

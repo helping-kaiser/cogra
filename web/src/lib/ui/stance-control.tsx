@@ -1776,7 +1776,14 @@ export function StanceControl({
           // ONE ROW: the walk-away on the left, pushed away from the two
           // decisions on the right — a walk-away beside a commit is a misfire
           // waiting to happen.
-          <div className="flex items-center justify-end gap-2">
+          //
+          // ITS LABELS NEVER WRAP (jakob 2026-12-08, hand test 1.3.6: "make it
+          // so it does not wrap. it fits."): at their natural widths `Walk it
+          // back`, `Close` and `Setting…` need 282px of the pad's 272, so a
+          // wrapping label broke the walk-away over two lines at Set's press.
+          // Unwrapped, the buttons shrink to their 64px floor instead and the
+          // text button spends some of its transparent side padding.
+          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
             {severable && (
               <button
                 type="button"

@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Open in discussion with the L1 team. |
+| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are the scheme, a freeze by the login, a Collective creator's key and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
 | 2b. Erasure slice | 1 | **Q53** | What a redaction marks — the usage or the asset row. The direction is ruled; what stays open is the carrier for a per-usage mark, the junction tables having no redaction columns today, and what the bytes-are-the-problem case does to an asset's other parents. |
@@ -36,9 +36,9 @@ within a phase, order is flexible.
 | 7. At the L1 swap | 8 | **Q56, Q58, Q61, Q68, Q69, Q70, Q71, Q72** | What the seam exposes of the burn realization (its computational inputs and audit evidence); the write rule's second gate on the surface — whether a W2a stamp-wall refusal needs its own reading once real stamps exist (on the stand-in W2a cannot fire, so one `WRITE_RULE_FAILED` reads the solvency words); and who in CoGra is the deployment that publishes the marker policy, with which finality-breach response. Where the key ↔ address rule lives and what an address is; whether the record carries the pre-digests; whether CoGra claims the courtesy handshake; what ingestion verifies; and what of a stand-in world moves to the network ([l1-swap.md](implementation/l1-swap.md)). Deferred to the swap. |
 | 8. When everyone can tag anything | 1 | **Q59** | Semi-passable Types — whether a path may cross a Type along tag edges whose author the viewer reaches, at viewer-to-tagger strength. The sinks invariant stands until open tagging makes a topic's crowd worth routing through; stored so the option is not lost. |
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
-| 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, or a window of CoGra's own. It stays for good until the read. |
+| 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
-| — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — asked of the L1 team, nothing built until the specification settles the duty's scope. |
+| — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — answered by the L1 team (2026-11-23) as a courtesy standard the network's host may or may not claim, nothing built until the specification settles the duty's scope. |
 
 As questions resolve, their blocks disappear from below and their
 rows disappear from this table. The table stays in place until all
@@ -100,8 +100,10 @@ questions are closed.
 [collectives.md §2](instances/collectives.md#2-custody) (custody),
 [substrate.md §6](primitive/substrate.md#6-authoring-path-and-admission)
 (client-signed authoring),
-[auth.md "Key recovery"](implementation/auth.md#key-recovery)
-**Status:** open (in discussion with the L1 team)
+[auth.md "Key recovery"](implementation/auth.md#key-recovery),
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+**Status:** open (the signature scheme and the points below; the key
+change's direction is ruled — jakob, 2026-12-04)
 
 ### Context
 
@@ -126,16 +128,29 @@ model that our docs nowhere pin down:
 Neither blocks documenting the resolved design; both gate its
 implementation.
 
-**Edition-4 status (PN v0.23.2-dev):** L1 now specifies a
-mandatory act-authentication handshake — author pre-commitment,
-host-sealed verified act, author approval witness — but expressly
-declares signature schemes, key management, and algorithm
-migration deployment concerns, and says nothing about rotation
+**What Layer 1 states.** The closure states properties of act
+authentication — each recorded proposal and approval signature
+verifies under the public key the record maps to it — and relates no
+key to the Actor. Signature schemes, key management and algorithm
+migration are deployment concerns, and so, unless an author-authority
+case is declared, is which keys may speak for an Actor
 (``post:graph:act-authentication-requirements``,
 ``rem:graph:authentication-realization-out-of-scope``;
 [layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-Both questions stay open, now aimed at that postulate's
-realization rather than at silence.
+The scheme question stays open, aimed at that postulate's
+realization.
+
+**Key change is CoGra's own rule.** The L1 team answered
+(2026-12-04) that which key speaks for an Actor is the deployment's
+own rule; the text prescribes none and does not comment on key loss
+or theft. A burned amount never moves to another identifier, and a
+landed act keeps its author. The direction is ruled and recorded in
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
+and [auth.md "Key recovery"](implementation/auth.md#key-recovery):
+no key change at launch; a person's identity outlives their key, a
+requirement built at the swap; the old key or a separate recovery
+secret authorizes a change, the secret winning, never the login; and
+a freeze by the key itself, soon after the launch.
 
 **Interim realization (stand-in only).** The L1 stand-in's
 handshake runs on Ed25519 signatures, SHA-256 salted hash
@@ -143,8 +158,19 @@ commitments, and canonical CBOR serialization
 (`common::l1::crypto`) — the Schnorr-family lean this question
 already records, chosen so slice work can sign records today.
 A stand-in-scoped deployment choice, not a Q30 resolution: the
-real substrate's schemes replace it at the swap, and rotation
-remains unaddressed.
+real substrate's schemes replace it at the swap.
+
+### The question
+
+- Which signature scheme the network verifies (above).
+- Whether a freeze may also be triggered by the login. It helps a
+  person who no longer holds the key, and gives CoGra's operator the
+  power to silence an account.
+- Whether a Collective creator's key follows a person's rule or needs
+  its own.
+- The form of a key change: its messages, where the key history is
+  published, how the recovery secret relates to the recovery code,
+  and its screens.
 
 ---
 
@@ -753,6 +779,10 @@ marker production is a liveness dependency of the epoch sequence
 deployment takes is its published policy, not a Layer 1 rule. The
 stand-in has no burn realization behind it
 ([roadmap.md "The stand-in and the swap"](implementation/roadmap.md#the-stand-in-and-the-swap)).
+The network has no deployment of record yet (the L1 team,
+2026-11-23): which author-authority case it declares and whether its
+host claims the courtesy handshake and issuance standards are
+undecided.
 
 ### The question
 
@@ -795,16 +825,19 @@ deferred swap question).
 
 The host's seal attests receipt, pre-commitment verification,
 formation validity and salt addition; it does not attest carriage of
-the content pair. Where carriage matters to the actor, the interface
-has the layer that accepts it return an authenticated carriage result
-separate from the seal, in a form the deployment chooses. CoGra's API
-carries the content pair of every act it relays: it runs the carriage
-checks before anything reaches the host and refuses a failing pair as
-`BAD_INPUT`. It issues no separate authenticated carriage result.
+the content pair. The courtesy handshake has the party that accepts
+carriage return an authenticated receipt, separate from the seal and
+scoped to that party and object; it binds only a realization that
+claims that standard
+([layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake),
+"Courtesy Handshake"). CoGra's API carries the content pair of every
+act it relays: it runs the carriage checks before anything reaches
+the host and refuses a failing pair as `BAD_INPUT`. It issues no
+carriage receipt.
 
 ### The question
 
-Does CoGra return an authenticated carriage result to the author
+Does CoGra return an authenticated carriage receipt to the author
 beside the seal — and if so, in what form?
 
 ### Related
@@ -938,16 +971,18 @@ Q64 (the witness check at ingestion).
 (the W1 pre-check)
 **Status:** open (parked — documented and asked of the L1 team;
 nothing is built until the specification settles the duty's scope;
-jakob, 2026-11-17)
+jakob, 2026-11-17; the L1 team answered 2026-11-23)
 
 ### Context
 
-Specification v0.34.0, unchanged in v0.34.1, gives the host a duty:
-it issues each verdict on which the rejection of a proposed set
-rests, FAIL and INDECISIVE included, as a whole certificate to the
-party the comparison measures, with the rejection and unasked; a bare
-rejection without the enclosure the host compared is forbidden. An
-own-balance comparison measures the author whose act it compares.
+No closure rule has a host issue the verdict behind a rejection or a
+deferral. Issuance is a courtesy standard: a realization claiming it
+presents an existing comparison as a whole certificate to the party
+the comparison measures, and promises neither a computation nor a
+delivery hop
+([layer1-interface.md §13.2](primitive/layer1-interface.md#132-replay-verification-and-verdict-certificates),
+"Verdict Issuance"). An own-balance comparison measures the author
+whose act it compares.
 
 At close the stand-in orders an approved act only when its author's
 balance pays θ. An act whose author cannot pay is left unwritten,
@@ -959,10 +994,15 @@ fall between prepare and close.
 
 ### The question
 
-Is a deferral at close a rejection the duty covers, and if so, how
-does its verdict reach the author — what the certificate names, and
-by which channel? The L1 team has been asked; the duty's scope is
-under revision on their side.
+If the host CoGra writes to claims the courtesy issuance standard,
+is a deferral at close a rejection it covers, and if so, how does
+its verdict reach the author — what the certificate names, and by
+which channel? The L1 team answered (2026-11-23): where a host
+claims the standard, an own-balance rejection reaches the author it
+measures as a certificate, while a wait on an unsatisfied dependency
+is no computed comparison and gets nothing. Whether the network's
+host claims the standard is undecided, and the channel is unanswered
+([l1-swap.md §3.5](implementation/l1-swap.md#35-issuance)).
 
 ### Related
 
@@ -975,8 +1015,8 @@ Q58 (the write rule's second gate on the surface).
 (the reap),
 [architecture.md "The write path"](implementation/architecture.md#the-write-path)
 (step 5)
-**Status:** open (deferred — waits for the read of the next
-specification release; jakob, 2026-11-20)
+**Status:** open (deferred — jakob, 2026-11-20; the L1 team answered
+the specification side 2026-11-23 and 2026-12-03)
 
 ### Context
 
@@ -997,11 +1037,19 @@ documents that only an approved verified act is eligible for host
 ordering
 ([layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake),
 "Approval witness"); it names no moment after which an approved act
-can no longer be ordered.
+can no longer be ordered. The L1 team confirmed that no such moment
+exists (2026-11-23, 2026-12-03), and the specification treats an act
+ordered after its content pair is gone as valid: a host can seal and
+order an act while declining its carriage (``def:graph:verified-act``).
+No act withdrawing an approved, unaccepted act is planned. A second
+act formed under the same identifier can be accepted instead, after
+which the first no longer can; forming it does not revoke the first,
+and nothing promises which of the two is selected (the L1 team's
+answer, 2026-12-03).
 
 ### The question
 
-How long does the GC keep such a row? Three options are on the
+How long does the GC keep such a row? Four options are on the
 table:
 
 - **(a)** Keep it for good, as now.
@@ -1010,6 +1058,8 @@ table:
 - **(c)** Remove them after a further window of CoGra's own. An act
   ordered after that window is a published record whose content
   nobody holds, the case the kept row exists to prevent.
+- **(d)** The author ends it, through a kept write shown to its author
+  and a removal or forget.
 
 ### Related
 
@@ -1024,7 +1074,10 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; asked of the L1 team 2026-11-23)
+swap; answered in part by the L1 team 2026-11-23 and 2026-11-25;
+their answer of 2026-12-04 leaves which key speaks for an Actor to
+the deployment, and which rule and address format the network
+declares is unanswered, asked again 2026-12-04)
 
 ### Context
 
@@ -1048,6 +1101,12 @@ Actor's address is the frame binding into the burn map, permanent for
 the life of the graph and not a signing key
 (``def:comparator:frame-binding``).
 
+The network has no deployment of record yet (the L1 team,
+2026-11-23, 2026-11-25): which rule it declares and what an Actor's
+address is on it are undecided. They said they will write when that
+decision has a text; whether that still holds was asked again on
+2026-12-04, answer awaited.
+
 ### The question
 
 Where does CoGra's key ↔ address rule live, what is an actor's
@@ -1056,10 +1115,16 @@ address on the network, and what happens to existing accounts?
 - **The rule.**
   - **Deployment convention, no case.** The host or CoGra's relay
     keeps refusing a key that does not give the author; replay does
-    not check it; the package binds the empty case set.
+    not check it; the package binds the empty case set. The text
+    permits a refusal at sealing without a case
+    (``rem:graph:authentication-realization-out-of-scope``).
   - **A declared author-authority case.** The rule becomes replayable
-    by third parties, at the cost of a case declaration, proof objects
-    per act and a withdrawal path when the rule changes.
+    by third parties, at the cost of a case declaration and a
+    withdrawal path when the rule changes. In the L1 team's later
+    text a published rule that computes the Actor from the key is
+    itself a complete public authority history, needing no outside
+    data and no proof object in the epoch record (the L1 team's
+    answer, 2026-11-25).
   - **No rule.** The closure alone decides; any well-formed key could
     act for any author, and that author pays.
 - **The address.** A function of the signing key as today, or the
@@ -1074,6 +1139,14 @@ address on the network, and what happens to existing accounts?
   - **Start over.** Accounts re-run the ceremony on the new network
     (Q72).
 
+A requirement narrows it (jakob, 2026-12-04;
+[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)):
+the Actor identifier outlives the key, so through a change of key a
+person keeps it with the burned amount, standing and history. The
+address therefore cannot be a function of the current signing key,
+and the rule cannot refuse every key that does not give the author's
+address.
+
 ### Related
 
 Q30 (signature scheme and key rotation); Q72 (what of a stand-in
@@ -1086,7 +1159,8 @@ world moves to the network).
 [layer1-interface.md §13.3](primitive/layer1-interface.md#133-the-replay-floor-and-the-declared-cases)
 (the replay floor)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; asked of the L1 team 2026-11-23)
+swap; answered by the L1 team 2026-11-23, 2026-11-25 and
+2026-12-02: their later text has no proposal signature)
 
 ### Context
 
@@ -1103,18 +1177,31 @@ CoGra's author signs the pre-commitment, a hash over the encoded body
 and the two pre-digests (`common::l1::proposal::pre_commitment`). A
 record carrying the body, the pre-commitment, the signature and the
 key lets a reader verify the signature over the pre-commitment, and
-the seal and the approval witness, which cover body and pre-commitment
-together, bind the two. A reader cannot recompute the pre-commitment
-from the body: the pre-digests are not on the record, and the content
-pre-digest sits one layer under the host's blinding value. The
+the host seal, which covers body and pre-commitment together, binds
+the two; the approval witness covers the act alone. A reader cannot
+recompute the pre-commitment from the body: the pre-digests are not
+on the record, and the content pre-digest sits one layer under the host's blinding value. The
 stand-in keeps no content pre-digest after sealing.
+
+The envelope's field list does not name the pre-digests
+(``def:graph:act-envelope``). The floor's own words ask that each
+signature verify "over bytes that name the stated author and act
+identifier" (``def:deployment:published-epoch-replay-floor``); for the
+proposal signature a reader cannot check that without the two
+pre-digests. One key for both signatures is a valid map: no text
+requires the two keys to differ (the L1 team, 2026-11-23). The L1
+team's later text has no proposal signature: the pre-commitment and
+the author's signature over it are outside the specified
+construction, extra data to which the text assigns no role in
+closure, read by whoever relies on it (the L1 team's answers,
+2026-11-25 and 2026-12-02).
 
 ### The question
 
 Does the record CoGra's acts produce carry the two pre-digests?
 
-- **No.** The body binds the pre-commitment through the seal and the
-  approval witness, and that discharges the check.
+- **No.** The body binds the pre-commitment through the seal, and
+  that discharges the check.
 - **Yes, from the swap on.** Each act's record carries both
   pre-digests, so the pre-commitment recomputes from the record.
 - **A new formation edition.** The author signs the body bytes
@@ -1133,7 +1220,8 @@ Q71 (what ingestion verifies).
 ("Courtesy Handshake", "Requested Publication Intent"),
 [data-model.md "Redacting an act"](implementation/data-model.md#redacting-an-act)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; asked of the L1 team 2026-11-23)
+swap; whether the network's host claims the standard is undecided,
+the L1 team 2026-11-23)
 
 ### Context
 
@@ -1152,7 +1240,12 @@ authored emptiness, unavailable, unknown)
 CoGra's clients speak a transcript with the standard's structure and
 CoGra's own tags and encoding, with no extension slot in the body.
 Removal is a request in the author's authenticated session, or an
-engine's decision, carried out on CoGra's carriage.
+engine's decision, carried out on CoGra's carriage. CoGra renders by
+payload state, not by a forget request: a reduced head stays the
+head and renders absent, and a full-empty payload renders as
+deliberately empty
+([erasure.md §1](instances/erasure.md#1-per-content-removal),
+[substrate.md §9](primitive/substrate.md#9-node-values-and-updates)).
 
 ### The question
 
@@ -1160,14 +1253,22 @@ Does CoGra claim the courtesy handshake standard at the swap?
 
 - **No.** CoGra realizes the closure properties with its own
   transcript, claims no courtesy edition, and documents its removal
-  and its rendering as its own rules.
+  and its rendering as its own rules. In the L1 team's later text a
+  deployment may declare that it does not adopt a named courtesy
+  standard and edition; no form or place is prescribed for it (the L1
+  team's answer, 2026-11-25).
 - **Yes, with the API as the addressed carrier.** A new body edition
-  with the extension on the server and both clients, receipts, and
-  removal as signed forget requests from the clients; the rendering
+  with the extension on the server and both clients; removal as
+  forget requests, signed or under equivalent attributable
+  authentication, received at a declared authenticated carriage
+  endpoint and each accepted value answered with an authenticated
+  receipt (``def:graph:requested-publication-intent``); the rendering
   default follows.
 - **The transcript, not the intent.** The network's transcript and
-  tags, with no intent vocabulary — if the network's host accepts a
-  body with no extension.
+  tags, with no intent vocabulary. A body with no extension is a valid
+  act; under an intent edition such a body establishes no intent until
+  its controller sends an explicit authenticated intent message
+  (``def:graph:requested-publication-intent``).
 
 ### Related
 
@@ -1203,7 +1304,10 @@ package enters the mirror, and what does it do on a failure?
   anyone can audit it from the public record.
 - **The record checks.** Signatures under their recorded keys, seals,
   commitment formation, the case set — refusing or flagging a package
-  that fails.
+  that fails. Without a declared case, these checks relate no key to
+  the stated Actor (``def:deployment:published-epoch-replay-floor``),
+  so none refuses an act whose key does not give its author's
+  address.
 - **A full replay.** CoGra replays the package, standing included,
   before mirroring it.
 
@@ -1234,6 +1338,13 @@ bound and the governed recency half-life
 ([feed-ranking.md §5.3](primitive/feed-ranking.md#53-recency)). Layer 1
 records are permanent and the network's genesis is its own first
 package. The tests run against the stand-in.
+
+A body the network takes over without an intent vocabulary
+establishes no intent under a courtesy edition until its controller
+sends an explicit authenticated intent message, or a vendor adapter
+interprets it under an explicit edition-specific interpretation and
+controller authorization; an adapter cannot rewrite the historical
+signature (``def:graph:requested-publication-intent``).
 
 ### The question
 

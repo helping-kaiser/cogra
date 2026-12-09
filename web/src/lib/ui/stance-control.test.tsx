@@ -2231,6 +2231,23 @@ describe("the pad as its masters draw it", () => {
     expect(cancel.parentElement!.className).toContain("justify-end");
   });
 
+  // jakob's hand test 2026-12-08 (1.3.6): "make it so it does not wrap. it
+  // fits." The pad's content is 17rem; `Walk it back`, `Close` and
+  // `Setting…` at their natural widths need 282px, so a wrapping label
+  // broke `Walk it back` over two lines at Set's press (and `Cancel` +
+  // `Retry` needs 273px). The row's labels never wrap: the text button gives
+  // up a little of its transparent side padding instead. jsdom lays nothing
+  // out, so this pins the cause — the row's `white-space` — and the headless
+  // measurement in the PR holds the widths.
+  it("keeps the commit row's labels on one line, Walk it back included", async () => {
+    mount(standingBundle);
+    await settle();
+    await openPad();
+    const row = screen.getByTestId(`${PREFIX}-cancel`).parentElement!;
+    expect(row).toContainElement(screen.getByTestId(`${PREFIX}-sever`));
+    expect(row.className.split(/\s+/)).toContain("whitespace-nowrap");
+  });
+
   // PadFailed.md:37: "WHEN press Set -> Cancel reads Close in the same place
   // from the press itself ... AND Set keeps its own label".
   it("reads Close in Cancel's place from Set's press itself, Set keeping its own label", async () => {

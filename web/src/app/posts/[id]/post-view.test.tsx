@@ -24,6 +24,8 @@ import { stanceBundle, stanceHandlers } from "@/test/stance";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { PostView } from "./post-view";
 import { byNode } from "@/test/data-node";
+import { commentsOrigin } from "@/lib/ui/back-origin";
+import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -3286,7 +3288,12 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expect(await screen.findByTestId(byNode("postDetail.card.authorChip"))).toHaveAttribute("href", "/u/alice?from=post%3Ap1");
-    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute("href", "/u/bob");
+    // A comment's author is a door out of the thread: the profile reads
+    // `Back to the comments` (ProfileOther.md:105).
+    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute(
+      "href",
+      "/u/bob?from=comments%3Ap1%3Ac1",
+    );
   });
 
   // ONE LINE, TWO CHIPS, THEN THE COUNTS on the post and on every comment
@@ -3770,6 +3777,156 @@ describe("PostView", () => {
       // Sign is the confirmation: the count was said on the foot.
       expect(screen.queryByTestId("comment-edit-multi-action-count")).not.toBeInTheDocument();
       await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(2));
+    });
+  });
+
+  // TagPage.md:89, ProfileOther.md:105: every door out of the thread reads
+  // `Back to the comments` on what it opens; design/readme.md (the back
+  // rule): "back from wherever it led returns the screen with its sheet up,
+  // at the sheet's offset, its expanded branches still expanded".
+  describe("coming back through a door out of the thread", () => {
+    beforeEach(() => forgetThread());
+
+    /** A top-level comment's parent read: it answers the post. */
+    function parentOf(id: string) {
+      return { comment: { __typename: "Comment", id, target: { __typename: "Post", id: "p1" } } };
+    }
+
+    function branchOf(parent: string, replies: FixtureComment[]) {
+      return {
+        comment: {
+          __typename: "Comment",
+          id: parent,
+          replies: {
+            __typename: "CommentConnection",
+            edges: replies.map((reply) => ({ __typename: "CommentEdge", node: commentNode(reply) })),
+            pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+          },
+        },
+      };
+    }
+
+    it("carries the comments origin on the chips, the author and the sheet's rows", async () => {
+      server.use(
+        ...thread("u1", [
+          {
+            id: "c1",
+            body: "First!",
+            topics: [topicClaim("rust")],
+            references: [referenceClaim(userTarget("u-ada", "ada"))],
+          },
+        ]),
+      );
+      renderWithProviders(<PostView postId="p1" from="saved" />);
+      await openComments();
+      const origin = encodeURIComponent(commentsOrigin("p1", "c1", "saved"));
+      // The chip's door is the link inside its registered pill.
+      expect(
+        (await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust"))).querySelector("a"),
+      ).toHaveAttribute("href", `/topics/rust?from=${origin}`);
+      expect(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1")),
+      ).toHaveAttribute("href", `/u/bob?from=${origin}`);
+
+      fireEvent.click(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.counts", "c1")));
+      const refs = screen
+        .getAllByTestId(byNode("postDetail.refsSheet"))
+        .find((element) => element.hasAttribute("open"))!;
+      expect(within(refs).getByTestId(byNode("postDetail.refsSheet.tag", "rust"))).toHaveAttribute(
+        "href",
+        `/topics/rust?from=${origin}`,
+      );
+      expect(
+        await within(refs).findByTestId(byNode("postDetail.refsSheet.reference", "1")),
+      ).toHaveAttribute("href", `/u/ada?from=${origin}`);
+    });
+
+    it("raises the thread as it was left — its branch unfolded, the reader's place — without reading it again", async () => {
+      let threadReads = 0;
+      let branchReads = 0;
+      let resolves = 0;
+      const data = detail("u1", [
+        { id: "c1", body: "First!", replyCount: 1 },
+        { id: "c2", body: "Second", topics: [topicClaim("rust")] },
+      ]);
+      server.use(
+        gqlLink.query("PostDetail", () => HttpResponse.json({ data })),
+        gqlLink.query("PostComments", () => {
+          threadReads += 1;
+          return HttpResponse.json({ data: commentsOf(data) });
+        }),
+        gqlLink.query("CommentReplies", () => {
+          branchReads += 1;
+          return HttpResponse.json({ data: branchOf("c1", [{ id: "r1", body: "A reply" }]) });
+        }),
+        gqlLink.query("CommentParent", ({ variables }) => {
+          resolves += 1;
+          return HttpResponse.json({ data: parentOf(String(variables.id)) });
+        }),
+        commentReferencesRead(),
+      );
+      const first = renderWithProviders(<PostView postId="p1" from="feed" />);
+      await openComments();
+      fireEvent.click(screen.getByTestId("replies-more-c1"));
+      expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
+      const body = screen.getByTestId("comments-sheet-body");
+      body.scrollTop = 320;
+      fireEvent.scroll(body);
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+      // The reader follows c2's tag chip out of the thread.
+      fireEvent.click(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c2/rust")).querySelector("a")!,
+      );
+      first.unmount();
+      expect(threadReads).toBe(1);
+      expect(branchReads).toBe(1);
+
+      // The tag page's arrow: the post, landed on c2, opened from the feed.
+      renderWithProviders(<PostView postId="p1" from="feed" landOn="c2" />);
+      const sheet = await screen.findByTestId("postDetail.threadSheet");
+      expect(sheet).toHaveAttribute("open");
+      // The branch still unfolded, the place kept, nothing read again.
+      expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
+      await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+      expect(threadReads).toBe(1);
+      expect(branchReads).toBe(1);
+      expect(resolves).toBe(0);
+      // The post's own back arrow still names where the post was opened from.
+      expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveAttribute("aria-label", "Back to feed");
+    });
+
+    it("spends the held thread: a later arrival opens the post as it always did", async () => {
+      server.use(...thread("u1", [{ id: "c1", body: "First!", topics: [topicClaim("rust")] }]));
+      const first = renderWithProviders(<PostView postId="p1" />);
+      await openComments();
+      fireEvent.click(
+        (await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust"))).querySelector("a")!,
+      );
+      first.unmount();
+      // The browser's back onto the detail the thread was raised over.
+      const back = renderWithProviders(<PostView postId="p1" />);
+      expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+      back.unmount();
+      // Opened again afterwards: the post, its thread down.
+      renderWithProviders(<PostView postId="p1" />);
+      await screen.findByTestId(byNode("postDetail.card.body"));
+      expect(screen.getByTestId("postDetail.threadSheet")).not.toHaveAttribute("open");
+    });
+
+    it("lands on the comment when nothing is held — a reload, a link", async () => {
+      server.use(
+        ...thread("u1", [
+          { id: "c1", body: "First!" },
+          { id: "c2", body: "Second" },
+        ]),
+        gqlLink.query("CommentParent", ({ variables }) =>
+          HttpResponse.json({ data: parentOf(String(variables.id)) }),
+        ),
+      );
+      renderWithProviders(<PostView postId="p1" from="feed" landOn="c2" />);
+      expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+      await waitFor(() => expect(screen.getByTestId("post-comment-c2")).toHaveFocus());
     });
   });
 
