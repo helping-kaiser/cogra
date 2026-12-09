@@ -13,8 +13,10 @@ only under a case the epoch package declares, **courtesy** binds only
 a realization that claims that standard. An item marked *open* is
 either an [open-questions.md](../open-questions.md) entry or a
 decision the network's deployment has not made. The L1 team answered
-CoGra's questions on 2026-11-23; where an answer is the L1 author's
-reading rather than the specification's text, this document says so.
+CoGra's questions on 2026-11-23 and in later letters, the latest of
+2026-12-04; where an answer is the L1 author's reading rather than the
+specification's text, or holds only for their later text, this
+document says so.
 §5 lists every open item.
 
 ---
@@ -731,8 +733,10 @@ response it publishes:
 [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response);
 whether it declares an author-authority case:
 [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
-The network has no deployment of record yet; the L1 team will write
-when its case has a text (2026-11-23).
+The network has no deployment of record yet; the L1 team said they
+will write when its rule has a text (2026-11-23, 2026-11-25), and
+whether that still holds was asked again on 2026-12-04, answer
+awaited.
 
 ### 3.11 Batches
 
@@ -750,6 +754,10 @@ without reserving anything.
 batches whole.
 
 **Open.** [Q57](../open-questions.md#q57--batch-atomicity-if-layer-1-cannot-back-it).
+No unit that lands several acts whole is planned: what must land
+together is one act, and for several acts the promise Layer 1 backs
+is that the dependents never land without what they depend on (the
+L1 team's answer, 2026-12-02).
 
 ---
 
@@ -761,14 +769,14 @@ Nothing here builds Layer 1 into the stand-in.
 
 - [ ] Answer the CoGra-side questions: Q68, Q69, Q70, Q71, Q72 and the
       swap-time Q56, Q58, Q61.
-- [x] Collect the L1 team's answers (2026-11-23) and fold them into
-      this document and [open-questions.md](../open-questions.md).
-- [ ] Register the interface document's anchor set and hash with the
-      L1 team.
-- [ ] The L1 team announced v0.37.0, a release that moves and remints
-      labels on a published map; re-derive
-      [layer1-interface.md](../primitive/layer1-interface.md) against
-      it when the tag arrives.
+- [x] Collect the L1 team's answers (2026-11-23 to 2026-12-04) and
+      fold them into this document and
+      [open-questions.md](../open-questions.md).
+- [x] Register the interface document's anchor set and hash with the
+      L1 team; they record each set sent to them (2026-12-03).
+- [ ] Re-derive [layer1-interface.md](../primitive/layer1-interface.md)
+      against the L1 team's newest release (v0.40.0, 2026-12-04),
+      whose label map moves and remints labels.
 - [ ] Make the GraphQL schema and the bootstrap generic over
       `L1Boundary`, so the swap replaces one type at the composition
       root (§2.2).
@@ -818,13 +826,13 @@ Nothing here builds Layer 1 into the stand-in.
 
 | Item | Blocks | Tracked |
 |---|---|---|
-| Where the key ↔ address rule lives; the network's address; how accounts and device keys move | §3.1, §3.9, §3.10 | [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap); the network's case and address undecided (2026-11-23) |
+| Where the key ↔ address rule lives; the network's address; how accounts and device keys move | §3.1, §3.9, §3.10 | [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap); the network's rule and address undecided (2026-11-23, 2026-11-25); asked again 2026-12-04 |
 | Signature scheme; a freeze by the login; a Collective creator's key; the form of a key change | §3.1 | [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation) |
-| Whether the record carries the two pre-digests; one key for both signatures | §3.3 | [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature); answered by the L1 author's reading (2026-11-23) |
+| Whether the record carries the two pre-digests; one key for both signatures | §3.3 | [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature); their later text has no proposal signature (the L1 team, 2026-11-25, 2026-12-02) |
 | Whether CoGra claims the courtesy handshake, its request intent, forget-based removal and the rendering default | §3.2, §3.4 | [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
-| Whether the network's host claims the courtesy handshake; which value an author signs for the dependency projection | §3.2 | the network's deployment decision; unanswered (2026-11-23) |
+| Whether the network's host claims the courtesy handshake; which value an author states for the dependency projection | §3.2 | the network's deployment decision; unanswered (2026-11-23) |
 | What ingestion verifies of a host CoGra does not run | §3.3 | [Q71](../open-questions.md#q71--what-ingestion-verifies-of-a-host-it-does-not-run), [Q64](../open-questions.md#q64--whether-ingestion-checks-that-the-carried-pair-opens-the-witness) |
-| The declaration-end rule's four edges | §3.3 | the L1 author's reading (2026-11-23) |
+| The declaration-end rule's four edges | §3.3 | the L1 author's reading (2026-11-23); no counterpart in their later text (2026-11-25) |
 | How long the GC keeps an approved, never-ordered act's row and content | §3.4 | [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered) |
 | Whether the recipient's check of an authenticated session is enough for a later request | §3.4 | yes where the check attributes the request to the author (the L1 team, 2026-11-23); [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
 | A carriage receipt; an act CoGra does not carry | §3.4 | [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt), [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry) |

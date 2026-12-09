@@ -38,7 +38,7 @@ within a phase, order is flexible.
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
 | 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
-| — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — asked of the L1 team, nothing built until the specification settles the duty's scope. |
+| — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — answered by the L1 team (2026-11-23) as a courtesy standard the network's host may or may not claim, nothing built until the specification settles the duty's scope. |
 
 As questions resolve, their blocks disappear from below and their
 rows disappear from this table. The table stays in place until all
@@ -967,7 +967,7 @@ Q64 (the witness check at ingestion).
 (the W1 pre-check)
 **Status:** open (parked — documented and asked of the L1 team;
 nothing is built until the specification settles the duty's scope;
-jakob, 2026-11-17)
+jakob, 2026-11-17; the L1 team answered 2026-11-23)
 
 ### Context
 
@@ -990,8 +990,13 @@ fall between prepare and close.
 
 Is a deferral at close a rejection the duty covers, and if so, how
 does its verdict reach the author — what the certificate names, and
-by which channel? The L1 team has been asked; the duty's scope is
-under revision on their side.
+by which channel? The L1 team answered (2026-11-23): issuance is a
+courtesy standard; where a host claims it, an own-balance rejection
+reaches the author it measures as a certificate, while a wait on an
+unsatisfied dependency is no computed comparison and gets nothing.
+Whether the network's host claims the standard is undecided, and the
+channel is unanswered
+([l1-swap.md §3.5](implementation/l1-swap.md#35-issuance)).
 
 ### Related
 
