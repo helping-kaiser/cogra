@@ -3962,9 +3962,11 @@ arithmetic, the geek round's rule for a sentence about pairs: it has to
 hold for a reader who has never turned the digits on.
 
 **The floor's two lines**: `The two records behind your opinion of @ada.`
-(an opinion's alone: a publish, comment, citation or tag step has one
-record and no line over it, its row saying what it is; *jakob
-2026-12-07, point 7 (a)*) and `These records are public. Anyone can run the same sum and land on
+(an opinion's and a feeling about a topic's alone: a publish, comment,
+citation or tag step has one record and no line over it, its row saying
+what it is; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
+records behind how you feel about #saltmaps.`, *jakob 2026-12-09,
+question 10*) and `These records are public. Anyone can run the same sum and land on
 the same number.` The second is the sentence the whole drill-down exists
 for, and it is a fact rather than a boast — the spec binds every
 implementation to compute the sum exactly rather than sample it, which is
@@ -4017,7 +4019,8 @@ about #saltmaps` — the pad's own register, never the word *Affinity*.
 The row is one line, cut at its end with "…". *It* is always the thing
 the path reached. Where a step stands alone, the one step's note and the
 records' line, the giver keeps their handle (`@ada's opinion of
-@tobias`, `The two records behind @mira's opinion of @ada.`), two lines
+@tobias`, `The two records behind @mira's opinion of @ada.`, `The two
+records behind how @mira feels about #saltmaps.`), two lines
 at most, cut with "…" past that. The one step's note for the other
 families is the row's words with the giver's handle in front: `@ada
 published it`, `@ada wrote it`, `@ada replied to it`, `@ada cited it in
