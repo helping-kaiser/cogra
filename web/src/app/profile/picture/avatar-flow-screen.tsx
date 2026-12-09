@@ -186,7 +186,8 @@ export function AvatarFlowScreen({
 
   const leave = () => {
     releaseHeldPicture();
-    router.push(OPENER);
+    // A return: the profile restores its own place (Profile.md:105).
+    router.push(OPENER, { scroll: false });
   };
 
   /** Starts the picture's upload behind the gate (AvatarSeal.md:13, :23). */

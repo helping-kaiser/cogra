@@ -4299,7 +4299,7 @@ and left these for his eye. All closed by the fix-fix rulings (readme
 - ~~**Strings flagged for blessing**~~ — closed 2026-10-02 (fix-fix 26):
   blessed with the round's other flagged strings.
 
-### 130 · What pass C's rulings left open · *design* · **filed 2026-10-02** · **ruled 2026-10-02**
+### 130 · What pass C's rulings left open · *design* · **filed 2026-10-02** · **ruled 2026-10-02** · **closed 2026-12-09**
 
 The pass-C round (readme §13, *Pass C's rulings*) wrote every ruled
 behavior; these are what the rulings did not reach. The fix-fix rulings
@@ -4329,10 +4329,9 @@ the filter residue*):
 - ~~**The bell on a deep screen.**~~ — closed 2026-10-02 (fix-fix 19):
   only a fresh root load lights the dot; a return by back or by the bar
   never does (`FeedUnread`).
-- **The frame key's wording.** `KEY_RULES.frame` reads "the picture's
-  position in the post's media" and now also keys a comment's frames.
-  The registry guards key rules append-only, so rewording it is a
-  breaking change the seam agrees first.
+- ~~**The frame key's wording.**~~ — closed 2026-12-09 (round 84's
+  breaking change): `KEY_RULES.frame` reads "its post's or its comment's
+  media", on all 100 rule entries; the keys are unchanged.
 
 ### 131 · What the what's-new restore and the filter residue left for rulings · *design* · **filed 2026-10-02** · **closed 2026-10-02**
 
@@ -4968,7 +4967,7 @@ The night rulings executed (readme §13) left these for jakob's eye:
   the post card's frame (`FeedCover`); the comment card's frame
   (`FeedCommentShapes`) carries the same disc and no line yet.
 
-### 138 · The `success` role is generated and spent nowhere · *system* · **filed 2026-10-06** · **retire or re-purpose** · **ruled 2026-12-03**
+### 138 · The `success` role is generated and spent nowhere · *system* · **filed 2026-10-06** · **retire or re-purpose** · **ruled 2026-12-03** · **closed 2026-12-09**
 
 Filed by the docs adoption (jakob 2026-10-06, item 7b; the adoption
 audit, seam 073, its item 5). The one spend the role ever had — a
@@ -4989,6 +4988,7 @@ it).
 - **Until ruled,** the role stays generated and unspent; no lane spends
   it to give it a home.
 Ruled by jakob 2026-12-03, question 35 (as recommended): retire it, in round 84's one breaking change.
+Closed by round 84: the generator, `scheme.json`, both clients' themes, `colors.css`, the `--text-landed` alias, `tokens.json` and the guideline card (now `Error`) carry no `success` role.
 
 ### 139 · What round 9's vantage law and face anchor left for jakob · *design + contract* · **filed 2026-10-13** · **narrowed 2026-10-14**
 
@@ -5343,7 +5343,7 @@ profile views' four, the tag page's and the profile card's on the feed —
 and `feed.menuSheet`. The sheets beneath are drawn once and not per host
 (backlog 161). The first family, a kept pick on the other cards, stays open.
 
-### 150 · Re-key the registry's topic paths to tags · *system* · **filed 2026-11-11**
+### 150 · Re-key the registry's topic paths to tags · *system* · **filed 2026-11-11** · **closed 2026-12-09**
 
 Round 30 (jakob 2026-11-11, Q4: "tags everywhere") took *topic* off every
 label; the registry is append-only, so the paths that carry the word stay
@@ -5356,6 +5356,8 @@ sheets), `feed.filterSheet.topic` (with `.allTopics`, `.hint`, `.label`,
 key rules naming *Your topics* (`heldTopic`, `redactedTopic` in
 `node-paths.mjs`) move with them. `about.topic` is a help dialog's subject
 and keeps its word.
+Closed by round 84 (seam 611): `explore.yourTagsDoor`, `…kinds.tagsChip`, `feed.filterSheet.tags` (`.allTags`),
+the `yourTags` prefix (`heldTag`, `redactedTag`), `explore.seam`'s key `tags`; 48 board-paths, both clients follow.
 
 ### 151 · The pickers' states, one at a time · *system* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -5412,7 +5414,7 @@ person rows (`invites.application`, `profileStances.list.row`,
 the lowercase UUID the wire carries; everything inside a card follows its
 key. No path moved.
 
-### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11** · **narrowed 2026-12-02**
+### 154 · The redacted twins' rules still explain themselves by the handle · *system* · **filed 2026-11-11** · **narrowed 2026-12-02** · **closed 2026-12-09**
 
 Round 33. `redactedAccount`, `redactedApplication`, `redactedRow` and
 `redactedOpinion` key by the deleted person's actor id, and each rule ends
@@ -5428,6 +5430,8 @@ Narrowed 2026-12-02 by the implementation loop's census (seam 537 A,
 `tmp_dev/2026-12-02-census-532/census-532.md`): seam 274 answers that they are one wire field, and no
 client change follows a reword. What stays is the reword itself, design's, in the next named breaking
 change of the registry (with item 130's frame key).
+Closed by round 84: `redactedAccount`, `redactedRow` and `redactedOpinion` read "the deleted account's (holder's) id, the
+lowercase UUID the wire carries", as `redactedPerson`; `redactedApplication` left with its row (item 363).
 
 ### 155 · After Close: where a seal's, an edit's and the handle change's act shows · *design* · **filed 2026-11-11** · **closed 2026-11-11**
 
@@ -7608,9 +7612,8 @@ Closed by jakob 2026-12-03, question 67 (a): the refusal, `Remove it` alone (cop
 
 Round 79, found on item 2. Copy-voice (*Where a setting lives is said only when it is this device*):
 "one that stays on this device says so where it is set", Reading's `Both choices stay on this device.`
-being that line. `Settings.md` keeps three more choices on this device, the theme, the input (`The pad`,
-`Sliders`, `Typed values`) and `Confirm multi-action submits` (round 79), and nothing on the page says so
-for them. Options: (a) each group says so in its "?" or footnote, new words; (b) the rule reads as
+being that line. `Settings.md` keeps two more choices on this device, the theme and the input (`The pad`,
+`Sliders`, `Typed values`), and nothing on the page says so for them. Options: (a) each group says so in its "?" or footnote, new words; (b) the rule reads as
 Reading's alone, the theme being a platform convention; (c) as drawn. For jakob.
 Set aside by jakob 2026-12-03 (question 68, Group III): after the MVP.
 
@@ -7638,7 +7641,7 @@ to seek, and the sentence names the waits as its exception [lean: the board as d
 (b) the line shown empty on the waits, and the board draws it. Nothing changed. For jakob.
 Closed by jakob 2026-12-03, question 72 (a): no seek line before a clip to seek (`Reel.md`, round 81).
 
-### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 351 · `Confirm multi-action submits` has no rule or board behind it · *design* · **filed 2026-12-02** · **ruled 2026-12-03** · **closed 2026-12-09**
 
 Round 80, item 6 (seam 544, point 7; seam 545, point 7). The switch is all that exists: `Settings.md:39`
 (it flips, no dialog asks), `:41` (it stays on this device), copy-voice's *The multi-action switch*, and
@@ -7648,6 +7651,8 @@ governs and draw the confirmation, new words; (b) retire the switch, every signi
 already passing a seal that lists what is signed. What Android does with it is asked of the
 implementation loop (seam 545). Nothing changed. For jakob.
 Ruled by jakob 2026-12-03, question 73 (a): the switch is retired, its rows leaving in round 84's one breaking change.
+Closed by round 84: the row leaves `Settings` and every board drawn over the page (`settings.writing.confirm*`, 30
+board-paths), `Settings.md`, copy-voice and both clients.
 
 ### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
 
@@ -7714,7 +7719,7 @@ reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-04, questions 2 (a) and 3 (a): the quiet line and the "?" blessed as drawn, the singular `1 removed thing isn't shown.` (`TagPage.md`, copy-voice, round 83 part f). Still open: the card with nothing standing.
 
-### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03**
+### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03** · **closed 2026-12-09**
 
 jakob 2026-12-03, on `Settings · report a problem` (`copy` = `failed`): "why should there be an error to a
 copy to clipboard.. and retry would not fix anything either no? as this is only on the device. i think this
@@ -7723,6 +7728,7 @@ unreachable); on the web it can be refused (no focus, a denying policy, an in-ap
 would not cure it. Waits for his word on the facts; the design session's recommendation (seam 553): drop
 the state, a refused copy shows no `Copied` and the address stays selectable text. Nothing changed.
 Ruled by jakob 2026-12-03 (~17:17), "12. as rec": the rule is written (`ReportProblem.md`, copy-voice, round 83). The drawn `copy` = `failed` and its path `reportProblem.facts.copyFault` leave in round 84's breaking change (a registered path may not stop rendering).
+Closed by round 84: `ReportProblem`'s `copy` keeps `rest` and `copied`; `reportProblem.facts.copyFault`, its rule entry, marker and edge are gone.
 
 ### 359 · The Terms page and the Privacy Policy page · *design* · **filed 2026-12-03**
 
@@ -7838,7 +7844,7 @@ stands when a post and its tag fail in one batch (lean: the post's alone). The p
 ruled (`ComposeExpired.md:13`) and not drawn. Waits for: jakob's picks.
 Closed by jakob 2026-12-04, questions 13, 14 and 15, all (a): the cards stand newest first; a profile change that expires before its signing is taken closes the seal into `Your profile change didn't land` (`ProfileEditSeal.md`); a post and its tag failing together leave the post's notice alone (`ComposeExpired.md`, round 83 part g).
 
-### 372 · The edit hold's open points · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 372 · The edit hold's open points · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-09**
 
 Round 83 part c, seam 566 (#798). The withdrawn lines while an edit is held (`EditCompose.jsx:127-129`
 and the VALS hide them; `EditCompose.md:157` keeps "everything the reader chose"): a contradiction put
@@ -7850,6 +7856,7 @@ now named (`commentEdit.sign`, `last` = `settling`); `EditCompose`'s is not, bec
 breaking change.
 Narrowed by jakob 2026-12-04, question 24 (a): the withdrawn lines stay while an edit is held; `EditCompose` and `CommentEdit` at `settling` draw them (round 83 part f). The other points were answered the same evening (16, 17, 23) and go to part g and round 84.
 Narrowed again in round 83 part g: questions 16 and 17 (a) are law (`Profile.md`, `ProfileApplicant.md`: an applicant edits before the Registration lands; `Edit profile` and the badge look unchanged while `Signing…` and a tap does nothing). Left: question 23, `EditCompose`'s held `Sign the edit` is named in round 84's breaking change.
+Closed by round 84: `postEdit.sign` is named under `last` and `opened` too, its rule "the signing or upload or last or opened chip's value".
 
 ### 373 · The removal closed on, beyond the feed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-07**
 
@@ -7982,3 +7989,19 @@ always shown and never blocks, going on without the key being an explicit second
 in the deletion process and on the seven days' screens (item 383). `DeleteAccount.md:33` (`NEVER anything
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
+
+### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08**
+
+Round 84, part 1. `Invites.md:109` keeps the law (the card stays, `That didn't go through.` last on that
+link's card with `Retry` at its end), and `PayoutAddress`'s `children` slot is where it stands, but no
+board draws it and no path is registered for it: the invite link's refused copy, retired in this round
+(jakob 2026-12-08), was the line's only drawn instance on the card. Settings' session `Revoke` is drawn
+(`session` = `failed`). Options: (a) draw it as a `revoke` chip value on `Invites`, registering a new path
+in an ordinary round (adds only); (b) leave it to the sidecar and the shared row line. For jakob.
+
+### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09**
+
+Round 84, part 2. `thumbnail.html` (the homepage tile, readme §15) draws four palette stripes as literal
+hexes, `#FEAA81`, `#B7AF26`, `#006C4F`, `#A5004A`; the third is the light `success`, a role round 84
+retired (item 138). No board or guideline reads it. Options: (a) the stripe takes another role's hex
+(which one is a drawing choice); (b) three stripes. Nothing changed. For jakob.

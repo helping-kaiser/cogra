@@ -70,7 +70,7 @@ export const FEED_KINDS = [
   { value: "posts", label: "Posts" },
   { value: "comments", label: "Comments" },
   { value: "profiles", label: "Profiles" },
-  { value: "topics", label: "Tags" },
+  { value: "tags", label: "Tags" },
 ];
 
 export const FEED_FORMS = [
@@ -445,7 +445,7 @@ export function FeedPeopleRows({ people = "everyone", sign = "either", onPeople,
    name theirs — `kinds`, `forms`, `order`, `also` — each chip `<value>Chip`,
    the corner "?" `help`, and `people` with its rows (`everyone`,
    `yourPeople`) and its sign row (`sign`: `for`, `against`, `either`), and
-   `topic` with a `tag` chip per topic, keyed by its name, and `allTopics`.
+   `tags` with a `tag` chip per tag, keyed by its name, and `allTags`.
    The feed's own `FeedFilter` passes none: `FeedSheet` draws this sheet
    beside the band, as `HistoryFilter` draws its own, and names it there. */
 export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp, open = false, onClose, ariaLabel = "What your feed shows", lead, foot, fit = false, topics = [], onOpenTopics, peopleRows, node }) {
@@ -514,7 +514,7 @@ export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp,
           long for the row ends in "…" (`Chip`'s `cut`, round 62): a tag in
           a list never wraps and never runs past the sheet. */}
       {topics.length > 0 && (
-        <FilterSection label="One tag" hint="Tags you hold and are for." node={node && "topic"}>
+        <FilterSection label="One tag" hint="Tags you hold and are for." node={node && "tags"}>
           {topics.map((topic) => (
             <Chip
               key={topic}
@@ -527,7 +527,7 @@ export function FeedFilterSheet({ value = FEED_FILTER_DEFAULT, onChange, onHelp,
             />
           ))}
           <div style={{ flexBasis: "100%" }}>
-            <Button variant="text" size="sm" selfStart onClick={onOpenTopics} node={node && "allTopics"}>All your tags</Button>
+            <Button variant="text" size="sm" selfStart onClick={onOpenTopics} node={node && "allTags"}>All your tags</Button>
           </div>
         </FilterSection>
       )}

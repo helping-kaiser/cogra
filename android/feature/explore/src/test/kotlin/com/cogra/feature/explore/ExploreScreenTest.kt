@@ -87,7 +87,7 @@ class ExploreScreenTest {
     @Test
     fun `at rest Explore reads the field, then the Sky's card, then Your topics, then Recent`() {
         render(member.copy(recents = listOf("@sol salt", "coast road")))
-        val order = listOf("explore.searchField", "explore.skyCard", "explore.topics", "explore.recentLabel")
+        val order = listOf("explore.searchField", "explore.skyCard", "explore.yourTagsDoor", "explore.recentLabel")
         val tops = order.map(::top)
         assertThat(tops).isInStrictOrder()
         compose.onNodeWithTag("explore.recent:sol-salt", useUnmergedTree = true).assertExists()
@@ -105,15 +105,18 @@ class ExploreScreenTest {
     @Test
     fun `Your topics' second line counts the topics held and the door opens the list`() {
         render(member)
+        compose.onNodeWithText("Your tags", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("5 held", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("explore.topics_open").performClick()
+        compose.onNodeWithTag("explore.yourTagsDoor_open").performClick()
         assertThat(opened).containsExactly("yourTopics")
     }
 
     @Test
     fun `a guest's Explore has the bare band and no door`() {
         render(guest)
-        compose.onNodeWithTag("explore.topics", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("explore.yourTagsDoor", useUnmergedTree = true).assertDoesNotExist()
+        // Whatever the door is named, its words do not stand for a guest (the member's test pins both).
+        compose.onNodeWithText("Your tags", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("explore.band.bell", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("explore.band.chats", useUnmergedTree = true).assertExists()
     }
@@ -182,6 +185,15 @@ class ExploreScreenTest {
         compose.onNodeWithText("Beyond your reach — newest first", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("2h", useUnmergedTree = true).assertExists()
         assertThat(top("explore.seam:content")).isLessThan(top("explore.result:2"))
+    }
+
+    @Test
+    fun `the tags section's seam is keyed tags`() {
+        val filter = SearchFilter()
+        val ranked = SearchHit(SearchNode.Tag("t1", "saltmaps"), 8.4)
+        val beyond = SearchHit(SearchNode.Tag("t2", "saltpans"), null)
+        render(member.copy(query = "salt", results = results("salt", filter, ranked, beyond)))
+        compose.onNodeWithTag("explore.seam:tags", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -436,7 +448,7 @@ class ExploreScreenTest {
     fun `the sheet carries the four kinds and the order section with no seen toggle`() {
         render(member.copy(query = "salt"))
         compose.onNodeWithTag("explore.filterTrigger", useUnmergedTree = true).performClick()
-        listOf("postsChip", "commentsChip", "profilesChip", "topicsChip").forEach {
+        listOf("postsChip", "commentsChip", "profilesChip", "tagsChip").forEach {
             compose.onNodeWithTag("explore.filterSheet.kinds.$it").assertExists()
         }
         compose.onNodeWithTag("explore.filterSheet.order.picker.rankedOption", useUnmergedTree = true).assertExists()

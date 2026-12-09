@@ -36,11 +36,11 @@ WHEN tap a recent search -> its query runs again
 
 ALWAYS explore.band stands bare, with no explore.band.bell, GIVEN the reader is a guest
 
-ALWAYS no explore.topics stands GIVEN the reader is a guest
+ALWAYS no explore.yourTagsDoor stands GIVEN the reader is a guest
 
-ALWAYS explore.topics reads Your tags alone, with no second line, GIVEN the held count has not arrived
+ALWAYS explore.yourTagsDoor reads Your tags alone, with no second line, GIVEN the held count has not arrived
 
-ALWAYS explore.topics reads the held count under Your tags, as 5 held, and 0 held GIVEN the reader holds no topic
+ALWAYS explore.yourTagsDoor reads the held count under Your tags, as 5 held, and 0 held GIVEN the reader holds no topic
 
 ALWAYS an applicant's Explore reads as a member's
 

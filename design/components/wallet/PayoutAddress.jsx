@@ -70,8 +70,8 @@ export function PayoutAddressRow({ address, onOpen }) {
    and the caption are unchanged, because the reason they are shaped that way
    does not depend on what is behind them.
 
-   `children` STANDS UNDER THE CAPTION, the card's last line: the copy that did
-   not go through says so there, on the string's own card (seam 248). */
+   `children` STANDS UNDER THE CAPTION, the card's last line: a Revoke that
+   did not go through says so there, on the string's own card (seam 248). */
 
 export function PayoutAddress({ address, label = "Payouts land at", onCopy, copyLabel = "Copy the address", onChange, changeLabel = "Change", changeBusy = false, changeBusyLabel, caption, bare = false, node, nodeKey, children }) {
   return (
