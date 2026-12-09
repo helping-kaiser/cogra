@@ -17870,6 +17870,7 @@
       "keys": {
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.snackbar": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.retry": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -17915,8 +17916,30 @@
         "reel.rail.stance.anchor": [],
         "reel.rail.stance.anchor.face": [],
         "reel.seekLine": [],
-        "reel.snackbar": [],
-        "reel.snackbar.message": [],
+        "reel.snackbar": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.action": [
+          "unsigned",
+          "no-word-back"
+        ],
+        "reel.snackbar.close": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.icon": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.message": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
         "reel.soundDisc": [],
         "reel.stage": [],
         "reel.stage.loading": [
@@ -18098,13 +18121,22 @@
         ],
         "reel.seekLine": [],
         "reel.snackbar": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
         ],
         "reel.snackbar.action": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
+        ],
+        "reel.snackbar.close": [
+          "own-remove-failed"
+        ],
+        "reel.snackbar.icon": [
+          "own-remove-failed"
         ],
         "reel.snackbar.message": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
         ],
         "reel.soundDisc": [],
         "reel.stage": [],
