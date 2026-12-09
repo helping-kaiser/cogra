@@ -77,6 +77,8 @@ import { TopicsLine } from "@/lib/ui/topics-line";
 import type { ReplyTarget } from "@/lib/compose/reply-wizard";
 import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
+import { RefsSheet } from "@/lib/ui2/refs-sheet";
+import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { LicenseSheet } from "@/lib/ui2/license-sheet";
 import { MenuSheet, OverflowTrigger, menuSheetNodes, type MenuItem } from "@/lib/ui2/overflow-menu";
@@ -133,6 +135,9 @@ const MAX_INDENT_DEPTH = 1;
  * surface raised the thread.
  */
 const COMMENT_LICENSE_SHEET: DataNode = { path: "postDetail.licenseSheet" };
+
+/** The comment's tags-and-references sheet over the thread (CommentRefsSheet.md:3). */
+const COMMENT_REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /** The one menu sheet over the thread, and its rows: the detail's `postDetail.menuSheet`. */
 const THREAD_MENU = menuSheetNodes("postDetail");
@@ -283,6 +288,19 @@ export function CommentsSheet({
     readonly node: string;
     readonly opinions: readonly HeldOpinionView[] | null;
   } | null>(null);
+  // THE COMMENT'S TAGS-AND-REFERENCES SHEET (CommentRefsSheet.md:3): its
+  // line's counts raise it over the thread, stacked, the thread beneath its
+  // wash. The comment it lists is held from the tap; the rows are read by id
+  // as it rises (`useReferencesOnOpen`), the card carrying only the count.
+  // The comment outlives the `open` flag, as the license's does, so the
+  // sheet's rows do not blank out mid-exit.
+  const [refsFor, setRefsFor] = useState<ThreadComment | null>(null);
+  const [refsOpen, setRefsOpen] = useState(false);
+  const refsCited = useReferencesOnOpen({
+    open: refsOpen,
+    node: { kind: "Comment", id: refsFor?.id ?? "" },
+    count: refsFor?.referenceCount ?? 0,
+  });
   // THE OWN COMMENT'S THINK-TWICE DIALOG (CommentRemoveConfirm), raised by its
   // menu's Remove over the thread, the thread still where the menu was opened.
   const [removing, setRemoving] = useState<ThreadComment | null>(null);
@@ -979,8 +997,10 @@ export function CommentsSheet({
           {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
           {/* THE SAME ONE LINE A POST WEARS (`CommentCard.jsx:163-165`): two
               chips then the counts, never two wrapping rows. The full set —
-              and the values a reader can ask for — live in the
-              topics-and-references sheet, which is not drawn here yet. */}
+              and the values a reader can ask for — live in the comment's
+              tags-and-references sheet, which the counts raise over the
+              thread (CommentRefsSheet.md:3); the chips still go to their
+              tags' pages. */}
           {/* The topics and citations rode the payload; a removed comment has
               none left to show (`CommentCard.jsx`, `!redacted`). */}
           {!removed && (
@@ -991,6 +1011,11 @@ export function CommentsSheet({
               }))}
               references={comment.referenceCount}
               testIdPrefix={`comment-${comment.id}`}
+              node={part(card, "tagsLine")}
+              onOpenReferences={() => {
+                setRefsFor(comment);
+                setRefsOpen(true);
+              }}
             />
           )}
           {/* ONE ACTION ROW (the thread's CommentCard, CommentRemoved): the
@@ -1253,6 +1278,24 @@ export function CommentsSheet({
           testId="postDetail.licenseSheet"
           node={COMMENT_LICENSE_SHEET}
           stacked
+        />
+      )}
+      {/* THE COMMENT'S TAGS-AND-REFERENCES SHEET over the thread, stacked
+          (CommentRefsSheet.md:3), wearing the detail's `postDetail.refsSheet`
+          where the thread is registered. Closing it leaves the thread as it
+          was left (:13): nothing here touches the thread's state. */}
+      {refsFor !== null && (
+        <RefsSheet
+          open={refsOpen}
+          onClose={() => setRefsOpen(false)}
+          topics={refsFor.topics}
+          count={refsFor.referenceCount}
+          references={refsCited.references}
+          failed={refsCited.failed}
+          onRetry={refsCited.retry}
+          node={node === undefined ? undefined : COMMENT_REFS_SHEET}
+          stacked
+          testId="comment-refs-sheet"
         />
       )}
       {/* The comment's ⋮ row, over the thread — stacked for the same reason. */}

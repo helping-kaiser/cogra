@@ -15,9 +15,8 @@
 // close; a group carries `Close all` past one waiting. Both halves stand
 // whenever one holds something, an empty half keeping its label over `No
 // applications waiting.` or `No live links.` (:29-35) — unless only people
-// let in remain, when both halves go (:21); a copy that did not go through
-// says `That didn't go through.` with Retry as the link card's last line
-// (:79-81).
+// let in remain, when both halves go (:21); a refused copy of a link is
+// silent, the link staying whole on its card (:95).
 //
 // APPROVING IS VOUCHING (ApprovePad.md:5): a ready row's tap blooms the
 // ordinary opinion pad from an anchor that takes the close's slot, over the
@@ -112,7 +111,6 @@ import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
-import { RowLine } from "@/lib/ui/row-line";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -184,8 +182,6 @@ export function InvitesView({
   const [revoking, setRevoking] = useState<{ id: string; slow: boolean } | null>(null);
   // The revoke's fault: its answered line, or undefined for no answer (TransportError's own).
   const [revokeFault, setRevokeFault] = useState<{ readonly line: string | undefined } | null>(null);
-  // The link whose copy did not go through: its card carries the line (Invites.md:59).
-  const [copyFailed, setCopyFailed] = useState<string | null>(null);
   // What an ask link handed over on the way here: its snackbar, and the row
   // to stand at (VouchAsk.md:17, :27, :31). Read in the first render, taken
   // once the page stands.
@@ -275,12 +271,17 @@ export function InvitesView({
         document.querySelector<HTMLElement>('[data-testid="invites.empty.create"], [data-testid="invites.create"]');
       focusable?.focus();
     }
+    // The arrival names the asker by handle; the row is keyed by its
+    // application's id, so the handle is resolved to that id first.
     const at = standAt.current;
     if (at !== null) {
       standAt.current = null;
-      document
-        .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${at}"]`)
-        ?.scrollIntoView?.({ block: "center" });
+      const id = read.queue.find((application) => application.handle === at)?.id;
+      if (id !== undefined) {
+        document
+          .querySelector<HTMLElement>(`[data-testid="invites.application"][data-testid-key="${id}"]`)
+          ?.scrollIntoView?.({ block: "center" });
+      }
     }
   }, [read]);
 
@@ -485,17 +486,10 @@ export function InvitesView({
                   {links.map((link, index) => {
                     const url = joinUrl(window.location.origin, link.id);
                     const card = instance(ROOT, "link", link.id);
+                    // A refused copy is silent: never `Link copied`, no line,
+                    // no Retry, the link stays whole on the card (Invites.md:95).
                     const copy = () =>
-                      void copyLink(url).then((copied) => {
-                        if (copied) {
-                          setCopyFailed((current) => (current === link.id ? null : current));
-                          notify(LINK_COPIED);
-                        } else {
-                          // Invites.md:59 — the comfort's line on the link's own
-                          // card, never `Link copied`, never a dialog.
-                          setCopyFailed(link.id);
-                        }
-                      });
+                      void copyLink(url).then((copied) => copied && notify(LINK_COPIED));
                     return (
                       <AddressCard
                         key={link.id}
@@ -513,13 +507,7 @@ export function InvitesView({
                         }}
                         caption={linkCaption(link, now())}
                         node={card}
-                      >
-                        {copyFailed === link.id && (
-                          <div {...testAttributes(part(card, "copyFault"))}>
-                            <RowLine state={{ kind: "didntGoThrough", onRetry: copy }} testId="invites-copy-fault" />
-                          </div>
-                        )}
-                      </AddressCard>
+                      />
                     );
                   })}
                 </div>
@@ -672,7 +660,8 @@ function ApplicationRow({
     [client, guard, signer, base, application],
   );
   const handle = handleOf(application);
-  const node = instance(ROOT, "application", application.handle);
+  // Keyed by the application's id, the lowercase UUID the wire carries.
+  const node = instance(ROOT, "application", application.id);
   const ready = approvable(application);
 
   return (

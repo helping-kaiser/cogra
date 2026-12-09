@@ -244,8 +244,11 @@ the exact host-sealed verified act
    included, after a bounded number of epochs.
 
 **Content exists at authoring, not at landing.** A prepared act
-is its author's content from the moment they sign it, readable by
-everyone from that moment and marked as not yet final. Landing is
+is its author's content from the moment they sign it. Display
+content — a post, a comment, an edit of either, a profile change —
+is readable by everyone from that moment and marked as not yet
+final; every other act in flight is its author's read alone until
+it lands. Landing is
 when L1 finality arrives — when the act becomes ordered fact — not
 when the content begins to exist. Landing is said of an act; an
 account lands once its Registration and a first vouch toward it

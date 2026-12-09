@@ -82,7 +82,7 @@ export function Screen() {
         </div>
         <SectionLabel node="tagsLabel">Tags</SectionLabel>
         <ReferenceRow kind="topic" name="saltmaps" rank="3.40" onOpen={() => {}} node="result" nodeKey="4" />
-        <Seam node="seam" nodeKey="topics" />
+        <Seam node="seam" nodeKey="tags" />
         <ReferenceRow kind="topic" name="saltcrust" onOpen={() => {}} node="result" nodeKey="5" />
         <SectionLabel node="contentLabel">Posts and comments</SectionLabel>
         <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" rank="9.10" onOpen={() => {}} node="result" nodeKey="6" />

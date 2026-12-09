@@ -46,7 +46,7 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import type { PostView } from "@/lib/api/content-api";
 import { fetchHistoryPage, type HistoryEntry, type HistoryPost } from "@/lib/api/history-api";
 import { appendDeduped } from "@/lib/api/pagination";
-import type { FeedKindValue } from "@/lib/feed/feed-filter";
+import { kindChipName, type FeedKindValue } from "@/lib/feed/feed-filter";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import type { HiddenSet } from "@/lib/hidden/hidden-set";
 import {
@@ -668,7 +668,7 @@ export function HistoryScreen({
             <Chip
               key={kind.value}
               testId={`history-filter-${kind.value}`}
-              node={{ path: `history.filterSheet.kinds.${kind.value}Chip` }}
+              node={{ path: `history.filterSheet.kinds.${kindChipName(kind.value)}` }}
               selected={staged.includes(kind.value)}
               onClick={() =>
                 setStaged((current) =>

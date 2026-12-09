@@ -1667,15 +1667,14 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   an outlined `Retry` under it (`NetworkError`; `EditCompose`'s and
   `CommentEdit`'s `fault`); a dialog or a small sheet — the line in it, the
   commitment itself reading `Retry` (`RemoveConfirm`'s `answer`); a card —
-  the line last on the card with `Retry` at its end, the copy fault's form
-  (`Invites`' copy fault and its `Revoke`, and a session's `Revoke` in
-  Settings, last on the session's row; jakob 2026-12-03, question 60 (a),
+  the line last on the card with `Retry` at its end (`Invites`' `Revoke`,
+  and a session's `Revoke` in Settings, last on the session's row; jakob
+  2026-12-03, question 60 (a),
   **drawn** on `Settings`' `session` = `failed`): `That didn't go
   through.` with `Retry`.
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
-  2026-11-17, round 51 act 2). The card's copy fault already reads so, and
-  the line is the row line's short form — `Retry` stands at its end, so
+  2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
   the line never says "try again" twice.
 - What is not a fault keeps its own vehicle: the write rule's and the
   budget's notices, a refused staged act's row, a field's own line, a
@@ -2257,9 +2256,7 @@ system theme is a platform convention (jakob 2026-11-12).
 spot.` The pad's and the sliders' background stands behind the
 heading's "?" (*The "?" dialogs*, jakob 2026-11-12).
 
-**The multi-action switch**, merged from the two apps:
-`Confirm multi-action submits`, no second line: the label says what it
-does (jakob 2026-11-12). The paying fact stands in the group's footnote:
+**The Writing group's footnote** carries the paying fact:
 `Every signed action is paid for separately. A post's license is settled
 when it is first signed and never changes.`
 
@@ -2411,8 +2408,7 @@ and before `Privacy` and `Terms`, each one string for app and web:
   confirmation alone (*A copy on Android*). A copy the browser refuses
   shows no `Copied` and nothing else: the address stays selectable text,
   with no line and no `Retry`, which could not cure it (jakob 2026-12-03,
-  question 12; the drawn `copy` = `failed` leaves with its path in round
-  84).
+  question 12).
 - `Contact`, its value the address it writes to — a plain mail door,
   kept apart from the report so reports stay structured.
 
@@ -4934,8 +4930,9 @@ before, which is named:
   2026-10-29, blessed (jakob 2026-11-10)*; an empty
   list and a read in flight say nothing.
 - **Invites' empty halves**: `No applications waiting.` · `No live links.`
-  (`Invites`' `sections` chip). A copy that failed says the comfort's
-  blessed `That didn't go through.` with `Retry` on the link's card.
+  (`Invites`' `sections` chip). A refused copy of a link is silent: no
+  `Link copied`, no line and no `Retry`, the link whole on its card (jakob
+  2026-12-08).
 - **Notifications' read with no answer**: `Can't reach the server —
   notifications can't load right now.` over `Retry` — the noun form
   `ProfileUnreachable` blesses; `Loading…` and `Couldn't load more` ·
