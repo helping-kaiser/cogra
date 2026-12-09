@@ -69,7 +69,7 @@ class FeedOwnCardsSeenViewModelTest {
         LandingSignal(),
         SensitiveReveals(),
         SeenPosts(),
-        WEB_ORIGIN,
+        "https://cogra.example",
         seenTracker,
         HiddenSet(RecordingHiddenRepository(), session, appScope),
         ReaderDefaults(InMemoryReaderDefaultStore(), session),
