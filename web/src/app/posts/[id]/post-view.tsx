@@ -48,6 +48,8 @@ import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
@@ -138,14 +140,23 @@ export function PostView({
   // NEVER A THREAD OPENS (CommentNotFound.md:3): so the thread waits for the
   // comment's own answer. A failed read is not the answer no — the thread
   // opens as it always did, its landing settling for what it can find.
-  const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
-    landOn === null ? "none" : "asking",
-  );
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  //
+  // BACK THROUGH ONE OF THE THREAD'S DOORS (`thread-memory.ts`): the thread
+  // the reader left rises at once, as they left it — no landing, no read.
+  const viewerId = useActiveAccountId();
+  const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
   useEffect(() => {
-    if (landOn === null) return;
+    if (resumed !== null) spendThread(resumed);
+  }, [resumed]);
+  const landTo = resumed === null ? landOn : null;
+  const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
+    landTo === null ? "none" : "asking",
+  );
+  const [commentsOpen, setCommentsOpen] = useState(resumed !== null);
+  useEffect(() => {
+    if (landTo === null) return;
     let cancelled = false;
-    void fetchCommentResolves(client, landOn).then((outcome) => {
+    void fetchCommentResolves(client, landTo).then((outcome) => {
       if (cancelled) return;
       const answer = outcome.kind !== "success" ? "unread" : outcome.value ? "resolves" : "missing";
       setLanding(answer);
@@ -154,7 +165,7 @@ export function PostView({
     return () => {
       cancelled = true;
     };
-  }, [client, landOn]);
+  }, [client, landTo]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -540,9 +551,14 @@ export function PostView({
         store={store}
         onCount={setLiveComments}
         refreshToken={threadToken}
-        landOn={landOn}
+        landOn={landTo}
         aimReply={aimReply}
         node={{ path: "postDetail.threadSheet" }}
+        // Its doors return here, opened with this detail's own origin, the
+        // thread up as the reader left it (TagPage.md:89, ProfileOther.md:105).
+        from={from}
+        overDetail
+        resume={resumed}
       />
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}

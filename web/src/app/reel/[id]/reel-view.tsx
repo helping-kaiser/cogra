@@ -435,6 +435,8 @@ function Stream({ session }: { session: StreamSession }) {
         onOpenChange={setCommentsOpen}
         post={clip}
         onCount={(total) => setLiveComments({ id: clip.id, total })}
+        // Its doors come back to the post, opened from the stream at this clip.
+        from={streamFrom(clip.id, streamOriginToken(state.origin))}
       />
     </>
   );

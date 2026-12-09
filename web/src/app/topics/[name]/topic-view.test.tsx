@@ -553,6 +553,17 @@ describe("TopicView", () => {
     expect(back).toHaveAttribute("aria-label", "Back to the post");
   });
 
+  // TagPage.md:89: "… Back to the comments from a comment's chips in the
+  // thread" — the post, its thread up on the comment, opened as it was.
+  it("backs to the comments when opened from a comment's chip in the thread", async () => {
+    serve("rust", []);
+    renderWithProviders(<TopicView name="rust" from="comments:p1:c2:saved" />, { writeSigner: fakeWriteSigner() });
+    const back = await screen.findByTestId("tagPage.header.back");
+    expect(back).toHaveAttribute("href", "/posts/p1?comment=c2&from=saved");
+    expect(back).toHaveAttribute("aria-label", "Back to the comments");
+    expect(back).toHaveTextContent("Back to the comments");
+  });
+
   // History.md:57: a History tag card's page reads Back to History.
   it("backs to History when opened from a History card", async () => {
     serve("rust", []);

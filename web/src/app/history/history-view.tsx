@@ -717,6 +717,8 @@ export function HistoryScreen({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to the post, opened from History.
+          from={FROM}
         />
       )}
     </main>

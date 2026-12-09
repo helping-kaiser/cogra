@@ -1321,6 +1321,8 @@ export function FeedView({
           post={commentsPost}
           store={store}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to the post, opened from the feed.
+          from={FROM}
         />
       )}
     </main>
