@@ -602,6 +602,19 @@ across its whole surface while either is pressed (`cg-door-card`); the
 controls inside it keep their own layers. The avatar picture is not a
 door — the badge is.
 
+**Content is selectable; chrome is not** (jakob 2026-12-09). Selectable,
+with the platform's own selection: a post's title and body on the
+post's own page; a comment's body; a bio; a display name and a handle
+where they stand as plain text, not inside a door; a tag's name on its
+own page; quoted words in a trace or a notice; every value a person may
+copy by hand, even with a copy button beside it (the recovery code, an
+invite link, a payout address, the key export, an error's reference id
+where one is shown); and the legal and help texts (Terms, the Privacy
+Policy, the `?` sheets). Everything else is chrome, with no selection
+and no caret: the text on a card (its title, its description, anything
+inside its door), the pad and its dot, every control, icon, spinner and
+label. Inputs and text areas keep the platform's caret.
+
 ### Loading
 
 **M3's ladder, and nothing else** (jakob, the key-loss round). A wait
