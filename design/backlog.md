@@ -8005,3 +8005,43 @@ Round 84, part 2. `thumbnail.html` (the homepage tile, readme §15) draws four p
 hexes, `#FEAA81`, `#B7AF26`, `#006C4F`, `#A5004A`; the third is the light `success`, a role round 84
 retired (item 138). No board or guideline reads it. Options: (a) the stripe takes another role's hex
 (which one is a drawing choice); (b) three stripes. Nothing changed. For jakob.
+
+### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09**
+
+Round 84. `components/core/settings.card.html` draws its first group as `Writing` with the switch row
+`Show exact values` above `Default license` and the footnote `Every signed action is paid for
+separately.`; on the drawn page (`_shared.jsx`) `Show exact values` is a Reading row and Writing holds
+`Default license` alone. The switch row took the retired `Confirm multi-action submits` row's place in
+the example (part 1), since the card's subtitle promises the row's four trailing edges and the switch
+is one of them. Options: (a) the example's first group becomes two, `Reading` with the switch row and
+`Writing` with the license row and the footnote; (b) the switch row moves under a group that is its
+own on the page; (c) the example stays a specimen whose labels need not match the page. Nothing
+changed. For jakob.
+
+### 388 · A no-change edit greys `Save` again · *design* · **filed 2026-12-09**
+
+The inspection round, hand test H4. Editing a profile field back to what it was leaves `Save` awake, as
+`ProfileEdit.md:39` rules today. jakob 2026-12-09 (his hand test, line 80): "for sure can come after mvp
+release". Options when it is taken up: (a) `Save` greys again once every field reads as it was;
+(b) as today. `ProfileEdit.md:39` stays until then. Waits for: after the MVP.
+
+### 389 · A batch field for the score on a profile's cards · *contract* · **filed 2026-12-09**
+
+The inspection round, hand test H5. A profile's cards show their score only once each post's trace was
+read. Impl's facts: up to 20 trace requests and 20 ranker calls a page today; one and one with a batch
+field on the backend. jakob 2026-12-09 (15:32), "as rec accept it for now": the cards stay as built.
+Waits for: the backend's batch field, then both clients read it.
+
+### 390 · A usable desktop layout · *design* · **filed 2026-12-09**
+
+The inspection round, hand test H11 (his line 30). The web is drawn and built for a phone's width; on a
+desktop browser it stands as a narrow column. Parked by jakob: after the MVP. The caret showing on text
+that is no input is a client defect and impl's, not this item. Waits for: after the MVP.
+
+### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09**
+
+The inspection round, the error snackbar's thread (jakob 2026-12-09, 15:51). On the stream the light
+theme's snackbar bar stands over a dark clip, and the bar and the video beneath meet at low contrast.
+The error form's icon colour is set for the inverse ground, not for the video beneath. Options: (a) a
+ring or shadow on the bar over media; (b) the bar takes the dark theme's ground over a clip; (c) as
+today. Nothing changed. For jakob.
