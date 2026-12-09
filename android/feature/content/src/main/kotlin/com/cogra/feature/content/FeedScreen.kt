@@ -1048,12 +1048,9 @@ private fun FeedEmpty(
         FeedNothing(head, onShowPostsAgain)
         return
     }
+    val line = if (applicant) R.string.content_feed_empty_applicant else R.string.content_feed_empty
     FeedLines(head) {
-        EmptyState(
-            testTag = EMPTY.tag,
-            title = stringResource(if (applicant) R.string.content_feed_empty_applicant else R.string.content_feed_empty),
-            registered = true,
-        )
+        EmptyState(testTag = EMPTY.tag, title = stringResource(line), registered = true)
     }
 }
 

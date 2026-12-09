@@ -209,9 +209,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         // rows, so they cannot lead somewhere else.
         viewerId = accountId,
         onEditPost = { id -> navController.navigate(ComposePost(id)) },
-        onCitePost = { id ->
-            openComposer(ComposePost(referenceTargetId = id))
-        },
+        onCitePost = { id -> openComposer(ComposePost(referenceTargetId = id)) },
         // The chats affordance the band carries (jakob
         // 2026-09-01). A signed-out tap opens the guest gate,
         // which is the edge the canvas draws (`graph.json`
