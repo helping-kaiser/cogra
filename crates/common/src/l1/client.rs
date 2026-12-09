@@ -6,7 +6,8 @@
 //! [`crate::l1::proposal`].
 
 use ed25519_dalek::SigningKey;
-use rand::rngs::OsRng;
+use getrandom::SysRng;
+use getrandom::rand_core::UnwrapErr;
 
 use super::crypto;
 
@@ -34,7 +35,7 @@ pub struct ActorKey {
 impl ActorKey {
     pub fn generate() -> Self {
         Self {
-            key: SigningKey::generate(&mut OsRng),
+            key: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 

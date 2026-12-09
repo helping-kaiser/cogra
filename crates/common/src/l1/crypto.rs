@@ -142,7 +142,8 @@ pub fn address_of(key: &VerifyingKey) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::rngs::OsRng;
+    use getrandom::SysRng;
+    use getrandom::rand_core::UnwrapErr;
 
     /// A signature verifies only under the tag and message it was made for:
     /// the same message under another domain tag and a tampered message both
@@ -152,7 +153,7 @@ mod tests {
     /// ´claim:crypto:a-signature-verifies-only-under-its-own-tag-and-message´
     #[test]
     fn signatures_verify_and_are_domain_separated() {
-        let key = SigningKey::generate(&mut OsRng);
+        let key = SigningKey::generate(&mut UnwrapErr(SysRng));
         let msg = b"structural body";
         let sig = sign(&key, tags::PRE_COMMITMENT, msg);
         assert!(verify(
@@ -393,5 +394,34 @@ mod tests {
         let addr = address_of(&key.verifying_key());
         assert_eq!(addr.len(), 40);
         assert_eq!(addr, address_of(&key.verifying_key()));
+    }
+
+    /// The signing sample of `client-crypto-vectors.json` with its bytes
+    /// written out: fixed seed, tag and message, and the signature an
+    /// earlier build of the signing library made. Ed25519 signing is
+    /// deterministic, so the same key must also re-sign it byte for byte.
+    ///
+    /// A signature fixed under an earlier build of the signing library still verifies, and the same key re-signs it byte for byte.
+    /// ´claim:crypto:a-fixed-signature-still-verifies-and-re-signs-identically´
+    #[test]
+    fn a_fixed_signature_still_verifies_and_re_signs_identically() {
+        let seed: [u8; 32] = core::array::from_fn(|i| i as u8 + 1);
+        let key = SigningKey::from_bytes(&seed);
+        assert_eq!(
+            hex::encode(key.verifying_key().as_bytes()),
+            "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664"
+        );
+        let fixed = hex::decode(
+            "fb07d601997a763b22651015ab27ab6e2148f6a6122c85750ca5e5c07261d299\
+             d0411c458ea8e964bcb82d8cfea8c0f813a1d686c8d8d77c453173cac8fad00f",
+        )
+        .expect("hex literal");
+        assert!(verify(
+            &key.verifying_key(),
+            tags::SEALED_ACT_APPROVAL,
+            b"cogra",
+            &fixed
+        ));
+        assert_eq!(sign(&key, tags::SEALED_ACT_APPROVAL, b"cogra"), fixed);
     }
 }
