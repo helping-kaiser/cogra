@@ -2142,7 +2142,10 @@ round*; every one blessed (jakob 2026-10-02).
   down will never open anything, and a noted code that silently does not
   work is the worst case for a recovery code (*blessed (jakob 2026-12-04,
   question 34, "as rec")*; its place *blessed (jakob 2026-12-07, "as
-  rec")*, drawn on `ApplicantWaiting`'s `ending` = `void-code`).
+  rec")*, drawn on `ApplicantWaiting`'s `ending` = `void-code`). The
+  same snackbar answers when another tab replaced the account's key while
+  the code road's steps ran; the decline road, where no code was written
+  down, ends silently (jakob 2026-12-09).
 - The key boards' platform noun is the `wording` chip `KeyElsewhere`
   and `Restore` already carry (`KeyCeremony`, `KeyConfirm`,
   `KeyDecline`, `YourKey`, `YourKeyAbsent`). The app renderings: the
