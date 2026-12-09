@@ -207,14 +207,14 @@ epoch publication — with the two documented simplifications (money
 as numbers, standing stubbed). The stand-in mirrors the substrate
 contract as the L1 side defines it — where a bilaterally agreed
 edition supersedes the mirrored copy, the code follows the
-agreement — and enforces nothing CoGra-specific beyond its address
-convention: it seals only under the key the author's address
-derives from, a stand-in convention, not a Layer 1 check. CoGra's
-own restrictions live in L2 prepare and folds, keeping the delta at
-the swap as small as possible. It owns its own `l1_*` tables in
-the shared Postgres instance: they play L1's role, nothing outside
-the crate touches them, and the whole crate is replaced at the
-swap.
+agreement — and enforces nothing CoGra-specific beyond its author
+check: it refuses to seal a proposal whose key does not give the
+stated author, where Layer 1 leaves which key speaks for an Actor
+to the deployment's own rule. CoGra's own restrictions live in L2
+prepare and folds, keeping the delta at the swap as small as
+possible. It owns its own `l1_*` tables in the shared Postgres
+instance: they play L1's role, nothing outside the crate touches
+them, and the whole crate is replaced at the swap.
 
 ### `crates/postgres-store`
 
@@ -280,8 +280,8 @@ reasoning, contract mechanics, and the test story live there.
 
 [substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)
 owns the flow's semantics — the admission handshake carries two
-signatures per act, both by the device's key under CoGra's rule;
-this is the system view of the five steps:
+signatures per act, both by the author's device key; this is the
+system view of the five steps:
 
 1. **Prepare** (backend). Validate the gesture against L2 policy
    and envelope conformance, pre-check the write rule (below),
@@ -356,7 +356,9 @@ this is the system view of the five steps:
    `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
    ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
    Both signatures cover the
-   act, so the relay can neither alter it nor author one unasked.
+   act, so the relay cannot alter it, and the stand-in refuses to
+   seal a proposal whose key does not give the stated author, so
+   the relay cannot author one unasked.
 5. **Confirm** (ingestion). When the accepted act arrives in the
    mirror, the staged write is promoted: the content pair and its
    salt become permanent carriage, display rows drop their pending mark, flow

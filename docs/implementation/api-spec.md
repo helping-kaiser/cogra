@@ -3682,8 +3682,9 @@ type PreparedWrite {
   "The canonical proposal, serialized for pre-signing (base64).
    Covers everything the author asserts — endpoints, parameters,
    payload bytes, dependency list — so the relay cannot alter it;
-   the stand-in's address convention keeps it from authoring one
-   unasked (substrate.md §6). Deterministic CBOR
+   the stand-in refuses a key that does not give the stated author,
+   so the relay cannot author one unasked (substrate.md §6).
+   Deterministic CBOR
    `[1, body, payload, deps]`: the structural body's canonical
    bytes, the payload bytes, and the dependency list as act
    identifiers, strictly ascending in the reference encoding's
