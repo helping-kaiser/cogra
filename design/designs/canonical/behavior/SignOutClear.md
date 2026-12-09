@@ -4,6 +4,8 @@ WHEN tap settings.leaving.leave GIVEN the don't-remember switch is on and this d
 
 ALWAYS the dialog opens at every such sign-out, never only the first time
 
+ALWAYS the dialog never opens on a device that holds no key, where the sign-out ends the session and clears as Settings.md has it (jakob 2026-12-09, point 4)
+
 ALWAYS settings.dialog.body reads Your key, your draft, any opinions you kept pending and what you've seen are cleared from this browser. To act with this account here again you'll need your recovery code. on the web and Your key, your draft, any opinions you kept pending and what you've seen are cleared from this app. To act with this account here again you'll need your recovery code. on android
 
 ALWAYS settings.dialog.cancel reads Cancel, quiet on the left, and settings.dialog.leave reads Sign out, filled on the right

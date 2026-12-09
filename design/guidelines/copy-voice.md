@@ -2825,7 +2825,8 @@ app?` / `…are cleared from this app. …`. The body follows the switch's
 line, the picks spoken as `SignOutConfirm`'s body speaks them, and names
 no `Didn't sign` row. The wait is `Signing out…` on `Sign out`; no
 failure line, the sign-out being best effort (*jakob 2026-12-09, hand
-test H2*).
+test H2*). A device that holds no key is never asked: the sign-out ends
+the session and clears what it holds, with no dialog (jakob 2026-12-09).
 
 **A lock that can no longer be opened** (`FeedLockLost`, jakob
 2026-11-30, 16a: "yes the words are fine"). A lock made by the reader's
