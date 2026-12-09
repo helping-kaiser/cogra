@@ -2287,9 +2287,9 @@ impl Mutation {
         }
     }
 
-    /// Revoke one session (the current one if no id is given). The
-    /// associated access token cannot be invalidated mid-TTL but cannot
-    /// be refreshed past expiry.
+    /// Revoke one session (the current one if no id is given). Its access
+    /// token is refused from its next request on, and its refresh token
+    /// renews nothing.
     async fn revoke_session(
         &self,
         ctx: &Context<'_>,
@@ -2298,7 +2298,7 @@ impl Mutation {
         let v = viewer(ctx)?;
         let pool = ctx.data::<PgPool>()?;
         let target = input.session.unwrap_or(v.session_id);
-        if !store::revoke_session(pool, target, v.user_id).await? {
+        let Some(revoked) = store::revoke_session(pool, target, v.user_id).await? else {
             return Ok(RevokeSessionPayload {
                 session: None,
                 user_errors: vec![UserError::at(
@@ -2307,9 +2307,9 @@ impl Mutation {
                     vec!["session".to_string()],
                 )],
             });
-        }
+        };
         Ok(RevokeSessionPayload {
-            session: store::session(pool, target).await?.map(|row| Session {
+            session: store::session(pool, revoked).await?.map(|row| Session {
                 row,
                 current_session: Some(v.session_id),
             }),

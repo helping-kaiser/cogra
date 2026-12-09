@@ -392,16 +392,17 @@ the web without the app.
    there is no applicant-side token, no parallel auth surface.
    The account is pure L2 state; **nothing touches L1 before
    approval.**
-3. **The key ceremony, as a logged-in step.** The app generates
-   the applicant's signing key and address locally and
-   attaches the public key and address to the account. This runs
-   before approval because approval funds a burn **to the
-   applicant's own address** — the address must exist before
-   anyone can fund it. In the same step the app offers the
-   key-backup choice: generate the recovery code and seal the
-   blob on the device — or decline, with the consequence stated
-   ("Key recovery" above). The sealed blob uploads immediately
-   after the attach — the account it hangs off already exists.
+3. **The key ceremony, as a logged-in step.** The app offers the
+   key-backup choice first: a recovery code with the blob sealed
+   on the device — or decline, with the consequence stated ("Key
+   recovery" above). The applicant's signing key and address are
+   generated locally; the key is kept, and the public key and
+   address attached to the account, only when the recovery code is
+   typed back or the risk accepted. The sealed blob uploads in the
+   same step, immediately after the attach — the account it hangs
+   off already exists. This runs before approval because approval
+   funds a burn **to the applicant's own address** — the address
+   must exist before anyone can fund it.
    The attached key is replaceable until the address is funded —
    a device lost before approval costs nothing but a re-run of
    the ceremony — and immutable once it is, because the funding
@@ -921,8 +922,8 @@ running from registration.
 
 ## Tokens
 
-Two token types per session: a stateless access token and a
-stateful refresh token. The split is the standard 2024-era
+Two token types per session: a signed, self-contained access token
+and a stateful refresh token. The split is the standard 2024-era
 pattern; rationale for this project below.
 
 ### Access token
@@ -940,10 +941,17 @@ pattern; rationale for this project below.
 - **Transport.** `Authorization: Bearer <token>` HTTP header on
   every authenticated GraphQL request, validated in Axum
   middleware before reaching resolvers.
-- **Revocation.** Not directly revocable within its TTL. Achieved
-  through short lifetime + refresh-token revocation: a revoked
-  session cannot mint a new access token once the current one
-  expires.
+- **Revocation.** A revoked session is refused at its next
+  request. The token itself cannot be recalled, so the request's
+  viewer resolution checks the session it names: `jti` names the
+  refresh row the token was minted with, the chain of successors
+  is followed to the session's live row, and a session revoked for
+  any reason, run out, or gone with its account — or an account
+  whose deletion executed — resolves to no viewer, and the request
+  is unauthenticated. The live row is the viewer's session from
+  then on, so an access token minted before a refresh still speaks
+  for the session as it stands. One statement per request that
+  carries a bearer; a guest's request reads nothing.
 
 ### Refresh token
 
@@ -1015,27 +1023,36 @@ pattern; rationale for this project below.
 
 ### Why split formats
 
-JWT access tokens are stateless and cheap to validate per
-request — no database round-trip for read-only authorization.
-Opaque refresh tokens are stateful so they can be explicitly
-revoked. Refresh requests are infrequent (every ~15 minutes per
-active session), so the database round-trip cost is acceptable.
+JWT access tokens carry the viewer in a signature checked without
+the database; the one read a request pays is the session's
+liveness ("Revocation" above), a primary-key walk with no
+credential work. Opaque refresh tokens are stateful so they can be
+explicitly revoked and rotated. Refresh requests are infrequent
+(every ~15 minutes per active session), so their heavier round
+trip is acceptable.
 
 ---
 
 ## Sessions
 
-A "session" is a row in `auth_refresh_tokens`. The authenticated
-user can:
+A "session" is a chain of rows in `auth_refresh_tokens`: each
+refresh consumes the live row and links its successor, so the
+session's live row is its newest. A revocation that names any row
+of the chain — an access token older than the last refresh, a
+session list read before another device refreshed — reaches the
+live row. Rotation and every revocation of one account run
+serialized, so a refresh racing a revocation never leaves a live
+successor behind. The authenticated user can:
 
-- **List active sessions** — each row's `device_label`,
+- **List active sessions** — each live row's `device_label`,
   `created_at`, `last_used_at`, plus a flag identifying the
   current session.
-- **Revoke one session** — sets `revoked_at` on the chosen row.
-  The associated access token cannot be invalidated mid-TTL but
-  cannot be refreshed past expiry.
+- **Revoke one session** — sets `revoked_at` on its live row. Its
+  access token is refused from its next request on ("Access
+  token"), and its refresh token renews nothing.
 - **Revoke all other sessions** — convenience after suspected
-  compromise.
+  compromise; every other session is refused from its next
+  request on.
 
 Server-initiated revocations:
 
@@ -1113,8 +1130,8 @@ the first account that signs in after the update.
 The lock answers the next person at a shared device: someone with
 the browser profile or the app's storage, but not the account's
 password. It is not a remote wipe — a device learns of a session
-ended elsewhere only at its next refresh, and until then its
-custody is as live as any signed-in device's.
+ended elsewhere only at its next request to the server, and until
+then its custody is as live as any signed-in device's.
 
 A flagged account's custody on a device is locked under a
 **device lock**: a 32-byte CSPRNG secret the server mints per
@@ -1179,9 +1196,9 @@ blob's posture.
   The set is dead when the release answers that the lock is gone,
   when the device holds the set but no lock id, or when the
   released secret does not open it. The sign-in then completes,
-  the dead ciphertext is deleted, and an account left with no key
-  on the device is told so once, in the same notice vehicle as the
-  reuse notice.
+  the dead ciphertext is deleted, and any dead set that held the
+  key, a draft or kept picks is told so once, in the same notice
+  vehicle as the reuse notice.
 
 A locked, unbacked key depends on the login and on CoGra's server
 to open again; unlike a recovery code or an export ("Key

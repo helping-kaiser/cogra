@@ -23,7 +23,10 @@
 // THE REFUSAL IS READ, NEVER GUESSED. `BAD_INPUT` at the edit's own id also
 // refuses an edit of a removed node (and, on a profile, `input` an empty
 // update), so the refusal holds the edit only where the edit's own read finds
-// the node unlanded (EditCompose.md:157, CommentEdit.md:165).
+// the node unlanded (EditCompose.md:159, CommentEdit.md:167). A node the read
+// finds removed closes the edit onto the post's page, its mark standing
+// (EditCompose.md:161, CommentEdit.md:169): nothing about the edit can be
+// tried again.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -41,16 +44,19 @@ export function refusedAt(errors: readonly UserError[], field: string): boolean 
 }
 
 /** What a read of the node says the refusal was. */
-export type RefusalReading = "settling" | "other" | "unread";
+export type RefusalReading = "settling" | "removed" | "other" | "unread";
 
 /**
  * Reads the node after a refusal at its id: still settling holds the edit; a
- * removed or landed node is the refusal's other meaning; no answer is no answer.
+ * removed node was removed while the edit stood open; a landed or vanished
+ * node is the refusal's other meaning; no answer is no answer.
  */
 export function readingOf(outcome: Outcome<EditStanding | null>): RefusalReading {
   if (outcome.kind !== "success") return "unread";
   const standing = outcome.value;
-  return standing !== null && !standing.landed && !standing.removed ? "settling" : "other";
+  if (standing === null) return "other";
+  if (standing.removed) return "removed";
+  return standing.landed ? "other" : "settling";
 }
 
 /**

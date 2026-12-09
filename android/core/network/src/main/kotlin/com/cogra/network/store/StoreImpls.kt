@@ -320,6 +320,22 @@ class IdentityStoreImpl @Inject constructor(
         account()?.let { store.remove(scoped(it, SECURITY_NOTICE)) }
     }
 
+    // The dead lock's notice, kept as the security notice is: a mark in the
+    // account's own slot, with nothing of the lost set in it.
+    override val lockLostNotice: Flow<Boolean> =
+        tokens.tokens.flatMapLatest { pair ->
+            val account = pair?.accountId ?: return@flatMapLatest flowOf(false)
+            store.watch(scoped(account, LOCK_LOST_NOTICE)).map { it != null }
+        }
+
+    override suspend fun keepLockLostNotice(account: String) {
+        store.put(scoped(account, LOCK_LOST_NOTICE), byteArrayOf(1))
+    }
+
+    override suspend fun dropLockLostNotice() {
+        account()?.let { store.remove(scoped(it, LOCK_LOST_NOTICE)) }
+    }
+
     // Follows the active account: a Settings change has to reach controls
     // already composed on another destination, and a sign-in has to bring
     // that account's own choice with it. An unreadable or unknown value
@@ -372,6 +388,9 @@ class IdentityStoreImpl @Inject constructor(
         if (value) store.put(name, byteArrayOf(1)) else store.remove(name)
     }
 
+    override suspend fun keyBacked(): Boolean =
+        account()?.let { store.get(scoped(it, LockCustodyStoreImpl.BACKED)) } != null
+
     override suspend fun purgeCustodySet() {
         val account = account() ?: return
         // The explicit sign-out's set: the slot AND the account's draft
@@ -398,6 +417,7 @@ class IdentityStoreImpl @Inject constructor(
         const val STANCE_PAD_TAUGHT = "stance_pad_taught"
         const val APPLICATION_CARD_PUT_AWAY = "application_card_put_away"
         const val SECURITY_NOTICE = "security_notice"
+        const val LOCK_LOST_NOTICE = "lock_lost_notice"
         const val STANCE_INPUT_MODE = "stance_input_mode"
         const val CONFIRM_MULTI_ACTION = "confirm_multi_action_submits"
         const val FORGET = "forget_on_sign_out"

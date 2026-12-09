@@ -81,8 +81,8 @@
      side's security check). An invalidation ends the session; it is not a
      remote wipe. */
 /* THE `keyIs` CHIP'S `gone` IS AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob
-   2026-12-03, question 13 (a); `FeedLockLost`; PROPOSAL, round 82, the
-   form): no recovery code and its only key lost. The pad opens and the pick
+   2026-12-03, question 13 (a); `FeedLockLost`; the form round 82's
+   proposal, blessed by jakob 2026-12-03): no recovery code and its only key lost. The pad opens and the pick
    is made as here, and the key notice's place says the standing card's own
    title and two sentences in the same panel, with no "?" (its `Your key`
    text promises a restore), no `Restore the key` and no `Keep it pending,

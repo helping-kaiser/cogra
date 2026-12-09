@@ -34,6 +34,10 @@
    head of its thread: the tile empty, `Removed by its author` where the name
    stood, in the system's voice. Its × keeps its seat and drops the pick like
    any other. The third row draws it (jakob 2026-10-02, the fix-fix round's 21).
+   THE `target` CHIP draws who removed it: `removed` the author's mark, as
+   drawn; `moderated` the platform's, `Removed under the platform's rules`,
+   which wraps to a second line and grows the row, never cut (jakob
+   2026-12-03, question 74 (a)).
 
    A PICK THAT WOULD SEVER ITS BUNDLE SAYS SO ON ITS ROW (jakob 2026-10-02,
    kept picks 3): the consequence inline, in the family's landing words, the
@@ -81,8 +85,11 @@
    the `approval` line with its `open`, one `pick` per row keyed by its place
    in the review, and `sign`. */
 export const NODE = "keptPicks";
-export const PROPS = { approval: { editor: "enum", options: ["none", "waiting"], default: "none" } };
-export const VALS = `approvalShown: this.props.approval === "waiting" ? "block" : "none"`;
+export const PROPS = {
+  approval: { editor: "enum", options: ["none", "waiting"], default: "none" },
+  target: { editor: "enum", options: ["removed", "moderated"], default: "removed" },
+};
+export const VALS = `approvalShown: this.props.approval === "waiting" ? "block" : "none", authorMarkShown: this.props.target === "moderated" ? "none" : "block", platformMarkShown: this.props.target === "moderated" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -105,9 +112,22 @@ export function Screen() {
         </p>
         <KeptApprovalLine shown="{{approvalShown}}" node="approval" />
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {KEPT_PICKS.map((pick, index) => (
-            <StagedReference key={pick.name} {...pick} stance axisNames={pick.kind === "topic" ? AFFINITY_AXES : undefined} onRemove={() => {}} node="pick" nodeKey={String(index + 1)} />
-          ))}
+          {KEPT_PICKS.map((pick, index) => {
+            const row = (removed) => <StagedReference {...pick} removed={removed} stance axisNames={pick.kind === "topic" ? AFFINITY_AXES : undefined} onRemove={() => {}} node="pick" nodeKey={String(index + 1)} />;
+            if (!pick.removed) return <React.Fragment key={pick.name}>{row(undefined)}</React.Fragment>;
+            /* The `target` chip: the author's mark, or the platform's, which
+               wraps to a second line and grows the row (question 74 (a)). */
+            return (
+              <React.Fragment key={pick.name}>
+                <div style={{ display: "{{authorMarkShown}}" }} data-node-chip="target" data-node-key="removed">
+                  {row(pick.removed)}
+                </div>
+                <div style={{ display: "{{platformMarkShown}}" }} data-node-chip="target" data-node-key="moderated">
+                  {row("Removed under the platform's rules")}
+                </div>
+              </React.Fragment>
+            );
+          })}
         </div>
         {/* THE SPOKEN DROP'S REGION (seam 248): the pickers' polite status
             message, mounted whether or not it has anything to say, so the ×'s

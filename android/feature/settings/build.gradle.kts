@@ -24,6 +24,17 @@ android {
     }
 }
 
+// AboutBoardTest reads the About topics from `About.jsx` at test time, so
+// the board is declared as an input (Gradle user manual, "Incremental
+// build") — undeclared, a board edit would reuse a stale pass. The relative
+// path rests on `workingDir`.
+tasks.withType<Test>().configureEach {
+    workingDir = projectDir
+    inputs.file(file("../../../design/designs/canonical/screens/About.jsx"))
+        .withPropertyName("aboutBoard")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))

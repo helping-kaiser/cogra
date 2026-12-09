@@ -4,12 +4,16 @@
 // a batch that expires, a browser with no key, and the draft that outlives all
 // of it.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
@@ -732,7 +736,7 @@ describe("the compose wizard", () => {
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     fireEvent.click(await screen.findByTestId("wizard-sign"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed?compose=expired"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
     // The notice's promise, made true here rather than in its own copy.
     expect(drafts.held()?.words).toBe("words");
   });
@@ -747,6 +751,20 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // W-HUSK-COMPARE-ATTACHED, ComposeKeyAbsent (KeyElsewhere.md: the seal asks
+  // for the key): a slot key the account has not attached is no key here.
+  it("offers the restore route when this browser's key is not the account's attached key", async () => {
+    server.use(meAttachedElsewhere());
+    render(fakeDrafts(), true);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+
+    expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-sign")).not.toBeInTheDocument();
   });
 
   // CW-40: the graph draws ComposeKeyAbsent's keep-draft edge as a terminal
@@ -2123,7 +2141,7 @@ describe("Retry after a signing that did not answer", () => {
 
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
     expect(screen.getByTestId("wizard-transport-error")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith("/feed?compose=expired");
+    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2150,7 +2168,7 @@ describe("Retry after a signing that did not answer", () => {
     fireEvent.click(await screen.findByTestId("wizard-retry"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("wizard-retry")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalledWith("/feed?compose=expired");
+    expect(push).not.toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/));
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ writes: ["w1a", "w1b"] }));
 
     fireEvent.click(screen.getByTestId("wizard-retry"));
@@ -2166,9 +2184,41 @@ describe("Retry after a signing that did not answer", () => {
     mount(drafts, fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
     await signWords("Low tide.");
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed?compose=expired"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
     expect(drafts.held()?.attempt).toBeNull();
     expect(drafts.held()?.words).toBe("Low tide.");
+  });
+
+  // ComposeExpired.md:19 WHEN a staged post and a tag staged in its batch
+  // both expire unlanded -> only the notice Your post didn't land stands AND
+  // NEVER the notice Your tag didn't land stands for that tag (question 15).
+  it("a post and the tag in its batch both expiring raise the post's notice alone", async () => {
+    expect(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposeExpired.md"), "utf8"),
+    ).toContain(
+      "WHEN a staged post and a tag staged in its batch both expire unlanded -> only the notice Your post didn't land stands AND NEVER the notice Your tag didn't land stands for that tag",
+    );
+    server.use(
+      gqlLink.mutation("PreparePost", () =>
+        HttpResponse.json({
+          data: {
+            preparePost: {
+              __typename: "PrepareContentPayload",
+              node: "post-1",
+              writes: [
+                { __typename: "PreparedWrite", id: "w-post", family: "PUBLISH", canonicalProposal: "AA==", gcAfterEpochs: 3 },
+                { __typename: "PreparedWrite", id: "w-tag", family: "TAG", canonicalProposal: "AA==", gcAfterEpochs: 3 },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    mount(fakeDrafts(), fakeWriteSigner({ signStaged: async (write) => expiredOne(write.id) }));
+    await signWords("Low tide.");
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/)));
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it("a press after the words changed, over a first attempt already approved, opens that post, prepares nothing, and keeps the new words as the draft", async () => {

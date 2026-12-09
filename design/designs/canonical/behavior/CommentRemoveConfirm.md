@@ -27,3 +27,11 @@ WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -
 WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the comment stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
 
 WHEN tap Retry under the comment's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
+
+WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the system's Back or Escape, GIVEN postDetail.dialog.line reads That didn't send. Try again. or That didn't go through. Try again. -> postDetail.dialog closes as postDetail.dialog.keep closes it AND nothing is removed AND NEVER a line stands under the comment (jakob 2026-12-04, question 20)
+
+WHEN the comment's Remove is tapped again GIVEN its removal is still out after postDetail.dialog was closed -> postDetail.dialog opens showing postDetail.dialog.remove reading Removing… and postDetail.dialog.keep reading Close AND NEVER a second removal is asked (jakob 2026-12-04, question 21)
+
+WHEN the removal is taken GIVEN postDetail.dialog was opened again over it -> postDetail.dialog closes AND the comment gives way to its mark, Removed by its author, in its own place
+
+ALWAYS the removal's line after the close stands in the row-line slot inside postDetail.threadSheet.commentCard, under postDetail.threadSheet.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, point 5 (a))

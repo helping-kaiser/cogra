@@ -55,7 +55,7 @@
    chip's `member` value draws `BY_LINK` — a member, and an applicant whose
    Registration landed (item 69's husk path), for whom the member's body is
    just as true: they signed a Registration on the graph. Its `applicant`
-   value draws `IMMEDIATE`, an applicant whose address was never funded.
+   value draws `IMMEDIATE`, an applicant whose Registration was never sent, funded or not.
    `LOCKED` opens neither body: the settings row answers its own snackbar.
 
    REGISTERED under the `deleteAccount` prefix (design ⇄ impl seam 080, the

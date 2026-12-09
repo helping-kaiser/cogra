@@ -1103,6 +1103,58 @@ class ComposeWizardScreenTest {
         compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
     }
 
+    /** A clip whose re-encode failed: the server took the bytes, then could not make them servable. */
+    private val reencodeFailedClip = ComposeWizardState(
+        mode = BodyMode.Media,
+        picked = listOf(
+            PickedAsset(
+                "clip",
+                9f / 16f,
+                durationMs = 42_000,
+                upload = AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, retryable = false),
+            ),
+        ),
+    )
+
+    /**
+     * ComposeDetailsVideo.md:35, ComposeUploading.md:27: a clip whose re-encode
+     * failed reads as a file the server refused — `That video didn't upload.`
+     * with Remove it alone, never Retry.
+     */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheRefusalUnderItsRowWithRemoveItAlone() {
+        compose.setContent { Wizard(reencodeFailedClip.copy(step = WizardStep.Details)) }
+        compose.onNodeWithTag("wizard_upload_failed_0").performScrollTo()
+            .assertTextEquals("That video didn't upload. Remove it")
+    }
+
+    /**
+     * ComposeSealUploading.md:17, :27: on the seal's gate the refusal is the
+     * fact alone, `The video didn't upload.` — no `Signing waits for it.`, no
+     * Retry — and Sign and publish is disabled with Back the way out.
+     */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheFactAloneOnTheSealsGate() {
+        compose.setContent { Wizard(reencodeFailedClip.copy(step = WizardStep.Seal)) }
+        compose.onNodeWithTag("wizard_seal_upload_refused").assertTextEquals("The video didn't upload.")
+        compose.onNodeWithTag("wizard_seal_upload_failed").assertDoesNotExist()
+        compose.onNodeWithText("Signing waits", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
+        compose.onNodeWithTag("wizard_seal_back").assertIsEnabled()
+    }
+
+    /** A mixed set keeps the fault reading: its Retry still has work to do. */
+    @Test
+    fun aRefusalBesideAFaultKeepsTheGatesFaultReading() {
+        val mixed = withPicks.copy(step = WizardStep.Seal)
+            .withUpload("a", AssetUpload.Failed(UploadFailure.REFUSED_PICTURE, retryable = false))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.TRANSPORT))
+        compose.setContent { Wizard(mixed) }
+        compose.onNodeWithTag("wizard_seal_upload_failed").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_seal_upload_refused").assertDoesNotExist()
+    }
+
     // ComposeUploading.md (round 22): from two up the gate reads the plural.
     @Test
     fun twoFailedUploadsReadThePluralAtTheGate() {

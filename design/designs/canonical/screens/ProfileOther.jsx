@@ -14,7 +14,9 @@
    `Back to feed`; `profile` the profile opened from a card on another's
    profile — a person in its references sheet — `Back to the profile`, the
    one rule every page a profile's card opens follows (`Back to your profile`
-   from a card on the reader's own).
+   from a card on the reader's own); `stream` the author's face on the
+   stream's rail, the profile opened in the stream's stack, `Back to the
+   stream` (`Reel.md`; jakob 2026-12-03, question 49 (a), drawn round 83).
 
    THE `name` CHIP DRAWS THE HEAD'S NAME BY ITS TWO-LINE RULE (seam 318; jakob
    2026-11-13: "i prefer the shrunk 2 line version over the 3 liner"): the
@@ -65,7 +67,7 @@
    names. */
 export const NODE = "profile";
 export const PROPS = {
-  from: { editor: "enum", options: ["feed", "profile"], default: "feed" },
+  from: { editor: "enum", options: ["feed", "profile", "stream"], default: "feed" },
   name: { editor: "enum", options: ["sample", "two-lines", "fifty", "one-word", "widest"], default: "sample" },
   ...TAB_CHIP,
   ...CHRONICLE_CHIP,
@@ -73,7 +75,7 @@ export const PROPS = {
   ...READER_CHIP,
   ...CHRONICLE_LOAD_CHIP,
 };
-export const VALS = `backLabel: this.props.from === "profile" ? "Back to the profile" : "Back to feed", displayName: this.props.name === "two-lines" ? "Maximiliana Wilhelmina Featherstonehaugh" : this.props.name === "fifty" ? "Maximiliana Wilhelmina Featherstonehaugh Okonkwoli" : this.props.name === "one-word" ? "MaximilianaWilhelminaFeatherstonehaughOkonkwoLiang" : this.props.name === "widest" ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Ada Okonkwo", nameSize: this.props.name === "fifty" ? "19px" : this.props.name === "one-word" ? "20px" : this.props.name === "widest" ? "10px" : "var(--text-title-large)", nameLineHeight: this.props.name === "fifty" ? "24px" : this.props.name === "one-word" ? "25px" : this.props.name === "widest" ? "13px" : "var(--text-title-large--line-height)", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${CHRONICLE_LOAD_VALS}, asideHandle: this.props.aside === "handle" ? "contents" : "none", asideDeleted: this.props.aside === "deleted" ? "contents" : "none", asideMentioned: this.props.aside === "mentioned-deleted" ? "contents" : "none", asideVouched: this.props.aside === "vouched-deleted" ? "contents" : "none", ${READER_VALS}, ${readerNames([
+export const VALS = `backLabel: this.props.from === "profile" ? "Back to the profile" : this.props.from === "stream" ? "Back to the stream" : "Back to feed", displayName: this.props.name === "two-lines" ? "Maximiliana Wilhelmina Featherstonehaugh" : this.props.name === "fifty" ? "Maximiliana Wilhelmina Featherstonehaugh Okonkwoli" : this.props.name === "one-word" ? "MaximilianaWilhelminaFeatherstonehaughOkonkwoLiang" : this.props.name === "widest" ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Ada Okonkwo", nameSize: this.props.name === "fifty" ? "19px" : this.props.name === "one-word" ? "20px" : this.props.name === "widest" ? "10px" : "var(--text-title-large)", nameLineHeight: this.props.name === "fifty" ? "24px" : this.props.name === "one-word" ? "25px" : this.props.name === "widest" ? "13px" : "var(--text-title-large--line-height)", ${TAB_LOAD_VALS}, ${CHRONICLE_VALS}, ${CHRONICLE_LOAD_VALS}, asideHandle: this.props.aside === "handle" ? "contents" : "none", asideDeleted: this.props.aside === "deleted" ? "contents" : "none", asideMentioned: this.props.aside === "mentioned-deleted" ? "contents" : "none", asideVouched: this.props.aside === "vouched-deleted" ? "contents" : "none", ${READER_VALS}, ${readerNames([
   ["readerPersonName", "@ada", undefined, undefined],
   ["readerPostName", "this post", mkBundle(0.55, 0.2), mkBundle(0.55, 0.2)],
 ])}`;

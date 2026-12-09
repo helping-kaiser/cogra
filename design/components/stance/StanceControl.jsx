@@ -196,12 +196,29 @@ const KEY_ABSENT_LINES = [
 /* AN ACCOUNT THAT CAN NEVER SIGN AGAIN (jakob 2026-12-03, question 13 (a);
    `FeedLockLost`): the pad's notice says the standing card's own title and
    sentences, with no `?` (its `Your key` text promises a restore) and no
-   control in it. PROPOSAL, round 82: the card's words in the key notice's
-   panel. */
+   control in it. The card's words in the key notice's panel: round 82's
+   proposal, blessed by jakob 2026-12-03. */
 const KEY_GONE_TITLE = "This account can't sign anymore";
 const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
+/* A hold that got no word back, said on the row in the house's no-word-back
+   sentence (copy-voice, *Faults by code*; jakob 2026-12-03, question 36; on a
+   card blessed 2026-12-04, question 4). */
+const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
+/* THE ROW LINE IN A HOST'S SLOT (jakob 2026-12-04, questions 4 and 19 (a)):
+   the line a row-side `signing` value carries, drawn by a host that set
+   `lineBelow` (`PostCard` and `CommentCard`, inside the card under the action
+   row; the comment's since jakob 2026-12-07, point 5 (a)). The same
+   words and vehicle as the control's own; nothing for a value that draws no
+   line. */
+export function StanceRowLine({ signing, onRetry = () => {} }) {
+  if (signing === "failed") return <SigningPending row onRetry={onRetry} />;
+  if (signing === "writeRule") return <SigningPending row quiet message={WRITE_RULE_ROW} />;
+  if (signing === "comfortFailed") return <SigningPending row message={COMFORT_FAILED_ROW} onRetry={onRetry} />;
+  if (signing === "noWordBack") return <SigningPending row wrap message={NO_WORD_BACK_ROW} onRetry={onRetry} />;
+  return null;
+}
 /* The hold's spoken wait (round 51): the standard visually-hidden pattern,
    absolutely placed, so the row's column takes no gap for it and the card
    never grows. */
@@ -399,12 +416,15 @@ export function StanceControl({
      press), `"busy"` the wait past 200ms (`Close` beside the commit's
      waiting label), `"failed"` the signing that did not complete,
      `"noWordBack"` the approval that left with no word back (the pad
-     locked, `Retry` asking first). `"held"`
+     locked, `Retry` asking first); with the pad closed, a hold that got no
+     word back, its line on the row (blessed for cards, jakob 2026-12-04,
+     question 4). `"held"`
      is a hold's own wait (round 51; jakob 2026-11-17, impl 354): the ring
      stays closed around the face, no line stands under it, and `Signing…`
      is spoken from a visually hidden status; `"busy"` with the pad closed is
      a closed pad's wait and draws the same (act 2: one vehicle). With the pad closed it is the hold's, and the target's row
-     carries it under the face; with the pad open it is Set's, and the pad's
+     carries it (its line, if any, in the host's slot under its action row,
+     `lineBelow`); with the pad open it is Set's, and the pad's
      commit row carries it; with the alternates up it is theirs, and with the
      walk-back or the empty sign raised it is that dialog's (seam 245, asks
      14 and 15). `"writeRule"` (jakob 2026-10-01, backlog item
@@ -456,6 +476,14 @@ export function StanceControl({
      in place, `"zero"` the unreachable landing's. Additive — absent, the pad
      opens on its field. */
   defaultExplaining = false,
+  /* THE ROW LINE STANDS UNDER THE HOST'S ACTION ROW (jakob 2026-12-04,
+     questions 4 and 19 (a)): a card keeps one slot for its row line, inside
+     the card under the action row, so the face never leaves the row's line.
+     A host that draws that slot (`PostCard`, with `StanceRowLine`) sets this,
+     and the control draws no row line of its own; the hold's wait, which
+     draws no line, is the control's still. Additive — absent, the control
+     renders exactly as before. */
+  lineBelow = false,
   node,
 }) {
   const inRowInks = (line) => (line && rowInks ? <span style={{ display: "contents", ...rowInks }}>{line}</span> : line);
@@ -621,6 +649,8 @@ export function StanceControl({
      An anchor whose hold is still signing refuses a second hold. */
   const dialogUp = confirming !== null || emptyAsk !== null;
   const rowSigning = open || alternates ? undefined : signing;
+  /* The row line's own value: none when the host draws it under its row. */
+  const lineSigning = lineBelow ? undefined : rowSigning;
   const padSigning = open && !dialogUp ? signing : undefined;
   const altSigning = alternates && !dialogUp ? signing : undefined;
   const dialogSigning = dialogUp ? signing : undefined;
@@ -818,8 +848,22 @@ export function StanceControl({
           </button>
         )}
       </div>
-      {/* Named `pending` under the control's own name (seam 248). */}
-      {pendingPick && <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />}
+      {/* Named `pending` under the control's own name (seam 248). UNDER A
+          HOST'S ROW (`lineBelow`, jakob 2026-12-07, point 2 (a): "breaking
+          the alignement of the ation row always looks janky") the marker
+          stands in the host's row-line slot, under the action row, the face
+          level with the other actions: it leaves the column's flow and is
+          placed the slot's 4px below the row, the host keeping its height in
+          the slot (`PostCard`). It stays inside the control, so its name
+          stays `stance.pending`. */}
+      {pendingPick &&
+        (lineBelow ? (
+          <div style={{ position: "absolute", left: 0, top: "calc(100% + var(--space-1))", whiteSpace: "nowrap" }}>
+            <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />
+          </div>
+        ) : (
+          <PendingMarker label={pendingReview ? "Waiting for your review" : "Waiting for your key"} node={node && "pending"} />
+        ))}
       {/* THE ROW LINE (vehicle (b)): a failure, in the failure voice with
           the way to ask again. The row's wait — a hold's or a closed pad's —
           draws no line: the closed ring is its sign, and `Signing…` is spoken
@@ -832,7 +876,7 @@ export function StanceControl({
       {/* Retry asks the act that was sent: the hold's default after a hold,
           the pick after a Set its pad was closed under. */}
       {inRowInks(
-        rowSigning === "failed" && (
+        lineSigning === "failed" && (
           <SigningPending
             row
             onRetry={() => {
@@ -845,11 +889,16 @@ export function StanceControl({
       {/* The write rule refused the hold: a notice, so the quiet register and
           no Retry — the face never moved, and asking again at once meets the
           same answer. */}
-      {inRowInks(rowSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />)}
+      {inRowInks(lineSigning === "writeRule" && <SigningPending row quiet message={WRITE_RULE_ROW} />)}
       {/* A read-side comfort that failed (save, unsave, hide, undo, unhide):
           it reverted, and the target's row says so in the hold's vehicle,
           with the way to ask again — the comfort, never a signature. */}
-      {inRowInks(rowSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />)}
+      {inRowInks(lineSigning === "comfortFailed" && <SigningPending row message={COMFORT_FAILED_ROW} onRetry={() => {}} />)}
+      {/* A hold that got no word back (jakob 2026-12-03, question 36; on a
+          card blessed 2026-12-04, question 4): the house's no-word-back
+          sentence, its Retry asking the server what became of the hold
+          first; the line wraps and the row grows. */}
+      {inRowInks(lineSigning === "noWordBack" && <SigningPending row wrap message={NO_WORD_BACK_ROW} onRetry={() => {}} />)}
 
       {open && (
         <>

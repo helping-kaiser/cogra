@@ -37,15 +37,9 @@ fun RowLine(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        RowLineState.Signing -> Text(
-            text = stringResource(R.string.row_line_signing),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = modifier
-                .testTag(testTag)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
+        RowLineState.Signing -> QuietLine(stringResource(R.string.row_line_signing), testTag, modifier)
+
+        RowLineState.Removing -> QuietLine(stringResource(R.string.row_line_removing), testTag, modifier)
 
         is RowLineState.DidntSign ->
             FailureLine(stringResource(R.string.row_line_didnt_sign), state.onRetry, testTag, modifier)
@@ -53,6 +47,20 @@ fun RowLine(
         is RowLineState.DidntGoThrough ->
             FailureLine(stringResource(R.string.row_line_didnt_go_through), state.onRetry, testTag, modifier)
     }
+}
+
+/** A wait on the row: the pending marker's quiet register, one line, announced politely. */
+@Composable
+private fun QuietLine(words: String, testTag: String, modifier: Modifier) {
+    Text(
+        text = words,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = modifier
+            .testTag(testTag)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

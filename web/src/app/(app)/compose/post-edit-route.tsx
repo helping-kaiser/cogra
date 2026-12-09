@@ -436,6 +436,14 @@ export function PostEditRoute({
           holdSettling();
           return;
         }
+        if (reading === "removed") {
+          // REMOVED WHILE THE EDIT STOOD OPEN (EditCompose.md:161): nothing of
+          // the edit can be tried again, so it closes onto the post's page,
+          // whose cached post the read has just marked removed.
+          end();
+          router.push(`/posts/${postId}`);
+          return;
+        }
         if (reading === "unread") {
           end();
           setFault(NO_ANSWER_LINE);

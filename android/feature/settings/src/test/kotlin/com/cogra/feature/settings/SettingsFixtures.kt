@@ -106,14 +106,21 @@ internal class ScriptedSettings : ThrowingSettingsRepository() {
     }
 }
 
-/** Sessions that revoke on request, or answer nothing at all. */
+/** Sessions that revoke on request, refuse, or answer nothing at all. */
 internal class ScriptedSessions : ThrowingSessionRepository() {
     var offline = false
+
+    /** The next single revoke's refusal, if one is scripted. */
+    var refuseNext: Outcome.Refused? = null
     val revoked = mutableListOf<String?>()
     var othersRevoked = 0
 
     override suspend fun revokeSession(id: String?): Outcome<Unit> {
         if (offline) return Outcome.Failed(IOException("offline"))
+        refuseNext?.let {
+            refuseNext = null
+            return it
+        }
         revoked += id
         return Outcome.Success(Unit)
     }

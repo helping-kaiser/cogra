@@ -146,8 +146,8 @@ WHEN tap the back arrow -> the reader's own profile comes back, in the state it 
 
 ALWAYS the back arrow reads Back to your profile
 
-ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your key under the kept pick's face GIVEN a pick is kept pending on the card's thing and the key is not on this device
+ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your key, in the row-line slots under history.card.actionRow and history.commentCard.actionRow, the face level with the other actions (jakob 2026-12-07, points 2 (a) and 5 (a)), GIVEN a pick is kept pending on the card's thing and the key is not on this device
 
-ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.stance.pending read Waiting for your review, in the row-line slots under history.card.actionRow and history.commentCard.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS history.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's

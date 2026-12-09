@@ -84,14 +84,14 @@ import {
   type StanceInputMode,
 } from "@/lib/stance/input-mode";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
-import { DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
+import { DIDNT_GO_THROUGH_ROW, DIDNT_SIGN_ROW } from "@/lib/ui/row-line";
 import { PageHeader } from "@/lib/ui/page-header";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { dateline, ladderAge } from "@/lib/ui/timestamp";
 import { TransportError } from "@/lib/ui/transport-error";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { SegmentedFilter } from "@/lib/ui2/segmented-filter";
-import { SettingsGroup, SettingsRow } from "@/lib/ui2/settings-row";
+import { SettingsGroup, SettingsRow, Switch } from "@/lib/ui2/settings-row";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { EraseConfirm } from "./erase-confirm";
@@ -108,7 +108,7 @@ import {
   settingsNoticeOf,
   signOutPath,
 } from "./settings-logic";
-import { SignOutConfirm } from "./sign-out-confirm";
+import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
 import { type LockFault, signOutKeepingLocked } from "./sign-out-locked";
 
 const NODE: DataNode = { path: "settings" };
@@ -150,9 +150,6 @@ const DELETE_FOOTNOTE_APPLICANT = "Nothing is deleted here. The next screen says
 /** What a row-level act that got no answer says (copy-voice *Faults by code*). */
 const NO_ANSWER = "That didn't send. Try again.";
 
-/** The unveil switch's second line, by state (`_shared.jsx`, #141; the On words ruled in seam 132). */
-const UNVEIL_OFF_STATUS = "Off, the veil stays until you tap it.";
-const UNVEIL_ON_STATUS = "On, sensitive content stands unveiled wherever you read.";
 
 /**
  * The Clearing data group's footnote, by backup state (Settings.md:139, :141):
@@ -244,11 +241,15 @@ export function SettingsView({
     queueMicrotask(() => hiddenRow.current?.focus());
   }, []);
   const [revoking, setRevoking] = useState<string | null>(null);
+  /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
+  const [revokeFailed, setRevokeFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
   const [lockFault, setLockFault] = useState<LockFault | null>(null);
+  /** The dialog's answer in flight, whose word turns to `Signing out…` past 200ms. */
+  const [signOutPressed, setSignOutPressed] = useState<SignOutPress | null>(null);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
@@ -316,14 +317,26 @@ export function SettingsView({
 
   const sessions = account === null ? [] : orderedSessions(account.sessions ?? []);
 
+  const markRevokeFailed = (id: string, failed: boolean) =>
+    setRevokeFailed((current) => {
+      if (current.has(id) === failed) return current;
+      const next = new Set(current);
+      if (failed) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const onRevoke = async (session: SessionView, index: number) => {
     if (revoking !== null) return;
+    // A Retry asks the same revoke again: its line gives way to Revoke's wait.
+    markRevokeFailed(session.id, false);
     setRevoking(session.id);
     const outcome = await guard.run(() => revokeSession(client, session.id));
     setRevoking(null);
     if (outcome.kind !== "success") {
-      // The network error answers and the row stays (Settings.md).
-      setSnackbar(NO_ANSWER);
+      // No answer and an answered refusal alike: the row stays with its own
+      // line and Retry, never the snackbar (Settings.md:111).
+      markRevokeFailed(session.id, true);
       return;
     }
     const remaining = sessions.filter((s) => s.id !== session.id);
@@ -379,10 +392,12 @@ export function SettingsView({
 
   /** Only the latest flip's failure may put the switch back. */
   const unveilSave = useRef(0);
+  /** The value whose write did not go through, kept for its Retry; null while none stands. */
+  const [unveilFailed, setUnveilFailed] = useState<boolean | null>(null);
 
-  const onUnveil = async () => {
+  const onUnveil = async (on: boolean) => {
     const before = accountFilterLevel();
-    const on = !alwaysUnveil;
+    setUnveilFailed(null);
     // Saved optimistically (R8; seam 044 K4.1): the switch flips at once,
     // every veil in this tab answers it, and no dialog asks.
     setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
@@ -393,10 +408,10 @@ export function SettingsView({
       setAccountFilterLevel(outcome.value);
       return;
     }
-    // Both values are valid, so the only failure is no answer: the switch
-    // goes back and the shared no-answer line says so (digest item 95).
+    // No answer and an answered refusal alike: the switch goes back and its
+    // row's second line says so with Retry, never the snackbar (Settings.md:57).
     setAccountFilterLevel(before);
-    setSnackbar(NO_ANSWER);
+    setUnveilFailed(on);
   };
 
   // ---------------------------------------------------------------- sign out
@@ -531,6 +546,7 @@ export function SettingsView({
     const accountId = tokens.activeAccountId();
     if (accountId === null) return;
     setSigningOut(true);
+    setSignOutPressed("lock");
     const outcome = await signOutKeepingLocked({
       account: accountId,
       lock,
@@ -539,6 +555,7 @@ export function SettingsView({
     });
     if (outcome.kind === "stayed") {
       setSigningOut(false);
+      setSignOutPressed(null);
       setLockFault(outcome.fault);
       return;
     }
@@ -761,18 +778,37 @@ export function SettingsView({
         {/* THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS DEVICE'S (#141): its own
             group, because Reading's footnote promises "this device" and this
             does not. One switch, off by default, never a sheet. */}
-        <SettingsGroup
-          label="Sensitive content"
-          footnote="This choice follows your account to every device."
-          node={node("sensitive")}
-        >
-          <SettingsRow
-            checked={alwaysUnveil}
-            label="Always unveil sensitive content"
-            status={alwaysUnveil ? UNVEIL_ON_STATUS : UNVEIL_OFF_STATUS}
-            onOpen={() => void onUnveil()}
-            node={node("sensitive.unveil")}
-          />
+        <SettingsGroup label="Sensitive content" node={node("sensitive")}>
+          {unveilFailed === null ? (
+            // No second line on or off, and no footnote: a setting that follows
+            // the account never says so (Settings.md:59-61).
+            <SettingsRow
+              checked={alwaysUnveil}
+              label="Always unveil sensitive content"
+              onOpen={() => void onUnveil(!alwaysUnveil)}
+              node={node("sensitive.unveil")}
+            />
+          ) : (
+            // THE WRITE DID NOT GO THROUGH (Settings.jsx `unveil` `failed`): the
+            // switch stands back, and the row's one act is the line's Retry,
+            // which asks the same write again.
+            <SettingsRow
+              label="Always unveil sensitive content"
+              status={
+                <>
+                  <span role="alert" className="text-error">
+                    {DIDNT_GO_THROUGH_ROW}
+                  </span>{" "}
+                  <InlineAction size="sm" onClick={() => void onUnveil(unveilFailed)} testId="settings-unveil-retry">
+                    Retry
+                  </InlineAction>
+                </>
+              }
+              inert
+              trailing={<Switch checked={alwaysUnveil} />}
+              node={node("sensitive.unveil")}
+            />
+          )}
         </SettingsGroup>
 
         <SettingsGroup
@@ -861,6 +897,7 @@ export function SettingsView({
               session={session}
               position={index + 1}
               revoking={revoking === session.id}
+              failed={revokeFailed.has(session.id)}
               onRevoke={() => void onRevoke(session, index)}
               rowRef={(element) => {
                 sessionRows.current.set(session.id, element);
@@ -1028,11 +1065,19 @@ export function SettingsView({
             router.push("/settings/backup");
           }}
           onLock={() => void onKeepLocked()}
-          busy={signingOut}
+          pressed={signOutPressed}
+          slow={signOutSlow}
           fault={lockFault}
           onErase={() => {
-            setConfirmOpen(false);
-            void endSession(true);
+            // The dialog holds while the erase signs out, its pressed answer
+            // reading `Signing out…` past 200ms (SignOutConfirm.md); the
+            // session's end takes the page away.
+            if (signingOut) return;
+            setSignOutPressed("erase");
+            void endSession(true).then(() => {
+              setConfirmOpen(false);
+              setSignOutPressed(null);
+            });
           }}
           onDismiss={() => {
             setConfirmOpen(false);
@@ -1072,12 +1117,15 @@ function SessionRow({
   session,
   position,
   revoking,
+  failed,
   onRevoke,
   rowRef,
 }: {
   session: SessionView;
   position: number;
   revoking: boolean;
+  /** The last revoke did not go through: the line and Retry stand last on the row. */
+  failed: boolean;
   onRevoke: () => void;
   rowRef: (element: HTMLElement | null) => void;
 }) {
@@ -1086,11 +1134,28 @@ function SessionRow({
   return (
     <SettingsRow
       label={sessionLabel(session)}
-      status={sessionStatus(session)}
+      status={
+        failed ? (
+          <>
+            {sessionStatus(session)}
+            <br />
+            <span role="alert" className="text-error">
+              {DIDNT_GO_THROUGH_ROW}
+            </span>{" "}
+            <InlineAction size="sm" onClick={onRevoke} testId={`settings-session-${session.id}-retry`}>
+              Retry
+            </InlineAction>
+          </>
+        ) : (
+          sessionStatus(session)
+        )
+      }
       inert
       rowRef={rowRef}
       trailing={
-        session.isCurrent ? undefined : (
+        // While the line stands its Retry is the row's one act (Settings.jsx
+        // `session` `failed`), so Revoke gives way to it.
+        session.isCurrent || failed ? undefined : (
           <InlineAction
             onClick={onRevoke}
             busy={revoking}

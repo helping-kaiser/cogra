@@ -45,7 +45,17 @@
    uses — and `Show all` under the third, People you let in's door; `opened`
    the whole queue in place. A kept approval (`kept`) stands above the three.
    The `asker` chip's `deleted` draws the queue opened, its row being the
-   fourth.
+   fourth. RETIRED BY RULING, STILL DRAWN: a deleted applicant's row leaves
+   the queue (decision D, 2026-12-03; `Invites.md`), but `redactedApplication`
+   is registered and a registered path may not stop rendering, so the value
+   and its paths leave together in round 84's breaking change.
+
+   THE `afterPad` CHIP DRAWS AN APPLICATION THAT ISN'T WAITING ANYMORE
+   (jakob 2026-12-03, question 65; decision D): the approval pad closed onto
+   the page with the snackbar, `not-waiting` naming @rafa, whose row and
+   group have left the queue, `deleted-asker` the deleted applicant's
+   handle-less sentence. Both draw the queue opened, so the rows that stand
+   are all in view.
 
    THE `links` CHIP DRAWS LIVE LINKS' CAP (jakob 2026-11-12, 4): newest made
    first — four links, three shown, then `Show all` under the third, the
@@ -65,8 +75,9 @@ export const PROPS = {
   letIn: { editor: "enum", options: ["none", "people", "deleted", "more", "more-opened"], default: "none" },
   applications: { editor: "enum", options: ["capped", "opened"], default: "capped" },
   links: { editor: "enum", options: ["capped", "opened"], default: "capped" },
+  afterPad: { editor: "enum", options: ["none", "not-waiting", "deleted-asker"], default: "none" },
 };
-export const VALS = `linksDoorShown: this.props.links === "opened" ? "none" : "block", linksRestShown: this.props.links === "opened" ? "flex" : "none", applicationsDoorShown: this.props.applications === "opened" || this.props.asker === "deleted" ? "none" : "block", applicationsRestShown: this.props.applications === "opened" || this.props.asker === "deleted" ? "flex" : "none", keptShown: this.props.kept === "waiting" && this.props.sections !== "only-let-in" ? "block" : "none", revokeRestShown: this.props.revoke === "waiting" ? "none" : "block", revokeBusyShown: this.props.revoke === "waiting" ? "block" : "none", applicationsSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", linksSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", applicationsShown: this.props.sections === "no-applications" ? "none" : "flex", applicationsEmptyShown: this.props.sections === "no-applications" ? "block" : "none", linksShown: this.props.sections === "no-links" ? "none" : "flex", linksEmptyShown: this.props.sections === "no-links" ? "block" : "none", askerNamedShown: this.props.asker === "deleted" ? "none" : "flex", askerDeletedShown: this.props.asker === "deleted" ? "flex" : "none", copyFailedShown: this.props.copy === "failed" ? "block" : "none", peopleShown: this.props.letIn === "none" && this.props.sections !== "only-let-in" ? "none" : "flex", personNamedShown: this.props.letIn === "deleted" ? "none" : "flex", personDeletedShown: this.props.letIn === "deleted" ? "flex" : "none", personMoreShown: this.props.letIn === "more" || this.props.letIn === "more-opened" ? "flex" : "none", peopleDoorShown: this.props.letIn === "more" ? "flex" : "none", personRestShown: this.props.letIn === "more-opened" ? "flex" : "none"`;
+export const VALS = `linksDoorShown: this.props.links === "opened" ? "none" : "block", linksRestShown: this.props.links === "opened" ? "flex" : "none", applicationsDoorShown: this.props.applications === "opened" || this.props.asker === "deleted" || this.props.afterPad !== "none" ? "none" : "block", applicationsRestShown: this.props.applications === "opened" || this.props.asker === "deleted" || this.props.afterPad !== "none" ? "flex" : "none", keptShown: this.props.kept === "waiting" && this.props.sections !== "only-let-in" ? "block" : "none", revokeRestShown: this.props.revoke === "waiting" ? "none" : "block", revokeBusyShown: this.props.revoke === "waiting" ? "block" : "none", applicationsSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", linksSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", applicationsShown: this.props.sections === "no-applications" ? "none" : "flex", applicationsEmptyShown: this.props.sections === "no-applications" ? "block" : "none", linksShown: this.props.sections === "no-links" ? "none" : "flex", linksEmptyShown: this.props.sections === "no-links" ? "block" : "none", askerNamedShown: this.props.asker === "deleted" ? "none" : "flex", askerDeletedShown: this.props.asker === "deleted" ? "flex" : "none", copyFailedShown: this.props.copy === "failed" ? "block" : "none", peopleShown: this.props.letIn === "none" && this.props.sections !== "only-let-in" ? "none" : "flex", personNamedShown: this.props.letIn === "deleted" ? "none" : "flex", personDeletedShown: this.props.letIn === "deleted" ? "flex" : "none", personMoreShown: this.props.letIn === "more" || this.props.letIn === "more-opened" ? "flex" : "none", peopleDoorShown: this.props.letIn === "more" ? "flex" : "none", personRestShown: this.props.letIn === "more-opened" ? "flex" : "none", notWaitingShown: this.props.afterPad === "not-waiting" ? "block" : "none", deletedAskerShown: this.props.afterPad === "deleted-asker" ? "block" : "none", rafaShown: this.props.afterPad === "not-waiting" ? "none" : "flex"`;
 
 export function Screen() {
   return (
@@ -93,6 +104,9 @@ export function Screen() {
         linksRest: "{{linksRestShown}}",
         applicationsRest: "{{applicationsRestShown}}",
         linksSection: "{{linksSectionShown}}",
+        notWaiting: "{{notWaitingShown}}",
+        deletedAsker: "{{deletedAskerShown}}",
+        rafa: "{{rafaShown}}",
       }}
     />
   );

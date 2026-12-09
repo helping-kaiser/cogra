@@ -501,6 +501,13 @@ interface ProfileRepository {
     suspend fun myProfile(): Outcome<ProfileView?>
 
     /**
+     * Whether the viewer's last profile or picture change has landed
+     * (`User.landing`: an unlanded update leaves it pending), read afresh;
+     * null when the session is gone.
+     */
+    suspend fun myProfileLanded(): Outcome<Boolean?>
+
+    /**
      * The actor's chronicle (`User.chronicle`; the tab row's right-most tab,
      * Everything: Profile.md:23) in the server's order — their posts and
      * comments still settling first, newest signed first, then every landed

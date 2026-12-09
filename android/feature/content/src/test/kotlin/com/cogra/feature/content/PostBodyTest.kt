@@ -157,6 +157,25 @@ class PostBodyTest {
         compose.onNodeWithText("Removed by its author").assertIsDisplayed()
     }
 
+    /** CommentRemoved.md:5: a removed comment reads the author's line and nothing under it but the date. */
+    @Test
+    fun aRemovedCommentReadsTheAuthorsLineAndNoDetail() {
+        compose.setContent {
+            PostBody(
+                content = words,
+                description = null,
+                attachments = listOf(picture),
+                attachmentsStatus = FieldStatus.REDACTED,
+                moderation = ModerationState.NORMAL,
+                surface = BodySurface.Comment,
+                testTagPrefix = "t",
+            )
+        }
+
+        compose.onNodeWithText("Removed by its author").assertIsDisplayed()
+        compose.onNodeWithText("remain.", substring = true).assertDoesNotExist()
+    }
+
     private fun showRemoved(moderation: ModerationState) {
         compose.setContent {
             PostBody(

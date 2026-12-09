@@ -8,10 +8,12 @@
 // picture alone, never the profile's other fields.
 //
 // NEXT OPENS THE SEAL AT ONCE, THE UPLOAD RUNNING BEHIND ITS GATE
-// (AvatarCrop.md:23, AvatarSeal.md:13-23). Next encodes the framed picture —
-// the device's own leg, so a picture this browser cannot read or one over the
-// cap is refused on the crop that framed it (AvatarCrop.md:43-57) — then
-// opens the seal and starts the upload. The seal reads `Uploading 0 of 1 —
+// (AvatarCrop.md:23, AvatarSeal.md:13-23). A file the pick itself can refuse
+// — a video, a moving GIF, one this browser cannot decode — opens the crop
+// empty under its line (`avatar-pick.ts`, AvatarCrop.md:49-63). Next encodes
+// the framed picture — the device's own leg, so an encode over the cap is
+// refused on the crop that framed it — then opens the seal and starts the
+// upload. The seal reads `Uploading 0 of 1 —
 // signing waits for the picture.` with `Sign the change` live; a press while
 // it runs is the act: it waits for the picture, then prepares and signs. A
 // failed upload reads the gate's fault with Retry and drops a held press; a
@@ -37,7 +39,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
+import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { fetchMyProfile, prepareAvatarChange } from "@/lib/api/profile-api";
+import { readingOf, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
@@ -52,6 +57,7 @@ import {
   outcomeOf,
   PROFILE_SIGNED,
   refusalOutcomeOf,
+  useProfileChange,
   type ProfileChangeOutcome,
 } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
@@ -64,7 +70,8 @@ import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { CENTERED, type Crop } from "@/lib/ui2/media/crop";
 import type { SealGate } from "../change-seal";
-import { AvatarCrop } from "../edit/avatar-crop";
+import { screenAvatarPick, type AvatarPick } from "@/lib/profile/avatar-pick";
+import { AvatarCrop, AvatarCropRefusal, type AvatarCropPicked } from "../edit/avatar-crop";
 import { PictureDisc } from "../edit/profile-media-field";
 import { AvatarSeal } from "./avatar-seal";
 
@@ -77,15 +84,60 @@ type Upload = { readonly by: string | null; readonly answer: Promise<PictureUplo
 /** What the gate reads of the upload, or null once the picture is up. */
 type GateReading = SealGate["reading"] | null;
 
-export function AvatarFlowScreen({ store = identityStore }: { store?: IdentityStore }) {
+export function AvatarFlowScreen({
+  store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
+}: {
+  store?: IdentityStore;
+  /** Test injection: how often a held crop asks whether the last change landed. */
+  settlingPollMs?: number;
+}) {
   const phase = useAuthPhase();
   const router = useRouter();
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
+  // THE CROP HOLDS WHILE THE LAST CHANGE SETTLES (AvatarCrop.md:23-29): one
+  // profile or picture change is in flight at a time, so while the last one
+  // has not landed Next stands inert under the settling line and the seal
+  // never opens. The read and its lift are the profile edit's: an applicant's
+  // profile reads PENDING until their Registration lands, which is no change
+  // of theirs, so only a member's read holds.
+  const applicant = useReaderIsApplicant();
+  const changeSigning = useProfileChange()?.kind === "signing";
+  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
+  const holdSettling = settling.hold;
+  const settlingHeld = settling.held || changeSigning;
+  useEffect(() => {
+    if (phase !== "signedIn" || applicant || changeSigning) return;
+    let cancelled = false;
+    void guard
+      .run(() => fetchMyProfileStanding(client))
+      .then((outcome) => {
+        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, guard, phase, applicant, changeSigning, holdSettling]);
 
-  const [file] = useState<File | null>(() => heldPicture());
+  const [heldFile] = useState<File | null>(() => heldPicture());
+  // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:49): a refused
+  // file opens the crop empty under its line; nothing stands until it is read.
+  const [pick, setPick] = useState<AvatarPick | null>(null);
+  useEffect(() => {
+    if (heldFile === null) return;
+    let cancelled = false;
+    void screenAvatarPick(heldFile).then((answer) => {
+      if (!cancelled) setPick(answer);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [heldFile]);
+  const file = pick?.kind === "fine" ? pick.file : null;
   const [crop, setCrop] = useState<Crop>(CENTERED);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
@@ -110,11 +162,11 @@ export function AvatarFlowScreen({ store = identityStore }: { store?: IdentitySt
   useEffect(() => {
     if (phase === "signedOut") router.replace("/login");
     // Nothing picked — a reload, a typed address — leaves nothing to frame.
-    else if (phase === "signedIn" && file === null) router.replace(OPENER);
-  }, [phase, file, router]);
+    else if (phase === "signedIn" && heldFile === null) router.replace(OPENER);
+  }, [phase, heldFile, router]);
 
   useEffect(() => {
-    if (phase !== "signedIn" || file === null) return;
+    if (phase !== "signedIn" || heldFile === null) return;
     let cancelled = false;
     void guard
       .run(() => fetchMyProfile(client))
@@ -126,13 +178,16 @@ export function AvatarFlowScreen({ store = identityStore }: { store?: IdentitySt
     return () => {
       cancelled = true;
     };
-  }, [client, guard, phase, file]);
+  }, [client, guard, phase, heldFile]);
 
-  if (phase !== "signedIn" || file === null || src === null) return null;
+  const picked: AvatarCropPicked | null =
+    pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
+  if (phase !== "signedIn" || picked === null) return null;
 
   const leave = () => {
     releaseHeldPicture();
-    router.push(OPENER);
+    // A return: the profile restores its own place (Profile.md:105).
+    router.push(OPENER, { scroll: false });
   };
 
   /** Starts the picture's upload behind the gate (AvatarSeal.md:13, :23). */
@@ -148,8 +203,10 @@ export function AvatarFlowScreen({ store = identityStore }: { store?: IdentitySt
   };
 
   const next = async () => {
-    // Next refuses a second press while the picture is being encoded.
-    if (encoding) return;
+    // Next refuses a second press while the picture is being encoded, and
+    // every press while the last change settles; a refused pick moves
+    // nothing on (AvatarCrop.md:61).
+    if (encoding || settlingHeld || file === null) return;
     setEncoding(true);
     setRefusal(null);
     const bytes = await encodeProfilePicture({ file, crop });
@@ -164,7 +221,7 @@ export function AvatarFlowScreen({ store = identityStore }: { store?: IdentitySt
     startUpload(bytes);
   };
 
-  if (encoded !== null) {
+  if (encoded !== null && file !== null) {
     const held = upload.current;
     // The change, signed: the picture once it is up, prepared and signed for
     // the account that pressed — checked again before every leg.
@@ -226,19 +283,15 @@ export function AvatarFlowScreen({ store = identityStore }: { store?: IdentitySt
 
   return (
     <AvatarCrop
-      src={src}
+      picked={picked}
       crop={crop}
       onCrop={setCrop}
       onNext={() => void next()}
+      settling={settlingHeld}
+      opener="badge"
       onBack={leave}
       onLeave={leave}
-      problem={
-        refusal === null ? null : (
-          <p role="alert" data-testid="avatar-crop-refused" className="m-0 text-body-small text-error">
-            {refusal}
-          </p>
-        )
-      }
+      problem={refusal === null ? null : <AvatarCropRefusal>{refusal}</AvatarCropRefusal>}
     />
   );
 }

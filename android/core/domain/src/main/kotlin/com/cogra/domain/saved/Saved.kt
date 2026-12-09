@@ -136,6 +136,10 @@ sealed interface SavedNode {
         val authorHandle: String?,
         /** The post the comment's thread hangs under (`Comment.post`); null when none resolves. */
         val post: ThreadPost?,
+        /** Who removed it (`Comment.removal.by`); null where no mark was served. */
+        val removedBy: RemovalAgent? = null,
+        /** The author's account was deleted: a pointer names `a deleted account`, never the handle. */
+        val authorDeleted: Boolean = false,
     ) : SavedNode
 
     data class Person(
