@@ -2800,12 +2800,10 @@ your key, and it has no recovery code. Its lock can't be opened anymore.
 Your key, your draft and any opinions you kept pending here are gone — no
 one, including CoGra, can bring them back.` (the app's: `This app held
 the only copy …`); `Its lock` *blessed (jakob 2026-12-07, point 5)*; the body names no cause, one body for both makers of
-the lock (jakob 2026-12-04, question 28 (b)). With a recovery code, whose
-lock only a session ended elsewhere makes (the reader's own sign-out with
-a backup clears instead): `What you kept here is gone` / `Your draft and
-any opinions you kept pending here were locked when this account was
-signed out from another device, and that lock can't be opened anymore, so
-they're gone.` In the app the key was locked with the rest, so the key
+the lock (jakob 2026-12-04, question 28 (b)). With a recovery code: `What
+you kept here is gone` / `Your draft and any opinions you kept pending here
+were locked, and that lock can't be opened anymore, so they're gone.`, its
+body naming no cause either (jakob 2026-12-09). In the app the key was locked with the rest, so the key
 card under it says how to restore; a browser keeps a backed key out of
 every lock, so there the notice stands alone, no key card under it (jakob
 2026-12-04, question 27 (a)). Every heavy

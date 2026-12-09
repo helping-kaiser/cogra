@@ -14,7 +14,7 @@ ALWAYS feed.lockLostNotice.body reads This browser held the only copy of your ke
 
 ALWAYS feed.lockLostNotice.title reads What you kept here is gone GIVEN the account has a recovery code
 
-ALWAYS feed.lockLostNotice.body reads Your draft and any opinions you kept pending here were locked when this account was signed out from another device, and that lock can't be opened anymore, so they're gone. GIVEN the account has a recovery code
+ALWAYS feed.lockLostNotice.body reads Your draft and any opinions you kept pending here were locked, and that lock can't be opened anymore, so they're gone. GIVEN the account has a recovery code (jakob 2026-12-09)
 
 ALWAYS feed.lockLostNotice carries feed.lockLostNotice.dismiss alone, outlined, and no other control
 
