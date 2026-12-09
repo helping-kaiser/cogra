@@ -36,7 +36,7 @@ within a phase, order is flexible.
 | 7. At the L1 swap | 8 | **Q56, Q58, Q61, Q68, Q69, Q70, Q71, Q72** | What the seam exposes of the burn realization (its computational inputs and audit evidence); the write rule's second gate on the surface — whether a W2a stamp-wall refusal needs its own reading once real stamps exist (on the stand-in W2a cannot fire, so one `WRITE_RULE_FAILED` reads the solvency words); and who in CoGra is the deployment that publishes the marker policy, with which finality-breach response. Where the key ↔ address rule lives and what an address is; whether the record carries the pre-digests; whether CoGra claims the courtesy handshake; what ingestion verifies; and what of a stand-in world moves to the network ([l1-swap.md](implementation/l1-swap.md)). Deferred to the swap. |
 | 8. When everyone can tag anything | 1 | **Q59** | Semi-passable Types — whether a path may cross a Type along tag edges whose author the viewer reaches, at viewer-to-tagger strength. The sinks invariant stands until open tagging makes a topic's crowd worth routing through; stored so the option is not lost. |
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
-| 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23). It stays for good until decided. |
+| 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
 | — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — asked of the L1 team, nothing built until the specification settles the duty's scope. |
 
@@ -1005,7 +1005,7 @@ Q58 (the write rule's second gate on the surface).
 [architecture.md "The write path"](implementation/architecture.md#the-write-path)
 (step 5)
 **Status:** open (deferred — jakob, 2026-11-20; the L1 team answered
-the specification side 2026-11-23)
+the specification side 2026-11-23 and 2026-12-03)
 
 ### Context
 
@@ -1027,9 +1027,14 @@ ordering
 ([layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake),
 "Approval witness"); it names no moment after which an approved act
 can no longer be ordered. The L1 team confirmed that no such moment
-exists (2026-11-23), and the specification treats an act ordered
-after its content pair is gone as valid: a host can seal and order an
-act while declining its carriage (``def:graph:verified-act``).
+exists (2026-11-23, 2026-12-03), and the specification treats an act
+ordered after its content pair is gone as valid: a host can seal and
+order an act while declining its carriage (``def:graph:verified-act``).
+No act withdrawing an approved, unaccepted act is planned. A second
+act formed under the same identifier can be accepted instead, after
+which the first no longer can; forming it does not revoke the first,
+and nothing promises which of the two is selected (the L1 team's
+answer, 2026-12-03).
 
 ### The question
 

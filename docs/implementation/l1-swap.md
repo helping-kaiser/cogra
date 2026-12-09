@@ -482,34 +482,39 @@ rule.
   host's holding, not CoGra's.
 - *Web and Android.* No change while a forget request is made in the
   author's session: the courtesy standard accepts a signature or
-  equivalent attributable authentication (Q70), and that CoGra's
-  session check is enough is the L1 author's reading ("Open" below).
+  equivalent attributable authentication (Q70), and CoGra's session
+  check meets it where it attributes the request to the author (the
+  L1 team's answer, 2026-11-23).
   The receipt the standard asks for is the server's.
 
 **Open.** Whether removal is expressed in the courtesy vocabulary, and
 whether CoGra adopts the courtesy rendering default (absent, authored
 emptiness, unavailable, unknown) or documents its own: both under
 [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent).
-The L1 team confirmed (2026-11-23) that an approval does not lapse and
-no moment bounds the ordering of an approved act; an act ordered after
-its content pair is gone is valid (``def:graph:verified-act``). How
-long CoGra keeps that content:
+The L1 team confirmed (2026-11-23, 2026-12-03) that an approval does
+not lapse and no moment bounds the ordering of an approved act; an
+act ordered after its content pair is gone is valid
+(``def:graph:verified-act``). How long CoGra keeps that content:
 [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered).
-No text lets an author withdraw an approval; a forget ends carriage,
-not the approval. Holding is a fact, not an undertaking
-(``def:graph:holder``), but a recipient that cannot complete
-validation while honoring immediate deletion declines rather than
-issue a false deletion receipt
+The text promises no approved act that it is ever accepted, and no
+act withdrawing an approved, unaccepted act is planned; a forget ends
+carriage, not the approval. A second act formed under the same
+identifier can be accepted instead, after which the first no longer
+can, but forming it does not revoke the first and nothing promises
+which of the two is selected (the L1 team's answer, 2026-12-03).
+Holding is a fact, not an undertaking (``def:graph:holder``), but a
+recipient that cannot complete validation while honoring immediate
+deletion declines rather than issue a false deletion receipt
 (``def:graph:requested-publication-intent``): a host that keeps the
 dependency opening for the act's life declines a forget for it. A
 later request is signed or uses equivalent attributable
 authentication, and the recipient verifies controller authority
-(``def:graph:requested-publication-intent``); that the recipient's
-own check of an authenticated session is enough is the L1 author's
-reading. A removal on a legal order is a holder ceasing to hold, which
-wrongs no one (``def:graph:holder``); no text governs a custodian's
-stated reason. A receipt for
-carriage: [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt).
+(``def:graph:requested-publication-intent``); an authenticated session
+meets this where the recipient's own check attributes it to the
+controller (the L1 team's answer, 2026-11-23). A removal on a legal
+order is a holder ceasing to hold, which wrongs no one
+(``def:graph:holder``); no text governs a custodian's stated reason.
+A receipt for carriage: [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt).
 An act CoGra does not carry:
 [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry).
 
@@ -821,7 +826,7 @@ Nothing here builds Layer 1 into the stand-in.
 | What ingestion verifies of a host CoGra does not run | §3.3 | [Q71](../open-questions.md#q71--what-ingestion-verifies-of-a-host-it-does-not-run), [Q64](../open-questions.md#q64--whether-ingestion-checks-that-the-carried-pair-opens-the-witness) |
 | The declaration-end rule's four edges | §3.3 | the L1 author's reading (2026-11-23) |
 | How long the GC keeps an approved, never-ordered act's row and content | §3.4 | [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered) |
-| Whether the recipient's check of an authenticated session is enough for a later request | §3.4 | the L1 author's reading (2026-11-23); [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
+| Whether the recipient's check of an authenticated session is enough for a later request | §3.4 | yes where the check attributes the request to the author (the L1 team, 2026-11-23); [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
 | A carriage receipt; an act CoGra does not carry | §3.4 | [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt), [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry) |
 | A deferral's verdict; whether the network's host claims issuance | §3.5 | [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author); the network's claim undecided, the channel unanswered (2026-11-23) |
 | W2a on the surface | §3.5, §3.7 | [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface) |
