@@ -561,7 +561,6 @@ describe("TopicView", () => {
     const back = await screen.findByTestId("tagPage.header.back");
     expect(back).toHaveAttribute("href", "/posts/p1?comment=c2&from=saved");
     expect(back).toHaveAttribute("aria-label", "Back to the comments");
-    expect(back).toHaveTextContent("Back to the comments");
   });
 
   // History.md:57: a History tag card's page reads Back to History.

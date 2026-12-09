@@ -3273,7 +3273,12 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expect(await screen.findByTestId(byNode("postDetail.card.authorChip"))).toHaveAttribute("href", "/u/alice?from=post%3Ap1");
-    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute("href", "/u/bob");
+    // A comment's author is a door out of the thread: the profile reads
+    // `Back to the comments` (ProfileOther.md:105).
+    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute(
+      "href",
+      "/u/bob?from=comments%3Ap1%3Ac1",
+    );
   });
 
   // ONE LINE, TWO CHIPS, THEN THE COUNTS on the post and on every comment
@@ -3800,8 +3805,9 @@ describe("PostView", () => {
       renderWithProviders(<PostView postId="p1" from="saved" />);
       await openComments();
       const origin = encodeURIComponent(commentsOrigin("p1", "c1", "saved"));
+      // The chip's door is the link inside its registered pill.
       expect(
-        await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust")),
+        (await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust"))).querySelector("a"),
       ).toHaveAttribute("href", `/topics/rust?from=${origin}`);
       expect(
         screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1")),
@@ -3854,7 +3860,9 @@ describe("PostView", () => {
       await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
       // The reader follows c2's tag chip out of the thread.
-      fireEvent.click(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c2/rust")));
+      fireEvent.click(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c2/rust")).querySelector("a")!,
+      );
       first.unmount();
       expect(threadReads).toBe(1);
       expect(branchReads).toBe(1);
@@ -3870,7 +3878,7 @@ describe("PostView", () => {
       expect(branchReads).toBe(1);
       expect(resolves).toBe(0);
       // The post's own back arrow still names where the post was opened from.
-      expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveTextContent("Back to feed");
+      expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveAttribute("aria-label", "Back to feed");
     });
 
     it("spends the held thread: a later arrival opens the post as it always did", async () => {
@@ -3878,7 +3886,7 @@ describe("PostView", () => {
       const first = renderWithProviders(<PostView postId="p1" />);
       await openComments();
       fireEvent.click(
-        await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust")),
+        (await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine.tag", "c1/rust"))).querySelector("a")!,
       );
       first.unmount();
       // The browser's back onto the detail the thread was raised over.
