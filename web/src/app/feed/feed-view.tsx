@@ -281,6 +281,9 @@ const LOADING: DataNode = { path: "feed.loading" };
 /** The first page says `Loading…` only once it is this late (Feed.md:15). */
 export const FIRST_LOADING_AFTER_MS = 200;
 const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
+/** A member's empty feed (Feed.md:29), `FeedFirstPage`'s `EmptyState`. */
+export const NOTHING_HERE_YET = "Nothing here yet — write the first post.";
+const EMPTY: DataNode = { path: "feed.empty" };
 /** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 const MORE_FAULT: DataNode = { path: "feed.moreFault" };
@@ -1038,48 +1041,6 @@ export function FeedView({
       <div className="flex flex-col gap-4 px-6 py-4 [&:not(:has(>:not(section:empty)))]:hidden">
         {/* The account-status banners ride the active tab (design.md §6). */}
         {phase === "signedIn" && <StatusBanners />}
-        {faultShown && (
-          // With posts on screen the fault means "stale", not "gone": the
-          // loaded posts stay readable under it, Retry beside the line
-          // (Feed.md:21, `FeedFirstPage`'s `refreshFault`). With nothing on
-          // screen it is the whole list's fault, the line over an outlined
-          // Retry (Feed.md:17, `fault`). A failed page fetch surfaces where the
-          // page would have been instead (web.md "Design guidelines").
-          <div
-            className={posts.length > 0 ? "flex items-center gap-3" : "flex flex-col items-start gap-3 py-2"}
-            {...testAttributes(posts.length > 0 ? REFRESH_FAULT : FAULT)}
-          >
-            <TransportError testId="feed-transport-error" message={FEED_FAULT} />
-            <Button
-              testId="feed-retry"
-              variant="outline"
-              size="sm"
-              selfStart={posts.length === 0}
-              node={part(posts.length > 0 ? REFRESH_FAULT : FAULT, "retry")}
-              onClick={() => {
-                setLoading(true);
-                refresh();
-              }}
-            >
-              Retry
-            </Button>
-          </div>
-        )}
-        {firstLate && (
-          <p
-            role="status"
-            aria-live="polite"
-            {...testAttributes(LOADING)}
-            className="text-body-medium text-on-surface-variant"
-          >
-            Loading…
-          </p>
-        )}
-        {!loading &&
-          transportFault === null &&
-          filter.kinds.length > 0 &&
-          shown.length === 0 &&
-          !hasNextPage && <p data-testid="feed-empty">Nothing here yet — write the first post.</p>}
       </div>
       {/* EVERY KIND OFF (FeedNothing.md): the empty state stands alone — no
           seen separator, no rows — says what is off, and offers the way back.
@@ -1151,6 +1112,59 @@ export function FeedView({
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
             </li>
           )}
+          {/* THE FEED'S OWN LINES STAND IN THE POSTS' PLACE (Feed.md:13, jakob
+              2026-11-30; `FeedFirstPage`): below every head card above, each
+              at the board's 16px inset, and the refresh fault directly above
+              the first post (:21). The head cards come from other reads, and a
+              fault is said where the thing it is about stands. */}
+          {faultShown && (
+            <li key="fault" className="px-4">
+              {/* With posts on screen the fault means "stale", not "gone": the
+                  loaded posts stay readable under it, Retry beside the line
+                  (:21, `refreshFault`). With nothing on screen it is the whole
+                  list's fault, the line over an outlined Retry (:17, `fault`). */}
+              <div
+                className={posts.length > 0 ? "flex items-center gap-3" : "flex flex-col items-start gap-3 py-2"}
+                {...testAttributes(posts.length > 0 ? REFRESH_FAULT : FAULT)}
+              >
+                <TransportError testId="feed-transport-error" message={FEED_FAULT} />
+                <Button
+                  testId="feed-retry"
+                  variant="outline"
+                  size="sm"
+                  selfStart={posts.length === 0}
+                  node={part(posts.length > 0 ? REFRESH_FAULT : FAULT, "retry")}
+                  onClick={() => {
+                    setLoading(true);
+                    refresh();
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            </li>
+          )}
+          {firstLate && (
+            <li key="loading" className="px-4">
+              <p
+                role="status"
+                aria-live="polite"
+                {...testAttributes(LOADING)}
+                className="text-body-medium text-on-surface-variant"
+              >
+                Loading…
+              </p>
+            </li>
+          )}
+          {!loading &&
+            transportFault === null &&
+            filter.kinds.length > 0 &&
+            shown.length === 0 &&
+            !hasNextPage && (
+              <li key="empty" className="px-4">
+                <EmptyState testId="feed-empty" node={EMPTY} title={NOTHING_HERE_YET} />
+              </li>
+            )}
           {shown.map((post, index) => (
             <Fragment key={post.id}>
               {index === seenFrom && <SeenSeparator />}

@@ -272,7 +272,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toHaveTextContent("First");
     expect(screen.queryByTestId("feed-borrowed-view-action")).not.toBeInTheDocument();
     expect(screen.getByTestId("feed-post-p1-link")).toHaveAttribute("href", "/posts/p1");
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // A FEED POST IS A FULL-WIDTH CONTAINER with 8px of surface as the seam
@@ -942,7 +942,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId("feed.borrowedViewBand")).toBeInTheDocument();
     // The band's read and the ranking's own viewer read (Apollo may answer
     // both with one request when they are in flight together).
-    await screen.findByTestId("feed-empty");
+    await screen.findByTestId(byNode("feed.empty"));
     const before = reads;
 
     act(() => announceStanceSigned());
@@ -1009,7 +1009,7 @@ describe("FeedView", () => {
     );
     server.use(meHandler(), borrowedViewHandler(null));
     renderWithProviders(<FeedView />, { store: signedInStore() });
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
   });
 
@@ -1018,7 +1018,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-back")).not.toBeInTheDocument();
   });
 
@@ -1027,7 +1027,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
   });
 
   // THE NEXT PAGE ARRIVES BECAUSE THE READER KEPT GOING (design readme §13,
@@ -1675,10 +1675,10 @@ describe("FeedView", () => {
         renderWithProviders(<FeedView />);
         await act(async () => void (await vi.advanceTimersByTimeAsync(FIRST_LOADING_AFTER_MS - 1)));
         expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
-        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
         await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
         expect(screen.getByTestId(byNode("feed.loading"))).toHaveTextContent(/^Loading…$/);
-        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
         release();
         await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
       } finally {
@@ -1724,8 +1724,15 @@ describe("FeedView", () => {
   // line, stand below every head card ... in the posts' place (jakob
   // 2026-11-30, 16e; `FeedFirstPage` draws every line under the head cards).
   describe("the feed's own lines stand below the head cards (Feed.md:13)", () => {
+    // One object: `useSyncExternalStore` reads a new snapshot as a change.
+    const applying: RegistrationProgress = {
+      kind: "awaitingApproval",
+      emailVerified: false,
+      keyAttached: true,
+      keyOnDevice: true,
+    };
     const applicantFlow: RegistrationFlow = {
-      progress: () => ({ kind: "awaitingApproval", emailVerified: false, keyAttached: true, keyOnDevice: true }),
+      progress: () => applying,
       subscribe: () => () => {},
       ensureAdvancing: () => {},
       consumeLanded: () => false,
@@ -2180,7 +2187,7 @@ describe("FeedView's ranked data path", () => {
     await screen.findByTestId("feed.seenSeparator");
     expect(tailIds()).toEqual(["p1", "p2"]);
     expect(cardIds()).toEqual(["p1", "p2"]);
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // PR-83's named device test (jakob, seam 199: "seen list is
