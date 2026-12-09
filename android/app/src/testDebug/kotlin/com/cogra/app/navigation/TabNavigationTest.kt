@@ -545,11 +545,11 @@ class TabNavigationTest {
         memberOnTheFeed()
         openExploreTab()
         // The door sits under the Sky's card: scroll the rest view to it first.
-        compose.onNodeWithTag("explore_rest").performScrollToNode(hasTestTag("explore.topics"))
-        compose.onNodeWithTag("explore.topics_open").performClick()
+        compose.onNodeWithTag("explore_rest").performScrollToNode(hasTestTag("explore.yourTagsDoor"))
+        compose.onNodeWithTag("explore.yourTagsDoor_open").performClick()
         waitUntilOn { onTop<YourTopics>() }
         compose.onAllNodesWithTag("explore.bottomBar").fetchSemanticsNodes().let { assertThat(it).isEmpty() }
-        compose.onNodeWithTag("yourTopics.header.back").performClick()
+        compose.onNodeWithTag("yourTags.header.back").performClick()
         waitUntilOn { onTop<Explore>() }
         assertLit("search")
     }
