@@ -74,9 +74,9 @@ WHEN an act on a card does not go through, whether no answer came or a refusal -
 
 WHEN a form's submit gets no answer -> every field keeps what was typed AND the fault line stands on the form
 
-WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry
+WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry, save on the stream, where the error snackbar says it (Reel.md)
 
-ALWAYS a failure is never carried on the snackbar
+ALWAYS a failure is never carried on the snackbar, save on a surface with no calm place of its own for a line, today the stream alone, where it rides the error snackbar (Reel.md, ReelMenu.md; jakob 2026-12-09)
 
 WHEN the attempt read back after a fault finds part of the batch landed and the rest not -> the acts card stays AND each landed row reads Landed in its count's slot, in the quiet register AND the total counts only the rest, as 2 things, signed together AND the commit reads Sign 2 things, signing only the rest AND the way out reads Close AND NEVER a landed part is signed again
 

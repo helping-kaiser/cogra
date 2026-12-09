@@ -132,15 +132,35 @@ WHEN tap reel.rail.stance.anchor -> the same pad opens over the clip AND the cli
 
 WHEN the pad over the clip closes GIVEN the clip was playing when the pad opened -> the stream resumes the same clip at its position
 
-WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. followed by reel.rail.stanceLine.retry, Retry, both in the plate's white, on the stream's plate AND NEVER reel.snackbar carries the failure
+WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar reads That didn't sign. in its error form, reel.snackbar.icon before reel.snackbar.message and reel.snackbar.action reading Retry AND NEVER a line stands beside the face (jakob 2026-12-09)
 
-WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.anchor.face stays where it was AND the hold stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER reel.rail.stanceLine carries it AND NEVER reel.snackbar carries the failure
+WHEN tap reel.snackbar.action GIVEN the hold did not sign -> the same hold is signed again AND reel.snackbar goes AND the closed ring stands around reel.rail.stance.anchor.face while it signs, as after the hold
 
-ALWAYS the door card at the feed's head is the one signal that a hold on the stream now waits on DidntSign, and the stream shows nothing of it, no snackbar and no mark on reel.rail.stance.anchor.face (jakob 2026-12-07, point 3 (a), "for now")
+WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.anchor.face stays where it was AND reel.snackbar reads Can't reach the server — this may or may not have gone through. in its error form, reel.snackbar.icon before reel.snackbar.message and reel.snackbar.action reading Retry (jakob 2026-12-09)
 
-WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
+WHEN tap reel.snackbar.action GIVEN the hold got no word back -> the server is asked what became of the hold first AND reel.snackbar goes AND the face moves once the hold proves taken AND the same hold is signed again once it proves not taken AND NEVER a second hold is signed
 
-ALWAYS a line on the stream's plate stands until it is answered, another act is made on the same face or the clip leaves the screen, and never fades on a timer
+WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar reads You can't sign right now. in its error form, reel.snackbar.icon before reel.snackbar.message AND NEVER reel.snackbar.action appears (jakob 2026-12-09)
+
+ALWAYS the error form of reel.snackbar is the house snackbar's bar with reel.snackbar.icon, the error glyph, before reel.snackbar.message in the bar's own ink, at the house snackbar's place above reel.bottomBar, announced as an alert (jakob 2026-12-09)
+
+ALWAYS reel.snackbar in its error form stays until it is answered or dismissed and never leaves on a timer GIVEN it carries reel.snackbar.action (jakob 2026-12-09)
+
+ALWAYS reel.snackbar in its error form leaves by itself after 10s GIVEN it carries no reel.snackbar.action (jakob 2026-12-09)
+
+WHEN swipe reel.snackbar away -> it leaves at once, whether it carries reel.snackbar.action or not (jakob 2026-12-09)
+
+ALWAYS reel.snackbar in its error form carries reel.snackbar.close at its end, and Escape closes it, GIVEN there is no swipe, as on the web on a desktop (jakob 2026-12-09)
+
+ALWAYS reel.snackbar in its error form carries no reel.snackbar.close GIVEN a swipe takes it away, as in the app and on the web on a phone (jakob 2026-12-09)
+
+WHEN tap reel.snackbar.close or press Escape GIVEN reel.snackbar stands in its error form -> it leaves as a swipe takes it away
+
+WHEN a hold's error snackbar leaves unanswered, swiped away, closed, replaced by a newer snackbar or left by closing the stream, GIVEN it carried reel.snackbar.action -> the hold stands as a row on DidntSign in the same words, its Retry signing the hold again, or asking the server first after no word back AND the feed's head carries its door card (jakob 2026-12-09)
+
+WHEN the write rule's refusal leaves -> NEVER the hold stands as a row on DidntSign
+
+ALWAYS a line on the stream's plate stands until it is answered or the clip leaves the screen, and never fades on a timer
 
 WHEN tap reel.rail.comments -> the same comments sheet opens over the clip AND the clip stops
 

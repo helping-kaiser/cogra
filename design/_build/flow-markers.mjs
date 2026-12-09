@@ -1669,9 +1669,11 @@ Object.assign(FLOW_MARKERS, {
     // comes before the caption, so the first bare Retry is the face's), and
     // the load-more fault's Retry at the caption's head.
     { n: 16, find: 'aria-label="Play this video"', tag: "button" },
-    // The stage's own two Retries (`unloaded`, round 50 act 3; `unloaded-bare`,
-    // round 73) come first in the markup, so the face's is the third bare Retry.
-    { n: 17, find: ">Retry</button>", tag: "button", skip: 2 },
+    // The bare Retries in markup order: the stage's two (`unloaded`, round 50
+    // act 3; `unloaded-bare`, round 73), the caption's load-more (18, by its
+    // label), then the error snackbar's (jakob 2026-12-09): `unsigned`'s
+    // signs again (17), `no-word-back`'s asks the server first (21).
+    { n: 17, find: ">Retry</button>", tag: "button", skip: 3 },
     { n: 18, find: 'aria-label="Retry loading more"', tag: "button" },
     // The rail's ⋮ (round 49, M2): the post's menu over the stream.
     { n: 19, find: 'aria-label="More on this post"', tag: "button" },
@@ -1679,6 +1681,10 @@ Object.assign(FLOW_MARKERS, {
     // same Retry alone on the black where the cover did not load (round 73).
     { n: 20, find: ">Retry</button>", tag: "button" },
     { n: 20, find: ">Retry</button>", tag: "button", skip: 1 },
+    { n: 21, find: ">Retry</button>", tag: "button", skip: 4 },
+    // The error snackbar's close control, drawn in each of its three copies
+    // (the `device` chip's desktop shows it): one control, one number.
+    { n: 22, find: 'aria-label="Close"', tag: "button", all: true },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1710,8 +1716,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Remove</button>", tag: "button" },
     // `emptied` (round 73): the hide's snackbar, its Undo.
     { n: 12, find: ">Undo</button>", tag: "button" },
-    // `own-remove-failed` (round 83 part g): the closed removal's Retry on the rail.
+    // `own-remove-failed` (round 83 part g): the closed removal's Retry, on the
+    // error snackbar (jakob 2026-12-09), and its close control on a desktop.
     { n: 13, find: ">Retry</button>", tag: "button" },
+    { n: 14, find: 'aria-label="Close"', tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.

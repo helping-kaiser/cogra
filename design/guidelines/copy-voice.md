@@ -1252,8 +1252,8 @@ a quick answer never flashes a word.
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
-  is, save a hold on the stream that got no word back, which is a row here
-  (jakob 2026-12-04, question 4).
+  is, save a hold on the stream whose error snackbar left unanswered, which
+  is a row here (jakob 2026-12-04, question 4; jakob 2026-12-09).
 - `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
   door to the page, a card at the feed's head, last of the head cards, as
   long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
@@ -1269,7 +1269,10 @@ a quick answer never flashes a word.
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s,
   `RemoveConfirm`'s and `CommentRemoveConfirm`'s `closedRemoving` and
-  `closedFailed`.
+  `closedFailed`. On the stream a removal after `Close` shows no wait word,
+  and its failure rides the error snackbar, `That didn't go through.` with
+  `Retry`, never a row on `Didn't sign` (`ReelMenu`'s `own-remove-failed`;
+  jakob 2026-12-09).
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1619,9 +1622,8 @@ that was no, and no answer at all:
 - `That's the last clip here.` — the stream's last clip, at its caption's
   head: a fact, no way on, since the list simply ends (`Reel`'s `end`;
   RL-G4; *new 2026-10-12, drafted — its wording jakob's at review*). A
-  hold that did not sign over a clip keeps the row line's words, `That
-  didn't sign.` · `Retry` and `You can't sign right now.`, beside the
-  face (RL-G8).
+  hold over a clip that did not sign, was refused or got no word back is
+  said in the error snackbar (*One rule for a refused or failed act*).
 
 ## Faults by code
 
@@ -1716,6 +1718,19 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   2026-10-05).
 - A hold's row: `That didn't sign.` with `Retry`. **Drawn** on
   `RowSigning`.
+- The stream, the one surface with no calm place of its own for a line:
+  the error snackbar, the house bar with the error glyph before the
+  message, the message in the bar's own ink (jakob 2026-12-09). A hold that
+  did not sign, `That didn't sign.` with `Retry`; the write rule's refusal,
+  `You can't sign right now.`, no action, gone after 10 seconds; a hold
+  that got no word back, `Can't reach the server — this may or may not
+  have gone through.` with `Retry`, which asks the server first; a removal
+  after `Close` that did not go through, `That didn't go through.` with
+  `Retry`. With `Retry` it stays until answered or dismissed; a hold's
+  snackbar that leaves unanswered becomes its row on `Didn't sign`.
+  **Drawn** on `Reel`'s `unsigned`, `refused` and `no-word-back` and
+  `ReelMenu`'s `own-remove-failed`; the close control where there is no
+  swipe on their `device` = `desktop`.
 - A read with nothing loaded: the house line's noun form, `Can't reach
   the server — {what} can't load right now.` A whole surface's read sets
   it over an outlined `Retry`
@@ -1769,13 +1784,12 @@ taken):
   action row, the face level with the other actions (*blessed (jakob
   2026-12-04, question 4)*). **Drawn** on `RowSigning`'s `failure` =
   `no-word-back`.
-- A hold on the stream: the rail's plate cannot hold the sentence, so the
-  hold stands as an opinion's row on `Didn't sign` in the same words, its
-  `Retry` asking the server first, then gone if the hold was taken or
+- A hold on the stream: the error snackbar says the sentence with
+  `Retry`, which asks the server first (jakob 2026-12-09); left unanswered,
+  the hold stands as an opinion's row on `Didn't sign` in the same words,
+  its `Retry` asking the server first, then gone if the hold was taken or
   signed again if it was not (jakob 2026-12-04, question 4). **Drawn** on
-  `DidntSign`'s `stream-hold`. The stream's other hold lines, `That didn't
-  sign.` with `Retry` and `You can't sign right now.`, stay on the plate
-  (*blessed (jakob 2026-12-07, 4b)*).
+  `Reel`'s `no-word-back` and `DidntSign`'s `stream-hold`.
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the

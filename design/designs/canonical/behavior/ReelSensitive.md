@@ -36,9 +36,7 @@ WHEN tap reel.stage.veil or reel.caption.show GIVEN the device suppresses autopl
 
 WHEN swipe up on reel.stage -> the next clip in the same list takes the screen AND this one stays veiled
 
-WHEN the hold's signing does not go through -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads That didn't sign. in the failure voice followed by reel.rail.stanceLine.retry, Retry, on the stream's plate AND NEVER reel.snackbar carries the failure
-
-WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.rail.stanceLine beside it reads You can't sign right now. in the quiet secondary ink, on the stream's plate AND NEVER reel.rail.stanceLine.retry appears
+WHEN the hold's signing does not go through, gets no word back or is refused by the write rule -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar says it in its error form, as on the unveiled stream (Reel.md) AND NEVER the clip unveils (jakob 2026-12-09)
 
 ALWAYS a reveal holds for every move inside the app until the app is fully closed or the media is hard reset
 

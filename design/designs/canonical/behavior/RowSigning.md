@@ -8,11 +8,7 @@ WHEN a pad or a dialog over it, or the kept picks' seal, is closed while its sig
 
 WHEN the signing does not go through GIVEN its pad, its dialog or the kept picks' seal was closed while it signed -> the ring goes AND the face stays where it was AND the act stands as a row on DidntSign AND NEVER a row line stands AND NEVER the snackbar carries the failure
 
-ALWAYS a press-and-hold is not a closed surface: its failure stays on the target's row, where the reader's finger is, and never becomes a row on DidntSign, save a hold on the stream that got no word back (Reel.md)
-
-WHEN a hold on the stream gets no word back -> the hold stands as a row on DidntSign, an opinion's row in the no-word-back words, its Retry asking the server first AND the feed's head carries its door card AND NEVER the rail's plate carries the line (jakob 2026-12-04, question 4)
-
-ALWAYS the feed's door card is the one signal of that row, the stream showing nothing of it (jakob 2026-12-07, point 3 (a), "for now"; Reel.md)
+ALWAYS a press-and-hold is not a closed surface: its failure stays on the target's row, where the reader's finger is, and never becomes a row on DidntSign, save a hold on the stream, whose failure the error snackbar says and whose snackbar left unanswered stands as its row there (Reel.md; jakob 2026-12-09)
 
 WHEN the hold's signing has not answered 200ms after the hold -> a visually hidden status speaks Signing… AND NEVER Signing… is drawn
 
