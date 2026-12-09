@@ -2215,6 +2215,50 @@ describe("FeedView's seen tracker", () => {
     unmount();
     await waitFor(() => expect(marked).toEqual([["p1"]]));
   });
+
+  // History.md:7 — "the reader's own posts and comments join History as
+  // anything else does" (finding 1.3.15). The trace: an own card, landed or
+  // still settling, wholly in view in the tracked list, is queued and sent like
+  // any other card.
+  it.each([
+    ["landed", false],
+    ["settling", true],
+  ])("queues and sends the reader's own %s post once it stands wholly in view", async (_, pending) => {
+    const marked: unknown[] = [];
+    const own = {
+      ...post("p-own", "Mine", pending),
+      author: {
+        __typename: "User",
+        id: "acct-1",
+        handle: "ada",
+        displayName: { __typename: "ModeratedText", value: null },
+        avatar: null,
+      },
+    };
+    server.use(
+      ...rankedFeed([own, post("p2", "Theirs")]),
+      meHandler(),
+      gqlLink.mutation("MarkSeen", ({ variables }) => {
+        marked.push(variables.nodes);
+        return HttpResponse.json({
+          data: { markSeen: { __typename: "MarkSeenPayload", ok: true, userErrors: [] } },
+        });
+      }),
+    );
+    const { unmount } = renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p2"));
+    const [mine, theirs] = ["p-own", "p2"].map(
+      (id) => document.querySelector(`[data-seen-id="${id}"]`) as HTMLElement,
+    );
+    expect(mine).not.toBeNull();
+    await whenObserved(mine, theirs);
+    intersectEach([
+      { target: mine, ratio: 1 },
+      { target: theirs, ratio: 1 },
+    ]);
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p-own", "p2"]]));
+  });
 });
 
 // THE STREAM ON THE FEED IT NARROWS (Reel.md:3; ranked-feed-api §4.12 BD-4):
