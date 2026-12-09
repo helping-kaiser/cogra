@@ -272,7 +272,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId(byNode("feed.card", "p1"))).toHaveTextContent("First");
     expect(screen.queryByTestId("feed-borrowed-view-action")).not.toBeInTheDocument();
     expect(screen.getByTestId("feed-post-p1-link")).toHaveAttribute("href", "/posts/p1");
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // A FEED POST IS A FULL-WIDTH CONTAINER with 8px of surface as the seam
@@ -942,7 +942,7 @@ describe("FeedView", () => {
     expect(await screen.findByTestId("feed.borrowedViewBand")).toBeInTheDocument();
     // The band's read and the ranking's own viewer read (Apollo may answer
     // both with one request when they are in flight together).
-    await screen.findByTestId("feed-empty");
+    await screen.findByTestId(byNode("feed.empty"));
     const before = reads;
 
     act(() => announceStanceSigned());
@@ -1009,7 +1009,7 @@ describe("FeedView", () => {
     );
     server.use(meHandler(), borrowedViewHandler(null));
     renderWithProviders(<FeedView />, { store: signedInStore() });
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-borrowed-view")).not.toBeInTheDocument();
   });
 
@@ -1018,7 +1018,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
     expect(screen.queryByTestId("feed-back")).not.toBeInTheDocument();
   });
 
@@ -1027,7 +1027,7 @@ describe("FeedView", () => {
       ...rankedFeed([]),
     );
     renderWithProviders(<FeedView />);
-    expect(await screen.findByTestId("feed-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("feed.empty"))).toBeInTheDocument();
   });
 
   // THE NEXT PAGE ARRIVES BECAUSE THE READER KEPT GOING (design readme §13,
@@ -1675,10 +1675,10 @@ describe("FeedView", () => {
         renderWithProviders(<FeedView />);
         await act(async () => void (await vi.advanceTimersByTimeAsync(FIRST_LOADING_AFTER_MS - 1)));
         expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
-        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
         await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
         expect(screen.getByTestId(byNode("feed.loading"))).toHaveTextContent(/^Loading…$/);
-        expect(screen.queryByTestId("feed-empty")).toBeNull();
+        expect(screen.queryByTestId(byNode("feed.empty"))).toBeNull();
         release();
         await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
       } finally {
@@ -1717,6 +1717,91 @@ describe("FeedView", () => {
       release();
       await screen.findByTestId(byNode("feed.card", "p1"));
       expect(screen.queryByTestId(byNode("feed.loading"))).toBeNull();
+    });
+  });
+
+  // Feed.md:13 ALWAYS the feed's own lines, its wait, its faults and its empty
+  // line, stand below every head card ... in the posts' place (jakob
+  // 2026-11-30, 16e; `FeedFirstPage` draws every line under the head cards).
+  describe("the feed's own lines stand below the head cards (Feed.md:13)", () => {
+    // One object: `useSyncExternalStore` reads a new snapshot as a change.
+    const applying: RegistrationProgress = {
+      kind: "awaitingApproval",
+      emailVerified: false,
+      keyAttached: true,
+      keyOnDevice: true,
+    };
+    const applicantFlow: RegistrationFlow = {
+      progress: () => applying,
+      subscribe: () => () => {},
+      ensureAdvancing: () => {},
+      consumeLanded: () => false,
+      reset: () => {},
+    };
+
+    function renderApplicant() {
+      server.use(meHandler("APPLICANT"));
+      return renderWithProviders(<FeedView store={fakeIdentityStore()} />, {
+        store: signedInStore(),
+        flow: applicantFlow,
+      });
+    }
+
+    /** Each head in turn stands before `line`, which stands in the list. */
+    function expectBelow(line: HTMLElement, heads: readonly HTMLElement[]) {
+      expect(screen.getByTestId("feed-list")).toContainElement(line);
+      for (const head of heads) {
+        expect(head.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+    }
+
+    it("the sidecar and the registry rule it", () => {
+      expect(lawOf("Feed")).toContain(
+        "ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below every head card, the security notice, the applicant's cards, the vouch card, a notice card and feed.didntSign, in the posts' place",
+      );
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+      expect(Object.keys(registry.screens.Feed!.nodes)).toEqual(
+        expect.arrayContaining(["feed.loading", "feed.fault", "feed.fault.retry", "feed.refreshFault", "feed.empty"]),
+      );
+    });
+
+    it("Loading… stands under the applicant's cards, never above them", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.use(...rankedFeed([post("p1", "First")], feedReads(), { holdWindow: (call) => (call === 1 ? held : undefined) }));
+      renderApplicant();
+      const loading = await screen.findByTestId(byNode("feed.loading"), {}, { timeout: 1000 });
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(loading, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+      act(() => release());
+      await screen.findByTestId(byNode("feed.card", "p1"));
+    });
+
+    it("the first page's fault stands under the applicant's cards", async () => {
+      server.use(gqlLink.query("FeedRanking", () => HttpResponse.error()));
+      renderApplicant();
+      const fault = await screen.findByTestId(byNode("feed.fault"));
+      const verify = await screen.findByTestId("feed.verifyCard");
+      expectBelow(fault, [
+        screen.getByTestId("feed-security-notice"),
+        screen.getByTestId("feed-applicant-cards"),
+        verify,
+      ]);
+    });
+
+    it("the empty line stands under the did-not-land card", async () => {
+      searchParams = new URLSearchParams("compose=expired");
+      server.use(...rankedFeed([]), meHandler());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const empty = await screen.findByTestId(byNode("feed.empty"));
+      expect(empty).toHaveTextContent(/^Nothing here yet — write the first post\.$/);
+      expectBelow(empty, [screen.getByTestId("feed-security-notice"), await screen.findByTestId("compose-expired")]);
     });
   });
 
@@ -1961,6 +2046,8 @@ describe("FeedView's ranked data path", () => {
     expect(fault.textContent).not.toMatch(/posts/i);
     expect(within(fault).getByTestId(byNode("feed.refreshFault.retry"))).toHaveTextContent("Retry");
     expect(screen.queryByTestId(byNode("feed.fault"))).toBeNull();
+    // Directly above the first post (Feed.md:21): the list's row before it.
+    expect(fault.closest("li")?.nextElementSibling).toContainElement(screen.getByTestId(byNode("feed.card", "p1")));
     scroller.remove();
   });
 
@@ -2100,7 +2187,7 @@ describe("FeedView's ranked data path", () => {
     await screen.findByTestId("feed.seenSeparator");
     expect(tailIds()).toEqual(["p1", "p2"]);
     expect(cardIds()).toEqual(["p1", "p2"]);
-    expect(screen.queryByTestId("feed-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("feed.empty"))).not.toBeInTheDocument();
   });
 
   // PR-83's named device test (jakob, seam 199: "seen list is
