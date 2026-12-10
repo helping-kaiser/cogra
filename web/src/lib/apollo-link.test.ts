@@ -11,6 +11,7 @@ import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LogInDocument, UploadMediaDocument } from "@/__generated__/graphql";
+import { setDefaultXhrForTests } from "./api/bounded-fetch";
 import { authorizedLink } from "./apollo-link";
 import type { TokenStore } from "@/lib/session/token-store";
 import { FakeXhr } from "@/test/fake-xhr";
@@ -49,7 +50,7 @@ describe("the terminating link", () => {
     // A body of bytes rides XMLHttpRequest, whose upload progress the request
     // bound reads (`api/bounded-fetch.ts`).
     FakeXhr.reset();
-    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    setDefaultXhrForTests(() => new FakeXhr() as unknown as XMLHttpRequest);
     const file = new File([new Uint8Array([1, 2, 3]) as BlobPart], "shot.webp", {
       type: "image/webp",
     });

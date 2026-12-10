@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MeDocument } from "@/__generated__/graphql";
 import { authorizedLink } from "./apollo-link";
-import { REQUEST_IDLE_BOUND_MS, answerWaitAfterSendMs } from "./api/bounded-fetch";
+import { REQUEST_IDLE_BOUND_MS, answerWaitAfterSendMs, setDefaultXhrForTests } from "./api/bounded-fetch";
 import { uploadMedia } from "./api/media-api";
 import { answerLost, fetchOutcome } from "./api/outcome";
 import { createPartUploader } from "./api/part-uploader";
@@ -38,7 +38,7 @@ function silentNetwork() {
         }),
     ),
   );
-  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  setDefaultXhrForTests(() => new FakeXhr() as unknown as XMLHttpRequest);
   return { fetches };
 }
 

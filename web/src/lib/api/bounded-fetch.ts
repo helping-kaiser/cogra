@@ -96,13 +96,25 @@ export type BoundedFetchDeps = {
   makeXhr?: () => XMLHttpRequest;
 };
 
+const platformXhr = () => new XMLHttpRequest();
+let defaultXhr: () => XMLHttpRequest = platformXhr;
+
+/**
+ * The test environment's seam (`src/test/fetch-xhr.ts`): jsdom's XHR cannot
+ * hand a multipart body to the suites' mock server, so the suites send bytes
+ * through their own `fetch` instead. Null puts the platform's back.
+ */
+export function setDefaultXhrForTests(make: (() => XMLHttpRequest) | null): void {
+  defaultXhr = make ?? platformXhr;
+}
+
 /**
  * A `fetch` that bounds every request it makes by the idle rule above — the
  * `fetch` option Apollo's terminating link and the part uploader both take.
  */
 export function boundedFetch(deps: BoundedFetchDeps = {}): typeof fetch {
   const fetchImpl = deps.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
-  const makeXhr = deps.makeXhr ?? (() => new XMLHttpRequest());
+  const makeXhr = deps.makeXhr ?? (() => defaultXhr());
   return (input, init) => {
     const body = init?.body;
     if (body !== undefined && body !== null && typeof body !== "string") {
