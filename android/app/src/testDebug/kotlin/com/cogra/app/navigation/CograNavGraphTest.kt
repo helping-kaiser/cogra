@@ -864,7 +864,7 @@ class CograNavGraphTest {
         assertThat(compose.onAllNodesWithTag("shell_snackbar").fetchSemanticsNodes()).isEmpty()
     }
 
-    // ProfileEditSeal.md:61: without the key on this device the seal's notice
+    // ProfileEditSeal.md:65: without the key on this device the seal's notice
     // stands in the commit's place, and `Restore the key` opens the restore route.
     @Test
     fun theProfileSealWithoutTheKeyOpensRestore() {
@@ -883,7 +883,9 @@ class CograNavGraphTest {
         compose.onNodeWithTag("profileEditSeal.foot.sign").performScrollTo().performClick()
 
         waitForTag("profile_edit_seal_restore")
-        assertThat(profiles.updates).isEmpty()
+        // Save asked the server to prepare (ProfileEdit.md:53); the press, with no
+        // key here, prepared nothing more and signed nothing (ProfileEditSeal.md:65).
+        assertThat(profiles.updates).hasSize(1)
         compose.onNodeWithTag("profile_edit_seal_restore").performScrollTo().performClick()
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Restore>()).isTrue()

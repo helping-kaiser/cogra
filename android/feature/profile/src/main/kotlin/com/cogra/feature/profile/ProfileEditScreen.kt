@@ -25,17 +25,29 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.compose.ActsFooter
+import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.domain.content.MAX_BIO_CHARS
 import com.cogra.domain.content.MAX_DISPLAY_NAME_CHARS
@@ -261,16 +273,20 @@ fun ProfileEditScreen(
                             node = PROFILE_EDIT / "acts",
                         )
                     }
+                    if (state.writeRuleRefused) WriteRuleAtSave()
                     CograButton(
                         text = stringResource(R.string.profile_edit_save),
-                        // Save opens the change's seal; its refusals and faults
-                        // stand there, in the commit's place (ProfileEditSeal.md:47-57).
+                        // Save asks the server to prepare the change and opens its
+                        // seal once that passes (ProfileEdit.md:53); the signing's
+                        // own refusals and faults stand on the seal
+                        // (ProfileEditSeal.md:47-61).
                         onClick = onSubmit,
                         // Visible and inert with nothing staged (ProfileEdit.md:41);
-                        // a picture still on its way has no id to name, and an
-                        // over-cap field disables Save too (the counter law) —
-                        // `canSubmit` only makes visible what the ViewModel's own
-                        // submit gate already refuses.
+                        // a picture still on its way has no id to name, an
+                        // over-cap field disables Save too (the counter law), and
+                        // so do the write rule's and the reserved name's refusals
+                        // at the preparation (:55, :83) — `canSubmit` only makes
+                        // visible what the ViewModel's own submit gate refuses.
                         enabled = state.canSubmit,
                         modifier = Modifier.fillMaxWidth(),
                         testTag = "profile_edit_save",
@@ -280,6 +296,44 @@ fun ProfileEditScreen(
         }
     }
 }
+
+/**
+ * The write rule's refusal at Save's preparation (ProfileEdit.md:55-61, the
+ * board's `refused`): `You can't sign right now.` on Save in the quiet voice,
+ * announced politely as a status, never the failure voice, with its "?"
+ * opening `Why signing waits` — its second paragraph the reading for a surface
+ * that keeps no draft (:57).
+ */
+@Composable
+private fun WriteRuleAtSave() {
+    var help by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(PROFILE_EDIT / "refused")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        QuietNote(text = WRITE_RULE_AT_SAVE, modifier = Modifier.dataNode(PROFILE_EDIT / "refused" / "line"))
+        HelpDot(
+            onHelp = { help = true },
+            contentDescription = HelpTopic.WhySigningWaits.title,
+            testTag = (PROFILE_EDIT / "refused" / "help").tag,
+        )
+    }
+    if (help) {
+        HelpDialog(
+            title = HelpTopic.WhySigningWaits.title,
+            paragraphs = WHY_SIGNING_WAITS_TEXT,
+            onClose = { help = false },
+            testTag = "profile_edit_write_rule_dialog",
+        )
+    }
+}
+
+/** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
+internal const val WRITE_RULE_AT_SAVE = "You can't sign right now."
 
 /**
  * One picture with the two things you can do to it: replace it, or go

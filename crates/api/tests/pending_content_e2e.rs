@@ -1388,11 +1388,12 @@ async fn a_pending_edit_shows_its_new_text_marked_pending(pool: PgPool) {
     assert!(landed["post"]["landing"]["epoch"].is_i64());
 }
 
-/// The act is approved — orderable, but not yet ordered — and GC's first
-/// phase runs in that window: the content leaves every view while the
-/// staged row stays behind, unreaped. Then the epoch closes over the act
-/// after all. The mirror governs, so the content comes back, this time
-/// with its real landing order.
+/// The act is approved — orderable, but not yet ordered — and its write is
+/// expired in that window, as a collection that ignored the approval would
+/// have: the content leaves every view while the staged row stays behind,
+/// unreaped. Then the epoch closes over the act after all. The mirror
+/// governs, so the content comes back, this time with its real landing
+/// order.
 ///
 /// The mirror governs, so an act ordered after its write expired but before the reap brings the content back at its real landing order.
 /// ´claim:pending:a-late-landing-still-promotes´
@@ -1412,7 +1413,7 @@ async fn a_record_landing_after_expiry_but_before_the_reap_still_promotes(pool: 
 
     rig.approve(&token, &key, &signed).await;
 
-    rig.expire_everything().await;
+    rig.expire_regardless_of_sends().await;
     assert!(
         rig.listed(None, "first: 10").await.is_empty(),
         "expiry takes the content off screen"
@@ -1629,8 +1630,9 @@ impl L1Boundary for LostAnswer {
 
 /// The crash window of the approval relay, end to end: the host takes the
 /// approval and its answer is lost, so the server never records it. The
-/// send it marked before the call stands, so the GC keeps custody, and
-/// the act ordered after the reap lands whole.
+/// send it marked before the call stands, so when such a write is expired
+/// all the same the reap keeps custody, and the act ordered after the reap
+/// lands whole.
 ///
 /// An approval the host took but whose answer was lost keeps custody at the reap, and its act lands whole.
 /// ´claim:pending:a-lost-approval-answer-keeps-custody´
@@ -1646,7 +1648,7 @@ async fn an_approval_whose_answer_was_lost_keeps_custody_and_lands_whole(pool: P
         "no approval recorded, the send's mark stands"
     );
 
-    rig.expire_everything().await;
+    rig.expire_regardless_of_sends().await;
     rig.reap().await;
     assert_eq!(rig.carriage_state(&act_id).await.as_deref(), Some("full"));
     rig.close_and_ingest().await;
@@ -1660,9 +1662,9 @@ async fn an_approval_whose_answer_was_lost_keeps_custody_and_lands_whole(pool: P
 }
 
 /// An approval whose outcome is unknown keeps its mark even when the host
-/// never received it: the relay cannot tell the two apart, so the GC keeps
-/// the write. A wrong keep is one hidden row; a wrong delete would lose a
-/// published act's content.
+/// never received it: the relay cannot tell the two apart, so the reap
+/// keeps such a write when it was expired all the same. A wrong keep is
+/// one hidden row; a wrong delete would lose a published act's content.
 ///
 /// An approval send whose outcome is unknown keeps its mark, and the reap keeps the write.
 /// ´claim:pending:an-unknown-approval-outcome-keeps-the-mark´
@@ -1674,7 +1676,7 @@ async fn an_approval_with_an_unknown_outcome_keeps_its_mark(pool: PgPool) {
     let (_, act_id) = rig.approved_over(&token, &key, false, true).await;
     assert_eq!(rig.approval_marks(&act_id).await, (false, 1));
 
-    rig.expire_everything().await;
+    rig.expire_regardless_of_sends().await;
     rig.reap().await;
     assert_eq!(rig.carriage_state(&act_id).await.as_deref(), Some("full"));
     assert!(rig.staged_row_kept(&act_id).await, "the row is kept");
@@ -1837,6 +1839,108 @@ async fn resending_the_same_approval_settles_an_unconfirmed_write(pool: PgPool) 
     for write in &signed {
         assert_eq!(rig.staged_state(&token, &write.id).await, "RELAYING");
     }
+}
+
+/// The double landing through the slower door (bite B-RELAY-EXPIRED-SENT):
+/// an approval the host took with no answer recorded, and the collection
+/// running far past the horizon. The write still reads
+/// APPROVAL_UNCONFIRMED — never EXPIRED, never null — so no device retires
+/// it; its content stays on screen, pending; and the same approval sent
+/// again is taken, after which the post lands exactly once.
+///
+/// A write whose approval left reads unconfirmed past the collection's horizon, and the same approval re-sent lands it once.
+/// ´claim:pending:an-unconfirmed-write-outlives-the-horizon´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unconfirmed_write_past_the_horizon_reads_unconfirmed_and_lands_once(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let prepared = rig
+        .prepare_post(&token, "Taken words", "kept waiting")
+        .await;
+    let signed = rig
+        .pre_sign(&token, &key, &prepared["preparePost"]["writes"])
+        .await;
+    let host_key = rig.standin.host_public_key().await.expect("host key");
+    let lossy = LostAnswer {
+        inner: api::l1::StandInBoundary(rig.standin.clone()),
+        takes: true,
+    };
+    for write in &signed {
+        let witness = write
+            .pre
+            .approve(&key, &write.act, &host_key)
+            .expect("approves");
+        let id = Uuid::parse_str(&write.id).expect("staged id");
+        assert!(matches!(
+            api::relay::submit_approval(&lossy, &rig.pool, id, witness.approval_signature).await,
+            Err(api::relay::RelayError::OutcomeUnknown { .. })
+        ));
+    }
+
+    rig.expire_everything().await;
+    rig.reap().await;
+    for write in &signed {
+        assert_eq!(
+            rig.staged_state(&token, &write.id).await,
+            "APPROVAL_UNCONFIRMED",
+            "the collection settles nothing whose approval left"
+        );
+    }
+    assert_eq!(
+        rig.listed(None, "first: 10").await.len(),
+        1,
+        "the content stays on screen, pending"
+    );
+
+    rig.approve(&token, &key, &signed).await;
+    rig.close_and_ingest().await;
+    let landed: Vec<Value> = rig
+        .listed(None, "first: 10")
+        .await
+        .into_iter()
+        .filter(|edge| edge["node"]["landing"]["state"] == "LANDED")
+        .collect();
+    assert_eq!(landed.len(), 1, "one post lands: {landed:?}");
+    for write in &signed {
+        assert_eq!(rig.staged_state(&token, &write.id).await, "LANDED");
+    }
+}
+
+/// An approved act has no expiry at the host, so the collection never
+/// takes its write: past the horizon it reads RELAYING, its content stays
+/// on screen marked pending, and the epoch that orders it at last lands
+/// it whole.
+///
+/// An approved write is never collected, and lands whenever its act is ordered.
+/// ´claim:pending:an-approved-write-is-never-collected´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approved_write_is_never_collected(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let prepared = rig
+        .prepare_post(&token, "Slow lander", "ordered late")
+        .await;
+    let signed = rig
+        .pre_sign(&token, &key, &prepared["preparePost"]["writes"])
+        .await;
+    rig.approve(&token, &key, &signed).await;
+
+    rig.expire_everything().await;
+    rig.reap().await;
+    for write in &signed {
+        assert_eq!(rig.staged_state(&token, &write.id).await, "RELAYING");
+    }
+    let edges = rig.listed(None, "first: 10").await;
+    assert_eq!(edges.len(), 1, "the content stays on screen: {edges:?}");
+    assert_ne!(edges[0]["node"]["landing"]["state"], "LANDED");
+
+    rig.close_and_ingest().await;
+    let edges = rig.listed(None, "first: 10").await;
+    assert_eq!(edges.len(), 1, "{edges:?}");
+    assert_eq!(edges[0]["node"]["content"]["value"], "ordered late");
+    assert_eq!(edges[0]["node"]["landing"]["state"], "LANDED");
 }
 
 /// An approved write its author redacted before the GC keeps its row at
@@ -2029,8 +2133,9 @@ impl Rig {
         reaped
     }
 
-    /// A post approved at the host and not yet ordered, whose write the
-    /// GC then expires. Returns the post's id and its act.
+    /// A post approved at the host and not yet ordered, whose write is
+    /// then expired whatever its approval says. Returns the post's id and
+    /// its act.
     async fn approved_then_expired(&self, token: &str, key: &ActorKey) -> (String, String) {
         let prepared = self
             .prepare_post(token, "Late lander", "slow to order")
@@ -2044,9 +2149,35 @@ impl Rig {
             .await;
         let act_id = signed[0].pre.proposal.body.act_id().to_string();
         self.approve(token, key, &signed).await;
-        self.expire_everything().await;
+        self.expire_regardless_of_sends().await;
         assert!(self.listed(None, "first: 10").await.is_empty());
         (post_id, act_id)
+    }
+
+    /// Expires every unlanded write as a collection that ignored the
+    /// approval's sends would: the state and the pending display rows, in
+    /// one transaction. `staged::expire_due` never leaves such a row; the
+    /// reap's keeps still serve one, so their tests build it here.
+    async fn expire_regardless_of_sends(&self) {
+        let mut tx = self.pool.begin().await.expect("tx");
+        let rows: Vec<(Option<Uuid>, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+            "UPDATE staged_writes
+             SET state = 'expired', expired_epoch = $1, updated_at = NOW()
+             WHERE state NOT IN ('landed', 'expired', 'carried')
+             RETURNING node_id, pre_signed_at",
+        )
+        .bind(FAR_FUTURE_EPOCH)
+        .fetch_all(&mut *tx)
+        .await
+        .expect("expires");
+        let (nodes, instants): (Vec<Uuid>, Vec<_>) = rows
+            .into_iter()
+            .filter_map(|(node, at)| node.zip(at))
+            .unzip();
+        postgres_store::content::discard_pending_many(&mut tx, &nodes, &instants)
+            .await
+            .expect("discards");
+        tx.commit().await.expect("commits");
     }
 
     async fn carriage_state(&self, act_id: &str) -> Option<String> {

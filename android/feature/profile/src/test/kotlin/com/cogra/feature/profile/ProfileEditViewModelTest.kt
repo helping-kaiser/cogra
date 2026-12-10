@@ -83,6 +83,10 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(vm.state.value.saved).isTrue()
     }
 
+    /**
+     * A refusal at Save's preparation the law draws no form shape for opens the
+     * seal with its notice in the commit's place, as before Save asked.
+     */
     @Test
     fun aRefusedPrepareSurfaces() = runTest(dispatcher) {
         profiles.prepareOutcome =
@@ -90,10 +94,12 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
-        vm.save()
+        vm.onSubmit()
         dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Bug)
         assertThat(vm.state.value.saved).isFalse()
+        assertThat(writes.submits).isEmpty()
     }
 
     @Test
@@ -102,7 +108,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
-        vm.save()
+        vm.onSubmit()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
         // The form is not swapped for the load's failure screen.
@@ -207,7 +213,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onAvatarPicked("content://pick/1")
         // The upload has not run yet: submitting now would name no id.
-        vm.save()
+        vm.onSubmit()
         assertThat(vm.state.value.imagesPending).isTrue()
         assertThat(profiles.lastUpdate).isNull()
     }
@@ -308,7 +314,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
 
     @Test
     fun aChangeStillSigningLaysNothing() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
+        writes.submitGate = CompletableDeferred()
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -317,7 +323,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(vm.state.value.signing).isTrue()
         assertThat(signedProfile.laid.value).isNull()
 
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
     }
@@ -338,26 +344,17 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.NotThrough)
         assertThat(signedProfile.laid.value).isNull()
 
-        // A refused prepare never reaches a signing.
-        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no fields")))
-        vm.save()
+        // Its Retry asks the same signing again: the device refuses it again, and
+        // nothing is prepared a second time.
+        vm.seal.onSign()
         dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.NotThrough)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(writes.submits).isEmpty()
         assertThat(signedProfile.laid.value).isNull()
     }
 
-    // -- THE SEAL (ProfileEditSeal.md): Save opens it, only its commit signs --
-
-    @Test
-    fun saveOpensTheSealAndSignsNothing() = runTest(dispatcher) {
-        val vm = viewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onBioChange("Hello")
-        vm.onSubmit()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
-        assertThat(profiles.prepareCalls).isEqualTo(0)
-        assertThat(vm.state.value.saved).isFalse()
-    }
+    // -- THE SEAL (ProfileEditSeal.md): Save prepares and opens it, only its commit signs --
 
     @Test
     fun aValidationRefusalKeepsTheForm() = runTest(dispatcher) {
@@ -377,18 +374,20 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
         vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.seal.onBack()).isTrue()
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Form)
         assertThat(vm.state.value.bio).isEqualTo("Hello")
         // From the form, back leaves.
         assertThat(vm.seal.onBack()).isFalse()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(writes.submits).isEmpty()
     }
 
     @Test
     fun signRefusesASecondPressUntilItAnswers() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
+        writes.submitGate = CompletableDeferred()
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -396,14 +395,15 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.seal.onSign()
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(writes.submits).hasSize(1)
         assertThat(vm.state.value.signing).isTrue()
 
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.signing).isFalse()
         assertThat(vm.state.value.saved).isTrue()
         assertThat(sealer.staged).hasSize(1)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
     @Test
@@ -419,7 +419,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
 
     @Test
     fun backDuringTheSigningClosesTheSealAndTheChangeGoesOn() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
+        writes.submitGate = CompletableDeferred()
         val landed = mutableListOf<Unit>()
         backgroundScope.launch { changes.landed.collect { landed += it } }
         val vm = viewModel()
@@ -434,7 +434,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
         assertThat(signedProfile.laid.value).isNull()
 
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(sealer.staged).hasSize(1)
         assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
@@ -444,7 +444,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
 
     @Test
     fun theXDuringTheSigningClosesTheSealToo() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
+        writes.submitGate = CompletableDeferred()
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -452,16 +452,16 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.seal.onLeave()
         vm.viewModelScope.cancel()
-        profiles.prepareOutcome = Outcome.Failed(IOException("offline"))
-        profiles.prepareGate?.complete(Unit)
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
     }
 
-    /** Airplane mode with the seal open: the fault line, the old head, nothing laid. */
+    /** Airplane mode at the commit: the fault line, the old head, nothing laid; Retry signs the same preparation. */
     @Test
     fun noAnswerWithTheSealOpenIsTheFaultLineAndKeepsTheOldHead() = runTest(dispatcher) {
-        profiles.prepareOutcome = Outcome.Failed(IOException("offline"))
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -474,19 +474,21 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(signedProfile.laid.value).isNull()
         assertThat(line()).isNull()
 
-        // Retry is the commit pressed again.
-        profiles.prepareOutcome = null
+        // Retry is the same signing asked again: the batch Save prepared, no second preparation.
+        writes.submitOutcome = null
         vm.seal.onSign()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.saved).isTrue()
         assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(writes.submits).containsExactly("w1", "w1").inOrder()
     }
 
     /** Airplane mode after Close: `That didn't sign.` with Retry, the old head, nothing laid. */
     @Test
     fun aClosedChangeThatDidNotSignStandsUnderTheHeadUntilRetry() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
-        profiles.prepareOutcome = Outcome.Failed(IOException("offline"))
+        writes.submitGate = CompletableDeferred()
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -494,33 +496,36 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.seal.onBack()
         vm.viewModelScope.cancel()
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
 
         val failed = line() as ProfileChangeLine.Failed
         assertThat(signedProfile.laid.value).isNull()
 
-        profiles.prepareGate = CompletableDeferred()
-        profiles.prepareOutcome = null
+        writes.submitGate = CompletableDeferred()
+        writes.submitOutcome = null
         failed.retry()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isNull()
         assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
+        // The head's Retry asked the same signing again: still one preparation.
+        assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
+    /** The write rule at the commit, after a Save that passed, stays the seal's notice (ProfileEditSeal.md:49). */
     @Test
-    fun theWriteRuleIsItsNoticeAndNotNowRestsTheSeal() = runTest(dispatcher) {
-        profiles.prepareOutcome =
-            Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule")))
+    fun theWriteRuleAtTheCommitIsItsNoticeAndNotNowRestsTheSeal() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule")))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
         vm.save()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.WriteRule)
+        assertThat(vm.state.value.writeRuleRefused).isFalse()
         vm.seal.onNotNow()
         assertThat(vm.state.value.fault).isNull()
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
@@ -568,8 +573,8 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
 
     @Test
     fun aSealClearedWhileItSignsHandsTheAnswerToTheHead() = runTest(dispatcher) {
-        profiles.prepareGate = CompletableDeferred()
-        profiles.prepareOutcome = Outcome.Failed(IOException("offline"))
+        writes.submitGate = CompletableDeferred()
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val store = ViewModelStore()
         val vm = storedViewModel(store)
         dispatcher.scheduler.advanceUntilIdle()
@@ -578,7 +583,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         store.clear()
-        profiles.prepareGate?.complete(Unit)
+        writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         // Never lost silently (ProfileEditSeal.md:77): the head carries it.
         assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
@@ -591,9 +596,10 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
         vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         store.clear()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isNull()
-        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(writes.submits).isEmpty()
     }
 }

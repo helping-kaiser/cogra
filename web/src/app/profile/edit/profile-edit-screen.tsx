@@ -25,11 +25,19 @@
 // (`AvatarCrop`), whose Next brings the framed picture back here, to be
 // signed with the fields under one seal.
 //
-// SAVE OPENS THE SEAL AND SIGNS NOTHING (ProfileEdit.md:15). Save uploads a
+// SAVE ASKS THE SERVER AND SIGNS NOTHING (ProfileEdit.md:53). Save uploads a
 // picked picture and PREPARES the change — staging, never signing — so a
 // refusal of the picture or of a field still says itself on the edit, where
-// it always did (seam 325, G-A4); the seal (`ProfileEditSeal`) then holds
-// the prepared change and its commit signs it.
+// it always did (seam 325, G-A4); the seal (`ProfileEditSeal`) opens only once
+// the preparation passes, holds the prepared change, and its commit signs it.
+//
+// TWO REFUSALS AT THAT PREPARATION DIM SAVE (jakob 2026-12-10). The write
+// rule — CoGra's rate limit on signing — puts `You can't sign right now.` on
+// Save until the next staged change or the next opening of the edit
+// (ProfileEdit.md:55, :61); a reserved display name puts `That name isn't
+// available.` on its field and holds Save until the display name is changed
+// (ProfileEdit.md:83, :85). Both are the server's answer to THIS press: no
+// earlier refusal is remembered to decide what Save does.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -74,7 +82,10 @@ import type { SignedProfileChange, SignedProfileFields } from "@/lib/profile/sig
 import { screenAvatarPick } from "@/lib/profile/avatar-pick";
 import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
 import { ActsFooter, SettlingLine } from "@/lib/ui2/compose/edit-acts";
-import { part, type DataNode } from "@/lib/ui/data-node";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { WRITE_RULE_ROW } from "@/lib/ui/row-line";
+import { HELP_TOPICS, HelpDialog } from "@/lib/ui2/help-dialog";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { anythingStaged, changeSummary, NOTHING_STAGED, type StagedFields } from "./change-summary";
 import { ProfileEditSeal } from "./profile-edit-seal";
 import {
@@ -84,12 +95,15 @@ import {
   type ProfileMediaChoice,
 } from "./profile-media-field";
 
-// The Display name field's own line for a reserved name (ProfileEdit.md:81);
-// it stands until the next press of Save (ProfileEdit.md:85), never on typing.
+// The Display name field's own line for a reserved name (ProfileEdit.md:83);
+// it stands until the next press of Save (ProfileEdit.md:89), never on typing.
 const NAME_RESERVED_LINE = "That name isn't available.";
 
 /** The registered screen (nodes.json `profileEdit`, ProfileEdit.jsx). */
 const NODE: DataNode = { path: "profileEdit" };
+
+/** The write rule's line on Save, in the row's quiet register (`RowWriteRule`). */
+const REFUSED: DataNode = part(NODE, "refused");
 
 /** The prepared change the seal holds and signs. */
 type Sealing = {
@@ -118,7 +132,7 @@ export function ProfileEditScreen({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
-  // THE HOLD (ProfileEdit.md:95-99): one profile or picture change is in
+  // THE HOLD (ProfileEdit.md:99-105): one profile or picture change is in
   // flight at a time. The profile reads PENDING while the last change is
   // unlanded (`User.landing`); a change this tab is still signing holds it
   // too. An applicant's profile reads PENDING until their Registration lands,
@@ -142,6 +156,14 @@ export function ProfileEditScreen({
   const [submitting, setSubmitting] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
   const [nameReserved, setNameReserved] = useState<string | null>(null);
+  // Save held after the reserved-name refusal until the display name changes
+  // (ProfileEdit.md:83, :85) — apart from the field's line, which stands
+  // through typing until the next press of Save (:89).
+  const [nameHeld, setNameHeld] = useState(false);
+  // The write rule refused this press's preparation (ProfileEdit.md:55): the
+  // line on Save and Save dimmed until the next staged change (:61).
+  const [writeRule, setWriteRule] = useState(false);
+  const [writeRuleHelp, setWriteRuleHelp] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
   // The account's own id: the node a profile payload binds to.
@@ -234,7 +256,8 @@ export function ProfileEditScreen({
     event.preventDefault();
     // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
     // anything is signed (Save is inert; an Enter in a field lands here too).
-    if (settlingHeld || submitting || !anythingStaged(staged, avatar)) return;
+    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :83).
+    if (settlingHeld || submitting || writeRule || nameHeld || !anythingStaged(staged, avatar)) return;
     setSubmitting(true);
     setRefusedMessage(null);
     setNameReserved(null);
@@ -279,6 +302,13 @@ export function ProfileEditScreen({
       setSubmitting(false);
       if (prepared.errors.some((e) => e.code === "DISPLAY_NAME_RESERVED" && e.field?.[0] === "displayName")) {
         setNameReserved(NAME_RESERVED_LINE);
+        setNameHeld(true);
+        return;
+      }
+      // The write rule is a rule working as meant, never a fault: the quiet
+      // line on Save, no Retry, and nobody is sent to the seal.
+      if (prepared.errors.some((e) => e.code === "WRITE_RULE_FAILED")) {
+        setWriteRule(true);
         return;
       }
       setRefusedMessage(firstRefusalMessage(prepared.errors, "The server refused this update."));
@@ -331,6 +361,18 @@ export function ProfileEditScreen({
   // line away and Save answers (:47).
   const atRest = !anythingStaged(staged, avatar);
 
+  // A newly staged change ends the write rule's line and gives Save its one
+  // fresh try (ProfileEdit.md:61). Unstaging — the picture's Undo — stages
+  // nothing, so it never does.
+  const stage = (field?: keyof StagedFields) => {
+    if (field !== undefined) setStaged((was) => ({ ...was, [field]: true }));
+    setWriteRule(false);
+  };
+  const chooseAvatar = (next: ProfileMediaChoice) => {
+    setAvatar(next);
+    if (next.kind !== "unchanged") stage();
+  };
+
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
   if (sealing !== null) {
@@ -375,7 +417,7 @@ export function ProfileEditScreen({
           if (cropping.kind !== "fine") return;
           // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
-          setAvatar({ kind: "picked", file: cropping.file, crop: cropping.crop });
+          chooseAvatar({ kind: "picked", file: cropping.file, crop: cropping.crop });
           setCropping(null);
         }}
         onBack={() => setCropping(null)}
@@ -420,7 +462,7 @@ export function ProfileEditScreen({
               name={displayName}
               currentUrl={avatarUrl}
               choice={avatar}
-              onChoice={setAvatar}
+              onChoice={chooseAvatar}
               onPick={(file) => {
                 // The pick is screened before its crop opens (AvatarCrop.md:49):
                 // a refused file opens the crop empty, under its line.
@@ -438,7 +480,10 @@ export function ProfileEditScreen({
               value={displayName}
               onChange={(value) => {
                 setDisplayName(value);
-                setStaged((was) => ({ ...was, displayName: true }));
+                stage("displayName");
+                // The changed name answers Save again (ProfileEdit.md:85); the
+                // field's line itself waits for the next press (:89).
+                setNameHeld(false);
               }}
               testId="profile-edit-display-name"
               cap={DISPLAY_NAME_MAX_CHARS}
@@ -450,7 +495,7 @@ export function ProfileEditScreen({
               value={bio}
               onChange={(value) => {
                 setBio(value);
-                setStaged((was) => ({ ...was, bio: true }));
+                stage("bio");
               }}
               multiline
               rows={3}
@@ -464,7 +509,7 @@ export function ProfileEditScreen({
               value={websiteUrl}
               onChange={(value) => {
                 setWebsiteUrl(value);
-                setStaged((was) => ({ ...was, websiteUrl: true }));
+                stage("websiteUrl");
               }}
               testId="profile-edit-website"
               cap={WEBSITE_URL_MAX_CHARS}
@@ -479,13 +524,16 @@ export function ProfileEditScreen({
             )}
             {transportFailed && displayName !== "" && <TransportError testId="profile-edit-submit-transport" />}
           </div>
-          {/* THE HOLD (ProfileEdit.md:95-99; the board's `state: settling`):
+          {/* THE HOLD (ProfileEdit.md:99-105; the board's `state: settling`):
               the line on Save, where Nothing to sign yet stands, and Save
-              visible and inert until the last change lands. */}
+              visible and inert until the last change lands. The write rule's
+              line takes the same place (the board's `state: refused`). */}
           {settlingHeld ? (
             <SettlingLine node={part(NODE, "settling")} />
+          ) : atRest ? (
+            <ActsFooter count={0} onOpen={() => {}} testId="profile-edit-acts" node={part(NODE, "acts")} />
           ) : (
-            atRest && <ActsFooter count={0} onOpen={() => {}} testId="profile-edit-acts" node={part(NODE, "acts")} />
+            writeRule && <WriteRuleLine onHelp={() => setWriteRuleHelp(true)} />
           )}
           <PillButton
             testId="profile-edit-save"
@@ -496,6 +544,8 @@ export function ProfileEditScreen({
               settlingHeld ||
               atRest ||
               submitting ||
+              writeRule ||
+              nameHeld ||
               displayNameTooLong !== null ||
               bioTooLong !== null ||
               websiteUrlTooLong !== null
@@ -505,6 +555,27 @@ export function ProfileEditScreen({
           </PillButton>
         </form>
       )}
+      <HelpDialog
+        open={writeRuleHelp}
+        onClose={() => setWriteRuleHelp(false)}
+        topic={HELP_TOPICS.whySigningWaitsOnPad}
+      />
     </main>
+  );
+}
+
+/**
+ * The write rule's line on Save (ProfileEdit.md:55-59; the board's `refused`):
+ * the quiet register, announced politely as a status, never the failure
+ * voice, its `?` opening `Why signing waits` in the pad's no-draft reading.
+ */
+function WriteRuleLine({ onHelp }: { onHelp: () => void }) {
+  return (
+    <div role="status" className="flex items-center justify-center gap-1" {...testAttributes(REFUSED)}>
+      <p className="m-0 text-label-small text-on-surface-variant" {...testAttributes(part(REFUSED, "line"))}>
+        {WRITE_RULE_ROW}
+      </p>
+      <HelpDot ariaLabel={HELP_TOPICS.whySigningWaitsOnPad.title} onOpen={onHelp} node={part(REFUSED, "help")} />
+    </div>
   );
 }

@@ -58,6 +58,7 @@ class ProfileEditNothingStagedTest : ProfileEditHarness() {
         vm.onBioChange("New bio")
         vm.onBioChange("Old bio")
         vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
         assertThat(vm.state.value.changeSummary).isEqualTo("A new bio")
         vm.seal.onSign()
@@ -81,6 +82,7 @@ class ProfileEditNothingStagedTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onAvatarCleared()
         vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
         assertThat(vm.state.value.changeSummary).isEqualTo("The picture removed")
     }

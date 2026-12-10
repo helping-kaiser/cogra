@@ -10,6 +10,8 @@ import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
+import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -23,6 +25,7 @@ import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingMediaRepository
 import com.cogra.domain.testing.ThrowingProfileRepository
+import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.faithfulProfileUpdate
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
@@ -48,8 +51,10 @@ abstract class ProfileEditHarness {
     protected val identity = FakeIdentityStore().apply { seed = actor.seed() }
     protected val sealer = SealingWriteRepository(actor)
 
-    protected class ScriptedProfiles(private val sealer: SealingWriteRepository) :
-        ThrowingProfileRepository() {
+    protected class ScriptedProfiles(
+        private val sealer: SealingWriteRepository,
+        private val writes: GatedWrites,
+    ) : ThrowingProfileRepository() {
         var mine: Outcome<ProfileView?> = Outcome.Success(
             testProfile(id = TEST_PROFILE_ID, handle = "jakob", displayName = "Jakob", bio = "Old bio"),
         )
@@ -74,11 +79,13 @@ abstract class ProfileEditHarness {
             prepareGate?.await()
             lastUpdate = Triple(displayName, bio, websiteUrl)
             lastAvatar = avatar
-            return prepareOutcome ?: Outcome.Success(
+            val outcome = prepareOutcome ?: Outcome.Success(
                 sealer.stageFaithful(
                     faithfulProfileUpdate(TEST_PROFILE_ID, SentProfile(displayName, bio, websiteUrl, avatar)),
                 ),
             )
+            if (outcome is Outcome.Success) writes.serve(outcome.value)
+            return outcome
         }
     }
 
@@ -108,7 +115,50 @@ abstract class ProfileEditHarness {
         }
     }
 
-    protected val profiles = ScriptedProfiles(sealer)
+    /**
+     * The signing legs over [sealer], scriptable: the submit can hang until the
+     * test lets it through (a change still signing) or fail with no answer, and
+     * every submit is counted. A staged write the server prepared but nothing
+     * submitted yet reads back as awaiting its pre-signature, as the server
+     * serves it, so a Retry's [WriteSigner.signAgain] finds it.
+     */
+    protected class GatedWrites(private val inner: SealingWriteRepository) : ThrowingWriteRepository() {
+        var submitGate: CompletableDeferred<Unit>? = null
+        var submitOutcome: Outcome<StagedWriteView>? = null
+        val submits = mutableListOf<String>()
+        private val served = mutableMapOf<String, PreparedWriteView>()
+
+        fun serve(views: List<PreparedWriteView>) = views.onEach { served[it.id] = it }
+
+        override suspend fun hostPublicKey(): Outcome<ByteArray> = inner.hostPublicKey()
+
+        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            submits += stagedWriteId
+            submitGate?.await()
+            return submitOutcome ?: inner.submitProposal(stagedWriteId, signatureBase64)
+        }
+
+        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
+            inner.approveAct(stagedWriteId, signatureBase64)
+
+        override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            inner.staged[id]?.let { return Outcome.Success(it) }
+            val view = served[id] ?: return Outcome.Success(null)
+            return Outcome.Success(
+                StagedWriteView(
+                    id = id,
+                    state = WriteState.AWAITING_PRE_SIGN,
+                    family = view.family,
+                    canonicalProposal = view.canonicalProposal,
+                    verifiedAct = null,
+                    recordId = null,
+                ),
+            )
+        }
+    }
+
+    protected val writes = GatedWrites(sealer)
+    protected val profiles = ScriptedProfiles(sealer, writes)
     protected val media = ScriptedMedia()
     protected val processor = ScriptedProcessor()
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
@@ -119,15 +169,16 @@ abstract class ProfileEditHarness {
         profiles,
         media,
         processor,
-        WriteSigner(sealer, identity),
+        WriteSigner(writes, identity),
         signedProfile,
         changes,
         identity,
     )
 
-    /** Save opens the seal; its commit signs. */
+    /** Save asks the server to prepare and opens the seal; its commit signs. */
     protected fun ProfileEditViewModel.save() {
         onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         seal.onSign()
     }
 

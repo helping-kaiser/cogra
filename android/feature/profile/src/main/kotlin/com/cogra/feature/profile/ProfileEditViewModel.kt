@@ -14,20 +14,12 @@ import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.overPictureCap
-import com.cogra.domain.profile.Setting
-import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
-import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.repo.ProfileRepository
-import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.KnownMedia
-import com.cogra.domain.signing.NoActorKeyException
-import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
-import com.cogra.domain.signing.profileExpectation
-import com.cogra.domain.signing.profileUpdate
 import com.cogra.domain.store.IdentityStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,8 +125,22 @@ data class ProfileEditUiState(
     val signing: Boolean = false,
     val fault: ProfileSealFault? = null,
     val emptyName: Boolean = false,
-    /** CoGra reserves this name: the Display name field's own line, until the next Save. */
+    /** CoGra reserves this name: the Display name field's own line, until the next Save (ProfileEdit.md:89). */
     val nameReserved: Boolean = false,
+    /**
+     * Save's preparation refused the name as reserved: Save stays dimmed until
+     * the display name is changed (ProfileEdit.md:83, :85). The field's line
+     * ([nameReserved]) outlives it, until the next press of Save.
+     */
+    val nameRefused: Boolean = false,
+    /**
+     * The server refused Save's preparation by the write rule: `You can't sign
+     * right now.` stands on Save and Save dims, until the next staged change or
+     * the next opening of the edit (ProfileEdit.md:55, :61).
+     */
+    val writeRuleRefused: Boolean = false,
+    /** Save asked the server to prepare the change and has no answer yet (ProfileEdit.md:53). */
+    val preparing: Boolean = false,
     /** One-shot: the change was taken while the seal stood; the caller pops back and confirms. */
     val saved: Boolean = false,
 ) {
@@ -154,9 +160,14 @@ data class ProfileEditUiState(
     val anythingStaged: Boolean
         get() = staged.isNotEmpty() || avatar.staged
 
-    /** Save may open the seal: a change staged, nothing pending, and no field over its ruled cap. */
+    /**
+     * Save answers: a change staged, nothing pending, no field over its ruled
+     * cap, and no refusal at Save's preparation dimming it (ProfileEdit.md:55,
+     * :83).
+     */
     val canSubmit: Boolean
-        get() = anythingStaged && !imagesPending && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong
+        get() = anythingStaged && !imagesPending && !displayNameTooLong && !bioTooLong && !websiteUrlTooLong &&
+            !writeRuleRefused && !nameRefused
 
     /** The seal's one acts row: the staged parts (ProfileEditSeal.md:5-9). */
     val changeSummary: String
@@ -242,17 +253,28 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     // A field typed into stages its change (ProfileEdit.md:47); a value that
-    // did not move — a focus or selection event — stages nothing.
+    // did not move — a focus or selection event — stages nothing. A staged
+    // change ends the write rule's line on Save (:61); a changed display name
+    // lets Save answer again after a reserved one (:85), while the field's own
+    // line stays until the next press of Save (:89).
     fun onDisplayNameChange(v: String) = _state.update {
-        it.copy(displayName = v, emptyName = false, staged = it.staging(ProfileField.DisplayName, it.displayName != v))
+        val moved = it.displayName != v
+        it.copy(
+            displayName = v,
+            emptyName = false,
+            staged = it.staging(ProfileField.DisplayName, moved),
+            nameRefused = it.nameRefused && !moved,
+        ).restaged(moved)
     }
 
     fun onBioChange(v: String) = _state.update {
-        it.copy(bio = v, staged = it.staging(ProfileField.Bio, it.bio != v))
+        val moved = it.bio != v
+        it.copy(bio = v, staged = it.staging(ProfileField.Bio, moved)).restaged(moved)
     }
 
     fun onWebsiteChange(v: String) = _state.update {
-        it.copy(websiteUrl = v, staged = it.staging(ProfileField.Website, it.websiteUrl != v))
+        val moved = it.websiteUrl != v
+        it.copy(websiteUrl = v, staged = it.staging(ProfileField.Website, moved)).restaged(moved)
     }
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
@@ -278,10 +300,10 @@ class ProfileEditViewModel @Inject constructor(
         pick(uri, CropSpec(targetRatio = AVATAR_RATIO, window = window))
 
     /** Back to the monogram, which is the designed placeholder. */
-    fun onAvatarCleared() = _state.update { it.copy(avatar = ProfileImageState.Cleared) }
+    fun onAvatarCleared() = _state.update { it.copy(avatar = ProfileImageState.Cleared).restaged(true) }
 
     private fun pick(uri: String, crop: CropSpec) {
-        _state.update { it.copy(avatar = ProfileImageState.Picked(uri)) }
+        _state.update { it.copy(avatar = ProfileImageState.Picked(uri)).restaged(true) }
         viewModelScope.launch {
             val processed = processor.process(uri, crop)
             val next = if (processed == null) {
@@ -307,14 +329,25 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     /**
-     * Save: the form's checks, then the change's seal — nothing is signed
-     * before the seal's own commit (ProfileEdit.md, ProfileEditSeal.md:3).
+     * The change Save prepared, which the seal's commit signs. Values only, never
+     * the ViewModel's state: the signing may outlive the ViewModel.
+     */
+    private var prepared: ProfileChangeSigning? = null
+
+    /**
+     * Save: the form's checks, then the server is asked to prepare the change,
+     * and the change's seal opens once the preparation passes — nothing is
+     * signed before the seal's own commit (ProfileEdit.md:53). A refusal there
+     * stays on the form: the reserved name on its field (:83), the write rule on
+     * Save (:55). Each preparation that passes spends one unit of the server's
+     * rate limit, so the seal signs THIS preparation and never prepares again.
      */
     fun onSubmit() {
         val s = _state.value
-        // Nothing staged: Save is inert and the seal never opens (ProfileEdit.md:45).
-        if (s.stage != ProfileEditStage.Form || s.imagesPending || !s.anythingStaged) return
-        // Every real press of Save takes the reserved line away (ProfileEdit.md:85),
+        // Nothing staged: Save is inert and the seal never opens (ProfileEdit.md:45);
+        // dimmed by a refusal at the preparation, it does not answer (:55, :83).
+        if (!s.takesSave) return
+        // Every real press of Save takes the reserved line away (ProfileEdit.md:89),
         // even one that stops at a guard below.
         _state.update { it.copy(nameReserved = false) }
         if (s.displayName.isBlank()) {
@@ -322,7 +355,21 @@ class ProfileEditViewModel @Inject constructor(
             return
         }
         if (s.displayNameTooLong || s.bioTooLong || s.websiteUrlTooLong) return
-        _state.update { it.copy(stage = ProfileEditStage.Seal, fault = null) }
+        prepared = null
+        _state.update { it.copy(preparing = true) }
+        viewModelScope.launch {
+            val change = changeOf(s, preparedFor = changes.active())
+            val refused = change.prepare(profiles)
+            // The form moved while the server prepared: the seal would read back
+            // what the preparation does not hold. Nothing opens; the next Save
+            // prepares what the form says then.
+            if (!_state.value.sameForm(s)) {
+                _state.update { it.copy(preparing = false) }
+                return@launch
+            }
+            if (refused.opensTheSeal()) prepared = change
+            _state.update { it.atSave(refused) }
+        }
     }
 
     /** The seal's commit and its ways out (ProfileEditSeal.md:33-73): the seal is its own stage. */
@@ -331,16 +378,18 @@ class ProfileEditViewModel @Inject constructor(
     inner class SealCommit internal constructor() {
         /**
          * `Sign the change`: refuses a second press until the signing answers
-         * (ProfileEditSeal.md:33). The signing runs in [ProfileChanges], so a
-         * seal closed on it never cancels it (:73).
+         * (ProfileEditSeal.md:33). It signs the change Save prepared; a Retry
+         * asks that same signing again and prepares nothing. The signing runs
+         * in [ProfileChanges], so a seal closed on it never cancels it (:73).
          */
         fun onSign() {
             val s = _state.value
             if (s.stage != ProfileEditStage.Seal || s.signing) return
+            val change = prepared ?: return
             _state.update { it.copy(signing = true, fault = null) }
-            val act = signingOf(s, profiles, signer, signedProfile, identity)
+            val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
             viewModelScope.launch {
-                val outcome = changes.sign(act)
+                val outcome = changes.sign { pressing -> change.sign(pressing, deps) }
                 _state.update { it.answered(outcome) }
             }
         }
@@ -412,11 +461,48 @@ class ProfileEditViewModel @Inject constructor(
 private fun ProfileEditUiState.staging(field: ProfileField, moved: Boolean): Set<ProfileField> =
     if (moved) staged + field else staged
 
+/** A staged change ends the write rule's line and Save's dimming with it (ProfileEdit.md:61). */
+private fun ProfileEditUiState.restaged(moved: Boolean): ProfileEditUiState =
+    if (moved) copy(writeRuleRefused = false) else this
+
+/**
+ * Save takes a press: the form stands, no preparation is out, a change is staged
+ * with no picture still on its way, and no refusal at the preparation dims it.
+ */
+private val ProfileEditUiState.takesSave: Boolean
+    get() = stage == ProfileEditStage.Form && !preparing && !imagesPending && anythingStaged &&
+        !writeRuleRefused && !nameRefused
+
+/** Save's preparation answered [this] (null: it passed): the seal opens, save for a refusal the form keeps. */
+private fun ProfileChangeOutcome?.opensTheSeal(): Boolean =
+    this != ProfileChangeOutcome.NameReserved && this != ProfileChangeOutcome.WriteRule
+
+/**
+ * The edit as Save's preparation leaves it. Passed, the seal opens. The reserved
+ * name stays on its field and dims Save (ProfileEdit.md:83); the write rule
+ * stands on Save and dims it (:55). Any other answer opens the seal with its
+ * fault in the commit's place, as before Save asked the server — the law draws
+ * no form shape for it — and its Retry prepares this one change.
+ */
+private fun ProfileEditUiState.atSave(refused: ProfileChangeOutcome?): ProfileEditUiState = when (refused) {
+    null -> copy(preparing = false, stage = ProfileEditStage.Seal, fault = null)
+    ProfileChangeOutcome.NameReserved -> copy(preparing = false, nameReserved = true, nameRefused = true)
+    ProfileChangeOutcome.WriteRule -> copy(preparing = false, writeRuleRefused = true)
+    else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused)
+}
+
+/** The form still says what [then] said: the same fields, the same picture, the same staged parts. */
+private fun ProfileEditUiState.sameForm(then: ProfileEditUiState): Boolean =
+    displayName == then.displayName && bio == then.bio && websiteUrl == then.websiteUrl &&
+        avatar == then.avatar && staged == then.staged
+
 /** The seal as the signing's answer leaves it. */
 private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileEditUiState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
-    // The name's own line stands under its field, on the form (ProfileEdit.md:85).
-    ProfileChangeOutcome.NameReserved -> copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true)
+    // The name's own line stands under its field, on the form, and Save dims
+    // until the name changes (ProfileEdit.md:83).
+    ProfileChangeOutcome.NameReserved ->
+        copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
@@ -428,100 +514,6 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     // The edit signs a picture already uploaded; it never waits on one.
     ProfileChangeOutcome.UploadFailed -> copy(signing = false)
 }
-
-/**
- * One signing of the change [s] holds: prepare, sign, and — taken — lay it over
- * the head (ProfileEditSeal.md:45). It holds values only, never the ViewModel:
- * it may outlive it, and it is what the head's Retry signs again.
- */
-private fun signingOf(
-    s: ProfileEditUiState,
-    repository: ProfileRepository,
-    writes: WriteSigner,
-    head: SignedProfile,
-    identity: IdentityStore,
-): suspend (StillPressing) -> ProfileChangeOutcome {
-    val sent = SentProfile(
-        displayName = s.displayName.trim(),
-        bio = s.bio.ifBlank { null },
-        websiteUrl = s.websiteUrl.trim().ifBlank { null },
-        avatar = s.avatar.toUpdate(),
-    )
-    val avatar = s.avatar as? ProfileImageState.Uploaded
-    val ledger = avatar?.known?.let { mapOf(avatar.mediaId to it) }.orEmpty()
-    val change = ProfileChangeSigning(s.profileId, sent, ledger, sent.signedFields(s.avatar))
-    return { pressing -> change.sign(pressing, ProfileChangeDeps(repository, writes, head, identity)) }
-}
-
-/** What a profile change signs with: the repositories and the device's key store. */
-private data class ProfileChangeDeps(
-    val repository: ProfileRepository,
-    val writes: WriteSigner,
-    val head: SignedProfile,
-    val identity: IdentityStore,
-)
-
-/** What one profile change signs: the fields it sends, the media it names, and what the head wears once taken. */
-private class ProfileChangeSigning(
-    val profileId: String,
-    val sent: SentProfile,
-    val ledger: Map<String, KnownMedia>,
-    val fields: SignedProfileFields,
-) {
-    suspend fun sign(pressing: StillPressing, deps: ProfileChangeDeps): ProfileChangeOutcome = with(deps) {
-        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
-        // Pressed GIVEN the key is not on this device: the notice, and nothing
-        // prepared or signed (ProfileEditSeal.md:61; the post edit's twin check).
-        if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
-        val prepared = when (
-            val outcome = repository.prepareProfileUpdate(
-                displayName = sent.displayName,
-                bio = sent.bio,
-                websiteUrl = sent.websiteUrl,
-                avatar = sent.avatar,
-            )
-        ) {
-            is Outcome.Success -> outcome.value
-            is Outcome.Refused -> return refusalOf(outcome.errors)
-            is Outcome.Failed -> return ProfileChangeOutcome.Offline
-        }
-        // One profile update on this device's own profile, its payload held
-        // to the fields this form sent and the avatar this device uploaded
-        // (PayloadExpectation.kt).
-        val profile = profileExpectation(profileId, sent, ledger)
-        // The account may have changed while the prepare ran: never sign it
-        // for another (the device would refuse it anyway, IntentCheck.kt).
-        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
-        val signing = head.begin()
-        val results = try {
-            writes.sign(prepared, Expectation(listOf(profileUpdate(profile))))
-        } catch (_: NoActorKeyException) {
-            // The key went between the press and the signing: nothing was signed.
-            return ProfileChangeOutcome.KeyAbsent
-        }
-        if (!results.all { it is WriteResult.Done }) return outcomeOfUntaken(results)
-        // Taken: the profile shows the change from the return's first frame
-        // (ProfileEditSeal.md:45) — exactly the fields it set.
-        head.lay(signing, profileId, fields)
-        ProfileChangeOutcome.Taken
-    }
-}
-
-/**
- * What this form's change set, as the head wears it: the form states its full
- * field set, so name, bio and website always; the picture only where the form
- * changed it — a new one or the explicit clear.
- */
-private fun SentProfile.signedFields(picture: ProfileImageState) = SignedProfileFields(
-    displayName = displayName,
-    bio = Setting(bio),
-    websiteUrl = Setting(websiteUrl),
-    avatar = when (picture) {
-        ProfileImageState.Cleared -> Setting(null)
-        is ProfileImageState.Uploaded -> Setting(SignedPicture(picture.mediaId, picture.url))
-        is ProfileImageState.Held, is ProfileImageState.Picked, is ProfileImageState.Failed -> null
-    },
-)
 
 /**
  * A refusal by its codes (copy-voice, *Faults by code*; the post seal's

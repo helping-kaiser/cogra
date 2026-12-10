@@ -1,0 +1,144 @@
+// ONE PROFILE CHANGE, FROM SAVE'S PREPARATION TO ITS SIGNING: what the edit's
+// Save asks the server to prepare (ProfileEdit.md:53) and what the seal's commit
+// then signs (ProfileEditSeal.md:33-61). Split from the ViewModel, which holds
+// the form; this holds the values a signing needs, and may outlive it.
+
+package com.cogra.feature.profile
+
+import com.cogra.domain.Outcome
+import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.profile.Setting
+import com.cogra.domain.profile.SignedPicture
+import com.cogra.domain.profile.SignedProfile
+import com.cogra.domain.profile.SignedProfileFields
+import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.signing.Expectation
+import com.cogra.domain.signing.KnownMedia
+import com.cogra.domain.signing.NoActorKeyException
+import com.cogra.domain.signing.SentProfile
+import com.cogra.domain.signing.WriteResult
+import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.profileExpectation
+import com.cogra.domain.signing.profileUpdate
+import com.cogra.domain.store.IdentityStore
+
+/**
+ * The change the form [s] holds, made for the account [preparedFor]: what Save
+ * asks the server to prepare and what the seal's commit then signs.
+ */
+internal fun changeOf(s: ProfileEditUiState, preparedFor: String?): ProfileChangeSigning {
+    val sent = SentProfile(
+        displayName = s.displayName.trim(),
+        bio = s.bio.ifBlank { null },
+        websiteUrl = s.websiteUrl.trim().ifBlank { null },
+        avatar = s.avatar.toUpdate(),
+    )
+    val avatar = s.avatar as? ProfileImageState.Uploaded
+    val ledger = avatar?.known?.let { mapOf(avatar.mediaId to it) }.orEmpty()
+    return ProfileChangeSigning(s.profileId, sent, ledger, sent.signedFields(s.avatar), preparedFor)
+}
+
+/** What a profile change signs with: the repositories, the device's key store and the active account. */
+internal class ProfileChangeDeps(
+    val repository: ProfileRepository,
+    val writes: WriteSigner,
+    val head: SignedProfile,
+    val identity: IdentityStore,
+    val active: suspend () -> String?,
+)
+
+/**
+ * One profile change: the fields it sends, the media it names, what the head
+ * wears once taken, and the batch its one preparation staged. It holds values
+ * only, never the ViewModel: it may outlive it, and it is what the head's Retry
+ * signs again (ProfileEditSeal.md:45, :79).
+ *
+ * ONE PREPARATION PER CHANGE. Every preparation that passes spends one unit of
+ * the server's rate limit, kept also when nothing is signed
+ * (`docs/implementation/api-spec.md`, "Only prepare spends"). Save prepares
+ * ([prepare]); the commit signs that batch, and every later press of the
+ * commit — a Retry, `Try again`, the head's Retry — asks the same signing
+ * again ([WriteSigner.signAgain]) and prepares nothing. Only a change whose
+ * preparation never passed prepares at its commit, once.
+ */
+internal class ProfileChangeSigning(
+    val profileId: String,
+    val sent: SentProfile,
+    val ledger: Map<String, KnownMedia>,
+    val fields: SignedProfileFields,
+    /** The account Save prepared for: the commit never signs under another. */
+    val preparedFor: String?,
+) {
+    @Volatile private var batch: List<PreparedWriteView>? = null
+
+    /** The batch went to [WriteSigner.sign] once: from then on it is asked again, never signed anew. */
+    @Volatile private var signedOnce = false
+
+    /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
+    suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
+        val outcome = repository.prepareProfileUpdate(
+            displayName = sent.displayName,
+            bio = sent.bio,
+            websiteUrl = sent.websiteUrl,
+            avatar = sent.avatar,
+        )
+    ) {
+        is Outcome.Success -> {
+            batch = outcome.value
+            null
+        }
+        is Outcome.Refused -> refusalOf(outcome.errors)
+        is Outcome.Failed -> ProfileChangeOutcome.Offline
+    }
+
+    suspend fun sign(pressing: StillPressing, deps: ProfileChangeDeps): ProfileChangeOutcome = with(deps) {
+        // Prepared for one account, signed only by it (auth.md "Multi-account
+        // device custody"; the device would refuse it anyway, IntentCheck.kt).
+        if (!pressing.holds() || active() != preparedFor) return ProfileChangeOutcome.Foreign
+        // Pressed GIVEN the key is not on this device: the notice, and nothing
+        // signed (ProfileEditSeal.md:65; the post edit's twin check).
+        if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
+        val prepared = batch ?: run {
+            prepare(repository)?.let { return it }
+            // The account may have changed while the prepare ran.
+            if (!pressing.holds()) return ProfileChangeOutcome.Foreign
+            batch ?: return ProfileChangeOutcome.Offline
+        }
+        // One profile update on this device's own profile, its payload held
+        // to the fields this form sent and the avatar this device uploaded
+        // (PayloadExpectation.kt).
+        val expected = Expectation(listOf(profileUpdate(profileExpectation(profileId, sent, ledger))))
+        val signing = head.begin()
+        val results = try {
+            if (signedOnce) {
+                writes.signAgain(prepared.map { it.id }, expected)
+            } else {
+                writes.sign(prepared, expected).also { signedOnce = true }
+            }
+        } catch (_: NoActorKeyException) {
+            // The key went between the press and the signing: nothing was signed.
+            return ProfileChangeOutcome.KeyAbsent
+        }
+        if (!results.all { it is WriteResult.Done }) return outcomeOfUntaken(results)
+        // Taken: the profile shows the change from the return's first frame
+        // (ProfileEditSeal.md:45) — exactly the fields it set.
+        head.lay(signing, profileId, fields)
+        ProfileChangeOutcome.Taken
+    }
+}
+
+/**
+ * What this form's change set, as the head wears it: the form states its full
+ * field set, so name, bio and website always; the picture only where the form
+ * changed it — a new one or the explicit clear.
+ */
+private fun SentProfile.signedFields(picture: ProfileImageState) = SignedProfileFields(
+    displayName = displayName,
+    bio = Setting(bio),
+    websiteUrl = Setting(websiteUrl),
+    avatar = when (picture) {
+        ProfileImageState.Cleared -> Setting(null)
+        is ProfileImageState.Uploaded -> Setting(SignedPicture(picture.mediaId, picture.url))
+        is ProfileImageState.Held, is ProfileImageState.Picked, is ProfileImageState.Failed -> null
+    },
+)
