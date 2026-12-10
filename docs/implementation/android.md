@@ -28,6 +28,15 @@ same file. Frontend/backend agreement is machine-checked at build
 time — an API-surface change shows up as a schema diff and a client
 compile error, not as a runtime surprise.
 
+**The request bound.** A request with no byte moving either way for
+30 s ends as no answer: the same failure a dropped connection gives,
+never re-sent by itself. The bound is idle, never total, so a slow
+upload that keeps moving runs as long as it needs. After an upload's
+last byte the answer gets 30 s plus the body's drain time at 1 000 B/s
+(at most 256 KiB of it, so never past about five minutes); operations that send mail before answering get
+90 s. The figures live in `core:network`'s `RequestBound` and match
+the web client's.
+
 ## The Rust core — ranking on the device
 
 [miner-api.md "Transport"](miner-api.md#transport) pins where `rank`
