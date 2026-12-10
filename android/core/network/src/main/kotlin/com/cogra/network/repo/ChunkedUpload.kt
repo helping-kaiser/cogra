@@ -9,12 +9,15 @@ import com.cogra.domain.media.PartFailure
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.UploadRetry
 import com.cogra.domain.store.TokenStore
+import com.cogra.network.RequestBound
 import com.cogra.network.auth.SessionRefresher
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URI
+import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -22,6 +25,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okio.AsyncTimeout
 
 /**
  * Sends one file's parts, retrying each on its own.
@@ -50,6 +54,7 @@ class PartUploader(
     // reaching for it only when a part is refused keeps construction acyclic.
     private val refresher: Provider<SessionRefresher>,
     private val endpoint: String,
+    private val bound: RequestBound = RequestBound(),
     private val random: Random = Random.Default,
     // Injected so the suites drive the backoff on a virtual clock
     // instead of waiting out the real one.
@@ -186,12 +191,14 @@ class PartUploader(
         return try {
             connection.requestMethod = "PUT"
             connection.doOutput = true
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
+            // The platform client has a connect and a read timeout and no
+            // write timeout; the write's bound is writeMovingOrCut's.
+            connection.connectTimeout = bound.idleMs.toInt()
+            connection.readTimeout = bound.answerWaitAfterSendMs(bytes.size.toLong()).toInt()
             connection.setFixedLengthStreamingMode(bytes.size)
             connection.setRequestProperty("Authorization", "Bearer $access")
             connection.setRequestProperty("Content-Type", OCTET_STREAM)
-            connection.outputStream.use { it.write(bytes) }
+            writeMovingOrCut(connection, bytes)
 
             when (val code = connection.responseCode) {
                 in 200..299 -> PartResult.Sent
@@ -207,6 +214,37 @@ class PartUploader(
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * Writes the part a slice at a time; a slice that moves no byte for the
+     * idle bound disconnects the request, which fails the write.
+     *
+     * Okio's `AsyncTimeout` is the watchdog OkHttp's own write timeout runs
+     * on: one shared thread calls `timedOut` when a section outlives its
+     * timeout. Small slices keep "moving" honest: a slow link finishes a
+     * slice long before the bound, a dead one never does.
+     */
+    private fun writeMovingOrCut(connection: HttpURLConnection, bytes: ByteArray) {
+        val watchdog = object : AsyncTimeout() {
+            override fun timedOut() = connection.disconnect()
+        }
+        watchdog.timeout(bound.idleMs, TimeUnit.MILLISECONDS)
+        val out = watched(watchdog) { connection.outputStream }
+        var offset = 0
+        while (offset < bytes.size) {
+            val length = minOf(RequestBound.WRITE_SLICE_BYTES, bytes.size - offset)
+            watched(watchdog) { out.write(bytes, offset, length) }
+            offset += length
+        }
+        watched(watchdog) { out.close() }
+    }
+
+    private fun <T> watched(watchdog: AsyncTimeout, step: () -> T): T {
+        watchdog.enter()
+        val result = runCatching(step)
+        if (watchdog.exit()) throw SocketTimeoutException("no byte moved for ${bound.idleMs} ms")
+        return result.getOrThrow()
     }
 
     /**
@@ -226,14 +264,6 @@ class PartUploader(
 
         const val UNAUTHORIZED = 401
         const val SERVER_ERROR = 500
-
-        /**
-         * A part is up to eight mebibytes, which on a poor connection
-         * is minutes of writing — a short timeout would call a working
-         * upload dead and spend a retry on it.
-         */
-        const val CONNECT_TIMEOUT_MS = 30_000
-        const val READ_TIMEOUT_MS = 60_000
 
         const val TAG = "PartUploader"
     }
