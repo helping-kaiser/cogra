@@ -449,6 +449,11 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         onOpenSettings = { navController.navigate(Settings) },
         onOpenInvites = { navController.navigate(Invites()) },
         onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom)) },
+        // A chronicle card for a tag or a citation of a comment lands on the
+        // comment in its thread (Profile.md:85, ProfileOther.md:93).
+        onOpenComment = { postId, commentId ->
+            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId))
+        },
         // The own-profile tab has no back arrow; another
         // actor's profile is a drill-in.
         onBack = if (route.handle == null) null else ({ navController.navigateUp() }),

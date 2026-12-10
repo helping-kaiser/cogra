@@ -90,6 +90,7 @@ import com.cogra.core.designsystem.v2.token.StateTokens
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileComment
 import com.cogra.domain.ProfileView
+import com.cogra.domain.RecordLink
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.stance.StanceTarget
@@ -160,6 +161,8 @@ fun ProfileRoute(
     cardsHost: ProfileCardsHost = NoProfileCards,
     /** The ⋮'s `Mention in a new post`: the wizard with this person staged (ProfileMenu.md:17). */
     onMention: (profileId: String) -> Unit = {},
+    /** A chronicle card's comment, opened in its thread over its post, landed on (Profile.md:85). */
+    onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
     viewModel: ProfileViewModel = hiltViewModel(),
     shareModel: ProfileShareViewModel = hiltViewModel(),
     changeModel: ProfileChangeViewModel = hiltViewModel(),
@@ -234,6 +237,7 @@ fun ProfileRoute(
         cardsHost = cardsHost,
         seen = viewModel.seen,
         onMention = onMention,
+        onOpenComment = onOpenComment,
     )
 }
 
@@ -395,6 +399,11 @@ fun ProfileScreen(
     seen: ProfileSeen = ProfileSeen(),
     /** The ⋮'s `Mention in a new post`: the wizard with this person staged (ProfileMenu.md:17). */
     onMention: (profileId: String) -> Unit = {},
+    /**
+     * A chronicle card for a tag or a citation of a comment: the comment opens
+     * in its thread over its post, landed on (Profile.md:85, ProfileOther.md:93).
+     */
+    onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
     now: Instant = Instant.now(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -456,6 +465,7 @@ fun ProfileScreen(
                         onOpenOpinions = onOpenOpinions,
                         seen = seen,
                         onMention = onMention,
+                        onOpenComment = onOpenComment,
                     ),
                     banners = banners,
                     drillIn = onBack != null,
@@ -485,7 +495,14 @@ internal class ProfileActions(
     val onOpenOpinions: () -> Unit,
     val seen: ProfileSeen,
     val onMention: (profileId: String) -> Unit = {},
-)
+    val onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
+) {
+    /** A chronicle card's door: its post, or its comment in the thread, landed on. */
+    fun open(link: RecordLink) = when (link) {
+        is RecordLink.ToPost -> onOpenPost(link.postId)
+        is RecordLink.ToComment -> onOpenComment(link.postId, link.commentId)
+    }
+}
 
 /**
  * THE OWN ROOT'S BAND (`ProfileBand`, Profile.md:3): the mark and the
@@ -706,7 +723,7 @@ private fun ProfileColumn(
         if (state.listed == 0 && !state.rowsLoading && !state.pageFailed) {
             item(key = "empty") { TabEmpty(state.tab, state.applicant && state.own, view) }
         }
-        tabItems(state, view, cards, lockedReply, now, actions.onOpenPost)
+        tabItems(state, view, cards, lockedReply, now, actions::open)
         item(key = "tail") {
             ChronicleTail(
                 paging = state.rowsLoading,
@@ -751,7 +768,7 @@ private fun LazyListScope.tabItems(
     cards: ProfileCards,
     lockedReply: (() -> Unit)?,
     now: Instant,
-    onOpenPost: (String) -> Unit,
+    onOpen: (RecordLink) -> Unit,
 ) {
     when (state.tab) {
         ProfileTab.POSTS -> items(state.posts, key = { postKey(it.id) }) { post ->
@@ -768,7 +785,7 @@ private fun LazyListScope.tabItems(
         }
         ProfileTab.EVERYTHING -> itemsIndexed(state.rows, key = { _, row -> row.id }) { index, row ->
             Box(Modifier.padding(bottom = LIST_GAP)) {
-                ChronicleAct(row, index + 1, state.own, now, view / "act", onOpenPost)
+                ChronicleAct(row, index + 1, state.own, now, view / "act", onOpen)
             }
         }
     }
