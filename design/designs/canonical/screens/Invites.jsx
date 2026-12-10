@@ -30,7 +30,11 @@
    Revoke — the card holds and the word reads `Revoking…`, inert and never
    dimmed, because a revoke is a consequential write and waits like one. When
    it lands the card leaves with `Invite revoked`; a failure keeps the card
-   with the standard failure answer.
+   with the standard failure answer. `failed` draws that answer (backlog 385,
+   jakob 2026-12-08): the card stays, `Revoke` back at rest, and `That
+   didn't go through.` stands last on it, its `Retry` at the line's end,
+   the row line's shape (`SigningPending`'s `row`), named `revokeFault` and
+   its `retry` under the link.
 
    THE `letIn` CHIP'S `more` AND `more-opened` DRAW THE CAP (jakob 2026-11-11,
    round 40): five people let in, three shown, the newest, then `Show all`
@@ -59,24 +63,25 @@
    REGISTERED under the `invites` prefix (design ⇄ impl seam 078, the invites
    packet): the body names its parts, and `NODE` carries them onto the built
    board and into `nodes.json`. The `revoke` chip's two copies of the first
-   link's card are one `invites.link` under the link's own id (ruling 39). */
+   link's card are one `invites.link` under the link's own id (ruling 39), and
+   so is the `failed` copy, a third. */
 export const NODE = "invites";
 export const PROPS = {
   kept: { editor: "enum", options: ["none", "waiting"], default: "none" },
-  revoke: { editor: "enum", options: ["rest", "waiting"], default: "rest" },
+  revoke: { editor: "enum", options: ["rest", "waiting", "failed"], default: "rest" },
   sections: { editor: "enum", options: ["both", "no-applications", "no-links", "only-let-in"], default: "both" },
   letIn: { editor: "enum", options: ["none", "people", "deleted", "more", "more-opened"], default: "none" },
   applications: { editor: "enum", options: ["capped", "opened"], default: "capped" },
   links: { editor: "enum", options: ["capped", "opened"], default: "capped" },
   afterPad: { editor: "enum", options: ["none", "not-waiting", "deleted-asker"], default: "none" },
 };
-export const VALS = `linksDoorShown: this.props.links === "opened" ? "none" : "block", linksRestShown: this.props.links === "opened" ? "flex" : "none", applicationsDoorShown: this.props.applications === "opened" || this.props.afterPad !== "none" ? "none" : "block", applicationsRestShown: this.props.applications === "opened" || this.props.afterPad !== "none" ? "flex" : "none", keptShown: this.props.kept === "waiting" && this.props.sections !== "only-let-in" ? "block" : "none", revokeRestShown: this.props.revoke === "waiting" ? "none" : "block", revokeBusyShown: this.props.revoke === "waiting" ? "block" : "none", applicationsSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", linksSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", applicationsShown: this.props.sections === "no-applications" ? "none" : "flex", applicationsEmptyShown: this.props.sections === "no-applications" ? "block" : "none", linksShown: this.props.sections === "no-links" ? "none" : "flex", linksEmptyShown: this.props.sections === "no-links" ? "block" : "none", peopleShown: this.props.letIn === "none" && this.props.sections !== "only-let-in" ? "none" : "flex", personNamedShown: this.props.letIn === "deleted" ? "none" : "flex", personDeletedShown: this.props.letIn === "deleted" ? "flex" : "none", personMoreShown: this.props.letIn === "more" || this.props.letIn === "more-opened" ? "flex" : "none", peopleDoorShown: this.props.letIn === "more" ? "flex" : "none", personRestShown: this.props.letIn === "more-opened" ? "flex" : "none", notWaitingShown: this.props.afterPad === "not-waiting" ? "block" : "none", deletedAskerShown: this.props.afterPad === "deleted-asker" ? "block" : "none", rafaShown: this.props.afterPad === "not-waiting" ? "none" : "flex"`;
+export const VALS = `linksDoorShown: this.props.links === "opened" ? "none" : "block", linksRestShown: this.props.links === "opened" ? "flex" : "none", applicationsDoorShown: this.props.applications === "opened" || this.props.afterPad !== "none" ? "none" : "block", applicationsRestShown: this.props.applications === "opened" || this.props.afterPad !== "none" ? "flex" : "none", keptShown: this.props.kept === "waiting" && this.props.sections !== "only-let-in" ? "block" : "none", revokeRestShown: this.props.revoke === "rest" ? "block" : "none", revokeBusyShown: this.props.revoke === "waiting" ? "block" : "none", revokeFailedShown: this.props.revoke === "failed" ? "block" : "none", applicationsSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", linksSectionShown: this.props.sections === "only-let-in" ? "none" : "flex", applicationsShown: this.props.sections === "no-applications" ? "none" : "flex", applicationsEmptyShown: this.props.sections === "no-applications" ? "block" : "none", linksShown: this.props.sections === "no-links" ? "none" : "flex", linksEmptyShown: this.props.sections === "no-links" ? "block" : "none", peopleShown: this.props.letIn === "none" && this.props.sections !== "only-let-in" ? "none" : "flex", personNamedShown: this.props.letIn === "deleted" ? "none" : "flex", personDeletedShown: this.props.letIn === "deleted" ? "flex" : "none", personMoreShown: this.props.letIn === "more" || this.props.letIn === "more-opened" ? "flex" : "none", peopleDoorShown: this.props.letIn === "more" ? "flex" : "none", personRestShown: this.props.letIn === "more-opened" ? "flex" : "none", notWaitingShown: this.props.afterPad === "not-waiting" ? "block" : "none", deletedAskerShown: this.props.afterPad === "deleted-asker" ? "block" : "none", rafaShown: this.props.afterPad === "not-waiting" ? "none" : "flex"`;
 
 export function Screen() {
   return (
     <InvitesBody
       kept="{{keptShown}}"
-      revoke={{ rest: "{{revokeRestShown}}", busy: "{{revokeBusyShown}}" }}
+      revoke={{ rest: "{{revokeRestShown}}", busy: "{{revokeBusyShown}}", failed: "{{revokeFailedShown}}" }}
       shown={{
         applications: "{{applicationsShown}}",
         applicationsEmpty: "{{applicationsEmptyShown}}",

@@ -28,7 +28,14 @@
    or a snackbar (`ReplyMediaErrors`). `Next` stays and dims; the header's
    back arrow is the way out, back to the screen that asked for the picture.
    No `Remove it` and no `Retry`: there is no list to remove the file from,
-   and asking again cannot make it fit. */
+   and asking again cannot make it fit.
+   `too-big` IS JUDGED AT `Next`, NOT AT THE PICK (jakob 2026-12-09): the
+   cap weighs the picture as CoGra encodes it, so the press of `Next`
+   refuses it, and the picture stays in the circle at its crop and zoom,
+   the zoom slider standing, the line under it and `Next` dimmed, and
+   `Next` stays dimmed until the picture or its zoom changes (jakob
+   2026-12-10). Only the
+   refusals judged at the pick (`gif`, `unreadable`) empty the circle. */
 /* THE `opener` CHIP NAMES THE BACK ARROW BY WHO OPENED THE CROP (jakob
    2026-11-17, C8): `Back to your profile` from the profile head's badge,
    `Back to the edit` from `Change picture` on Edit profile — the arrow
@@ -48,7 +55,7 @@ export const PROPS = {
   picked: { editor: "enum", options: ["fine", "too-big", "gif", "unreadable"], default: "fine" },
   last: { editor: "enum", options: ["landed", "settling"], default: "landed" },
 };
-export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default"`;
+export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" || this.props.picked === "too-big" ? "flex" : "none", emptyShown: this.props.picked === "fine" || this.props.picked === "too-big" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default"`;
 
 const REFUSAL = {
   margin: 0,

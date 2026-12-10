@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,11 +21,10 @@ import type { StanceCommit, StanceTargetRef } from "@/lib/stance/stance-data";
 import { createStubStanceData, type StubStanceOptions } from "@/lib/stance/stub-stance-data";
 import { raisedLayersForTests } from "@/lib/ui2/covering-layer";
 import { declared } from "@/test/css";
-import { byNode } from "@/test/data-node";
 import { renderWithProviders } from "@/test/providers";
 import { CarriedSnackbar } from "./carried-snackbar";
 import { SHIELD_TEST_ID } from "./outside-press";
-import type { DataNode } from "./data-node";
+import type { RowLineState } from "./row-line";
 import { PAD_PARK_INSET_PX, PadParkingProvider } from "./pad-parking";
 import { NO_STANDING_LABEL, SEVERED_LABEL } from "./stance-readout";
 import { LONG_PRESS_MS, SETTING_AFTER_MS, StanceControl } from "./stance-control";
@@ -73,7 +72,7 @@ function mount(
     barBeneath = false,
     mode = "pad",
     overMedia = false,
-    lineNode,
+    onLine,
     reader,
     vouchesIn = false,
   }: {
@@ -86,7 +85,7 @@ function mount(
     barBeneath?: boolean;
     mode?: StanceInputMode;
     overMedia?: boolean;
-    lineNode?: DataNode;
+    onLine?: (line: RowLineState | null) => void;
   } = {},
 ) {
   if (mode !== "pad") writeStanceInputMode("u1", mode);
@@ -99,7 +98,7 @@ function mount(
           testIdPrefix={PREFIX}
           axes={axes}
           overMedia={overMedia}
-          lineNode={lineNode}
+          onLine={onLine}
           vouchesIn={vouchesIn}
         />
       </PadParkingProvider>
@@ -4587,16 +4586,15 @@ describe("round 21's waits, write rule and typed input", () => {
   });
 });
 
-// THE STREAM'S RAIL DRESS (`StanceControl.jsx` `overMedia`; ReelRail.jsx
-// `stanceLine`; Reel.md:65-69, ReelSensitive.md:25-27). The hold's two lines
-// stand beside the face on the stream's plate, never under it and never in a
-// snackbar, and stand until answered.
+// THE STREAM'S RAIL DRESS (`StanceControl.jsx` `overMedia`) and THE HOST'S
+// LINE (`onLine`): on the stream no line stands beside the face, the error
+// snackbar says it (Reel.md, ReelSensitive.md; jakob 2026-12-09), so the
+// control hands its row line to the host and draws none. The snackbar itself
+// is held by `reel-view.test.tsx`, "the error snackbar".
 describe("the stance control over media (the stream's rail)", () => {
   beforeEach(() => {
     alreadyTaught();
   });
-
-  const plate = () => screen.getByTestId(`${PREFIX}-row-line`);
 
   it("wears the line face unset, at the rail's 28px", async () => {
     mount({}, { overMedia: true });
@@ -4607,64 +4605,48 @@ describe("the stance control over media (the stream's rail)", () => {
     expect(control()).toHaveStyle({ width: "56px", height: "44px", color: "#fff" });
   });
 
-  it("an_unsigned_hold_reads_that_didnt_sign_with_retry_on_the_plate_never_a_snackbar", async () => {
-    const data = mount({}, { overMedia: true });
+  it("an_unsigned_hold_hands_that_didnt_sign_and_its_retry_to_the_host_and_draws_no_line", async () => {
+    const lines: (RowLineState | null)[] = [];
+    const data = mount({}, { overMedia: true, onLine: (line) => lines.push(line) });
     await settle();
     const commit = data.commit;
     data.commit = createStubStanceData({ offline: true }).commit;
     await hold();
     await settle();
-    // Reel.md:135: the face stays where it was, and the line beside it reads
-    // That didn't sign. followed by Retry, both in the plate's white.
-    expect(plate()).toHaveTextContent("That didn't sign.");
-    expect(plate()).toHaveAttribute("role", "alert");
-    expect(plate().style.background).toBe("rgba(0, 0, 0, 0.6)");
-    expect(plate()).toHaveStyle({ color: "#fff" });
-    expect(plate().querySelector(".text-error")).toBeNull();
-    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).toHaveClass("text-inherit");
-    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).not.toHaveClass("text-primary");
-    // Beside the face, reading leftward — never under it (ReelRail.jsx:178-186).
-    expect(plate().parentElement).toHaveStyle({ right: "calc(100% + 8px)" });
-    expect(screen.queryByRole("status", { name: /didn't sign/ })).toBeNull();
+    // Reel.md: the face stays where it was AND NEVER a line stands beside it.
+    const raised = lines.at(-1);
+    expect(raised?.kind).toBe("didntSign");
+    expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+    // The host's Retry is the line's: the same hold signed again, and the
+    // line goes.
     data.commit = commit;
     await act(async () => {
-      fireEvent.click(screen.getByTestId(`${PREFIX}-row-line-retry`));
+      if (raised?.kind === "didntSign") raised.onRetry();
     });
     await settle();
     expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    expect(lines.at(-1)).toBeNull();
+  });
+
+  it("a_refused_hold_hands_the_write_rules_refusal_to_the_host", async () => {
+    const lines: (RowLineState | null)[] = [];
+    mount({ refuse: "WRITE_RULE_FAILED" }, { overMedia: true, onLine: (line) => lines.push(line) });
+    await settle();
+    await hold();
+    expect(lines.at(-1)).toEqual({ kind: "writeRule" });
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByText("You can't sign right now.")).toBeNull();
   });
 
-  it("a_refused_hold_reads_you_cant_sign_right_now_without_retry", async () => {
-    mount({ refuse: "WRITE_RULE_FAILED" }, { overMedia: true });
+  it("a_control_that_goes_takes_its_line_with_it", async () => {
+    const lines: (RowLineState | null)[] = [];
+    mount({ refuse: "WRITE_RULE_FAILED" }, { overMedia: true, onLine: (line) => lines.push(line) });
     await settle();
     await hold();
-    // Reel.md:67: in the quiet secondary ink, on the stream's plate, and
-    // NEVER Retry appears.
-    expect(plate()).toHaveTextContent("You can't sign right now.");
-    expect(plate()).toHaveAttribute("role", "status");
-    expect(plate().querySelector(".text-on-surface-variant")).not.toBeNull();
-    expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
-  });
-
-  it("the plate line and its Retry wear the stream's registered stanceLine (nodes.json reel.rail.stanceLine, round 26)", async () => {
-    const data = mount({}, { overMedia: true, lineNode: { path: "reel.rail.stanceLine" } });
-    await settle();
-    data.commit = createStubStanceData({ offline: true }).commit;
-    await hold();
-    await settle();
-    expect(screen.getByTestId(byNode("reel.rail.stanceLine"))).toHaveTextContent("That didn't sign.");
-    expect(screen.getByTestId(byNode("reel.rail.stanceLine.retry"))).toHaveTextContent("Retry");
-    expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
-  });
-
-  it("a_plate_line_stands_until_answered_and_never_fades_on_a_timer", async () => {
-    mount({ refuse: "WRITE_RULE_FAILED" }, { overMedia: true });
-    await settle();
-    await hold();
-    // Reel.md:69: never fades on a timer — a minute on, it still stands.
-    await settle(60_000);
-    expect(plate()).toHaveTextContent("You can't sign right now.");
+    expect(lines.at(-1)).toEqual({ kind: "writeRule" });
+    cleanup();
+    expect(lines.at(-1)).toBeNull();
   });
 });
 

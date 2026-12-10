@@ -12,13 +12,17 @@ ALWAYS postDetail.citedBySheet stands apart from the tags-and-references sheet, 
 
 ALWAYS postDetail.citedBySheet.citation carries the citing artifact's kind mark, postDetail.citedBySheet.citation.mark, its name, postDetail.citedBySheet.citation.name, and the pair its author signed, postDetail.citedBySheet.citation.value, in the reader's reading mode
 
-ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row opens nothing, still counted and in its place, GIVEN the citing post or comment was removed, a deleted account's swept one included
+ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row stays a door, still counted and in its place, GIVEN the citing post or comment was removed, a deleted account's swept one included
 
 ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal removed the citing post or comment
 
 ALWAYS postDetail.citedBySheet.citation.name keeps the citing thing's title or words GIVEN it is a deleted account's and still there
 
 WHEN tap a citing comment's row -> the thread opens on the post the comment answers
+
+WHEN tap a citing post's row GIVEN the citing post was removed -> the removed post's page opens, its mark standing there (jakob 2026-12-09, hand test H1)
+
+WHEN tap a citing comment's row GIVEN the citing comment was removed -> its thread opens landed at the removed comment's place, the comment standing there as its mark (jakob 2026-12-09, hand test H1b)
 
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the post stands open beneath it as it was
 

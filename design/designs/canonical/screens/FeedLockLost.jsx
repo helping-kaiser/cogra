@@ -26,7 +26,8 @@
    the erase dialog's own words; the body names no cause, true whether a
    session ended elsewhere or the reader's own `Sign out, keep them locked`
    made the lock (jakob 2026-12-04, question 28 (b)). An account with a code:
-   `What you kept here is gone`. In the app its key was locked with the rest
+   `What you kept here is gone`, its body naming no cause either (jakob
+   2026-12-09). In the app its key was locked with the rest
    and went with the lock, so the key card under the notice (`KeyElsewhere`'s,
    unwired here) keeps saying how to restore (`wording` = `app`). A browser
    never locks a backed key (it holds no bytes to seal): it stays in place,
@@ -54,7 +55,7 @@ export const PROPS = {
   code: { editor: "enum", options: ["none", "made"], default: "none" },
   wording: { editor: "enum", options: ["browser", "app"], default: "browser" },
 };
-export const VALS = `lockLostTitle: this.props.code === "made" ? "What you kept here is gone" : "Your key is gone for good", lockLostBody: this.props.code === "made" ? "Your draft and any opinions you kept pending here were locked when this account was signed out from another device, and that lock can't be opened anymore, so they're gone." : this.props.wording === "app" ? "This app held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back." : "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.", keyGoneShown: this.props.code === "made" ? "none" : "block", keyElsewhereShown: this.props.code === "made" && this.props.wording === "app" ? "block" : "none", keyTitle: this.props.wording === "app" ? "Your key isn't in this app" : "Your key isn't on this browser"`;
+export const VALS = `lockLostTitle: this.props.code === "made" ? "What you kept here is gone" : "Your key is gone for good", lockLostBody: this.props.code === "made" ? "Your draft and any opinions you kept pending here were locked, and that lock can't be opened anymore, so they're gone." : this.props.wording === "app" ? "This app held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back." : "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.", keyGoneShown: this.props.code === "made" ? "none" : "block", keyElsewhereShown: this.props.code === "made" && this.props.wording === "app" ? "block" : "none", keyTitle: this.props.wording === "app" ? "Your key isn't in this app" : "Your key isn't on this browser"`;
 
 export function Screen() {
   return (

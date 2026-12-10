@@ -18,7 +18,7 @@ WHEN the dialog opens -> focus moves to settings.dialog.title AND focus stays in
 
 WHEN tap settings.dialog.recovery -> the make-a-code screen opens AND the reader stays signed in AND NEVER anything is erased
 
-WHEN tap settings.dialog.erase -> the key, the draft, any picks kept pending, the choices kept on this device and the seen list's copy on this device are erased for good AND the session ends AND the sign-in screen opens with no account offered AND NEVER a snackbar answers
+WHEN tap settings.dialog.erase -> the key, the draft, any picks kept pending, the rows on DidntSign, the choices kept on this device and the seen list's copy on this device are erased for good AND the session ends AND the sign-in screen opens with no account offered AND NEVER a snackbar answers
 
 WHEN tap settings.dialog.cancel -> the dialog closes onto settings AND the reader is still signed in AND NEVER anything is erased AND focus returns to settings.clearing.erase
 

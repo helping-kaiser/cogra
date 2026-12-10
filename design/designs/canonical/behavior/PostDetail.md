@@ -16,6 +16,10 @@ WHEN a refresh does not arrive GIVEN the post is on screen -> postDetail.refresh
 
 WHEN tap postDetail.refreshFault.retry -> the post is read again AND postDetail.refreshFault goes once the read arrives
 
+ALWAYS postDetail.newerVersion and postDetail.refreshFault both stand GIVEN both are true, in the order postDetail.header, postDetail.newerVersion, postDetail.refreshFault, postDetail.card (jakob 2026-12-09, question 5)
+
+ALWAYS postDetail.newerVersion and postDetail.refreshFault stand under postDetail.header and above the clip GIVEN the post is a video, the clip heading the column, in that order when both stand (jakob 2026-12-09, question 7)
+
 WHEN a fresh read finds the post or any of its parts redacted -> the redaction shows in postDetail.card at once, with its mark AND NEVER it waits behind postDetail.newerVersion
 
 ALWAYS postDetail.card.actionRow reads postDetail.card.actionRow.stance, then postDetail.card.actionRow.score, then postDetail.card.actionRow.comments, then postDetail.card.actionRow.share

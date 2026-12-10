@@ -86,7 +86,7 @@ internal fun ColumnScope.DetailsStepBody(
                 node = COMPOSE_DETAILS / "mediaRow",
             )
             PublishedLine(state.publishedMarker, onOpenPublished)
-            UploadFailures(state, onRetryUpload, onRemovePick)
+            UploadFailures(state.picked, onRetryUpload, onRemovePick)
             DescribeCounter(
                 described = state.describedCount,
                 total = state.picked.size,
@@ -174,7 +174,7 @@ private fun ClipBlock(
             contentDescription = stringResource(R.string.content_tray_video),
             testTag = CLIP_TILE_NODE.tag,
         )
-        UploadFailures(state, onRetry, onRemove)
+        UploadFailures(state.picked, onRetry, onRemove)
         DescribeCounter(
             described = state.describedCount,
             total = 1,
@@ -288,12 +288,13 @@ internal val COMPOSE_DETAILS = DataNode("composeDetails")
  * line and its own reason.
  */
 @Composable
-private fun UploadFailures(
-    state: ComposeWizardState,
+internal fun UploadFailures(
+    picked: List<PickedAsset>,
     onRetry: (String) -> Unit,
     onRemove: (Int) -> Unit,
+    testTag: String = "wizard_upload_failed",
 ) {
-    val faults = state.picked.withIndex().filter { (_, asset) ->
+    val faults = picked.withIndex().filter { (_, asset) ->
         val failure = asset.upload as? AssetUpload.Failed
         failure != null && !asset.isVideo && failure.reason == UploadFailure.TRANSPORT && failure.retryable
     }
@@ -304,11 +305,11 @@ private fun UploadFailures(
             // Highest first, so each index still names its picture.
             onRemove = { faults.map { it.index }.sortedDescending().forEach(onRemove) },
             removeLabel = removeFailedLabel(faults.size),
-            testTag = "wizard_upload_failed",
+            testTag = testTag,
         )
     }
     val counted = faults.map { it.index }.toSet()
-    state.picked.forEachIndexed { index, asset ->
+    picked.forEachIndexed { index, asset ->
         if (index in counted) return@forEachIndexed
         val failure = asset.upload as? AssetUpload.Failed ?: return@forEachIndexed
         UploadErrorLine(
@@ -329,7 +330,7 @@ private fun UploadFailures(
             // the way out is picking a different file, not this link.
             onRetry = { onRetry(asset.uri) }.takeIf { failure.retryable },
             onRemove = { onRemove(index) },
-            testTag = "wizard_upload_failed_$index",
+            testTag = "${testTag}_$index",
         )
     }
 }

@@ -125,10 +125,10 @@ class ProfileStancesScreenTest {
     // -- :7, :9, :11 the two directions on two tabs named in words --
 
     @Test
-    fun anothersTabsReadOnThemAndByThemTheStandingOneSelected() {
+    fun anothersTabsReadReceivedAndGivenTheStandingOneSelected() {
         render(state())
-        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("On them").assertIsSelected()
-        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("By them").assertIsNotSelected()
+        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("Received").assertIsSelected()
+        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("Given").assertIsNotSelected()
         // The board draws the row once per tab, keyed by it (nodes.json).
         node("profileStances.tabRow:on").assertExists()
     }
@@ -141,17 +141,17 @@ class ProfileStancesScreenTest {
     }
 
     @Test
-    fun aDeletedAccountsTabsReadOnThemAndByThem() {
+    fun aDeletedAccountsTabsReadReceivedAndGiven() {
         render(state(profile = husk))
-        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("On them")
-        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("By them")
+        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("Received")
+        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("Given")
     }
 
     @Test
-    fun theReadersOwnTabsReadOnYouAndByYou() {
+    fun theReadersOwnTabsReadReceivedAndGiven() {
         render(state(profile = me, own = true))
-        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("On you")
-        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("By you")
+        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("Received")
+        compose.onNodeWithTag("profileStances.tabRow.byTab").assertTextEquals("Given")
     }
 
     // -- :29, :31 a tab tap names its direction --
@@ -289,34 +289,35 @@ class ProfileStancesScreenTest {
         node("profileStances.empty").assertExists()
     }
 
+    // ProfileStances.md:35, :37 — the figure's own noun at zero, the same on every page.
     @Test
-    fun anothersEmptyOnReadsTheInvitation() {
+    fun anothersEmptyReceived() {
         render(state(rows = emptyList()))
-        node("profileStances.empty.title").assertTextEquals("No opinions yet — yours would be the first.")
+        node("profileStances.empty.title").assertTextEquals("No opinions received yet.")
     }
 
     @Test
-    fun anothersEmptyByNamesThem() {
+    fun anothersEmptyGiven() {
         render(state(rows = emptyList(), direction = OpinionDirection.BY))
-        node("profileStances.empty.title").assertTextEquals("No opinions by @ada yet.")
+        node("profileStances.empty.title").assertTextEquals("No opinions given yet.")
     }
 
     @Test
-    fun theReadersOwnEmptyOnSpeaksToYou() {
+    fun theReadersOwnEmptyReceived() {
         render(state(profile = me, own = true, rows = emptyList()))
-        node("profileStances.empty.title").assertTextEquals("No opinions on you yet.")
+        node("profileStances.empty.title").assertTextEquals("No opinions received yet.")
     }
 
     @Test
-    fun theReadersOwnEmptyBySpeaksToYou() {
+    fun theReadersOwnEmptyGiven() {
         render(state(profile = me, own = true, rows = emptyList(), direction = OpinionDirection.BY))
-        node("profileStances.empty.title").assertTextEquals("No opinions by you yet.")
+        node("profileStances.empty.title").assertTextEquals("No opinions given yet.")
     }
 
     @Test
-    fun aDeletedAccountsEmptyOn() {
+    fun aDeletedAccountsEmptyReceived() {
         render(state(profile = husk, rows = emptyList()))
-        node("profileStances.empty.title").assertTextEquals("No opinions on this account yet.")
+        node("profileStances.empty.title").assertTextEquals("No opinions received yet.")
     }
 
     @Test

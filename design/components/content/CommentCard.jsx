@@ -489,9 +489,19 @@ export function CommentCard({
             there and the card keeps its line's height here, so the row above
             never moves; a row line under the same card stands below it. */}
         {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
+        {/* Every failed act's line stands, as on `PostCard` (jakob
+            2026-12-08, `RowSigning`): the stance's first, the host's under
+            it at 4px, each with its own Retry. */}
         {(rowLine ?? stanceLine) && (
-          <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
-            {rowLine ?? stanceLine}
+          <div style={{ display: rowLine && !stanceLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
+            {rowLine && stanceLine ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
+                {stanceLine}
+                <div style={{ display: rowLineShown ?? "block" }}>{rowLine}</div>
+              </div>
+            ) : (
+              rowLine ?? stanceLine
+            )}
           </div>
         )}
       </Card>

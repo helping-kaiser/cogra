@@ -84,12 +84,12 @@ import { StanceControl } from "../stance/StanceControl.jsx";
    erasure ethic forbids. */
 
 /* The header's one stylesheet: the figures' second arrangement, under the
-   avatar-and-name block, below each profile's measured fit (the header's
-   width under 96px of avatar and gap plus 16.375rem of another's labels, or
-   15.5rem of one's own). The name centres on the avatar there, and the
-   figures keep the header's own 12px gap. */
+   avatar-and-name block, below the measured fit (the header's width under
+   96px of avatar and gap plus 16rem of labels, one wording on every
+   profile). The name centres on the avatar there, and the figures keep the
+   header's own 12px gap. */
 const UNDER = `{ .cg-profile-grid { grid-template-areas: "avatar name" "figures figures" !important } .cg-profile-name { align-self: center !important } .cg-profile-figures { margin-top: var(--space-3) !important } }`;
-const PROFILE_TOP_CSS = `@container cg-profile-other (width < calc(96px + 16.375rem)) ${UNDER} @container cg-profile-own (width < calc(96px + 15.5rem)) ${UNDER}`;
+const PROFILE_TOP_CSS = `@container cg-profile-head (width < calc(96px + 16rem)) ${UNDER}`;
 
 /* EACH LINE SETS ITS ROLE WHOLE (round 27, seam 252; backlog 147's family,
    rounds 20/23/25): size, leading, tracking and weight, so a client
@@ -196,11 +196,14 @@ export function ProfileHeader({
 }) {
   const name = redacted ? REDACTED_ACTOR_NAME : displayName && displayName.trim() ? displayName : handle;
   const hasFigures = posts !== undefined || stancesOn !== undefined || stancesTaken !== undefined;
-  const onLabel = own ? "Opinions on you" : "Opinions on them";
-  const byLabel = own ? "Opinions by you" : "Opinions by them";
+  /* ONE WORDING ON EVERY PROFILE (jakob 2026-12-08): `Opinions received`
+     and `Opinions given` carry no pronoun, so one's own, another's and a
+     deleted account's figures read alike. */
+  const onLabel = "Opinions received";
+  const byLabel = "Opinions given";
   /* EACH DOOR IS SPOKEN AS THE EYE READS IT, AND NO MORE (jakob 2026-11-12,
-     question 17): its figure's number and visible words — `6 Opinions on
-     them`, `5 Opinions by you` — no purpose clause; the words already say
+     question 17): its figure's number and visible words — `6 Opinions
+     received`, `5 Opinions given` — no purpose clause; the words already say
      where the door leads. */
   const figures = (
     <>
@@ -226,14 +229,15 @@ export function ProfileHeader({
     </>
   );
   /* THE FIGURES MOVE UNDER WHEN THEY DO NOT FIT (the K13 round; readme §4,
-     *Type*). Three labels that never wrap need 261.4px for another's
-     profile (`Posts` 29.7, `Opinions on them` 96, `Opinions by them` 95.7,
-     two 20px gaps) and 245.4px for one's own (`Opinions on you` 88,
-     `Opinions by you` 87.7) at 1× — and the column beside the avatar is
-     262px at 390, 232 at 360, 192 at 320, measured (round 60). The own
-     constant takes the half-rem step above its need, 15.5rem (248); another's
-     takes the eighth, 16.375rem (262), because the half step (264) would
-     move another's figures under at 390, where they fit by 0.6px. So while the figures fit
+     *Type*). Three labels that never wrap need 248.8px on every profile
+     (`Posts` 29.7, `Opinions received` 98.1, `Opinions given` 81, two 20px
+     gaps; measured in the harness chromium, the inspection round) at 1× —
+     and the column beside the avatar is 262px at 390, 232 at 360, 192 at
+     320, measured (round 60). The constant takes the half-rem step above
+     the need, 16rem (256), or the eighth where the half step would move
+     the figures under at a width where they fit; 256 stays under 390's
+     262, so the figures stand beside the avatar at 390 and move under at
+     360 and 320. So while the figures fit
      that column at their rendered size they stand under the name, and where
      they do not they move under the avatar-and-name block, the header's full
      width. One grid, two arrangements: the avatar spans the name's row and
@@ -241,11 +245,11 @@ export function ProfileHeader({
      full width when they do not. The switch is a container query on the
      header's own width — 96px of avatar and gap plus the labels' measured
      width in `rem`, so it moves with the reader's text size. */
-  const container = own ? "cg-profile-own" : "cg-profile-other";
+  const container = "cg-profile-head";
   /* THE ROW HOLDS TWO DOORS AND A FACT (jakob 2026-11-11, J-A). The row
      itself is no target: `figures` stays the row's name, and its two opinion
-     figures are the doors — `Opinions on …` opens the opinions page on its On
-     state, `Opinions by …` on By — while `Posts` is inert, the posts standing
+     figures are the doors — `Opinions received` opens the opinions page on
+     its Received state, `Opinions given` on Given — while `Posts` is inert, the posts standing
      at the page's foot beside the comments and the chronicle. The row keeps
      its width, its gap and its 6px, so nothing in the head moves. */
   const figuresCell = hasFigures ? (

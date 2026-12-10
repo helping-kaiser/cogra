@@ -38,8 +38,9 @@
    A REMOVED OR DELETED THING IS NEVER NAMED (round 61; the pointer rule
    blessed 2026-11-19) — the `target` chip: `removed` the salt maps, removed by
    its author, its row the removal mark in the name's place, the tile empty,
-   the row inert (`ReferenceRow`'s `removed`, seam 248; `StagedReference`'s
-   face); `deleted` Mira's account gone, the reserved disc and `Deleted
+   the row still the door to the removed post's page (`ReferenceRow`'s
+   `removed`, seam 248; `StagedReference`'s face; jakob 2026-12-09, hand test
+   H1); `deleted` Mira's account gone, the reserved disc and `Deleted
    account` in the name's place, the row still the door to the account's
    page. A deleted account's post still there keeps its title, as any post's
    row — this row prints no author — and a swept one reads as `removed`.
@@ -91,10 +92,10 @@ export function Screen() {
             <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" pair={{ pDirected: 0.55, pInterest: 0.2 }} onOpen={() => {}} node="reference" nodeKey="2" />
           </div>
           <div style={{ display: "{{postRemoved}}" }} data-node-chip="target" data-node-key="removed">
-            <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" removed="Removed by its author" redacted pair={{ pDirected: 0.55, pInterest: 0.2 }} node="reference" nodeKey="2" />
+            <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" removed="Removed by its author" redacted pair={{ pDirected: 0.55, pInterest: 0.2 }} onOpen={() => {}} node="reference" nodeKey="2" />
           </div>
           <div style={{ display: "{{postModerated}}" }} data-node-chip="target" data-node-key="moderated">
-            <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" removed="Removed under the platform's rules" redacted pair={{ pDirected: 0.55, pInterest: 0.2 }} node="reference" nodeKey="2" />
+            <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" removed="Removed under the platform's rules" redacted pair={{ pDirected: 0.55, pInterest: 0.2 }} onOpen={() => {}} node="reference" nodeKey="2" />
           </div>
           <ReferenceRow kind="post" name="Low tide at six tomorrow, anyone walking the flats?" pair={{ pDirected: 0.1, pInterest: 0.1 }} onOpen={() => {}} node="reference" nodeKey="3" />
           <ReferenceRow kind="comment" name="That stretch after the second bend…" pair={{ pDirected: 0.1, pInterest: 0.1 }} pending onOpen={() => {}} node="reference" nodeKey="4" />

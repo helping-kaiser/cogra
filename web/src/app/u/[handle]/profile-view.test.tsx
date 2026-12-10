@@ -378,10 +378,10 @@ describe("ProfileScreen", () => {
     expect(posts).toHaveTextContent("12Posts");
     expect(screen.getByTestId(byNode("profile.identity.figures.stancesOn.value"))).toHaveTextContent("1,204");
     expect(screen.getByTestId(byNode("profile.identity.figures.stancesOn.label"))).toHaveTextContent(
-      "Opinions on them",
+      "Opinions received",
     );
     expect(screen.getByTestId(byNode("profile.identity.figures.stancesTaken.label"))).toHaveTextContent(
-      "Opinions by them",
+      "Opinions given",
     );
     expect(screen.getByTestId(byNode("profile.identity.figures.stancesTaken.value"))).toHaveTextContent("7");
   });
@@ -407,17 +407,17 @@ describe("ProfileScreen", () => {
       );
     }
 
-    it("opens someone's opinions page on On from Opinions on, and on By from Opinions by", async () => {
+    it("opens someone's opinions page on Received from Opinions received, and on Given from Opinions given", async () => {
       server.use(
         gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
         recordsHandler([]),
         figures("u2"),
       );
       renderWithProviders(<ProfileScreen handle="ada" />);
-      const on = await screen.findByRole("link", { name: "1,204 Opinions on them" });
+      const on = await screen.findByRole("link", { name: "1,204 Opinions received" });
       expect(on).toHaveAttribute("data-testid", "profile.identity.figures.stancesOn");
       expect(on).toHaveAttribute("href", "/u/ada/opinions");
-      const by = screen.getByRole("link", { name: "7 Opinions by them" });
+      const by = screen.getByRole("link", { name: "7 Opinions given" });
       expect(by).toHaveAttribute("data-testid", "profile.identity.figures.stancesTaken");
       expect(by).toHaveAttribute("href", "/u/ada/opinions?tab=by");
       expect(screen.getByTestId(byNode("profile.identity.figures")).tagName).toBe("DIV");
@@ -449,11 +449,11 @@ describe("ProfileScreen", () => {
         figures("u1"),
       );
       renderWithProviders(<ProfileScreen handle={null} />, { store: signedInStore() });
-      expect(await screen.findByRole("link", { name: "1,204 Opinions on you" })).toHaveAttribute(
+      expect(await screen.findByRole("link", { name: "1,204 Opinions received" })).toHaveAttribute(
         "href",
         "/profile/opinions",
       );
-      expect(screen.getByRole("link", { name: "7 Opinions by you" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "7 Opinions given" })).toHaveAttribute(
         "href",
         "/profile/opinions?tab=by",
       );

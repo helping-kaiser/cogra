@@ -38,6 +38,15 @@ internal object LightTokens {
     val onError = Color(0xFFFFFFFF)
     val errorContainer = Color(0xFFFFD9DF)
     val onErrorContainer = Color(0xFF8F003F)
+
+    /**
+     * CoGra's own role, outside Material's scheme and outside `scheme.json`
+     * (`--inverse-error`, `design/tokens/colors.css`): the error mark on the
+     * inverse ground, which takes the other theme's `error` (each theme's own
+     * reads 1.70:1 / 2.09:1 there). Its reader is the error snackbar's glyph
+     * (`--error-on-snackbar`), which arrives with the stream's stance.
+     */
+    val inverseError = Color(0xFFFF6B95)
     val outline = Color(0xFF8C7165)
     val outlineVariant = Color(0xFFE0C0B2)
     val scrim = Color(0xFF000000)
@@ -77,6 +86,9 @@ internal object DarkTokens {
     val onError = Color(0xFF66002B)
     val errorContainer = Color(0xFF8F003F)
     val onErrorContainer = Color(0xFFFFD9DF)
+
+    /** CoGra's own role, outside Material's scheme: the light theme's `error`, for the dark inverse ground. */
+    val inverseError = Color(0xFFA5004A)
     val outline = Color(0xFF968F8D)
     val outlineVariant = Color(0xFF4B4644)
     val scrim = Color(0xFF000000)

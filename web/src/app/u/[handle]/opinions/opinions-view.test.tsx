@@ -101,12 +101,12 @@ describe("OpinionsScreen", () => {
     expect((await screen.findByText(wholeText("@ada · Opinions"))).closest("h1")).not.toBeNull();
   });
 
-  it("stands the two directions on two tabs named in words, On them and By them (:5, :7)", async () => {
+  it("stands the two directions on two tabs named in words, Received and Given (:5, :7, :9)", async () => {
     server.use(theirProfile(), userOpinions("on", [[]]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
     const tabs = await screen.findByRole("group", { name: "Which direction" });
     const cells = within(tabs).getAllByRole("button");
-    expect(cells.map((cell) => cell.textContent)).toEqual(["On them", "By them"]);
+    expect(cells.map((cell) => cell.textContent)).toEqual(["Received", "Given"]);
     // Words are the cells' own names: no second name on top.
     for (const cell of cells) expect(cell).not.toHaveAttribute("aria-label");
     expect(screen.getByTestId(byNode("profileStances.tabRow.onTab"))).toHaveAttribute("aria-pressed", "true");
@@ -153,7 +153,7 @@ describe("OpinionsScreen", () => {
     expect(rowNames()).toEqual(["Tobias Lindqvist", "Sol Ferreira", "Mira Voss", "Kel Moreau", "Juno Baptiste"]);
   });
 
-  it("lists on On them the people holding an opinion on this person (:17)", async () => {
+  it("lists on Received the people holding an opinion on this person (:17)", async () => {
     const asked: string[] = [];
     server.use(
       theirProfile("u-ada"),
@@ -164,7 +164,7 @@ describe("OpinionsScreen", () => {
     expect(asked).toEqual(["u-ada"]);
   });
 
-  it("lists on By them the people this person holds an opinion on, and keeps the tab in the address (:19)", async () => {
+  it("lists on Given the people this person holds an opinion on, and keeps the tab in the address (:19)", async () => {
     const asked: string[] = [];
     server.use(
       theirProfile("u-ada"),
@@ -181,7 +181,7 @@ describe("OpinionsScreen", () => {
     expect(window.location.pathname + window.location.search).toBe("/u/ada/opinions?tab=by");
   });
 
-  it("opens on By them when the address says so", async () => {
+  it("opens on Given when the address says so", async () => {
     server.use(theirProfile(), userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2)]]));
     renderWithProviders(<OpinionsScreen handle="ada" tab="by" />);
     expect(await screen.findByTestId(byNode("profileStances.list.row", "u-rafa"))).toHaveTextContent("@rafa");
@@ -277,7 +277,7 @@ describe("OpinionsScreen", () => {
     expect(rowNames()).toEqual(["Kel Moreau", "Sol Ferreira"]);
   });
 
-  it("folds By them per person it is about", async () => {
+  it("folds Given per person it is about", async () => {
     server.use(
       theirProfile(),
       userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2), opinionGiven("rafa", 0.2, 0.1), opinionGiven("wren", 0.1, 0.1)]]),
@@ -377,7 +377,7 @@ describe("OpinionsScreen", () => {
     );
   });
 
-  it(":27 a deleted account's row on By them opens its page too", async () => {
+  it(":27 a deleted account's row on Given opens its page too", async () => {
     const given = opinionGiven(DELETED_ROUTE, 0.3, 0.3, { redacted: true });
     server.use(
       theirProfile(),
@@ -401,25 +401,27 @@ describe("OpinionsScreen", () => {
     server.use(theirProfile(), userOpinions("on", [[]]), userOpinions("by", [[]]));
     renderWithProviders(<OpinionsScreen handle="ada" />);
     expect(await screen.findByTestId(byNode("profileStances.empty.title"))).toHaveTextContent(
-      /^No opinions yet\.$/,
+      /^No opinions received yet\.$/,
     );
     fireEvent.click(screen.getByTestId(byNode("profileStances.tabRow.byTab")));
     await waitFor(() =>
       expect(screen.getByTestId(byNode("profileStances.empty.title"))).toHaveTextContent(
-        "No opinions by @ada yet.",
+        /^No opinions given yet\.$/,
       ),
     );
     expect(screen.getByTestId(byNode("profileStances.empty.title")).className).not.toContain("error");
   });
 
-  it("says the reader's own empty lists in the second person", async () => {
+  it("says the reader's own empty lists in the same words (:35, :37)", async () => {
     server.use(me("u-me", "me"), myProfile(), userOpinions("on", [[]]), userOpinions("by", [[]]));
     renderWithProviders(<OpinionsScreen handle={null} />, { store: signedInStore() });
-    expect(await screen.findByTestId(byNode("profileStances.empty.title"))).toHaveTextContent("No opinions on you yet.");
+    expect(await screen.findByTestId(byNode("profileStances.empty.title"))).toHaveTextContent(
+      /^No opinions received yet\.$/,
+    );
     fireEvent.click(screen.getByTestId(byNode("profileStances.tabRow.byTab")));
     await waitFor(() =>
       expect(screen.getByTestId(byNode("profileStances.empty.title"))).toHaveTextContent(
-        "No opinions by you yet.",
+        /^No opinions given yet\.$/,
       ),
     );
   });
@@ -443,29 +445,29 @@ describe("OpinionsScreen", () => {
     expect(screen.getByTestId(byNode("profileStances.list.row", "u-ada"))).toBeInTheDocument();
   });
 
-  it("names the reader's own tabs On you and By you (ProfileStances.md:11)", async () => {
+  it("names the reader's own tabs Received and Given (ProfileStances.md:9)", async () => {
     server.use(me("u-me", "me"), myProfile(), userOpinions("on", [[]]));
     renderWithProviders(<OpinionsScreen handle={null} />, { store: signedInStore() });
     await screen.findByTestId(byNode("profileStances.empty.title"));
     const cells = within(screen.getByRole("group", { name: "Which direction" })).getAllByRole("button");
-    expect(cells.map((cell) => cell.textContent)).toEqual(["On you", "By you"]);
+    expect(cells.map((cell) => cell.textContent)).toEqual(["Received", "Given"]);
   });
 
-  it("names the tabs On you and By you on the reader's own drill-in too", async () => {
+  it("names the tabs Received and Given on the reader's own drill-in too", async () => {
     server.use(me("u-me", "me"), theirProfile("u-me", "me"), userOpinions("on", [[]]));
     renderWithProviders(<OpinionsScreen handle="me" />, { store: signedInStore() });
-    await waitFor(() => expect(screen.getByTestId(byNode("profileStances.tabRow.onTab"))).toHaveTextContent("On you"));
-    expect(screen.getByTestId(byNode("profileStances.tabRow.byTab"))).toHaveTextContent("By you");
+    await waitFor(() => expect(screen.getByTestId(byNode("profileStances.tabRow.onTab"))).toHaveTextContent(/^Received$/));
+    expect(screen.getByTestId(byNode("profileStances.tabRow.byTab"))).toHaveTextContent(/^Given$/);
   });
 
-  it("keeps On them and By them on a deleted account's page, and says its empty lists (:9, :37, :39)", async () => {
+  it("names Received and Given on a deleted account's page, and says its empty lists (:9, :35, :39)", async () => {
     server.use(theirProfile("u-gone", "gone", true), userOpinions("on", [[]]), userOpinions("by", [[]]));
     renderWithProviders(<OpinionsScreen handle="gone" />);
     expect(await screen.findByTestId(byNode("profileStances.empty.title"))).toHaveTextContent(
-      "No opinions on this account yet.",
+      /^No opinions received yet\.$/,
     );
     const cells = within(screen.getByRole("group", { name: "Which direction" })).getAllByRole("button");
-    expect(cells.map((cell) => cell.textContent)).toEqual(["On them", "By them"]);
+    expect(cells.map((cell) => cell.textContent)).toEqual(["Received", "Given"]);
     fireEvent.click(screen.getByTestId(byNode("profileStances.tabRow.byTab")));
     await waitFor(() =>
       expect(screen.getByTestId(byNode("profileStances.empty.title"))).toHaveTextContent("This account gave no opinions."),

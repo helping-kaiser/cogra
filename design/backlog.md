@@ -7783,8 +7783,8 @@ Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 w
 jakob 2026-12-03, his side question to 13: how the device was signed out and its key destroyed, and
 whether `Sign out everywhere else` could require the key. Impl's facts (seam 552, C2) and the design
 session's recommendation (seam 553: keep it on a session alone, build the sign-out dialog's third
-answer, close the three roads impl lists). `FeedLockLost`'s body says the lock was lost "when this
-account was signed out from another device". Waits for: his word on the facts.
+answer, close the three roads impl lists). `FeedLockLost`'s body said the lock was lost "when this
+account was signed out from another device" (dropped, jakob 2026-12-09). Waits for: his word on the facts.
 Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
 a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
 reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
@@ -7819,7 +7819,7 @@ round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the
 decided (question 64 (a)). Waits for: jakob's pick.
 Closed by jakob 2026-12-04, questions 8, 9 and 10, all (a): `Feed`'s `load` = `more`, `PostDetail`'s `read` = `refresh-failed`, and `Profile`'s and `ProfileOther`'s `load` = `refresh-failed` draw them (round 83 part g).
 
-### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-09**
 
 Round 83 part c, seam 564 (1). The step rows are ruled and drawn (`RankPath.md:19-37`, `RankPath.jsx:70`).
 `RankHop.md:7` and `RankRecords.md:5` give the note over a step and the records' line only for an
@@ -7827,6 +7827,7 @@ opinion: the publish, comment, citation, tag and feeling families, a deleted giv
 is not the reached thing have no example. Option (a), the row's words with the giver's handle in front
 (as the build shows), is the lean. Waits for: jakob's word.
 Narrowed by jakob 2026-12-04, question 11 (a): the note over a step of every family is the row's words with the giver's handle in front, a deleted giver standing as `a deleted account` (`RankHop.md`, copy-voice, round 83 part g). Left: the records' line for the other families and the note over the reader's own step of the other families (no words in the law).
+Closed by jakob 2026-12-07, points 6 (a) and 7 (a) (the reader's own step in the reader's voice, `RankHop.md`; no records' line over a publish, a comment, a citation or a tag, `RankRecords.md`), and 2026-12-09, question 10 (a feeling about a topic keeps its records' line, `RankRecords.md`, the inspection round). The combined step's records are item 393.
 
 ### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7946,7 +7947,7 @@ line covers that ending. Nothing changed; options for him: (a) a line of its own
 ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
 Closed by jakob 2026-12-07, points 1 (a) and 4 (c): the void code's place is blessed (the PROPOSAL markers leave `ApplicantWaiting`, `RecoveryCode` and copy-voice); the decline over a backed key reads `Key made and backed up.` (`KeyDecline.md`) (round 83 part g).
 
-### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07**
+### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07** · **closed 2026-12-09**
 
 Round 83 part f, question 4. A hold on the stream with no word back becomes a row on `Didn't sign`
 (`Reel.md`); the law's only signal is the door card at the feed's head (`Feed.md:3`), which the stream
@@ -7954,6 +7955,7 @@ does not show. Options: (a) nothing on the stream, the door card at the next fee
 stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
 leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
 Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.
+Closed by jakob 2026-12-09 (15:32, and 18:05, point 1 (a)): the stream says a hold's failure, the no-word-back hold's too, in its error snackbar, and a hold whose snackbar leaves unanswered stands as its row on `Didn't sign`, the door card at the feed's head (`Reel.md`, `DidntSign.md`; the inspection round).
 
 ### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07** · **closed 2026-12-07**
 
@@ -7990,7 +7992,7 @@ in the deletion process and on the seven days' screens (item 383). `DeleteAccoun
 is erased from this device`) and `:35` change with it in the launch round; round 83 leaves both as they
 stand. Waits for: the launch round.
 
-### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08**
+### 385 · A Revoke that did not go through has no picture on Invites · *design* · **filed 2026-12-08** · **closed 2026-12-09**
 
 Round 84, part 1. `Invites.md:109` keeps the law (the card stays, `That didn't go through.` last on that
 link's card with `Retry` at its end), and `PayoutAddress`'s `children` slot is where it stands, but no
@@ -7998,10 +8000,106 @@ board draws it and no path is registered for it: the invite link's refused copy,
 (jakob 2026-12-08), was the line's only drawn instance on the card. Settings' session `Revoke` is drawn
 (`session` = `failed`). Options: (a) draw it as a `revoke` chip value on `Invites`, registering a new path
 in an ordinary round (adds only); (b) leave it to the sidecar and the shared row line. For jakob.
+Closed by jakob 2026-12-08 (17:44), (a): `Invites`' `revoke` chip draws `failed`, the line and its `Retry`
+last on the first live link's card, named `invites.link.revokeFault` and its `retry` (the inspection round).
 
-### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09**
+### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09** · **closed 2026-12-09**
 
 Round 84, part 2. `thumbnail.html` (the homepage tile, readme §15) draws four palette stripes as literal
 hexes, `#FEAA81`, `#B7AF26`, `#006C4F`, `#A5004A`; the third is the light `success`, a role round 84
 retired (item 138). No board or guideline reads it. Options: (a) the stripe takes another role's hex
 (which one is a drawing choice); (b) three stripes. Nothing changed. For jakob.
+Closed by jakob 2026-12-09 (18:08), (b): the tile draws three stripes, `#FEAA81`, `#B7AF26`, `#A5004A`, in
+three rows (the inspection round).
+
+### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09**
+
+Round 84. `components/core/settings.card.html` draws its first group as `Writing` with the switch row
+`Show exact values` above `Default license` and the footnote `Every signed action is paid for
+separately.`; on the drawn page (`_shared.jsx`) `Show exact values` is a Reading row and Writing holds
+`Default license` alone. The switch row took the retired `Confirm multi-action submits` row's place in
+the example (part 1), since the card's subtitle promises the row's four trailing edges and the switch
+is one of them. Options: (a) the example's first group becomes two, `Reading` with the switch row and
+`Writing` with the license row and the footnote; (b) the switch row moves under a group that is its
+own on the page; (c) the example stays a specimen whose labels need not match the page. Nothing
+changed. For jakob.
+
+### 388 · A no-change edit greys `Save` again · *design* · **filed 2026-12-09**
+
+The inspection round, hand test H4. Editing a profile field back to what it was leaves `Save` awake, as
+`ProfileEdit.md:39` rules today. jakob 2026-12-09 (his hand test, line 80): "for sure can come after mvp
+release". Options when it is taken up: (a) `Save` greys again once every field reads as it was;
+(b) as today. `ProfileEdit.md:39` stays until then. Waits for: after the MVP.
+
+### 389 · A batch field for the score on a profile's cards · *contract* · **filed 2026-12-09**
+
+The inspection round, hand test H5. A profile's cards show their score only once each post's trace was
+read. Impl's facts: up to 20 trace requests and 20 ranker calls a page today; one and one with a batch
+field on the backend. jakob 2026-12-09 (15:32), "as rec accept it for now": the cards stay as built.
+Waits for: the backend's batch field, then both clients read it.
+
+### 390 · A usable desktop layout · *design* · **filed 2026-12-09**
+
+The inspection round, hand test H11 (his line 30). The web is drawn and built for a phone's width; on a
+desktop browser it stands as a narrow column. Parked by jakob: after the MVP. The caret showing on text
+that is no input is a client defect and impl's, not this item. Waits for: after the MVP.
+
+### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09**
+
+The inspection round, the error snackbar's thread (jakob 2026-12-09, 15:51). On the stream the light
+theme's snackbar bar stands over a dark clip, and the bar and the video beneath meet at low contrast.
+The error form's icon colour is set for the inverse ground, not for the video beneath. Options: (a) a
+ring or shadow on the bar over media; (b) the bar takes the dark theme's ground over a clip; (c) as
+today. Nothing changed. For jakob.
+
+### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09**
+
+The inspection round, item 23. `CommentEdit.md` and `CommentEditVideo.md` end with the dead-lock sentence
+`EditCompose.md:193` writes for a post (`the key notice says the standing card's own title and sentences,
+This account can't sign anymore over …`), but neither law has a WHEN for a comment edit signed with no key
+on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
+edit behaves without its key is unwritten. Nothing changed. For design.
+
+### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10**
+
+Ruled (jakob 2026-12-10, the inspection round's question 3): EVERY record behind a trace's step names
+exactly what it is, for every step, not only the citing comment's. Two records never read the same words:
+records that read alike look like duplicates, and they are the two edges of one act ("i wrote the comment
+and the comment points at this"). The words per record are NOT ruled: a reading lane prepares a proposal
+per step family (an opinion's, a feeling about a topic, a publish, a comment, a citation, a tag, the
+combined `Cited it in your comment` step of `RankPath.md:17`, `:29`) for jakob. What changes with it
+includes the feeling's records line drawn this round, where both records read `How you feel about
+#saltmaps` (`RankRecords`), and `RankRecords.md:17` ("a record says what it is in its step's own title").
+`RankRecords`' law and board are unchanged until the words are ruled. For jakob.
+
+### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10** · **closed 2026-12-10**
+
+The inspection round, item 18. `iconography.md:20-22` says every glyph `Icon` holds "is a file in
+`assets/icons/`"; the error snackbar's `error` (Material's filled `error`, `Icon.jsx`) has none, because
+the round's lanes add no image file. The path data to copy is `Icon.jsx`'s, verbatim. Options: (a) add
+`assets/icons/error.svg` in the house form (24×24, `currentColor`, the classic filled path); (b) the
+inventory sentence names the exception. Nothing changed. For the orchestrator.
+Closed 2026-12-10, (a), the set's own rule: `assets/icons/error.svg` holds `Icon.jsx`'s path verbatim, in
+the house form (the inspection round).
+
+### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10**
+
+The inspection round, item 3. Under a picture row the line `That picture is too big — a picture can be
+up to 10 MB.` wraps between `10` and `MB.` at 390px (`ComposeUploading`'s and `ReplyPictures`' `upload`
+= `too-big`, both themes). Options: (a) a size's number and unit never part (a no-break space in the
+message); (b) as drawn. Nothing changed. For jakob.
+
+### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10**
+
+The inspection round, item 18. At the house snackbar's place on the stream (80px off the screen's foot)
+the two-line `Can't reach the server — this may or may not have gone through.` rises over the caption's
+last line and its `More` opener (`Reel`'s `no-word-back`, 390px); the one-line messages clear it. Options:
+(a) as drawn, the snackbar standing over the caption while it shows; (b) the caption rises above the
+snackbar while it shows; (c) the stream's snackbar sits lower. Nothing changed. For jakob.
+
+### 397 · Elements that carry two flow numbers · *design* · **filed 2026-12-10**
+
+The inspection round's marker census. `DidntSign`'s `didntSign.unsigned.retry` carries both 2 and 3 on
+each of its 12 drawn rows (unchanged since before the round); lane F counted one such element on
+`TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
+Nothing changed. For the orchestrator.

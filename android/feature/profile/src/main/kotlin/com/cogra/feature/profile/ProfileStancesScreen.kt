@@ -147,16 +147,15 @@ private fun title(state: ProfileStancesUiState): String {
 }
 
 /**
- * The tab row (ProfileStances.md:7-11): `On them` · `By them` on another's and
- * a deleted account's page, `On you` · `By you` on the reader's own, the choice
- * named `Which direction`. The board draws the row once per tab, keyed by it.
+ * The tab row (ProfileStances.md:7-9): `Received` · `Given` on every page,
+ * the figures' own words, the choice named `Which direction`. The board draws
+ * the row once per tab, keyed by it.
  */
 @Composable
 private fun DirectionTabs(state: ProfileStancesUiState, onDirection: (OpinionDirection) -> Unit) {
-    val own = state.whose == StancesWhose.OWN
     val tabs = listOf(
-        TabBarTab(ON, stringResource(if (own) R.string.stances_tab_on_you else R.string.stances_tab_on_them)),
-        TabBarTab(BY, stringResource(if (own) R.string.stances_tab_by_you else R.string.stances_tab_by_them)),
+        TabBarTab(ON, stringResource(R.string.stances_tab_received)),
+        TabBarTab(BY, stringResource(R.string.stances_tab_given)),
     )
     val value = if (state.direction == OpinionDirection.ON) ON else BY
     TabBar(
@@ -226,23 +225,16 @@ internal fun rowNode(opinion: HeldOpinion): DataNode {
 
 /**
  * THE EMPTY TAB SAYS THE FIGURE'S NOUN AT ZERO, calm and in no error colour
- * (ProfileStances.md:33-45): another's `On them` keeps the opinions sheet's
- * invitation; a deleted account, which will give none again, says so in the
- * past.
+ * (ProfileStances.md:33-39): `No opinions received yet.` on every page,
+ * `No opinions given yet.` on one's own and another's; a deleted account,
+ * which will give none again, says so in the past.
  */
 @Composable
 private fun Empty(state: ProfileStancesUiState) {
-    val on = state.direction == OpinionDirection.ON
-    val line = when (state.whose) {
-        StancesWhose.OWN -> stringResource(if (on) R.string.stances_empty_on_you else R.string.stances_empty_by_you)
-        StancesWhose.DELETED -> stringResource(
-            if (on) R.string.stances_empty_on_deleted else R.string.stances_empty_by_deleted,
-        )
-        StancesWhose.OTHER -> if (on) {
-            stringResource(R.string.stances_empty_on_them)
-        } else {
-            stringResource(R.string.stances_empty_by_them, state.profile?.handle.orEmpty())
-        }
+    val line = when {
+        state.direction == OpinionDirection.ON -> stringResource(R.string.stances_empty_received)
+        state.whose == StancesWhose.DELETED -> stringResource(R.string.stances_empty_given_deleted)
+        else -> stringResource(R.string.stances_empty_given)
     }
     // `padding: 8px 24px` around the empty state's own `8 0`.
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {

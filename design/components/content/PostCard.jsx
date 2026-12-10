@@ -419,8 +419,28 @@ export function PostCard({
       )}
       {viewing !== null && <MediaViewer items={media} index={viewing} onClose={closeViewer} />}
       {/* The mark is named `removalMark`, the name the profile gives the same
-          master (seam 248). */}
-      {redacted ? <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} /> : linkedText}
+          master (seam 248). Off the detail it is the card's door, as the words
+          are on a live card: the removed post's page opens, its mark standing
+          there (jakob 2026-12-09, hand test H1). */}
+      {redacted ? (
+        door ? (
+          <a
+            href={href ?? "#"}
+            onClick={(event) => {
+              event.preventDefault();
+              onOpen();
+            }}
+            className="cg-focus cg-door"
+            style={{ display: "block", color: "inherit", textDecoration: "none" }}
+          >
+            <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} />
+          </a>
+        ) : (
+          <RedactedContent {...(redacted === true ? {} : redacted)} node={node && "removalMark"} />
+        )
+      ) : (
+        linkedText
+      )}
       {!redacted && opener}
       {/* ONE LINE on both variants — the sheet is the full set's home. On
           detail the whole line is the sheet's opener; in the feed the chips
@@ -435,7 +455,7 @@ export function PostCard({
         />
       )}
       {/* WHO HOLDS AN OPINION ON THIS, on the detail surface only (backlog item
-          55; jakob's ruling, 2026-09-11). The profile's "Opinions on" mirrored
+          55; jakob's ruling, 2026-09-11). The profile's "Opinions received" mirrored
           onto content, and ungated: everyone can check every post, the way
           everyone can read a profile's counts.
 
@@ -671,9 +691,21 @@ export function PostCard({
           its line's height here, so the row above never moves; a row line
           under the same card stands below it. */}
       {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
+      {/* EVERY FAILED ACT'S LINE STANDS (jakob 2026-12-08, `RowSigning`):
+          given the stance's line and the host's both, the slot holds the two
+          one under the other at the stacked lines' 4px, the stance's first,
+          each keeping its own Retry; `rowLineShown` then holds the host's
+          line alone. */}
       {(rowLine ?? stanceLine) && (
-        <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
-          {rowLine ?? stanceLine}
+        <div style={{ display: rowLine && !stanceLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
+          {rowLine && stanceLine ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
+              {stanceLine}
+              <div style={{ display: rowLineShown ?? "block" }}>{rowLine}</div>
+            </div>
+          ) : (
+            rowLine ?? stanceLine
+          )}
         </div>
       )}
     </>

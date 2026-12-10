@@ -55,14 +55,13 @@
 
    `own-removing` AND `own-remove-failed` ARE YOUR OWN CLIP'S REMOVAL AFTER
    ITS DIALOG WAS CLOSED (round 83, part g; jakob 2026-12-04, question 18):
-   the sheet and the dialog are gone, and the removal's
-   line stands on the rail's row line, beside the face on the stream's
-   plate, where a hold's line stands (`Reel`'s `unsigned` and `refused`):
-   `Removing…` in the quiet ink while it is out, as the card's
-   `closedRemoving` says it; `That didn't go through.` with `Retry`, in the
-   plate's white, when it fails, as the card's `closedFailed`. Taken, the
-   line goes and the mark stands (`own-removed`). Drawn copies carrying no
-   name, as the card's closed lines are.
+   the sheet and the dialog are gone. While the removal is out the stream
+   shows no wait word, the clip standing as it was (`own-removing`; jakob
+   2026-12-09: the outcome is always said); taken, the mark stands
+   (`own-removed`); failed, the error snackbar says `That didn't go
+   through.` with `Retry` (`own-remove-failed`, `Reel`'s error snackbar),
+   never a row on `Didn't sign`. The `device` chip draws its close control
+   where there is no swipe, the web on a desktop, as on `Reel`.
 
    REGISTERED under `reel`, as every state board of the stream joins its
    prefix (round 26, seam 250): the sheet is `menuSheet`, one name per row,
@@ -72,13 +71,14 @@
 export const NODE = "reel";
 export const PROPS = {
   whose: { editor: "enum", options: ["reader", "own", "own-removed", "emptied", "own-removing", "own-remove-failed"], default: "reader" },
+  device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
 };
-export const VALS = `readerShown: this.props.whose === "reader" ? "contents" : "none", ownShown: this.props.whose === "own" ? "contents" : "none", sheetShown: this.props.whose === "reader" || this.props.whose === "own" ? "contents" : "none", removingShown: this.props.whose === "own-removing" ? "contents" : "none", removeFailedShown: this.props.whose === "own-remove-failed" ? "contents" : "none", removedShown: this.props.whose === "own-removed" ? "contents" : "none", emptiedShown: this.props.whose === "emptied" ? "contents" : "none", clipShown: this.props.whose === "own-removed" || this.props.whose === "emptied" ? "none" : "contents", backLabel: this.props.whose === "emptied" ? "Back to the profile" : "Back to feed"`;
+export const VALS = `readerShown: this.props.whose === "reader" ? "contents" : "none", ownShown: this.props.whose === "own" ? "contents" : "none", sheetShown: this.props.whose === "reader" || this.props.whose === "own" ? "contents" : "none", removingShown: this.props.whose === "own-removing" ? "contents" : "none", removeFailedShown: this.props.whose === "own-remove-failed" ? "contents" : "none", removedShown: this.props.whose === "own-removed" ? "contents" : "none", emptiedShown: this.props.whose === "emptied" ? "contents" : "none", clipShown: this.props.whose === "own-removed" || this.props.whose === "emptied" ? "none" : "contents", backLabel: this.props.whose === "emptied" ? "Back to the profile" : "Back to feed", closeShown: this.props.device === "desktop" ? "inline-grid" : "none"`;
 
 const OWN_CLIP_POST = { ...MIRA_CLIP_POST, author: SOL };
 const whoseCopy = (value) => ({ "data-node-chip": "whose", "data-node-key": value });
 
-function StreamChrome({ post, avatar, removed = false, stanceLine }) {
+function StreamChrome({ post, avatar, removed = false }) {
   return (
     <>
       <ReelRail
@@ -87,7 +87,6 @@ function StreamChrome({ post, avatar, removed = false, stanceLine }) {
         score={post.score}
         comments={post.comments}
         bottom={REEL_RAIL_FOOT}
-        stanceLine={stanceLine}
       />
       <ReelCaption node="caption" handle={post.author.handle} title={removed ? undefined : post.title} description={removed ? undefined : post.description} bottom={REEL_CAPTION_FOOT} />
     </>
@@ -141,27 +140,10 @@ export function Screen() {
           <StreamChrome post={OWN_CLIP_POST} removed />
         </div>
         <div style={{ display: "{{removingShown}}" }} {...whoseCopy("own-removing")}>
-          <StreamChrome
-            post={OWN_CLIP_POST}
-            stanceLine={
-              <ReelPlate>
-                <span style={{ color: "var(--text-secondary)" }}>Removing…</span>
-              </ReelPlate>
-            }
-          />
+          <StreamChrome post={OWN_CLIP_POST} />
         </div>
         <div style={{ display: "{{removeFailedShown}}" }} {...whoseCopy("own-remove-failed")}>
-          <StreamChrome
-            post={OWN_CLIP_POST}
-            stanceLine={
-              <ReelPlate role="alert">
-                <span>That didn&apos;t go through.</span>
-                <InlineAction size="sm" onClick={() => {}} style={{ color: "inherit" }}>
-                  Retry
-                </InlineAction>
-              </ReelPlate>
-            }
-          />
+          <StreamChrome post={OWN_CLIP_POST} />
         </div>
 
         <div style={{ display: "{{clipShown}}" }}>
@@ -172,6 +154,9 @@ export function Screen() {
 
         <div style={{ display: "{{emptiedShown}}" }} {...whoseCopy("emptied")}>
           <Snackbar message="@mira is hidden." action="Undo" offset={80} node="snackbar" />
+        </div>
+        <div style={{ display: "{{removeFailedShown}}" }} {...whoseCopy("own-remove-failed")}>
+          <Snackbar tone="error" message="That didn't go through." action="Retry" closable="{{closeShown}}" offset={80} node="snackbar" />
         </div>
       </ReelFrame>
 

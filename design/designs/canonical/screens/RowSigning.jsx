@@ -12,7 +12,8 @@
    2026-12-04, questions 4 and 19 (a)): the face never leaves the action
    row's line, level with the other actions, whether the line is one line
    or wraps. A snackbar would have been the other place, and the Snackbar
-   charter keeps it for confirmations only.
+   charter keeps it for confirmations, save on the stream, which has no calm
+   place for a line (jakob 2026-12-09).
 
    THE FIRST CARD IS STILL SIGNING. Signed acts wait for their signature, so
    the face has not moved: Tobias's post still wears the resting face of a
@@ -57,15 +58,22 @@
    — this may or may not have gone through.`, with a `Retry` that asks the
    server what became of the hold first, as on every other signing surface.
    The sentence is longer than one line, so the line wraps in the slot under
-   the action row and the card grows beneath the row. On the stream a hold
-   that got no word back stands as a row on `Didn't sign` instead
-   (`Reel.md`, `DidntSign`'s `no-word-back`). */
+   the action row and the card grows beneath the row. On the stream the
+   error snackbar says it instead (`Reel`'s `no-word-back`).
+
+   THE `failure` CHIP'S `two-acts` (jakob 2026-12-08, "Yes, both (a)"): two
+   acts on one card failed, the hold that did not sign and a save that did
+   not go through. Every line stands in the one slot under the action row,
+   one under the other, each with its own `Retry`: the hold's line first,
+   the card's own act's under it, the order the web's slot stacks them
+   (the stance's lines, then the host's). The card grows beneath the row;
+   the row keeps its one line. */
 export const FRAME = { width: 390, height: 1600 };
 export const PROPS = {
   hold: { editor: "enum", options: ["signing", "holding"], default: "signing" },
-  failure: { editor: "enum", options: ["didnt-sign", "no-word-back"], default: "didnt-sign" },
+  failure: { editor: "enum", options: ["didnt-sign", "no-word-back", "two-acts"], default: "didnt-sign" },
 };
-export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "no-word-back" ? "none" : "block", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none"`;
+export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "didnt-sign" ? "block" : "none", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none", twoActsShown: this.props.failure === "two-acts" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -83,6 +91,14 @@ export function Screen() {
         </div>
         <div style={{ display: "{{noWordBackShown}}" }}>
           <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="noWordBack" />
+        </div>
+        <div style={{ display: "{{twoActsShown}}" }}>
+          <PostCard
+            {...ADA_POST}
+            bundle={mkBundle(0.55, 0.2)}
+            stanceSigning="failed"
+            rowLine={<SigningPending row message="That didn't go through." onRetry={() => {}} />}
+          />
         </div>
         <PostCard {...SOL_POST} stanceSigning="comfortFailed" />
       </FeedList>

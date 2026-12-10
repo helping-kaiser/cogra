@@ -84,12 +84,16 @@
    bare glyph over `Still settling`, RL-G7); `moved` (the door reads the dash —
    the trace's fetch found no paths, jakob 2026-10-12); `end` (the last clip's
    line at the caption's head, RL-G4); `fault` (the load that did not come, the
-   clip still playing, RL-G13); `unsigned` and `refused` (a hold's row line
-   beside the face, RL-G8). Every line stands on the stream's plate. A hold
-   that got no word back stands on no plate: it becomes a row on `Didn't
-   sign` (jakob 2026-12-04, question 4: "the field in the middle of the
-   stream looks janky anyway so these could move into the Didn't sign box";
-   `DidntSign`'s `no-word-back`). `copied`
+   clip still playing, RL-G13); `unsigned`, `refused` and `no-word-back`, a
+   hold that did not sign, the write rule's refusal and a hold that got no
+   word back, each said in the ERROR SNACKBAR at the house snackbar's place
+   (jakob 2026-12-09: "it just feels off to have that floating message in the
+   middle of the screen over the video"): the bar, the `error` glyph before
+   the message, `Retry` on the two that can be retried. With `Retry` it stays
+   until answered or dismissed, `You can't sign right now.` leaves after 10
+   seconds, and a hold whose snackbar left unanswered stands as its row on
+   `Didn't sign` (`DidntSign`'s `stream-hold`). Every other line stands on
+   the stream's plate. `copied`
    draws the share's answer where the platform has no share sheet: the link is
    copied and the house snackbar says `Link copied` at its house place (readme
    §13, the audit answers' share fallback; drawn once, on the existing board).
@@ -97,6 +101,11 @@
    `unloaded-bare` the same with no cover; `loading` is the wait before the
    first picture (round 73). The three carry no seek line, as there is no
    clip yet to seek.
+
+   THE `device` CHIP draws the error snackbar where there is no swipe:
+   `desktop`, the web on a desktop, adds its close control at the bar's end
+   (jakob 2026-12-09, "just for desktop we need it"); `phone`, the app and
+   the web on a phone, shows none. It changes nothing else.
 
    THE `caption` CHIP's `unfolded` draws `More` opened (jakob 2026-11-30,
    29.6): the words rise from the caption's foot in its own column, clear of
@@ -108,9 +117,10 @@
    `stage` holds the clip, the two washes are `washTop` and `washBottom`, the
    discs `backDisc`, `soundDisc` and `playDisc`, the line `seekLine`; the rail
    and the caption name their parts. The score's three faces are one door,
-   keyed by the `state` value whose face it is; the face's line is
-   `rail.stanceLine` and the caption's head `caption.notice`, each keyed by
-   its value, a Retry in it its `retry`. `ReelSensitive` is the same surface in
+   keyed by the `state` value whose face it is; the caption's head is
+   `caption.notice`, keyed by its value, a Retry in it its `retry`. The error
+   snackbar is `snackbar`, keyed by its value, its parts `icon`, `message`,
+   `action` and `close`, beside the unkeyed `Link copied` instance. `ReelSensitive` is the same surface in
    its veiled state and registers under the same prefix.
 
    THE CAPTION'S TITLE IS ONE LINE (round 62; jakob 2026-11-23, E9 (a)): the
@@ -121,14 +131,15 @@ export const NODE = "reel";
 export const PROPS = {
   state: {
     editor: "enum",
-    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "copied", "unloaded", "unloaded-bare", "loading"],
+    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "no-word-back", "copied", "unloaded", "unloaded-bare", "loading"],
     default: "playing",
   },
   shape: { editor: "enum", options: ["portrait", "square", "four-five"], default: "portrait" },
   caption: { editor: "enum", options: ["folded", "unfolded"], default: "folded" },
   title: { editor: "enum", options: ["as-written", "long"], default: "as-written" },
+  device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", lineUnsigned: this.props.state === "unsigned" ? "block" : "none", lineRefused: this.props.state === "refused" ? "block" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
@@ -224,29 +235,6 @@ export function Screen() {
             </span>
           </>
         }
-        stanceLine={
-          <>
-            {/* THE FAILURE SAYS ITSELF IN THE PLATE'S WHITE (jakob 2026-12-03,
-                question 32), as the olive cards' fault lines wear their
-                ground's ink: the words and `Retry` say the failure, never the
-                error red. The white reads 5.7:1 on the plate over a white
-                frame and 21:1 over black; the red read 1.4:1 / 2.7:1 light
-                and 2.1:1 / 7.8:1 dark. */}
-            <div style={{ display: "{{lineUnsigned}}" }} {...stateCopy("unsigned")}>
-              <ReelPlate role="alert" node="stanceLine">
-                <span>That didn&apos;t sign.</span>
-                <InlineAction size="sm" onClick={() => {}} style={{ color: "inherit" }} node="retry">
-                  Retry
-                </InlineAction>
-              </ReelPlate>
-            </div>
-            <div style={{ display: "{{lineRefused}}" }} {...stateCopy("refused")}>
-              <ReelPlate node="stanceLine">
-                <span style={{ color: "var(--text-secondary)" }}>You can&apos;t sign right now.</span>
-              </ReelPlate>
-            </div>
-          </>
-        }
       />
       <ReelCaption
         node="caption"
@@ -280,6 +268,18 @@ export function Screen() {
 
       <span style={{ display: "{{snackbarShown}}" }}>
         <Snackbar message="Link copied" offset={80} node="snackbar" />
+      </span>
+      {/* THE ERROR SNACKBAR (jakob 2026-12-09): the stream's failures, at the
+          house snackbar's place, the `device` chip's hole drawing the close
+          control where there is no swipe. */}
+      <span style={{ display: "{{errorUnsigned}}" }} {...stateCopy("unsigned")}>
+        <Snackbar tone="error" message="That didn't sign." action="Retry" closable="{{closeShown}}" offset={80} node="snackbar" />
+      </span>
+      <span style={{ display: "{{errorRefused}}" }} {...stateCopy("refused")}>
+        <Snackbar tone="error" message="You can't sign right now." closable="{{closeShown}}" offset={80} node="snackbar" />
+      </span>
+      <span style={{ display: "{{errorNoWordBack}}" }} {...stateCopy("no-word-back")}>
+        <Snackbar tone="error" message="Can't reach the server — this may or may not have gone through." action="Retry" closable="{{closeShown}}" offset={80} node="snackbar" />
       </span>
     </ReelFrame>
   );

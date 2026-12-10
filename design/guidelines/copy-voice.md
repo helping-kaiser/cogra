@@ -241,8 +241,8 @@ saying what they think of something; *stance* is the repo's and the
 contract's word for the two-parameter record, and it belongs to
 `docs/`, the graph and the code. So the reader is shown `Give your
 opinion`, `Your opinion on this post`, `Current opinion`, `Resulting
-opinion`, `How opinions work`, `Opinion pad`, `Opinions on you`,
-`Opinions by you`, `No opinion yet`, and the chronicle's `Gave an
+opinion`, `How opinions work`, `Opinion pad`, `Opinions received`,
+`Opinions given`, `No opinion yet`, and the chronicle's `Gave an
 opinion`. The verb is *give*, never *take*.
 
 **An opinion that rides another act is *an* opinion, never *your*
@@ -625,13 +625,19 @@ out (*Remove it*; never *Retry* — retrying cannot change the answer):
 
 - `That video is too big — a comment's video can be up to 50 MB.`
 - `That video is too big — a post's video can be up to 100 MB.`
-- `That picture is too big — a picture can be up to 10 MB.`
+- `That picture is too big — a picture can be up to 10 MB.` — said at the
+  upload, the picture weighed as CoGra encodes it: on the post's details
+  step and on the comment's pictures, with `Remove it` alone (jakob
+  2026-12-09; `ComposeUploading`'s and `ReplyPictures`' `too-big`).
 - `That file isn't a picture or a video CoGra can read.`
 - `That file isn't a picture CoGra can read.` — the profile picture's
   crop, where a video is no answer either (*blessed (jakob
   2026-11-17)*). The picture's refusals stand on the crop, under the
   circle, with `Next` dimmed (`AvatarCrop`; the placement *blessed
-  (jakob 2026-11-17)*).
+  (jakob 2026-11-17)*); the too-big one at `Next`, weighed as CoGra
+  encodes the picture, the picture and the zoom slider kept (jakob
+  2026-12-09), `Next` dimmed until the picture or its zoom changes
+  (jakob 2026-12-10).
 - `A post carries pictures or one video, not both.`
 - `A comment carries pictures or one video, not both.`
 - `That GIF moves, and CoGra can't take a moving GIF here. A still one
@@ -1048,9 +1054,8 @@ Spelled by the round and **blessed (jakob 2026-10-05)**:
 **The profile's figures, spoken** — K13.11's form (the check round,
 2026-10-06), on two doors since jakob's 2026-11-11 ruling: each opinion
 figure says its number and visible words and nothing more (jakob
-2026-11-12, question 17) — `{n} Opinions on them` · `{n} Opinions by them`,
-one's own `{n} Opinions on you` · `{n} Opinions by you`, a deleted account's
-as another's. `Posts` is no door and has no
+2026-11-12, question 17) — `{n} Opinions received` · `{n} Opinions given`,
+on every profile alike (jakob 2026-12-08). `Posts` is no door and has no
 spoken name of its own (`ProfileHeader`; `Profile`, `ProfileOther`,
 `ProfileDeleted`).
 
@@ -1251,8 +1256,8 @@ a quick answer never flashes a word.
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
-  is, save a hold on the stream that got no word back, which is a row here
-  (jakob 2026-12-04, question 4).
+  is, save a hold on the stream whose error snackbar left unanswered, which
+  is a row here (jakob 2026-12-04, question 4; jakob 2026-12-09).
 - `1 thing didn't sign.` / `{n} things didn't sign.` with `Review` — the
   door to the page, a card at the feed's head, last of the head cards, as
   long as the page holds a row; no dismiss. **Drawn** on `Feed`'s and
@@ -1268,7 +1273,10 @@ a quick answer never flashes a word.
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s,
   `RemoveConfirm`'s and `CommentRemoveConfirm`'s `closedRemoving` and
-  `closedFailed`.
+  `closedFailed`. On the stream a removal after `Close` shows no wait word,
+  and its failure rides the error snackbar, `That didn't go through.` with
+  `Retry`, never a row on `Didn't sign` (`ReelMenu`'s `own-remove-failed`;
+  jakob 2026-12-09).
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1618,9 +1626,8 @@ that was no, and no answer at all:
 - `That's the last clip here.` — the stream's last clip, at its caption's
   head: a fact, no way on, since the list simply ends (`Reel`'s `end`;
   RL-G4; *new 2026-10-12, drafted — its wording jakob's at review*). A
-  hold that did not sign over a clip keeps the row line's words, `That
-  didn't sign.` · `Retry` and `You can't sign right now.`, beside the
-  face (RL-G8).
+  hold over a clip that did not sign, was refused or got no word back is
+  said in the error snackbar (*One rule for a refused or failed act*).
 
 ## Faults by code
 
@@ -1715,6 +1722,24 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   2026-10-05).
 - A hold's row: `That didn't sign.` with `Retry`. **Drawn** on
   `RowSigning`.
+- Two acts that failed on one card: both lines stand in the row-line
+  slot, one under the other, each with its own `Retry`, the hold's
+  `That didn't sign.` first and the card's own `That didn't go through.`
+  under it (jakob 2026-12-08). **Drawn** on `RowSigning`'s `failure` =
+  `two-acts`.
+- The stream, the one surface with no calm place of its own for a line:
+  the error snackbar, the house bar with the error glyph before the
+  message, the message in the bar's own ink (jakob 2026-12-09). A hold that
+  did not sign, `That didn't sign.` with `Retry`; the write rule's refusal,
+  `You can't sign right now.`, no action, gone after 10 seconds; a hold
+  that got no word back, `Can't reach the server — this may or may not
+  have gone through.` with `Retry`, which asks the server first; a removal
+  after `Close` that did not go through, `That didn't go through.` with
+  `Retry`. With `Retry` it stays until answered or dismissed; a hold's
+  snackbar that leaves unanswered becomes its row on `Didn't sign`.
+  **Drawn** on `Reel`'s `unsigned`, `refused` and `no-word-back` and
+  `ReelMenu`'s `own-remove-failed`; the close control where there is no
+  swipe on their `device` = `desktop`.
 - A read with nothing loaded: the house line's noun form, `Can't reach
   the server — {what} can't load right now.` A whole surface's read sets
   it over an outlined `Retry`
@@ -1768,13 +1793,12 @@ taken):
   action row, the face level with the other actions (*blessed (jakob
   2026-12-04, question 4)*). **Drawn** on `RowSigning`'s `failure` =
   `no-word-back`.
-- A hold on the stream: the rail's plate cannot hold the sentence, so the
-  hold stands as an opinion's row on `Didn't sign` in the same words, its
-  `Retry` asking the server first, then gone if the hold was taken or
+- A hold on the stream: the error snackbar says the sentence with
+  `Retry`, which asks the server first (jakob 2026-12-09); left unanswered,
+  the hold stands as an opinion's row on `Didn't sign` in the same words,
+  its `Retry` asking the server first, then gone if the hold was taken or
   signed again if it was not (jakob 2026-12-04, question 4). **Drawn** on
-  `DidntSign`'s `stream-hold`. The stream's other hold lines, `That didn't
-  sign.` with `Retry` and `You can't sign right now.`, stay on the plate
-  (*blessed (jakob 2026-12-07, 4b)*).
+  `Reel`'s `no-word-back` and `DidntSign`'s `stream-hold`.
 
 **A slow answer** (not a code, and not yet a fault): a signing past 5s
 keeps `Signing and publishing…` on its commit, and the subline under the
@@ -1867,7 +1891,8 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   construction: `This link doesn't work anymore` (`ResetExpired`; *The
   collected rulings' entry lines*).
 - `ACTOR_KEY_IN_USE` — the failed attach's general line on the
-  applicant's key card, `That didn't go through.` with `Retry` (jakob
+  applicant's key card and in the decline dialog (`KeyDecline`), `That
+  didn't go through.` with `Retry` (jakob
   2026-11-23, the card for a key another account holds retired; 2026-12-03,
   question 71: only a build from before per-account key storage can carry
   such a key, so nothing of its own is needed).
@@ -2118,7 +2143,10 @@ round*; every one blessed (jakob 2026-10-02).
   down will never open anything, and a noted code that silently does not
   work is the worst case for a recovery code (*blessed (jakob 2026-12-04,
   question 34, "as rec")*; its place *blessed (jakob 2026-12-07, "as
-  rec")*, drawn on `ApplicantWaiting`'s `ending` = `void-code`).
+  rec")*, drawn on `ApplicantWaiting`'s `ending` = `void-code`). The
+  same snackbar answers when another tab replaced the account's key while
+  the code road's steps ran; the decline road, where no code was written
+  down, ends silently (jakob 2026-12-09).
 - The key boards' platform noun is the `wording` chip `KeyElsewhere`
   and `Restore` already carry (`KeyCeremony`, `KeyConfirm`,
   `KeyDecline`, `YourKey`, `YourKeyAbsent`). The app renderings: the
@@ -2787,6 +2815,20 @@ until you sign in again. Erase them instead, and no one —
 including CoGra — can bring them back.` (*blessed (jakob
 2026-10-07; the custody clause jakob 2026-10-09)*).
 
+**Signing out and clearing this browser** (`SignOutClear`, the
+don't-remember switch on and a backed key on the device, asked at every
+such sign-out): `Sign out and clear this browser?` / `Your key, your
+draft, any opinions you kept pending and what you've seen are cleared
+from this browser. To act with this account here again you'll need your
+recovery code.` — `Cancel` · `Sign out`, `Sign out` the filled one. The
+app's twin says `this app` in both places: `Sign out and clear this
+app?` / `…are cleared from this app. …`. The body follows the switch's
+line, the picks spoken as `SignOutConfirm`'s body speaks them, and names
+no `Didn't sign` row. The wait is `Signing out…` on `Sign out`; no
+failure line, the sign-out being best effort (*jakob 2026-12-09, hand
+test H2*). A device that holds no key is never asked: the sign-out ends
+the session and clears what it holds, with no dialog (jakob 2026-12-09).
+
 **A lock that can no longer be opened** (`FeedLockLost`, jakob
 2026-11-30, 16a: "yes the words are fine"). A lock made by the reader's
 own `Sign out, keep them locked`, or when the account was signed out from
@@ -2800,12 +2842,10 @@ your key, and it has no recovery code. Its lock can't be opened anymore.
 Your key, your draft and any opinions you kept pending here are gone — no
 one, including CoGra, can bring them back.` (the app's: `This app held
 the only copy …`); `Its lock` *blessed (jakob 2026-12-07, point 5)*; the body names no cause, one body for both makers of
-the lock (jakob 2026-12-04, question 28 (b)). With a recovery code, whose
-lock only a session ended elsewhere makes (the reader's own sign-out with
-a backup clears instead): `What you kept here is gone` / `Your draft and
-any opinions you kept pending here were locked when this account was
-signed out from another device, and that lock can't be opened anymore, so
-they're gone.` In the app the key was locked with the rest, so the key
+the lock (jakob 2026-12-04, question 28 (b)). With a recovery code: `What
+you kept here is gone` / `Your draft and any opinions you kept pending here
+were locked, and that lock can't be opened anymore, so they're gone.`, its
+body naming no cause either (jakob 2026-12-09). In the app the key was locked with the rest, so the key
 card under it says how to restore; a browser keeps a backed key out of
 every lock, so there the notice stands alone, no key card under it (jakob
 2026-12-04, question 27 (a)). Every heavy
@@ -2894,9 +2934,9 @@ feedback the surface draws:
 **Carried over — blessed by use (jakob 2026-10-06).** The profile's own
 words, recorded so the registry is whole:
 
-- **The page** — the figures `Posts` · `Opinions on you` · `Opinions by
-  you` on one's own, `Opinions on them` · `Opinions by them` on
-  another's, each opinion figure counting people, never records — one
+- **The page** — the figures `Posts` · `Opinions received` · `Opinions
+  given` on every profile, one's own, another's and a deleted account's
+  (jakob 2026-12-08), each opinion figure counting people, never records — one
   person's bundle is one, however often revised (jakob 2026-11-10); the
   own page's `Edit profile`. The chronicle's tabs `Posts` ·
   `Comments` · `Everything`, named `What the chronicle shows`, every
@@ -2904,15 +2944,14 @@ words, recorded so the registry is whole:
   `Published a post` (the post's title under it), `Commented` (the
   comment's words), `Gave an opinion` (`on @mira`), and `Updated your
   profile` · `Updated their profile`.
-- **The opinions page** (`ProfileStances`) — its tabs `On them` · `By
-  them` on another's and a deleted account's page, `On you` · `By you` on
-  one's own, in the own figures' second person (round 26, seam 250). A
+- **The opinions page** (`ProfileStances`) — its tabs `Received` ·
+  `Given` on every page, the figures' own words (jakob 2026-12-08). A
   deleted account's page is titled `Opinions`, the handle dropped and
   never replaced. An empty tab says the figure's own noun at zero, in the
-  empty sheet's calm register: another's `On them` keeps `No opinions yet.`; `No opinions by @ada yet.` · `No opinions
-  on you yet.` · `No opinions by you yet.` · `No opinions on this account
-  yet.` — and a deleted account, which will give none again, `This
-  account gave no opinions.` (*blessed (jakob 2026-11-10)*).
+  empty sheet's calm register: `No opinions received yet.` · `No opinions
+  given yet.` — and a deleted account's `Given`, which will give none
+  again, `This account gave no opinions.` (*blessed (jakob 2026-11-10),
+  kept (jakob 2026-12-08)*).
 - **The edit** (`ProfileEdit`) — titled `Edit profile`, its fields
   `Display name` · `Bio` · `Website`; the picture's row `Change picture`
   alone, and with a picture standing two buttons side by side, never one
@@ -2921,13 +2960,17 @@ words, recorded so the registry is whole:
   `Undo` (spoken `Undo removing the picture`, blessed, jakob 2026-11-17), and `Remove` is hidden
   while a new picture is staged (jakob 2026-11-17, his review of round
   50 and C2, C3). With nothing staged, Save stands inert under `Nothing
-  to sign yet` (`EditComposeUnchanged`'s line). A write-rule refusal
-  already seen in this session stands on Save as `You can't sign right
-  now.` in the row's quiet register, with a "?" opening `Why signing
-  waits`, and Save dims, until the next staged change or the next opening
-  of the edit (C1); with none seen, Save opens the seal and the seal says
-  it at its commit, so nothing is prepared at Save, which would spend
-  the signing budget on every press (jakob 2026-12-03, question 55 (c)).
+  to sign yet` (`EditComposeUnchanged`'s line). Save asks the server to
+  prepare the change and opens the seal once that passes; nothing is
+  signed before the seal's own commit (jakob 2026-12-09, 2026-12-10). A
+  reserved display name is refused there, on the Display name field, as
+  `That name isn't available.`, and Save dims until the name is changed
+  (jakob 2026-12-10). The write rule's refusal there stands on Save as
+  `You can't sign right now.` in the row's quiet register, with a "?"
+  opening `Why signing waits`, and Save dims, nobody sent to the seal
+  (jakob 2026-11-17), until the next staged change or the next opening of
+  the edit (C1), which gets one fresh try (jakob 2026-12-09). A refusal
+  at the seal's own commit is the seal's to say (`ProfileEditSeal`).
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives
   (jakob 2026-12-03, questions 52 and 53). A new picture whose upload failed reads `One picture didn't
@@ -3963,9 +4006,11 @@ arithmetic, the geek round's rule for a sentence about pairs: it has to
 hold for a reader who has never turned the digits on.
 
 **The floor's two lines**: `The two records behind your opinion of @ada.`
-(an opinion's alone: a publish, comment, citation or tag step has one
-record and no line over it, its row saying what it is; *jakob
-2026-12-07, point 7 (a)*) and `These records are public. Anyone can run the same sum and land on
+(an opinion's and a feeling about a topic's alone: a publish, comment,
+citation or tag step has one record and no line over it, its row saying
+what it is; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
+records behind how you feel about #saltmaps.`, *jakob 2026-12-09,
+question 10*) and `These records are public. Anyone can run the same sum and land on
 the same number.` The second is the sentence the whole drill-down exists
 for, and it is a fact rather than a boast — the spec binds every
 implementation to compute the sum exactly rather than sample it, which is
@@ -3995,8 +4040,7 @@ first person would be false. The trace speaks that account by handle, the
 band's grammar: `Every path here starts with an opinion @mira gave.`; a
 step row in the handle-less form, as `Opinion of @ada`, nothing reading
 `Your`; the one step's note `@mira's opinion of @ada`; the fold `@mira has given @ada two
-opinions. They add up to one, and that one is what carries.` — the pad's
-clause left out, the pad being the reader's; the floor `The two records
+opinions. They add up to one, and that one is what carries.`; the floor `The two records
 behind @mira's opinion of @ada.`; spoken, `@mira, then @ada, then what
 reached you` (*new 2026-10-12, drafted — their wording jakob's at
 review*).
@@ -4005,21 +4049,28 @@ review*).
 however many legs it has, and it names what it passed through. On the
 path's step rows a step another person gave reads without that person's
 handle, since the faces above the steps say who gave it (jakob
-2026-11-30): an opinion `Your opinion of @ada` / `Opinion of @tobias`; a
+2026-11-30). A thing with no title is named by its kind, `your comment`,
+`@genesis's comment`, and an untitled post `your post`, `@genesis's
+post`; a comment citing the reached post reads with its writing as one
+step (jakob 2026-12-09, hand test H8). Each family's words: an opinion
+`Your opinion of @ada` / `Opinion of @tobias`; a
 publish `Published it`, a comment reached through its writing `Wrote
 it`; a comment passed through to what it answers `Replied to it`; a
-citation `Cited it in "The long way home"`; a tag `Tagged it #saltmaps`;
+citation `Cited it in "The long way home"`, `Cited it in your comment` /
+`Cited it in @genesis's comment`; a tag `Tagged it #saltmaps`;
 a feeling about a topic `How you feel about #saltmaps` / `How they feel
 about #saltmaps` — the pad's own register, never the word *Affinity*.
 The row is one line, cut at its end with "…". *It* is always the thing
 the path reached. Where a step stands alone, the one step's note and the
 records' line, the giver keeps their handle (`@ada's opinion of
-@tobias`, `The two records behind @mira's opinion of @ada.`), two lines
+@tobias`, `The two records behind @mira's opinion of @ada.`, `The two
+records behind how @mira feels about #saltmaps.`), two lines
 at most, cut with "…" past that. The one step's note for the other
 families is the row's words with the giver's handle in front: `@ada
 published it`, `@ada wrote it`, `@ada replied to it`, `@ada cited it in
 "…"`, `@ada tagged it #saltmaps`, `How @ada feels about #saltmaps`
-(*blessed (jakob 2026-12-04, question 11)*); the reader's own step says
+(*blessed (jakob 2026-12-04, question 11)*), and the comment citing the
+reached post `@genesis cited it in their comment` (jakob 2026-12-09); the reader's own step says
 it in the reader's voice: `You published it`, `You wrote it`, `You
 replied to it`, `You cited it in "…"`, `You tagged it #saltmaps`, `How
 you feel about #saltmaps` (*blessed (jakob 2026-12-07, point 6 (a))*);

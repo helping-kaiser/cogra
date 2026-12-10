@@ -217,15 +217,16 @@ describe("ProfileHeader's figures", () => {
   const figures = { posts: 12, opinionsOn: 1204, opinionsBy: 7 };
   const href = (direction: "on" | "by") => (direction === "by" ? "/u/ada/opinions?tab=by" : "/u/ada/opinions");
 
-  // ProfileHeader.jsx `PROFILE_TOP_CSS` (round 60): the figures move under the
-  // avatar below the master's own measured fit, read from the master itself
-  // so the web's constant cannot drift from it or swap own for another's.
+  // ProfileHeader.jsx `PROFILE_TOP_CSS` (round 60; the inspection round's one
+  // wording): the figures move under the avatar below the master's own
+  // measured fit, read from the master itself so the web's constant cannot
+  // drift from it — one fit for one's own profile and another's alike.
   it.each([
     ["own", true],
     ["other", false],
-  ] as const)("moves %s figures under the avatar at the master's measured width", (container, own) => {
+  ] as const)("moves %s figures under the avatar at the master's measured width", (_, own) => {
     const master = readFileSync(join(process.cwd(), "..", "design", "components", "people", "ProfileHeader.jsx"), "utf8");
-    const fit = new RegExp(`@container cg-profile-${container} \\(width < calc\\(96px \\+ ([0-9.]+rem)\\)\\)`).exec(master)?.[1];
+    const fit = /@container cg-profile-head \(width < calc\(96px \+ ([0-9.]+rem)\)\)/.exec(master)?.[1];
     expect(fit).toBeDefined();
     const query = `@max-[calc(96px+${fit})]`;
     render(
@@ -253,8 +254,8 @@ describe("ProfileHeader's figures", () => {
     expect(row).not.toHaveAttribute("aria-label");
     const doors = within(row).getAllByRole("link");
     expect(doors.map((door) => door.getAttribute("aria-label"))).toEqual([
-      "1,204 Opinions on them",
-      "7 Opinions by them",
+      "1,204 Opinions received",
+      "7 Opinions given",
     ]);
     expect(doors[0]).toHaveAttribute("data-testid", "profile.identity.figures.stancesOn");
     expect(doors[0]).toHaveAttribute("href", "/u/ada/opinions");
@@ -276,14 +277,21 @@ describe("ProfileHeader's figures", () => {
     expect(posts.closest("a")).toBeNull();
   });
 
-  it("speaks your own figures as you", () => {
+  // ProfileHeader.jsx (jakob 2026-12-08): one wording on every profile, no
+  // pronoun — one's own and a deleted account's figures read as another's.
+  it.each([
+    ["your own", { own: true }],
+    ["a deleted account's", { redacted: true }],
+  ] as const)("speaks %s figures in the same words", (_, props) => {
     render(
-      <ProfileHeader node={IDENTITY} handle="ada" own figures={figures} figuresHref={href}>
+      <ProfileHeader node={IDENTITY} handle="ada" {...props} figures={figures} figuresHref={href}>
         <span />
       </ProfileHeader>,
     );
-    expect(screen.getByRole("link", { name: "1,204 Opinions on you" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "7 Opinions by you" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1,204 Opinions received" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "7 Opinions given" })).toBeInTheDocument();
+    expect(screen.getByTestId("profile.identity.figures.stancesOn.label")).toHaveTextContent(/^Opinions received$/);
+    expect(screen.getByTestId("profile.identity.figures.stancesTaken.label")).toHaveTextContent(/^Opinions given$/);
   });
 
   it("draws no door without a place to open", () => {

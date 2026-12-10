@@ -30,9 +30,9 @@ WHEN tap Message -> the chats coming-soon screen opens
 
 WHEN tap the ⋮ in the actions row -> the profile's menu opens over the page
 
-WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this profile on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this profile on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this profile on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 

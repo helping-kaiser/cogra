@@ -56,8 +56,9 @@
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
    act closed on with `no-word-back`, its `Retry` asking the server first; a
-   `stream-hold`, a hold on the stream that got no word back, an opinion's
-   row on the clip's post in the same words, its `Retry` asking first; a
+   `stream-hold`, a hold on the stream that got no word back, its error
+   snackbar left unanswered, an opinion's row on the clip's post in the same
+   words, its `Retry` asking first; a
    `vouch` left behind a taken approval, its kind `Vouch`; and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
@@ -85,9 +86,10 @@ const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
    the friend you are trying to vouch in)"). */
 const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now" };
 /* A HOLD ON THE STREAM THAT GOT NO WORD BACK (jakob 2026-12-04, question
-   4: on the stream the rail's plate cannot hold the sentence, "the field in
-   the middle of the stream looks janky anyway so these could move into the
-   Didn't sign box"): the hold is an opinion on the clip's post, so its row
+   4: "the field in the middle of the stream looks janky anyway so these
+   could move into the Didn't sign box"; jakob 2026-12-09: the stream says it
+   first in its error snackbar, and the hold stands here once that snackbar
+   leaves unanswered): the hold is an opinion on the clip's post, so its row
    is an opinion's, the post's cover and title as a post's row wears them,
    the no-word-back sentence under its kind, its `Retry` asking the server
    first. */

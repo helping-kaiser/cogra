@@ -20,7 +20,7 @@ stay below, under their own section number.
 | 2 | Colour | rows 2.1 to 2.5 |
 | 2.1 | The colour decision | [readme §4 Colour](../../design/readme.md#colour) |
 | 2.2 | Reproducing the palette | the generator, `web/src/lib/ui/design-tokens.test.ts`, is the recipe; [readme §4 Colour](../../design/readme.md#colour) names it, `make tokens` regenerates the scheme |
-| 2.3 | Tokens | the values: [scheme.json](../../design/tokens/scheme.json), [colors.css](../../design/tokens/colors.css), [tokens.json](../../design/tokens.json); the departures: [readme §4 Colour](../../design/readme.md#colour) |
+| 2.3 | Tokens | the values: [scheme.json](../../design/tokens/scheme.json), [colors.css](../../design/tokens/colors.css), [tokens.json](../../design/tokens.json); the departures: [readme §4 Colour](../../design/readme.md#colour); `inverseError`, the error mark on the inverse ground, is the one role outside scheme.json (colors.css and tokens.json only) |
 | 2.4 | Applying the roles | [readme §4 Colour](../../design/readme.md#colour), [semantic.css](../../design/tokens/semantic.css) |
 | 2.5 | Dynamic colour | [readme §4 Colour](../../design/readme.md#colour) |
 | 3 | Type | [readme §4 Type](../../design/readme.md#type), [typography.css](../../design/tokens/typography.css), [fonts.css](../../design/tokens/fonts.css); platform notes stay here ([§3](#3-type)) |

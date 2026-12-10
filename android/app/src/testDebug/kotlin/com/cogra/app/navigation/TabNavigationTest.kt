@@ -649,7 +649,7 @@ class TabNavigationTest {
         // An own page with no one on it: the empty line in the list's place.
         waitForTag("profileStances.empty")
         compose.onNodeWithTag("profileStances.header.back").assertContentDescriptionEquals("Back to your profile")
-        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("On you")
+        compose.onNodeWithTag("profileStances.tabRow.onTab").assertTextEquals("Received")
 
         compose.onNodeWithTag("profileStances.header.back").performClick()
         waitUntilOn(::onOwnProfileRoot)

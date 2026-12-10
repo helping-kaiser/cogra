@@ -88,6 +88,9 @@ describe("icons", () => {
       // The long-opaque-string card's copy control (PayoutAddress.jsx), first
       // needed by Invites' link cards and the applicant's ask link.
       "content_copy",
+      // The error snackbar's mark (Snackbar.jsx `tone="error"`; the stream's
+      // failures, jakob 2026-12-09).
+      "error",
     ];
     expect([...shippedNames()].sort()).toEqual([...needed].sort());
   });

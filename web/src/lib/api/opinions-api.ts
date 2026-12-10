@@ -156,9 +156,9 @@ export async function fetchHeldOpinions(
  * One direction of a person's opinions page, strongest first:
  *
  * - `on` — everyone holding an opinion on them, a row per author: the
- *   people the `Opinions on them` figure counts.
+ *   people the `Opinions received` figure counts.
  * - `by` — everyone they hold an opinion on, a row per person it is about:
- *   the people the `Opinions by them` figure counts.
+ *   the people the `Opinions given` figure counts.
  *
  * THE FIGURE COUNTS WHAT THE PAGE LISTS (open-questions.md Q35, ruled
  * 2026-11-10): a revised opinion is three records, one bundle and one row,

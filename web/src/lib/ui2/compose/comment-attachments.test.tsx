@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CommentAttachments, commentDropHandlers } from "./comment-attachments";
 import { NO_COMMENT_MEDIA, pickInto, withUpload } from "@/lib/compose/comment-media";
+import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
 import type { CoverAsset } from "@/lib/compose/wizard";
 
 const file = (name = "one.jpg") =>
@@ -84,6 +85,8 @@ describe("the comment picture row", () => {
     );
   });
 
+  // ReplyPictures.md: a failed upload reads the board's line, never the
+  // network's words, with Retry and Remove it.
   it("puts the ways out of a failure beside the row, not in the tile", () => {
     const props = show({
       media: withUpload(media(1), "c0", {
@@ -94,8 +97,9 @@ describe("the comment picture row", () => {
       previews: previews(1),
     });
     expect(screen.getByTestId("comment-media-error-c0")).toHaveTextContent(
-      "Couldn't reach the server.",
+      /^One picture didn't upload\.RetryRemove it$/,
     );
+    expect(screen.getByTestId("comment-media-c0-failed")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("comment-media-retry-c0"));
     expect(props.onRetry).toHaveBeenCalledWith("c0");
     fireEvent.click(screen.getByTestId("comment-media-drop-c0"));
@@ -112,6 +116,27 @@ describe("the comment picture row", () => {
       previews: previews(1),
     });
     expect(screen.queryByTestId("comment-media-retry-c0")).not.toBeInTheDocument();
+  });
+
+  // ReplyPictures.md (jakob 2026-12-09): a picture over its cap as CoGra
+  // encodes it is refused at its upload — its tile marked, its reason under
+  // the row, Remove it alone and never Retry.
+  it("says a picture too big as encoded in its own words, with Remove it alone", () => {
+    const props = show({
+      media: withUpload(media(1), "c0", {
+        kind: "failed",
+        message: TOO_BIG_PICTURE,
+        retryable: false,
+      }),
+      previews: previews(1),
+    });
+    expect(screen.getByTestId("comment-media-c0-failed")).toBeInTheDocument();
+    expect(screen.getByTestId("comment-media-error-c0")).toHaveTextContent(
+      /^That picture is too big — a picture can be up to 10 MB\.Remove it$/,
+    );
+    expect(screen.queryByTestId("comment-media-retry-c0")).toBeNull();
+    fireEvent.click(screen.getByTestId("comment-media-drop-c0"));
+    expect(props.onRemove).toHaveBeenCalledWith("c0");
   });
 
   it("removes a picture from its own tile", () => {

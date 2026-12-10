@@ -46,8 +46,8 @@ export interface ProfileHeaderProps {
   onInvites?: () => void;
   /** The viewer's own avatar only: the change badge over the monogram/photo. */
   onAvatarChange?: () => void;
-  /** Makes the two opinion figures doors to the opinions page: `Opinions on …`
-   *  calls it with `"on"`, `Opinions by …` with `"by"` — the page's state to
+  /** Makes the two opinion figures doors to the opinions page: `Opinions received`
+   *  calls it with `"on"`, `Opinions given` with `"by"` — the page's state to
    *  open on. The Posts figure is never a door. */
   onCounts?: (direction: "on" | "by") => void;
   /** The page's own overflow, closing the actions row — an `OverflowMenu` with

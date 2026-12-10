@@ -46,11 +46,17 @@ WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that w
 
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
 
-WHEN a picked file is refused -> the crop opens with its circle empty AND the refusal's line stands under the circle in the error voice AND Next stays and dims AND NEVER the zoom slider stands AND NEVER a dialog or a snackbar carries the refusal
+WHEN a picked file is refused at the pick, a moving GIF or a file nothing here reads as a picture -> the crop opens with its circle empty AND the refusal's line stands under the circle in the error voice AND Next stays and dims AND NEVER the zoom slider stands AND NEVER a dialog or a snackbar carries the refusal
 
 ALWAYS a refusal on the crop offers no Retry and no Remove it, the header back arrow its way out
 
-WHEN a picture over 10 MiB is picked -> the crop's line reads That picture is too big — a picture can be up to 10 MB.
+ALWAYS the picture is weighed as CoGra encodes it, at Next on the web and at Save on android, and never at the pick (jakob 2026-12-09)
+
+WHEN press Next GIVEN the picture as CoGra encodes it is over 10 MiB -> the crop's line reads That picture is too big — a picture can be up to 10 MB. under the zoom slider, in the error voice AND the picture stays in the circle at its crop and zoom AND the zoom slider stays AND Next dims AND nothing moves on AND NEVER a dialog or a snackbar carries the refusal (jakob 2026-12-09)
+
+ALWAYS Next, Save on android, stays dimmed after the too-big refusal while neither the picture nor its zoom changes (jakob 2026-12-10)
+
+WHEN the picture or its zoom changes GIVEN Next is dimmed for the too-big refusal -> Next answers again AND the picture is weighed again at the next press of Next (jakob 2026-12-10)
 
 WHEN a moving GIF is picked -> the crop's line reads That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.
 
@@ -58,6 +64,8 @@ WHEN a still GIF is picked -> it is converted on the device AND NEVER refused
 
 WHEN a file nothing here reads as a picture is picked, a video included -> the crop's line reads That file isn't a picture CoGra can read.
 
-WHEN press Next GIVEN the picked file was refused -> NEVER anything moves on
+WHEN press Next GIVEN the picked file was refused at the pick -> NEVER anything moves on
+
+ALWAYS a refusal's line and avatarCrop.settling.line both stand GIVEN both are true, the refusal under the circle and the settling line over Next (jakob 2026-12-09)
 
 ALWAYS the refusal holds for both openers, the avatar's change badge and Change picture on the profile edit

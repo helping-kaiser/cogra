@@ -15,6 +15,10 @@ const CSS = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf
 const TOKENS = JSON.parse(
   readFileSync(new URL("../../../../design/tokens/scheme.json", import.meta.url), "utf-8"),
 ) as { light: Record<string, string>; dark: Record<string, string> };
+const SEMANTIC = readFileSync(new URL("../../app/tokens-2.css", import.meta.url), "utf-8");
+const CONTRACT = JSON.parse(
+  readFileSync(new URL("../../../../design/tokens.json", import.meta.url), "utf-8"),
+) as { files: Record<string, Record<string, Record<string, { raw: string }>>> };
 
 /** `onSurfaceVariant` is `on-surface-variant`; the CSS side is kebab-case. */
 const kebab = (role: string): string => role.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -72,5 +76,26 @@ describe("globals.css", () => {
     // rule is the bug design/readme.md §4 Colour names. Comments are prose, not styling.
     const styling = CSS.replace(/\/\*[\s\S]*?\*\//g, "").replace(/:root[^{]*\{[^}]*\}/g, "");
     expect(styling).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  // CoGra's own role outside the generated scheme (`--inverse-error`,
+  // design/tokens/colors.css): pinned to the token contract instead, both
+  // themes, and the error snackbar's alias to it (semantic.css).
+  it.each([
+    ["light", "tokens"],
+    ["auto-dark", "dark"],
+    ["chosen-dark", "dark"],
+  ] as const)("carries --inverse-error in the %s block as the token contract has it", (block, context) => {
+    const contract = CONTRACT.files["colors.css"][context]["--inverse-error"];
+    expect(contract, "design/tokens.json has no --inverse-error").toBeDefined();
+    expect(declarations(block).get("--inverse-error")).toBe(contract.raw.toLowerCase());
+  });
+
+  it("aliases --error-on-snackbar as the token contract does", () => {
+    const alias = CONTRACT.files["semantic.css"].tokens["--error-on-snackbar"];
+    expect(alias, "design/tokens.json has no --error-on-snackbar").toBeDefined();
+    const semantic = SEMANTIC.match(/:root,\s*\[data-theme="dark"\]\s*\{([^}]*)\}/);
+    expect(semantic, "no semantic block in tokens-2.css").not.toBeNull();
+    expect(semantic![1]).toContain(`--error-on-snackbar: ${alias.raw};`);
   });
 });

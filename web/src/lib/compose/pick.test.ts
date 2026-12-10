@@ -83,6 +83,8 @@ function gifFile(frames: number): File {
 }
 
 describe("the board's own words", () => {
+  // The picture sentence is the upload's (ComposeUploading.md, ReplyPictures.md);
+  // the pick's list never says it ("takes a picture far over the upload cap").
   it("states the caps in MB while the checks stay MiB", () => {
     // Item 31 round 2: the readable number under-promises, so it can never
     // refuse a file the product would have taken.

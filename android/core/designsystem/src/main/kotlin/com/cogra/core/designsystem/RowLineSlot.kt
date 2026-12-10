@@ -66,10 +66,11 @@ fun ProvideRowLineSlot(slot: RowLineSlot, row: @Composable () -> Unit) {
 
 /**
  * THE SLOT ITSELF, under the action row: the kept pick's marker first, then
- * the row line — the card's own [hostLine] (a comfort that did not go
- * through, a removal closed on) where it has one, else the stance's (the
- * master's `rowLine ?? stanceLine`). Both stand when the marker and the line
- * are of different acts (RowSigning.md:37). Nothing to say takes no room.
+ * every line of a different act, one under the other, 4dp apart — the
+ * stance's line (a hold that did not sign) and under it the card's own
+ * [hostLine] (a comfort that did not go through, a removal closed on). One
+ * never replaces the other (RowSigning.md, the `failure` chip's `two-acts`;
+ * NetworkError.md, jakob 2026-12-08). Nothing to say takes no room.
  * [modifier] is the card's inset; the 4dp under the row is the slot's own.
  */
 @Composable
@@ -79,11 +80,12 @@ fun RowLineSlotLines(
     hostLine: (@Composable () -> Unit)? = null,
 ) {
     val marker = slot.marker
-    val line = hostLine ?: slot.stanceLine
-    if (marker == null && line == null) return
+    val stanceLine = slot.stanceLine
+    if (marker == null && stanceLine == null && hostLine == null) return
     Column(modifier.padding(top = Space.x1), verticalArrangement = Arrangement.spacedBy(Space.x1)) {
         marker?.invoke()
-        line?.invoke()
+        stanceLine?.invoke()
+        hostLine?.invoke()
     }
 }
 
