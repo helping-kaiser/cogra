@@ -73,6 +73,7 @@ import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { ProfileFeedCard } from "@/lib/ui/profile-feed-card";
 import { TagFeedCard } from "@/lib/ui/tag-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -283,6 +284,8 @@ export const FIRST_LOADING_AFTER_MS = 200;
 const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
 /** A member's empty feed (Feed.md:29), `FeedFirstPage`'s `EmptyState`. */
 export const NOTHING_HERE_YET = "Nothing here yet — write the first post.";
+/** An applicant's empty feed (Feed.md:31, ApplicantFeed.md:19): they cannot post, so the line alone. */
+export const NOTHING_HERE_YET_APPLICANT = "Nothing here yet.";
 const EMPTY: DataNode = { path: "feed.empty" };
 /** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
@@ -403,6 +406,9 @@ export function FeedView({
   // `KeyCeremony` for one that has none, and no board carries both.
   const progress = useRegistrationProgress();
   const noKeyYet = progress?.kind === "awaitingApproval" && !progress.keyAttached;
+  // The same account state every door into the composer reads: an applicant
+  // cannot post, so their empty line never asks for a post (Feed.md:31).
+  const applicant = useReaderIsApplicant();
   const client = useApolloClient();
   const guard = useAuthGuard();
   const phase = useAuthPhase();
@@ -1162,7 +1168,11 @@ export function FeedView({
             shown.length === 0 &&
             !hasNextPage && (
               <li key="empty" className="px-4">
-                <EmptyState testId="feed-empty" node={EMPTY} title={NOTHING_HERE_YET} />
+                <EmptyState
+                  testId="feed-empty"
+                  node={EMPTY}
+                  title={applicant ? NOTHING_HERE_YET_APPLICANT : NOTHING_HERE_YET}
+                />
               </li>
             )}
           {shown.map((post, index) => (
