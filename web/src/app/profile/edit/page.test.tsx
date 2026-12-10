@@ -574,7 +574,7 @@ describe("ProfileEditPage", () => {
       target: { value: "https://ada.example" },
     });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
-    // ProfileEdit.md:15: Save opens the seal and signs nothing; its commit does.
+    // ProfileEdit.md:53: Save opens the seal and signs nothing; its commit does.
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
