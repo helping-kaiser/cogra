@@ -45,6 +45,10 @@
   --on-error: #ffffff;
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
+  /* CoGra's own role, the one the generator does not write (design/tokens/
+     colors.css): the error mark on the inverse ground, each theme taking the
+     other theme's `error`. */
+  --inverse-error: #ff6b95;
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -108,6 +112,7 @@
     --on-error: #66002b;
     --error-container: #8f003f;
     --on-error-container: #ffd9df;
+    --inverse-error: #a5004a;
     --outline: #968f8d;
     --outline-variant: #4b4644;
     --scrim: #000000;
@@ -150,6 +155,7 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
+  --inverse-error: #a5004a;
   --outline: #968f8d;
   --outline-variant: #4b4644;
   --scrim: #000000;

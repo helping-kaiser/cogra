@@ -203,6 +203,9 @@ dialog.cg-sheet-out::backdrop {
   --on-surface-loud: var(--on-primary-container);
   --surface-snackbar: var(--inverse-surface);
   --on-surface-snackbar: var(--inverse-on-surface);
+  /* The error snackbar's glyph: each theme's own `error` is unreadable on the
+     inverse ground, so it takes the other theme's (design/tokens/semantic.css). */
+  --error-on-snackbar: var(--inverse-error);
 
   /* Secondary text is `onSurfaceVariant`, never `onSurface` at reduced
      opacity — opacity breaks the contrast guarantee the token carries. */
