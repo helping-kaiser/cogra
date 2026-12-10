@@ -137,6 +137,13 @@ const val TOPIC_FROM_FEED = "feed"
 /** The `from` a post's tags-and-references sheet opens a topic with (`Back to the post`, TagPage.md:49). */
 const val TOPIC_FROM_POST = "post"
 
+/**
+ * The `from` a comment's chips in the thread open a topic with, and the tag
+ * rows of a comment's tags-and-references sheet over it (`Back to the
+ * comments`, TagPage.md:89; seam 633 point 2), whichever surface raised the thread.
+ */
+const val TOPIC_FROM_COMMENTS = "comments"
+
 /** The `from` a card on another's profile opens a topic with (`Back to the profile`, TagPage.md:49). */
 const val TOPIC_FROM_PROFILE = "profile"
 
@@ -246,6 +253,7 @@ internal fun topicBack(from: String?): String? = when {
     from == TOPIC_FROM_YOUR_TOPICS -> stringResource(R.string.topics_back_your_topics)
     from == TOPIC_FROM_FEED -> stringResource(R.string.topics_back_feed)
     from == TOPIC_FROM_POST -> stringResource(R.string.topics_back_post)
+    from == TOPIC_FROM_COMMENTS -> stringResource(R.string.topics_back_comments)
     from == TOPIC_FROM_PROFILE -> stringResource(R.string.topics_back_profile)
     from == TOPIC_FROM_OWN_PROFILE -> stringResource(R.string.topics_back_own_profile)
     from == TOPIC_FROM_SAVED -> stringResource(R.string.topics_back_saved)
