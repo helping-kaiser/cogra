@@ -538,6 +538,37 @@ describe("PostView", () => {
     expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Just signed");
   });
 
+  // CommentCard.jsx:352 draws the tags line inside the comment's own part, and
+  // :459-460 the Edited and Still settling markers after it, directly over the
+  // action row; the ReplySettled board draws the just-signed reply's marker
+  // there. The opinion's own settling slot (#880) stays between them and the row.
+  it("stands a thread comment's Edited and Still settling under its tags line, directly over the action row", async () => {
+    server.use(
+      ...threadFrom(() =>
+        detail("u1", [
+          { id: "c1", body: "Just signed", pending: true, edited: true, topics: [topicClaim("rust")] },
+        ]),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    const pending = await screen.findByTestId("comment-pending-c1");
+    expect(pending).toHaveTextContent(/^Still settling$/);
+    const edited = screen.getByTestId("comment-edited-c1");
+    const tags = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine", "c1"));
+    const settlingSlot = screen.getByTestId("comment-c1-settling-slot");
+    const row = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow", "c1"));
+    // In the card's own order: tags line, Edited, Still settling, the opinion's slot, the row.
+    const order = [tags, edited, pending, settlingSlot, row];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Directly over the row: nothing stands between the marker and the row but the slot.
+    expect(pending.nextElementSibling).toBe(settlingSlot);
+    expect(settlingSlot.nextElementSibling).toBe(row);
+    expect(edited.nextElementSibling).toBe(pending);
+  });
+
   it("leaves a landed post unmarked", async () => {
     server.use(
       ...thread("u1", [{ id: "c1", body: "First!" }]),
