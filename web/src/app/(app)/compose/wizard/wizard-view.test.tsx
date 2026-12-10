@@ -1038,6 +1038,49 @@ describe("the compose wizard", () => {
     expect(drafts.held()?.words).toBe("come back to me");
   });
 
+  // ComposePick.md:3 the composer carries the door it was opened from — Cite
+  // in a new post on the surface its menu was opened over; :9 leaving it before
+  // Sign and publish returns there, from every stage. Cite from a comment's
+  // menu in the thread names the thread (`commentsOrigin`), whose way back is
+  // the post landed on that comment, opened with the post's own origin.
+  describe("leaving for the thread Cite in a new post was opened from", () => {
+    const THREAD = "comments:p1:c1:saved";
+    const BACK_TO_THREAD = "/posts/p1?comment=c1&from=saved";
+
+    beforeEach(() => {
+      searchParams = new URLSearchParams(`from=${encodeURIComponent(THREAD)}`);
+    });
+
+    it("the sidecar rules it", () => {
+      const law = readFileSync(
+        join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "ComposePick.md"),
+        "utf8",
+      );
+      expect(law).toContain(
+        "ALWAYS leaving the composer before Sign and publish is pressed returns to the surface its door stood on, a menu's sheet closed, from every stage of the wizard",
+      );
+    });
+
+    it("the pick stage's arrow returns to the thread, never the feed", async () => {
+      render();
+      await screen.findByTestId("wizard-to-words");
+      fireEvent.click(screen.getByTestId(byAnyTestId("header-back", "composeDetails.header.back", "composeCrop.header.back")));
+      await waitFor(() => expect(push).toHaveBeenCalledWith(BACK_TO_THREAD));
+      expect(push).not.toHaveBeenCalledWith("/feed");
+    });
+
+    it("the X from a later stage returns to the thread with the draft kept", async () => {
+      const drafts = fakeDrafts();
+      render(drafts);
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "about that comment" } });
+      fireEvent.click(screen.getByTestId(byAnyTestId("header-leave", "composeDetails.header.leave", "composeCrop.header.leave")));
+      await waitFor(() => expect(push).toHaveBeenCalledWith(BACK_TO_THREAD));
+      expect(push).not.toHaveBeenCalledWith("/feed");
+      expect(drafts.held()?.words).toBe("about that comment");
+    });
+  });
+
   // jakob's hand test, round 6: he reached for Next in the top-right corner on
   // a later stage and hit the X, leaving the flow. The corner used to mean Next
   // early and X from Details on; it now means only X, and Next is at the bottom
