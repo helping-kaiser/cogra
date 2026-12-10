@@ -636,7 +636,8 @@ out (*Remove it*; never *Retry* — retrying cannot change the answer):
   circle, with `Next` dimmed (`AvatarCrop`; the placement *blessed
   (jakob 2026-11-17)*); the too-big one at `Next`, weighed as CoGra
   encodes the picture, the picture and the zoom slider kept (jakob
-  2026-12-09).
+  2026-12-09), `Next` dimmed until the picture or its zoom changes
+  (jakob 2026-12-10).
 - `A post carries pictures or one video, not both.`
 - `A comment carries pictures or one video, not both.`
 - `That GIF moves, and CoGra can't take a moving GIF here. A still one

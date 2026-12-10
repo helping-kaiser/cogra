@@ -54,6 +54,10 @@ ALWAYS the picture is weighed as CoGra encodes it, at Next on the web and at Sav
 
 WHEN press Next GIVEN the picture as CoGra encodes it is over 10 MiB -> the crop's line reads That picture is too big — a picture can be up to 10 MB. under the zoom slider, in the error voice AND the picture stays in the circle at its crop and zoom AND the zoom slider stays AND Next dims AND nothing moves on AND NEVER a dialog or a snackbar carries the refusal (jakob 2026-12-09)
 
+ALWAYS Next, Save on android, stays dimmed after the too-big refusal while neither the picture nor its zoom changes (jakob 2026-12-10)
+
+WHEN the picture or its zoom changes GIVEN Next is dimmed for the too-big refusal -> Next answers again AND the picture is weighed again at the next press of Next (jakob 2026-12-10)
+
 WHEN a moving GIF is picked -> the crop's line reads That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.
 
 WHEN a still GIF is picked -> it is converted on the device AND NEVER refused

@@ -32,7 +32,9 @@
    `too-big` IS JUDGED AT `Next`, NOT AT THE PICK (jakob 2026-12-09): the
    cap weighs the picture as CoGra encodes it, so the press of `Next`
    refuses it, and the picture stays in the circle at its crop and zoom,
-   the zoom slider standing, the line under it and `Next` dimmed. Only the
+   the zoom slider standing, the line under it and `Next` dimmed, and
+   `Next` stays dimmed until the picture or its zoom changes (jakob
+   2026-12-10). Only the
    refusals judged at the pick (`gif`, `unreadable`) empty the circle. */
 /* THE `opener` CHIP NAMES THE BACK ARROW BY WHO OPENED THE CROP (jakob
    2026-11-17, C8): `Back to your profile` from the profile head's badge,
