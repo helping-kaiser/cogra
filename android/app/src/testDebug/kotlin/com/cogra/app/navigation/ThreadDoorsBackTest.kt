@@ -383,7 +383,8 @@ class ThreadDoorsBackTest {
             ?.let { it == "bar_profile" || it.endsWith(".bottomBar.profileSlot") } == true
     }
 
-    private fun backArrow(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+    /** The header's arrow as the reader's screen reader meets it: the button, its icon's words merged in. */
+    private fun backArrow(tag: String) = compose.onNodeWithTag(tag)
 
     private fun tap(tag: String) {
         waitForTag(tag)
