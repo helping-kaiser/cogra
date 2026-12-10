@@ -1,5 +1,6 @@
 package com.cogra.feature.profile
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,9 +89,10 @@ class ProfileEditReservedNameTest {
         identity,
     )
 
-    /** Save opens the seal; its commit signs. */
+    /** Save asks the server to prepare; a seal that opens, its commit signs. */
     private fun ProfileEditViewModel.save() {
         onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
         seal.onSign()
     }
 
@@ -118,6 +120,91 @@ class ProfileEditReservedNameTest {
         assertThat(s.signing).isFalse()
         assertThat(s.saved).isFalse()
         assertThat(sealer.staged).isEmpty()
+    }
+
+    /** The refusal comes at Save's preparation: no seal opens and nothing is signed (ProfileEdit.md:83). */
+    @Test
+    fun theRefusalComesAtSaveAndNoSealOpens() = runTest(dispatcher) {
+        profiles.prepareOutcome = reserved()
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onDisplayNameChange("CoGra")
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Form)
+        assertThat(vm.state.value.nameReserved).isTrue()
+        assertThat(sealer.staged).isEmpty()
+    }
+
+    /** Save dims and does not answer until the display name is changed (ProfileEdit.md:83). */
+    @Test
+    fun saveStaysDimmedAndAsksNothingUntilTheNameChanges() = runTest(dispatcher) {
+        profiles.prepareOutcome = reserved()
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onDisplayNameChange("CoGra")
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.canSubmit).isFalse()
+
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+
+        // Another field changing is no change of the name: Save stays dimmed.
+        vm.onBioChange("A bio")
+        assertThat(vm.state.value.canSubmit).isFalse()
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+    }
+
+    /** Changing the name lets Save answer again, while the field's line still stands (ProfileEdit.md:85, :89). */
+    @Test
+    fun changingTheNameLetsSaveAnswerAgainWithTheLineStillStanding() = runTest(dispatcher) {
+        profiles.prepareOutcome = reserved()
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onDisplayNameChange("CoGra")
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.onDisplayNameChange("CoGra Fan")
+        assertThat(vm.state.value.canSubmit).isTrue()
+        assertThat(vm.state.value.nameReserved).isTrue()
+
+        profiles.prepareOutcome = Outcome.Success(emptyList())
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(2)
+        assertThat(vm.state.value.nameReserved).isFalse()
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
+    }
+
+    @Test
+    fun theDimmedSaveIsDrawnDisabledUnderTheFieldsLine() {
+        compose.setContent {
+            ProfileEditScreen(
+                state = ProfileEditUiState(
+                    loading = false,
+                    displayName = "CoGra",
+                    staged = setOf(ProfileField.DisplayName),
+                    nameReserved = true,
+                    nameRefused = true,
+                ),
+                onDisplayNameChange = {},
+                onBioChange = {},
+                onWebsiteChange = {},
+                onPickAvatar = {},
+                onClearAvatar = {},
+                onSubmit = {},
+                onRetry = {},
+                onBack = {},
+            )
+        }
+        compose.onNodeWithTag("profile_edit_display_name_error").assertTextEquals("That name isn't available.")
+        compose.onNodeWithTag("profile_edit_save").assertIsNotEnabled()
     }
 
     @Test

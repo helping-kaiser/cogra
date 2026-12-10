@@ -100,8 +100,11 @@ internal const val BUG_TITLE = "This shouldn't have happened"
 internal const val BUG_FACT =
     "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it."
 
-/** The write rule's "?" — its second paragraph the pad's reading for a seal that keeps no draft. */
-private val WHY_SIGNING_WAITS_TEXT = listOf(
+/**
+ * The write rule's "?" — its second paragraph the pad's reading for a seal, or
+ * an edit, that keeps no draft (ProfileEditSeal.md:53, ProfileEdit.md:57).
+ */
+internal val WHY_SIGNING_WAITS_TEXT = listOf(
     HelpTopic.WhySigningWaits.paragraphs.first(),
     "Nothing was signed or spent. Try again in a little while.",
 )
