@@ -93,6 +93,7 @@ import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordLink
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.saved.SavedWrites
+import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.saved.LocalSavedHost
 import com.cogra.feature.saved.SavedHost
@@ -155,8 +156,11 @@ fun ProfileRoute(
     onChats: (() -> Unit)? = null,
     /** `Message` on another's profile: the chats coming-soon (ProfileOther.md:51). */
     onMessage: () -> Unit = {},
-    /** The figures' one door: the opinions page on this profile (Profile.md:49). */
-    onOpenOpinions: () -> Unit = {},
+    /**
+     * The two opinion figures' doors: the opinions page on this profile, on the
+     * figure's direction (Profile.md:67, :69).
+     */
+    onOpenOpinions: (OpinionDirection) -> Unit = {},
     /** The feed's own cards, which the Posts and Comments tabs draw; the shell hosts them. */
     cardsHost: ProfileCardsHost = NoProfileCards,
     /** The ⋮'s `Mention in a new post`: the wizard with this person staged (ProfileMenu.md:17). */
@@ -391,8 +395,11 @@ fun ProfileScreen(
     onChats: (() -> Unit)? = null,
     /** `Message` on another's profile. */
     onMessage: () -> Unit = {},
-    /** The figures' one door: the opinions page on this profile (Profile.md:49, ProfileOther.md:57). */
-    onOpenOpinions: () -> Unit = {},
+    /**
+     * The two opinion figures' doors: the opinions page on the figure's direction
+     * (Profile.md:67, :69; ProfileOther.md:79, :81).
+     */
+    onOpenOpinions: (OpinionDirection) -> Unit = {},
     /** The feed's own cards, which the Posts and Comments tabs draw. */
     cardsHost: ProfileCardsHost = NoProfileCards,
     /** What the cards report to History as they are seen. */
@@ -492,7 +499,7 @@ internal class ProfileActions(
     val onShareProfile: (String) -> Unit,
     val onRequireAccount: (() -> Unit)?,
     val onMessage: () -> Unit,
-    val onOpenOpinions: () -> Unit,
+    val onOpenOpinions: (OpinionDirection) -> Unit,
     val seen: ProfileSeen,
     val onMention: (profileId: String) -> Unit = {},
 )
@@ -715,7 +722,6 @@ private fun ProfileColumn(
                     savedHost?.comfortLine(profile.id)?.let { RowLine(it, "profile_row_line") }
                 },
                 figures = state.figures,
-                own = state.own,
                 onFigures = actions.onOpenOpinions,
             )
         }

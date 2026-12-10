@@ -20,6 +20,7 @@ import com.cogra.core.designsystem.StanceAxes
 import com.cogra.core.designsystem.StanceZeroWords
 import com.cogra.domain.notifications.NotificationTarget
 import com.cogra.domain.score.TraceOrigin
+import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.CHATS_FROM_FEED
 import com.cogra.feature.content.CHATS_FROM_MESSAGE
@@ -121,8 +122,11 @@ internal fun NavGraphBuilder.readDrillIns(shell: ShellScope) {
     // in, never Feed by default (:55, :57) — and a row's person opens over it
     // with a back arrow reading `Back to the opinions` (:47).
     composable<ProfileStances> { entry ->
+        val route = entry.toRoute<ProfileStances>()
         ProfileStancesRoute(
-            handle = entry.toRoute<ProfileStances>().handle,
+            handle = route.handle,
+            // The page opens on the direction of the figure that opened it (ProfileStances.md:11).
+            opening = if (route.given) OpinionDirection.BY else OpinionDirection.ON,
             onBack = { shell.navController.navigateUp() },
             onOpenPerson = { handle -> shell.navController.navigate(Profile(handle, from = OPINIONS_ORIGIN)) },
         )
@@ -486,8 +490,11 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         // (ProfileOther.md:51-53).
         onChats = { navController.navigate(ChatsComingSoon(CHATS_FROM_OWN_PROFILE)) }.takeIf { ownRoot },
         onMessage = { navController.navigate(ChatsComingSoon(CHATS_FROM_MESSAGE)) },
-        // The figures' one door: the opinions page, in this profile's stack.
-        onOpenOpinions = { navController.navigate(ProfileStances(route.handle)) },
+        // The two opinion figures' doors: the opinions page, in this profile's
+        // stack, on the direction of the figure tapped (Profile.md:67, :69).
+        onOpenOpinions = { direction ->
+            navController.navigate(ProfileStances(route.handle, given = direction == OpinionDirection.BY))
+        },
         cardsHost = cardsHost,
         // The ⋮'s Mention: the wizard, the person staged (ProfileMenu.md:17).
         onMention = { id -> openComposer(ComposePost(referenceTargetId = id)) },

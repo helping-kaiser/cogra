@@ -72,11 +72,16 @@ class ProfileStancesViewModel @Inject constructor(
     /** Which set read is live: a set the reader has tabbed away from never lands. */
     private var rowsRequest = 0
 
-    /** Route entry: a null [handle] is the reader's own page (the Profile tab's root). */
-    fun start(handle: String?) {
+    /**
+     * Route entry: a null [handle] is the reader's own page (the Profile tab's root).
+     * [opening] is the tab the page opens on, the direction of the figure that
+     * opened it (ProfileStances.md:11); later the reader's own tab taps rule.
+     */
+    fun start(handle: String?, opening: OpinionDirection = OpinionDirection.ON) {
         if (started) return
         started = true
         this.handle = handle
+        _state.update { it.copy(direction = opening) }
         refresh()
     }
 

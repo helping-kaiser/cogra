@@ -76,12 +76,14 @@ const val OPINIONS_ORIGIN = "opinions"
 @Composable
 fun ProfileStancesRoute(
     handle: String?,
+    /** The tab the page opens on: the direction of the figure that opened it (ProfileStances.md:11). */
+    opening: OpinionDirection = OpinionDirection.ON,
     onBack: () -> Unit,
     onOpenPerson: (handle: String) -> Unit,
     viewModel: ProfileStancesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(handle) { viewModel.start(handle) }
+    LaunchedEffect(handle) { viewModel.start(handle, opening) }
     ProfileStancesScreen(
         state = state,
         onBack = onBack,
