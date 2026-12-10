@@ -9,6 +9,7 @@ import com.cogra.domain.content.SeenPosts
 import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
 import com.cogra.domain.di.WebOrigin
+import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.repo.ContentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -96,10 +97,24 @@ class PostDetailViewModel @Inject constructor(
     private val reveals: SensitiveReveals,
     private val seen: SeenPosts,
     @WebOrigin private val webOrigin: String,
+    seenTracker: SeenTracker,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PostDetailUiState())
     val state = _state.asStateFlow()
+
+    /**
+     * THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
+     * History.md:5, :7): the page reports its post block by the lists' own
+     * rule, to the one tracker the lists report to.
+     */
+    val seenReports = PageSeenReports(
+        onSeen = seenTracker::saw,
+        onEdgesSeen = { sightings ->
+            sightings.forEach { seenTracker.sawEdges(it.nodeId, top = it.top, bottom = it.bottom) }
+        },
+        onCheckpoint = seenTracker::flush,
+    )
 
     /** What the share control hands to the platform's own sheet. */
     fun shareUrl(postId: String): String = postShareUrl(webOrigin, postId)

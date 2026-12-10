@@ -7,6 +7,7 @@ import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { securityNotices } from "@/lib/session/security-notices";
+import { settleReaderState } from "@/lib/session/reader-state";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { createTokenStore } from "@/lib/session/token-store";
 import { toBase64 } from "@/lib/crypto/bytes";
@@ -1802,6 +1803,45 @@ describe("FeedView", () => {
       const empty = await screen.findByTestId(byNode("feed.empty"));
       expect(empty).toHaveTextContent(/^Nothing here yet — write the first post\.$/);
       expectBelow(empty, [screen.getByTestId("feed-security-notice"), await screen.findByTestId("compose-expired")]);
+    });
+  });
+
+  // Feed.md:31 ALWAYS feed.empty reads Nothing here yet. GIVEN the reader is an
+  // applicant, who cannot post; ApplicantFeed.md:19 the line alone.
+  describe("an applicant's empty feed (Feed.md:31, ApplicantFeed.md:19)", () => {
+    it("the sidecars rule it", () => {
+      expect(lawOf("Feed")).toContain("ALWAYS feed.empty reads Nothing here yet. GIVEN the reader is an applicant, who cannot post");
+      expect(lawOf("ApplicantFeed")).toContain(
+        "ALWAYS feed.empty reads Nothing here yet., the line alone, GIVEN the feed's first page holds nothing and the seen tail admits no row",
+      );
+    });
+
+    it("reads Nothing here yet. alone, never asking an applicant for a post", async () => {
+      settleReaderState("APPLICANT");
+      server.use(...rankedFeed([]), meHandler("APPLICANT"));
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const empty = await screen.findByTestId(byNode("feed.empty"));
+      expect(empty).toHaveTextContent(/^Nothing here yet\.$/);
+      expect(empty).not.toHaveTextContent("write the first post");
+      expect(within(empty).queryByRole("button")).toBeNull();
+      expect(within(empty).queryByRole("link")).toBeNull();
+    });
+
+    it("a member's empty feed still asks for the first post", async () => {
+      settleReaderState("MEMBER");
+      server.use(...rankedFeed([]), meHandler());
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      expect(await screen.findByTestId(byNode("feed.empty"))).toHaveTextContent(
+        /^Nothing here yet — write the first post\.$/,
+      );
+    });
+
+    it("the line follows the reader's state when it settles to applicant after the feed stood", async () => {
+      server.use(...rankedFeed([]), meHandler("APPLICANT"));
+      renderWithProviders(<FeedView />, { store: signedInStore() });
+      const empty = await screen.findByTestId(byNode("feed.empty"));
+      act(() => settleReaderState("APPLICANT"));
+      expect(empty).toHaveTextContent(/^Nothing here yet\.$/);
     });
   });
 

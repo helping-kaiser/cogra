@@ -54,7 +54,8 @@ import java.time.Instant
 /**
  * One act (`ContentRow` chronicle), keyed by its place newest first (the
  * board's key rule: two acts can read alike). A card with somewhere to go
- * opens its post; one with nowhere to go is the same card, inert.
+ * opens its post, or its comment in the thread, landed on (Profile.md:85,
+ * ProfileOther.md:93); one with nowhere to go is the same card, inert.
  */
 @Composable
 internal fun ChronicleAct(
@@ -63,9 +64,8 @@ internal fun ChronicleAct(
     own: Boolean,
     now: Instant,
     node: DataNode,
-    onOpenPost: (String) -> Unit,
+    onOpen: (RecordLink) -> Unit,
 ) {
-    val post = (row.link as? RecordLink.ToPost)?.postId
     val aside = asideOf(row)?.let { (words, handle) ->
         if (handle == null) stringResource(words) else stringResource(words, handle)
     }
@@ -79,7 +79,7 @@ internal fun ChronicleAct(
         // (Profile.md:31).
         trailing = (row.landedAt ?: row.signedAt)?.let { ageLadder(it, now) },
         pending = row.pending,
-        onOpen = post?.let { { onOpenPost(it) } },
+        onOpen = row.link?.let { link -> { onOpen(link) } },
         node = node.keyed(position.toString()),
         testTag = "chronicle_row",
         modifier = Modifier.padding(horizontal = Space.x4),

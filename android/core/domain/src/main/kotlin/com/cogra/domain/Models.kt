@@ -997,6 +997,12 @@ data class ProfileComment(
 sealed interface RecordLink {
     /** The row opens this post. */
     data class ToPost(val postId: String) : RecordLink
+
+    /**
+     * The row opens [commentId] in its thread over [postId], landed on: a tag
+     * or a citation of a comment (Profile.md:85, ProfileOther.md:93).
+     */
+    data class ToComment(val postId: String, val commentId: String) : RecordLink
 }
 
 /**
