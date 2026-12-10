@@ -7,6 +7,8 @@
     <string name="topics_back_your_topics">Back to Your tags</string>
     <string name="topics_back_feed">Back to feed</string>
     <string name="topics_back_post">Back to the post</string>
+    <!-- From a comment's chips in the thread (TagPage.md:89). -->
+    <string name="topics_back_comments">Back to the comments</string>
     <string name="topics_back_profile">Back to the profile</string>
     <string name="topics_back_own_profile">Back to your profile</string>
     <string name="topics_back_saved">Back to Saved</string>

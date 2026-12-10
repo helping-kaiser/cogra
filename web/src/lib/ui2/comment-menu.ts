@@ -51,6 +51,7 @@ export function commentMenuItems({
   onGuest,
   applicant = false,
   navigate,
+  citeFrom = null,
   openCitedBy,
   openOpinions,
   openLicense,
@@ -78,6 +79,12 @@ export function commentMenuItems({
    */
   applicant?: boolean;
   navigate: (route: string) => void;
+  /**
+   * The surface the menu was opened over, as an origin (`back-origin.ts`): the
+   * composer Cite opens carries it, and leaving the composer returns there
+   * (ComposePick.md:3, :9). Null opens it with no origin, which leaves for the feed.
+   */
+  citeFrom?: string | null;
   openCitedBy: (id: string) => void;
   /** The comment's opinions sheet (CommentOpinionsEmpty.md), stacked over the host. */
   openOpinions: (id: string) => void;
@@ -143,7 +150,12 @@ export function commentMenuItems({
       "cite",
       "Cite in a new post",
       onGuest ??
-        (applicant ? () => notify(POST_LOCKED) : () => navigate(`/compose?reference=${comment.id}`)),
+        (applicant
+          ? () => notify(POST_LOCKED)
+          : () =>
+              navigate(
+                `/compose?reference=${comment.id}${citeFrom === null ? "" : `&from=${encodeURIComponent(citeFrom)}`}`,
+              )),
     ),
   ];
   // EDIT, THEN REMOVE, ARE THE LAST OF THE ACTS, before the two readings —

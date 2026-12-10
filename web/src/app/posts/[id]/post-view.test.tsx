@@ -373,6 +373,10 @@ function storeFor(accountId: string) {
   return store;
 }
 
+// The held thread is module memory (`thread-memory.ts`): a door followed out of
+// one test's thread — a chip, a Cite — must not raise that thread in the next.
+afterEach(() => forgetThread());
+
 describe("PostView", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -536,6 +540,37 @@ describe("PostView", () => {
     expect(screen.queryByTestId("comment-pending-c2")).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.card.body"))).toHaveTextContent("The body");
     expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Just signed");
+  });
+
+  // CommentCard.jsx:352 draws the tags line inside the comment's own part, and
+  // :459-460 the Edited and Still settling markers after it, directly over the
+  // action row; the ReplySettled board draws the just-signed reply's marker
+  // there. The opinion's own settling slot (#880) stays between them and the row.
+  it("stands a thread comment's Edited and Still settling under its tags line, directly over the action row", async () => {
+    server.use(
+      ...threadFrom(() =>
+        detail("u1", [
+          { id: "c1", body: "Just signed", pending: true, edited: true, topics: [topicClaim("rust")] },
+        ]),
+      ),
+    );
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    const pending = await screen.findByTestId("comment-pending-c1");
+    expect(pending).toHaveTextContent(/^Still settling$/);
+    const edited = screen.getByTestId("comment-edited-c1");
+    const tags = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine", "c1"));
+    const settlingSlot = screen.getByTestId("comment-c1-settling-slot");
+    const row = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.actionRow", "c1"));
+    // In the card's own order: tags line, Edited, Still settling, the opinion's slot, the row.
+    const order = [tags, edited, pending, settlingSlot, row];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Directly over the row: nothing stands between the marker and the row but the slot.
+    expect(pending.nextElementSibling).toBe(settlingSlot);
+    expect(settlingSlot.nextElementSibling).toBe(row);
+    expect(edited.nextElementSibling).toBe(pending);
   });
 
   it("leaves a landed post unmarked", async () => {
@@ -3898,6 +3933,49 @@ describe("PostView", () => {
       expect(screen.getByTestId(byNode("postDetail.header.back"))).toHaveAttribute("aria-label", "Back to feed");
     });
 
+    // ComposePick.md:3, :9: the composer carries the door it was opened from —
+    // Cite in a new post on the surface its menu was opened over — and leaving
+    // it returns there. From the thread, that is the thread as it was left.
+    it("Cite in a new post opens the composer carrying the thread's origin and holds the thread", async () => {
+      let threadReads = 0;
+      const data = detail("u1", [{ id: "c1", body: "First!", replyCount: 1 }]);
+      server.use(
+        gqlLink.query("PostDetail", () => HttpResponse.json({ data })),
+        gqlLink.query("PostComments", () => {
+          threadReads += 1;
+          return HttpResponse.json({ data: commentsOf(data) });
+        }),
+        gqlLink.query("CommentReplies", () =>
+          HttpResponse.json({ data: branchOf("c1", [{ id: "r1", body: "A reply" }]) }),
+        ),
+        gqlLink.query("CommentParent", ({ variables }) => HttpResponse.json({ data: parentOf(String(variables.id)) })),
+        commentReferencesRead(),
+      );
+      const first = renderWithProviders(<PostView postId="p1" from="saved" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+      });
+      await openComments();
+      fireEvent.click(screen.getByTestId("replies-more-c1"));
+      expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
+
+      fireEvent.click(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.menu", "c1")));
+      fireEvent.click(within(screen.getByTestId("comment-menu-c1-sheet-body")).getByTestId("postDetail.menuSheet.cite"));
+      const origin = commentsOrigin("p1", "c1", "saved");
+      expect(routerPush).toHaveBeenLastCalledWith(`/compose?reference=c1&from=${encodeURIComponent(origin)}`);
+      first.unmount();
+
+      // The composer's leave goes where `backFor(origin)` points: the post,
+      // landed on c1, opened from Saved — and the thread stands as it was left.
+      renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+      });
+      expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+      expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
+      expect(threadReads).toBe(1);
+    });
+
     it("spends the held thread: a later arrival opens the post as it always did", async () => {
       server.use(...thread("u1", [{ id: "c1", body: "First!", topics: [topicClaim("rust")] }]));
       const first = renderWithProviders(<PostView postId="p1" />);
@@ -4168,7 +4246,11 @@ describe("PostView — references", () => {
 
     fireEvent.click(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.menu", "c1")));
     fireEvent.click(within(screen.getByTestId("comment-menu-c1-sheet-body")).getByTestId("postDetail.menuSheet.cite"));
-    expect(routerPush).toHaveBeenCalledWith("/compose?reference=c1");
+    // From the thread, the composer also carries the thread it was opened over
+    // (ComposePick.md:3).
+    expect(routerPush).toHaveBeenCalledWith(
+      `/compose?reference=c1&from=${encodeURIComponent(commentsOrigin("p1", "c1"))}`,
+    );
   });
 
   it("counts a comment's withdrawal at its served cost before anything is prepared", async () => {

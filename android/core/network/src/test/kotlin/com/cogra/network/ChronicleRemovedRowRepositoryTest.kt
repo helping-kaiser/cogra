@@ -145,7 +145,8 @@ class ChronicleRemovedRowRepositoryTest {
         )
 
         assertThat(read.map { it.snippet }).containsExactly(REMOVED_BY_AUTHOR, REMOVED_BY_AUTHOR).inOrder()
-        assertThat(read[1].link).isEqualTo(RecordLink.ToPost("p2"))
+        // A cited comment's door lands on it in its thread, removed or not (Profile.md:85, :87).
+        assertThat(read[1].link).isEqualTo(RecordLink.ToComment("p2", "c1"))
     }
 
     // A moderation removal reads the platform's mark, the second one the app
