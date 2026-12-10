@@ -1078,20 +1078,6 @@ export function CommentsSheet({
             )}
           </BodyRegion>
           )}
-          {/* The soft marker, friendly not forensic (design.md §9). */}
-          {edited && (
-            <p
-              data-testid={`comment-edited-${comment.id}`}
-              className="text-label-small text-on-surface-variant"
-            >
-              Edited
-            </p>
-          )}
-          {/* Its sibling in the same register: an unlanded comment — or one
-              carrying an unlanded edit — is still real. It is what the reader
-              meets on the way back from the composer, on the branch the return
-              unfolds for them. */}
-          {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
           {/* THE SAME ONE LINE A POST WEARS (`CommentCard.jsx:163-165`): two
               chips then the counts, never two wrapping rows. The full set —
               and the values a reader can ask for — live in the comment's
@@ -1118,6 +1104,20 @@ export function CommentsSheet({
               }}
             />
           )}
+          {/* The soft marker, friendly not forensic (design.md §9), and its
+              sibling in the same register — an unlanded comment, or one carrying
+              an unlanded edit, is still real (ReplySettled.md:3, :7). Both stand
+              under the tags line, directly over the action row
+              (`CommentCard.jsx:352`, `:459-460`; the ReplySettled board). */}
+          {edited && (
+            <p
+              data-testid={`comment-edited-${comment.id}`}
+              className="text-label-small text-on-surface-variant"
+            >
+              Edited
+            </p>
+          )}
+          {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
           {/* ONE ACTION ROW (the thread's CommentCard, CommentRemoved): the
               comment's own stance control (design.md §6) leads and Reply stands
               at the row's far end — one spread row, as the feed's comment card
