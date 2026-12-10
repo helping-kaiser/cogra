@@ -7819,7 +7819,7 @@ round 83's for-jakob, part c, questions 1-3 (leans: `Couldn't load more` for the
 decided (question 64 (a)). Waits for: jakob's pick.
 Closed by jakob 2026-12-04, questions 8, 9 and 10, all (a): `Feed`'s `load` = `more`, `PostDetail`'s `read` = `refresh-failed`, and `Profile`'s and `ProfileOther`'s `load` = `refresh-failed` draw them (round 83 part g).
 
-### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 369 · The trace's note words beyond opinions · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-09**
 
 Round 83 part c, seam 564 (1). The step rows are ruled and drawn (`RankPath.md:19-37`, `RankPath.jsx:70`).
 `RankHop.md:7` and `RankRecords.md:5` give the note over a step and the records' line only for an
@@ -7827,6 +7827,7 @@ opinion: the publish, comment, citation, tag and feeling families, a deleted giv
 is not the reached thing have no example. Option (a), the row's words with the giver's handle in front
 (as the build shows), is the lean. Waits for: jakob's word.
 Narrowed by jakob 2026-12-04, question 11 (a): the note over a step of every family is the row's words with the giver's handle in front, a deleted giver standing as `a deleted account` (`RankHop.md`, copy-voice, round 83 part g). Left: the records' line for the other families and the note over the reader's own step of the other families (no words in the law).
+Closed by jakob 2026-12-07, points 6 (a) and 7 (a) (the reader's own step in the reader's voice, `RankHop.md`; no records' line over a publish, a comment, a citation or a tag, `RankRecords.md`), and 2026-12-09, question 10 (a feeling about a topic keeps its records' line, `RankRecords.md`, the inspection round). The combined step's records are item 393.
 
 ### 370 · The sign-out dialog's wait · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7946,7 +7947,7 @@ line covers that ending. Nothing changed; options for him: (a) a line of its own
 ceremony's plain end with no snackbar; (c) `Key made and backed up.`. Waits for: jakob.
 Closed by jakob 2026-12-07, points 1 (a) and 4 (c): the void code's place is blessed (the PROPOSAL markers leave `ApplicantWaiting`, `RecoveryCode` and copy-voice); the decline over a backed key reads `Key made and backed up.` (`KeyDecline.md`) (round 83 part g).
 
-### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07**
+### 381 · How a reader on the stream learns that a hold now waits on `Didn't sign` · *design* · **filed 2026-12-04** · **narrowed 2026-12-07** · **closed 2026-12-09**
 
 Round 83 part f, question 4. A hold on the stream with no word back becomes a row on `Didn't sign`
 (`Reel.md`); the law's only signal is the door card at the feed's head (`Feed.md:3`), which the stream
@@ -7954,6 +7955,7 @@ does not show. Options: (a) nothing on the stream, the door card at the next fee
 stream's snackbar points at the page (new words); (c) the face's ring and a quiet mark until the reader
 leaves the clip (new drawing). Nothing drawn. Waits for: jakob.
 Narrowed by jakob 2026-12-07, point 3 (a) "for now": nothing on the stream, the feed's door card is the signal (`Reel.md`, `RowSigning.md`, round 83 part g). Stays open only because jakob may think again.
+Closed by jakob 2026-12-09 (15:32, and 18:05, point 1 (a)): the stream says a hold's failure, the no-word-back hold's too, in its error snackbar, and a hold whose snackbar leaves unanswered stands as its row on `Didn't sign`, the door card at the feed's head (`Reel.md`, `DidntSign.md`; the inspection round).
 
 ### 382 · A comment card's row-line slot · *design* · **filed 2026-12-07** · **closed 2026-12-07**
 
@@ -8001,12 +8003,14 @@ in an ordinary round (adds only); (b) leave it to the sidecar and the shared row
 Closed by jakob 2026-12-08 (17:44), (a): `Invites`' `revoke` chip draws `failed`, the line and its `Retry`
 last on the first live link's card, named `invites.link.revokeFault` and its `retry` (the inspection round).
 
-### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09**
+### 386 · The homepage tile's third stripe is a retired colour · *design* · **filed 2026-12-09** · **closed 2026-12-09**
 
 Round 84, part 2. `thumbnail.html` (the homepage tile, readme §15) draws four palette stripes as literal
 hexes, `#FEAA81`, `#B7AF26`, `#006C4F`, `#A5004A`; the third is the light `success`, a role round 84
 retired (item 138). No board or guideline reads it. Options: (a) the stripe takes another role's hex
 (which one is a drawing choice); (b) three stripes. Nothing changed. For jakob.
+Closed by jakob 2026-12-09 (18:08), (b): the tile draws three stripes, `#FEAA81`, `#B7AF26`, `#A5004A`, in
+three rows (the inspection round).
 
 ### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09**
 
@@ -8055,3 +8059,44 @@ The inspection round, item 23. `CommentEdit.md` and `CommentEditVideo.md` end wi
 This account can't sign anymore over …`), but neither law has a WHEN for a comment edit signed with no key
 on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
 edit behaves without its key is unwritten. Nothing changed. For design.
+
+### 393 · The records behind the combined citing-comment step · *design* · **filed 2026-12-10**
+
+The inspection round, item 16. An author's own comment citing the reached post reads as ONE step,
+`Cited it in your comment` (`RankPath.md:17`, `:29`), and that step carries two records, the comment and
+its citation. `RankRecords.md:17` ("a record says what it is in its step's own title") and `:5` (no line
+over a publish, a comment, a citation or a tag, "one record behind it") do not say what the two records
+read or whether a line stands over them. Options: (a) both records read the step's title and the line
+over them names the step, as an opinion's records do; (b) each record reads its own family's words
+(`You wrote it`, `You cited it in …`) with no line; (c) leave it until a board draws the step. Nothing
+changed. For jakob.
+
+### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10**
+
+The inspection round, item 18. `iconography.md:20-22` says every glyph `Icon` holds "is a file in
+`assets/icons/`"; the error snackbar's `error` (Material's filled `error`, `Icon.jsx`) has none, because
+the round's lanes add no image file. The path data to copy is `Icon.jsx`'s, verbatim. Options: (a) add
+`assets/icons/error.svg` in the house form (24×24, `currentColor`, the classic filled path); (b) the
+inventory sentence names the exception. Nothing changed. For the orchestrator.
+
+### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10**
+
+The inspection round, item 3. Under a picture row the line `That picture is too big — a picture can be
+up to 10 MB.` wraps between `10` and `MB.` at 390px (`ComposeUploading`'s and `ReplyPictures`' `upload`
+= `too-big`, both themes). Options: (a) a size's number and unit never part (a no-break space in the
+message); (b) as drawn. Nothing changed. For jakob.
+
+### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10**
+
+The inspection round, item 18. At the house snackbar's place on the stream (80px off the screen's foot)
+the two-line `Can't reach the server — this may or may not have gone through.` rises over the caption's
+last line and its `More` opener (`Reel`'s `no-word-back`, 390px); the one-line messages clear it. Options:
+(a) as drawn, the snackbar standing over the caption while it shows; (b) the caption rises above the
+snackbar while it shows; (c) the stream's snackbar sits lower. Nothing changed. For jakob.
+
+### 397 · Elements that carry two flow numbers · *design* · **filed 2026-12-10**
+
+The inspection round's marker census. `DidntSign`'s `didntSign.unsigned.retry` carries both 2 and 3 on
+each of its 12 drawn rows (unchanged since before the round); lane F counted one such element on
+`TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
+Nothing changed. For the orchestrator.
