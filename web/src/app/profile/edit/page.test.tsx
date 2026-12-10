@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -727,6 +729,22 @@ describe("ProfileEditPage", () => {
       expect(push).not.toHaveBeenCalled();
       // The line stands where `Nothing to sign yet` would, never beside it.
       expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
+    });
+
+    // nodes.json `ProfileEdit`: the line wears the registered `refused`, its
+    // `line` and its `help` — the board's names, not new ones.
+    it("wears the registry's refused, refused.line and refused.help", async () => {
+      await refusedAtSave();
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+      const registered = Object.keys(registry.screens.ProfileEdit!.nodes);
+      for (const path of ["profileEdit.refused", "profileEdit.refused.line", "profileEdit.refused.help"]) {
+        expect(registered).toContain(path);
+        expect(screen.getByTestId(path)).toBeInTheDocument();
+      }
+      expect(screen.getByTestId("profileEdit.refused")).toContainElement(screen.getByTestId("profileEdit.refused.help"));
+      expect(screen.getByTestId("profileEdit.refused.help")).toHaveAccessibleName("Why signing waits");
     });
 
     it("opens Why signing waits from its ?, in the pad's no-draft reading", async () => {
