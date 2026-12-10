@@ -691,9 +691,21 @@ export function PostCard({
           its line's height here, so the row above never moves; a row line
           under the same card stands below it. */}
       {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
+      {/* EVERY FAILED ACT'S LINE STANDS (jakob 2026-12-08, `RowSigning`):
+          given the stance's line and the host's both, the slot holds the two
+          one under the other at the stacked lines' 4px, the stance's first,
+          each keeping its own Retry; `rowLineShown` then holds the host's
+          line alone. */}
       {(rowLine ?? stanceLine) && (
-        <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
-          {rowLine ?? stanceLine}
+        <div style={{ display: rowLine && !stanceLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
+          {rowLine && stanceLine ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
+              {stanceLine}
+              <div style={{ display: rowLineShown ?? "block" }}>{rowLine}</div>
+            </div>
+          ) : (
+            rowLine ?? stanceLine
+          )}
         </div>
       )}
     </>

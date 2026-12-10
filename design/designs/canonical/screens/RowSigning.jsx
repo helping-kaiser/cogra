@@ -97,12 +97,7 @@ export function Screen() {
             {...ADA_POST}
             bundle={mkBundle(0.55, 0.2)}
             stanceSigning="failed"
-            rowLine={
-              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
-                <SigningPending row onRetry={() => {}} />
-                <SigningPending row message="That didn't go through." onRetry={() => {}} />
-              </div>
-            }
+            rowLine={<SigningPending row message="That didn't go through." onRetry={() => {}} />}
           />
         </div>
         <PostCard {...SOL_POST} stanceSigning="comfortFailed" />
