@@ -825,17 +825,20 @@ class ComposeWizardScreenTest {
         compose.onNodeWithTag("wizard_describe_sheet").assertDoesNotExist()
     }
 
+    // ComposeUploading.md (jakob 2026-12-09): a picture over its cap as encoded
+    // is refused at its upload; the line says the reason with Remove it alone.
     @Test
-    fun aFailedUploadCarriesItsWordsAndBothWaysOut() {
+    fun aPictureTooBigAtItsUploadSaysTheReasonWithRemoveItAlone() {
         val state = withPicks
             .copy(step = WizardStep.Details)
-            .withUpload("b", AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG, retryable = false))
         compose.setContent { Wizard(state) }
 
-        // The line carries the failure's words; the tile only wears the
-        // badge, because retry does not fit in 48dp.
-        compose.onNodeWithTag("wizard_upload_failed_1").performScrollTo().assertExists()
-        compose.onNodeWithText("too big", substring = true).assertExists()
+        // The line carries the failure's words; the tile only wears the badge.
+        compose.onNodeWithTag("wizard_upload_failed_1").performScrollTo()
+            .assertTextContains("That picture is too big — a picture can be up to 10 MB.", substring = true)
+            .assertTextContains("Remove it", substring = true)
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -1754,7 +1757,9 @@ class ComposeWizardScreenTest {
 
     @Test
     fun aRefusalOffersNoRetryBecauseRetryingCannotHelp() {
-        val state = withPicks.copy(refused = listOf(RefusedPick(null, UploadFailure.PICTURE_TOO_BIG)))
+        // A picture is never refused at the pick (ComposePickedErrors.md); a clip over its cap is.
+        val clip = RefusedPick(null, UploadFailure.POST_VIDEO_TOO_BIG, isVideo = true)
+        val state = withPicks.copy(refused = listOf(clip))
         compose.setContent { Wizard(state) }
 
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()

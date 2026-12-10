@@ -346,6 +346,8 @@ class ReplyWizardViewModelTest {
         val upload = vm.state.value.picked.single().upload
         assertThat((upload as AssetUpload.Failed).reason)
             .isEqualTo(UploadFailure.PICTURE_TOO_BIG)
+        // Never Retry (ReplyPictures.md, jakob 2026-12-09).
+        assertThat(upload.retryable).isFalse()
     }
 
     @Test
