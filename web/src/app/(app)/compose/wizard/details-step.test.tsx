@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DetailsStep } from "./details-step";
 import type { PickedAsset } from "@/lib/compose/wizard";
+import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
 import { byNode } from "@/test/data-node";
 import { newReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
@@ -245,6 +246,30 @@ describe("DetailsStep", () => {
       expect(within(line).queryByTestId("wizard-upload-error-retry")).toBeNull();
       fireEvent.click(within(line).getByTestId("wizard-upload-error-remove"));
       expect(onRemove).toHaveBeenCalledWith(VIDEO_ASSET.id);
+      expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    // ComposeUploading.md (jakob 2026-12-09): a picture over its cap as CoGra
+    // encodes it is refused at its upload — its thumbnail marked, its reason
+    // under the row, Remove it alone and never Retry.
+    it("reads That picture is too big with Remove it alone for a picture over its cap as encoded", () => {
+      const onRemove = vi.fn();
+      const onRetry = vi.fn();
+      renderStep({
+        mode: "media",
+        assets: [
+          { ...VIDEO_ASSET, id: "p0", kind: "picture", upload: { kind: "failed", message: TOO_BIG_PICTURE, retryable: false } },
+        ],
+        onRemove,
+        onRetry,
+      });
+
+      const line = screen.getByTestId("wizard-upload-error");
+      expect(line).toHaveTextContent(/^That picture is too big — a picture can be up to 10 MB\. Remove it$/);
+      expect(within(line).queryByTestId("wizard-upload-error-retry")).toBeNull();
+      expect(screen.getByTestId("wizard-picked-row-thumb-0-failed")).toBeInTheDocument();
+      fireEvent.click(within(line).getByTestId("wizard-upload-error-remove"));
+      expect(onRemove).toHaveBeenCalledWith("p0");
       expect(onRetry).not.toHaveBeenCalled();
     });
   });
