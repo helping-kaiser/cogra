@@ -50,8 +50,14 @@ import {
 import { isPending, readCachedPost, type PostView } from "@/lib/api/content-api";
 import { fetchFeedWindow } from "@/lib/api/feed-api";
 import { withCachedRemoval } from "@/lib/api/removal-api";
-import { useRemovalLine } from "@/lib/removal/provider";
-import { RowLine } from "@/lib/ui/row-line";
+import { useRemovals } from "@/lib/removal/provider";
+import type { RemovalEntry } from "@/lib/removal/removals";
+import {
+  DIDNT_GO_THROUGH_ROW,
+  DIDNT_SIGN_ROW,
+  WRITE_RULE_ROW,
+  type RowLineState,
+} from "@/lib/ui/row-line";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
@@ -70,7 +76,7 @@ import { streamFrom } from "@/lib/reel/stream-origin";
 import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
 import { useStanding } from "@/lib/score/use-standing";
-import { useHostSnack } from "@/lib/saved/save-row";
+import { useHostSnack, type Notify } from "@/lib/saved/save-row";
 import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
@@ -127,6 +133,37 @@ export const NOTHING_HERE_YET = "Nothing here yet.";
 function reelMenuRow(row: PostMenuRow): DataNode {
   return part(part(REEL, "menuSheet"), row);
 }
+
+/**
+ * THE STREAM'S FAILURES RIDE THE ERROR SNACKBAR (Reel.md, ReelMenu.md,
+ * ReelSensitive.md; NetworkError.md: "save on a surface with no calm place of
+ * its own for a line, today the stream alone"; jakob 2026-12-09): a hold that
+ * did not sign, with `Retry`; the write rule's refusal, no action, gone after
+ * 10s; the own clip's removal that did not go through after its dialog was
+ * closed, with `Retry`. Each is the registered `reel.snackbar` keyed by its
+ * board value (nodes.json `Reel` `unsigned` / `refused`, `ReelMenu`
+ * `own-remove-failed`).
+ *
+ * NOT BUILT: the `no-word-back` value (`Can't reach the server — this may or
+ * may not have gone through.`, its Retry asking the server first). The web's
+ * hold has no such state: its signing answers taken or not taken, and an
+ * approval left without an answer is classified only by the seals that read
+ * `stagedWrite` (`same-signing.ts`), not by the hold.
+ */
+type StreamFault = {
+  readonly kind: "unsigned" | "refused" | "own-remove-failed";
+  /** A hold's failure is the stance control's; a removal's is the removals store's. */
+  readonly source: "hold" | "removal";
+  readonly onRetry?: () => void;
+  /** A new raise of the same words stands its full time again. */
+  readonly token: number;
+};
+
+const FAULT_WORDS: Record<StreamFault["kind"], string> = {
+  unsigned: DIDNT_SIGN_ROW,
+  refused: WRITE_RULE_ROW,
+  "own-remove-failed": DIDNT_GO_THROUGH_ROW,
+};
 
 /** The veil's face (`SensitiveVeil` media face; copy-voice.md:3100-3107). */
 const VEIL_LABEL = "Sensitive — tap to view";
@@ -234,6 +271,58 @@ function Stream({ session }: { session: StreamSession }) {
   const phase = useAuthPhase();
   const reader = useActiveAccountId();
   const { snack, notify, dismiss } = useHostSnack();
+  // ONE SNACKBAR AT A TIME: a failure and a confirmation each replace the
+  // other, the newer standing.
+  const [fault, setFault] = useState<StreamFault | null>(null);
+  const faultTokens = useRef(0);
+  const raise = useCallback(
+    (next: Omit<StreamFault, "token">) => {
+      dismiss();
+      faultTokens.current += 1;
+      setFault({ ...next, token: faultTokens.current });
+    },
+    [dismiss],
+  );
+  const notifyOver = useCallback<Notify>(
+    (message, action, cause) => {
+      setFault(null);
+      notify(message, action, cause);
+    },
+    [notify],
+  );
+  // THE HOLD'S LINE, as the stance control hands it (`onLine`): each new
+  // line raised once, and the snackbar of a hold goes with the hold's line —
+  // when Retry is pressed, another act is made on the face, or the clip
+  // leaves the screen and its control with it.
+  const heldLine = useRef<RowLineState | null>(null);
+  const onHoldLine = useCallback(
+    (line: RowLineState | null) => {
+      if (line === heldLine.current) return;
+      heldLine.current = line;
+      if (line?.kind === "didntSign") raise({ kind: "unsigned", source: "hold", onRetry: line.onRetry });
+      else if (line?.kind === "writeRule") raise({ kind: "refused", source: "hold" });
+      else setFault((current) => (current?.source === "hold" ? null : current));
+    },
+    [raise],
+  );
+  // THE OWN CLIP'S REMOVAL THAT DID NOT GO THROUGH after its dialog was
+  // closed (ReelMenu.md): each failed attempt raised once; Retry asks the
+  // same removal again, and while it is out the stream shows no wait word.
+  const raisedRemoval = useRef<RemovalEntry | null>(null);
+  const onRemovalFailed = useCallback(
+    (entry: RemovalEntry, retry: () => void) => {
+      if (entry === raisedRemoval.current) return;
+      raisedRemoval.current = entry;
+      raise({ kind: "own-remove-failed", source: "removal", onRetry: retry });
+    },
+    [raise],
+  );
+  // A FAILURE'S SNACKBAR LEFT UNANSWERED — swiped, closed, Escape, or replaced
+  // — simply goes. The law makes a hold's unanswered snackbar its row on
+  // `Didn't sign` (Reel.md, DidntSign.md), and that is not done here: the web
+  // has no `Didn't sign` page or store to keep the row in, so the hold is
+  // neither kept nor signed. A refusal and a removal never become a row.
+  const leaveFault = useCallback(() => setFault(null), []);
   // The direction the last move went, for the incoming clip's entrance.
   const [moved, setMoved] = useState<"next" | "previous" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -333,16 +422,29 @@ function Stream({ session }: { session: StreamSession }) {
       <Icon name="arrow_back" size={20} />
     </Link>
   );
-  const snackbar = (
-    <Snackbar
-      testId="reel-snackbar"
-      node={part(REEL, "snackbar")}
-      message={snack?.message ?? null}
-      action={snack?.action}
-      token={snack?.token}
-      onDismiss={dismiss}
-    />
-  );
+  const snackbar =
+    fault !== null ? (
+      <Snackbar
+        errors
+        tone="error"
+        testId="reel-snackbar"
+        node={{ ...part(REEL, "snackbar"), key: fault.kind }}
+        message={FAULT_WORDS[fault.kind]}
+        action={fault.onRetry === undefined ? undefined : { label: "Retry", onAction: fault.onRetry }}
+        token={fault.token}
+        onDismiss={leaveFault}
+      />
+    ) : (
+      <Snackbar
+        errors
+        testId="reel-snackbar"
+        node={part(REEL, "snackbar")}
+        message={snack?.message ?? null}
+        action={snack?.action}
+        token={snack?.token}
+        onDismiss={dismiss}
+      />
+    );
   const bar = <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />;
   // THE POST'S OWN MENU, over the stream (ReelMenu.md; ReelMenu.jsx): the
   // card's rows, the reader's or the own, through the one host every surface
@@ -360,7 +462,7 @@ function Stream({ session }: { session: StreamSession }) {
       onClose={() => setMenuOpen(false)}
       nodes={{ sheet: part(REEL, "menuSheet"), row: reelMenuRow }}
       testId="reel-menu"
-      notify={notify}
+      notify={notifyOver}
       narrowShare={false}
       // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
       // "the reader's own clip's removal is taken -> the stream stays on it").
@@ -413,8 +515,10 @@ function Stream({ session }: { session: StreamSession }) {
               onRetry={() => session.retry()}
               onOpenComments={() => setCommentsOpen(true)}
               comments={comments}
-              onCopied={() => notify(LINK_COPIED)}
+              onCopied={() => notifyOver(LINK_COPIED)}
               onOpenMenu={() => setMenuOpen(true)}
+              onHoldLine={onHoldLine}
+              onRemovalFailed={onRemovalFailed}
             />
           </StageHost>
           {backDisc}
@@ -465,6 +569,8 @@ function Clip({
   comments,
   onCopied,
   onOpenMenu,
+  onHoldLine,
+  onRemovalFailed,
 }: {
   post: PostView;
   state: StreamState;
@@ -474,6 +580,8 @@ function Clip({
   comments: number;
   onCopied: () => void;
   onOpenMenu: () => void;
+  onHoldLine: (line: RowLineState | null) => void;
+  onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
 }) {
   // A REMOVED CLIP STANDS AS ITS MARK IN ITS PLACE (ReelMenu.md: the own
   // removal taken; round 73, 29.5: a removal or redaction learned): the payload
@@ -484,12 +592,15 @@ function Clip({
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
   const shareCapable = useShareCapable();
-  // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md:49-55): `Removing…`
-  // in the quiet ink while it is out, `That didn't go through.` with `Retry`
-  // in the plate's white if it did not go through — on the rail's row line
-  // beside the face, where a hold's line stands. Drawn copies, no names
-  // (ReelMenu.jsx `own-removing`, `own-remove-failed`).
-  const removal = useRemovalLine(post.id);
+  // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md): while it is out
+  // the clip stands as it was and no wait word stands on the stream; if it did
+  // not go through, the host's error snackbar says so (`onRemovalFailed`).
+  const removals = useRemovals();
+  const removal = removals.entry(post.id);
+  const failedRemoval = removal !== null && removal.closed && removal.phase === "failed" ? removal : null;
+  useEffect(() => {
+    if (failedRemoval !== null) onRemovalFailed(failedRemoval, () => removals.retry(post.id));
+  }, [failedRemoval, onRemovalFailed, removals, post.id]);
   // A CLIP STANDING ON THE STREAM'S STAGE COUNTS ITS POST SEEN, once (the
   // packet's RL-G14 reading; History.md:5-7 — the top-layer content, whole).
   useSeenOnOpen(post.id);
@@ -637,7 +748,6 @@ function Clip({
                 href: `/u/${encodeURIComponent(author.handle)}?from=${encodeURIComponent(from)}`,
               }
         }
-        stanceLine={removal === null ? undefined : <RowLine plate state={removal} testId="reel-removal-line" />}
         stance={
           // THE SYSTEM'S OWN CONTROL in its media dress: the same tap, hold,
           // pad over the paused clip, seal, guest gate and key notice
@@ -647,9 +757,9 @@ function Clip({
             target={{ id: post.id, kind: "post", label: "this post" }}
             testIdPrefix="reel-stance"
             node={part(RAIL, "stance")}
-            // The face's line is the rail's own `stanceLine`, beside the face
-            // (ReelRail.jsx: the placer's, never the stance node's part).
-            lineNode={part(RAIL, "stanceLine")}
+            // No line beside the face: the stream's error snackbar says a
+            // hold that did not sign or was refused (Reel.md).
+            onLine={onHoldLine}
           />
         }
         comments={comments}
