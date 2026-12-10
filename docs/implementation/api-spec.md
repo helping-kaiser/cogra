@@ -3696,7 +3696,9 @@ type PreparedWrite {
    and lands is garbage-collected — staged payload included — after
    this many epochs (an operational parameter; data-model.md
    \"Staged writes\"). A carried write is never collected before the
-   landing releases it; its window starts then."
+   landing releases it; its window starts then. A write whose
+   approval has left for the host is collected only when a dependency
+   it declares can never land."
   gcAfterEpochs: Int!
   "Whether the write is carried with its author's application rather
    than staged for signing now — an applicant's once-each post,
@@ -3728,13 +3730,18 @@ type PreparePayload {
  call, and after a lost answer, when the act's fate is unknown. A
  device never retires or re-prepares a write in this state; re-sending
  the same approval settles it (RELAYING, or a refusal), and so does
- its landing. RELAYING: approved and submitted for ordering;
+ its landing; the collection expires it only when a dependency it
+ declares can never land. RELAYING: approved and submitted for
+ ordering;
  the backend drives retries across epoch boundaries — including an
  admission Registration whose funding has not settled, whose
- approval it relays once the burn settles. LANDED: the
+ approval it relays once the burn settles. An approved act is
+ collected only when a dependency it declares can never land;
+ otherwise it reads RELAYING until it lands. LANDED: the
  accepted act is in the mirror and the staged effects are
- promoted. EXPIRED: garbage-collected without landing — nothing
- existed on the graph."
+ promoted. EXPIRED: garbage-collected without landing — its approval
+ never reached the host, the host refused it, or a dependency it
+ declares can never land: nothing existed on the graph."
 enum StagedWriteState {
   CARRIED
   AWAITING_PRE_SIGN
@@ -3870,7 +3877,9 @@ extend type Mutation {
    its acceptance not recorded — is APPROVAL_OUTCOME_UNKNOWN and the
    write reads APPROVAL_UNCONFIRMED. No answer at all is the same
    unknown: read stagedWrite before anything else. Re-sending the
-   same approval is idempotent."
+   same approval is idempotent, for the write's whole life: the
+   collection expires a write whose approval left only when a
+   dependency it declares can never land."
   approveActs(input: ApproveActsInput!): ApproveActsPayload!
 }
 ```

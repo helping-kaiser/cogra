@@ -472,7 +472,9 @@ async fn a_write_whose_dependency_died_unsent_expires_with_it(pool: PgPool) {
 }
 
 /// A dependency whose approval left may still be ordered, so its expiry
-/// takes nothing with it: the dependent keeps its own horizon.
+/// takes nothing with it: the dependent keeps its own horizon. The
+/// collection never expires such a dependency itself, so the test expires
+/// it directly, as an earlier collection would have left it.
 ///
 /// A dependency whose approval was sent cascades nothing when it expires.
 /// ´claim:staged:a-dependency-whose-approval-left-cascades-nothing´
@@ -493,6 +495,7 @@ async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
     )
     .await;
 
+    expire_regardless_of_sends(&pool, sent_id, 8).await;
     staged::expire_due(&pool, 8, 8).await.expect("gc");
     assert_eq!(state_of(&pool, sent_id).await, StagedState::Expired);
     assert_eq!(
@@ -547,6 +550,22 @@ async fn seal(pool: &PgPool, id: Uuid, p: &Proposal, nonce: u8, approved: bool) 
     }
 }
 
+/// Expires one write at `epoch` whatever its approval's sends say — the
+/// row a collection that ignored them would have left. [`staged::expire_due`]
+/// never leaves one; the reap's keeps still serve any such row, so their
+/// tests build it here.
+async fn expire_regardless_of_sends(pool: &PgPool, id: Uuid, epoch: i64) {
+    sqlx::query(
+        "UPDATE staged_writes SET state = 'expired', expired_epoch = $2, updated_at = NOW()
+         WHERE id = $1 AND state NOT IN ('landed', 'expired', 'carried')",
+    )
+    .bind(id)
+    .bind(epoch)
+    .execute(pool)
+    .await
+    .expect("expires");
+}
+
 /// The reap keeps custody of exactly the writes the host may still order:
 /// sealed, approved, with bytes. Their content pair moves into carriage and
 /// the row stays as the act's structure, out of every handshake reader's
@@ -569,7 +588,9 @@ async fn the_reap_keeps_custody_of_an_approved_write_and_deletes_the_rest(pool: 
     let empty = stage(&pool, actor_id, &empty_p, 0).await;
     seal(&pool, empty, &empty_p, 23, true).await;
 
-    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 3);
+    for id in [kept, unapproved, empty] {
+        expire_regardless_of_sends(&pool, id, 8).await;
+    }
     assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 3);
 
     let carriage = postgres_store::content::act_payload(&pool, "act:alice:0:opinion")
@@ -632,7 +653,7 @@ async fn a_record_landing_after_the_reap_promotes_from_custody(pool: PgPool) {
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, true).await;
-    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    expire_regardless_of_sends(&pool, id, 8).await;
     staged::reap_expired(&pool, 16, 8).await.expect("gc");
 
     mirror::ingest_epoch(
@@ -740,7 +761,7 @@ async fn a_custodied_row_keeps_the_dependency_opening(pool: PgPool) {
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, true).await;
-    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    expire_regardless_of_sends(&pool, id, 8).await;
     staged::reap_expired(&pool, 16, 8).await.expect("gc");
 
     assert_eq!(kept_parts(&pool, id).await, kept_opening());
@@ -782,7 +803,7 @@ async fn an_approval_sent_with_no_answer_keeps_custody(pool: PgPool) {
             .expect("reads");
     assert_eq!((state.as_str(), approved), ("awaiting_approval", false));
 
-    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    expire_regardless_of_sends(&pool, id, 8).await;
     assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 1);
     assert_eq!(kept_parts(&pool, id).await, kept_opening());
     let carriage = postgres_store::content::act_payload(&pool, "act:alice:0:opinion")
@@ -830,7 +851,9 @@ async fn a_refused_approval_send_is_deleted_at_the_reap(pool: PgPool) {
         .await
         .expect("settles");
 
-    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    for id in [refused, twice] {
+        expire_regardless_of_sends(&pool, id, 8).await;
+    }
     assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 2);
     let left: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM staged_writes")
         .fetch_all(&pool)
@@ -936,7 +959,7 @@ async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
     staged::mark_approval_sent(&pool, late)
         .await
         .expect("marks");
-    staged::expire_one(&pool, late, 8).await.expect("expires");
+    expire_regardless_of_sends(&pool, late, 8).await;
     assert!(matches!(
         staged::record_relaying(&pool, late).await,
         Err(StagedError::WrongState { actual, .. }) if actual == "expired"
@@ -958,6 +981,164 @@ async fn approval_marks(pool: &PgPool, id: Uuid) -> (String, bool, i32) {
     .fetch_one(pool)
     .await
     .expect("reads")
+}
+
+/// The collection never settles a write whose approval may have reached
+/// the host: one with a send open and one whose acceptance is recorded
+/// keep their state and their payload far past the horizon, while a sealed
+/// write whose approval never left expires as before. An approved act has
+/// no expiry at the host, so only its landing or the host's answer to the
+/// same approval sent again settles it.
+///
+/// A write whose approval left is never expired by the collection.
+/// ´claim:staged:an-approval-that-left-is-never-expired´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_that_left_is_never_expired(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let open_p = proposal("alice", 0);
+    let open = stage(&pool, actor_id, &open_p, 0).await;
+    seal(&pool, open, &open_p, 21, false).await;
+    staged::mark_approval_sent(&pool, open)
+        .await
+        .expect("marks");
+    let accepted_p = proposal("alice", 1);
+    let accepted = stage(&pool, actor_id, &accepted_p, 0).await;
+    seal(&pool, accepted, &accepted_p, 22, true).await;
+    let unsent_p = proposal("alice", 2);
+    let unsent = stage(&pool, actor_id, &unsent_p, 0).await;
+    seal(&pool, unsent, &unsent_p, 23, false).await;
+
+    assert_eq!(staged::expire_due(&pool, 1_000, 8).await.expect("gc"), 1);
+    assert_eq!(staged::reap_expired(&pool, 2_000, 8).await.expect("gc"), 1);
+
+    let open_w = staged::load(&pool, open).await.expect("loads");
+    assert_eq!(open_w.state, StagedState::AwaitingApproval);
+    assert!(!open_w.proposal.payload.is_empty(), "the payload stays");
+    assert!(open_w.sealed_act().is_some(), "the act stays re-signable");
+    assert!(staged::approval_left(&pool, open).await.expect("reads"));
+    assert_eq!(
+        staged::load(&pool, accepted).await.expect("loads").state,
+        StagedState::Relaying
+    );
+    assert!(matches!(
+        staged::load(&pool, unsent).await,
+        Err(StagedError::NotFound(_))
+    ));
+}
+
+/// A definite refusal takes the only send back, and the write is then
+/// collected as one whose approval never left.
+///
+/// A write whose only send the host refused is expired by the collection.
+/// ´claim:staged:a-refused-send-lets-the-collection-expire-the-write´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_send_lets_the_collection_expire_the_write(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    staged::mark_approval_sent(&pool, id).await.expect("marks");
+    staged::approval_refused(&pool, id).await.expect("settles");
+
+    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 1);
+    assert_eq!(
+        staged::load(&pool, id).await.expect("loads").state,
+        StagedState::Expired
+    );
+}
+
+/// An expired write is never marked sent: the mark guards on the state, so
+/// a device that loaded the write before its expiry sends nothing and is
+/// told the state, and no expired write ever holds an approval the host
+/// took. The mark and the expiry are two updates of one row, so whichever
+/// commits first decides.
+///
+/// An expired write is refused at the send mark, and nothing is marked.
+/// ´claim:staged:an-expired-write-is-never-marked-sent´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_expired_write_is_never_marked_sent(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 1);
+
+    assert!(matches!(
+        staged::mark_approval_sent(&pool, id).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert_eq!(
+        approval_marks(&pool, id).await,
+        ("expired".to_string(), false, 0)
+    );
+}
+
+/// No write before the seal is marked sent: one awaiting its pre-commitment
+/// and one in `sealing` are refused with their state, and no send opens.
+/// So the seal leg's immediate expiry (`expire_one`) can never meet an
+/// approval that left — the server sends approvals only through the mark.
+///
+/// A write before its seal is refused at the send mark, and nothing is marked.
+/// ´claim:staged:a-write-before-its-seal-is-never-marked-sent´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_write_before_its_seal_is_never_marked_sent(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let unsigned = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
+    let sealing = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
+    staged::record_pre_signed(&pool, sealing, &pre_parts_with(vec![24; 32]))
+        .await
+        .expect("pre-signs");
+
+    for (id, state) in [(unsigned, "awaiting_pre_sign"), (sealing, "sealing")] {
+        assert!(matches!(
+            staged::mark_approval_sent(&pool, id).await,
+            Err(StagedError::WrongState { actual, .. }) if actual == state
+        ));
+        assert_eq!(
+            approval_marks(&pool, id).await,
+            (state.to_string(), false, 0)
+        );
+    }
+}
+
+/// A hold the host refused is cleared for the refused witness only: a hold
+/// a retry replaced in the meantime keeps its own witness. The write keeps
+/// its state, and with nothing sent the collection expires it.
+///
+/// A refused hold is cleared for its own witness only.
+/// ´claim:staged:a-refused-hold-is-released-for-its-signature-only´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_hold_is_released_for_its_signature_only(pool: PgPool) {
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let p = proposal("alice", 0);
+    let id = stage(&pool, actor_id, &p, 0).await;
+    seal(&pool, id, &p, 21, false).await;
+    staged::hold_approval(&pool, id, &[0x5A; 64])
+        .await
+        .expect("holds");
+    let held = || async {
+        sqlx::query_scalar::<_, Option<Vec<u8>>>(
+            "SELECT held_approval_signature FROM staged_writes WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .expect("reads")
+    };
+
+    staged::refuse_held_approval(&pool, id, &[0x11; 64])
+        .await
+        .expect("settles");
+    assert_eq!(held().await, Some(vec![0x5A; 64]), "another witness stays");
+    staged::refuse_held_approval(&pool, id, &[0x5A; 64])
+        .await
+        .expect("settles");
+    assert_eq!(held().await, None);
+    assert_eq!(
+        staged::load(&pool, id).await.expect("loads").state,
+        StagedState::Relaying
+    );
+    assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 1);
 }
 
 /// No approval was sent for a write sealed but never approved, nor for an
@@ -1026,7 +1207,9 @@ async fn an_approved_write_a_redaction_reaped_keeps_its_row_at_the_reap(pool: Pg
     }
     drop(conn);
 
-    staged::expire_due(&pool, 8, 8).await.expect("gc");
+    for id in [approved, unapproved] {
+        expire_regardless_of_sends(&pool, id, 8).await;
+    }
     assert_eq!(staged::reap_expired(&pool, 16, 8).await.expect("gc"), 2);
     let left: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM staged_writes")
         .fetch_all(&pool)

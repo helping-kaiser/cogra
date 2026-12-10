@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -85,6 +87,51 @@ function capturingUpdate(seen: { input?: Record<string, unknown> }) {
       },
     });
   });
+}
+
+type Refusal = { readonly code: string; readonly message: string; readonly field: readonly string[] | null };
+
+/** The server's answer for a reserved display name (`crates/api/src/reserved.rs`). */
+const reservedName: Refusal = {
+  code: "DISPLAY_NAME_RESERVED",
+  message: "the display name is reserved",
+  field: ["displayName"],
+};
+
+/** The write rule — CoGra's rate limit on signing — refusing the preparation. */
+const writeRuleRefusal: Refusal = { code: "WRITE_RULE_FAILED", message: "rate limit", field: null };
+
+/**
+ * A preparation answered press by press: the n-th press gets the n-th
+ * refusal, and every press past the list passes with one staged write.
+ */
+function preparing(refusals: readonly Refusal[]) {
+  let calls = 0;
+  const handler = gqlLink.mutation("PrepareProfileUpdate", () => {
+    const refusal = refusals[calls];
+    calls += 1;
+    return HttpResponse.json({
+      data: {
+        prepareProfileUpdate:
+          refusal === undefined
+            ? {
+                __typename: "PreparePayload",
+                writes: [
+                  {
+                    __typename: "PreparedWrite",
+                    id: "w1",
+                    family: "REGISTRATION",
+                    canonicalProposal: "cHJvcG9zYWw=",
+                    gcAfterEpochs: 8,
+                  },
+                ],
+                userErrors: [],
+              }
+            : { __typename: "PreparePayload", writes: null, userErrors: [{ __typename: "UserError", ...refusal }] },
+      },
+    });
+  });
+  return { handler, calls: () => calls };
 }
 
 /** The one asset id a picked avatar is expected to come back as. */
@@ -527,7 +574,7 @@ describe("ProfileEditPage", () => {
       target: { value: "https://ada.example" },
     });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
-    // ProfileEdit.md:15: Save opens the seal and signs nothing; its commit does.
+    // ProfileEdit.md:53: Save opens the seal and signs nothing; its commit does.
     fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
@@ -545,7 +592,7 @@ describe("ProfileEditPage", () => {
     expect(readSignedProfile("u1")).toEqual({ displayName: "Ada", bio: null, websiteUrl: "https://ada.example" });
   });
 
-  // ProfileEdit.md:81,85: a reserved display name is refused on the field, the
+  // ProfileEdit.md:83,89: a reserved display name is refused on the field, the
   // name stays typed, the line stands through typing and goes at the next Save.
   it("says a reserved display name on its field and clears the line at the next Save", async () => {
     let calls = 0;
@@ -606,8 +653,11 @@ describe("ProfileEditPage", () => {
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+    // ProfileEdit.md:83: Save dims and NEVER answers until the name is changed.
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
-    // Typing never takes the line away; only the next press of Save does.
+    // Typing never takes the line away; only the next press of Save does
+    // (:89). The changed name answers Save again (:85).
     fireEvent.change(name, { target: { value: "CoGra Two" } });
     expect(screen.getByText("That name isn't available.")).toBeInTheDocument();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
@@ -615,6 +665,144 @@ describe("ProfileEditPage", () => {
     fireEvent.click(screen.getByTestId("profileEdit.save"));
     expect(await screen.findByTestId("profile-edit-seal-sign")).toBeInTheDocument();
     expect(screen.queryByText("That name isn't available.")).toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  // ProfileEdit.md:83, :85: after the reserved-name refusal Save holds until
+  // the DISPLAY NAME is changed — another field staged, or an Enter in a
+  // field, never asks the server again.
+  it("holds Save after a reserved name until the display name changes, whatever else is typed", async () => {
+    const prepare = preparing([reservedName]);
+    server.use(myProfileHandler(), prepare.handler);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const name = await screen.findByTestId("profile-edit-display-name");
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByText("That name isn't available.");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    fireEvent.submit(name.closest("form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(prepare.calls()).toBe(1);
+    expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+
+    fireEvent.change(name, { target: { value: "Ada Lovelace" } });
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
+
+  // ProfileEdit.md:55-61 (jakob 2026-11-17, 2026-12-10): the write rule — the
+  // rate limit on signing — refusing the preparation at Save is said ON SAVE,
+  // in the quiet voice, on THIS press's answer alone: no refusal seen earlier
+  // is remembered or needed (the "seen" condition of question 55 is gone).
+  describe("the write rule at Save", () => {
+    async function refusedAtSave(refusals: readonly Refusal[] = [writeRuleRefusal]) {
+      const prepare = preparing(refusals);
+      const signer = fakeWriteSigner();
+      server.use(myProfileHandler(), prepare.handler);
+      const view = renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      await screen.findByTestId("profileEdit.refused");
+      return { prepare, signer, view };
+    }
+
+    it("says You can't sign right now. on Save at the first refusal, dims Save, and opens no seal", async () => {
+      const { signer } = await refusedAtSave();
+
+      const line = screen.getByTestId("profileEdit.refused.line");
+      expect(line).toHaveTextContent(/^You can't sign right now\.$/);
+      // Announced politely, as a status (:59), never the failure voice (:55).
+      expect(screen.getByTestId("profileEdit.refused")).toHaveAttribute("role", "status");
+      expect(line).toHaveClass("text-on-surface-variant");
+      expect(line).not.toHaveClass("text-error");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByTestId("profile-edit-refused")).toBeNull();
+      // Save dims; NEVER Retry appears; NEVER the seal opens.
+      expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+      expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+      expect(screen.queryByTestId("profile-edit-seal")).toBeNull();
+      expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+      expect(signer.signStaged).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      // The line stands where `Nothing to sign yet` would, never beside it.
+      expect(screen.queryByTestId("profileEdit.acts.line")).toBeNull();
+    });
+
+    // nodes.json `ProfileEdit`: the line wears the registered `refused`, its
+    // `line` and its `help` — the board's names, not new ones.
+    it("wears the registry's refused, refused.line and refused.help", async () => {
+      await refusedAtSave();
+      const registry = JSON.parse(
+        readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+      ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+      const registered = Object.keys(registry.screens.ProfileEdit!.nodes);
+      for (const path of ["profileEdit.refused", "profileEdit.refused.line", "profileEdit.refused.help"]) {
+        expect(registered).toContain(path);
+        expect(screen.getByTestId(path)).toBeInTheDocument();
+      }
+      expect(screen.getByTestId("profileEdit.refused")).toContainElement(screen.getByTestId("profileEdit.refused.help"));
+      expect(screen.getByTestId("profileEdit.refused.help")).toHaveAccessibleName("Why signing waits");
+    });
+
+    it("opens Why signing waits from its ?, in the pad's no-draft reading", async () => {
+      await refusedAtSave();
+      fireEvent.click(screen.getByTestId("profileEdit.refused.help"));
+      const dialog = screen.getByTestId("help-dialog");
+      await waitFor(() => expect(dialog).toHaveAttribute("open"));
+      expect(dialog).toHaveAttribute("aria-label", "Why signing waits");
+      expect(dialog).toHaveTextContent("Nothing was signed or spent. Try again in a little while.");
+    });
+
+    it("answers no Enter while dimmed, asking the server nothing", async () => {
+      const { prepare } = await refusedAtSave();
+      fireEvent.submit(screen.getByTestId("profile-edit-bio").closest("form") as HTMLFormElement);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(prepare.calls()).toBe(1);
+      expect(screen.getByTestId("profileEdit.refused.line")).toBeInTheDocument();
+    });
+
+    it("gives the next staged change one fresh try at Save", async () => {
+      const { prepare } = await refusedAtSave();
+      fireEvent.change(screen.getByTestId("profile-edit-website"), { target: { value: "ada.example" } });
+      expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
+      expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      expect(await screen.findByTestId("profile-edit-seal-sign")).toBeInTheDocument();
+      expect(prepare.calls()).toBe(2);
+    });
+
+    it("gives the next opening of the edit one fresh try, holding nothing over", async () => {
+      const { prepare, view } = await refusedAtSave();
+      view.unmount();
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+      expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      expect(await screen.findByTestId("profile-edit-seal-sign")).toBeInTheDocument();
+      expect(prepare.calls()).toBe(2);
+    });
+
+    it("stays when the picture's removal is unstaged, and goes when it is staged again", async () => {
+      server.use(myProfileHandler({ avatar: asset("m-old") }), preparing([writeRuleRefusal]).handler);
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      fireEvent.change(await screen.findByTestId("profile-edit-bio"), { target: { value: "A new bio" } });
+      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      await screen.findByTestId("profileEdit.refused");
+
+      // Unstaging the removal stages nothing: the line and the dimmed Save stand.
+      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      expect(screen.getByTestId("profileEdit.refused.line")).toBeInTheDocument();
+      expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+
+      // Removing it again stages the picture's clearing: one fresh try.
+      fireEvent.click(screen.getByTestId("profile-edit-avatar-remove"));
+      expect(screen.queryByTestId("profileEdit.refused")).toBeNull();
+      expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+    });
   });
 
   // The three fields now draw through the ruled TextField atom
@@ -895,9 +1083,9 @@ describe("ProfileEditPage", () => {
 });
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
-// while the last one has not landed the edit holds (ProfileEdit.md:95-99,
+// while the last one has not landed the edit holds (ProfileEdit.md:99-105,
 // ProfileEditSeal.md:85).
-describe("the profile edit holds while the last change settles (ProfileEdit.md:95-99)", () => {
+describe("the profile edit holds while the last change settles (ProfileEdit.md:99-105)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
       HttpResponse.json({
