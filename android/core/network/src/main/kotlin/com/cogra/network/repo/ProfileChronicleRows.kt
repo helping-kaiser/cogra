@@ -97,7 +97,7 @@ private fun ChronicleRecordFields.toRow(): RecordRow {
     // A citation is about its terminal leg — the cited thing — while every
     // other family is about its target (a Review's terminal being the
     // comment it minted, whose words are the row's).
-    val reading = if (kind == Family.REFERENCE) citedReading() else touchedReading()
+    val reading = if (kind == Family.REFERENCE) citedReading() else touchedReading(tag = kind == Family.TAG)
     // The row's own thing — the node its second line quotes: a comment's or a
     // citation's terminal, anything else's target. Once that thing is removed
     // its mark stands where its words were, and no other node's words ever
@@ -149,8 +149,12 @@ private fun ChronicleRecordFields.citedReading(): RowReading {
     val person = terminal?.onUser
     return RowReading(
         snippet = post?.title?.value ?: post?.content?.value ?: comment?.content?.value,
+        // A CITED COMMENT OPENS IN ITS THREAD, LANDED ON (Profile.md:85,
+        // ProfileOther.md:93); a removed one lands the same way, as its mark
+        // (:87). A comment answering a comment carries no post id in this
+        // read, so its row stays inert.
         link = post?.let { RecordLink.ToPost(it.id) }
-            ?: comment?.target?.onPost?.id?.let { RecordLink.ToPost(it) },
+            ?: comment?.let { cited -> cited.target?.onPost?.id?.let { RecordLink.ToComment(it, cited.id) } },
         about = when {
             person != null -> RecordAbout.PERSON
             post != null -> RecordAbout.POST
@@ -164,23 +168,18 @@ private fun ChronicleRecordFields.citedReading(): RowReading {
 /**
  * Every other row reads what its act touched: a Review's minted comment
  * (its terminal), else the target post or comment, or the person an
- * opinion was given on.
+ * opinion was given on. [tag]: a tag of a comment opens the comment in its
+ * thread, landed on (Profile.md:85, ProfileOther.md:93); any other act on a
+ * comment opens its post.
  */
-private fun ChronicleRecordFields.touchedReading(): RowReading {
+private fun ChronicleRecordFields.touchedReading(tag: Boolean): RowReading {
     val minted = terminal?.onComment
     val post = target?.onPost
     val comment = target?.onComment
     val person = target?.onUser
     return RowReading(
         snippet = minted?.content?.value ?: post?.title?.value ?: post?.content?.value ?: comment?.content?.value,
-        // A Review's thread opens at its parent post, when the parent is a
-        // post CoGra carries; nested reply chains stay unlinked until a
-        // comment permalink exists.
-        link = when {
-            minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToPost(it) }
-            post != null -> RecordLink.ToPost(post.id)
-            else -> comment?.target?.onPost?.id?.let { RecordLink.ToPost(it) }
-        },
+        link = touchedLink(tag),
         about = when {
             person != null -> RecordAbout.PERSON
             post != null -> RecordAbout.POST
@@ -189,4 +188,25 @@ private fun ChronicleRecordFields.touchedReading(): RowReading {
         },
         handle = person?.handle,
     )
+}
+
+/**
+ * Where a touched row opens. A Review's thread opens at its parent post, when
+ * the parent is a post CoGra carries. A tag of a comment opens the comment in
+ * that thread, landed on ([tag]); any other act on a comment opens its post.
+ * A comment answering a comment carries no post id in this read, so its row
+ * stays inert.
+ */
+private fun ChronicleRecordFields.touchedLink(tag: Boolean): RecordLink? {
+    val minted = terminal?.onComment
+    val post = target?.onPost
+    val comment = target?.onComment
+    val onPost = comment?.target?.onPost?.id
+    return when {
+        minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToPost(it) }
+        post != null -> RecordLink.ToPost(post.id)
+        comment == null || onPost == null -> null
+        tag -> RecordLink.ToComment(onPost, comment.id)
+        else -> RecordLink.ToPost(onPost)
+    }
 }
