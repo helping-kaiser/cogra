@@ -104,11 +104,12 @@ describe("no answer reaches the device", () => {
     silentNetwork();
     const bytes = 109_088;
     const blob = new Blob([new Uint8Array(bytes)], { type: "image/webp" });
-    const picture = track(uploadEncodedPicture(client(), passThrough, { blob, uploadDigest: "00" }));
+    const picture = track(uploadEncodedPicture(client(), passThrough, { kind: "encoded", blob, uploadDigest: "00" }));
     await vi.advanceTimersByTimeAsync(0);
     const xhr = FakeXhr.made[0]!;
     xhr.bodySent();
-    await vi.advanceTimersByTimeAsync(answerWaitAfterSendMs(bytes));
+    // The multipart body is the picture plus the `operations` and `map` fields.
+    await vi.advanceTimersByTimeAsync(answerWaitAfterSendMs(bytes + 1024));
     expect(picture.settled).toBe(true);
     expect(picture.value).toEqual({ kind: "problem", message: UNREACHABLE_UPLOAD, refused: false });
     expect(xhr.aborted).toBe(true);
