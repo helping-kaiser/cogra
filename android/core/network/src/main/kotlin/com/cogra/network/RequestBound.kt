@@ -11,12 +11,12 @@ import com.apollographql.apollo.api.Operation
 import com.apollographql.apollo.interceptor.ApolloInterceptor
 import com.apollographql.apollo.interceptor.ApolloInterceptorChain
 import com.apollographql.apollo.network.okHttpClient
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.BufferedSink
+import java.util.concurrent.TimeUnit
 
 /**
  * A request that gets no answer within the client's set time reads as no
@@ -140,12 +140,11 @@ private class AnswerWait(private val bound: RequestBound) : Interceptor {
         val marked = chain.request()
         val mail = marked.header(ANSWER_WAIT_HEADER) == ANSWER_WAIT_MAIL
         val request = marked.newBuilder().removeHeader(ANSWER_WAIT_HEADER).build()
-        val body = request.body
-        val upload = body != null && body.contentType()?.type == MULTIPART
+        val uploadBytes = request.body?.takeIf { it.contentType()?.type == MULTIPART }?.contentLength()
         val waitMs = maxOf(
             bound.idleMs,
             if (mail) bound.mailWaitMs else 0L,
-            if (upload) bound.answerWaitAfterSendMs(body?.contentLength() ?: 0L) else 0L,
+            if (uploadBytes != null) bound.answerWaitAfterSendMs(uploadBytes) else 0L,
         )
         return if (waitMs == bound.idleMs) {
             chain.proceed(request)
