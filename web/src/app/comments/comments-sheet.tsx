@@ -27,7 +27,7 @@
 // in front of its author (jakob 2026-09-15, Q6).
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -679,7 +679,11 @@ export function CommentsSheet({
     if (!(target instanceof Element)) return;
     const link = target.closest("a[href]");
     if (link === null) return;
-    const href = link.getAttribute("href") ?? "";
+    holdForDoor(link.getAttribute("href") ?? "");
+  };
+
+  /** Hold the thread for a door whose route carries this thread's comments origin. */
+  const holdForDoor = (href: string) => {
     const query = href.indexOf("?");
     if (query < 0) return;
     const door = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
@@ -698,6 +702,22 @@ export function CommentsSheet({
       place: place.current,
     });
   };
+
+  /**
+   * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post). The menu's rows are
+   * built during render, so a row may not read the thread's refs itself: the
+   * press names its route here, and the effect below holds the thread and
+   * follows the route (react.dev, "Referencing values with refs", `useEffectEvent`).
+   * A fresh object per press, so the same row pressed again is a new press.
+   */
+  const [rowDoor, setRowDoor] = useState<{ readonly route: string } | null>(null);
+  const followRowDoor = useEffectEvent((route: string) => {
+    holdForDoor(route);
+    router.push(route);
+  });
+  useEffect(() => {
+    if (rowDoor !== null) followRowDoor(rowDoor.route);
+  }, [rowDoor]);
 
   /**
    * Both doors into the cited-by sheet from here are one door: a comment's ⋮
@@ -813,7 +833,11 @@ export function CommentsSheet({
       notify,
       onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
       applicant,
-      navigate: (route) => router.push(route),
+      // CITE IS A DOOR OUT OF THE THREAD TOO: the composer it opens carries the
+      // thread's origin and leaves back to it (ComposePick.md:3, :9), so the
+      // press holds the thread as every other door does.
+      citeFrom: doorFrom(comment.id),
+      navigate: (route) => setRowDoor({ route }),
       openCitedBy,
       openOpinions,
       openLicense,
