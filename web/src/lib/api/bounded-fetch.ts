@@ -42,7 +42,10 @@ export const REQUEST_IDLE_BOUND_MS = 30_000;
  */
 export const MAIL_WAIT_BOUND_MS = 90_000;
 
-/** The operations whose resolver sends mail before it answers (`schema/mutation.rs`). */
+/**
+ * The operations whose resolver sends mail before it answers: every resolver
+ * in `schema/mutation.rs` that reads the `Mailer` and awaits its `send`.
+ */
 export const MAIL_WAITING_OPERATIONS: ReadonlySet<string> = new Set([
   "Register",
   "ResendVerificationEmail",
@@ -50,6 +53,8 @@ export const MAIL_WAITING_OPERATIONS: ReadonlySet<string> = new Set([
   "RequestEmailChange",
   "ResendEmailChange",
   "SendReport",
+  "UploadKeyBackup",
+  "RequestAccountDeletion",
 ]);
 
 /**

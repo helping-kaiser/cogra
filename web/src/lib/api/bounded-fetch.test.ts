@@ -4,10 +4,14 @@
 // moving for the idle bound ends as no answer — aborted, never re-sent — and a
 // request that keeps moving is never cut, however long it takes.
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeXhr } from "@/test/fake-xhr";
 import {
+  MAIL_WAITING_OPERATIONS,
   MAIL_WAIT_BOUND_MS,
   REQUEST_IDLE_BOUND_MS,
   UPLOAD_FLOOR_BYTES_PER_SECOND,
@@ -77,6 +81,25 @@ describe("the figures", () => {
     );
     expect(boundForBody(JSON_BODY)).toBe(REQUEST_IDLE_BOUND_MS);
     expect(boundForBody("not json")).toBe(REQUEST_IDLE_BOUND_MS);
+  });
+
+  it("names every operation whose resolver sends mail before answering, and only those", () => {
+    // Read off the server: a mutation resolver that takes the `Mailer` awaits
+    // its send inside the request, so its client operation gets the mail bound.
+    const source = readFileSync(
+      fileURLToPath(new URL("../../../../crates/api/src/schema/mutation.rs", import.meta.url)),
+      "utf8",
+    );
+    const resolvers = source.split(/\n\s*async fn /).slice(1);
+    const mailing = resolvers
+      .filter((body) => body.includes("Arc<dyn Mailer>"))
+      .map((body) => body.slice(0, body.indexOf("(")))
+      .map((name) => name.replace(/(^|_)([a-z])/g, (_m, _u, c: string) => c.toUpperCase()));
+    expect(mailing.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(mailing)).toEqual(MAIL_WAITING_OPERATIONS);
+    for (const name of MAIL_WAITING_OPERATIONS) {
+      expect(boundForBody(JSON.stringify({ operationName: name }))).toBe(MAIL_WAIT_BOUND_MS);
+    }
   });
 
   it("counts a multipart body's bytes", () => {
