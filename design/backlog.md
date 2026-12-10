@@ -8071,13 +8071,15 @@ over them names the step, as an opinion's records do; (b) each record reads its 
 (`You wrote it`, `You cited it in …`) with no line; (c) leave it until a board draws the step. Nothing
 changed. For jakob.
 
-### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10**
+### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10** · **closed 2026-12-10**
 
 The inspection round, item 18. `iconography.md:20-22` says every glyph `Icon` holds "is a file in
 `assets/icons/`"; the error snackbar's `error` (Material's filled `error`, `Icon.jsx`) has none, because
 the round's lanes add no image file. The path data to copy is `Icon.jsx`'s, verbatim. Options: (a) add
 `assets/icons/error.svg` in the house form (24×24, `currentColor`, the classic filled path); (b) the
 inventory sentence names the exception. Nothing changed. For the orchestrator.
+Closed 2026-12-10, (a), the set's own rule: `assets/icons/error.svg` holds `Icon.jsx`'s path verbatim, in
+the house form (the inspection round).
 
 ### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10**
 

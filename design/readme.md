@@ -14132,7 +14132,7 @@ beside the stream's face.
   upload with its reason and `Remove it` (`ComposeUploading`'s and
   `ReplyPictures`' `upload` = `too-big`), and the line leaves
   `ComposePickedErrors`; the homepage tile draws three stripes (386).
-- **Backlog:** 369, 381, 385 and 386 closed; filed: 387 to 397.
+- **Backlog:** 369, 381, 385, 386 and 394 closed; filed: 387 to 397.
 - **Registry:** 261 → 263 boards (`KeyDecline`, `SignOutClear`), 10363 →
   10509 board-paths, 2529 → 2535 distinct paths, 663 → 668 rule entries.
   Removed: the break's two paths and one rule entry; no rule entry's text
