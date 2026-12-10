@@ -667,6 +667,78 @@ class AvatarFlowViewModelTest {
         assertThat(signedProfile.laid.value).isNull()
     }
 
+    /** Closed on a press whose upload then failed in transport: the head's line, `That didn't sign.` + Retry. */
+    private fun closedOnAFailedUpload(outcome: Outcome<MediaAssetView>): AvatarFlowViewModel {
+        media.gate = CompletableDeferred()
+        media.outcome = outcome
+        val store = ViewModelStore()
+        val vm = startedAtSeal(vm = stored(store))
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.seal.onLeave()
+        store.clear()
+        media.gate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        media.gate = null
+        return vm
+    }
+
+    // THE HEAD'S RETRY SIGNS THE CHANGE AGAIN (DidntSign.md:23), its picture
+    // uploaded again first when it never reached CoGra (AvatarSeal.md:23): on
+    // main it awaited the same failed upload and answered at once, uploading
+    // nothing — a Retry that could never work.
+    @Test
+    fun theHeadsRetryUploadsAPictureThatNeverArrivedAndSignsIt() = runTest(dispatcher) {
+        closedOnAFailedUpload(Outcome.Failed(IOException("down")))
+        assertThat(media.calls).isEqualTo(1)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        val failed = line() as ProfileChangeLine.Failed
+
+        media.outcome = Outcome.Success(fakeUpload("m2"))
+        failed.retry()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(media.calls).isEqualTo(2)
+        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m2"))
+        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m2", "https://media/m2")))
+        assertThat(line()).isNull()
+    }
+
+    // A second Retry after a second failure uploads again; a picture that
+    // arrived on a Retry is never sent twice.
+    @Test
+    fun eachRetryUploadsOnlyWhileThePictureHasNotArrived() = runTest(dispatcher) {
+        closedOnAFailedUpload(Outcome.Failed(IOException("down")))
+        (line() as ProfileChangeLine.Failed).retry()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(media.calls).isEqualTo(2)
+
+        media.outcome = Outcome.Success(fakeUpload("m3"))
+        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
+        (line() as ProfileChangeLine.Failed).retry()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(media.calls).isEqualTo(3)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+
+        profiles.prepareOutcome = null
+        (line() as ProfileChangeLine.Failed).retry()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(media.calls).isEqualTo(3)
+        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m3", "https://media/m3")))
+    }
+
+    // A picture the server refused is never sent again (AvatarSeal.md:77).
+    @Test
+    fun theHeadsRetryNeverResendsARefusedPicture() = runTest(dispatcher) {
+        closedOnAFailedUpload(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
+        (line() as ProfileChangeLine.Failed).retry()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(media.calls).isEqualTo(1)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(signedProfile.laid.value).isNull()
+    }
+
     @Test
     fun aSealLeftUnpressedSignsNothing() = runTest(dispatcher) {
         media.gate = CompletableDeferred()
