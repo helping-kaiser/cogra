@@ -182,6 +182,30 @@ class ProfileEditReservedNameTest {
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
     }
 
+    /**
+     * The reading both clients take of `:85` "the display name is changed": any
+     * edit of the field, so typing the same reserved name back in also lets Save
+     * answer; the server refuses it again at that press.
+     */
+    @Test
+    fun anyEditOfTheNameLetsSaveAnswerEvenTheSameNameTypedBack() = runTest(dispatcher) {
+        profiles.prepareOutcome = reserved()
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onDisplayNameChange("CoGra")
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onDisplayNameChange("CoGr")
+        vm.onDisplayNameChange("CoGra")
+        assertThat(vm.state.value.canSubmit).isTrue()
+
+        vm.onSubmit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(2)
+        assertThat(vm.state.value.nameReserved).isTrue()
+        assertThat(vm.state.value.canSubmit).isFalse()
+    }
+
     @Test
     fun theDimmedSaveIsDrawnDisabledUnderTheFieldsLine() {
         compose.setContent {
