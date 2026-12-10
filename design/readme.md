@@ -14056,6 +14056,88 @@ branch. Nothing is designed here: every change is ruled.
 - **Registry:** 261 boards; 10401 → 10363 board-paths, 2540 → 2529
   distinct paths, 666 → 663 rule entries; nothing added.
 
+### The inspection round, jakob's answers of 2026-12-07 to 2026-12-09 — 2026-12-09
+
+The round writes what jakob ruled from 2026-12-07 to 2026-12-09: the
+inspection's twelve questions (2026-12-09 15:11), the six hand-test
+questions (15:32), the error snackbar's thread (15:32 to 16:10), the
+selectable text (16:06 to 16:10), the seven open choices (18:05) and the
+homepage tile (18:08), with the two points of 2026-12-08 (17:44, 20:30,
+21:51). Three lanes wrote in series: feed, content and entry; profile and
+settings; the stream. It carries one registry break, ruled: the line
+beside the stream's face.
+
+- **The error snackbar** (jakob 2026-12-09, 15:32, 15:45, 15:51, 16:10,
+  18:05). A failure rides the snackbar only on a surface with no calm
+  place of its own for a line, today the stream (`Reel`, `ReelSensitive`,
+  `ReelMenu`); `NetworkError.md`'s "a failure is never carried on the
+  snackbar" names that one exception and every other NEVER stands.
+  `Snackbar`'s `tone="error"` puts Material's `error` glyph (`Icon`,
+  iconography) before the message in `--error-on-snackbar`, the alias of
+  the new role `--inverse-error` (§4), `Retry` where the failure can be
+  retried; with `Retry` it stays until answered or dismissed, without an
+  action it leaves after 10 seconds, either can be swiped away sooner,
+  and `closable` draws a close control where there is no swipe (the web
+  on a desktop), Escape too. The icon is a named departure from Material
+  (§11, *The error snackbar*). Its words: `That didn't sign.` and `Can't
+  reach the server — this may or may not have gone through.` with
+  `Retry`, `You can't sign right now.` alone, a removal's `That didn't go
+  through.` with `Retry`. A hold whose snackbar leaves unanswered stands
+  as its row on `Didn't sign` (item 381); the refusal and a failed
+  removal leave none, and no wait word stands on the stream while a
+  removal is out.
+- **The break:** `reel.rail.stanceLine` (keys `unsigned`, `refused`),
+  `reel.rail.stanceLine.retry` (`unsigned`) and the line's key-rule entry
+  leave `Reel`, and `ReelRail` loses its `stanceLine`. Added: `Reel`'s
+  `state` = `no-word-back` and a `device` chip (`phone` | `desktop`, also
+  on `ReelMenu`); `reel.snackbar` and `.message` keyed by `state` beside
+  the unkeyed `Link copied`, with a rule entry, and `.icon`, `.close`,
+  `.action`; `ReelMenu`'s `own-remove-failed` on `reel.snackbar` with
+  `.icon` and `.close`.
+- **Feed, content and entry.** `FeedLockLost`'s body names no cause; the
+  browser's second back leaves the recovery code screen; a post's own
+  page counts as a seeing; `Back to the comments` from a comment's
+  tags-and-references sheet; the trace names things by kind and reads an
+  author's own citing comment as one step, `Cited it in your comment`,
+  another's note `@genesis cited it in their comment` (18:05, point 6);
+  a feeling about a topic keeps its records' line (369 closed); the post
+  page stacks its edited and failed-refresh lines (`PostDetail`'s `read`
+  = `changed-refresh-failed`); `KeyDecline` is registered with its two
+  fault lines (`answer` chip); a removed post's card and reference rows
+  open its page and a removed comment's row its thread; the join link's
+  cold open holds an empty frame. Another tab's key replacing the
+  ceremony's: the code road says the void code's snackbar, the decline
+  road ends silently (18:05, point 7).
+- **Profile and settings.** The figures read `Opinions received` ·
+  `Opinions given` (tabs `Received` · `Given`; a deleted account's
+  `This account gave no opinions.`); `Erase them and sign out` is best
+  effort and the `Didn't sign` rows follow the key; a sign-out that
+  clears a backed key asks first, `SignOutClear` (profile canvas 15 · 5,
+  its answer `settings.dialog.leave`), and a device holding no key signs
+  out with no dialog (18:05, point 4); the crop refuses a picture too big
+  as encoded at `Next` (`Save` in the app); a close tapped again reopens its dialog; a cold
+  open of one's own handle lands on the Profile tab; a return from one's
+  own signed edit lands at the top; a `Commented` row opens the post with
+  the sheet at the comment; a tab keeps its list while the profile is
+  open; the failed Revoke is drawn (`Invites`' `revoke` = `failed`, 385
+  closed); the failed reload stands over an empty tab (`ProfileApplicant`'s
+  `load`); §4 *Interaction states* says what text is selectable.
+  `ProfileEdit.md`'s Save lines and the crop's too-big place are open
+  with jakob.
+- **Also written.** A request with no answer within the build's set time
+  counts as no answer, the seal's signing never timed out (H10); two
+  failure lines of different acts stand one under the other in a card's
+  slot, each with its `Retry` (2026-12-08, 17:44; `RowSigning`'s
+  `failure` = `two-acts`); a picture too big as encoded is refused at its
+  upload with its reason and `Remove it` (`ComposeUploading`'s and
+  `ReplyPictures`' `upload` = `too-big`), and the line leaves
+  `ComposePickedErrors`; the homepage tile draws three stripes (386).
+- **Backlog:** 369, 381, 385 and 386 closed; filed: 387 to 397.
+- **Registry:** 261 → 263 boards (`KeyDecline`, `SignOutClear`), 10363 →
+  10509 board-paths, 2529 → 2535 distinct paths, 663 → 668 rule entries.
+  Removed: the break's two paths and one rule entry; no rule entry's text
+  changed.
+
 
 ## 14. The canvases
 
