@@ -456,7 +456,7 @@ fun ProfileScreen(
                         onRetry = onRetry,
                         onEdit = onEdit,
                         onOpenInvites = onOpenInvites,
-                        onOpenPost = onOpenPost,
+                        onOpenRecord = recordDoor(onOpenPost, onOpenComment),
                         onOpenSaved = onOpenSaved,
                         onOpenHistory = onOpenHistory,
                         onShareProfile = onShareProfile,
@@ -465,7 +465,6 @@ fun ProfileScreen(
                         onOpenOpinions = onOpenOpinions,
                         seen = seen,
                         onMention = onMention,
-                        onOpenComment = onOpenComment,
                     ),
                     banners = banners,
                     drillIn = onBack != null,
@@ -486,7 +485,8 @@ internal class ProfileActions(
     val onRetry: () -> Unit,
     val onEdit: () -> Unit,
     val onOpenInvites: () -> Unit,
-    val onOpenPost: (String) -> Unit,
+    /** A chronicle card's door ([recordDoor]). */
+    val onOpenRecord: (RecordLink) -> Unit,
     val onOpenSaved: () -> Unit,
     val onOpenHistory: () -> Unit,
     val onShareProfile: (String) -> Unit,
@@ -495,10 +495,17 @@ internal class ProfileActions(
     val onOpenOpinions: () -> Unit,
     val seen: ProfileSeen,
     val onMention: (profileId: String) -> Unit = {},
-    val onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
-) {
-    /** A chronicle card's door: its post, or its comment in the thread, landed on. */
-    fun open(link: RecordLink) = when (link) {
+)
+
+/**
+ * A chronicle card's door: its post, or its comment in the thread over its
+ * post, landed on (Profile.md:85, ProfileOther.md:93).
+ */
+internal fun recordDoor(
+    onOpenPost: (String) -> Unit,
+    onOpenComment: (postId: String, commentId: String) -> Unit,
+): (RecordLink) -> Unit = { link ->
+    when (link) {
         is RecordLink.ToPost -> onOpenPost(link.postId)
         is RecordLink.ToComment -> onOpenComment(link.postId, link.commentId)
     }
@@ -723,7 +730,7 @@ private fun ProfileColumn(
         if (state.listed == 0 && !state.rowsLoading && !state.pageFailed) {
             item(key = "empty") { TabEmpty(state.tab, state.applicant && state.own, view) }
         }
-        tabItems(state, view, cards, lockedReply, now, actions::open)
+        tabItems(state, view, cards, lockedReply, now, actions.onOpenRecord)
         item(key = "tail") {
             ChronicleTail(
                 paging = state.rowsLoading,
