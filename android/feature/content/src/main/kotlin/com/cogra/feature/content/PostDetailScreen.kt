@@ -25,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,12 +50,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.ActorChip
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
 import com.cogra.core.designsystem.RowLineSlotLines
+import com.cogra.core.designsystem.SeenCardsEffect
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberRowLineSlot
@@ -69,7 +72,9 @@ import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.DetailClip
 import com.cogra.core.designsystem.v2.media.MediaItem
 import com.cogra.core.designsystem.v2.media.MediaViewer
+import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.SensitiveVeil
+import com.cogra.core.designsystem.v2.media.SurfaceCover
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.CommentView
 import com.cogra.domain.LicenseChoice
@@ -227,6 +232,7 @@ fun PostDetailRoute(
             // reader left (PostDetailVideo.md:33): the stream is the entry under
             // this one, its place held.
             onClipTap = onBack.takeIf { from == POST_FROM_STREAM },
+            seen = viewModel.seenReports,
         )
     }
 }
@@ -408,6 +414,8 @@ fun PostDetailScreen(
      * opens the viewer, as from anywhere else (:35).
      */
     onClipTap: (() -> Unit)? = null,
+    /** Where the post block, once seen on this page, is reported (History.md:5). */
+    seen: PageSeenReports = PageSeenReports(),
 ) {
     // THE POST AS THIS DEVICE KNOWS IT NOW: a removal taken here — or on any
     // surface since this page was read — stands as its mark in place.
@@ -594,6 +602,7 @@ fun PostDetailScreen(
                                 stanceControl = stanceControl,
                                 saved = savedHost,
                                 onClipTap = onClipTap,
+                                seen = seen,
                             )
                         }
                     }
@@ -822,6 +831,7 @@ private fun PostDetailBody(
     saved: SavedHost?,
     /** The clip's tap back into the stream, where the reader came from it; null opens the viewer. */
     onClipTap: (() -> Unit)?,
+    seen: PageSeenReports,
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
@@ -853,6 +863,22 @@ private fun PostDetailBody(
         onTurn = { if (viewerAt == null) viewerAt = 0 },
     )
 
+    // THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
+    // History.md:5, :7): the block — clip and card, one row — is tracked as a
+    // list of one by the lists' own rule, wholly in view or both edges of a
+    // tall post. A removed post counts as its card does in a list. While a
+    // sheet, a dialog or the viewer covers the page, nothing under it is on
+    // screen; the opinion pad only pauses, and the post stays in view.
+    val layers = LocalCoveringLayers.current
+    SeenCardsEffect(
+        listState = listState,
+        nodeIdOf = { key -> post.id.takeIf { key == DETAIL_BLOCK_KEY } },
+        onSeen = seen.onSeen,
+        onEdgesSeen = seen.onEdgesSeen,
+        onCheckpoint = seen.onCheckpoint,
+        suspended = layers?.cover == SurfaceCover.Suspended || viewerAt != null,
+    )
+
     // The post is a card here too, edge to edge — on the boards the post
     // wears the card and the thread stands in its own sheet over it, not as
     // a second half of this page.
@@ -867,7 +893,7 @@ private fun PostDetailBody(
         contentPadding = PaddingValues(bottom = Space.x4),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
-        item {
+        item(key = DETAIL_BLOCK_KEY) {
             // THE CLIP HEADS THE COLUMN, FLUSH ON THE CARD (ruling 100,
             // `DetailClip.prompt.md:15` — "one block, no gap between them"),
             // and IN THE SAME ROW as the card: it scrolls with the page
@@ -1214,6 +1240,21 @@ internal const val DETAIL_CLIP_VEIL_TAG = "detail_clip_veil"
 
 /** The clip and the card as the one block the board draws, in the list's one row. */
 internal const val DETAIL_BLOCK_TAG = "detail_block"
+
+/** The block's row key, which the seen effect maps to the post on screen. */
+private const val DETAIL_BLOCK_KEY = "detail_block"
+
+/**
+ * Where a page reports its post block seen: the same three reports a list
+ * hands `SeenCardsEffect`. The defaults report nothing (previews, tests that
+ * do not read History).
+ */
+@Immutable
+data class PageSeenReports(
+    val onSeen: (nodeIds: List<String>) -> Unit = {},
+    val onEdgesSeen: (sightings: List<EdgeSighting>) -> Unit = {},
+    val onCheckpoint: () -> Unit = {},
+)
 
 private const val TARGET_TITLE_CHARS = 48
 private const val TARGET_SNIPPET_CHARS = 120
