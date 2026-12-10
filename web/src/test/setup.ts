@@ -14,6 +14,7 @@ import { resetSettlingForTests } from "@/lib/stance/settling";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { resetAnnouncerForTests } from "@/lib/release/newer-version-announcer";
+import { forgetAllOrigins } from "@/lib/reel/origin-memory";
 import { resetReaderStateForTests } from "@/lib/session/reader-state";
 import { resetClipMemoryForTests } from "@/lib/ui2/media/clip-memory";
 import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
@@ -60,6 +61,10 @@ beforeEach(() => {
 // The newer-version announcer's one read and one decision are per page load:
 // each test is a fresh load.
 beforeEach(resetAnnouncerForTests);
+// The list a stream was opened from is module state (`origin-memory.ts`): a
+// clip one test tapped would otherwise hand the next test's Saved, History or
+// tag page its list instead of a read.
+beforeEach(forgetAllOrigins);
 // The reader's account state is the session's one account read, module state
 // (`reader-state.ts`): an applicant one test staged must not lock the next.
 beforeEach(resetReaderStateForTests);

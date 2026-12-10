@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.references.MAX_REFERENCES
+import com.cogra.domain.saved.REMOVED_BY_AUTHOR
 import com.cogra.feature.content.R
 
 /**
@@ -314,7 +315,7 @@ internal fun ReferenceParametersDialog(
     AlertDialog(
         onDismissRequest = onDone,
         modifier = Modifier.testTag("${testTagPrefix}_reference_params"),
-        title = { Text(referenceLabel(row.target)) },
+        title = { Text(removedCitationName(row.target) ?: referenceLabel(row.target)) },
         text = {
             ReferenceParameterSliders(
                 relevance = row.relevance,
@@ -345,34 +346,57 @@ internal fun ReferenceParametersDialog(
 internal fun referenceLabel(target: ReferenceTargetView?): String = when (target) {
     is ReferenceTargetView.Profile ->
         stringResource(R.string.reference_chip_mention, target.handle)
-    is ReferenceTargetView.Content ->
+    // A removed target: the mark stands where the name stood (RefsSheet.md:11).
+    is ReferenceTargetView.Content -> if (target.removed) {
+        REMOVED_BY_AUTHOR
+    } else {
         target.title?.takeIf { it.isNotBlank() }
             ?: target.snippet?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.reference_chip_untitled)
+    }
     // The citation stands as a substrate fact whether or not this
     // instance can type its far end.
     null -> stringResource(R.string.reference_chip_unresolved)
+}
+
+/**
+ * What a removed target's controls and its pair's sheet call it: its kind and
+ * the mark, `Post, Removed by its author` — never the removed name
+ * (RefPairEdit.md:17-21; copy-voice "A standing citation whose target was
+ * removed"). Null for every live target.
+ */
+internal fun removedCitationName(target: ReferenceTargetView?): String? {
+    if (target !is ReferenceTargetView.Content || !target.removed) return null
+    val kind = when (target.kind) {
+        ReferenceContentKind.POST -> "Post"
+        ReferenceContentKind.COMMENT -> "Comment"
+    }
+    return "$kind, $REMOVED_BY_AUTHOR"
 }
 
 /** The author beside a quoted artifact; a mention is already its own name. */
 @Composable
 internal fun referenceSupporting(target: ReferenceTargetView?): String? = when (target) {
     is ReferenceTargetView.Content ->
-        target.authorHandle?.let { stringResource(R.string.reference_chip_mention, it) }
+        target.authorHandle?.takeUnless { target.removed }?.let { stringResource(R.string.reference_chip_mention, it) }
     else -> null
 }
 
-/** Which destination a reference chip opens, or null when none exists. */
+/**
+ * Which destination a reference chip opens, or null when none exists — a
+ * removed target opens nothing, because its name was the page's address
+ * (RefsSheet.md:11).
+ */
 internal fun referenceRoute(target: ReferenceTargetView?): ReferenceDestination? = when (target) {
     is ReferenceTargetView.Profile -> ReferenceDestination.Profile(target.handle)
-    is ReferenceTargetView.Content -> when (target.kind) {
-        ReferenceContentKind.POST -> ReferenceDestination.Post(target.id)
+    is ReferenceTargetView.Content -> when {
+        target.removed -> null
+        target.kind == ReferenceContentKind.POST -> ReferenceDestination.Post(target.id)
         // A comment has no permalink — it is read inside the post that
         // carries it, so the chip lands there. When the walk ran out of
         // levels the chip renders without a destination rather than
         // guessing at one.
-        ReferenceContentKind.COMMENT ->
-            target.containingPostId?.let { ReferenceDestination.Post(it) }
+        else -> target.containingPostId?.let { ReferenceDestination.Post(it) }
     }
     null -> null
 }

@@ -390,6 +390,7 @@ describe("fetchProfileChronicle", () => {
         face: null,
         cited: null,
         mentioned: null,
+        commentId: null,
       },
     ]);
     expect(outcome.value.endCursor).toBe("cursor-1");
@@ -512,6 +513,30 @@ describe("fetchProfileChronicle's removed rows", () => {
     return outcome.value.items;
   }
 
+  // Profile.md:85, ProfileOther.md:93: "tap a chronicle card for a tag or a
+  // citation of a comment -> the comment opens in its thread, landed on". The
+  // row carries the comment its door lands on; no other act does.
+  it("carries the tagged or cited comment for its door to land on, and no other act's", async () => {
+    const onPost = { __typename: "Post", id: "p-1" };
+    const [tagged, cited, removedTag, commented, taggedPost] = await rows([
+      record("r-t", "TAG", { target: comment("c-1", "Tagged words", null, onPost) }),
+      record("r-x", "REFERENCE", {
+        target: post("p-2", "The citing post"),
+        terminal: comment("c-2", "Cited words", null, onPost),
+      }),
+      record("r-tr", "TAG", { target: comment("c-3", null, removed, onPost) }),
+      record("r-c", "REVIEW", { target: post("p-1", "The parent"), terminal: comment("c-4", "Mine", null, onPost) }),
+      record("r-tp", "TAG", { target: post("p-1", "A post") }),
+    ]);
+    expect(tagged).toMatchObject({ label: "Tagged a comment", postId: "p-1", commentId: "c-1" });
+    expect(cited).toMatchObject({ label: "Cited a comment", postId: "p-1", commentId: "c-2" });
+    // A removed comment lands the same way, standing as its mark (:87).
+    expect(removedTag).toMatchObject({ snippet: "Removed by its author", postId: "p-1", commentId: "c-3" });
+    // A landed `Commented` row is ruled by no line: it opens its post, as before.
+    expect(commented).toMatchObject({ label: "Commented", postId: "p-1", commentId: null });
+    expect(taggedPost).toMatchObject({ label: "Tagged a post", postId: "p-1", commentId: null });
+  });
+
   it("reads a removed comment's row as removed, never its post's words", async () => {
     const [row] = await rows([
       record("r-c", "REVIEW", {
@@ -569,6 +594,19 @@ describe("fetchProfileChronicle's removed rows", () => {
       record("r-m", "PUBLISH", { target: post("p-6", null, { ...removed, by: "MODERATION" }) }),
     ]);
     expect(row).toMatchObject({ snippet: "Removed under the platform's rules" });
+  });
+
+  it("reads a citation of a thing a passed proposal removed in the platform's line (seam 546)", async () => {
+    const moderated = { ...removed, by: "MODERATION" };
+    const [ofPost, ofComment] = await rows([
+      record("r-mp", "REFERENCE", { target: post("p-3", "The citing post"), terminal: post("p-7", null, moderated) }),
+      record("r-mc", "REFERENCE", {
+        target: post("p-3", "The citing post"),
+        terminal: comment("c-7", null, moderated, { __typename: "Post", id: "p-5" }),
+      }),
+    ]);
+    expect(ofPost).toMatchObject({ label: "Cited a post", snippet: "Removed under the platform's rules" });
+    expect(ofComment).toMatchObject({ label: "Cited a comment", snippet: "Removed under the platform's rules" });
   });
 
   it("leaves a row whose thing stands unchanged, beside a removed one", async () => {

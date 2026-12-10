@@ -86,7 +86,7 @@ class FeedFirstPageLoadingTest {
 
     /** Neither the empty line nor the every-kind-off one stands while the page is read. */
     private fun noEmptyLine() {
-        count("feed_empty").assertCountEquals(0)
+        count("feed.empty").assertCountEquals(0)
         count("feed.nothing").assertCountEquals(0)
     }
 
@@ -133,30 +133,30 @@ class FeedFirstPageLoadingTest {
     fun aRetriedFirstPageTimesItsOwnWait() {
         render(FeedUiState(loading = false, transportFault = TransportFault.REFRESH))
         frame()
-        count("feed_transport_error").assertCountEquals(1)
-        compose.onNodeWithTag("feed_retry").performClick()
+        count("feed.fault").assertCountEquals(1)
+        compose.onNodeWithTag("feed.fault.retry").performClick()
         assertThat(refreshed).isEqualTo(1)
         // The view model asks again: `loading` goes up, the old fault still held.
         upTo(SLOW_MS - 50)
         hand(state.copy(loading = true))
-        count("feed_transport_error").assertCountEquals(0)
+        count("feed.fault").assertCountEquals(0)
         // The with-content line and its Retry never stand over a page not yet in.
-        count("feed_transport_banner").assertCountEquals(0)
-        count("feed_retry").assertCountEquals(0)
+        count("feed.refreshFault").assertCountEquals(0)
+        count("feed.fault.retry").assertCountEquals(0)
         drawnAt(SLOW_MS / 2)
         count(LOADING).assertCountEquals(0)
         noEmptyLine()
         drawnAt(SLOW_MS / 2 + FRAME_MS)
         loadingReads()
         spinners().assertCountEquals(0)
-        count("feed_transport_banner").assertCountEquals(0)
-        count("feed_retry").assertCountEquals(0)
+        count("feed.refreshFault").assertCountEquals(0)
+        count("feed.fault.retry").assertCountEquals(0)
 
         // The retry fails again: the no-cards fault is back as it was.
         hand(state.copy(loading = false))
-        count("feed_transport_error").assertCountEquals(1)
-        count("feed_retry").assertCountEquals(1)
-        count("feed_transport_banner").assertCountEquals(0)
+        count("feed.fault").assertCountEquals(1)
+        count("feed.fault.retry").assertCountEquals(1)
+        count("feed.refreshFault").assertCountEquals(0)
         count(LOADING).assertCountEquals(0)
     }
 
@@ -178,6 +178,6 @@ class FeedFirstPageLoadingTest {
     private companion object {
         const val FRAME_MS = 16L
         const val SLOW_MS = 200L
-        const val LOADING = "feed_first_page_loading"
+        const val LOADING = "feed.loading"
     }
 }

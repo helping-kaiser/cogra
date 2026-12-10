@@ -7,6 +7,8 @@
     <string name="topics_back_your_topics">Back to Your tags</string>
     <string name="topics_back_feed">Back to feed</string>
     <string name="topics_back_post">Back to the post</string>
+    <!-- From a comment's chips in the thread (TagPage.md:89). -->
+    <string name="topics_back_comments">Back to the comments</string>
     <string name="topics_back_profile">Back to the profile</string>
     <string name="topics_back_own_profile">Back to your profile</string>
     <string name="topics_back_saved">Back to Saved</string>
@@ -23,4 +25,16 @@
     <string name="topics_error_transport">Can\'t reach the server — this tag can\'t load right now.</string>
     <string name="topics_retry">Retry</string>
     <string name="topics_content_empty">Nothing carries this tag right now.</string>
+    <!-- Every tagged thing removed while the feed's Removed is off (TagPage.md:63). -->
+    <string name="topics_only_removed">Only removed things carry this tag right now.</string>
+    <!-- The quiet line under what stands: how many removed things the feed's filter
+         leaves out (TagPage.md:61; copy-voice, the tag's glimpse), the numeral kept. -->
+    <plurals name="topics_left_out">
+        <item quantity="one">%d removed thing isn\'t shown.</item>
+        <item quantity="other">%d removed things aren\'t shown.</item>
+    </plurals>
+    <!-- The "?" at the line's end: its dialog's title, also the dot's name (TagPage.md:65). -->
+    <string name="topics_left_out_help_title">Removed things</string>
+    <string name="topics_left_out_help_1">A removed post or comment still carries its tag. Its content is gone, but the thing is still there, so the tag counts it.</string>
+    <string name="topics_left_out_help_2">This list follows your feed\'s filter: while Removed is off there, removed things are left out here.</string>
 </resources>

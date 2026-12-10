@@ -84,9 +84,9 @@ export const KEY_RULES = {
   account: "the hidden person's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
   act: "the act's position in the chronicle, newest first, counted from 1 (the profile's chronicle)",
   actRow: "the row's position in the acts card, counted from 1 (ActsCard)",
-  application: "the asker's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
+  application: "the application's id, the lowercase UUID the wire carries (Invites' applications, a kept approval's row among them)",
   axis: "the axis's name as the terms print it, lowercased, each run of other characters one - (LicenseTerms)",
-  block: "the kind of thing the block holds — post, comment, person or topic (FeedEntryKinds' blocks)",
+  block: "the kind of thing the block holds — post, comment, person or tag (FeedEntryKinds' blocks)",
   card: "the post's id, the lowercase UUID the wire carries (PostCard)",
   claim: "the tagged thing's id, the lowercase UUID the wire carries — the post's or the comment's the claim stands above (TaggedRow, the tag page)",
   citation: "the citation's position in the list, newest first, counted from 1 (the cited-by sheet)",
@@ -95,9 +95,9 @@ export const KEY_RULES = {
   day: "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
   entry: "the saved thing's title, or an untitled post's stand-in (a words post's first line, a media post's kind and author's handle: Pictures by @ada, A video by @ada), lowercased, each run of other characters one - (Saved)",
   expiryOption: "the expiry's length as its row prints it, lowercased, each run of other characters one - (the invite's expiry chooser)",
-  frame: "the picture's position in the post's media, counted from 1 (MediaGallery)",
+  frame: "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
   group: "the id of the invite link its applications came through, the link's last path segment (Invites' application groups)",
-  heldTopic: "the held topic's name, without # (Your topics)",
+  heldTag: "the held tag's name, without # (Your tags)",
   link: "the invite link's id, the link's last path segment (Invites' live links)",
   notification: "the notification's position in the list, newest first, counted from 1 (Notifications)",
   opinion: "the opinion holder's id, the lowercase UUID the wire carries (the opinions sheet)",
@@ -109,12 +109,11 @@ export const KEY_RULES = {
   record: "the record's key, as the row prints it (the score's trace)",
   recent: "the recent query's words, lowercased, each run of other characters one -, none leading or trailing (Explore's recents)",
   reference: "the reference's position in the References section, counted from 1 (the tags-and-references sheet)",
-  redactedAccount: "the deleted account's actor id, the lowercase UUID the wire carries (the hidden-accounts sheet, where a deleted account has no handle left to key by)",
-  redactedTopic: "the held topic's id, as the wire carries it (Your topics, where a name moderation took away leaves no name to key by)",
-  redactedApplication: "the deleted asker's actor id, the lowercase UUID the wire carries (Invites' applications, where an asker who deleted their account has no handle left to key by)",
+  redactedAccount: "the deleted account's id, the lowercase UUID the wire carries (the hidden-accounts sheet)",
+  redactedTag: "the held tag's id, as the wire carries it (Your tags, where a name moderation took away leaves no name to key by)",
   redactedPerson: "the deleted person's id, the lowercase UUID the wire carries (Invites' people you let in, a person whose account was deleted)",
-  redactedRow: "the deleted account's actor id, the lowercase UUID the wire carries (the opinions page, where a person who deleted their account has no handle left to key by)",
-  redactedOpinion: "the deleted holder's actor id, the lowercase UUID the wire carries (the opinions sheet, where a holder who deleted their account has no handle left to key by)",
+  redactedRow: "the deleted account's id, the lowercase UUID the wire carries (the opinions page)",
+  redactedOpinion: "the deleted holder's id, the lowercase UUID the wire carries (the opinions sheet)",
   release: "the release's version, lowercased, each run of other characters one - (What's new's release cards)",
   row: "the id of the person the row names, the lowercase UUID the wire carries — the opinion's holder on the On tab, the one it is held on on the By tab (the opinions page)",
   result: "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
@@ -122,8 +121,9 @@ export const KEY_RULES = {
   tagCard: "the tag's id, the lowercase UUID the wire carries (the tag feed card)",
   topic: "the topic's title, lowercased, each run of other characters one -, none leading or trailing (About's topics)",
   thumb: "the picture's position in the draft's media, counted from 1 (PickedRow)",
+  unsigned: "the act's position on the Didn't sign page, newest first, counted from 1 (DidntSign)",
   tier: "the reading's position on its license axis, the least asked first, counted from 1 (LicenseAxis)",
-  seam: "the section the seam splits — people, topics or content — each section standing its own ranked head, then its own rest (Explore's search)",
+  seam: "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)",
   session: "the session's position in the list, this device first, counted from 1 (Settings' sessions)",
   stagedReference: "the reference's position in the staged set, counted from 1 (the screen that stages it)",
   step: "the step's position along its path, from the path's start, counted from 1 (the score's trace)",
@@ -258,10 +258,12 @@ export function joinNodePaths(markup, prefix, board, chips = null) {
  * empty for a node outside any keyed instance).
  */
 //
-// AN ELEMENT TWO CHIPS DRAW (seam 248): where one element's copies stand under
-// two chips — `EditCompose`'s `Sign the edit`, drawn at rest and in flight by
-// the `signing` chip and disabled by the `upload` chip's `failed` — each copy
-// keeps its own chip's value as its key, and the path's rule names both chips.
+// AN ELEMENT SEVERAL CHIPS DRAW (seam 248): where one element's copies stand
+// under more than one chip — `EditCompose`'s `Sign the edit`, drawn at rest and
+// in flight by the `signing` chip, disabled by the `upload` chip's `failed` and
+// `refused`, and held by `last`'s `settling` and `opened`'s `elsewhere` — each
+// copy keeps its own chip's value as its key, and the path's rule names every
+// chip, in the copies' document order.
 // The keys must still differ, which the join's (path, key) check enforces.
 const CHIP_RULE = /^the (\S+) chip's value — (.*)$/;
 function joinRules(path, set) {

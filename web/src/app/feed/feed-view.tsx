@@ -60,6 +60,8 @@ import {
   SIGN_IN_OR_JOIN,
 } from "@/lib/ui/borrowed-view-band";
 import { Button } from "@/lib/ui/button";
+import { InlineAction } from "@/lib/ui2/inline-action";
+import { useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { notificationsHref } from "@/lib/notifications/origin";
@@ -71,6 +73,7 @@ import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { ProfileFeedCard } from "@/lib/ui/profile-feed-card";
 import { TagFeedCard } from "@/lib/ui/tag-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -93,7 +96,10 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeOutcomeOf } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, composeOutcomeOf, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fateOf } from "@/lib/compose/sealed-draft";
+import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
 import {
   forgetFeedSheet,
   recallFeed,
@@ -265,6 +271,27 @@ const FILTER_SHEET: DataNode = { path: "feed.filterSheet" };
 const NOTHING: DataNode = { path: "feed.nothing" };
 
 /** FeedNothing.md:5 and its way back (:7). */
+/**
+ * The feed's own read that got no answer (Feed.md:17, :21): the house line's
+ * noun form, `the feed` and never `posts` — the filter can show more than
+ * posts (`_shared.jsx` `FeedFirstPage`, jakob 2026-11-30, 16e).
+ */
+export const FEED_FAULT = "Can't reach the server — the feed can't load right now.";
+const FAULT: DataNode = { path: "feed.fault" };
+const LOADING: DataNode = { path: "feed.loading" };
+/** The first page says `Loading…` only once it is this late (Feed.md:15). */
+export const FIRST_LOADING_AFTER_MS = 200;
+const REFRESH_FAULT: DataNode = { path: "feed.refreshFault" };
+/** A member's empty feed (Feed.md:29), `FeedFirstPage`'s `EmptyState`. */
+export const NOTHING_HERE_YET = "Nothing here yet — write the first post.";
+/** An applicant's empty feed (Feed.md:31, ApplicantFeed.md:19): they cannot post, so the line alone. */
+export const NOTHING_HERE_YET_APPLICANT = "Nothing here yet.";
+const EMPTY: DataNode = { path: "feed.empty" };
+/** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
+export const COULDNT_LOAD_MORE = "Couldn't load more";
+const MORE_FAULT: DataNode = { path: "feed.moreFault" };
+/** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
+export const MORE_LOADING_AFTER_MS = 200;
 export const SHOWING_NOTHING = "Everything is switched off.";
 export const SHOW_POSTS_AGAIN = "Show posts again";
 
@@ -379,6 +406,9 @@ export function FeedView({
   // `KeyCeremony` for one that has none, and no board carries both.
   const progress = useRegistrationProgress();
   const noKeyYet = progress?.kind === "awaitingApproval" && !progress.keyAttached;
+  // The same account state every door into the composer reads: an applicant
+  // cannot post, so their empty line never asks for a post (Feed.md:31).
+  const applicant = useReaderIsApplicant();
   const client = useApolloClient();
   const guard = useAuthGuard();
   const phase = useAuthPhase();
@@ -388,7 +418,24 @@ export function FeedView({
   // still what is cut from it. Signed out, there is no reader and no record.
   const reader = phase === "signedIn" ? account : null;
   const router = useRouter();
-  const outcome = composeOutcomeOf(useSearchParams().get("compose"));
+  const search = useSearchParams();
+  const outcome = composeOutcomeOf(search.get("compose"));
+  const outcomeAt = composeNoticeAt(search.get("at"));
+  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:101) arrives
+  // here: the feed asks after the reader's waiting profile writes as it opens
+  // — one read per waiting write, none when none waits — and the notice
+  // stands until its Dismiss (`profile-change-fate.ts`).
+  const profileChangeExpired = useProfileChangeExpired();
+  const profileChangeExpiredAt = useProfileChangeExpiredAt();
+  // Whether the post's card is the newer of the two did-not-land cards
+  // (ComposeExpired.md:17), and so stands first.
+  const postLeads = postNoticeLeads(outcomeAt, profileChangeExpiredAt);
+  useEffect(() => {
+    if (reader === null) return;
+    void profileChangeFates
+      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      .catch(() => {});
+  }, [reader, client, guard]);
   const host = useScrollHost();
   // Read ONCE, at mount, through a lazy state initializer — the one thing
   // that may be read during render and never changes under it. What the feed
@@ -502,6 +549,10 @@ export function FeedView({
   );
   const [loading, setLoading] = useState(remembered === null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Which next-page read is out, and which one has run 200ms late: the timer
+  // marks the read it was started for, so an answered read is never shown late.
+  const [moreRead, setMoreRead] = useState(0);
+  const [lateMore, setLateMore] = useState<number | null>(null);
   const [transportFault, setTransportFault] = useState<TransportFault | null>(null);
   // THE FEED'S ONE SNACKBAR (`feed.snackbar`): a copied link, and the
   // aftermath of what the card menus did.
@@ -793,6 +844,7 @@ export function FeedView({
     const feed = feedRef.current;
     if (loadingMore || !hasNextPage || endCursor === null || feed === null) return;
     const mine = ask.current;
+    setMoreRead((read) => read + 1);
     setLoadingMore(true);
     const outcome = await feed.window(Number(endCursor), io);
     if (!alive.current) return;
@@ -820,6 +872,23 @@ export function FeedView({
     onReach: loadMore,
     enabled: hasNextPage && transportFault !== "append",
   });
+  useEffect(() => {
+    if (!loadingMore) return;
+    const timer = window.setTimeout(() => setLateMore(moreRead), MORE_LOADING_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [loadingMore, moreRead]);
+  const moreLate = loadingMore && lateMore === moreRead;
+  // A failed page's row holds through the first 200ms of its Retry, so a
+  // quick answer never flashes it; past that `Loading…` stands in its place.
+  const moreFaultShown = hasNextPage && transportFault === "append" && !moreLate;
+  const moreLoadingShown = loadingMore && (transportFault !== "append" || moreLate);
+  // THE FIRST PAGE'S WAIT (Feed.md:15): `feed.loading` stands in the posts'
+  // place only once the read is 200ms late, so a quick answer never flashes
+  // it; and over posts already on screen the system draws no wait of its own
+  // (:119-123). A Retry of the empty list's fault holds the fault until then,
+  // and `Loading…` takes its place once the read is late (:19).
+  const firstLate = useWaitedPast(loading && posts.length === 0, FIRST_LOADING_AFTER_MS);
+  const faultShown = transportFault === "refresh" && !firstLate;
   // WHAT IS DRAWN: the held pages less the hidden people's rows (FeedHidden.md
   // :3) — they leave, the rows behind move up, and nothing marks the space.
   // The pages themselves keep them, so Undo stands the feed as it was (:11)
@@ -978,48 +1047,6 @@ export function FeedView({
       <div className="flex flex-col gap-4 px-6 py-4 [&:not(:has(>:not(section:empty)))]:hidden">
         {/* The account-status banners ride the active tab (design.md §6). */}
         {phase === "signedIn" && <StatusBanners />}
-        {transportFault === "refresh" && (
-          <div className="flex items-center gap-3">
-            {/* With posts on screen the fault means "stale", not "gone":
-                the loaded posts stay readable under this banner. A failed
-                page fetch surfaces where the page would have been instead
-                (web.md "Design guidelines", the Android twin). */}
-            <TransportError
-              testId="feed-transport-error"
-              message={
-                posts.length > 0
-                  ? "Can't reach the server — new posts can't load right now."
-                  : undefined
-              }
-            />
-            <Button
-              testId="feed-retry"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLoading(true);
-                refresh();
-              }}
-            >
-              Retry
-            </Button>
-          </div>
-        )}
-        {loading && (
-          <p
-            role="status"
-            aria-live="polite"
-            data-testid="feed-loading"
-            className="text-body-medium text-on-surface-variant"
-          >
-            Loading…
-          </p>
-        )}
-        {!loading &&
-          transportFault === null &&
-          filter.kinds.length > 0 &&
-          shown.length === 0 &&
-          !hasNextPage && <p data-testid="feed-empty">Nothing here yet — write the first post.</p>}
       </div>
       {/* EVERY KIND OFF (FeedNothing.md): the empty state stands alone — no
           seen separator, no rows — says what is off, and offers the way back.
@@ -1070,15 +1097,84 @@ export function FeedView({
           {phase === "signedIn" && (
             <li ref={setApplicantHead} className="flex flex-col gap-2 empty:hidden" data-testid="feed-applicant-cards" />
           )}
-          {/* What the wizard just did, if anything: a task card at the head of
-              the list, full width like the posts under it (ComposeExpired).
-              Dismissing drops the query value, so the notice cannot come
-              back on a reload. */}
-          {outcome !== null && (
-            <li>
+          {/* THE DID-NOT-LAND CARDS, newest first as DidntSign's rows stand
+              (ComposeExpired.md:17, jakob 2026-12-04 question 13): what the
+              wizard just did — a task card at the head of the list, full
+              width like the posts under it, whose Dismiss drops the query
+              value so it cannot come back on a reload — and the profile
+              family of the same card (:13), kept on the device until Dismiss. */}
+          {outcome !== null && postLeads && (
+            <li key="post">
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
             </li>
           )}
+          {phase === "signedIn" && profileChangeExpired && (
+            <li key="profile">
+              <ProfileChangeNotice onDismiss={() => profileChangeFates.dismiss()} />
+            </li>
+          )}
+          {outcome !== null && !postLeads && (
+            <li key="post">
+              <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
+          {/* THE FEED'S OWN LINES STAND IN THE POSTS' PLACE (Feed.md:13, jakob
+              2026-11-30; `FeedFirstPage`): below every head card above, each
+              at the board's 16px inset, and the refresh fault directly above
+              the first post (:21). The head cards come from other reads, and a
+              fault is said where the thing it is about stands. */}
+          {faultShown && (
+            <li key="fault" className="px-4">
+              {/* With posts on screen the fault means "stale", not "gone": the
+                  loaded posts stay readable under it, Retry beside the line
+                  (:21, `refreshFault`). With nothing on screen it is the whole
+                  list's fault, the line over an outlined Retry (:17, `fault`). */}
+              <div
+                className={posts.length > 0 ? "flex items-center gap-3" : "flex flex-col items-start gap-3 py-2"}
+                {...testAttributes(posts.length > 0 ? REFRESH_FAULT : FAULT)}
+              >
+                <TransportError testId="feed-transport-error" message={FEED_FAULT} />
+                <Button
+                  testId="feed-retry"
+                  variant="outline"
+                  size="sm"
+                  selfStart={posts.length === 0}
+                  node={part(posts.length > 0 ? REFRESH_FAULT : FAULT, "retry")}
+                  onClick={() => {
+                    setLoading(true);
+                    refresh();
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            </li>
+          )}
+          {firstLate && (
+            <li key="loading" className="px-4">
+              <p
+                role="status"
+                aria-live="polite"
+                {...testAttributes(LOADING)}
+                className="text-body-medium text-on-surface-variant"
+              >
+                Loading…
+              </p>
+            </li>
+          )}
+          {!loading &&
+            transportFault === null &&
+            filter.kinds.length > 0 &&
+            shown.length === 0 &&
+            !hasNextPage && (
+              <li key="empty" className="px-4">
+                <EmptyState
+                  testId="feed-empty"
+                  node={EMPTY}
+                  title={applicant ? NOTHING_HERE_YET_APPLICANT : NOTHING_HERE_YET}
+                />
+              </li>
+            )}
           {shown.map((post, index) => (
             <Fragment key={post.id}>
               {index === seenFrom && <SeenSeparator />}
@@ -1134,29 +1230,25 @@ export function FeedView({
           ))}
         </ul>
       </StageHost>
+      {/* A NEXT PAGE THAT DID NOT ARRIVE ends the list (Feed.md:25; `Feed`'s
+          `load` = `more`, `ProfileMoreFailed`'s row): the posts on screen
+          stay, and the quiet line with its inline Retry stands where the page
+          would have — never the error colour, never the top-of-page fault. */}
+      {moreFaultShown && (
+        <div className="px-3">
+          <p role="alert" className="m-0 px-1 pb-4 pt-2 text-body-medium text-on-surface-variant" {...testAttributes(MORE_FAULT)}>
+            {COULDNT_LOAD_MORE} <span aria-hidden="true">—</span>{" "}
+            <InlineAction size="sm" node={part(MORE_FAULT, "retry")} onClick={() => void loadMore()}>
+              Retry
+            </InlineAction>
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-4 px-6 pt-4">
         {/* The slot the next page fills. At rest it is empty — the page comes
             because the reader kept going. In flight it is the list's own
-            loading line, and a page that did not arrive stands here with its
-            way back (`ProfileMoreFailed`, the drawn twin of this row). */}
-        {hasNextPage && transportFault === "append" && (
-          <div className="flex items-center justify-center gap-3">
-            <TransportError
-              testId="feed-load-more-error"
-              message="Can't reach the server — new posts can't load right now."
-            />
-            <Button
-              testId="feed-load-more-retry"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadMore()}
-              disabled={loadingMore}
-            >
-              Retry
-            </Button>
-          </div>
-        )}
-        {loadingMore && (
+            loading line. */}
+        {moreLoadingShown && (
           <p
             role="status"
             aria-live="polite"
@@ -1253,6 +1345,8 @@ export function FeedView({
           post={commentsPost}
           store={store}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to the post, opened from the feed.
+          from={FROM}
         />
       )}
     </main>

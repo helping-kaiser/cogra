@@ -35,6 +35,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +90,34 @@ class AvatarFlowViewModel @Inject constructor(
     }
 
     fun onSourceRatio(ratio: Float) = _state.update { it.copy(sourceRatio = ratio) }
+
+    private var settlingWatch: Job? = null
+
+    /**
+     * THE BADGE'S CROP HOLDS WHILE THE LAST CHANGE SETTLES (AvatarCrop.md:27-33).
+     * One profile change is in flight at a time: the server refuses a second
+     * while the first is unlanded, so the crop reads where the profile stands
+     * and, while it is pending, asks again once per epoch close until it
+     * lands — or its did-not-land card arrives, which leaves it landed too. A
+     * read with no answer says nothing: the hold stands as it was and asks
+     * again. Called by the route only when the crop was opened from the badge.
+     */
+    fun watchSettling() {
+        if (settlingWatch?.isActive == true) return
+        settlingWatch = viewModelScope.launch {
+            while (true) {
+                when (val read = profiles.myProfileLanded()) {
+                    is Outcome.Success -> {
+                        val held = read.value == false
+                        _state.update { it.copy(settling = held) }
+                        if (!held) return@launch
+                    }
+                    is Outcome.Refused, is Outcome.Failed -> Unit
+                }
+                delay(SETTLING_POLL_MS)
+            }
+        }
+    }
 
     /**
      * The framing, reported by the crop stage after every composition.
@@ -145,7 +174,11 @@ class AvatarFlowViewModel @Inject constructor(
         fun onSign() {
             if (!_state.value.canSign) return
             _state.update { it.copy(signing = true, fault = null) }
-            val act = AvatarChangeSigning(attempt, AvatarSigningDeps(profiles, signer, signedProfile, identity))
+            val act = AvatarChangeSigning(
+                upload = attempt,
+                uploadAgain = framedUpload(_state.value),
+                deps = AvatarSigningDeps(profiles, signer, signedProfile, identity),
+            )
             viewModelScope.launch {
                 val outcome = changes.sign(act::sign)
                 _state.update { it.answered(outcome) }
@@ -170,16 +203,29 @@ class AvatarFlowViewModel @Inject constructor(
         }
     }
 
+    /**
+     * One upload of the picture framed in [state], as values only: the act
+     * may outlive this ViewModel and sends it again from the head's Retry.
+     */
+    private fun framedUpload(state: AvatarFlowState): suspend () -> AvatarUpload {
+        val uri = state.uri
+        val crop = state.crop ?: CropSpec(targetRatio = AVATAR_RATIO)
+        val processor = processor
+        val media = media
+        return { uri?.let { uploaded(it, crop, processor, media) } ?: AvatarUpload.Refused(UNREADABLE) }
+    }
+
     private fun startUpload() {
         val current = _state.value
-        val uri = current.uri ?: return
+        current.uri ?: return
         if (current.upload is AvatarUpload.Done) return
         upload?.cancel()
         _state.update { it.copy(upload = AvatarUpload.Running) }
         val answer = CompletableDeferred<AvatarUpload>()
         attempt = answer
+        val send = framedUpload(current)
         upload = appScope.launch {
-            val next = uploaded(uri, current.crop ?: CropSpec(targetRatio = AVATAR_RATIO), processor, media)
+            val next = send()
             _state.update { if (attempt === answer) it.copy(upload = next) else it }
             answer.complete(next)
         }.also { job ->
@@ -202,6 +248,9 @@ class AvatarFlowViewModel @Inject constructor(
 
 /** A circle-masked square (D13's fixed avatar crop). */
 private const val AVATAR_RATIO = 1f
+
+/** How often a held crop asks whether the last change has landed: one epoch close (deployment.md, 3 s). */
+internal const val SETTLING_POLL_MS = 3_000L
 
 private const val UNREADABLE = "That file could not be read as a picture."
 
@@ -264,15 +313,22 @@ private class AvatarSigningDeps(
  * outlive it, and it is what the head's Retry signs again.
  */
 private class AvatarChangeSigning(
-    private val upload: Deferred<AvatarUpload>,
+    /** The seal's own upload, which the press waits on. */
+    private var upload: Deferred<AvatarUpload>,
+    /** The same framed picture, uploaded again. */
+    private val uploadAgain: suspend () -> AvatarUpload,
     private val deps: AvatarSigningDeps,
 ) {
+    /** Runs so far. [ProfileChanges] runs one act's signings one after another, never two at once. */
+    private var runs = 0
+
     suspend fun sign(pressing: StillPressing): ProfileChangeOutcome = with(deps) {
+        val again = runs++ > 0
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // prepared or signed (:53).
         if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
-        val picture = upload.await() as? AvatarUpload.Done ?: return ProfileChangeOutcome.UploadFailed
+        val picture = picture(again) as? AvatarUpload.Done ?: return ProfileChangeOutcome.UploadFailed
         // `prepareProfileUpdate` takes the FULL intended field set — a null bio
         // or website clears it — so a picture-only change re-states the rest
         // as it stands now. A bare picture would silently wipe the bio.
@@ -296,6 +352,21 @@ private class AvatarChangeSigning(
         // The account may have changed while the upload or the prepare ran.
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
         signPrepared(prepared, sent, picture, profile.id)
+    }
+
+    /**
+     * The picture this run signs with. The press waits on the seal's own
+     * upload, and a failed one drops the press with nothing signed
+     * (AvatarSeal.md:21). A later run is the change signed again from its
+     * Retry: nothing of a failed act can have been taken, so it is signed
+     * again (DidntSign.md:23) — and a picture that never reached CoGra is
+     * uploaded again first, as the seal's own Retry does (AvatarSeal.md:23).
+     * A picture the server refused is never sent again (AvatarSeal.md:77).
+     */
+    private suspend fun picture(again: Boolean): AvatarUpload {
+        val held = upload.await()
+        if (!again || held !is AvatarUpload.Failed) return held
+        return uploadAgain().also { upload = CompletableDeferred(it) }
     }
 
     /** The prepared change, signed and — taken — laid over the head. */

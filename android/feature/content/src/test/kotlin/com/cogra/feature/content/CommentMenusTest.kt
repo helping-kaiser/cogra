@@ -286,6 +286,25 @@ class CommentMenusTest {
         compose.onNodeWithTag("postDetail.reportSheet.title").assertTextEquals("Report this comment?")
     }
 
+    /** ReportConfirm.md:13 over the thread — the comment's sheet carries the same fault line and Retry. */
+    @Test
+    fun theCommentsConfirmCarriesARefusalAboveThePair() {
+        val node = DataNode("postDetail") / "reportSheet"
+        compose.setContent {
+            ReportConfirmSheet(
+                kind = ReportKind.Comment,
+                sending = false,
+                fault = ReportFault.Refused,
+                onReport = {},
+                onDismiss = {},
+                testTag = "t",
+                node = node,
+            )
+        }
+        compose.onNodeWithTag("t_line").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("postDetail.reportSheet.report").assertTextEquals("Retry")
+    }
+
     // -- Off the thread --
 
     private val host = SnackbarHostState()

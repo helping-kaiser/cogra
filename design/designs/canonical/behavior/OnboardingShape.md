@@ -8,6 +8,8 @@ ALWAYS the drawn pad takes no input
 
 ALWAYS each face on an edge is spoken by its anchor's own words
 
+ALWAYS the reader's own face, captioned you, is the reader's own picture, and their monogram where they have none
+
 ALWAYS the dots are an indicator and never a control, spoken Step 2 of 5
 
 WHEN tap Next -> the third card opens

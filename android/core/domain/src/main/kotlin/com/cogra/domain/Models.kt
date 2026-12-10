@@ -100,6 +100,12 @@ data class UserProfile(
      * keeps the veil ([com.cogra.domain.settings.unveilsSensitive]).
      */
     val contentFilteringSeverityLevel: Int? = null,
+    /**
+     * The account's attached actor public key (base64), null before the key
+     * ceremony — what the device's slot is checked against
+     * ([com.cogra.domain.identity.holdsAccountKey]).
+     */
+    val actorPubkey: String? = null,
 )
 
 /** A minimal reference to another actor, as the actor chip renders it. */
@@ -730,6 +736,21 @@ sealed interface ReferenceTargetView {
          * picker's lookup.
          */
         val coverUrl: String? = null,
+        /**
+         * The post or comment was removed — by its author, or with its
+         * account's content sweep, which read alike. Its [title] and
+         * [snippet] are gone with it: the citation still stands, and every
+         * surface draws `Removed by its author` where the name stood
+         * (RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:17-21).
+         */
+        val removed: Boolean = false,
+        /**
+         * Who removed it, where [removed]: the reference row reads a passed
+         * proposal's removal in the platform's line by it (seam 546); the
+         * staged and picked rows keep `Removed by its author` for every
+         * agent until jakob answers (design backlog 352).
+         */
+        val removedBy: RemovalAgent? = null,
     ) : ReferenceTargetView
 }
 
@@ -976,6 +997,12 @@ data class ProfileComment(
 sealed interface RecordLink {
     /** The row opens this post. */
     data class ToPost(val postId: String) : RecordLink
+
+    /**
+     * The row opens [commentId] in its thread over [postId], landed on: a tag
+     * or a citation of a comment (Profile.md:85, ProfileOther.md:93).
+     */
+    data class ToComment(val postId: String, val commentId: String) : RecordLink
 }
 
 /**

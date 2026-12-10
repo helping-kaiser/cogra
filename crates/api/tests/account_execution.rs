@@ -959,6 +959,112 @@ async fn execution_deletes_the_device_locks(pool: PgPool) {
     );
 }
 
+/// The account's own notification list and its seen pointer go at
+/// execution: only the account ever read them. Another reader's row that
+/// names the account as its actor stands, and so does that reader's seen
+/// pointer.
+///
+/// Execution deletes the account's own notification list and keeps other readers' rows naming it.
+/// ´claim:deletion:execution-deletes-the-own-notification-list´
+#[sqlx::test(migrations = "../../migrations")]
+async fn execution_deletes_the_own_notification_list(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let kel = member(&rig, "kel").await;
+    let sols = post(&rig, &sol, "The tide came in.").await;
+    comment(&rig, &kel, &sols, "And went out.").await;
+    let kels = post(&rig, &kel, "Salt flats.").await;
+    comment(&rig, &sol, &kels, "Bright ones.").await;
+    sqlx::query(
+        "INSERT INTO user_notification_state (user_id, seen_at) VALUES ($1, NOW()), ($2, NOW())",
+    )
+    .bind(sol.id)
+    .bind(kel.id)
+    .execute(&rig.pool)
+    .await
+    .expect("seen pointers");
+    let own = "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1";
+    let naming = "SELECT COUNT(*) FROM user_notifications WHERE actor_id = $1";
+    let pointer = "SELECT COUNT(*) FROM user_notification_state WHERE user_id = $1";
+    assert_eq!(
+        count(&rig, own, sol.id).await,
+        1,
+        "kel's comment reached sol"
+    );
+    assert_eq!(
+        count(&rig, naming, sol.id).await,
+        1,
+        "sol's comment reached kel"
+    );
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    pass_deadline(&rig, sol.id).await;
+
+    assert_eq!(tick(&rig).await.executed, vec![sol.id]);
+
+    assert_eq!(count(&rig, own, sol.id).await, 0, "the own list is deleted");
+    assert_eq!(
+        count(&rig, pointer, sol.id).await,
+        0,
+        "its seen pointer too"
+    );
+    let kels_row_naming_sol: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1 AND actor_id = $2",
+    )
+    .bind(kel.id)
+    .bind(sol.id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("count");
+    assert_eq!(
+        kels_row_naming_sol, 1,
+        "another reader's row naming the account stands"
+    );
+    assert_eq!(
+        count(&rig, pointer, kel.id).await,
+        1,
+        "and its seen pointer"
+    );
+}
+
+/// The execution leaves no list to refill: a comment landing after it on
+/// the post the account left standing writes no row for the account.
+///
+/// An executed account gathers no new notification rows.
+/// ´claim:deletion:an-executed-account-gathers-no-new-notifications´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_executed_account_gathers_no_new_notifications(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let kel = member(&rig, "kel").await;
+    let sols = post(&rig, &sol, "The tide came in.").await;
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    pass_deadline(&rig, sol.id).await;
+    assert_eq!(tick(&rig).await.executed, vec![sol.id]);
+
+    comment(&rig, &kel, &sols, "Late, but here.").await;
+
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM mirror_records r JOIN actors a ON a.realization_address = r.author
+             WHERE a.id = $1 AND r.family = 'review'",
+            kel.id
+        )
+        .await,
+        1,
+        "the comment landed"
+    );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1",
+            sol.id
+        )
+        .await,
+        0
+    );
+}
+
 /// A profile revision the account signed before the claim and that lands
 /// after the execution lands reduced: no display row shows its words.
 ///
@@ -1155,6 +1261,88 @@ async fn an_executed_applicant_never_lands(pool: PgPool) {
     );
 }
 
+/// A decision taken on an executed applicant's application after the
+/// execution writes it no row: the late vouch's taken signing does not
+/// report APPLICATION_APPROVED, and a close does not report
+/// APPLICATION_REJECTED.
+///
+/// No decision on an executed applicant's application writes it a notification row.
+/// ´claim:deletion:an-executed-applicant-gathers-no-decision-rows´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_executed_applicant_gathers_no_decision_rows(pool: PgPool) {
+    let rig = rig(pool);
+    let mira = member(&rig, "mira").await;
+    let noa = registered_applicant(&rig, &mira, "noa").await;
+    confirmed(&rig, &noa.token, &noa.email, false).await;
+    pass_deadline(&rig, noa.id).await;
+    assert_eq!(tick(&rig).await.executed, vec![noa.id]);
+    let own = "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1";
+
+    sign(&rig, &mira.key, noa.vouch).await;
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM staged_writes WHERE id = $1 AND state IN ('relaying', 'landed')",
+            noa.vouch
+        )
+        .await,
+        1,
+        "the vouch's signing was taken"
+    );
+    assert_eq!(count(&rig, own, noa.id).await, 0, "no APPLICATION_APPROVED");
+
+    let path = application_of(&rig, noa.id).await;
+    sqlx::query("UPDATE auth_applications SET rejected_at = NOW() WHERE id = $1")
+        .bind(path)
+        .execute(&rig.pool)
+        .await
+        .expect("closes");
+    let mut conn = rig.pool.acquire().await.expect("conn");
+    let written = postgres_store::notifications::write_rejected(&mut conn, &[path])
+        .await
+        .expect("writes");
+    drop(conn);
+    assert_eq!(written, 0, "no APPLICATION_REJECTED");
+    assert_eq!(count(&rig, own, noa.id).await, 0);
+}
+
+/// An executed member's queue reports nothing to it: an applicant on its
+/// link becoming approvable afterwards writes no APPLICATION_APPROVABLE
+/// row, and a landing on its vouch no INVITE_LANDED row.
+///
+/// No transition writes an executed approver a notification row.
+/// ´claim:deletion:an-executed-approver-gathers-no-queue-rows´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_executed_approver_gathers_no_queue_rows(pool: PgPool) {
+    let rig = rig(pool);
+    let mira = member(&rig, "mira").await;
+    let ivy = invited_applicant(&rig, &mira, "ivy").await;
+    confirmed(&rig, &mira.token, &mira.email, false).await;
+    pass_deadline(&rig, mira.id).await;
+    assert_eq!(tick(&rig).await.executed, vec![mira.id]);
+    let own = "SELECT COUNT(*) FROM user_notifications WHERE user_id = $1";
+
+    let key = ActorKey::generate();
+    onboarding::attach_actor_key(&rig.pool, ivy.id, key.public_key_bytes(), key.address())
+        .await
+        .expect("attaches");
+    assert_eq!(
+        count(&rig, own, mira.id).await,
+        0,
+        "no APPLICATION_APPROVABLE"
+    );
+
+    let path = application_of(&rig, ivy.id).await;
+    let mut conn = rig.pool.acquire().await.expect("conn");
+    let written =
+        postgres_store::notifications::write_landed(&mut conn, path, mira.id, ivy.id, "record")
+            .await
+            .expect("writes");
+    drop(conn);
+    assert_eq!(written, 0, "no INVITE_LANDED");
+    assert_eq!(count(&rig, own, mira.id).await, 0);
+}
+
 /// An applicant whose admission Registration landed, its vouch staged but
 /// unsigned — the husk path's account.
 struct Registered {
@@ -1165,6 +1353,56 @@ struct Registered {
 }
 
 async fn registered_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> Registered {
+    let Invited { id, email, token } = invited_applicant(rig, inviter, handle).await;
+    let key = ActorKey::generate();
+    onboarding::attach_actor_key(&rig.pool, id, key.public_key_bytes(), key.address())
+        .await
+        .expect("attaches");
+    let path = application_of(rig, id).await;
+    let mut prepared = onboarding::approve_applicants(
+        &rig.pool,
+        &StandInBoundary(rig.standin.clone()),
+        &OnboardingConfig::default(),
+        &SigningBudget::UNLIMITED,
+        inviter.id,
+        &[Approval {
+            application: path,
+            p_d: 0.4,
+            p_i: 0.2,
+        }],
+    )
+    .await
+    .unwrap_or_else(|e| panic!("approves: {e:?}"));
+    let vouch = prepared.remove(0).id;
+    let registration = staged::list_for_actor(&rig.pool, id)
+        .await
+        .expect("lists")
+        .into_iter()
+        .find(|w| {
+            w.proposal.body.family == Family::Registration
+                && w.proposal.body.asserted_parents.is_empty()
+                && w.state != StagedState::Expired
+        })
+        .expect("a staged admission Registration");
+    sign(rig, &key, registration.id).await;
+    rig.close_and_ingest().await;
+    Registered {
+        id,
+        email,
+        token,
+        vouch,
+    }
+}
+
+/// An applicant registered through the inviter's link with its address
+/// verified — no key attached yet, so not approvable.
+struct Invited {
+    id: Uuid,
+    email: String,
+    token: String,
+}
+
+async fn invited_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> Invited {
     let link: Uuid = rig
         .gql(
             Some(&inviter.token),
@@ -1205,50 +1443,18 @@ async fn registered_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> 
         .execute(&rig.pool)
         .await
         .expect("verifies");
-    let key = ActorKey::generate();
-    onboarding::attach_actor_key(&rig.pool, id, key.public_key_bytes(), key.address())
-        .await
-        .expect("attaches");
-    let path: Uuid = sqlx::query_scalar(
+    Invited { id, email, token }
+}
+
+/// The account's first application.
+async fn application_of(rig: &WireRig, account: Uuid) -> Uuid {
+    sqlx::query_scalar(
         "SELECT id FROM auth_applications WHERE account_id = $1 ORDER BY created_at LIMIT 1",
     )
-    .bind(id)
+    .bind(account)
     .fetch_one(&rig.pool)
     .await
-    .expect("path");
-    let mut prepared = onboarding::approve_applicants(
-        &rig.pool,
-        &StandInBoundary(rig.standin.clone()),
-        &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
-        inviter.id,
-        &[Approval {
-            application: path,
-            p_d: 0.4,
-            p_i: 0.2,
-        }],
-    )
-    .await
-    .unwrap_or_else(|e| panic!("approves: {e:?}"));
-    let vouch = prepared.remove(0).id;
-    let registration = staged::list_for_actor(&rig.pool, id)
-        .await
-        .expect("lists")
-        .into_iter()
-        .find(|w| {
-            w.proposal.body.family == Family::Registration
-                && w.proposal.body.asserted_parents.is_empty()
-                && w.state != StagedState::Expired
-        })
-        .expect("a staged admission Registration");
-    sign(rig, &key, registration.id).await;
-    rig.close_and_ingest().await;
-    Registered {
-        id,
-        email,
-        token,
-        vouch,
-    }
+    .expect("path")
 }
 
 /// The device's two signing legs over one staged write.

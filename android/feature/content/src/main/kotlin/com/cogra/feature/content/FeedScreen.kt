@@ -25,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -63,11 +62,12 @@ import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.CollapsingTopBanner
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
-import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.SeenCardsEffect
 import com.cogra.core.designsystem.StanceAxes
 import com.cogra.core.designsystem.StanceZeroWords
@@ -75,6 +75,7 @@ import com.cogra.core.designsystem.collapsingTop
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberCollapsingTop
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.core.designsystem.v2.atom.BandBell
 import com.cogra.core.designsystem.v2.atom.ButtonKind
@@ -87,6 +88,8 @@ import com.cogra.core.designsystem.v2.atom.CograMark
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.LoadingState
+import com.cogra.core.designsystem.v2.atom.MoreFault
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.Seam
 import com.cogra.core.designsystem.v2.atom.filterTriggerName
 import com.cogra.core.designsystem.v2.atom.taskRing
@@ -125,6 +128,7 @@ import com.cogra.feature.saved.rememberSavedHost
 import com.cogra.feature.saved.rememberSavedWrites
 import com.cogra.feature.saved.viewState
 import com.cogra.feature.stance.StanceControlRoute
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -149,6 +153,7 @@ internal fun feedTailIndexOf(count: Int): Int {
     return maxOf(0, count - FEED_TAIL_DISTANCE)
 }
 
+@Suppress("LongMethod") // the route's body is the stateless screen's wiring, one line per forwarded slot
 @Composable
 fun FeedRoute(
     onOpenPost: (String) -> Unit,
@@ -160,6 +165,12 @@ fun FeedRoute(
      * comments`, ProfileOther.md:73). Null routes it through [onOpenActor].
      */
     onOpenCommentActor: ((String) -> Unit)? = null,
+    /**
+     * A tag tapped inside the comments sheet — its own door, so the tag's page
+     * names the sheet as the way back (`Back to the comments`, TagPage.md:89).
+     * Null routes it through [onOpenTopic].
+     */
+    onOpenCommentTopic: ((String) -> Unit)? = null,
     /**
      * The band's chats affordance. Null draws no control: the signed-in
      * reader's chat surface is an explicit gap on the canvas
@@ -196,6 +207,8 @@ fun FeedRoute(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
+    /** The reader is an applicant, who cannot post (Feed.md:31). */
+    applicant: Boolean = false,
     /**
      * The viewer's account id, for the card's ⋮ — it gates the creator's rows
      * against the reader's, the way the detail's own menu does.
@@ -236,7 +249,7 @@ fun FeedRoute(
     ProvideRemoval {
         FeedScreen(
             // THE FEED'S THREAD IS THE ONE EVERY LIST RAISES ([ListThread]); a person
-            // tapped in it opens through the sheet's own door.
+            // or a tag tapped in it opens through the sheet's own door.
             commentsSheet = { postId, onDismiss ->
                 ListThread(
                     postId = postId,
@@ -244,7 +257,14 @@ fun FeedRoute(
                     viewerId = viewerId,
                     signedIn = signedIn,
                     onDismiss = onDismiss,
-                    doors = CardDoors(onOpenPost, { _, _, _ -> }, onOpenCommentActor ?: onOpenActor, onOpenTopic),
+                    doors = CardDoors(
+                        onOpenPost = onOpenPost,
+                        onOpenComment = { _, _, _ -> },
+                        onOpenActor = onOpenActor,
+                        onOpenTopic = onOpenTopic,
+                        onOpenCommentActor = onOpenCommentActor,
+                        onOpenCommentTopic = onOpenCommentTopic,
+                    ),
                     onCitePost = onCitePost,
                     onReply = onReply,
                     onEditComment = onEditComment,
@@ -260,6 +280,7 @@ fun FeedRoute(
             expiredLabel = expiredLabel,
             onExpiredDismissed = onExpiredDismissed,
             onOpenDraft = onOpenDraft,
+            applicant = applicant,
             onRefresh = then(onPulled, viewModel::refresh),
             onLoadMore = viewModel::loadMore,
             onCardsSeen = viewModel.seenCards::onCardsSeen,
@@ -472,6 +493,8 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
+    /** The reader is an applicant, who cannot post: the empty line never asks for one (Feed.md:31). */
+    applicant: Boolean = false,
     /** The viewer's account id; picks the card ⋮'s own-post rows. */
     viewerId: String? = null,
     onEditPost: (String) -> Unit = {},
@@ -687,53 +710,23 @@ fun FeedScreen(
                         .fillMaxSize()
                         .collapsingTop(collapsingTop),
                 ) {
-                    // The status banners ride every branch — an applicant with an
-                    // empty feed still sees their application cards.
+                    // THE HEAD CARDS RIDE EVERY BRANCH — the status banners, the
+                    // vouch card and the did-not-land card — and the feed's own
+                    // lines stand under them, in the posts' place (Feed.md:13): an
+                    // applicant with an empty feed still sees their application cards.
+                    val head: @Composable () -> Unit = {
+                        FeedHead(banners, vouchCard, expiredLabel, onExpiredDismissed, onOpenDraft)
+                    }
                     when {
-                        faultWithoutCards(state, drawn) -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            banners()
-                            vouchCard()
-                            ErrorLine(R.string.content_error_transport, "feed_transport_error")
-                            TextButton(onClick = onRefresh, modifier = Modifier.testTag("feed_retry")) {
-                                Text(stringResource(R.string.content_retry))
-                            }
-                        }
+                        faultWithoutCards(state, drawn) -> FeedLines(head) { FeedFault(onRefresh) }
                         // The empty feed — FeedNothing where every kind is off.
                         !state.loading && drawn.cards.isEmpty() -> FeedEmpty(
                             nothing = state.filter.kinds.isEmpty(),
-                            banners = banners,
-                            vouchCard = vouchCard,
+                            applicant = applicant,
+                            head = head,
                             onShowPostsAgain = filter.onShowPostsAgain,
                         )
                         else -> Column(modifier = Modifier.fillMaxSize()) {
-                            // A transport fault never blanks content already on
-                            // screen, and it surfaces where the failed fetch was
-                            // requested: a failed refresh on this banner, a
-                            // failed page fetch at the load-more slot below
-                            // (android.md "Degrade, never crash").
-                            if (staleOverCards(state, drawn)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ErrorLine(R.string.content_feed_stale, "feed_transport_banner")
-                                    TextButton(
-                                        onClick = onRefresh,
-                                        modifier = Modifier.testTag("feed_retry"),
-                                    ) {
-                                        Text(stringResource(R.string.content_retry))
-                                    }
-                                }
-                            }
                             // ONE STAGE FOR THE FEED (the stage law, design/readme.md
                             // "The feed-video rulings"): its clips compete for one,
                             // the playing clip keeps it while past 70%, and the
@@ -772,31 +765,22 @@ fun FeedScreen(
                                     // something: an empty slot is no row at all, so
                                     // the first card stands 8dp under the band as
                                     // the board draws it (`_shared.jsx` `FeedList`).
-                                    item(key = "feed_banners") {
-                                        Column {
-                                            // The applicant's task cards are cards of the
-                                            // list, full width (`ApplicantFeed.jsx`): the
-                                            // stack keeps the gutter for its other rows.
-                                            SeamedSlot { banners() }
-                                            // The vouch card is a feed card, full-width,
-                                            // the list's first above the posts (`VouchBack.jsx`).
-                                            SeamedSlot { vouchCard() }
-                                            // "Your post didn't land." The canonical
-                                            // `ComposeExpired` board puts this here, at
-                                            // the top of the feed the author returns
-                                            // to, rather than in the composer they have
-                                            // already left.
-                                            // A `TaskCard` in the FeedList, full width, as the
-                                            // vouch card stands.
-                                            expiredLabel?.let { label ->
-                                                SeamedSlot {
-                                                    ExpiredCard(
-                                                        label = label,
-                                                        onDismiss = onExpiredDismissed,
-                                                        onOpenDraft = onOpenDraft,
-                                                    )
-                                                }
-                                            }
+                                    item(key = "feed_banners") { head() }
+                                    // A REFRESH THAT DID NOT ARRIVE stands under every
+                                    // head card, directly above the first post, the
+                                    // posts readable and live under it (Feed.md:13,
+                                    // :21; `FeedFirstPage`'s `refreshFault`): the line
+                                    // and an outlined Retry on one row. A failed page
+                                    // fetch says so at the load-more slot below
+                                    // instead (android.md "Degrade, never crash").
+                                    if (staleOverCards(state, drawn)) {
+                                        item(key = FEED_REFRESH_FAULT) {
+                                            RefreshFault(
+                                                message = stringResource(R.string.content_feed_fault),
+                                                onRetry = onRefresh,
+                                                node = FEED / "refreshFault",
+                                                modifier = Modifier.padding(horizontal = Space.x4),
+                                            )
                                         }
                                     }
                                     val postRow: @Composable (PostView) -> Unit = { post ->
@@ -847,11 +831,11 @@ fun FeedScreen(
                                     // nothing — the page comes because the reader
                                     // kept going (`WatchFeedTail` above). In flight
                                     // it is the list's own loading spinner, and a
-                                    // page that did not arrive stands here with its
-                                    // way back — the drawn twin of `MoreComments`.
+                                    // page that did not arrive ends the list with
+                                    // `Couldn't load more — Retry` (Feed.md:25-27).
                                     val appendFault = state.transportFault == TransportFault.APPEND
                                     if (state.hasNextPage && (state.loadingMore || appendFault)) {
-                                        item { Gutter { FeedTailSlot(state = drawn, onLoadMore = onLoadMore) } }
+                                        item(key = FEED_TAIL) { FeedTailSlot(state = drawn, onLoadMore = onLoadMore) }
                                     }
                                 }
                             }
@@ -973,36 +957,114 @@ private val FILTER_SHEET = FEED / "filterSheet"
 /** FeedNothing's empty state (`feed.nothing`, registered by design round 25). */
 private val NOTHING = FEED / "nothing"
 
+/** The feed's own first page (`FeedFirstPage`, registered under the feed's prefix). */
+private val LOADING = FEED / "loading"
+private val FAULT = FEED / "fault"
+private val EMPTY = FEED / "empty"
+
+/**
+ * THE FEED'S HEAD CARDS, the list's first row in every branch (Feed.md:13;
+ * `Feed.jsx`, `ApplicantFeed.jsx`): the status banners — the security notice
+ * and the applicant's cards — then the vouch card, then the did-not-land card.
+ * Each is a card of the list, full width, its 8dp seam spent only when it
+ * draws something (`_shared.jsx` `FeedList`).
+ */
+@Composable
+private fun FeedHead(
+    banners: @Composable () -> Unit,
+    vouchCard: @Composable () -> Unit,
+    expiredLabel: String?,
+    onExpiredDismissed: () -> Unit,
+    onOpenDraft: () -> Unit,
+) {
+    Column {
+        // The applicant's task cards are cards of the list, full width
+        // (`ApplicantFeed.jsx`): the stack keeps the gutter for its other rows.
+        SeamedSlot { banners() }
+        // The vouch card is a feed card, full-width, above the posts (`VouchBack.jsx`).
+        SeamedSlot { vouchCard() }
+        // "Your post didn't land." The canonical `ComposeExpired` board puts
+        // this at the top of the feed the author returns to, rather than in
+        // the composer they have already left: a `TaskCard` in the FeedList,
+        // full width, as the vouch card stands.
+        expiredLabel?.let { label ->
+            SeamedSlot {
+                ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
+            }
+        }
+    }
+}
+
+/**
+ * A feed with no cards to stand: its [head] cards, then the feed's own [line]
+ * under them in the posts' place, at the 16dp inset and the list's 8dp seam
+ * (Feed.md:13; `FeedFirstPage`'s `0 16px`).
+ */
+@Composable
+private fun FeedLines(head: @Composable () -> Unit, line: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        head()
+        SeamedSlot { Gutter(line) }
+    }
+}
+
+/**
+ * THE FIRST PAGE DID NOT ARRIVE, nothing on screen (Feed.md:17-19;
+ * `FeedFirstPage`'s `fault`): the whole list's fault, `Notifications`' shape —
+ * `TransportError`'s line in the failure colour over an outlined small
+ * `Retry` at the start, announced politely as this client's error lines are.
+ * The line names the feed, never posts.
+ */
+@Composable
+private fun FeedFault(onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(FAULT)
+            .padding(vertical = Space.x2),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Space.x3),
+    ) {
+        Text(
+            text = stringResource(R.string.content_feed_fault),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        CograButton(
+            text = stringResource(R.string.content_retry),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (FAULT / "retry").tag,
+        )
+    }
+}
+
 /**
  * THE EMPTY FEED: FeedNothing where every kind is off (the client never
- * ranked), else the feed's own nothing-yet line — the status banners and the
- * vouch card riding either, as every branch of the feed carries them.
+ * ranked), else the feed's own empty line under the head cards (Feed.md:29,
+ * :31; `FeedFirstPage`'s `empty`) — a member's asks for the first post, an
+ * applicant's does not, since an applicant cannot post.
  */
 @Composable
 private fun FeedEmpty(
     nothing: Boolean,
-    banners: @Composable () -> Unit,
-    vouchCard: @Composable () -> Unit,
+    applicant: Boolean,
+    head: @Composable () -> Unit,
     onShowPostsAgain: () -> Unit,
 ) {
     if (nothing) {
-        FeedNothing(banners, vouchCard, onShowPostsAgain)
+        FeedNothing(head, onShowPostsAgain)
         return
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        banners()
-        vouchCard()
-        Text(
-            stringResource(R.string.content_feed_empty),
-            modifier = Modifier.testTag("feed_empty"),
-        )
+    val line = if (applicant) R.string.content_feed_empty_applicant else R.string.content_feed_empty
+    FeedLines(head) {
+        EmptyState(testTag = EMPTY.tag, title = stringResource(line), registered = true)
     }
 }
 
@@ -1010,39 +1072,39 @@ private fun FeedEmpty(
  * FEEDNOTHING (FeedNothing.md; `EmptyState.jsx`): every kind switched off —
  * allowed at the chip, answered here: the line says what is off and `Show
  * posts again` is the way back, an outlined small button. It stands alone:
- * no seen separator, no seen rows. The status banners still ride it, as every
- * branch of the feed carries them.
+ * no seen separator, no seen rows. The [head] cards still ride it, as every
+ * branch of the feed carries them, the line under them (Feed.md:13).
  */
 @Composable
 private fun FeedNothing(
-    banners: @Composable () -> Unit,
-    vouchCard: @Composable () -> Unit,
+    head: @Composable () -> Unit,
     onShowPostsAgain: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = Space.x2),
+            .padding(bottom = Space.x2),
     ) {
-        banners()
-        vouchCard()
-        // The board's own `8 24` body (FeedNothing.jsx).
-        EmptyState(
-            testTag = NOTHING.tag,
-            title = stringResource(R.string.content_feed_nothing),
-            registered = true,
-            modifier = Modifier.padding(horizontal = Space.x6),
-            action = {
-                CograButton(
-                    text = stringResource(R.string.content_feed_show_posts_again),
-                    onClick = onShowPostsAgain,
-                    kind = ButtonKind.Outlined,
-                    size = ButtonSize.Compact,
-                    testTag = (NOTHING / "action").tag,
-                )
-            },
-        )
+        head()
+        // The board's own `8 24` body (FeedNothing.jsx): the slot's seam is its 8 on top.
+        SeamedSlot {
+            EmptyState(
+                testTag = NOTHING.tag,
+                title = stringResource(R.string.content_feed_nothing),
+                registered = true,
+                modifier = Modifier.padding(horizontal = Space.x6),
+                action = {
+                    CograButton(
+                        text = stringResource(R.string.content_feed_show_posts_again),
+                        onClick = onShowPostsAgain,
+                        kind = ButtonKind.Outlined,
+                        size = ButtonSize.Compact,
+                        testTag = (NOTHING / "action").tag,
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -1132,32 +1194,57 @@ private fun WatchFeedTail(
 
 /**
  * The slot the next page fills — drawn only while a fetch is in flight or
- * one failed; at rest (`WatchFeedTail` above) nothing is drawn here at
- * all. The drawn twin of `MoreComments`'s own failure row.
+ * one failed; at rest (`WatchFeedTail` above) nothing is drawn here at all.
+ *
+ * A PAGE THAT DID NOT ARRIVE ENDS THE LIST (Feed.md:25; `Feed`'s `load` =
+ * `more`): the posts stay and the quiet `Couldn't load more — Retry` row
+ * stands under the last of them, never in the failure colour. Its Retry asks
+ * the page again (:27): the row holds through the first 200ms, so a quick
+ * answer never flashes, and past that `Loading…` stands in its place. A page
+ * the reader's scroll asked for keeps the list's own spinner.
  */
 @Composable
 private fun FeedTailSlot(state: FeedUiState, onLoadMore: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val failed = state.transportFault == TransportFault.APPEND
+    var late by remember(state.loadingMore) { mutableStateOf(false) }
+    LaunchedEffect(state.loadingMore) {
         if (state.loadingMore) {
+            delay(MORE_LOADING_AFTER_MS)
+            late = true
+        }
+    }
+    when {
+        failed && !(state.loadingMore && late) -> MoreFault(
+            onRetry = onLoadMore,
+            node = FEED / "moreFault",
+            // The board's `0 12px` around the row and its own `8px 4px 16px`.
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x4),
+        )
+        failed -> LoadingState(
+            testTag = "feed_loading_more",
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x4),
+        )
+        else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 modifier = Modifier
                     .padding(8.dp)
                     .testTag("feed_loading_more"),
             )
-        } else {
-            ErrorLine(R.string.content_feed_stale, "feed_load_more_error")
-            TextButton(onClick = onLoadMore, modifier = Modifier.testTag("feed_load_more_retry")) {
-                Text(stringResource(R.string.content_retry))
-            }
         }
     }
 }
 
+/** The tail slot's list key. */
+private const val FEED_TAIL = "feed_tail"
+
+/** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
+internal const val MORE_LOADING_AFTER_MS = 200L
+
 /** The list's slot for the first page while it is not yet in. */
 private const val FEED_FIRST_PAGE = "feed_first_page"
+
+/** The refresh fault's list key, never a post id. */
+private const val FEED_REFRESH_FAULT = "feed_refresh_fault"
 
 /**
  * The pull's own spinner (design/readme.md "Loading": the pull-to-refresh
@@ -1210,7 +1297,7 @@ private fun LazyListScope.firstPageWait(drawn: FeedUiState, loading: Boolean) {
 @Composable
 private fun FeedFirstPageWait(waiting: Boolean) {
     if (rememberSlowAnswer(waiting)) {
-        Gutter { LoadingState(testTag = "feed_first_page_loading") }
+        Gutter { LoadingState(testTag = LOADING.tag) }
     }
 }
 
@@ -1515,7 +1602,6 @@ internal fun PostCard(
                     onReveal = onReveal,
                 )
             }
-            if (shown.landing.isPending) PendingMarker(testTag = "${placement.tag}_post_pending_${shown.id}")
             CardTopicsLine(
                 post = shown,
                 onOpenTopic = onOpenTopic,
@@ -1524,6 +1610,9 @@ internal fun PostCard(
                 node = card / "tagsLine",
                 testTagPrefix = tag,
             )
+            // `Still settling` stands after the tags line, directly above the
+            // row, and never in the row's line slot (`PostCard.jsx`).
+            if (shown.landing.isPending) PendingMarker(testTag = "${placement.tag}_post_pending_${shown.id}")
             CardRow(shown, card, tag, onOpenComments, onShare, stanceControl)
         }
     }
@@ -1537,7 +1626,7 @@ private class MediaDoor(val open: (page: Int) -> Unit, val label: String?)
  * clip's (`Reel.md:3`, [isStreamClip]) where the list has a stream to open,
  * whose tap opens the stream on it, its door named `Open the stream`
  * (FeedShapes.md:15). A wide clip still opens its post; so does every list
- * that hands no [onOpenStream] (the other origins, until they are built).
+ * that hands no [onOpenStream].
  */
 @Composable
 private fun mediaDoor(post: PostView, onOpenStream: ((String) -> Unit)?, onClick: () -> Unit): MediaDoor {
@@ -1562,28 +1651,38 @@ private fun CardRow(
     onShare: (String) -> Unit,
     stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
 ) {
-    PostAffordanceRow(
-        commentCount = post.commentCount,
-        onOpenComments = onOpenComments,
-        onShare = { onShare(post.id) },
-        testTagPrefix = tag,
-        node = card / "actionRow",
-        score = {
-            ScoreSlot(
-                targetId = post.id,
-                kind = TraceThingKind.POST,
-                pending = post.landing.isPending,
-                cover = postCover(post),
-                node = card / "actionRow" / "score",
-                testTag = "${tag}_score",
-            )
-        },
-    ) {
-        stanceControl(post.id, tag, card / "actionRow" / "stance")
+    // ONE ROW-LINE SLOT UNDER THE ROW (RowSigning.md:25, :37; PadPending.md:5):
+    // the row and its slot are one child of the card, so the slot stands its
+    // own 4dp under the row rather than the card's 12dp seam.
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
+            PostAffordanceRow(
+                commentCount = post.commentCount,
+                onOpenComments = onOpenComments,
+                onShare = { onShare(post.id) },
+                testTagPrefix = tag,
+                node = card / "actionRow",
+                score = {
+                    ScoreSlot(
+                        targetId = post.id,
+                        kind = TraceThingKind.POST,
+                        pending = post.landing.isPending,
+                        cover = postCover(post),
+                        node = card / "actionRow" / "score",
+                        testTag = "${tag}_score",
+                    )
+                },
+            ) {
+                stanceControl(post.id, tag, card / "actionRow" / "stance")
+            }
+        }
+        // The card's own line: a save or unsave of this post that did not go
+        // through, or its removal closed on (FeedRemoveConfirm.md:23-31).
+        val removal = rememberRemovalLine(post.id)
+        val own = LocalSavedHost.current?.comfortLine(post.id) ?: removal
+        RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "${tag}_row_line") } })
     }
-    // THE ROW LINE under the face (RowSigning.md): a save or unsave of this
-    // post that did not go through.
-    LocalSavedHost.current?.comfortLine(post.id)?.let { RowLine(it, "${tag}_row_line") }
 }
 
 /**

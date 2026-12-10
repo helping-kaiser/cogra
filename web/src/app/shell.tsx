@@ -32,6 +32,7 @@ import { notificationsOrigin } from "@/lib/notifications/origin";
 import type { BellRoot } from "@/lib/notifications/row-content";
 import { parseOpinionsOrigin } from "@/lib/profile/opinions-route";
 import { useAuthPhase } from "@/lib/session/provider";
+import { useSignInPrefetched } from "@/lib/session/sign-in-ready";
 import { KeptPicksNavigation } from "@/lib/stance/kept-picks-route";
 import { FROM_YOUR_TOPICS } from "@/lib/topics/your-topics";
 import { carriedOrigin, parseInvitesOrigin } from "@/lib/ui/back-origin";
@@ -108,6 +109,9 @@ function DetailBar({ bar }: { bar: (active: NavSlot) => ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const phase = useAuthPhase();
+  // Every sign-out lands on the sign-in screen, the network up or not: its
+  // route is held while a session stands (`sign-in-ready.ts`).
+  useSignInPrefetched();
   const pathname = usePathname();
   const signedIn = phase === "signedIn";
   const readSurface =
@@ -222,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           A comment's edit asked for off its thread rises here, over the
           surface its menu was opened on (`comment-edit-door.tsx`). */}
       <KeptPicksNavigation navigate={router.push}>
-      <CommentEditDoor editor={CommentEditor}>
+      <CommentEditDoor editor={CommentEditor} openPost={(postId) => router.push(`/posts/${postId}`)}>
       <ScrollHostProvider value={scroller}>
         <PadParkingProvider value={showBar || streaming}>
         <div

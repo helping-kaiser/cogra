@@ -109,7 +109,11 @@ internal fun ReferencePairSheet(
     onDismiss: () -> Unit,
 ) {
     val label = referenceLabel(row.target)
-    val title = referenceSupporting(row.target)?.let { "$label — $it" } ?: label
+    // A removed target's sheet is titled by its kind and the mark, never its
+    // name (RefPairEdit.md:17-21); its exact-values route reads the same.
+    val title = removedCitationName(row.target)
+        ?: referenceSupporting(row.target)?.let { "$label — $it" }
+        ?: label
     PairSheet(
         title = title,
         initial = PairPoint(row.relevance, row.support),

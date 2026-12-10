@@ -1,6 +1,8 @@
 "use client";
 
-// ComposeExpired — what the feed says about the post that did not land.
+// ComposeExpired — what the feed says about the post that did not land, and
+// the families that keep its shape (ComposeExpired.md:13): the profile change
+// today, its fate read by `profile/profile-change-fate.ts`.
 //
 // The board is a FEED screen with a card at the top, and that is the right
 // shape for THIS outcome: there is no post to look at, so the reader's next
@@ -13,7 +15,7 @@
 // because the draft was written back before the redirect.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { Button, buttonClassName } from "@/lib/ui/button";
@@ -26,6 +28,23 @@ export type ComposeOutcome = "expired";
 /** The one query value this reads; anything else is not a notice. */
 export function composeOutcomeOf(value: string | null): ComposeOutcome | null {
   return value === "expired" ? value : null;
+}
+
+/** When the wizard's notice arrived (its `at`, ms since the epoch); null where the URL carries none. */
+export function composeNoticeAt(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value)) return null;
+  const at = Number(value);
+  return Number.isSafeInteger(at) ? at : null;
+}
+
+/**
+ * Whether the post's did-not-land card stands above the profile change's:
+ * newest first, as the rows on DidntSign stand (ComposeExpired.md:17, jakob
+ * 2026-12-04 question 13). A post notice with no known arrival is the newest
+ * — it arrived with this page; with no profile notice it leads alone.
+ */
+export function postNoticeLeads(postAt: number | null, profileAt: number | null): boolean {
+  return postAt === null || profileAt === null || postAt >= profileAt;
 }
 
 export function ComposeNotice({
@@ -49,43 +68,81 @@ export function ComposeNotice({
     };
   }, [drafts]);
 
-  // `TaskCard` (the system speaking, so it wears the task ring and the mark),
-  // on the feed card's ground: it says how things stand rather than asking
-  // a step the reader owes, so not the notice's olive.
   return (
-    <section data-testid="compose-expired" className="cg-task-ring flex flex-col gap-3 rounded-medium p-4 text-on-surface">
+    <DidntLandCard
+      testId="compose-expired"
+      title="Your post didn't land"
+      body={`${name === null ? "It" : `"${name}"`} couldn't finish settling. Nothing was spent — your draft is saved.`}
+    >
+      <Button testId="compose-expired-dismiss" variant="text" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+      <Link
+        href="/compose"
+        // AN APPLICANT IS TOLD, NEVER THE WIZARD (`reader-state.ts`): the
+        // composer's every door answers one way.
+        onClick={
+          applicant
+            ? (event) => {
+                event.preventDefault();
+                carrySnackbar(POST_LOCKED);
+              }
+            : undefined
+        }
+        data-testid="compose-expired-open"
+        className={buttonClassName({ size: "sm" })}
+      >
+        Open the draft
+      </Link>
+    </DidntLandCard>
+  );
+}
+
+/**
+ * The profile family of the notice (ComposeExpired.md:13, ProfileEdit.md:101):
+ * the post's shape, named for its family, with Dismiss alone — no draft is
+ * promised (ComposeExpired.md:15; copy-voice "A post that didn't land").
+ */
+export function ProfileChangeNotice({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <DidntLandCard
+      testId="compose-expired-profile"
+      title="Your profile change didn't land"
+      body="Your profile change couldn't finish settling. Nothing was spent."
+    >
+      <Button testId="compose-expired-profile-dismiss" variant="text" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </DidntLandCard>
+  );
+}
+
+/**
+ * Every family's card: `TaskCard` (the system speaking, so it wears the task
+ * ring and the mark), on the feed card's ground — it says how things stand
+ * rather than asking a step the reader owes, so not the notice's olive.
+ */
+function DidntLandCard({
+  testId,
+  title,
+  body,
+  children,
+}: {
+  testId: string;
+  title: string;
+  body: string;
+  children: ReactNode;
+}) {
+  return (
+    <section data-testid={testId} className="cg-task-ring flex flex-col gap-3 rounded-medium p-4 text-on-surface">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="m-0 text-title-medium">Your post didn&apos;t land</h2>
+        <h2 className="m-0 text-title-medium">{title}</h2>
         <span className="flex-none text-primary">
           <Icon name="mark" size={20} pickColor="var(--primary-container)" />
         </span>
       </div>
-      <p className="m-0 text-body-medium text-on-surface-variant">
-        {name === null ? "It" : `"${name}"`} couldn&apos;t finish settling. Nothing was spent —
-        your draft is saved.
-      </p>
-      <div className="flex justify-end gap-2">
-        <Button testId="compose-expired-dismiss" variant="text" size="sm" onClick={onDismiss}>
-          Dismiss
-        </Button>
-        <Link
-          href="/compose"
-          // AN APPLICANT IS TOLD, NEVER THE WIZARD (`reader-state.ts`): the
-          // composer's every door answers one way.
-          onClick={
-            applicant
-              ? (event) => {
-                  event.preventDefault();
-                  carrySnackbar(POST_LOCKED);
-                }
-              : undefined
-          }
-          data-testid="compose-expired-open"
-          className={buttonClassName({ size: "sm" })}
-        >
-          Open the draft
-        </Link>
-      </div>
+      <p className="m-0 text-body-medium text-on-surface-variant">{body}</p>
+      <div className="flex justify-end gap-2">{children}</div>
     </section>
   );
 }

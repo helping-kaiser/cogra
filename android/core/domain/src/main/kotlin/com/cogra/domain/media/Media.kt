@@ -210,6 +210,15 @@ interface MediaProcessor {
      * anything is processed. Null when it does not decode.
      */
     suspend fun aspectRatio(uri: String): Float?
+
+    /**
+     * Whether the asset at [uri] is an animated GIF ([countGifFrames] over 1), read
+     * from its own first bytes — never from its name or declared type, which a
+     * rename or a wrong guess defeats. False for a still GIF and for anything
+     * that is not a GIF; an animated one is refused at the pick (backlog item
+     * 33, `ComposePickedErrors.md:21`) rather than flattened to its first frame.
+     */
+    suspend fun isAnimatedGif(uri: String): Boolean
 }
 
 /**

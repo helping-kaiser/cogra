@@ -56,8 +56,11 @@ import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
+import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineSlotLines
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.rememberRowLineSlot
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
@@ -1090,6 +1093,29 @@ private fun CommentCard(
                 onOpenTopic = onOpenTopic,
                 onOpenReferences = onOpenReferences,
             )
+            CommentRowAndSlot(comment, card, signedIn, onReplyTo, stanceControl)
+        }
+    }
+}
+
+/**
+ * ONE ROW-LINE SLOT UNDER THE ROW (ReplyEntry.md:55-57, CommentRemoveConfirm.md
+ * :37; jakob 2026-12-07, point 5 (a)): the marker and every row line stand
+ * under the comment's action row, the row and its slot one child of the card.
+ * The card's own line is a save or unsave of this comment that did not go
+ * through, or its removal closed on (CommentRemoveConfirm.md:23-29).
+ */
+@Composable
+private fun CommentRowAndSlot(
+    comment: CommentView,
+    card: DataNode,
+    signedIn: Boolean?,
+    onReplyTo: (CommentView) -> Unit,
+    stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+) {
+    val slot = rememberRowLineSlot()
+    Column {
+        ProvideRowLineSlot(slot) {
             CommentAffordances(
                 comment = comment,
                 node = card / "actionRow",
@@ -1097,10 +1123,10 @@ private fun CommentCard(
                 onReplyTo = onReplyTo,
                 stanceControl = stanceControl,
             )
-            // THE ROW LINE under the face (RowSigning.md): a save or unsave
-            // of this comment that did not go through.
-            LocalSavedHost.current?.comfortLine(comment.id)?.let { RowLine(it, "comment_${comment.id}_row_line") }
         }
+        val removal = rememberRemovalLine(comment.id)
+        val own = LocalSavedHost.current?.comfortLine(comment.id) ?: removal
+        RowLineSlotLines(slot, hostLine = own?.let { { RowLine(it, "comment_${comment.id}_row_line") } })
     }
 }
 
@@ -1142,7 +1168,19 @@ private fun CommentCardBody(
         },
         sensitiveReason = comment.sensitiveReason,
     )
-    // The soft marker, friendly not forensic (design.md §9).
+    // The same one line a post wears (`CommentCard.jsx`).
+    TopicsLine(
+        topics = comment.topics,
+        referenceCount = comment.citationCount,
+        onOpenTopic = onOpenTopic,
+        // THE COUNT IS A DOOR on every comment too (TopicsLine.jsx:202-212):
+        // the tags-and-references sheet, stacked over the thread.
+        onOpenReferences = { onOpenReferences(comment) },
+        testTagPrefix = "comment_${comment.id}",
+    )
+    // The markers stand after the tags line, directly above the row, and never
+    // in the row's line slot (`CommentCard.jsx`): the soft `Edited`, friendly
+    // not forensic (design.md §9), then `Still settling`.
     if (comment.updatedAt.isAfter(comment.createdAt)) {
         Text(
             text = stringResource(R.string.content_comment_edited),
@@ -1154,16 +1192,6 @@ private fun CommentCardBody(
     if (comment.landing.isPending) {
         PendingMarker(testTag = "comment_pending_${comment.id}")
     }
-    // The same one line a post wears (`CommentCard.jsx`).
-    TopicsLine(
-        topics = comment.topics,
-        referenceCount = comment.citationCount,
-        onOpenTopic = onOpenTopic,
-        // THE COUNT IS A DOOR on every comment too (TopicsLine.jsx:202-212):
-        // the tags-and-references sheet, stacked over the thread.
-        onOpenReferences = { onOpenReferences(comment) },
-        testTagPrefix = "comment_${comment.id}",
-    )
 }
 
 /**

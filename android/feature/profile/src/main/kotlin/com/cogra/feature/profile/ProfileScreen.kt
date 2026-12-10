@@ -79,6 +79,7 @@ import com.cogra.core.designsystem.v2.atom.CograBandIdentity
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.RefreshFault
 import com.cogra.core.designsystem.v2.atom.TabBar
 import com.cogra.core.designsystem.v2.atom.chronicleTabs
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -89,6 +90,7 @@ import com.cogra.core.designsystem.v2.token.StateTokens
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileComment
 import com.cogra.domain.ProfileView
+import com.cogra.domain.RecordLink
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.stance.StanceTarget
@@ -107,6 +109,17 @@ private val PROFILE = DataNode("profile")
 @Composable
 fun ProfileRoute(
     handle: String?,
+    /**
+     * The shell's hint that [handle] is the reader's own: the screen draws
+     * nothing until its read says whose the profile is, so the reader's own
+     * never shows a frame as a drill-in (Profile.md:27).
+     */
+    likelyOwn: Boolean = false,
+    /**
+     * The read found [handle] to be the reader's own: the shell hands over to
+     * the Profile tab's root (Profile.md:27). Null on that root itself.
+     */
+    onOwnProfile: (() -> Unit)? = null,
     /** The bar's Profile slot re-tapped over this root, counted (Profile.md:61-63); 0 on a drill-in. */
     reselectSignal: Int = 0,
     handleChangedResult: Boolean,
@@ -148,6 +161,8 @@ fun ProfileRoute(
     cardsHost: ProfileCardsHost = NoProfileCards,
     /** The ⋮'s `Mention in a new post`: the wizard with this person staged (ProfileMenu.md:17). */
     onMention: (profileId: String) -> Unit = {},
+    /** A chronicle card's comment, opened in its thread over its post, landed on (Profile.md:85). */
+    onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
     viewModel: ProfileViewModel = hiltViewModel(),
     shareModel: ProfileShareViewModel = hiltViewModel(),
     changeModel: ProfileChangeViewModel = hiltViewModel(),
@@ -182,6 +197,7 @@ fun ProfileRoute(
     LaunchedEffect(profileSavedResult) {
         if (profileSavedResult) viewModel.onReturn()
     }
+    if (handsOverToOwnRoot(state, likelyOwn, onOwnProfile)) return
     ProfileScreen(
         state = state.copy(changeLine = changeLine),
         reselectSignal = reselectSignal,
@@ -221,7 +237,22 @@ fun ProfileRoute(
         cardsHost = cardsHost,
         seen = viewModel.seen,
         onMention = onMention,
+        onOpenComment = onOpenComment,
     )
+}
+
+/**
+ * ONE'S OWN PROFILE IS NEVER A DRILL-IN (Profile.md:27): a profile opened by
+ * handle whose read names the reader hands over to the Profile tab's root
+ * through [onOwnProfile], drawing nothing. Whose it is, is the read's answer by
+ * id; the shell's handle hint ([likelyOwn]) only holds the frame until it comes.
+ * True while the route draws nothing.
+ */
+@Composable
+private fun handsOverToOwnRoot(state: ProfileUiState, likelyOwn: Boolean, onOwnProfile: (() -> Unit)?): Boolean {
+    if (onOwnProfile == null) return false
+    if (state.own) LaunchedEffect(Unit) { onOwnProfile() }
+    return state.own || (likelyOwn && state.profile == null && state.loading)
 }
 
 /**
@@ -368,6 +399,11 @@ fun ProfileScreen(
     seen: ProfileSeen = ProfileSeen(),
     /** The ⋮'s `Mention in a new post`: the wizard with this person staged (ProfileMenu.md:17). */
     onMention: (profileId: String) -> Unit = {},
+    /**
+     * A chronicle card for a tag or a citation of a comment: the comment opens
+     * in its thread over its post, landed on (Profile.md:85, ProfileOther.md:93).
+     */
+    onOpenComment: (postId: String, commentId: String) -> Unit = { _, _ -> },
     now: Instant = Instant.now(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -420,7 +456,7 @@ fun ProfileScreen(
                         onRetry = onRetry,
                         onEdit = onEdit,
                         onOpenInvites = onOpenInvites,
-                        onOpenPost = onOpenPost,
+                        onOpenRecord = recordDoor(onOpenPost, onOpenComment),
                         onOpenSaved = onOpenSaved,
                         onOpenHistory = onOpenHistory,
                         onShareProfile = onShareProfile,
@@ -449,7 +485,8 @@ internal class ProfileActions(
     val onRetry: () -> Unit,
     val onEdit: () -> Unit,
     val onOpenInvites: () -> Unit,
-    val onOpenPost: (String) -> Unit,
+    /** A chronicle card's door ([recordDoor]). */
+    val onOpenRecord: (RecordLink) -> Unit,
     val onOpenSaved: () -> Unit,
     val onOpenHistory: () -> Unit,
     val onShareProfile: (String) -> Unit,
@@ -459,6 +496,20 @@ internal class ProfileActions(
     val seen: ProfileSeen,
     val onMention: (profileId: String) -> Unit = {},
 )
+
+/**
+ * A chronicle card's door: its post, or its comment in the thread over its
+ * post, landed on (Profile.md:85, ProfileOther.md:93).
+ */
+internal fun recordDoor(
+    onOpenPost: (String) -> Unit,
+    onOpenComment: (postId: String, commentId: String) -> Unit,
+): (RecordLink) -> Unit = { link ->
+    when (link) {
+        is RecordLink.ToPost -> onOpenPost(link.postId)
+        is RecordLink.ToComment -> onOpenComment(link.postId, link.commentId)
+    }
+}
 
 /**
  * THE OWN ROOT'S BAND (`ProfileBand`, Profile.md:3): the mark and the
@@ -675,10 +726,11 @@ private fun ProfileColumn(
         item(key = "list-top") {
             Spacer(Modifier.fillMaxWidth().height(LIST_TOP))
         }
+        pullFault(state.pullFailed, view, actions.onRetry)
         if (state.listed == 0 && !state.rowsLoading && !state.pageFailed) {
             item(key = "empty") { TabEmpty(state.tab, state.applicant && state.own, view) }
         }
-        tabItems(state, view, cards, lockedReply, now, actions.onOpenPost)
+        tabItems(state, view, cards, lockedReply, now, actions.onOpenRecord)
         item(key = "tail") {
             ChronicleTail(
                 paging = state.rowsLoading,
@@ -688,6 +740,27 @@ private fun ProfileColumn(
                 firstPage = firstPageOf(state, view),
             )
         }
+    }
+}
+
+/**
+ * A PULL THAT DID NOT ARRIVE OVER WHAT THE TAB LISTS (Profile.md:99,
+ * ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37;
+ * `ChronicleRows`' and `ProfileTabRefreshFault`'s `refresh-failed`): the
+ * feed's refresh shape with the profile's noun, above the first card or act,
+ * what is shown staying live under it. Retry is the pull again; the line goes
+ * once that refresh arrives. Where it may stand is the view model's one rule
+ * (`pullFaultStands`).
+ */
+private fun LazyListScope.pullFault(failed: Boolean, view: DataNode, onRetry: () -> Unit) {
+    if (!failed) return
+    item(key = "refresh-fault") {
+        RefreshFault(
+            message = stringResource(R.string.profile_refresh_fault),
+            onRetry = onRetry,
+            node = view / "refreshFault",
+            modifier = Modifier.padding(start = Space.x4, end = Space.x4, bottom = LIST_GAP),
+        )
     }
 }
 
@@ -702,7 +775,7 @@ private fun LazyListScope.tabItems(
     cards: ProfileCards,
     lockedReply: (() -> Unit)?,
     now: Instant,
-    onOpenPost: (String) -> Unit,
+    onOpen: (RecordLink) -> Unit,
 ) {
     when (state.tab) {
         ProfileTab.POSTS -> items(state.posts, key = { postKey(it.id) }) { post ->
@@ -719,7 +792,7 @@ private fun LazyListScope.tabItems(
         }
         ProfileTab.EVERYTHING -> itemsIndexed(state.rows, key = { _, row -> row.id }) { index, row ->
             Box(Modifier.padding(bottom = LIST_GAP)) {
-                ChronicleAct(row, index + 1, state.own, now, view / "act", onOpenPost)
+                ChronicleAct(row, index + 1, state.own, now, view / "act", onOpen)
             }
         }
     }
@@ -733,15 +806,15 @@ private fun viewNode(tab: ProfileTab): DataNode = when (tab) {
 }
 
 /**
- * The card tab still waiting for its first page (`ProfileTabFirstPage`,
- * ProfilePosts.md:21-27, ProfileComments.md:25-31). Everything's first page
- * is drawn by no board, so it keeps the next page's tail.
+ * The tab still waiting for its first page (`ProfileTabFirstPage`,
+ * ProfilePosts.md:21-27, ProfileComments.md:25-31; Everything's twin in
+ * `ChronicleRows`, Profile.md:123-127, ProfileOther.md:125-129).
  */
 private fun firstPageOf(state: ProfileUiState, view: DataNode): TabFirstPage? = when {
     state.listed > 0 -> null
     state.tab == ProfileTab.POSTS -> TabFirstPage(view, R.string.profile_posts_first_failed)
     state.tab == ProfileTab.COMMENTS -> TabFirstPage(view, R.string.profile_comments_first_failed)
-    else -> null
+    else -> TabFirstPage(view, R.string.profile_chronicle_first_failed)
 }
 
 /** A post card's list key, apart from a comment's and an act's. */

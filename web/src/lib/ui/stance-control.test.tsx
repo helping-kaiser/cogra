@@ -89,7 +89,7 @@ function mount(
     lineNode?: DataNode;
   } = {},
 ) {
-  if (mode !== "pad") writeStanceInputMode(mode);
+  if (mode !== "pad") writeStanceInputMode("u1", mode);
   const data = createStubStanceData(options);
   renderWithProviders(
     <KeptPicksNavigation navigate={(href) => navigated.push(href)}>
@@ -812,9 +812,11 @@ describe("the hold", () => {
     expect(screen.getByTestId(`${PREFIX}-resting-exact`)).toHaveTextContent("+0.55 / +0.20");
   });
 
-  // KeptPicksSeal.md:59: the kept picks' seal closed while its batch signs —
-  // each target's row reads Signing… under its face until the batch answers.
-  it("says Signing… under the face while a kept batch holding this target signs after its seal closed", async () => {
+  // KeptPicksSeal.md:61: the kept picks' seal closed while its batch signs —
+  // "each target's wait is carried by the closed ring around its face,
+  // Signing… spoken from a visually hidden status and never drawn … AND NEVER
+  // a line stands under a face for the wait".
+  it("closes the ring and speaks Signing… unseen while a kept batch holding this target signs after its seal closed", async () => {
     resetKeptBatchForTests();
     mount();
     await settle();
@@ -825,12 +827,18 @@ describe("the hold", () => {
     });
     // The open seal carries its own wait.
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
     act(() => closeKeptBatchSeal());
-    expect(screen.getByTestId(`${PREFIX}-row-line`)).toHaveTextContent("Signing…");
-    expect(screen.getByTestId(`${PREFIX}-row-line`)).toHaveAttribute("role", "status");
-    await act(async () => answer({ kind: "failed", cause: new Error("offline") }));
-    // The failure stands on Settings' row, never on the target's.
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.getByTestId(`${PREFIX}-hold-ring`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${PREFIX}-signing`)).toHaveClass("sr-only");
+    expect(screen.getByTestId(`${PREFIX}-signing`)).toHaveTextContent("Signing…");
+    expect(control()).toHaveAttribute("aria-busy", "true");
+    await act(async () => answer({ kind: "failed", cause: new Error("offline") }));
+    // The failure stands as a row on DidntSign, never on the target's row.
+    expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
+    expect(screen.queryByTestId(`${PREFIX}-signing`)).toBeNull();
   });
 
   // RowSigning.md:5: "WHEN the hold's signing runs -> the ring that filled
@@ -2223,6 +2231,23 @@ describe("the pad as its masters draw it", () => {
     expect(cancel.parentElement!.className).toContain("justify-end");
   });
 
+  // jakob's hand test 2026-12-08 (1.3.6): "make it so it does not wrap. it
+  // fits." The pad's content is 17rem; `Walk it back`, `Close` and
+  // `Setting…` at their natural widths need 282px, so a wrapping label
+  // broke `Walk it back` over two lines at Set's press (and `Cancel` +
+  // `Retry` needs 273px). The row's labels never wrap: the text button gives
+  // up a little of its transparent side padding instead. jsdom lays nothing
+  // out, so this pins the cause — the row's `white-space` — and the headless
+  // measurement in the PR holds the widths.
+  it("keeps the commit row's labels on one line, Walk it back included", async () => {
+    mount(standingBundle);
+    await settle();
+    await openPad();
+    const row = screen.getByTestId(`${PREFIX}-cancel`).parentElement!;
+    expect(row).toContainElement(screen.getByTestId(`${PREFIX}-sever`));
+    expect(row.className.split(/\s+/)).toContain("whitespace-nowrap");
+  });
+
   // PadFailed.md:37: "WHEN press Set -> Cancel reads Close in the same place
   // from the press itself ... AND Set keeps its own label".
   it("reads Close in Cancel's place from Set's press itself, Set keeping its own label", async () => {
@@ -2790,8 +2815,10 @@ describe("the touch path", () => {
       control().dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(true);
-    // The selection callout is the same interruption by another name.
-    expect(control().className).toContain("select-none");
+    // The selection callout is the same interruption by another name: the
+    // app's root takes selection from all chrome (globals.css, seam 631,
+    // pinned in `selectable-content.test.tsx`), and the control never opts in.
+    expect(control().className).not.toContain("cg-selectable");
   });
 });
 
@@ -4114,7 +4141,7 @@ describe("the alternate inputs", () => {
   });
 
   it("replace the pad everywhere once chosen, the tap that opens it included", async () => {
-    writeStanceInputMode("sliders");
+    writeStanceInputMode("u1", "sliders");
     mount();
     await settle();
     await openPad();
@@ -4124,7 +4151,7 @@ describe("the alternate inputs", () => {
   });
 
   it("open on the typed fields for a reader who chose them in settings", async () => {
-    writeStanceInputMode("entry");
+    writeStanceInputMode("u1", "entry");
     mount();
     await settle();
     await openPad();
@@ -4587,12 +4614,15 @@ describe("the stance control over media (the stream's rail)", () => {
     data.commit = createStubStanceData({ offline: true }).commit;
     await hold();
     await settle();
-    // Reel.md:65: the face stays where it was, and the line beside it reads
-    // That didn't sign. in the failure voice followed by Retry.
+    // Reel.md:135: the face stays where it was, and the line beside it reads
+    // That didn't sign. followed by Retry, both in the plate's white.
     expect(plate()).toHaveTextContent("That didn't sign.");
     expect(plate()).toHaveAttribute("role", "alert");
     expect(plate().style.background).toBe("rgba(0, 0, 0, 0.6)");
-    expect(plate().querySelector(".text-error")).toHaveTextContent("That didn't sign.");
+    expect(plate()).toHaveStyle({ color: "#fff" });
+    expect(plate().querySelector(".text-error")).toBeNull();
+    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).toHaveClass("text-inherit");
+    expect(screen.getByTestId(`${PREFIX}-row-line-retry`)).not.toHaveClass("text-primary");
     // Beside the face, reading leftward — never under it (ReelRail.jsx:178-186).
     expect(plate().parentElement).toHaveStyle({ right: "calc(100% + 8px)" });
     expect(screen.queryByRole("status", { name: /didn't sign/ })).toBeNull();

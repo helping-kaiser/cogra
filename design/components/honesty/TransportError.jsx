@@ -38,20 +38,25 @@ export function TransportError({ message }) {
    `row` IS THE LINE A TARGET'S ROW CARRIES (jakob, the failure pack: vehicle
    (b), the Snackbar charter untouched). A press-and-hold signs with no
    surface of its own to re-raise when it fails, so the fault stands where
-   the gesture was given — under the face, on the target's own affordance
-   row, in the slot the pending marker uses. The row is one line of controls
-   by rule, so the words are the short ones and the type is the pending
-   marker's `label-small`: the fact in `--text-failure`, then `Retry` as a
-   bare word at the end of the line (`InlineAction`, the upload error's
-   shape).
+   the gesture was given — on the target's own card, in its one row-line
+   slot under the affordance row, the face level with the other actions
+   (jakob 2026-12-04, questions 4 and 19 (a); `PostCard`). The words are the
+   short ones and the type is the pending marker's `label-small`: the fact
+   in `--text-failure`, then `Retry` as a bare word at the end of the line
+   (`InlineAction`, the upload error's shape).
 
    `quiet` IS THE WRITE RULE'S ROW LINE (jakob 2026-10-01, backlog item 117).
    The write rule's refusal is a notice, not a fault — nothing was staged or
    spent — so its line never takes `--text-failure`: it is the pending
    marker's register, `--text-secondary`, announced politely
    (`role="status"`), and it carries no Retry, because asking again at once
-   meets the same answer. The word is gone, never disabled. */
-export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, message, onRetry }) {
+   meets the same answer. The word is gone, never disabled.
+
+   `wrap` IS A HOLD THAT GOT NO WORD BACK (jakob 2026-12-03, question 36; on
+   a card blessed 2026-12-04, question 4): the house's no-word-back sentence
+   is longer than one line, so the line wraps in the slot under the
+   affordance row and the card grows beneath the row. */
+export function SigningPending({ needsKey = false, restoreHref = "/restore", row = false, quiet = false, wrap = false, message, onRetry }) {
   if (row) {
     return (
       <p
@@ -62,7 +67,7 @@ export function SigningPending({ needsKey = false, restoreHref = "/restore", row
           lineHeight: "var(--text-label-small--line-height)",
           fontWeight: "var(--text-label-small--font-weight)",
           letterSpacing: "var(--text-label-small--letter-spacing)",
-          whiteSpace: "nowrap",
+          whiteSpace: wrap ? "normal" : "nowrap",
         }}
       >
         <span style={{ color: quiet ? "var(--text-secondary)" : "var(--text-failure)" }}>{message ?? "That didn't sign."}</span>

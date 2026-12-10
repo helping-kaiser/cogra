@@ -1,6 +1,9 @@
 package com.cogra.feature.content
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -8,6 +11,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -309,6 +315,104 @@ class ReelScreenTest {
         assertThat(plate.center.y).isWithin(1f).of(stage.center.y)
     }
 
+    /** :61 — the next clips' load failed: the last held clip stays, its head reading Couldn't load more with Retry. */
+    @Test
+    fun aFailedLoadStandsItsLineWithRetryOnTheLastHeldClip() {
+        render(start = "c", hasMore = true, failed = true)
+        firstFrame("c")
+
+        compose.onNode(
+            hasText("Couldn't load more") and hasAnyAncestor(hasTestTag("reel.caption.notice:fault")),
+            useUnmergedTree = true,
+        ).assertExists()
+        compose.onNodeWithTag("reel.caption.notice.retry:fault", useUnmergedTree = true)
+            .assertContentDescriptionEquals("Retry loading more")
+        assertTitle("Clip c")
+        assertThat(calls.back).isEqualTo(0)
+        // A failed page is never asked again by itself (`:63`: Retry asks).
+        assertThat(calls.wantMore).isEqualTo(0)
+    }
+
+    /** :63 — Retry asks the origin for the next clips again. */
+    @Test
+    fun retryAsksTheNextClipsAgain() {
+        render(start = "c", hasMore = true, failed = true)
+        firstFrame("c")
+
+        tap("reel.caption.notice.retry:fault")
+
+        assertThat(calls.retries).isEqualTo(1)
+    }
+
+    /** :61, :93 — the line stands on the clip where the load failed, never on an earlier one. */
+    @Test
+    fun theFaultLineStandsOnlyOnTheLastHeldClip() {
+        render(start = "a", hasMore = true, failed = true)
+        firstFrame("a")
+
+        notice().assertDoesNotExist()
+    }
+
+    /** :111 — the back disc names the list the stream was opened from. */
+    @Test
+    fun theBackDiscNamesEachOrigin() {
+        mapOf(
+            StreamOrigin.Saved to "Back to Saved",
+            StreamOrigin.History to "Back to History",
+            StreamOrigin.Profile(own = false) to "Back to the profile",
+            StreamOrigin.Profile(own = true) to "Back to your profile",
+            StreamOrigin.Tag("coastroad") to "Back to #coastroad",
+        ).let { labels ->
+            var shown: StreamOrigin by mutableStateOf(StreamOrigin.Feed)
+            render(start = "a", origin = { shown })
+            labels.forEach { (origin, label) ->
+                compose.runOnIdle { shown = origin }
+                compose.onNodeWithTag("reel.backDisc", useUnmergedTree = true).assertContentDescriptionEquals(label)
+            }
+        }
+    }
+
+    /** Ruling 29.2 — a playing clip that stalls: its frozen frame, then `Loading…` after 200 ms, seek line kept. */
+    @Test
+    fun aStalledClipSaysLoadingAfterTwoHundredMilliseconds() {
+        render(start = "a")
+        firstFrame("a")
+        loading().assertDoesNotExist()
+
+        stall("a", true)
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS / 2)
+        loading().assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS)
+
+        loading().assertTextEquals("Loading…")
+        compose.onNodeWithTag("reel.seekLine", useUnmergedTree = true).assertExists()
+    }
+
+    /** Ruling 29.2 — the data back, the stall's line goes. */
+    @Test
+    fun theStallsLineGoesWhenTheDataComesBack() {
+        render(start = "a")
+        firstFrame("a")
+        stall("a", true)
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
+        loading().assertTextEquals("Loading…")
+
+        stall("a", false)
+
+        loading().assertDoesNotExist()
+    }
+
+    /** A wait before the first frame is the first picture's, never a stall: the stage stays black until the frame. */
+    @Test
+    fun bufferingBeforeTheFirstFrameIsNoStall() {
+        render(start = "a")
+        stall("a", true)
+        firstFrame("a")
+        compose.mainClock.advanceTimeBy(LOADING_WAIT_MS * 2)
+
+        loading().assertDoesNotExist()
+    }
+
     /** Seam 513 G3 — every clip stands whole on the black, never cropped. */
     @Test
     fun everyShapeStandsWhole() {
@@ -328,6 +432,7 @@ class ReelScreenTest {
     private class Calls {
         var back = 0
         var wantMore = 0
+        var retries = 0
         val seen = mutableListOf<String>()
         val profiles = mutableListOf<String>()
         val posts = mutableListOf<String>()
@@ -340,6 +445,8 @@ class ReelScreenTest {
         suppressed: Boolean = false,
         sensitive: Boolean = false,
         standing: Standing = Standing.Dash,
+        failed: Boolean = false,
+        origin: () -> StreamOrigin = { StreamOrigin.Feed },
     ) {
         val clips = listOf("a", "b", "c").map { clip(it, sensitive) }
         val session = StreamSession.open(clips, start, hasMore)
@@ -347,7 +454,10 @@ class ReelScreenTest {
             CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
                 ReelScreen(
                     session = session,
-                    originBusy = busy,
+                    origin = origin(),
+                    originBusy = busy || failed,
+                    originFailed = failed,
+                    onRetry = { calls.retries++ },
                     standing = { standing },
                     revealed = { false },
                     onReveal = {},
@@ -384,6 +494,12 @@ class ReelScreenTest {
     /** The player reports the clip's first frame, as a decoder would ([VideoStage.rendered]). */
     private fun firstFrame(id: String) {
         compose.runOnIdle { VideoStage.rendered(clipUrl(id)) }
+        compose.waitForIdle()
+    }
+
+    /** The player reports a stall or the data back, as Media3's listener would ([VideoStage.buffering]). */
+    private fun stall(id: String, buffering: Boolean) {
+        compose.runOnIdle { VideoStage.buffering(clipUrl(id), buffering) }
         compose.waitForIdle()
     }
 

@@ -23,14 +23,15 @@
    for the shared device, and a shared device needs a clean exit. And the way
    out of the dilemma leads: `Make a recovery code`, the safe answer, filled.
 
-   THE REMOTE PATH HAS NO MOMENT TO ASK (jakob's ruling on the remote purge,
-   confirmed by the implementation side's security check). A session ended
-   from elsewhere — `Sign out everywhere else` on another device, a password
-   changed or reset there, a reused token caught — on an account set to
-   forget this device keeps an unbacked key and any picks kept pending,
-   sealed exactly as above, instead of purging them. This bends only the
-   don't-remember opt-in; for every other account nothing was ever purged.
-   An invalidation ends the session; it is not a remote wipe.
+   THE REMOTE PATH HAS NO MOMENT TO ASK, AND NEVER ERASES (jakob 2026-12-03,
+   "1. as rec."; auth.md, Sign-out). A session ended from elsewhere —
+   `Sign out everywhere else` on another device, a session revoked there, a
+   password changed or reset, a reused token caught, an expired session — on
+   an account set to forget this device keeps its key, backed or not, and any
+   picks kept pending: an unbacked key sealed exactly as above; a backed key
+   on the web, which no lock can seal, kept in place and refused until this
+   account signs in here again. The reader's own sign-out clears as above. An
+   invalidation ends the session; it is not a remote wipe.
 
    THE PAGE BENEATH is `SettingsBody` for this reader — no backup, the switch
    on — scrolled to the row that was pressed, its header pinned the way a
@@ -42,8 +43,46 @@
    page beneath keeps its `Settings` names and the dialog is `dialog`, its
    three answers `recovery`, `lock` and `erase`. The pinned header drawn over
    the scrolled page stays unnamed: the body's own `header` already carries
-   the name. */
+   the name.
+
+   THE `answer` CHIP (round 83, part c; seam 564, 4) draws the dialog's
+   three failure lines (`SignOutConfirm.md`), the confirms' shape
+   (`RemoveConfirm`'s and `FeedReportConfirm`'s `answer`): the dialog stays
+   up with its three answers and the line stands in it, the master's
+   `line` slot between the body and the answers. `failed`, no answer, `That
+   didn't send. Try again.`; `refused`, an answered refusal, `That didn't go
+   through. Try again.` — each with the pressed answer reading `Retry`,
+   drawn on `Sign out, keep them locked`; `limited`, the device lock not
+   issued, `Too many tries. Wait a little, then try again.`, the lock
+   answer keeping its word. `asking`, the default, is the dialog as it
+   always stood and keeps its names unkeyed; each failure is a chip copy,
+   its line `dialog.line`. `signing` (round 83, part g; jakob 2026-12-04,
+   question 12) is the wait while the lock is taken: the pressed answer
+   reads `Signing out…` in its own place, the Settings row's word for the
+   same act (`Settings.md`), drawn on `Sign out, keep them locked` as the
+   failures draw their `Retry`; no line stands. */
 export const NODE = "settings";
+export const PROPS = { answer: { editor: "enum", options: ["asking", "signing", "failed", "refused", "limited"], default: "asking" } };
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none"`;
+const SIGN_OUT_BODY = "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
+function SignOutDialog({ line, lockLabel = "Sign out, keep them locked" }) {
+  return (
+    <DialogSurface
+      node="dialog"
+      onScrimPress={() => {}}
+      title="Sign out without a backup?"
+      body={SIGN_OUT_BODY}
+      line={line}
+      actions={
+        <>
+          <Button node="recovery">Make a recovery code</Button>
+          <Button variant="text" node="lock">{lockLabel}</Button>
+          <Button variant="text" node="erase">Erase them and sign out</Button>
+        </>
+      }
+    />
+  );
+}
 export function Screen() {
   return (
     <>
@@ -55,19 +94,21 @@ export function Screen() {
           <PageHeader title="Settings" backHref="/profile" backLabel="Back to your profile" />
         </div>
       </div>
-      <DialogSurface
-        node="dialog"
-        onScrimPress={() => {}}
-        title="Sign out without a backup?"
-        body="This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back."
-        actions={
-          <>
-            <Button node="recovery">Make a recovery code</Button>
-            <Button variant="text" node="lock">Sign out, keep them locked</Button>
-            <Button variant="text" node="erase">Erase them and sign out</Button>
-          </>
-        }
-      />
+      <div style={{ display: "{{askingShown}}" }}>
+        <SignOutDialog />
+      </div>
+      <div style={{ display: "{{signingShown}}" }} data-node-chip="answer" data-node-key="signing">
+        <SignOutDialog lockLabel="Signing out…" />
+      </div>
+      <div style={{ display: "{{failedShown}}" }} data-node-chip="answer" data-node-key="failed">
+        <SignOutDialog line="That didn't send. Try again." lockLabel="Retry" />
+      </div>
+      <div style={{ display: "{{refusedShown}}" }} data-node-chip="answer" data-node-key="refused">
+        <SignOutDialog line="That didn't go through. Try again." lockLabel="Retry" />
+      </div>
+      <div style={{ display: "{{limitedShown}}" }} data-node-chip="answer" data-node-key="limited">
+        <SignOutDialog line="Too many tries. Wait a little, then try again." />
+      </div>
     </>
   );
 }

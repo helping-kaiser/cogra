@@ -14,7 +14,11 @@
    anything is written, and saying it first is the honesty register's point.
 
    THE PAGE IS `ReportProblemBody`, one prop apart from `ReportProblem`: an
-   empty report is a state of that screen, not a second screen. */
+   empty report is a state of that screen, not a second screen.
+
+   REGISTERED under `reportProblem`, as `ReportProblem` is; the `To` row's
+   copy control stands here too, whatever the field holds. */
+export const NODE = "reportProblem";
 export function Screen() {
   return <ReportProblemBody />;
 }

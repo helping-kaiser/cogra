@@ -511,7 +511,8 @@ internal fun ReplyWizardState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
     signingFailed -> "That could not be signed. Try again."
-    uploadsFailed -> "A picture did not upload. Remove it, or try again."
+    // A refusal no retry changes is the gate's and the row's alone, never "try again".
+    uploadsFailed && !uploadsRefused -> "A picture did not upload. Remove it, or try again."
     else -> null
 }
 

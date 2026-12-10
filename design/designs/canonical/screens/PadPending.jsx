@@ -23,6 +23,11 @@
    picks until the key is restored — then they sign together, in one batch
    the reader reviews first (`KeptPicksReview`, then `KeptPicksSeal`).
 
+   THE LINE STANDS IN THE CARD'S ROW-LINE SLOT (jakob 2026-12-07, point 2
+   (a): "breaking the alignement of the ation row always looks janky"):
+   under the action row, the face level with the score, the comments and the
+   share (`PostCard`, `StanceControl`'s `lineBelow`).
+
    REGISTERED under the `feed` prefix (seam 248), named as `KeyElsewhere`;
    the anchor's line is `card.actionRow.stance.pending`. */
 export const NODE = "feed";

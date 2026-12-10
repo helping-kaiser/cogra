@@ -92,6 +92,7 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { PINNED_FLOOR, PINNED_FLOOR_STILL, PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { SealStep, type SealSheet } from "./seal-step";
+import { backFor } from "@/lib/ui/back-origin";
 
 /** A stable empty list, so the preview effect does not re-run on every render. */
 const NO_ASSETS: readonly PickedAsset[] = [];
@@ -168,6 +169,12 @@ export function ComposeWizard({
   const params = useSearchParams();
   const prefill = params.get("reference");
   const prefillTag = params.get("tag");
+  // THE DOOR IT WAS OPENED FROM (ComposePick.md:3, :9): leaving before Sign
+  // and publish returns to the surface the door stood on, from every stage.
+  // A door names its surface as an origin (`?from=`, `back-origin.ts`) — Cite
+  // from a comment's menu names the thread, whose way back raises it as it was
+  // left (`thread-memory.ts`); a door that names none leaves for the feed.
+  const exitHref = backFor(params.get("from")).href;
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -898,7 +905,9 @@ export function ComposeWizard({
       // An expired batch is no signing to ask again: the kept draft carries none.
       await drafts.save({ ...state, attempt: null });
       setState((current) => ({ ...current, attempt: null }));
-      router.push("/feed?compose=expired");
+      // `at` is when the notice arrives, so the did-not-land cards stand
+      // newest first through a reload (ComposeExpired.md:17).
+      router.push(`/feed?compose=expired&at=${Date.now()}`);
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
@@ -924,7 +933,7 @@ export function ComposeWizard({
     // uploaded came from the framing the author is about to change.
     if (previous === "details" && state.mode === "media") invalidateUploads();
     dispatch({ type: "back" });
-    if (previous === "pick") router.push("/feed");
+    if (previous === "pick") router.push(exitHref);
   };
 
   // A picker belongs to the details stage that opened it; a stage change (a
@@ -954,7 +963,7 @@ export function ComposeWizard({
   // author five stages deep was stuck backing out tap by tap.
   const leaveFlow = () => {
     keep();
-    router.push("/feed");
+    router.push(exitHref);
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,
@@ -1020,7 +1029,7 @@ export function ComposeWizard({
   if (!loaded) {
     return (
       <main className={`mx-auto flex ${PINNED_FLOOR} w-full max-w-2xl flex-col`}>
-        <HeaderBar title="New post" onBack={() => router.push("/feed")} backLabel="Back" />
+        <HeaderBar title="New post" onBack={() => router.push(exitHref)} backLabel="Back" />
         <p className="px-6">Loading…</p>
       </main>
     );
@@ -1383,7 +1392,7 @@ export function ComposeWizard({
             // was ever signed. The flow is left for where composing began.
             setDiscarding(false);
             landed.current = true;
-            void drafts.clear().then(() => router.push("/feed"));
+            void drafts.clear().then(() => router.push(exitHref));
           }}
           onKeepDiscarding={() => setDiscarding(false)}
         />

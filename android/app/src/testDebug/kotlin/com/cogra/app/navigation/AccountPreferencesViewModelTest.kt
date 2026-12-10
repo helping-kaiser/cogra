@@ -123,4 +123,19 @@ class AccountPreferencesViewModelTest {
         idle()
         assertThat(standing.state.value).isNull()
     }
+
+    // The hint a profile opened by handle reads (Profile.md:27): the same
+    // read's handle, gone with the session.
+    @Test
+    fun `the same read records the reader's handle, and a sign-out forgets it`() = runTest(dispatcher) {
+        tokens.save(AuthTokens("a", "r", "u1"))
+        val vm = AccountPreferencesViewModel(tokens, account, sensitive, standing)
+        idle()
+        assertThat(vm.ownHandle.value).isEqualTo("sol")
+        assertThat(account.reads).isEqualTo(1)
+
+        tokens.clear()
+        idle()
+        assertThat(vm.ownHandle.value).isNull()
+    }
 }

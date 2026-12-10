@@ -2,9 +2,10 @@
 // logged-in step: the device mints the actor key and address, sends
 // only the public halves through `attachActorKey` — approval funds an
 // admission burn to the applicant's own address, so the address must exist before
-// approval — and the backup offer rides the same step. The sealed blob
-// uploads immediately after the attach; a failed upload parks it for a
-// retried flush.
+// approval — and the backup offer rides the same step. Nothing is kept,
+// attached or uploaded until the code is typed back and `I've written it
+// down` is pressed (RecoveryCode.md:33, :35); a failed upload after that
+// press parks the blob for a retried flush.
 
 package com.cogra.domain.identity
 
@@ -15,6 +16,8 @@ import com.cogra.crypto.RecoveryCodeLengthException
 import com.cogra.crypto.openKeyBackup
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.crypto.signUpload
+import com.cogra.domain.AccountState
+import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.Outcome
 import com.cogra.domain.flatMap
 import com.cogra.domain.map
@@ -27,8 +30,117 @@ import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.LockCustodyStore
 import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Base64
 import javax.inject.Inject
+
+/**
+ * One backup upload at a time in this process: the status poll's flush of
+ * a parked blob and a Settings upload never interleave, so an older blob
+ * can never land over a newer one.
+ */
+private val backupUploads = Mutex()
+
+/**
+ * A recovery code made on this device and not yet typed back: the key it
+ * seals, the sealed blob, and the code's display form. It lives in memory
+ * only — nothing of it is stored or sent before `I've written it down`
+ * (RecoveryCode.md:7, :47, :49), so an app killed while the code shows
+ * leaves the account exactly as it stood.
+ */
+class UnconfirmedBackup internal constructor(
+    internal val seed: ByteArray,
+    internal val blob: ByteArray,
+    val code: String,
+) {
+    internal val keep = KeptSlot()
+
+    /** Never prints the code, the seed or the blob. */
+    override fun toString(): String = "UnconfirmedBackup"
+}
+
+/**
+ * The decline's key (KeyDecline.md): made in memory at the first press and
+ * held by the ceremony for every press after it, so a retry attaches the
+ * SAME key — a fresh one could land over a key the lost answer bound.
+ */
+class DeclinedKey internal constructor(internal val seed: ByteArray) {
+    internal val keep = KeptSlot()
+
+    /** Never prints the seed. */
+    override fun toString(): String = "DeclinedKey"
+}
+
+/**
+ * What one ceremony key's first keep found in the slot, in memory only:
+ * whether the keep has happened, and the key it replaced — put back only if
+ * the ceremony must end unmade.
+ */
+internal class KeptSlot {
+    var kept: Boolean = false
+    var before: ByteArray? = null
+}
+
+/** How a ceremony key's attach ended, for either road. */
+private sealed interface AttachEnd {
+    /** The account runs on the ceremony's key. */
+    data object Landed : AttachEnd
+
+    /** Approved meanwhile with another key bound: the slot holds what stood before. */
+    data object ApprovedMeanwhile : AttachEnd
+
+    /**
+     * Read before the first keep: the slot's own key IS the account's
+     * attached key, so the ceremony's key was never kept and the slot's
+     * stands — a key whose attach landed is never minted over.
+     */
+    data object SlotKeyAttached : AttachEnd
+
+    /**
+     * No proof either way: what was kept stays and the same press again is
+     * the answer — [refused] when the server answered, else no answer came.
+     */
+    data class Fault(val refused: Boolean) : AttachEnd
+}
+
+private fun Outcome<*>.asFault(): AttachEnd.Fault = AttachEnd.Fault(refused = this is Outcome.Refused)
+
+private fun Outcome<Unit>.asCeremonyBackup(): CeremonyBackup = when (this) {
+    is Outcome.Success -> CeremonyBackup.BACKED_UP
+    is Outcome.Refused -> CeremonyBackup.NOT_THROUGH
+    is Outcome.Failed -> CeremonyBackup.NOT_SENT
+}
+
+/**
+ * Whether a refused attach was the approval's doing: the server answers
+ * that refusal as a bare FORBIDDEN, which reads as a failed call here, so
+ * the status says which it was.
+ */
+private fun ApplicationStatus.approved(): Boolean =
+    accountState == AccountState.MEMBER || application?.approvedAt != null
+
+/** How the decline's `I accept the risk` ended (KeyDecline.md:15-21). */
+enum class DeclineEnd {
+    /** The key is attached and kept with no backup. */
+    ATTACHED,
+
+    /**
+     * The key this device already held is the attached one, and it reads as
+     * backed up here: the decline ends as attached, its backup standing
+     * (KeyDecline.md:17, jakob 2026-12-07, point 4 (c)).
+     */
+    ATTACHED_BACKED,
+
+    /** No answer reached the device; the same key stays for the press again. */
+    NOT_SENT,
+
+    /** The server refused; the same key stays for the press again. */
+    NOT_THROUGH,
+
+    /** Approved meanwhile: nothing attached, the slot as it stood before. */
+    APPROVED_MEANWHILE,
+}
 
 /**
  * The signed upload both backup surfaces share (auth.md "Key
@@ -43,8 +155,45 @@ private suspend fun AccountRepository.uploadSigned(
     uploadKeyBackup(blob, challenge, signUpload(ActorKey.fromSeed(seed), challenge, blob))
 }
 
+/** How the ceremony's confirming press ended (RecoveryCode.md:33, :37, :39). */
+enum class CeremonyBackup {
+    /** Kept, attached and uploaded: the backup is on the server. */
+    BACKED_UP,
+
+    /** No answer reached the device; the code stays and the same press continues (RecoveryCode.md:39). */
+    NOT_SENT,
+
+    /** The server answered with a refusal; the code stays and the same press continues (RecoveryCode.md:41). */
+    NOT_THROUGH,
+
+    /** The application was approved meanwhile: the ceremony ends, nothing attached or uploaded. */
+    APPROVED_MEANWHILE,
+
+    /**
+     * The slot's own key is the account's attached key, read before the
+     * keep: the ceremony ends with nothing kept, attached or uploaded, as
+     * for an account whose key is attached.
+     */
+    ALREADY_ATTACHED,
+}
+
 /** The public outputs of the ceremony — what `attachActorKey` carries. */
 data class ActorPublicIdentity(val publicKeyBase64: String, val realizationAddress: String)
+
+/** A seed's public key in the form the account's attached key is read in (base64). */
+private fun publicKeyOf(seed: ByteArray): String =
+    Base64.getEncoder().encodeToString(ActorKey.fromSeed(seed).publicKeyBytes())
+
+/**
+ * Whether this account's slot holds the key the account runs on: a key is
+ * held AND (none is attached yet OR it IS the attached one), the same
+ * reading as the applicant poll's. A slot key the account does not have
+ * reads as the key elsewhere (auth.md "Multi-account device custody").
+ */
+suspend fun IdentityStore.holdsAccountKey(attachedPubkey: String?): Boolean {
+    val seed = actorSeed() ?: return false
+    return attachedPubkey == null || attachedPubkey == publicKeyOf(seed)
+}
 
 class KeyCeremony @Inject constructor(
     private val identity: IdentityStore,
@@ -53,24 +202,27 @@ class KeyCeremony @Inject constructor(
 ) {
 
     /**
-     * Generates and stores a fresh actor key, returning its public
-     * outputs. Pre-approval only: overwrites any earlier unbound key —
-     * the attached key is replaceable until approval binds the address.
+     * The decline's key, in memory only: nothing is kept or sent until
+     * [confirmDecline]. The ceremony mints it ONCE and hands the same one to
+     * every press.
      */
-    suspend fun createActorKey(): ActorPublicIdentity {
-        val key = ActorKey.generate()
-        identity.saveActorSeed(key.seed())
-        // A fresh key has no backup until one uploads (the device lock reads
-        // this flag as "backup positively known", sign-out-custody §3.2).
-        identity.setKeyBacked(false)
-        // A blob parked under the superseded key would never upload:
-        // its proof verifies against the key the account now has.
-        identity.clearPendingBackupBlob()
-        return ActorPublicIdentity(
-            publicKeyBase64 = Base64.getEncoder().encodeToString(key.publicKeyBytes()),
-            realizationAddress = key.address(),
-        )
-    }
+    fun mintDeclined(): DeclinedKey = DeclinedKey(ActorKey.generate().seed())
+
+    /**
+     * `I accept the risk` (KeyDecline.md:13-21): the key is kept with no
+     * backup and attached. Every press runs the same [keepAndAttach] as the
+     * typed-back code's, so a retry re-attaches this key and a fault is read
+     * through the account's standing before anything is replaced.
+     */
+    suspend fun confirmDecline(declined: DeclinedKey): DeclineEnd =
+        when (val end = keepAndAttach(declined.seed, declined.keep)) {
+            // The slot's key is the attached one: the decline goes on as
+            // attached, with that key (KeyDecline.md:15).
+            AttachEnd.Landed -> DeclineEnd.ATTACHED
+            AttachEnd.SlotKeyAttached -> if (identity.keyBacked()) DeclineEnd.ATTACHED_BACKED else DeclineEnd.ATTACHED
+            AttachEnd.ApprovedMeanwhile -> DeclineEnd.APPROVED_MEANWHILE
+            is AttachEnd.Fault -> if (end.refused) DeclineEnd.NOT_THROUGH else DeclineEnd.NOT_SENT
+        }
 
     /** The stored key's public outputs; null when no key exists. */
     suspend fun publicIdentity(): ActorPublicIdentity? = identity.actorSeed()?.let { seed ->
@@ -92,33 +244,137 @@ class KeyCeremony @Inject constructor(
     }
 
     /**
-     * The backup offer, accepted: seals the stored seed under a fresh
-     * recovery code, parks the blob for [uploadPendingBackup], and
-     * returns the code's display form — shown once, never stored.
-     * Declining the offer is simply not calling this.
+     * The backup offer, accepted: a fresh key sealed under a fresh code,
+     * in memory only (KeyCeremony.md "no key exists until the typed-back
+     * code confirms"). Declining the offer is simply not calling this.
      */
-    suspend fun createPendingBackup(): String {
-        val seed = checkNotNull(identity.actorSeed()) { "the ceremony creates the key first" }
+    suspend fun mintWithCode(): UnconfirmedBackup {
+        val key = ActorKey.generate()
         val code = RecoveryCode.generate()
-        identity.savePendingBackupBlob(sealKeyBackup(seed, code))
-        return code.display()
+        return UnconfirmedBackup(key.seed(), sealKeyBackup(key.seed(), code), code.display())
     }
 
     /**
-     * Uploads the parked blob — immediately after the attach, and
-     * retried from the status poll while it stays parked. Failure keeps
-     * the blob; true when nothing is pending.
+     * `I've written it down`, the code typed back (RecoveryCode.md:33): the
+     * key is kept, attached and its sealed backup uploaded, in that order,
+     * so a death after any step leaves only what the poll repairs — a kept
+     * key is re-attached, a parked blob of this typed-back code flushed.
+     * The blob is parked only once the key is attached: a blob under a key
+     * the account refused could otherwise be signed by a later restored
+     * key.
      */
-    suspend fun uploadPendingBackup(): Boolean {
-        val blob = identity.pendingBackupBlob() ?: return true
-        val seed = identity.actorSeed() ?: return false
-        return when (account.uploadSigned(seed, blob)) {
-            is Outcome.Success -> {
+    suspend fun confirmBackup(backup: UnconfirmedBackup): CeremonyBackup =
+        when (val end = keepAndAttach(backup.seed, backup.keep)) {
+            AttachEnd.Landed -> {
+                identity.savePendingBackupBlob(backup.blob)
+                flushPending().asCeremonyBackup()
+            }
+            AttachEnd.ApprovedMeanwhile -> CeremonyBackup.APPROVED_MEANWHILE
+            // No keep and no upload: the shown code seals a key the account
+            // does not run on.
+            AttachEnd.SlotKeyAttached -> CeremonyBackup.ALREADY_ATTACHED
+            is AttachEnd.Fault -> if (end.refused) CeremonyBackup.NOT_THROUGH else CeremonyBackup.NOT_SENT
+        }
+
+    /**
+     * The one keep-and-attach both roads press (auth.md "Multi-account device
+     * custody"): the key is kept ONCE — over a held key only once that key's
+     * standing is read ([slotStanding]) — the slot's earlier key noted; every
+     * press attaches that same key, and only while the slot still holds it —
+     * a slot rewritten since is never attached over. A fault is read through
+     * the account's standing before anything is replaced:
+     * - the attached key IS this one (the answer was lost): the account runs
+     *   on it, whatever came after — it stays;
+     * - approved or a member with another key bound: this key was never
+     *   attached, so what stood before is put back;
+     * - an unread standing is no proof: the key stays for the press again.
+     */
+    private suspend fun keepAndAttach(seed: ByteArray, keep: KeptSlot): AttachEnd {
+        val slot = identity.actorSeed()
+        if (!keep.kept) {
+            if (slot != null && !slot.contentEquals(seed)) {
+                slotStanding(slot)?.let { return it }
+            }
+            if (slot?.contentEquals(seed) != true) {
+                // A fresh key has no backup until one uploads, and a blob
+                // parked under the superseded key would never upload.
+                identity.clearPendingBackupBlob()
+                identity.setKeyBacked(false)
+                identity.saveActorSeed(seed)
+            }
+            keep.before = slot
+            keep.kept = true
+        } else if (slot?.contentEquals(seed) != true) {
+            return AttachEnd.Fault(refused = false)
+        }
+        val key = ActorKey.fromSeed(seed)
+        val attached = onboarding.attachActorKey(publicKeyOf(seed), key.address())
+        if (attached is Outcome.Success) return AttachEnd.Landed
+        val status = (onboarding.applicationStatus() as? Outcome.Success)?.value
+        return when {
+            status?.actorPubkey == publicKeyOf(seed) -> AttachEnd.Landed
+            status != null && status.approved() -> {
+                rollBack(seed, keep)
+                AttachEnd.ApprovedMeanwhile
+            }
+            else -> attached.asFault()
+        }
+    }
+
+    /**
+     * The standing of the key a first keep would replace, read before the
+     * keep: its earlier attach may have landed with the answer lost, and the
+     * key it would replace lives nowhere else. Null when the slot's key is
+     * free to replace (read, neither attached nor the account approved);
+     * otherwise the press's end, with nothing kept:
+     * - the slot's key IS the attached one → [AttachEnd.SlotKeyAttached];
+     * - approved or a member with another key bound → [AttachEnd.ApprovedMeanwhile];
+     * - an unread standing → the fault, the slot untouched, read again at the next press.
+     */
+    private suspend fun slotStanding(slot: ByteArray): AttachEnd? {
+        val read = onboarding.applicationStatus()
+        val status = (read as? Outcome.Success)?.value ?: return read.asFault()
+        return when {
+            status.actorPubkey == publicKeyOf(slot) -> AttachEnd.SlotKeyAttached
+            status.approved() -> AttachEnd.ApprovedMeanwhile
+            else -> null
+        }
+    }
+
+    /**
+     * The new key was never attached and goes (RecoveryCode.md:37, :47): the
+     * slot holds the key that stood before the ceremony, or nothing when
+     * there was none. A slot that no longer holds the new key is left alone.
+     */
+    private suspend fun rollBack(seed: ByteArray, keep: KeptSlot) {
+        if (identity.actorSeed()?.contentEquals(seed) != true) return
+        val before = keep.before
+        if (before != null) identity.saveActorSeed(before) else identity.clearActorSeed()
+    }
+
+    /**
+     * Uploads the parked blob — at the ceremony's confirming press, and
+     * retried from the status poll while it stays parked. Only a typed-back
+     * code's blob is ever parked ([confirmBackup]). Failure keeps the blob;
+     * true when nothing is pending.
+     */
+    suspend fun uploadPendingBackup(): Boolean = flushPending() is Outcome.Success
+
+    /**
+     * The parked blob's upload, its outcome kept; Success when nothing is
+     * pending. Each call takes a fresh challenge and signs over it, which is
+     * the retry RecoveryCode.md:43 and :45 ask after CHALLENGE_EXPIRED and
+     * SIGNATURE_INVALID.
+     */
+    private suspend fun flushPending(): Outcome<Unit> = backupUploads.withLock {
+        val blob = identity.pendingBackupBlob() ?: return@withLock Outcome.Success(Unit)
+        val seed = identity.actorSeed()
+            ?: return@withLock Outcome.Failed(IllegalStateException("no actor key on this device"))
+        account.uploadSigned(seed, blob).also {
+            if (it is Outcome.Success) {
                 identity.clearPendingBackupBlob()
                 identity.setKeyBacked(true)
-                true
             }
-            else -> false
         }
     }
 }
@@ -132,14 +388,28 @@ class BackupManager @Inject constructor(
     private val identity: IdentityStore,
     private val account: AccountRepository,
 ) {
-    /** Returns the new code's display form on success. */
-    suspend fun enableOrReplace(): Outcome<String> {
+    /**
+     * A new code for this device's key, sealed in memory and sent nowhere:
+     * the old code keeps working until the new one is confirmed
+     * (RecoveryCode.md:49, SettingsBackup.md:35).
+     */
+    suspend fun makeCode(): Outcome<UnconfirmedBackup> {
         val seed = identity.actorSeed()
             ?: return Outcome.Failed(IllegalStateException("no actor key on this device"))
         val code = RecoveryCode.generate()
-        return account.uploadSigned(seed, sealKeyBackup(seed, code)).map {
+        return Outcome.Success(UnconfirmedBackup(seed, sealKeyBackup(seed, code), code.display()))
+    }
+
+    /**
+     * `I've written it down`, the new code typed back (RecoveryCode.md:35,
+     * SettingsBackup.md:33): the new backup uploads, and only its landing
+     * marks the key backed. A ceremony blob still parked goes with the
+     * landing — the poll would otherwise lay the older code over this one.
+     */
+    suspend fun upload(backup: UnconfirmedBackup): Outcome<Unit> = backupUploads.withLock {
+        account.uploadSigned(backup.seed, backup.blob).map {
+            identity.clearPendingBackupBlob()
             identity.setKeyBacked(true)
-            code.display()
         }
     }
 }
@@ -216,17 +486,18 @@ class ActorRestorer @Inject constructor(
 /**
  * The local half of a session ended from ELSEWHERE — the refresh
  * machinery's token clear (`REFRESH_TOKEN_INVALID`: sign out everywhere
- * else, a password changed or reset, a reused token caught). It never
- * asks, and it never purges an only copy (sign-out-custody §3.2, §3.6;
- * SignOutConfirm.md:23):
+ * else, a password changed or reset, a reused token caught, a session
+ * revoked or expired). It never asks, and it never erases a key, backed or
+ * not (jakob 2026-12-03; sign-out-custody §3.2, §3.6; SignOutConfirm.md:23).
+ * Whether a backup exists decides nothing here — the device's `backed` flag
+ * can be stale, and a person may no longer hold the code:
  * - a remembered account: the tokens go, nothing else;
  * - a "don't remember" account holding its device lock: the custody set
  *   is LOCKED — the key, the draft and its sealed copies, unusable until
- *   this account signs in here again, online, with its current password
- *   (a backed key is purged instead, as it survives in its backup);
+ *   this account signs in here again, online, with its current password;
  * - a "don't remember" account that never obtained its lock (PR-61's
  *   residual): the material is KEPT, refused by the app until the next
- *   sign-in — NEVER destroyed. A backed key is still purged.
+ *   sign-in — NEVER destroyed.
  * Either "don't remember" branch also drops the account's seen record: a
  * cache of the server's view log, never part of the lock set (PR-69).
  *
@@ -247,7 +518,6 @@ class EndLocalSession @Inject constructor(
             LocalSessionEnd.LOCKED
         } else {
             tokens.clear()
-            custody.purgeBackedKeyMaterial(account)
             LocalSessionEnd.REFUSED
         }
         // The seen record is never locked: a forget-on end drops it either

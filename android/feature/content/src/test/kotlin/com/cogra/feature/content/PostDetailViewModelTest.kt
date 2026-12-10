@@ -24,9 +24,12 @@ import com.cogra.domain.content.LandingSignal
 import com.cogra.domain.content.NodeLanding
 import com.cogra.domain.content.SeenPosts
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
@@ -36,6 +39,7 @@ import com.cogra.domain.testing.testContentTarget
 import com.cogra.domain.testing.testMentionTarget
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testReferenceClaim
+import com.cogra.domain.testing.testSeenRecord
 import com.cogra.domain.testing.testTopicClaim
 import com.cogra.domain.topics.TagClaim
 import com.google.common.truth.Truth.assertThat
@@ -44,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -234,7 +239,14 @@ class PostDetailViewModelTest {
         }
     }
 
-    private fun viewModel() = PostDetailViewModel(content, landings, reveals, seenPosts, WEB_ORIGIN)
+    /** Signed out: this harness never reads History (`PostPageSeenViewModelTest` does). */
+    private val seenTracker by lazy {
+        val noSession = FakeTokenStore()
+        val scope = TestScope(dispatcher)
+        SeenTracker(RecordingViewHistoryRepository(), noSession, scope, testSeenRecord(noSession, scope))
+    }
+
+    private fun viewModel() = PostDetailViewModel(content, landings, reveals, seenPosts, WEB_ORIGIN, seenTracker)
 
     @Before
     fun setUp() {
@@ -514,6 +526,19 @@ class PostDetailViewModelTest {
         vm.refresh()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.post).isEqualTo(twice)
+        assertThat(vm.state.value.newer).isNull()
+    }
+
+    // EditCompose.md:133: a page the reader's own edit opened (from a card's ⋮)
+    // lands that edit at once over the copy this device held, with no line.
+    @Test
+    fun aPageOpenedByTheReadersOwnEditLandsItOverTheHeldCopy() = runTest(dispatcher) {
+        seenPosts.saw(opened)
+        answer(edited)
+        val vm = viewModel()
+        vm.start("post-1", afterOwnEdit = true)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.post).isEqualTo(edited)
         assertThat(vm.state.value.newer).isNull()
     }
 

@@ -4,6 +4,7 @@
 package com.cogra.app.navigation
 
 import com.cogra.feature.content.CHATS_FROM_FEED
+import com.cogra.feature.content.StreamOrigin
 import kotlinx.serialization.Serializable
 
 /**
@@ -111,19 +112,22 @@ data class PostDetail(
     val aimReply: Boolean = false,
     /** Just signed here — `ComposeLanded`'s snackbar, said once. */
     val published: Boolean = false,
+    /**
+     * Opened by the reader's own edit, taken from a card (EditCompose.md:133):
+     * the first read is the reader's ask, so it lands over a held copy.
+     */
+    val edited: Boolean = false,
 )
 
 /**
  * The stream (`Reel.md`), opened on [postId] — the clip tapped — and paging
- * through the list it was opened from. [from] names that list; the feed it
- * narrowed is the one origin built so far (slice 1), the stream standing in
- * the Feed tab's stack above its root.
+ * through the list it was opened from, which stands directly below it in the
+ * same tab's stack. [from] names that list, a [StreamOrigin.token]: the feed,
+ * Saved, History, a profile's posts (the reader's own or another's) or a tag's
+ * page (`Reel.md:3`, `:111`).
  */
 @Serializable
-data class Reel(val postId: String, val from: String = REEL_FROM_FEED)
-
-/** The `from` of a stream the feed opened (`Back to feed`, Reel.md:111). */
-internal const val REEL_FROM_FEED = "feed"
+data class Reel(val postId: String, val from: String = StreamOrigin.Feed.token)
 
 /**
  * The reply wizard, pinned to what it answers (graph.json `ReplyEntry`

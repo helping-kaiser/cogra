@@ -25,8 +25,8 @@
 // `Back to feed` from the feed, `Back to Explore` from Explore and from a cold
 // entry, the state the board draws.
 //
-// REGISTERED (nodes.json `YourTopics`, round 23): each row is a
-// `yourTopics.heldTopic`, keyed by the topic's name without #.
+// REGISTERED (nodes.json `YourTopics`, prefix `yourTags`): each row is a
+// `yourTags.heldTag`, keyed by the tag's name without #.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -53,7 +53,7 @@ export const NO_TOPICS_YET = "No tags yet";
 /** The load-more fault (design digest item 57). */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 
-const NODE: DataNode = { path: "yourTopics" };
+const NODE: DataNode = { path: "yourTags" };
 
 // A NAME MODERATION TOOK AWAY STILL STANDS (never erase silently): the held
 // record is the reader's own act, so the row keeps its place, its mark and its
@@ -133,7 +133,7 @@ export function YourTopicsView({ from = null }: { from?: string | null }) {
         backLabel={back.label}
         backScroll={false}
         backTestId="your-topics-back"
-        node={{ path: "yourTopics.header" }}
+        node={{ path: `${NODE.path}.header` }}
       />
       {loading && rows.length === 0 && (
         <p role="status" aria-live="polite" data-testid="your-topics-loading" className="px-6 pt-2">
@@ -159,7 +159,7 @@ export function YourTopicsView({ from = null }: { from?: string | null }) {
       {empty && (
         // Words only — calm, and naming where the gesture lives (copy-voice).
         <div className="px-6">
-          <EmptyState title={NO_TOPICS_YET} testId="your-topics-empty" node={{ path: "yourTopics.empty" }} />
+          <EmptyState title={NO_TOPICS_YET} testId="your-topics-empty" node={{ path: `${NODE.path}.empty` }} />
         </div>
       )}
       {rows.length > 0 && (
@@ -174,12 +174,12 @@ export function YourTopicsView({ from = null }: { from?: string | null }) {
                 pairFamily="stance"
                 pending={row.pending}
                 href={row.name === null ? null : topicHref(row.name)}
-                // A name moderation took away is `redactedTopic`, keyed by the
-                // held topic's id (YourTopics, round 24).
+                // A name moderation took away is `redactedTag`, keyed by the
+                // held tag's id (YourTopics).
                 node={
                   row.name === null
-                    ? { path: `${NODE.path}.redactedTopic`, key: row.id }
-                    : { path: `${NODE.path}.heldTopic`, key: row.name }
+                    ? { path: `${NODE.path}.redactedTag`, key: row.id }
+                    : { path: `${NODE.path}.heldTag`, key: row.name }
                 }
                 testId={`your-topics-row-${row.name ?? row.id}`}
               />

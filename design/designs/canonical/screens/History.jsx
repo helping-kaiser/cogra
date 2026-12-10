@@ -119,7 +119,7 @@ export function Screen() {
         <ProfileFeedCard
           person={MIRA}
           src="inviter.jpg"
-          bio="Runs the stand by the sea wall — honey from the headland hives."
+          bio="Runs the stand by the sea wall. Honey from the headland hives."
           score="11.70"
           node="profileCard"
         />

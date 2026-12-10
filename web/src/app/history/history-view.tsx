@@ -46,7 +46,7 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import type { PostView } from "@/lib/api/content-api";
 import { fetchHistoryPage, type HistoryEntry, type HistoryPost } from "@/lib/api/history-api";
 import { appendDeduped } from "@/lib/api/pagination";
-import type { FeedKindValue } from "@/lib/feed/feed-filter";
+import { kindChipName, type FeedKindValue } from "@/lib/feed/feed-filter";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import type { HiddenSet } from "@/lib/hidden/hidden-set";
 import {
@@ -70,6 +70,9 @@ import type { TraceOrigin } from "@/lib/score/trace-session";
 import { ProfileFeedCard } from "@/lib/ui/profile-feed-card";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, useScrollHost } from "@/lib/ui/scroll-host";
+import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
+import { useOriginPlace } from "@/lib/reel/origin-memory";
+import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TagFeedCard } from "@/lib/ui/tag-feed-card";
@@ -170,6 +173,17 @@ function entriesOf(items: readonly HistoryEntry[], hidden: HiddenSet | null): En
     .map((entry) => ({ ...entry, id: entry.node.id }));
 }
 
+/** History as its clip left it for the stream: the pages and the narrowing they answer. */
+type HistoryHeld = {
+  readonly entries: readonly Entry[];
+  readonly endCursor: string | null;
+  readonly hasNextPage: boolean;
+  readonly hasMorePeople: boolean;
+  readonly hasMoreTags: boolean;
+  readonly query: string;
+  readonly listAsk: Ask | null;
+};
+
 export function HistoryScreen({
   searchDebounceMs = HISTORY_SEARCH_DEBOUNCE_MS,
 }: {
@@ -181,22 +195,31 @@ export function HistoryScreen({
   const host = useScrollHost();
   const hidden = useHiddenSet();
   const { snack, notify, dismiss } = useHostSnack();
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the list as
+  // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
+  // An author hidden inside the stream leaves it, as a fresh read would cut them.
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+  const origin = useOriginPlace<HistoryHeld>("history", phase === "signedIn" ? account : null, host);
+  const returned = origin.returned;
 
-  const [entries, setEntries] = useState<readonly Entry[]>([]);
-  const [endCursor, setEndCursor] = useState<string | null>(null);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [hasMorePeople, setHasMorePeople] = useState(false);
-  const [hasMoreTags, setHasMoreTags] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<readonly Entry[]>(() =>
+    returned === null ? [] : entriesOf(returned.entries, hidden),
+  );
+  const [endCursor, setEndCursor] = useState<string | null>(returned?.endCursor ?? null);
+  const [hasNextPage, setHasNextPage] = useState(returned?.hasNextPage ?? false);
+  const [hasMorePeople, setHasMorePeople] = useState(returned?.hasMorePeople ?? false);
+  const [hasMoreTags, setHasMoreTags] = useState(returned?.hasMoreTags ?? false);
+  const [loading, setLoading] = useState(returned === null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   // What the reader typed, the kinds the filter holds, and what the list on
   // screen answers — null until the first read lands. They differ while
   // typing settles and while a narrowed read is on its way.
-  const [query, setQuery] = useState("");
-  const [kinds, setKinds] = useState<readonly FeedKindValue[]>([]);
-  const [listAsk, setListAsk] = useState<Ask | null>(null);
+  const [query, setQuery] = useState(returned?.query ?? "");
+  const [kinds, setKinds] = useState<readonly FeedKindValue[]>(returned?.listAsk?.kinds ?? []);
+  const [listAsk, setListAsk] = useState<Ask | null>(returned?.listAsk ?? null);
   // The filter sheet's staged kinds, taken when it opens (HistoryFilter.md:15).
   const [sheetOpen, setSheetOpen] = useState(false);
   const [staged, setStaged] = useState<readonly FeedKindValue[]>([]);
@@ -213,7 +236,7 @@ export function HistoryScreen({
   // an older one resolving afterwards must not overwrite it.
   const request = useRef(0);
   // What the list on screen answers, for the reads that continue it.
-  const listAskRef = useRef<Ask | null>(null);
+  const listAskRef = useRef<Ask | null>(returned?.listAsk ?? null);
 
   /** The first page of History, narrowed as `ask` says. */
   const read = useCallback(
@@ -269,7 +292,15 @@ export function HistoryScreen({
   const ask = useMemo<Ask>(() => ({ query: asked, kinds }), [asked, kinds]);
   const arrived = useRef(false);
   const lastQuery = useRef(asked);
+  // A RETURN FROM THE STREAM READS NOTHING: its pages are the ones left, the
+  // answer to the narrowing it left — until the reader asks for another.
+  const restoredAsk = useRef(returned?.listAsk ?? null);
   useEffect(() => {
+    if (restoredAsk.current !== null && sameAsk(restoredAsk.current, ask)) {
+      arrived.current = true;
+      return;
+    }
+    restoredAsk.current = null;
     const typed = arrived.current && asked !== "" && asked !== lastQuery.current;
     arrived.current = true;
     lastQuery.current = asked;
@@ -282,10 +313,12 @@ export function HistoryScreen({
 
   // PULL DOWN AT THE TOP RE-READS (History.md:133): the platform's own
   // refresh, through the same read the first arrival takes.
+  const { release } = origin;
   const onPull = useCallback(() => {
+    release();
     setLoading(true);
     read(ask);
-  }, [read, ask]);
+  }, [release, read, ask]);
   usePullToRefresh({ host, onPull });
 
   // THE NEXT PAGE OF THE SAME LIST: a narrowed list pages on cursors of its
@@ -379,6 +412,7 @@ export function HistoryScreen({
   // the narrowing this list answered — never a ranking.
   const openHistoryStream = (startId: string) => {
     const continued = listAskRef.current ?? { query: "", kinds: [] };
+    origin.hold({ entries, endCursor, hasNextPage, hasMorePeople, hasMoreTags, query, listAsk: listAskRef.current });
     openStream({
       origin: { kind: "history" },
       rows: entries.map((entry) => entry.node).filter((node): node is HistoryPost => node.__typename === "Post"),
@@ -399,7 +433,12 @@ export function HistoryScreen({
   };
 
   const renderEntry = (entry: Entry) => (
-    <li key={entry.id} data-history-id={entry.id} ref={entries.indexOf(entry) === tailIndex ? tailRef : undefined}>
+    <li
+      key={entry.id}
+      data-history-id={entry.id}
+      {...{ [ANCHOR_ATTRIBUTE]: entry.id }}
+      ref={entries.indexOf(entry) === tailIndex ? tailRef : undefined}
+    >
       <HistoryCard
         entry={entry}
         notify={notify}
@@ -629,7 +668,7 @@ export function HistoryScreen({
             <Chip
               key={kind.value}
               testId={`history-filter-${kind.value}`}
-              node={{ path: `history.filterSheet.kinds.${kind.value}Chip` }}
+              node={{ path: `history.filterSheet.kinds.${kindChipName(kind.value)}` }}
               selected={staged.includes(kind.value)}
               onClick={() =>
                 setStaged((current) =>
@@ -678,6 +717,8 @@ export function HistoryScreen({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to the post, opened from History.
+          from={FROM}
         />
       )}
     </main>

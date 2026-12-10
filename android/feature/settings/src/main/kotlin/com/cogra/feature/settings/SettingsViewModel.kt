@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.AccountState
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.SessionInfo
@@ -61,11 +60,12 @@ data class SettingsUiState(
     val now: Instant = Instant.EPOCH,
     val theme: ThemeChoice = ThemeChoice.AUTO,
     val stanceInputMode: StanceInputMode = StanceInputMode.Default,
-    val confirmMultiActionSubmits: Boolean = true,
     val showExactValues: Boolean = false,
     val forgetOnSignOut: Boolean = false,
     /** The session whose revoke is in flight. */
     val revokingSessionId: String? = null,
+    /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
+    val revokeFailed: Set<String> = emptySet(),
     val revokingOthers: Boolean = false,
     val signingOut: Boolean = false,
     val signOutConfirmOpen: Boolean = false,
@@ -86,6 +86,8 @@ data class SettingsUiState(
     val licenseFailed: LicenseChoice? = null,
     /** The account's `Always unveil sensitive content` — the account's, never this phone's. */
     val alwaysUnveil: Boolean = false,
+    /** The value whose write did not go through, kept for its Retry; null while no failure stands. */
+    val unveilFailed: Boolean? = null,
     /**
      * Where the account stands on deletion: the server's path (OS-15) and
      * the confirmed deletion in its grace. Null until the read answers.
@@ -192,11 +194,6 @@ class SettingsViewModel @Inject constructor(
             identity.stanceInputMode.collect { mode -> _state.update { it.copy(stanceInputMode = mode) } }
         }
         viewModelScope.launch {
-            identity.confirmMultiActionSubmits.collect { on ->
-                _state.update { it.copy(confirmMultiActionSubmits = on) }
-            }
-        }
-        viewModelScope.launch {
             readerDefaults.current.collect { default -> _state.update { it.copy(readerDefault = default) } }
         }
         viewModelScope.launch {
@@ -247,12 +244,6 @@ class SettingsViewModel @Inject constructor(
 
     fun onStanceInputMode(mode: StanceInputMode) {
         viewModelScope.launch { identity.setStanceInputMode(mode) }
-    }
-
-    /** Flips with no dialog (Settings.md "Confirm multi-action submits"). */
-    fun onConfirmMultiActionSubmits() {
-        val next = !_state.value.confirmMultiActionSubmits
-        viewModelScope.launch { identity.setConfirmMultiActionSubmits(next) }
     }
 
     fun onShowExactValues() {
@@ -343,13 +334,23 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * Flips with no dialog and saves to the account, optimistically (R8;
-     * seam 044 K4.1): every veil answers at once. Both values are valid, so
-     * the only failure is no answer — the switch goes back and the shared
-     * no-answer line says so (digest item 95).
+     * seam 044 K4.1): every veil answers at once.
      */
-    fun onAlwaysUnveil() {
+    fun onAlwaysUnveil() = saveUnveil(!_state.value.alwaysUnveil)
+
+    /** The failed row's Retry: the same write asked again (Settings.md:57). */
+    fun onRetryUnveil() {
+        saveUnveil(_state.value.unveilFailed ?: return)
+    }
+
+    /**
+     * A write that does not go through, no answer or an answered refusal
+     * alike, puts the switch back and leaves its row the failure line with
+     * Retry — never the snackbar (Settings.md:57).
+     */
+    private fun saveUnveil(on: Boolean) {
         val before = sensitive.level.value
-        val on = !_state.value.alwaysUnveil
+        _state.update { it.copy(unveilFailed = null) }
         sensitive.record(if (on) UNVEIL_LEVEL else null)
         val save = ++unveilSave
         viewModelScope.launch {
@@ -359,7 +360,7 @@ class SettingsViewModel @Inject constructor(
                 sensitive.record(outcome.value)
             } else {
                 sensitive.record(before)
-                _events.send(SettingsEvent.Snackbar(R.string.network_error))
+                _state.update { it.copy(unveilFailed = on) }
             }
         }
     }
@@ -372,9 +373,10 @@ class SettingsViewModel @Inject constructor(
         val ordered = s.sessions
         val index = ordered.indexOfFirst { it.id == id }
         val session = ordered.getOrNull(index) ?: return
-        _state.update { it.copy(revokingSessionId = id) }
+        // A Retry asks the same revoke again: its line gives way to Revoke's wait.
+        _state.update { it.copy(revokingSessionId = id, revokeFailed = it.revokeFailed - id) }
         viewModelScope.launch {
-            when (val outcome = sessions.revokeSession(id)) {
+            when (sessions.revokeSession(id)) {
                 is Outcome.Success -> {
                     _state.update {
                         it.copy(
@@ -392,14 +394,10 @@ class SettingsViewModel @Inject constructor(
                     val next = ordered.getOrNull(index + 1) ?: ordered.getOrNull(index - 1)
                     next?.let { _events.send(SettingsEvent.FocusSession(it.id)) }
                 }
-                is Outcome.Failed -> {
-                    _state.update { it.copy(revokingSessionId = null) }
-                    _events.send(SettingsEvent.Snackbar(R.string.network_error))
-                }
-                is Outcome.Refused -> {
-                    // The session ended elsewhere meanwhile: the list re-reads.
-                    _state.update { it.copy(revokingSessionId = null) }
-                    if (outcome.errors.none { it.code == ErrorCode.UNAUTHENTICATED }) refresh()
+                // No answer and an answered refusal alike: the row stays with
+                // its own line and Retry, never the snackbar (Settings.md:111).
+                is Outcome.Failed, is Outcome.Refused -> _state.update {
+                    it.copy(revokingSessionId = null, revokeFailed = it.revokeFailed + id)
                 }
             }
         }
@@ -499,9 +497,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Erase them and sign out: the custody set goes, and the session with it. */
+    /**
+     * Erase them and sign out: the custody set goes, and the session with it.
+     * The dialog holds while the sign-out runs, its pressed answer reading
+     * `Signing out…` past 200ms (SignOutConfirm.md); the session's end takes
+     * the page away. A second press is no second sign-out.
+     */
     fun onEraseAndSignOut() {
-        _state.update { it.copy(signOutConfirmOpen = false) }
+        if (_state.value.signingOut) return
         viewModelScope.launch { endSession() }
     }
 

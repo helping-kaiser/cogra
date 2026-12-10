@@ -2,7 +2,7 @@
 
 ALWAYS the viewer is the whole screen below the system status bar, on black with nothing behind it
 
-ALWAYS the system status bar stays the system's, its strip never painted black or any colour by the viewer
+ALWAYS the system status strip shows the viewer's black ground with light icons while the viewer stands, and the viewer adds no paint of its own to it
 
 WHEN the viewer opens on the post's clip -> the clip stands at the position the detail's clip reached AND NEVER it starts over
 

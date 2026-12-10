@@ -16,7 +16,9 @@ ALWAYS a tag card's glimpse line reads the newest thing's author alone GIVEN one
 
 ALWAYS a tag card's glimpse line reads the newest thing's author, then how many more, as in @tobias · and 2 more GIVEN more than one thing carries the tag
 
-ALWAYS the glimpse's how-many-more counts the things carrying the tag beside the newest one
+ALWAYS the glimpse's how-many-more counts the things carrying the tag beside the newest one, removed things included, their content redacted but the things still there
+
+ALWAYS a tag card's glimpse names the newest thing carrying the tag that still stands, stepping past a removed one, and never names a removed thing GIVEN the newest thing carrying it was removed
 
 ALWAYS a tag card's glimpse leads with the newest thing's cover GIVEN the newest is a picture post
 

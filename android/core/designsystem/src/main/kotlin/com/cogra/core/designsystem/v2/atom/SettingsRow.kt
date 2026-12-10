@@ -35,11 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -156,9 +159,23 @@ sealed interface SettingsRowKind {
 }
 
 /**
+ * A failure standing on a row (`Settings.jsx`'s `session` and `unveil`
+ * `failed` copies): its [words] in the failure voice, last in the words
+ * column, with [retry] at their end asking the same act again. [tag] names
+ * the line; its Retry is `<tag>_retry`.
+ */
+data class SettingsRowFailure(
+    val words: String,
+    val retry: String,
+    val onRetry: () -> Unit,
+    val tag: String,
+)
+
+/**
  * One settings row. The words column is the [label] in `labelLarge` over
  * an optional [status] in `bodySmall` — status, not description, except on
- * a switch, whose line has to say what turning it on does. [value] is the
+ * a switch, whose line has to say what turning it on does — and, while one
+ * stands, the row's [failure] under them. [value] is the
  * current answer in the reader's words; the chevron means one thing only,
  * that the row opens another surface. No row carries a leading icon.
  *
@@ -177,6 +194,8 @@ fun SettingsRow(
     onClick: () -> Unit = {},
     trailing: (@Composable RowScope.() -> Unit)? = null,
     node: DataNode? = null,
+    /** Drawn only in the words column a row without a [value] has; no failing row carries a value. */
+    failure: SettingsRowFailure? = null,
 ) {
     Row(
         modifier = modifier
@@ -198,6 +217,7 @@ fun SettingsRow(
             ) {
                 RowLabel(label, kind, node)
                 RowStatus(status, node)
+                if (failure != null) RowFailure(failure)
             }
         } else {
             WordsBesideValue(label, kind, status, value, node, Modifier.weight(1f))
@@ -233,6 +253,33 @@ private fun RowStatus(status: String?, node: DataNode?, modifier: Modifier = Mod
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = modifier.dataNode(node?.div("status")),
+        )
+    }
+}
+
+/**
+ * The failure line: the status line's type in the failure ink, announced as
+ * an alert (an assertive live region, the twin of the board's `role="alert"`),
+ * never a snackbar; the small inline Retry at its end.
+ */
+@Composable
+private fun RowFailure(failure: SettingsRowFailure) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.testTag(failure.tag),
+    ) {
+        Text(
+            text = failure.words,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        )
+        InlineAction(
+            text = failure.retry,
+            onClick = failure.onRetry,
+            size = InlineSize.Small,
+            testTag = "${failure.tag}_retry",
         )
     }
 }
@@ -504,11 +551,7 @@ private fun SettingsGroupPreview() {
                 footnote = "Every signed action is paid for separately.",
                 rows = listOf(
                     {
-                        SettingsRow(
-                            label = "Confirm multi-action submits",
-                            status = "Ask first when one submit signs more than one action.",
-                            kind = SettingsRowKind.Switch(checked = true),
-                        )
+                        SettingsRow(label = "Show exact values", kind = SettingsRowKind.Switch(checked = true))
                     },
                     { SettingsRow(label = "Default license", value = "Public domain", kind = SettingsRowKind.Opens) },
                 ),

@@ -15,13 +15,18 @@
    on `ProfilePosts`, and its `more` the next page that did not come,
    `ProfileTabNextPage`'s (round 68): the board draws the list's foot, the
    head and the tab row standing — the gallery post hidden, the board's
-   shortest sample (`SOL_SECOND_POST`, landed) standing over the row.
+   shortest sample (`SOL_SECOND_POST`, landed) standing over the row. Its
+   `refresh-failed` is the pull that did not come with cards on screen,
+   `ProfileTabRefreshFault`'s line above the first card (round 83 part h).
 
    YOUR REMOVED POST KEEPS ITS PLACE (round 57; jakob 2026-11-18, profiles
    (a), no toggle) — the `posts` chip's `removed`: @sol's salt maps as the
    feed's removed card, drawn as `FeedRemoved` and `ProfilePostsRemovedMenuOwn`
    draw it, its ⋮ your own removed post's rows. The card is keyed by its id
-   in both copies, as on `ProfilePosts`.
+   in both copies, as on `ProfilePosts`. `moderated` is the same post
+   removed under the platform's rules: the platform's mark with its date
+   under the sentence, its ⋮ your own removed post's rows all the same
+   (jakob 2026-12-03, question 75 (a)).
 
    YOUR POST STILL SETTLING STANDS ON YOUR OWN PROFILE (round 60; jakob
    2026-11-19, C3: "i think it should show on all profiles. the profile should
@@ -45,16 +50,17 @@
    `ProfilePostsMenuOwn`. */
 export const NODE = "profile";
 export const PROPS = {
-  posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed", "settling-removed"], default: "some" },
-  load: { editor: "enum", options: ["loaded", "loading", "failed", "more"], default: "loaded" },
+  posts: { editor: "enum", options: ["some", "none", "settling", "settling-two", "removed", "settling-removed", "moderated"], default: "some" },
+  load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
 };
 /* The second post still settling (`settling-two`): an existing post drawn as
    the reader's own, as `ReelMenu` draws @mira's clip as @sol's. */
 const SOL_SECOND_POST = { ...MIRA_WORDS_POST, author: SOL };
-export const VALS = `someShown: (this.props.load === "loaded" || this.props.load === "more") && this.props.posts !== "none" ? "contents" : "none", noneShown: this.props.load === "loaded" && this.props.posts === "none" ? "block" : "none", liveShown: this.props.load === "more" || this.props.posts === "removed" || this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "settling-removed" ? "none" : "contents", settlingRemovedShown: this.props.posts === "settling-removed" ? "contents" : "none", settlingShown: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.posts === "settling-two" ? "contents" : "none", removedShown: this.props.posts === "removed" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", footShown: this.props.load === "more" && this.props.posts === "some" ? "contents" : "none", postsFigure: this.props.posts === "none" ? "0" : "5"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" && this.props.posts !== "none" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.posts !== "none" ? "contents" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.posts === "none" ? "block" : "none", liveShown: this.props.load === "more" || this.props.posts === "removed" || this.props.posts === "settling" || this.props.posts === "settling-two" || this.props.posts === "settling-removed" || this.props.posts === "moderated" ? "none" : "contents", settlingRemovedShown: this.props.posts === "settling-removed" ? "contents" : "none", settlingShown: this.props.posts === "settling" || this.props.posts === "settling-two" ? "contents" : "none", secondSettlingShown: this.props.posts === "settling-two" ? "contents" : "none", removedShown: this.props.posts === "removed" ? "contents" : "none", moderatedShown: this.props.posts === "moderated" ? "contents" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", footShown: this.props.load === "more" && this.props.posts === "some" ? "contents" : "none", postsFigure: this.props.posts === "none" ? "0" : "5"`;
 export function Screen() {
   return (
     <ProfileTabTop own tab="posts" posts="{{postsFigure}}">
+      <ProfileTabRefreshFault />
       <div style={{ display: "{{someShown}}" }}>
         <div style={{ display: "{{liveShown}}" }} data-node-chip="posts" data-node-key="some">
           <PostCard {...SOL_POST} menuItems={OWN_POST_MENU.filter((row) => row !== LICENSE_ROW)} bundle={mkBundle(0.1, 1)} node="card" />
@@ -67,6 +73,9 @@ export function Screen() {
         </div>
         <div style={{ display: "{{removedShown}}" }} data-node-chip="posts" data-node-key="removed">
           <PostCard id={SOL_POST.id} author={SOL} timestamp="3d" redacted={{ reason: "author", when: "now" }} score="9.10" comments={2} bundle={mkBundle(0.1, 1)} menuItems={OWN_REMOVED_CARD_MENU} node="card" />
+        </div>
+        <div style={{ display: "{{moderatedShown}}" }} data-node-chip="posts" data-node-key="moderated">
+          <PostCard id={SOL_POST.id} author={SOL} timestamp="3d" redacted={{ reason: "illegal", when: "2h" }} score="9.10" comments={2} bundle={mkBundle(0.1, 1)} menuItems={OWN_REMOVED_CARD_MENU} node="card" />
         </div>
         <div style={{ display: "{{settlingRemovedShown}}" }} data-node-chip="posts" data-node-key="settling-removed">
           <PostCard id={SOL_POST.id} author={SOL} timestamp="now" pending redacted={{ reason: "author", when: "now" }} score={null} comments={SOL_POST.comments} bundle={mkBundle(0.1, 1)} menuItems={OWN_REMOVED_CARD_MENU} node="card" />

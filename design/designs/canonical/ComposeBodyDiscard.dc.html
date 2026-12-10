@@ -21,9 +21,8 @@
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -81,11 +80,6 @@
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -134,11 +128,6 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -430,7 +419,6 @@
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -632,9 +620,8 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 [data-theme="dark"] {
   --seed: #ef6c1a;
@@ -692,11 +679,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -745,11 +727,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -1041,7 +1018,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -1240,7 +1216,7 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   </style>
 </helmet>
 <div class="screen" data-theme="{{theme}}" data-geek="{{geek}}" style="width: 390px; height: 844px; background: var(--surface); color: var(--on-surface); font-family: var(--font-sans); box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden;">
-<header style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:48px;padding:0 var(--space-3)"><div style="display:flex;align-items:center;gap:var(--space-2)"><a href="#" aria-label="Back a step" class="cg-state cg-focus" style="height:48px;width:48px;display:grid;place-items:center;border-radius:var(--radius-full);color:var(--text-secondary);text-decoration:none;flex:none"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></svg></a><h1 style="margin:0;font-size:var(--text-title-large);letter-spacing:var(--text-title-large--letter-spacing);line-height:var(--text-title-large--line-height);font-weight:var(--text-title-large--font-weight);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis">New post</h1></div><span style="display:flex;align-items:center;gap:var(--space-2)"><button type="button" aria-label="Leave — your draft is kept" class="cg-state cg-focus" style="height:48px;width:48px;display:grid;place-items:center;border:0;background:none;border-radius:var(--radius-full);color:var(--text-secondary);cursor:pointer;flex:none;padding:0"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg></button></span></header><div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px 24px"><button type="button" class="cg-state cg-focus cg-hit" style="background:transparent;color:var(--primary);border:1px solid transparent;padding:5px 16px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:32px;min-width:64px;box-sizing:border-box">Add pictures instead</button></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;padding:8px 24px 24px;overflow:hidden"><div style="display:flex;align-items:baseline;gap:var(--space-2)"><span style="flex:1;font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight)">What do you want to publish?</span></div><div style="flex:1;display:flex;flex-direction:column;gap:var(--space-1);min-height:0"><div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:12px;border-radius:var(--radius-extra-small);border:1px solid var(--border-field);overflow:hidden;box-sizing:border-box"><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">Three weekends of walking the same stretch at low tide, tracing where the salt crust draws its lines.</p><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows — none of them took longer than the walk out to make.</p><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">If you ever drive it, stop at the third headland and look down for once.<span style="display:inline-block;width:2px;height:20px;background:var(--primary);vertical-align:text-bottom;margin-left:1px"></span></p></div></div><button type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box;width:100%;margin-top:12px">Next</button></div><div data-flow="3" style="position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:var(--scrim-dialog)"><div tabindex="-1" role="dialog" aria-modal="true" aria-label="Discard the words?" style="box-sizing:border-box;width:min(calc(100vw - 2 * var(--dialog-inset)), var(--dialog-max-width));border-radius:var(--radius-extra-large);background:var(--surface-dialog);color:var(--on-surface);padding:var(--space-6);text-align:left;outline:none"><h2 style="margin:0;overflow-wrap:anywhere;font-size:var(--text-headline-small);line-height:var(--text-headline-small--line-height);letter-spacing:var(--text-headline-small--letter-spacing);font-weight:var(--text-headline-small--font-weight)">Discard the words?</h2><div style="display:flex;flex-direction:column;gap:var(--space-4);overflow-wrap:anywhere;font-size:var(--text-body-medium);font-weight:var(--text-body-medium--font-weight);line-height:var(--text-body-medium--line-height);letter-spacing:var(--text-body-medium--letter-spacing);color:var(--text-secondary);margin-top:var(--space-4)"><p style="margin:0">The rest of the draft stays.</p></div><div style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--space-2);margin-top:var(--space-6)"><button data-flow="2" type="button" class="cg-state cg-focus cg-hit" style="background:transparent;color:var(--primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box">Discard</button><button data-flow="1" type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box">Keep them</button></div></div></div>
+<header style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:48px;padding:0 var(--space-3)"><div style="display:flex;align-items:center;gap:var(--space-2)"><a href="#" aria-label="Back a step" class="cg-state cg-focus" style="height:48px;width:48px;display:grid;place-items:center;border-radius:var(--radius-full);color:var(--text-secondary);text-decoration:none;flex:none"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></svg></a><h1 style="margin:0;font-size:var(--text-title-large);letter-spacing:var(--text-title-large--letter-spacing);line-height:var(--text-title-large--line-height);font-weight:var(--text-title-large--font-weight);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis">New post</h1></div><span style="display:flex;align-items:center;gap:var(--space-2)"><button type="button" aria-label="Leave — your draft is kept" class="cg-state cg-focus" style="height:48px;width:48px;display:grid;place-items:center;border:0;background:none;border-radius:var(--radius-full);color:var(--text-secondary);cursor:pointer;flex:none;padding:0"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg></button></span></header><div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px 24px"><button type="button" class="cg-state cg-focus cg-hit" style="background:transparent;color:var(--primary);border:1px solid transparent;padding:5px 16px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:32px;min-width:64px;box-sizing:border-box">Add pictures instead</button></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;padding:8px 24px 24px;overflow:hidden"><div style="display:flex;align-items:baseline;gap:var(--space-2)"><span style="flex:1;font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight)">What do you want to publish?</span></div><div style="flex:1;display:flex;flex-direction:column;gap:var(--space-1);min-height:0"><div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:12px;border-radius:var(--radius-extra-small);border:1px solid var(--border-field);overflow:hidden;box-sizing:border-box"><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">Three weekends of walking the same stretch at low tide, tracing where the salt crust draws its lines.</p><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">The rubbings pick up what the light misses. Paper against the crust, the side of a wax stick, and whatever the wind allows. None of them took longer than the walk out to make.</p><p style="margin:0;font-size:var(--text-body-large);font-weight:var(--text-body-large--font-weight);line-height:var(--text-body-large--line-height);letter-spacing:var(--text-body-large--letter-spacing)">If you ever drive it, stop at the third headland and look down for once.<span style="display:inline-block;width:2px;height:20px;background:var(--primary);vertical-align:text-bottom;margin-left:1px"></span></p></div></div><button type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box;width:100%;margin-top:12px">Next</button></div><div data-flow="3" style="position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:var(--scrim-dialog)"><div tabindex="-1" role="dialog" aria-modal="true" aria-label="Discard the words?" style="box-sizing:border-box;width:min(calc(100vw - 2 * var(--dialog-inset)), var(--dialog-max-width));border-radius:var(--radius-extra-large);background:var(--surface-dialog);color:var(--on-surface);padding:var(--space-6);text-align:left;outline:none"><h2 style="margin:0;overflow-wrap:anywhere;font-size:var(--text-headline-small);line-height:var(--text-headline-small--line-height);letter-spacing:var(--text-headline-small--letter-spacing);font-weight:var(--text-headline-small--font-weight)">Discard the words?</h2><div style="display:flex;flex-direction:column;gap:var(--space-4);overflow-wrap:anywhere;font-size:var(--text-body-medium);font-weight:var(--text-body-medium--font-weight);line-height:var(--text-body-medium--line-height);letter-spacing:var(--text-body-medium--letter-spacing);color:var(--text-secondary);margin-top:var(--space-4)"><p style="margin:0">The rest of the draft stays.</p></div><div style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--space-2);margin-top:var(--space-6)"><button data-flow="2" type="button" class="cg-state cg-focus cg-hit" style="background:transparent;color:var(--primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box">Discard</button><button data-flow="1" type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:1;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box">Keep them</button></div></div></div>
 </div>
 </x-dc>
 <script data-dc-script data-props='{"theme":{"editor":"enum","options":["auto","light","dark"],"default":"auto"},"geek":{"editor":"enum","options":["off","on"],"default":"off"}}'>

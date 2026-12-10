@@ -22,6 +22,8 @@ ALWAYS feed.commentCard.target reads Removed by its author in the title's place,
 
 ALWAYS feed.commentCard.target reads the comment's author's handle over Removed by its author, in the system's voice, with an empty tile, and is spoken On @tobias's removed comment GIVEN the comment it answers was removed by its author
 
+ALWAYS feed.commentCard.target reads Removed under the platform's rules where a removed post or comment wears Removed by its author, the row otherwise as the removed one stands and spoken the same, GIVEN a passed proposal removed what it answers
+
 ALWAYS feed.commentCard.target reads Deleted account, in the system's voice, where the author's handle would stand, the post's title or the comment's first words kept, and is spoken On a deleted account's comment for a comment GIVEN what it answers is a deleted account's and still there
 
 ALWAYS feed.commentCard.target reads Removed by its author over Deleted account for a post, Deleted account over Removed by its author for a comment, with an empty tile, and is spoken On a deleted account's removed post or On a deleted account's removed comment GIVEN what it answers was a deleted account's and its content went with the account

@@ -18,7 +18,15 @@
    FOUR DIFFERENT THINGS, FOUR DIFFERENT FACES. A person, a post, a topic and a
    person again — an opinion is given on anything — and one of the four is
    negative, because a drawing where every edge is warm teaches that the product
-   only counts approval. */
+   only counts approval.
+
+   THE PEOPLE ARE THE INTRO'S OWN (jakob 2026-11-30, question 27; the intro
+   block's note in `_shared.jsx`): the first person is `@cogra_dev`, the
+   flower, and the post's tile is the lake card 1 posts.
+
+   REGISTERED under the `onboarding` prefix (round 7), the frame's own names
+   (`IntroFrame`), as `OnboardingVouch` is. */
+export const NODE = "onboarding";
 
 const STAGE = { width: 342, height: 392 };
 
@@ -81,9 +89,9 @@ export function Screen() {
         {INTRO_EDGES.map((edge) => (
           <EdgeFace key={edge.emoji} {...edge} />
         ))}
-        <IntroFace x={40} y={352} size={30} name="Ada Okonkwo" src="comment-camera.jpg" />
+        <IntroFace x={40} y={352} size={30} name={COGRA_DEV.displayName} src={COGRA_DEV.src} />
         <img
-          src="post-photo.jpg"
+          src="intro-lake.jpg"
           alt=""
           style={{ position: "absolute", left: 112, top: 337, width: 30, height: 30, borderRadius: "var(--radius-small)", objectFit: "cover", display: "block" }}
         />
@@ -110,7 +118,7 @@ export function Screen() {
           #
         </span>
         <IntroFace x={302} y={352} size={30} name="Tobias Lindqvist" />
-        <IntroCaption x={40} y={370} width={80}>@ada</IntroCaption>
+        <IntroCaption x={40} y={370} width={80}>@cogra_dev</IntroCaption>
         <IntroCaption x={127} y={370} width={80}>a post</IntroCaption>
         <IntroCaption x={215} y={370} width={80}>#coastroad</IntroCaption>
         <IntroCaption x={302} y={370} width={80}>@tobias</IntroCaption>

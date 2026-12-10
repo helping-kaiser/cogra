@@ -16,7 +16,7 @@ import { previewTagName, TAG_NAME_MAX } from "./normalize";
 export const TAG_NAME_RULE = "Letters, digits, dot, dash and underscore. Capitals become lowercase.";
 
 /** The refusal for a character no name may carry (TagPickerRefused.md). */
-export const TAG_NAME_CHARSET_REFUSAL = "A tag name is letters, digits, dot, dash and underscore.";
+export const TAG_NAME_CHARSET_REFUSAL = "A tag name is plain letters (a–z), digits, dot, dash and underscore.";
 
 /** The refusal for a name past the atom's length (TagPickerRefused.md). */
 export const TAG_NAME_LENGTH_REFUSAL = `A tag name is at most ${TAG_NAME_MAX} characters.`;

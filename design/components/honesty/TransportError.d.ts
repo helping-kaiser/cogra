@@ -2,7 +2,7 @@
 export interface TransportErrorProps {
   /**
    * Override where the surface needs different wording — e.g. with content
-   * already on screen, "Can't reach the server — new posts can't load right now."
+   * already on screen, "Can't reach the server — the feed can't load right now."
    */
   message?: string;
 }
@@ -28,6 +28,11 @@ export interface SigningPendingProps {
    * `role="status"`, and never a Retry.
    */
   quiet?: boolean;
+  /**
+   * The row line wraps, the card growing under its action row — a hold that
+   * got no word back (on a card blessed, jakob 2026-12-04, question 4).
+   */
+  wrap?: boolean;
   /** The row line's Retry. Omit where retrying cannot change the answer. */
   onRetry?: () => void;
 }

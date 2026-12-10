@@ -292,7 +292,8 @@ function search(query: string) {
 
 const trigger = () => screen.getByTestId("history.filterTrigger");
 const sheet = () => screen.getByTestId("history.filterSheet") as HTMLDialogElement;
-const chip = (kind: string) => screen.getByTestId(`history.filterSheet.kinds.${kind}Chip`);
+// The chip by its registry name, `<name>Chip` (the tag chip is `tagsChip`; its stored value stays `topics`).
+const chip = (name: string) => screen.getByTestId(`history.filterSheet.kinds.${name}Chip`);
 
 function render(options: { debounce?: number } = {}) {
   return renderWithProviders(<HistoryScreen searchDebounceMs={options.debounce ?? 0} />, { store: signedIn() });
@@ -309,6 +310,13 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(await screen.findByTestId(byNode("history.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
+    // In each card's row-line slot under its action row (History.md:149-151),
+    // the face level with the other actions: never inside the row.
+    for (const [card, key] of [["history.card", "p1"], ["history.commentCard", "c1"]] as const) {
+      const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
+      expect(screen.getByTestId(byNode(card, key))).toContainElement(marker);
+      expect(screen.getByTestId(byNode(`${card}.actionRow`, key))).not.toContainElement(marker);
+    }
     expect(await screen.findByTestId(byNode("history.commentCard.actionRow.stance.pending", "c1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
@@ -814,7 +822,7 @@ describe("History — what your history shows (HistoryFilter.md)", () => {
     fireEvent.click(trigger());
     expect(screen.getByTestId("history.filterSheet.title")).toHaveTextContent(WHAT_YOUR_HISTORY_SHOWS);
     expect(sheet()).toHaveAttribute("aria-label", WHAT_YOUR_HISTORY_SHOWS);
-    const kinds = ["posts", "comments", "profiles", "topics"].map((kind) => chip(kind));
+    const kinds = ["posts", "comments", "profiles", "tags"].map((name) => chip(name));
     expect(kinds.map((element) => element.textContent)).toEqual(["Posts", "Comments", "Profiles", "Tags"]);
     // No chip is on at the default.
     expect(kinds.every((element) => element.getAttribute("aria-checked") === "false")).toBe(true);
@@ -852,7 +860,7 @@ describe("History — what your history shows (HistoryFilter.md)", () => {
     render();
     await screen.findByTestId("history-list");
     fireEvent.click(trigger());
-    fireEvent.click(chip("topics"));
+    fireEvent.click(chip("tags"));
     fireEvent.click(chip("comments"));
     fireEvent.click(screen.getByTestId("history.filterSheet.foot.done"));
     await waitFor(() => expect(cards()).toEqual(["history.commentCard:c1", "history.tagCard:t1"]));
@@ -868,7 +876,7 @@ describe("History — what your history shows (HistoryFilter.md)", () => {
     render();
     await screen.findByTestId("history-list");
     fireEvent.click(trigger());
-    fireEvent.click(chip("topics"));
+    fireEvent.click(chip("tags"));
     fireEvent.click(screen.getByTestId("history.filterSheet.foot.done"));
     expect(await screen.findByTestId("history.empty.title")).toHaveTextContent(HISTORY_NONE_KINDS);
     expect(trigger()).toHaveTextContent("Tags");
@@ -1417,6 +1425,62 @@ describe("the stream opened from History (RL-3)", () => {
     await waitFor(() => expect(stream!.snapshot.loading).toBe(false));
     expect(reads.map((read) => read.after)).toEqual([null, "c3"]);
     expect(stream!.snapshot.hasMore).toBe(false);
+    forgetStream();
+  });
+
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the narrowing, the pages loaded and the place.
+  it("back_from_the_stream_lands_on_history_as_the_reader_left_it_its_search_its_pages_and_its_place", async () => {
+    const { forgetStream } = await import("@/lib/reel/stream-session");
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetStream();
+    forgetAllOrigins();
+    const reads = serveHistory(({ query, after }) => {
+      if (query !== "clip") return page([POST, { node: clip("v0", "9:16"), firstSeenAt: seenOn(0, 13) }]);
+      return after === null
+        ? page([{ node: clip("v1", "9:16"), firstSeenAt: seenOn(0, 12) }], { hasNextPage: true, endCursor: "c1" })
+        : page([{ node: clip("v2", "9:16"), firstSeenAt: seenOn(0, 9) }]);
+    });
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <HistoryScreen searchDebounceMs={0} />
+        </ScrollHostProvider>,
+        { store: signedIn() },
+      );
+    const first = mount();
+    await screen.findByTestId("history-list");
+    search("clip");
+    await waitFor(() => expect(cards()).toEqual(["history.card:v1"]));
+    intersect(true);
+    await waitFor(() => expect(cards()).toEqual(["history.card:v1", "history.card:v2"]));
+    scroller.scrollTop = 700;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("history-post-v2-stream-link"));
+    expect(recallOrigin("history", "me")?.place.offset).toBe(700);
+    first.unmount();
+    const sent = reads.length;
+
+    // The stream's back disc: the search, both pages and the place, read from nothing.
+    scroller.scrollTop = 0;
+    const back = mount();
+    expect(cards()).toEqual(["history.card:v1", "history.card:v2"]);
+    expect(screen.getByRole("searchbox", { name: SEARCH_YOUR_HISTORY })).toHaveValue("clip");
+    expect(scroller.scrollTop).toBe(700);
+    await act(async () => {});
+    expect(reads).toHaveLength(sent);
+    back.unmount();
+
+    // Held one return long: the next arrival reads History afresh, whole, at its top.
+    mount();
+    await waitFor(() => expect(cards()).toEqual(["history.card:p1", "history.card:v0"]));
+    expect(reads[sent]).toMatchObject({ query: null, after: null });
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
     forgetStream();
   });
 });

@@ -5,7 +5,8 @@
 use common::l1::Family;
 use common::l1::census::LegRole;
 use common::l1::handshake::{
-    EpochPackage, Proposal, PublishedLeg, PublishedRecord, StructuralBody,
+    ActApproval, EpochPackage, Proposal, PublishedLeg, PublishedRecord, SealAttestation,
+    StructuralBody,
 };
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{CONTENT_EDITION, DEPENDENCY_EDITION, SealedAct, VerifiedAct};
@@ -84,6 +85,8 @@ fn sealed_act(p: &Proposal) -> SealedAct {
 fn published(author: &str, seq: u64, family: Family, epoch: i64, position: i64) -> PublishedRecord {
     PublishedRecord {
         act_id: ActId::new(author, seq, family).expect("ok"),
+        attestation: SealAttestation::default(),
+        approval: ActApproval::unverified(&ActId::new(author, seq, family).expect("ok")),
         author: author.to_string(),
         family,
         epoch,
@@ -1820,4 +1823,101 @@ async fn the_reap_takes_the_content_nonce_and_leaves_the_dependency_nonce(pool: 
             .is_err(),
         "a reaped row cannot hold the content nonce"
     );
+}
+
+const SWITCH: &str = "20261127120002_staged_sealed_before_switch.sql";
+
+/// Applies every workspace migration whose file name `wanted` selects, in
+/// order, one file to a transaction as sqlx applies them.
+async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .expect("the migrations directory")
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "sql"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(&wanted)
+        })
+        .collect();
+    files.sort();
+    for path in files {
+        let text = std::fs::read_to_string(&path).expect("a readable migration");
+        let mut tx = pool.begin().await.expect("begin");
+        sqlx::raw_sql(&text)
+            .execute(&mut *tx)
+            .await
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        tx.commit().await.expect("commit");
+    }
+}
+
+/// The switch migration marks a staged write sealed before the switch
+/// exactly when its seal is recorded: a write awaiting its pre-signature,
+/// one sealing, and one that expired before its seal stay unmarked; one
+/// awaiting approval, one relaying, and one that expired after its seal
+/// are marked.
+///
+/// The switch migration marks exactly the staged writes whose seal is recorded.
+/// ´claim:staged:the-switch-migration-marks-the-writes-whose-seal-is-recorded´
+#[sqlx::test(migrations = false)]
+async fn the_switch_migration_marks_the_writes_whose_seal_is_recorded(pool: PgPool) {
+    apply_migrations(&pool, |name| name < SWITCH).await;
+    let actor_id = actor(&pool, "alice", "alice").await;
+    let mut marked = Vec::new();
+    for (seq, prepared_epoch, sealed, relaying) in [
+        (0, 100, None, false),
+        (1, 100, Some(false), false),
+        (2, 100, Some(true), false),
+        (3, 100, Some(true), true),
+        (4, 0, Some(false), false),
+        (5, 0, Some(true), false),
+    ] {
+        let p = proposal("alice", seq);
+        let id = stage(&pool, actor_id, &p, prepared_epoch).await;
+        if let Some(seal) = sealed {
+            let parts = pre_parts_with(vec![10 + seq as u8; 32]);
+            staged::record_pre_signed(&pool, id, &parts)
+                .await
+                .expect("pre-sign");
+            if seal {
+                let mut act = sealed_act(&p);
+                act.act.pre_commitment = parts.pre_signed(&p).pre_commitment().to_vec();
+                staged::record_sealed(&pool, id, &act).await.expect("seal");
+            }
+        }
+        if relaying {
+            staged::record_relaying(&pool, id).await.expect("relaying");
+        }
+        marked.push((id, sealed == Some(true)));
+    }
+    assert_eq!(staged::expire_due(&pool, 10, 10).await.expect("expires"), 2);
+    let states: Vec<String> = sqlx::query_scalar("SELECT state FROM staged_writes ORDER BY seq")
+        .fetch_all(&pool)
+        .await
+        .expect("states");
+    assert_eq!(
+        states,
+        [
+            "awaiting_pre_sign",
+            "sealing",
+            "awaiting_approval",
+            "relaying",
+            "expired",
+            "expired",
+        ]
+    );
+
+    apply_migrations(&pool, |name| name >= SWITCH).await;
+
+    for (id, expected) in marked {
+        let mark: bool =
+            sqlx::query_scalar("SELECT sealed_before_switch FROM staged_writes WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .expect("mark");
+        assert_eq!(mark, expected, "{id}");
+    }
 }

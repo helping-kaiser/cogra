@@ -418,8 +418,28 @@ export function StanceControl({
   wide = false,
   overMedia = false,
   lineNode,
+  rowSlot,
+  settlingSlot,
   padNode: plainPadNode,
 }: {
+  /**
+   * THE HOST'S ROW-LINE SLOT (`StanceControl.jsx`'s `lineBelow`; jakob
+   * 2026-12-04, questions 4 and 19 (a), and 2026-12-07, points 2 (a) and
+   * 5 (a)): a card that draws one (`RowLineSlot`, under its action row)
+   * hands its element here, and the control places its kept pick's marker
+   * and its row line there instead of under the face, so the face stays
+   * level with the row's other actions. `null` while the slot is not yet in
+   * the document. Absent, the lines stand under the face.
+   */
+  rowSlot?: HTMLElement | null;
+  /**
+   * THE HOST'S SETTLING SLOT, ABOVE ITS ACTION ROW (`SettlingSlot`;
+   * `PostCard.jsx:552`, `CommentCard.jsx:460`): where a hosted control
+   * places `Still settling`, the card's `PendingMarker` place — never the
+   * row-line slot, whose marker is "never `Still settling`" (copy-voice).
+   * `null` while the slot is not yet in the document.
+   */
+  settlingSlot?: HTMLElement | null;
   /**
    * The registered pad of a plain (non-variant) pad (`tagPage.actionRow.stance.pad`,
    * TagPageHeldPad): the pad and the parts this control draws itself wear its
@@ -1558,10 +1578,43 @@ export function StanceControl({
   // PadFailed.md:41; the master's `holdWaiting`): a hold's, a closed pad's, a
   // closed dialog's — the ring stands closed around the face, and `Signing…`
   // is spoken from a visually hidden status once 200ms pass, never drawn.
-  // Only the kept picks' batch draws its wait as a line (KeptPicksSeal.md:59).
-  const rowSigning = inFlight === "row" || (inFlight !== null && !considered && !dialogUp);
-  const rowSpeaksSigning = rowSigning && slow;
-  const rowState: RowLineState | null = keptBatchSigning ? { kind: "signing" } : rowLine;
+  // The kept picks' batch, its seal closed, waits the same way
+  // (KeptPicksSeal.md:61: "the closed ring around its face, Signing… spoken
+  // from a visually hidden status and never drawn"); the seal was open far
+  // past 200ms, so the status speaks at once.
+  const rowSigning =
+    keptBatchSigning || inFlight === "row" || (inFlight !== null && !considered && !dialogUp);
+  const rowSpeaksSigning = keptBatchSigning || (rowSigning && slow);
+  const rowState: RowLineState | null = rowLine;
+
+  // THE KEPT PICKS JUST SIGNED, until their records are ordered
+  // (PadPendingReview.md:21) — never under a pick still kept. A card that
+  // draws a settling slot takes it above its action row (`settlingSlot`).
+  const settlingMark = !keptShown && settling && <PendingMarker testId={`${testIdPrefix}-settling`} />;
+
+  // THE ROW'S LINES, the marker first and the row line under it
+  // (RowSigning.md:37): drawn under the face, or placed in the host's
+  // row-line slot under its action row (`rowSlot`).
+  const rowMarks = (
+    <>
+      {/* A PICK KEPT PENDING says what it waits on — never `Still settling`,
+          which is a signed record's (PadPending.md). */}
+      {keptShown && (
+        <PendingMarker
+          testId={`${testIdPrefix}-kept`}
+          node={part(node, "pending")}
+          label={waitingForReview ? "Waiting for your review" : "Waiting for your key"}
+        />
+      )}
+      {settlingSlot === undefined && settlingMark}
+      {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): a hold's failure with
+          Retry, or the write rule's quiet notice. Over media it stands beside
+          the face instead (below). */}
+      {rowState !== null && !overMedia && (
+        <RowLine state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
+      )}
+    </>
+  );
 
   const inset = variant?.padInset ?? (barBeneath ? PAD_ABOVE_BAR_INSET_PX : PAD_PARK_INSET_PX);
 
@@ -1735,7 +1788,14 @@ export function StanceControl({
           // ONE ROW: the walk-away on the left, pushed away from the two
           // decisions on the right — a walk-away beside a commit is a misfire
           // waiting to happen.
-          <div className="flex items-center justify-end gap-2">
+          //
+          // ITS LABELS NEVER WRAP (jakob 2026-12-08, hand test 1.3.6: "make it
+          // so it does not wrap. it fits."): at their natural widths `Walk it
+          // back`, `Close` and `Setting…` need 282px of the pad's 272, so a
+          // wrapping label broke the walk-away over two lines at Set's press.
+          // Unwrapped, the buttons shrink to their 64px floor instead and the
+          // text button spends some of its transparent side padding.
+          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
             {severable && (
               <button
                 type="button"
@@ -1828,7 +1888,7 @@ export function StanceControl({
             // A long press is the shortcut, so the platform must not take
             // it for a selection or a context menu first.
             onContextMenu={(event) => event.preventDefault()}
-            className={`${BUTTON_CLASS} flex cursor-pointer touch-none select-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
+            className={`${BUTTON_CLASS} flex cursor-pointer touch-none items-center justify-center gap-2 rounded-full bg-transparent px-3 text-label-large text-primary [-webkit-touch-callout:none] ${
               wide ? "min-h-10 min-w-0 flex-1 border border-solid border-outline" : "min-h-12 min-w-12 border-0"
             }${locked ? " opacity-[var(--state-disabled)]" : ""}`}
             style={overMedia ? OVER_MEDIA_ANCHOR : undefined}
@@ -1956,30 +2016,15 @@ export function StanceControl({
           )}
         </div>
       )}
-      {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): the hold's wait past
-          200ms, its failure with Retry, or the write rule's quiet notice —
-          under the face, in the slot the pending marker uses. */}
-      {/* A PICK KEPT PENDING says what it waits on, under the face — never
-          `Still settling`, which is a signed record's (PadPending.md). */}
-      {anchored && keptShown && (
-        <PendingMarker
-          testId={`${testIdPrefix}-kept`}
-          node={part(node, "pending")}
-          label={waitingForReview ? "Waiting for your review" : "Waiting for your key"}
-        />
-      )}
-      {/* THE KEPT PICKS JUST SIGNED, until their records are ordered
-          (PadPendingReview.md:21) — never under a pick still kept. */}
-      {anchored && !keptShown && settling && (
-        <PendingMarker testId={`${testIdPrefix}-settling`} />
-      )}
+      {/* Under the face, or in the host's row-line slot (`rowSlot`). */}
+      {anchored && rowSlot === undefined && rowMarks}
+      {anchored && rowSlot !== undefined && rowSlot !== null && createPortal(rowMarks, rowSlot)}
+      {/* `Still settling` over the host's action row (`settlingSlot`). */}
+      {anchored && settlingSlot !== undefined && settlingSlot !== null && createPortal(settlingMark, settlingSlot)}
       {anchored && rowSpeaksSigning && (
         <span role="status" data-testid={`${testIdPrefix}-signing`} className="sr-only">
           {SIGNING_ROW}
         </span>
-      )}
-      {anchored && rowState !== null && !overMedia && (
-        <RowLine state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
       )}
       {/* OVER MEDIA THE LINE STANDS BESIDE THE FACE, on the stream's plate,
           reading leftward (ReelRail.jsx:178-186; Reel.md:65-69): the row the

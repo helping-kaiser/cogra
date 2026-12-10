@@ -22,6 +22,8 @@ WHEN press Continue GIVEN the text still reads as no link -> the line stands in 
 
 WHEN press Continue GIVEN no answer reaches the device -> the field keeps what was typed AND the line That didn't send. Try again. stands above Continue AND Continue stays, the retry
 
+WHEN press Continue GIVEN the server answers INTERNAL -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Continue AND Continue stays, the retry
+
 WHEN tap Already have an account? Sign in -> SignIn opens
 
 WHEN tap Just looking? Browse the feed -> FeedBare opens

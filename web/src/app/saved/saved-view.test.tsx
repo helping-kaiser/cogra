@@ -262,6 +262,13 @@ describe("SavedScreen — a feed of kept things", () => {
     expect(await screen.findByTestId(byNode("saved.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
+    // In each card's row-line slot under its action row (Saved.md:137-139),
+    // the face level with the other actions: never inside the row.
+    for (const [card, key] of [["saved.card", "p1"], ["saved.commentCard", "c1"]] as const) {
+      const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
+      expect(screen.getByTestId(byNode(card, key))).toContainElement(marker);
+      expect(screen.getByTestId(byNode(`${card}.actionRow`, key))).not.toContainElement(marker);
+    }
     expect(await screen.findByTestId(byNode("saved.commentCard.actionRow.stance.pending", "c1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
@@ -1049,6 +1056,65 @@ describe("the stream from Saved", () => {
     await waitFor(() => expect(stream!.snapshot.loading).toBe(false));
     expect(reads.map((read) => read.after)).toEqual([null, "c3"]);
     expect(stream!.snapshot.hasMore).toBe(false);
+    forgetStream();
+  });
+
+  // Reel.md:109: "WHEN press reel.backDisc GIVEN the stream was opened from
+  // anywhere else -> the stream closes onto where it was opened, the state the
+  // reader left exactly" — the pages loaded and the place, as the feed's memory.
+  it("back_from_the_stream_lands_on_saved_as_the_reader_left_it_its_pages_and_its_place", async () => {
+    const { forgetStream } = await import("@/lib/reel/stream-session");
+    const { forgetAllOrigins, recallOrigin } = await import("@/lib/reel/origin-memory");
+    forgetStream();
+    forgetAllOrigins();
+    const later = { node: clip("v9", "9:16", at(9)), bookmarkedAt: at(9) };
+    const reads = serveSaved(({ after }) =>
+      after === null
+        ? page([{ node: clip("v1", "9:16", SAVED[0]), bookmarkedAt: SAVED[0] }, THREE[1]!], {
+            hasNextPage: true,
+            endCursor: "c1",
+          })
+        : page([later]),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <SavedScreen />
+        </ScrollHostProvider>,
+        { store: signedIn() },
+      );
+    const first = mount();
+    await screen.findByTestId("saved-list");
+    // The reader reads on: the second page lands, and they stand down the list.
+    intersect(true);
+    await waitFor(() => expect(screen.getByTestId(byNode("saved.card", "v9"))).toBeInTheDocument());
+    scroller.scrollTop = 900;
+    fireEvent.scroll(scroller);
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    fireEvent.click(screen.getByTestId("saved-post-v9-stream-link"));
+    expect(recallOrigin<{ entries: unknown[] }>("saved", "me")?.place.offset).toBe(900);
+    first.unmount();
+    expect(reads).toHaveLength(2);
+
+    // The stream's back disc: Saved comes back with both pages and its place,
+    // and reads nothing.
+    scroller.scrollTop = 0;
+    const back = mount();
+    expect(screen.getByTestId(byNode("saved.card", "v1"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("saved.card", "v9"))).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(900);
+    await act(async () => {});
+    expect(reads).toHaveLength(2);
+    back.unmount();
+
+    // Held one return long: the next arrival reads Saved afresh, at its top.
+    mount();
+    await waitFor(() => expect(reads.length).toBeGreaterThanOrEqual(3));
+    expect(reads[2]).toEqual({ query: null, after: null });
+    expect(scroller.scrollTop).toBe(0);
+    scroller.remove();
     forgetStream();
   });
 });

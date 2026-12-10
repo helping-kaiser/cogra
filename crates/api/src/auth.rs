@@ -132,6 +132,34 @@ pub fn verify_access_token(cfg: &AuthConfig, token: &str) -> Option<Viewer> {
     })
 }
 
+/// The viewer a verified access token still speaks for (auth.md "Access
+/// token"): None once its session has ended — revoked for any reason, run
+/// out, or gone with its account — and once the account's deletion has
+/// executed, so a revocation takes effect at the session's next request,
+/// not at the token's expiry.
+///
+/// The token names the session row it was minted with (`jti`); a refresh
+/// since then has moved the session to a successor row, so the chain is
+/// followed to its live row, and that row is the viewer's session from
+/// here on — "the current session" of the session list, sign-out and
+/// "revoke all others" all name the session as it stands now.
+///
+/// A store fault keeps the viewer as the token names it: every resolver
+/// behind it reads the same store and fails on its own, and treating an
+/// outage as a sign-out would end every client's session at once.
+pub async fn live_viewer(pool: &PgPool, viewer: Viewer) -> Option<Viewer> {
+    match store::live_session(pool, viewer.session_id, viewer.user_id).await {
+        Ok(live) => live.map(|session_id| Viewer {
+            user_id: viewer.user_id,
+            session_id,
+        }),
+        Err(e) => {
+            tracing::warn!(error = %e, "session liveness check failed; keeping the viewer");
+            Some(viewer)
+        }
+    }
+}
+
 /// A freshly generated secret: the url-safe token the client stores and
 /// the SHA-256 hash the database stores. Raw token material never
 /// persists (auth.md "Refresh token").
@@ -400,6 +428,7 @@ pub async fn refresh_session(
     let sealed = seal_successor(refresh_token, &secret.token)?;
     if !store::rotate_session(
         pool,
+        session.user_id,
         session.id,
         new_id,
         &secret.hash,
@@ -596,6 +625,56 @@ mod tests {
             "jti": Uuid::new_v4(),
         });
         assert!(verify_access_token(&cfg, &signed(&cfg, &claims)).is_none());
+    }
+
+    /// RFC 7468 armour over `der`: base64 in 64-column lines.
+    fn pem_of(label: &str, der: &[u8]) -> String {
+        let body = base64::engine::general_purpose::STANDARD.encode(der);
+        let mut pem = format!("-----BEGIN {label}-----\n");
+        for line in body.as_bytes().chunks(64) {
+            pem.push_str(std::str::from_utf8(line).expect("base64 is ASCII"));
+            pem.push('\n');
+        }
+        pem.push_str(&format!("-----END {label}-----\n"));
+        pem
+    }
+
+    /// The session key reaches the token library as PEM, so its encodings
+    /// are pinned byte for byte: PKCS#8 version 2 carrying the public key
+    /// (RFC 8410 §7) and the SPKI public key (RFC 8410 §4), each in its
+    /// RFC 7468 armour. The seed is the one the client vectors sign with.
+    ///
+    /// The session-signing key encodes to the same PKCS#8 and SPKI bytes and PEM text on every build.
+    /// ´claim:auth:the-session-key-encodes-to-fixed-pkcs8-and-spki-bytes´
+    #[test]
+    fn the_session_key_encodes_to_fixed_pkcs8_and_spki_bytes() {
+        let seed: [u8; 32] = core::array::from_fn(|i| i as u8 + 1);
+        let public = "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664";
+        let key = SigningKey::from_bytes(&seed);
+
+        let private_der = key.to_pkcs8_der().expect("pkcs8 der");
+        let expected_private = format!(
+            "3051020101300506032b657004220420{}812100{public}",
+            hex::encode(seed)
+        );
+        assert_eq!(hex::encode(private_der.as_bytes()), expected_private);
+        let public_der = key.verifying_key().to_public_key_der().expect("spki der");
+        let expected_public = format!("302a300506032b6570032100{public}");
+        assert_eq!(hex::encode(public_der.as_bytes()), expected_public);
+
+        let private_pem = key.to_pkcs8_pem(LineEnding::LF).expect("pkcs8 pem");
+        assert_eq!(
+            private_pem.as_str(),
+            pem_of("PRIVATE KEY", &hex::decode(&expected_private).expect("hex"))
+        );
+        let public_pem = key
+            .verifying_key()
+            .to_public_key_pem(LineEnding::LF)
+            .expect("spki pem");
+        assert_eq!(
+            public_pem,
+            pem_of("PUBLIC KEY", &hex::decode(&expected_public).expect("hex"))
+        );
     }
 
     /// Only EdDSA verifies. The HMAC case is the classic algorithm

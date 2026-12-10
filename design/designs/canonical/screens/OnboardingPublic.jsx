@@ -36,7 +36,15 @@
    so the bubbles are drawn with whatever reads as a chat (the intro block's
    ruling); the comment beneath carries `CommentCard`'s own anatomy — face,
    handle, age, the quoted line above the words — at the system's fills and
-   corners. */
+   corners.
+
+   THE PEOPLE ARE THE INTRO'S OWN (jakob 2026-11-30, question 27; the intro
+   block's note in `_shared.jsx`): one side of the chat is `@cogra_dev`, the
+   flower.
+
+   REGISTERED under the `onboarding` prefix (round 7), the frame's own names
+   (`IntroFrame`), as `OnboardingVouch` is. */
+export const NODE = "onboarding";
 
 const STAGE = { width: 342, height: 396 };
 
@@ -69,10 +77,10 @@ export function Screen() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-            <MonogramAvatar name="Ada Okonkwo" src="comment-camera.jpg" />
+            <MonogramAvatar name={COGRA_DEV.displayName} src={COGRA_DEV.src} />
             <MonogramAvatar name="Tobias Lindqvist" />
             <span style={{ fontSize: "var(--text-label-small)", letterSpacing: "var(--text-label-small--letter-spacing)", fontWeight: "var(--text-label-small--font-weight)", lineHeight: "var(--text-label-small--line-height)", color: "var(--text-secondary)" }}>
-              @ada and @tobias
+              @cogra_dev and @tobias
             </span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>

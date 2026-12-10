@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
@@ -23,8 +24,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -94,7 +97,8 @@ class SettingsScreenTest {
         render()
         node("settings.sensitive").performScrollTo()
         node("settings.sensitive.label").assertTextEquals("Sensitive content")
-        node("settings.sensitive.footnote").assertTextEquals("This choice follows your account to every device.")
+        // Settings.md:61 — a setting that follows the account never says so.
+        compose.onAllNodesWithTag("settings.sensitive.footnote", useUnmergedTree = true).assertCountEquals(0)
         assertThat(top("settings.people")).isLessThan(top("settings.sensitive"))
         assertThat(top("settings.sensitive")).isLessThan(top("settings.backup"))
         // One switch, never a sheet or a pair of rows.
@@ -111,19 +115,19 @@ class SettingsScreenTest {
         render()
         node("settings.sensitive.unveil").performScrollTo().assertIsOff()
         node("settings.sensitive.unveil.label").assertTextEquals("Always unveil sensitive content")
-        node("settings.sensitive.unveil.status").assertTextEquals("Off, the veil stays until you tap it.")
+        // Settings.md:59 — no second line, on or off.
+        compose.onAllNodesWithTag("settings.sensitive.unveil.status", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
-    fun `the unveil switch reads on and swaps in the On line`() {
+    fun `the unveil switch reads on with no second line`() {
         var flips = 0
         render(
             state = SettingsUiState(account = account(), actorKeyHere = true, now = NOW, alwaysUnveil = true),
             actions = SettingsActions(onAlwaysUnveil = { flips++ }),
         )
         node("settings.sensitive.unveil").performScrollTo().assertIsOn().performClick()
-        node("settings.sensitive.unveil.status")
-            .assertTextEquals("On, sensitive content stands unveiled wherever you read.")
+        compose.onAllNodesWithTag("settings.sensitive.unveil.status", useUnmergedTree = true).assertCountEquals(0)
         assertThat(flips).isEqualTo(1)
     }
 
@@ -276,13 +280,16 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theSwitchRowsAreTheirOwnSwitches() {
-        var flips = 0
-        render(actions = SettingsActions(onConfirmMultiActionSubmits = { flips++ }))
-        node("settings.writing.confirm").performScrollTo().assertIsOn().performClick()
-        assertThat(flips).isEqualTo(1)
+    fun theSwitchRowsAreTheirOwnSwitchesAndWritingHoldsNone() {
+        render()
         node("settings.reading.exact").performScrollTo().assertIsOff()
         node("settings.leaving.forget").performScrollTo().assertIsOff()
+        // Round 84 retired the multi-action switch row: Writing holds the default license alone.
+        node("settings.writing.license.label").performScrollTo().assertTextEquals("Default license")
+        compose.onNodeWithTag("settings.writing.confirm", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Confirm multi-action submits", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(hasAnyAncestor(hasTestTag("settings.writing")) and isToggleable(), useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test

@@ -342,8 +342,8 @@ unread, an undeclared one is cut at the ceiling while it streams.
 
 **Uploads need a session at the door.** A multipart body is
 parsed only for a verified viewer — the same bearer verification
-every authenticated operation gets, account login included, done
-from the headers. Every multipart request is an `uploadMedia`,
+every authenticated operation gets, the session's liveness
+included, done from the headers. Every multipart request is an `uploadMedia`,
 which needs a session anyway, and the parse spools the file
 before a resolver could refuse it. A multipart request with no
 verified viewer gets the answer an unauthenticated `uploadMedia`
@@ -358,7 +358,7 @@ instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
 answered at once with `Connection: close`. The ceilings above,
 413 included, are a signed-in request's to meet. The upload part
-route keeps the same door: the bearer, the member state and the
+route keeps the same door: the bearer and its session, the member state and the
 session's owner and part number are checked from the path and the
 headers, a refused part's body is absorbed up to one part the same
 way, and only the session's owner meets the route's body limit.
@@ -387,8 +387,9 @@ later call pinned there reproduces it and no cursor ever re-ranks.
 
 Every graph write is an L1 act signed **twice** by the acting
 actor's own key, on their device — the pre-commitment over the
-proposal, then the approval witness over the exact host-sealed
-verified act; the backend cannot author, alter, or sign one
+proposal, then the approval witness over the exact act the host
+sealed — its body and both commitments; the backend cannot author,
+alter, or sign one
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 The mutation surface therefore has three legs:
 
@@ -455,8 +456,10 @@ never by convenience:
 A failed **write-rule pre-check** is the canonical expected
 failure: an insolvent actor (W1) or one below the wall (W2a) is a
 normal, visible account state, not an auth fault — prepare
-returns it as a `userError` with the restoration flow left to the
-product surface
+returns it as a `userError`. No member-facing surface restores
+capacity: the operator's `l1-dev burn` raises one account's budget,
+and the admission burn is sized so that an account does not run out
+while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
 The per-account signing budget is the third such refusal and rides
 the same `WRITE_RULE_FAILED`: there is only so much to sign at a
@@ -581,7 +584,7 @@ enum AccountState { GUEST APPLICANT MEMBER }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required
+  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   NOT_FOUND                    # an id resolved to nothing
@@ -741,7 +744,10 @@ interface Actor implements Node {
    neither approved nor rejected — oldest first. An application
    whose applicant has landed through another member's vouch leaves
    the queue at that landing: the row is filtered out on read,
-   nothing is written, and approving it is BAD_INPUT. Field-level
+   nothing is written, and approving it is BAD_INPUT. An application
+   whose applicant's account deletion has executed leaves the same
+   way, and approving it is BAD_INPUT `no longer approvable`; a
+   deletion still in its grace leaves nothing. Field-level
    like inviteLinks: resolves only for the approving actor (or, for
    a Collective, its authorized members); null otherwise."
   approvalQueue(first: Int, after: String, last: Int, before: String): ApplicationConnection
@@ -2847,7 +2853,8 @@ type Query {
 
   "Anonymous pre-stage check of an ask link, so a member following
    one sees who is asking before anything is written, and the app
-   can gate the staging call. Null when the id references no link."
+   can gate the staging call. Null when the id references no link,
+   or its account's deletion has executed."
   askLinkCheck(id: UUID!): AskLinkCheck
 
   "Anonymous pre-sign-in check of an email change's new-address link,
@@ -3647,8 +3654,8 @@ The system view is
 [architecture.md "The write path"](architecture.md#the-write-path);
 these are its API types. A prepare validates, pre-checks the write
 rule — solvency, and the per-account signing budget (a failure is
-a `WRITE_RULE_FAILED` userError — a normal account state with a
-product-surfaced restoration flow, never an auth fault) — stages
+a `WRITE_RULE_FAILED` userError — a normal account state, never an
+auth fault) — stages
 the write, and returns the canonical material.
 The device checks every proposal of the batch against the gesture
 its user ordered, refusing the whole batch on any difference
@@ -3659,7 +3666,7 @@ host-sealed verified act, it verifies the seal, the exact body and
 pre-commitment, the editions, the content commitment over its own
 content pre-digest and the dependency commitment over the
 dependency list before signing the approval witness over the act
-and its seal — **the
+alone, not its seal — **the
 user never signs blind bytes, at either step**
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
 `approveActs` relays the approvals; `stagedWrite` (and
@@ -3674,12 +3681,15 @@ type PreparedWrite {
   family: RecordFamily!
   "The canonical proposal, serialized for pre-signing (base64).
    Covers everything the author asserts — endpoints, parameters,
-   payload bytes, dependency list — so the relay can neither
-   alter it nor author one unasked. Deterministic CBOR
+   payload bytes, dependency list — so the relay cannot alter it;
+   the stand-in refuses a key that does not give the stated author,
+   so the relay cannot author one unasked (substrate.md §6).
+   Deterministic CBOR
    `[1, body, payload, deps]`: the structural body's canonical
    bytes, the payload bytes, and the dependency list as act
-   identifiers, strictly ascending in Layer 1's componentwise
-   order: author by bytes, then sequence as a number, then family
+   identifiers, strictly ascending in the reference encoding's
+   componentwise order (layer1-interface.md, Dependency List
+   Order): author by bytes, then sequence as a number, then family
    by bytes. Its envelope version is its own and is 1."
   canonicalProposal: String!
   "Epoch budget: a staged write that never completes the handshake
@@ -3777,7 +3787,8 @@ type StagedWrite {
    with both salts. It carries neither the payload nor a nonce: the
    device checks the seal, equality with what it pre-signed, and
    both commitments against what it holds itself, then signs the
-   approval witness over it. Null in earlier states."
+   approval witness over the act it names — the body and both
+   commitments. Null in earlier states."
   verifiedAct: String
   "The accepted record once LANDED; null before."
   record: Record
@@ -5612,7 +5623,8 @@ type AttachActorKeyPayload { user: User }
  exists, so this writes only the queue entry; approving it is the
  ordinary approveApplicants act, with the stance values chosen
  there, and the entry waits with no timer (auth.md \"Expiry\").
- ASK_LINK_UNUSABLE when the id is unknown, the applicant has
+ ASK_LINK_UNUSABLE when the id is unknown, the applicant's account
+ deletion has executed, the applicant has
  already landed, or an application of theirs already waits in the
  caller's own queue — or sits there approved, the caller's vouch
  still in flight; a live application in another member's queue
@@ -5637,7 +5649,11 @@ type StageApplicantPayload { application: Application }
  vouch-Opinion to confirm, on any path; a vouch that never lands
  lapses, the path waits again, and any member may vouch anew — no
  second burn. An application whose applicant already landed
- refuses with BAD_INPUT.
+ refuses with BAD_INPUT, and so does one whose applicant's account
+ deletion has executed (`no longer approvable`): it is refused
+ before anything is charged, funded or staged, and re-checked under
+ the account lock the deletion's execution takes, so the two
+ serialize.
  An entry that funds a fresh address spends the inviter's admission
  funding budget, priced with the batch: a batch it cannot carry is
  refused whole with WRITE_RULE_FAILED before anything is burned.
@@ -6072,7 +6088,8 @@ type RemoveContentPayload { records: [Record!]! }
 "Begin account deletion (identity-only by default; opt into
  content-level redaction with includeContent). What remains after
  execution is the L1 husk: structural records, standing, and title
- persist; identity association, display content, and payloads go
+ persist; identity association, private per-user state (the
+ notification list among it), display content, and payloads go
  (erasure.md). Answers only on `User.deletionPath == BY_LINK`: a member,
  or an applicant whose Registration has landed, vouched or not; any
  other account refuses FORBIDDEN, re-checked under the account lock.
@@ -6129,34 +6146,38 @@ type AccountDeletion {
 "How the viewer's own account is deleted from here (`User.deletionPath`).
  Derived top-down in one place, which both deletion verbs re-check
  under the account lock: a member is BY_LINK; an applicant whose
- Registration is in the record mirror is BY_LINK; an applicant whose
- address has a funding row in any state is LOCKED; any other applicant
- is IMMEDIATE. `application.approvedAt` is never an input: a lapsed
- vouch clears it, the funding stays, so IMMEDIATE stays shut while
- funded. Whether the account is in its grace is `User.accountDeletion`,
+ Registration is in the record mirror is BY_LINK; an applicant one of
+ whose staged writes may have reached Layer 1 — a send of its approval
+ open, the host's acceptance recorded — is LOCKED; any other applicant
+ is IMMEDIATE, funded or not. `application.approvedAt` is never an
+ input. Whether the account is in its grace is `User.accountDeletion`,
  not this."
 enum AccountDeletionPath {
   "deleteApplicantAccount — removed at once (an applicant whose
-   address was never funded)."
+   Registration was never sent to Layer 1, whether or not an approval
+   funded its address)."
   IMMEDIATE
   "requestAccountDeletion, then the mailed link and the seven-day
    grace (a member, or an applicant whose Registration landed: the
    husk path)."
   BY_LINK
-  "Neither verb opens: funded, Registration not yet in the mirror,
-   not a member."
+  "Neither verb opens: the applicant's Registration was sent and has
+   not landed."
   LOCKED
 }
 
 "Delete an applicant account at once — DeleteAccount's applicant
  case. Nothing has landed, so nothing waits: account, credentials,
- application, staged acts and any key backup go immediately, like
- the reaper's sweep, every session is revoked, and no mail is sent.
+ application, staged acts (an approval's unsent Registration
+ included) and any key backup go immediately, like the reaper's
+ sweep, every session is revoked, and no mail is sent. A voucher's
+ Opinion for the account is expired with it; an approval's funding
+ row and burn stay with the address, and nothing is refunded.
  Answers only on `User.deletionPath == IMMEDIATE`, re-checked under
- the account lock: FORBIDDEN for a member (members go through
- requestAccountDeletion), and FORBIDDEN for a funded applicant —
- approval already burned for its address and staged the
- Registration, so nothing may vanish under it. DeleteAccount is locked in that window (design
+ the account lock with the account's staged writes held: FORBIDDEN
+ for a member (members go through requestAccountDeletion), and
+ FORBIDDEN for an applicant whose Registration was sent — it is on
+ its way to Layer 1, so nothing may vanish under it. DeleteAccount is locked in that window (design
  Settings.md), the client answers the tap itself, and this refusal
  is the backstop; the member path applies once the Registration
  lands. A dedicated verb,
@@ -6212,9 +6233,12 @@ extend type Mutation {
   rejectLinkApplications(input: RejectLinkApplicationsInput!): RejectLinkApplicationsPayload!
   logIn(input: LogInInput!): LogInPayload!
   refreshSession(input: RefreshSessionInput!): RefreshPayload!
-  "Revoke one session (the current one if no id is given)."
+  "Revoke one session (the current one if no id is given). Its
+   access token is refused from its next request on (auth.md
+   'Access token')."
   revokeSession(input: RevokeSessionInput!): RevokeSessionPayload!
-  "Revoke every session except the one making the request."
+  "Revoke every session except the one making the request; each is
+   refused from its next request on."
   revokeOtherSessions: RevokeSessionsPayload!
   requestPasswordReset(input: RequestPasswordResetInput!): RequestPasswordResetPayload!
   confirmPasswordReset(input: ConfirmPasswordResetInput!): ConfirmPasswordResetPayload!

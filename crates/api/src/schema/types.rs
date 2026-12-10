@@ -2523,7 +2523,10 @@ impl User {
     /// rejected — oldest first. An application whose applicant has landed
     /// through another member's vouch leaves the queue at that landing: the
     /// row is filtered out on read, nothing is written, and approving it is
-    /// BAD_INPUT. Field-level: resolves only for the approving account.
+    /// BAD_INPUT. An application whose applicant's account deletion has
+    /// executed leaves the same way, and approving it is BAD_INPUT `no
+    /// longer approvable`; a deletion still in its grace leaves nothing.
+    /// Field-level: resolves only for the approving account.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn approval_queue(
         &self,
@@ -2622,14 +2625,15 @@ impl AccountDeletion {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum AccountDeletionPath {
     /// deleteApplicantAccount — removed at once (an applicant whose
-    /// address was never funded).
+    /// Registration was never sent to Layer 1, whether or not an approval
+    /// funded its address).
     Immediate,
     /// requestAccountDeletion, then the mailed link and the seven-day
     /// grace (a member, or an applicant whose Registration landed: item
     /// 69's husk path).
     ByLink,
-    /// Neither verb opens: funded, Registration not yet in the mirror,
-    /// not a member.
+    /// Neither verb opens: the applicant's Registration was sent and has
+    /// not landed.
     Locked,
 }
 
@@ -2858,7 +2862,9 @@ impl InviteLink {
     }
 
     /// The inviter's approval queue: applications staged through this
-    /// link, with their status, rejected ones included.
+    /// link, with their status, rejected ones included. An applicant whose
+    /// account deletion executed leaves it, unless their application
+    /// landed.
     #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
     async fn applications(
         &self,

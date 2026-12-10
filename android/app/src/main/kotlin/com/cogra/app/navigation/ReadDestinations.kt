@@ -6,17 +6,15 @@ package com.cogra.app.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.cogra.app.ui.theme.CograTheme
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.StanceAxes
 import com.cogra.core.designsystem.StanceZeroWords
@@ -31,17 +29,14 @@ import com.cogra.feature.content.CardListHost
 import com.cogra.feature.content.ChatsComingSoonRoute
 import com.cogra.feature.content.FeedKindDoors
 import com.cogra.feature.content.FeedRoute
-import com.cogra.feature.content.FeedViewModel
 import com.cogra.feature.content.HistoryDoors
 import com.cogra.feature.content.HistoryRoute
 import com.cogra.feature.content.HostedCardRoutes
 import com.cogra.feature.content.HostedPlacement
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
-import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.PostDetailRoute
-import com.cogra.feature.content.ReelDoors
-import com.cogra.feature.content.ReelRoute
 import com.cogra.feature.content.SavedRoute
+import com.cogra.feature.content.StreamOrigin
 import com.cogra.feature.content.postFromProfile
 import com.cogra.feature.home.ApplicationSurface
 import com.cogra.feature.home.NewerVersionAnnouncement
@@ -61,9 +56,9 @@ import com.cogra.feature.profile.ProfileCardsHost
 import com.cogra.feature.profile.ProfileRoute
 import com.cogra.feature.profile.ProfileStancesRoute
 import com.cogra.feature.profile.SAVED_ORIGIN
-import com.cogra.feature.profile.STREAM_ORIGIN
 import com.cogra.feature.profile.topicOrigin
 import com.cogra.feature.stance.StanceControlRoute
+import com.cogra.feature.topics.TOPIC_FROM_COMMENTS
 import com.cogra.feature.topics.TOPIC_FROM_FEED
 import com.cogra.feature.topics.TOPIC_FROM_HISTORY
 import com.cogra.feature.topics.TOPIC_FROM_OWN_PROFILE
@@ -149,8 +144,10 @@ internal fun NavGraphBuilder.readDrillIns(shell: ShellScope) {
     // THE SCORE'S TRACE (FeedEntry and below): opened from any card's score,
     // over the root that card stands on.
     scoreTrace(shell)
-    // THE STREAM (Reel.md): a stream clip's tap on a feed card, in the Feed
-    // tab's stack above its root, so Back closes it onto the feed as left.
+    // THE STREAM (Reel.md): a stream clip's tap on a card of the feed, Saved,
+    // History, a profile's posts or a tag's page, standing above that list in
+    // its tab's stack, so Back closes it onto the list as left
+    // (`StreamDestination.kt`).
     composable<Reel> { entry -> shell.ReelDestination(entry) }
     composable<ChatsComingSoon> { entry ->
         ChatsComingSoonRoute(
@@ -202,10 +199,12 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
             consumeExpired()
             openComposer(ComposePost())
         },
+        applicant = applicant,
         onOpenPost = { id -> navController.navigate(PostDetail(id)) },
         // The profile names its way back by the door it came through.
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = FEED_ORIGIN)) },
-        onOpenCommentActor = { handle -> navController.navigate(Profile(handle, from = COMMENTS_ORIGIN)) },
+        onOpenCommentActor = navController.commentActorDoor(),
+        onOpenCommentTopic = navController.commentTopicDoor(),
         kindDoors = feedKindDoors(),
         onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_FEED)) },
         // The card's ⋮ reaches the same two destinations the
@@ -213,9 +212,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         // rows, so they cannot lead somewhere else.
         viewerId = accountId,
         onEditPost = { id -> navController.navigate(ComposePost(id)) },
-        onCitePost = { id ->
-            openComposer(ComposePost(referenceTargetId = id))
-        },
+        onCitePost = { id -> openComposer(ComposePost(referenceTargetId = id)) },
         // The chats affordance the band carries (jakob
         // 2026-09-01). A signed-out tap opens the guest gate,
         // which is the edge the canvas draws (`graph.json`
@@ -268,43 +265,8 @@ private fun ShellScope.feedKindDoors() = FeedKindDoors(
     onComposeWithTag = { name -> openComposer(ComposePost(tag = name)) },
     onOpenTopics = { navController.navigate(YourTopics) },
     // A stream clip's tap opens the stream on it (Reel.md:3).
-    onOpenStream = { id -> navController.navigate(Reel(id)) },
+    onOpenStream = navController.openStream(StreamOrigin.Feed),
 )
-
-/**
- * The stream over the feed it narrowed. IT READS THE FEED ROOT'S OWN
- * ViewModel, scoped to the Feed entry below it on the stack — Navigation's
- * documented way for two destinations to share a ViewModel
- * (developer.android.com/training/dependency-injection/hilt-jetpack#viewmodel-navigation,
- * `hiltViewModel(navController.getBackStackEntry(...))`), so the stream pages
- * through the very list the reader was reading. A stream with no feed under
- * it (nothing reaches one today) closes.
- *
- * THE STREAM IS DRAWN DARK, as its board is (`Reel.jsx:95`, `data-theme`
- * dark); the shell's bar around it keeps the app's theme (seam 513, G14).
- */
-@Composable
-private fun ShellScope.ReelDestination(entry: NavBackStackEntry) {
-    val route = entry.toRoute<Reel>()
-    val feedEntry = remember(entry) { runCatching { navController.getBackStackEntry<Feed>() }.getOrNull() }
-    if (feedEntry == null) {
-        LaunchedEffect(entry) { navController.navigateUp() }
-        return
-    }
-    val accountId by authState.accountId.collectAsStateWithLifecycle()
-    CograTheme(darkTheme = true) {
-        ReelRoute(
-            postId = route.postId,
-            origin = hiltViewModel<FeedViewModel>(feedEntry),
-            viewerId = accountId,
-            doors = ReelDoors(
-                onBack = { navController.navigateUp() },
-                onOpenProfile = { handle -> navController.navigate(Profile(handle, from = STREAM_ORIGIN)) },
-                onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_STREAM)) },
-            ),
-        )
-    }
-}
 
 @Composable
 private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
@@ -318,6 +280,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         landOn = detailRoute.commentId,
         aimReply = detailRoute.aimReply,
         published = detailRoute.published,
+        edited = detailRoute.edited,
         viewerId = accountId,
         signedIn = signedIn,
         onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
@@ -330,7 +293,8 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
             navController.navigate(EditComment(commentId, parentTitle))
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = POST_ORIGIN)) },
-        onOpenCommentActor = { handle -> navController.navigate(Profile(handle, from = COMMENTS_ORIGIN)) },
+        onOpenCommentActor = navController.commentActorDoor(),
+        onOpenCommentTopic = navController.commentTopicDoor(),
         // A post cited from the tags-and-references sheet; a cited
         // comment lands on the post carrying it, which has no
         // permalink of its own.
@@ -416,6 +380,10 @@ private fun ShellScope.topicCardsHost(entry: NavBackStackEntry, topic: String): 
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = topicOrigin(topic))) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFromTopic(topic))) },
+        // A stream clip opens the stream over this tag's page, its clips the tag's own (TagPage.md:71).
+        onOpenStream = navController.openStream(StreamOrigin.Tag(topic)),
+        onOpenCommentActor = navController.commentActorDoor(),
+        onOpenCommentTopic = navController.commentTopicDoor(),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -472,6 +440,10 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
     val cardsHost = profileCardsHost(entry, postFrom)
     ProfileRoute(
         handle = route.handle,
+        // The reader's own profile opened by handle, from any door, hands
+        // over to the Profile tab's root (Profile.md:27; Reel.md:163).
+        likelyOwn = route.handle != null && route.handle == ownHandle,
+        onOwnProfile = { navController.handOverToOwnProfile(entry) }.takeIf { route.handle != null },
         // The bar's Profile slot re-tapped over this root (Profile.md:61-63).
         reselectSignal = if (tabRoot) reselects(TopLevelTab.PROFILE) else 0,
         bell = if (ownRoot) bellFor("profile") else null,
@@ -483,6 +455,11 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
         onOpenSettings = { navController.navigate(Settings) },
         onOpenInvites = { navController.navigate(Invites()) },
         onOpenPost = { id -> navController.navigate(PostDetail(id, from = postFrom)) },
+        // A chronicle card for a tag or a citation of a comment lands on the
+        // comment in its thread (Profile.md:85, ProfileOther.md:93).
+        onOpenComment = { postId, commentId ->
+            navController.navigate(PostDetail(postId, from = postFrom, commentId = commentId))
+        },
         // The own-profile tab has no back arrow; another
         // actor's profile is a drill-in.
         onBack = if (route.handle == null) null else ({ navController.navigateUp() }),
@@ -537,6 +514,9 @@ private fun ShellScope.profileCardsHost(entry: NavBackStackEntry, postFrom: Stri
         },
         onOpenActor = { handle -> navController.navigate(Profile(handle)) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = topicFrom)) },
+        onOpenStream = navController.openStream(StreamOrigin.Profile(own = postFrom == POST_FROM_OWN_PROFILE)),
+        onOpenCommentActor = navController.commentActorDoor(),
+        onOpenCommentTopic = navController.commentTopicDoor(),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -608,6 +588,9 @@ private fun ShellScope.SavedDestination(entry: NavBackStackEntry) {
             },
             onOpenActor = { handle -> navController.navigate(Profile(handle, from = SAVED_ORIGIN)) },
             onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_SAVED)) },
+            onOpenStream = navController.openStream(StreamOrigin.Saved),
+            onOpenCommentActor = navController.commentActorDoor(),
+            onOpenCommentTopic = navController.commentTopicDoor(),
         ),
         viewerId = accountId,
         signedIn = signedIn,
@@ -640,6 +623,9 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
                 },
                 onOpenActor = { handle -> navController.navigate(Profile(handle, from = HISTORY_ORIGIN)) },
                 onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_HISTORY)) },
+                onOpenStream = navController.openStream(StreamOrigin.History),
+                onOpenCommentActor = navController.commentActorDoor(),
+                onOpenCommentTopic = navController.commentTopicDoor(),
             ),
             // `Tag a new post with it` (History.md:63): the composer at its
             // first stage, the tag riding staged.
@@ -659,3 +645,17 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
         onCommentsDepart = thread.onDepart,
     )
 }
+
+/**
+ * THE THREAD'S DOORS OUT, on every surface that raises it — the feed, a post's
+ * detail, Saved, History, a profile and a tag's page: a person or a tag opened
+ * from inside the comments sheet names the sheet on the way back, `Back to the
+ * comments` (ProfileOther.md:105, TagPage.md:89; seam 633 point 2), and the
+ * back stack returns the host with its thread raised where it was left.
+ */
+private fun NavController.commentActorDoor(): (String) -> Unit =
+    { handle -> navigate(Profile(handle, from = COMMENTS_ORIGIN)) }
+
+/** The tag half of [commentActorDoor]. */
+private fun NavController.commentTopicDoor(): (String) -> Unit =
+    { name -> navigate(Topic(name, from = TOPIC_FROM_COMMENTS)) }

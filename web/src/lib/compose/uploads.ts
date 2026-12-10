@@ -33,7 +33,7 @@ import { compressVideo } from "@/lib/ui2/media/compress-video";
 import { encodeForUpload } from "@/lib/ui2/media/encode-image";
 import { stripVideoMetadata } from "@/lib/ui2/media/strip-video";
 import { TOO_BIG_PICTURE, type PickScale } from "./pick";
-import type { AssetUpload, CoverAsset, PickedAsset } from "./wizard";
+import { SERVER_REFUSED, type AssetUpload, type CoverAsset, type PickedAsset } from "./wizard";
 
 export type UploadStep = (next: AssetUpload) => void;
 
@@ -67,6 +67,9 @@ export const MEDIA_POLL_DELAY_MS = 1_000;
 /** What a leg says when the server's echo is not the device's own digest. */
 export const ECHO_MISMATCH = "The server couldn't finish that upload.";
 
+/** What an upload leg is carrying, as its refusal names it. */
+type Subject = keyof typeof SERVER_REFUSED;
+
 function refusalFor(errors: readonly UserError[], subject: string): string {
   const first = errors[0];
   return first === undefined
@@ -91,7 +94,7 @@ async function awaitReady(
   media: MediaAsset,
   uploadDigest: string,
   step: UploadStep,
-  subject: string,
+  subject: Subject,
   sleep: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (!echoes(media, uploadDigest)) {
@@ -121,13 +124,12 @@ async function awaitReady(
       return;
     }
     if (read.value.state === "FAILED") {
-      // Not retryable: the bytes this leg already sent are what failed to
-      // become servable, and re-picking is what sends different ones.
-      step({
-        kind: "failed",
-        message: read.value.failureReason ?? "The server couldn't finish that upload.",
-        retryable: false,
-      });
+      // A FAILED RE-ENCODE READS AS A FILE THE SERVER REFUSED
+      // (ComposeUploading.md:27): the board's words for the row, and not
+      // retryable — the bytes already sent are what failed to become
+      // servable, and only a new pick sends different ones. The server's
+      // `failureReason` is developer-facing text and never reaches the screen.
+      step({ kind: "failed", message: SERVER_REFUSED[subject], retryable: false });
       return;
     }
     if (read.value.state === "READY") {

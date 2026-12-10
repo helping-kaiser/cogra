@@ -35,7 +35,16 @@ data class TopicUiState(
     val hashtag: HashtagView? = null,
     val content: List<TaggedContentView> = emptyList(),
     val contentLoading: Boolean = false,
-)
+    /**
+     * How many removed things the feed's filter left out of the last read
+     * (TagPage.md:61, :63): taken at the read, so a thing removed from the
+     * page's own menu stands as its mark and never joins the count.
+     */
+    val leftOut: Int = 0,
+) {
+    /** Nothing stands because the filter left every tagged thing out, not because nothing carries the tag (:63). */
+    val onlyRemoved: Boolean get() = content.isEmpty() && leftOut > 0
+}
 
 @HiltViewModel
 class TopicViewModel @Inject constructor(
@@ -123,7 +132,9 @@ class TopicViewModel @Inject constructor(
                 // a removed comment alike (round 58).
                 val feedFilter = committed.now() ?: readerDefaults.now()
                 val listed = outcome.value.filter { it.admittedBy(feedFilter) }
-                _state.update { it.copy(contentLoading = false, content = listed) }
+                _state.update {
+                    it.copy(contentLoading = false, content = listed, leftOut = outcome.value.size - listed.size)
+                }
             }
             // NO ANSWER IS NOT AN EMPTY TAG (TagPage.md:65, :73): a first read
             // that found nothing stands as the fault, never as `Nothing carries

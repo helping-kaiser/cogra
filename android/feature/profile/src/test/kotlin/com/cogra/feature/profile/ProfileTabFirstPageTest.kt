@@ -2,7 +2,8 @@
 // `ProfileTabFirstPage`; ProfilePosts.md:21-27, ProfilePostsOwn.md:31-37,
 // ProfileComments.md:25-31, ProfileCommentsOwn.md:31-37): the wait on the
 // view's `loading` once 200ms late, the first-page line on its `moreFault`
-// with the inline Retry, and Everything's tail as it was.
+// with the inline Retry, Everything's on the chronicle's own nodes, and a
+// failed pull's line above what a tab lists.
 
 package com.cogra.feature.profile
 
@@ -14,6 +15,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -256,24 +258,87 @@ class ProfileTabFirstPageTest {
     fun aCommentsTabsFailedLaterPageStillReadsCouldntLoadMore() =
         aFailedLaterPageStillReadsCouldntLoadMore(ProfileTab.COMMENTS)
 
-    // Everything's first page is drawn by no board (seam 462): its wait and
-    // its failure stay the next page's tail, as they were.
+    // Profile.md:123-127 (ProfileOther.md:125-129; jakob 2026-11-30, 10):
+    // Everything's first page waits on the chronicle's `loading` and fails on
+    // its `moreFault`, `… this activity can't load right now.` with Retry.
     @Test
-    fun everythingsFirstPageKeepsTheTailItHad() {
+    fun everythingsFirstPageWaitsAndFailsOnTheChroniclesOwnNodes() {
         compose.mainClock.autoAdvance = false
         render(loaded(ProfileTab.EVERYTHING).copy(rowsLoading = true))
         drawnAt(LOADING_AFTER_MS - 1)
-        compose.onNodeWithTag("profile.tabRow.postsTab").assertExists()
-        compose.onAllNodesWithTag("profile_rows_loading").assertCountEquals(0)
-        theWaitEnds()
-        compose.onNodeWithTag("profile_rows_loading").performScrollTo().assertTextEquals("Loading…")
         compose.onAllNodesWithTag("profile.chronicle.loading").assertCountEquals(0)
+        theWaitEnds()
+        compose.onNodeWithTag("profile.chronicle.loading").performScrollTo().assertTextEquals("Loading…")
 
         hand(state.copy(rowsLoading = false, pageFailed = true))
-        compose.onNodeWithTag("profile_rows_failed").performScrollTo().assertTextEquals("Couldn't load more")
-        compose.onNodeWithTag("profile_rows_retry").performClick()
+        compose.onNodeWithTag("profile.chronicle.moreFault").performScrollTo()
+        compose.onAllNodesWithText("Can't reach the server — this activity can't load right now.")
+            .assertCountEquals(1)
+        compose.onAllNodesWithTag("profile_rows_failed").assertCountEquals(0)
+        compose.onNodeWithTag("profile.chronicle.moreFault.retry").performClick()
         assertThat(retried).isEqualTo(1)
-        compose.onAllNodesWithTag("profile.chronicle.moreFault").assertCountEquals(0)
+    }
+
+    private fun viewOf(tab: ProfileTab) = when (tab) {
+        ProfileTab.POSTS -> "profile.posts"
+        ProfileTab.COMMENTS -> "profile.comments"
+        ProfileTab.EVERYTHING -> "profile.chronicle"
+    }
+
+    // Profile.md:99/:101, ProfileOther.md:113/:115, ProfilePosts.md:33/:35,
+    // ProfileComments.md:37/:39 (and the own twins): a pull that did not
+    // arrive over what the tab lists says the profile's line with Retry above
+    // the first card or act, what is shown staying; never the next page's line.
+    private fun aFailedPullSaysItsLineAboveTheList(tab: ProfileTab) {
+        var pulled = 0
+        state = withCards(loaded(tab)).copy(pullFailed = true)
+        compose.setContent {
+            ProfileScreen(
+                state = state,
+                profileSavedResult = false,
+                onProfileSavedResultConsumed = {},
+                onTabChange = {},
+                onLoadMore = {},
+                onRetryPage = { retried++ },
+                onRetry = { pulled++ },
+                onEdit = {},
+                onOpenSettings = {},
+                onOpenInvites = {},
+                onOpenPost = {},
+                onBack = null,
+                cardsHost = cardsDrawn,
+                now = Instant.parse("2026-11-24T12:00:00Z"),
+            )
+        }
+        val fault = "${viewOf(tab)}.refreshFault"
+        compose.onNodeWithTag(fault).performScrollTo()
+        compose.onAllNodesWithText("Can't reach the server — this profile can't load right now.").assertCountEquals(1)
+        compose.onAllNodesWithTag("profile_rows_failed").assertCountEquals(0)
+        val first = when (tab) {
+            ProfileTab.EVERYTHING -> "profile.chronicle.act:1"
+            else -> card(tab)
+        }
+        val line = compose.onNodeWithTag(fault).getUnclippedBoundsInRoot()
+        val shown = compose.onNodeWithTag(first).getUnclippedBoundsInRoot()
+        assertThat(line.bottom.value).isAtMost(shown.top.value)
+        compose.onNodeWithTag("$fault.retry").assertTextEquals("Retry").performClick()
+        assertThat(pulled).isEqualTo(1)
+        assertThat(retried).isEqualTo(0)
+    }
+
+    @Test
+    fun aFailedPullOverEverythingSaysItsLineAboveTheActs() = aFailedPullSaysItsLineAboveTheList(ProfileTab.EVERYTHING)
+
+    @Test
+    fun aFailedPullOverPostsSaysItsLineAboveTheCards() = aFailedPullSaysItsLineAboveTheList(ProfileTab.POSTS)
+
+    @Test
+    fun aFailedPullOverCommentsSaysItsLineAboveTheCards() = aFailedPullSaysItsLineAboveTheList(ProfileTab.COMMENTS)
+
+    @Test
+    fun noPullLineStandsWithoutAFailedPull() {
+        render(withCards(loaded(ProfileTab.POSTS)))
+        compose.onAllNodesWithTag("profile.posts.refreshFault").assertCountEquals(0)
     }
 }
 

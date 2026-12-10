@@ -148,10 +148,10 @@ people cut on the device; the feed filter sheet (kinds, forms of
 post, the one order with the seen toggle, what else is admitted,
 whose people, one topic), which also sets the reader's default from
 Settings; and the comment, profile, and tag cards in the feed.
-The Reel stream opens from the feed on both clients. Web alone has
-the score readout (`/trace/<id>` over `feedTrace`), the Reel stream
-from Saved, History and the profile with its rail's stance, comments
-and share, the detail's opinions and cited-by rows, the
+The Reel stream opens from the feed, Saved, History, the profile and
+a tag page on both clients. Web alone has the score readout
+(`/trace/<id>` over `feedTrace`), the Reel's rail with its stance,
+comments and share, the detail's opinions and cited-by rows, the
 opinions pages (ProfileStances), the profile's Posts and Comments
 tabs as card lists, the tag and reference pickers, and the kept
 picks with their review and seal.
@@ -189,8 +189,8 @@ deploy scripts, and `deployment.md`. The server, the domain, and the
 mail vendor are not stood up. **Slice 10** has no code yet: the
 release build is unsigned and unshrunk.
 
-**Queued.** Android: the score readout, the Reel's other origins,
-its rail's acts and its veiled and unloaded faces, the detail's
+**Queued.** Android: the score readout, the Reel's
+rail acts and its veiled and unloaded faces, the detail's
 opinions and cited-by rows, ProfileStances, the tag and reference
 pickers, the kept picks, and the profile's card lists. Both
 clients: the invite-link vantage, the settings, entry, applicant,
@@ -215,7 +215,11 @@ coordinate. The gates' call-sites are real; the real substrate brings
 the real stamps at the swap.
 
 Everywhere else the stand-in follows the contract's rule with its
-numbers. Epochs number from 1, and the acts of each epoch from 1. An
+numbers, and adds one check the contract does not make: it refuses
+to seal a proposal whose key does not give the stated author, where
+the contract relates no key to the author and leaves which key
+speaks for an Actor to the deployment's own rule
+([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)). Epochs number from 1, and the acts of each epoch from 1. An
 epoch closes on the stand-in's clock, whether or not anything is
 orderable, and never early when its act budget fills; each package
 publishes its boundary triple — the act budget as target size, a
@@ -225,10 +229,27 @@ interim wall controller (layer1-interface.md §11.8); with no standing
 solve its width input is the constant 1, so θ sits at the reference,
 50_186 µ — q(1) on the stand-in's micro-unit grid, rounded up. The
 deployment declares the structural floor 3/37, and its marker policy
-is the epoch close itself. Each epoch package carries, beside its
-records, the closure outputs the stand-in computes: the dependent-set
-partition, the closure cause, the final ledger with its debit vintage,
-the controller step and the marker policy. Epochs closed before the
+is the epoch close itself; it declares no verification case. Each
+accepted act is published at the replay floor: its record carries the
+act — the approved body, both commitments, the public key it maps
+both signatures to and the approval witness over the act alone, where
+the stand-in differs from the interface document
+([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak)) — and
+beside it the seal attestation — the signed pre-commitment, the
+formation edition each commitment names, the frame version and the
+host seal — so that each signature verifies under that key, the seal
+under the host key, and the act's formation, all from the record
+alone — and never an opening
+(layer1-interface.md §13.3, "Published Epoch Replay Floor"; §8.4, "Act
+envelope"). No record check relates the key to the stated Actor. Each
+epoch package carries, beside its records, the closure
+outputs the stand-in computes: the dependent-set partition, the closure
+cause, the final ledger with its debit vintage, the controller step,
+the marker policy, the verification-case declarations in force —
+the empty set — and the approval form its witnesses verify in. Epochs
+closed before the approval covered the act alone keep the form over
+the verified act and its host seal, and an act approved in that form
+lands in an epoch of that form. Epochs closed before the
 controller keep the debit they were charged, and the next close
 charges the declared initialization.
 

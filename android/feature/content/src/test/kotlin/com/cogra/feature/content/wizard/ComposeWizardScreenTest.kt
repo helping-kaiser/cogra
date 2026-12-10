@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -564,16 +565,29 @@ class ComposeWizardScreenTest {
     )
 
     // CW-06 (`ComposePickVideo`'s `PickTray`): one clip is not a set to
-    // reorder, so the tray drops Show all and carries the caption this state
-    // needs instead of the sheet. A square clip keeps a cover step, so it
-    // gets the full caption.
+    // reorder, so the tray drops Show all and carries the clip's caption
+    // instead of the sheet. A square clip keeps its cover step, and still
+    // reads the one line (`ComposePickVideo.md:7`, round 42's trim).
     @Test
     fun theTraySwapsInTheClipsOwnCaptionAndDropsShowAll() {
         compose.setContent { Wizard(withVideoPicked) }
 
         compose.onNodeWithTag("wizard_picked_count").assertTextEquals("Picked · 1")
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
+    }
+
+    // `ComposePickVideoCover`: back from the cover step with a face chosen,
+    // the tray's line is still the one sentence (copy-voice "Staging a video").
+    @Test
+    fun theTrayKeepsTheOneLineOnceTheCoverIsChosen() {
+        val withCover = withVideoPicked.copy(
+            coverFrames = List(3) { VideoFrame(it * 1_000, ProcessedPicture(ByteArray(4), 108, 192)) },
+            coverChoice = CoverChoice.Frame(0),
+        )
+        compose.setContent { Wizard(withCover) }
+
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
     }
 
     private val withVerticalVideoPicked = ComposeWizardState(
@@ -585,17 +599,13 @@ class ComposeWizardScreenTest {
         ),
     )
 
-    // jakob's ruling 2026-09-24, backlog item 104 (design/guidelines/copy-voice.md
-    // "Staging a video"; design/components/compose/PickTray.prompt.md "The clip
-    // caption is the shape's."): a vertical clip skips the cover step, so its
-    // second sentence — which previews that step — would be a false promise,
-    // and the tray wears the trim instead of the full caption.
+    // A vertical clip skips the cover step and reads the same one line
+    // (`ComposePickVideo.md:9`; backlog item 104).
     @Test
     fun theTrayTrimsTheCaptionForAVerticalClip() {
         compose.setContent { Wizard(withVerticalVideoPicked) }
 
-        compose.onNodeWithText("A video is the whole post.").assertIsDisplayed()
-        compose.onNodeWithText("A video is the whole post. Its cover comes next.").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_video_body_caption").assertTextEquals("A video is the whole post.")
         compose.onNodeWithTag("wizard_show_all").assertDoesNotExist()
     }
 
@@ -1091,6 +1101,58 @@ class ComposeWizardScreenTest {
         compose.setContent { Wizard(failed) }
         compose.onNodeWithTag("wizard_seal_upload_failed").assertIsDisplayed()
         compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
+    }
+
+    /** A clip whose re-encode failed: the server took the bytes, then could not make them servable. */
+    private val reencodeFailedClip = ComposeWizardState(
+        mode = BodyMode.Media,
+        picked = listOf(
+            PickedAsset(
+                "clip",
+                9f / 16f,
+                durationMs = 42_000,
+                upload = AssetUpload.Failed(UploadFailure.REFUSED_VIDEO, retryable = false),
+            ),
+        ),
+    )
+
+    /**
+     * ComposeDetailsVideo.md:35, ComposeUploading.md:27: a clip whose re-encode
+     * failed reads as a file the server refused — `That video didn't upload.`
+     * with Remove it alone, never Retry.
+     */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheRefusalUnderItsRowWithRemoveItAlone() {
+        compose.setContent { Wizard(reencodeFailedClip.copy(step = WizardStep.Details)) }
+        compose.onNodeWithTag("wizard_upload_failed_0").performScrollTo()
+            .assertTextEquals("That video didn't upload. Remove it")
+    }
+
+    /**
+     * ComposeSealUploading.md:17, :27: on the seal's gate the refusal is the
+     * fact alone, `The video didn't upload.` — no `Signing waits for it.`, no
+     * Retry — and Sign and publish is disabled with Back the way out.
+     */
+    @Test
+    fun aClipWhoseReencodeFailedReadsTheFactAloneOnTheSealsGate() {
+        compose.setContent { Wizard(reencodeFailedClip.copy(step = WizardStep.Seal)) }
+        compose.onNodeWithTag("wizard_seal_upload_refused").assertTextEquals("The video didn't upload.")
+        compose.onNodeWithTag("wizard_seal_upload_failed").assertDoesNotExist()
+        compose.onNodeWithText("Signing waits", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("wizard_sign").assertIsNotEnabled()
+        compose.onNodeWithTag("wizard_seal_back").assertIsEnabled()
+    }
+
+    /** A mixed set keeps the fault reading: its Retry still has work to do. */
+    @Test
+    fun aRefusalBesideAFaultKeepsTheGatesFaultReading() {
+        val mixed = withPicks.copy(step = WizardStep.Seal)
+            .withUpload("a", AssetUpload.Failed(UploadFailure.REFUSED_PICTURE, retryable = false))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.TRANSPORT))
+        compose.setContent { Wizard(mixed) }
+        compose.onNodeWithTag("wizard_seal_upload_failed").assertIsDisplayed()
+        compose.onNodeWithTag("wizard_seal_upload_refused").assertDoesNotExist()
     }
 
     // ComposeUploading.md (round 22): from two up the gate reads the plural.
@@ -1697,6 +1759,22 @@ class ComposeWizardScreenTest {
 
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Remove it", substring = true).assertIsDisplayed()
+    }
+
+    // ComposePickedErrors.md:21 and :9: a moving GIF is refused in the board's
+    // words, its only way out Remove it.
+    @Test
+    fun aMovingGifIsRefusedInTheBoardsWords() {
+        val moving = RefusedPick("content://media/moving.gif", UploadFailure.ANIMATED_GIF)
+        val state = withPicks.copy(refused = listOf(moving))
+        compose.setContent { Wizard(state) }
+
+        // The line is one string: the refusal, then its `Remove it` span.
+        compose.onNodeWithTag("wizard_refused_0").assertIsDisplayed().assertTextContains(
+            "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine.",
+            substring = true,
+        )
+        compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }
 
     @Test

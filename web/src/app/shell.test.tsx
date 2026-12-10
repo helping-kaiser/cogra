@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsHref } from "@/lib/notifications/origin";
 import { createTokenStore } from "@/lib/session/token-store";
+import { useScrollHost } from "@/lib/ui/scroll-host";
+import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
 import { byNode } from "@/test/data-node";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -12,7 +14,7 @@ let pathname = "/feed";
 let search = "";
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
-  useRouter: () => ({ push: () => {} }),
+  useRouter: () => ({ push: () => {}, prefetch: () => {} }),
   useSearchParams: () => new URLSearchParams(search),
 }));
 
@@ -333,6 +335,28 @@ describe("AppShell", () => {
     // amount of content can reach it.
     expect(scroller).toContainElement(screen.getByText("content"));
     expect(scroller).not.toContainElement(screen.getByTestId(byNode("feed.bottomBar")));
+  });
+
+  // A cold load — a typed address, a reload — mounts the shell and the surface
+  // in one commit, and the shell's scroller ref attaches after the surface's
+  // layout effects. A surface that pins its place still records it on the
+  // shell's scroller, as it does when it arrives after the shell stood.
+  it("hands its scroller to a surface mounted in the same commit", async () => {
+    const places: ScrollPlace[] = [];
+    function Surface() {
+      usePinnedPlace({ host: useScrollHost(), place: null, record: (at) => places.push(at) });
+      return <p>content</p>;
+    }
+    renderWithProviders(
+      <AppShell>
+        <Surface />
+      </AppShell>,
+      { store: signedInStore() },
+    );
+    const scroller = await screen.findByTestId("app-scroller");
+    scroller.scrollTop = 1240;
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(places.at(-1)?.offset).toBe(1240));
   });
 
   // `/settings/report`: ReportProblem.md:13, no bottom bar.

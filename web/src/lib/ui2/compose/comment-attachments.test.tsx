@@ -173,6 +173,27 @@ describe("the reply tile's face and inset", () => {
   });
 });
 
+describe("the reply clip's failed re-encode", () => {
+  // ReplySealUploading.md:17, ReplyVideoFailed.md:19 — a clip whose re-encode
+  // failed reads as a file the server refused: That video didn't upload. with
+  // Remove it alone, never Retry.
+  it("reads That video didn't upload. with Remove it alone", () => {
+    const props = show({
+      media: withUpload(videoMedia(), "v0", {
+        kind: "failed",
+        message: "That video didn't upload.",
+        retryable: false,
+      }),
+      clipFace: "blob:frame-zero",
+    });
+    const line = screen.getByTestId("comment-media-error-v0");
+    expect(line).toHaveTextContent(/^That video didn't upload\.Remove it$/);
+    expect(screen.queryByTestId("comment-media-retry-v0")).toBeNull();
+    fireEvent.click(screen.getByTestId("comment-media-drop-v0"));
+    expect(props.onRemove).toHaveBeenCalledWith("v0");
+  });
+});
+
 describe("the drop path", () => {
   it("takes pictures dropped anywhere on the composer", () => {
     const onPick = vi.fn();

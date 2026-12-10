@@ -30,6 +30,7 @@ import {
   FEED_KINDS,
   FEED_ORDERS,
   FEED_PEOPLE_SIGN,
+  kindChipName,
   toggled,
   type FeedFilterValue,
   type FeedTopic,
@@ -289,7 +290,7 @@ export function FeedFilterSheet({
           <Chip
             key={kind.value}
             testId={`${testId}-kind-${kind.value}`}
-            node={part(node, `kinds.${kind.value}Chip`)}
+            node={part(node, `kinds.${kindChipName(kind.value)}`)}
             selected={staged.kinds.includes(kind.value)}
             // The last kind chip never refuses (FeedSheet.md:75): nothing is
             // what a feed with every kind off shows, and it says so.
@@ -351,12 +352,12 @@ export function FeedFilterSheet({
           at most one on — a second pick replaces the first, the held one's
           tap clears it — and the door out to everything held under them. */}
       {topics.length > 0 && (
-        <FilterSection label={TOPIC_LABEL} hint={words.topicHint} node={part(node, "topic")}>
+        <FilterSection label={TOPIC_LABEL} hint={words.topicHint} node={part(node, "tags")}>
           {topics.map((topic) => (
             <Chip
               key={topic.id}
               testId={`${testId}-topic-${topic.name}`}
-              node={node === undefined ? undefined : { path: `${node.path}.topic.tag`, key: topic.name }}
+              node={node === undefined ? undefined : { path: `${node.path}.tags.tag`, key: topic.name }}
               selected={staged.topic?.id === topic.id}
               onClick={() => set({ topic: staged.topic?.id === topic.id ? null : topic })}
               // A tag is one line at most: a name too long for the sheet ends
@@ -373,7 +374,7 @@ export function FeedFilterSheet({
                 as it was left. */}
             <Button
               testId={`${testId}-all-topics`}
-              node={part(node, "topic.allTopics")}
+              node={part(node, "tags.allTags")}
               variant="text"
               size="sm"
               onClick={onOpenTopics ?? (() => {})}

@@ -43,6 +43,21 @@ data class CardDoors(
     val onOpenComment: (postId: String, commentId: String, aimReply: Boolean) -> Unit,
     val onOpenActor: (String) -> Unit,
     val onOpenTopic: (String) -> Unit,
+    /** A post card's stream clip tap: the stream opened on it over this list (`Reel.md:3`); null opens the post. */
+    val onOpenStream: ((postId: String) -> Unit)? = null,
+    /**
+     * A person tapped inside the thread this list raises — a comment's author,
+     * a reference row or an opinion's holder over it — its own door, so the
+     * profile names the sheet as the way back (`Back to the comments`,
+     * ProfileOther.md:105). Null routes it through [onOpenActor].
+     */
+    val onOpenCommentActor: ((String) -> Unit)? = null,
+    /**
+     * A tag tapped inside that thread — a comment's chip, or a tag row of its
+     * tags-and-references sheet — its own door for the same reason (`Back to
+     * the comments`, TagPage.md:89; seam 633 point 2). Null routes it through [onOpenTopic].
+     */
+    val onOpenCommentTopic: ((String) -> Unit)? = null,
 )
 
 /** What a card's share hands over: the thing's own address. */
@@ -115,8 +130,9 @@ internal fun ListThread(
         onDismiss = onDismiss,
         onReply = { request -> (request.comment?.asReplyTarget() ?: post?.asReplyTarget())?.let(onReply) },
         onEditComment = { commentId -> onEditComment(commentId, post?.title?.value.orEmpty()) },
-        onOpenActor = doors.onOpenActor,
-        onOpenTopic = doors.onOpenTopic,
+        // Every person and tag door out of the thread names the comments on the way back.
+        onOpenActor = doors.onOpenCommentActor ?: doors.onOpenActor,
+        onOpenTopic = doors.onOpenCommentTopic ?: doors.onOpenTopic,
         onOpenPost = doors.onOpenPost,
         onReference = onCitePost,
         onSignInOrJoin = onSignInOrJoin,

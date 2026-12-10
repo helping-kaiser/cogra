@@ -26,6 +26,8 @@ WHEN press Resend the link GIVEN no session and the Email field stands -> the re
 
 WHEN press Resend the link GIVEN no answer reaches the device -> the screen stays AND the line That didn't send. Try again. stands above Resend the link AND Resend the link stays, the retry
 
+WHEN press Resend the link GIVEN the server answers INTERNAL -> the screen stays AND the line That didn't go through. Try again. stands above Resend the link AND Resend the link stays, the retry
+
 WHEN press Go to the feed GIVEN the application is still running -> ApplicantFeed opens, its verify card still there
 
 WHEN press Go to the feed GIVEN the account is already a member -> Feed opens
