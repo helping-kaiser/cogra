@@ -1,0 +1,419 @@
+// EVERY DOOR OUT OF THE THREAD COMES BACK TO THE COMMENTS, on every surface
+// that raises it (seam 633 point 2; jakob's hand test, ht-and.md item 4): a
+// person or a tag opened from inside the comments sheet reads `Back to the
+// comments` on what it opens (ProfileOther.md:105, TagPage.md:89), and the way
+// back returns the surface the thread was raised over with the thread up
+// (design/readme.md, the back rule). Driven through the real NavHost from each
+// of the six hosts: the feed, a post's detail, Saved, History, another's
+// profile and a tag's page. Android's twin of web PR #873.
+
+package com.cogra.app.navigation
+
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.testing.TestNavHostController
+import androidx.navigation.toRoute
+import com.cogra.app.HiltTestActivity
+import com.cogra.app.di.ScriptedAccountRepository
+import com.cogra.app.di.ScriptedContentRepository
+import com.cogra.app.di.ScriptedProfileRepository
+import com.cogra.app.di.ScriptedTopicRepository
+import com.cogra.crypto.ActorKey
+import com.cogra.domain.AccountState
+import com.cogra.domain.ActorRef
+import com.cogra.domain.AuthTokens
+import com.cogra.domain.Outcome
+import com.cogra.domain.Page
+import com.cogra.domain.PostView
+import com.cogra.domain.TaggedNode
+import com.cogra.domain.UserProfile
+import com.cogra.domain.history.HistoryCard
+import com.cogra.domain.history.HistoryEntry
+import com.cogra.domain.history.HistoryPage
+import com.cogra.domain.saved.SavedCard
+import com.cogra.domain.saved.SavedEntry
+import com.cogra.domain.saved.SavedPage
+import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.HistoryRead
+import com.cogra.domain.testing.RecordingSavedRepository
+import com.cogra.domain.testing.SavedRead
+import com.cogra.domain.testing.ScriptedHistoryRepository
+import com.cogra.domain.testing.testComment
+import com.cogra.domain.testing.testMentionTarget
+import com.cogra.domain.testing.testPost
+import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testReferenceClaim
+import com.cogra.domain.testing.testTaggedContent
+import com.cogra.domain.testing.testTopicClaim
+import com.cogra.feature.profile.COMMENTS_ORIGIN
+import com.cogra.feature.topics.TOPIC_FROM_COMMENTS
+import com.google.common.truth.Truth.assertThat
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Instant
+import javax.inject.Inject
+import com.cogra.domain.PostDetail as PostDetailView
+
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+class ThreadDoorsBackTest {
+
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<HiltTestActivity>()
+
+    @Inject lateinit var tokens: FakeTokenStore
+
+    @Inject lateinit var identity: FakeIdentityStore
+
+    @Inject lateinit var account: ScriptedAccountRepository
+
+    @Inject lateinit var content: ScriptedContentRepository
+
+    @Inject lateinit var profiles: ScriptedProfileRepository
+
+    @Inject lateinit var saved: RecordingSavedRepository
+
+    @Inject lateinit var history: ScriptedHistoryRepository
+
+    @Inject lateinit var topics: ScriptedTopicRepository
+
+    private lateinit var navController: TestNavHostController
+
+    @Before
+    fun inject() {
+        hilt.inject()
+    }
+
+    // -- the feed --
+
+    /** TagPage.md:89 — a comment's chip in the feed's thread: the tag's page reads Back to the comments. */
+    @Test
+    fun theFeedsThreadChipReadsBackToTheComments() {
+        member()
+        render()
+        raiseThreadFrom("feed.card")
+        tagChipComesBackTo { onTop<Feed>() }
+    }
+
+    // -- a post's detail --
+
+    /** TagPage.md:89 — the detail's thread chip reads Back to the comments, never Back to the post. */
+    @Test
+    fun theDetailsThreadChipReadsBackToTheComments() {
+        member()
+        render()
+        waitForTag("feed.card:p1")
+        compose.onNodeWithTag("feed.card:p1").performClick()
+        waitUntil { onTop<PostDetail>() }
+        raiseThreadFrom("postDetail.card")
+        tagChipComesBackTo { onTop<PostDetail>() }
+    }
+
+    /**
+     * Seam 633 point 2, ProfileOther.md:105 — the rows of a comment's
+     * tags-and-references sheet over the thread are doors out of the thread too:
+     * its tag and its person both read Back to the comments, and back finds the
+     * thread still up.
+     */
+    @Test
+    fun aCommentsRefsSheetRowsReadBackToTheComments() {
+        member()
+        render()
+        waitForTag("feed.card:p1")
+        compose.onNodeWithTag("feed.card:p1").performClick()
+        waitUntil { onTop<PostDetail>() }
+        raiseThreadFrom("postDetail.card")
+
+        openRefs()
+        tap("comment_c1_refs_topic_$TAG")
+        waitUntil { onTop<Topic>() }
+        assertThat(navController.currentBackStackEntry?.toRoute<Topic>()?.from).isEqualTo(TOPIC_FROM_COMMENTS)
+        backArrow("tagPage.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+        backArrow("tagPage.header.back").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<PostDetail>() }
+        waitForTag(THREAD_CARD)
+
+        openRefs()
+        tap("comment_c1_refs_reference_$ADA_TARGET")
+        waitUntil { onProfile("ada") }
+        assertThat(navController.currentBackStackEntry?.toRoute<Profile>()?.from).isEqualTo(COMMENTS_ORIGIN)
+        backArrow("profile.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+    }
+
+    // -- Saved --
+
+    /** TagPage.md:89 — Saved's thread chip: Back to the comments, never Back to Saved; back lands on Saved, the thread up. */
+    @Test
+    fun savedsThreadChipReadsBackToTheComments() {
+        member()
+        saved.pages[SavedRead(null, null)] =
+            Outcome.Success(SavedPage(listOf(SavedEntry(SavedCard.Post(post()), Instant.EPOCH)), null, false))
+        render()
+        openFromOwnMenu("saved")
+        waitUntil { onTop<Saved>() }
+        raiseThreadFrom("saved.card")
+        tagChipComesBackTo { onTop<Saved>() }
+    }
+
+    /** ProfileOther.md:105 — Saved's thread author: the profile reads Back to the comments, never Back to Saved. */
+    @Test
+    fun savedsThreadAuthorReadsBackToTheComments() {
+        member()
+        saved.pages[SavedRead(null, null)] =
+            Outcome.Success(SavedPage(listOf(SavedEntry(SavedCard.Post(post()), Instant.EPOCH)), null, false))
+        render()
+        openFromOwnMenu("saved")
+        waitUntil { onTop<Saved>() }
+        raiseThreadFrom("saved.card")
+        authorChipComesBackTo { onTop<Saved>() }
+    }
+
+    // -- History --
+
+    /** TagPage.md:89 — History's thread chip: Back to the comments; back lands on History, the thread up. */
+    @Test
+    fun historysThreadChipReadsBackToTheComments() {
+        seenInHistory()
+        render()
+        openFromOwnMenu("history")
+        waitUntil { onTop<History>() }
+        raiseThreadFrom("history.card")
+        tagChipComesBackTo { onTop<History>() }
+    }
+
+    /** ProfileOther.md:105 — History's thread author: Back to the comments, never Back to History. */
+    @Test
+    fun historysThreadAuthorReadsBackToTheComments() {
+        seenInHistory()
+        render()
+        openFromOwnMenu("history")
+        waitUntil { onTop<History>() }
+        raiseThreadFrom("history.card")
+        authorChipComesBackTo { onTop<History>() }
+    }
+
+    // -- another's profile --
+
+    /** TagPage.md:89 — a profile's thread chip: Back to the comments, never Back to the profile. */
+    @Test
+    fun aProfilesThreadChipReadsBackToTheComments() {
+        member(feed = listOf(testPost("f1").copy(author = MIRA)))
+        profiles.posts["mira-1"] = listOf(post())
+        render()
+        openMira()
+        raiseThreadFrom("profile.posts.card")
+        tagChipComesBackTo { onProfile("mira") }
+    }
+
+    /** ProfileOther.md:105 — a profile's thread author: Back to the comments. */
+    @Test
+    fun aProfilesThreadAuthorReadsBackToTheComments() {
+        member(feed = listOf(testPost("f1").copy(author = MIRA)))
+        profiles.posts["mira-1"] = listOf(post())
+        render()
+        openMira()
+        raiseThreadFrom("profile.posts.card")
+        authorChipComesBackTo { onProfile("mira") }
+    }
+
+    // -- a tag's page --
+
+    /** TagPage.md:89 — a tag page's thread chip naming another tag: Back to the comments, never Back to #rust. */
+    @Test
+    fun aTagPagesThreadChipReadsBackToTheComments() {
+        openTagPage()
+        raiseThreadFrom("tagPage.card")
+        tagChipComesBackTo { onTop<Topic>() && navController.currentBackStackEntry?.toRoute<Topic>()?.name == "rust" }
+    }
+
+    /** ProfileOther.md:105 — a tag page's thread author: Back to the comments, never Back to #rust. */
+    @Test
+    fun aTagPagesThreadAuthorReadsBackToTheComments() {
+        openTagPage()
+        raiseThreadFrom("tagPage.card")
+        authorChipComesBackTo { onTop<Topic>() }
+    }
+
+    // -- what stays as it was --
+
+    /** TagPage.md:89 — the list's own chips keep the list's word: a Saved card's chip reads Back to Saved. */
+    @Test
+    fun aListCardsOwnChipKeepsItsListsWord() {
+        member()
+        saved.pages[SavedRead(null, null)] =
+            Outcome.Success(SavedPage(listOf(SavedEntry(SavedCard.Post(post()), Instant.EPOCH)), null, false))
+        render()
+        openFromOwnMenu("saved")
+        waitUntil { onTop<Saved>() }
+        tap("saved.card.tagsLine.tag:rust")
+        waitUntil { onTop<Topic>() }
+        backArrow("tagPage.header.back").assertContentDescriptionEquals("Back to Saved")
+    }
+
+    // -- the walks --
+
+    /** The host's post card raises its thread; [card] is the card's registered path. */
+    private fun raiseThreadFrom(card: String) {
+        tap("$card.actionRow.comments")
+        waitForTag(THREAD_CARD)
+    }
+
+    /**
+     * The comment's chip opens the tag's page from the comments origin, its
+     * arrow reading Back to the comments; the arrow returns to the host
+     * ([backOnHost]) with the thread still up.
+     */
+    private fun tagChipComesBackTo(backOnHost: () -> Boolean) {
+        tap("comment_c1_topic_$TAG")
+        waitUntil { onTop<Topic>() && navController.currentBackStackEntry?.toRoute<Topic>()?.name == TAG }
+        assertThat(navController.currentBackStackEntry?.toRoute<Topic>()?.from).isEqualTo(TOPIC_FROM_COMMENTS)
+        backArrow("tagPage.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+        backArrow("tagPage.header.back").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(backOnHost)
+        waitForTag(THREAD_CARD)
+    }
+
+    /** The comment's author opens their profile from the comments origin; back returns the host, the thread up. */
+    private fun authorChipComesBackTo(backOnHost: () -> Boolean) {
+        tap("postDetail.threadSheet.commentCard.authorChip")
+        waitUntil { onProfile("commenter") }
+        assertThat(navController.currentBackStackEntry?.toRoute<Profile>()?.from).isEqualTo(COMMENTS_ORIGIN)
+        backArrow("profile.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+        backArrow("profile.header.back").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(backOnHost)
+        waitForTag(THREAD_CARD)
+    }
+
+    private fun openRefs() {
+        tap("comment_c1_topics_counts")
+        waitForTag("comment_c1_refs_topic_$TAG")
+    }
+
+    // -- the world --
+
+    /** The post every host lists, tagged `rust`, its thread one comment by @commenter tagged [TAG], citing @ada. */
+    private fun post(): PostView = testPost("p1").copy(author = MIRA, topics = listOf(testTopicClaim("rust")))
+
+    private fun member(feed: List<PostView> = listOf(post())) {
+        runBlocking { tokens.save(AuthTokens(accessToken = "access", refreshToken = "refresh", accountId = "u1")) }
+        identity.seed = ActorKey.generate().seed()
+        profiles.profile = testProfile(id = "u1", handle = "jakob")
+        profiles.others["mira"] = testProfile(id = "mira-1", handle = "mira")
+        profiles.others["commenter"] = testProfile(id = "author-2", handle = "commenter")
+        profiles.others["ada"] = testProfile(id = "user-ada", handle = "ada")
+        account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
+        content.listing = feed
+        (feed + post()).forEach(::detailOf)
+    }
+
+    private fun detailOf(post: PostView) {
+        val comment = testComment(
+            "c1",
+            references = listOf(testReferenceClaim(testMentionTarget("ada"), targetId = ADA_TARGET)),
+        ).copy(topics = listOf(testTopicClaim(TAG)))
+        content.details[post.id] = PostDetailView(post = post, comments = Page(listOf(comment), null, false))
+    }
+
+    private fun seenInHistory() {
+        member()
+        val entries = listOf(HistoryEntry(HistoryCard.Post(post()), Instant.EPOCH))
+        history.pages[HistoryRead(null, emptySet(), null)] = Outcome.Success(HistoryPage(entries, null, false))
+    }
+
+    private fun openTagPage() {
+        member()
+        topics.content["rust"] = listOf(testTaggedContent("p1").copy(node = TaggedNode.Post(post())))
+        render()
+        waitForTag("feed.card.tagsLine.tag:rust")
+        compose.onNodeWithTag("feed.card.tagsLine.tag:rust").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<Topic>() }
+    }
+
+    private fun openMira() {
+        waitForTag("feed.card:f1")
+        compose.onNodeWithTag("feed.card.authorChip").performClick()
+        waitUntil { onProfile("mira") }
+    }
+
+    private fun render() {
+        compose.setContent {
+            navController = TestNavHostController(LocalContext.current).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+            }
+            CograNavGraph(navController = navController)
+        }
+    }
+
+    /** The own ⋮'s row ([row] `saved` or `history`), as TabNavigationTest opens it. */
+    private fun openFromOwnMenu(row: String) {
+        waitForTag("feed.bottomBar")
+        compose.onNode(profileSlot).performClick()
+        waitUntil { onProfile(null) }
+        waitForTag("profile.identity.actionRow.menu")
+        compose.onNodeWithTag("profile.identity.actionRow.menu").performScrollTo().performClick()
+        waitForTag("profile.menuSheet.$row")
+        compose.onNodeWithTag("profile.menuSheet.$row").performClick()
+    }
+
+    /** The bar's Profile slot, under whichever screen the bar stands (`feed.bottomBar.profileSlot`, `bar_profile`). */
+    private val profileSlot = SemanticsMatcher("is the bar's profile slot") { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag)
+            ?.let { it == "bar_profile" || it.endsWith(".bottomBar.profileSlot") } == true
+    }
+
+    private fun backArrow(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+
+    private fun tap(tag: String) {
+        waitForTag(tag)
+        compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun waitForTag(tag: String) {
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitUntil(predicate: () -> Boolean) {
+        compose.waitUntil(timeoutMillis = 30_000) { predicate() }
+        compose.waitForIdle()
+    }
+
+    private fun onProfile(handle: String?): Boolean =
+        onTop<Profile>() && navController.currentBackStackEntry?.toRoute<Profile>()?.handle == handle
+
+    private inline fun <reified T : Any> onTop(): Boolean =
+        navController.currentBackStackEntry?.destination?.hasRoute<T>() == true
+
+    private companion object {
+        val MIRA = ActorRef("mira-1", "mira", displayName = "Mira")
+
+        /** The comment's own tag, never the tag page's (`rust`), whose chips stand inert there. */
+        const val TAG = "maps"
+        const val ADA_TARGET = "l1-user-ada"
+        const val BACK_TO_THE_COMMENTS = "Back to the comments"
+        const val THREAD_CARD = "postDetail.threadSheet.commentCard:c1"
+    }
+}
