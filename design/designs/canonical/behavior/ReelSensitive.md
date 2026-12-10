@@ -36,7 +36,7 @@ WHEN tap reel.stage.veil or reel.caption.show GIVEN the device suppresses autopl
 
 WHEN swipe up on reel.stage -> the next clip in the same list takes the screen AND this one stays veiled
 
-WHEN the hold's signing does not go through, gets no word back or is refused by the write rule -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar says it in its error form, as on the unveiled stream (Reel.md) AND NEVER the clip unveils (jakob 2026-12-09)
+WHEN the hold's signing does not go through, gets no word back or is refused by the write rule -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar says it in its error form, as on the unveiled stream (Reel.md) AND NEVER the clip unveils (jakob 2026-12-09, 2026-12-10)
 
 ALWAYS a reveal holds for every move inside the app until the app is fully closed or the media is hard reset
 

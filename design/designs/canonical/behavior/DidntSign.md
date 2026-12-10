@@ -14,7 +14,7 @@ ALWAYS a failure while its surface is still open keeps its own line on that surf
 
 ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here, save a hold on the stream whose error snackbar left unanswered (Reel.md)
 
-ALWAYS a hold on the stream whose error snackbar left unanswered stands as one didntSign.unsigned row, an opinion's, named for the hold's target, didntSign.unsigned.state reading That didn't sign. or, after no word back, Can't reach the server — this may or may not have gone through. (jakob 2026-12-04, question 4; jakob 2026-12-09)
+ALWAYS a hold on the stream whose error snackbar left unanswered stands as one didntSign.unsigned row, an opinion's, named for the hold's target, didntSign.unsigned.state reading That didn't sign. or, after no word back, Can't reach the server — this may or may not have gone through. (jakob 2026-12-04, question 4; jakob 2026-12-09, 2026-12-10)
 
 ALWAYS the write rule's refusal of a hold on the stream and a removal on the stream that did not go through never become a row here (jakob 2026-12-09)
 

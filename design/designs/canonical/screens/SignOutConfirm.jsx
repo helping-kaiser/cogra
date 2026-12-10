@@ -12,10 +12,12 @@
    think-twice case, so the Sign out row raises this dialog instead of
    signing out.
 
-   WHAT IT SAYS, AND WHAT IT OFFERS. It names all three things the opt-in
+   WHAT IT SAYS, AND WHAT IT OFFERS. It names three things the opt-in
    would clear — the key, the draft, and any picks kept pending (jakob's
    ruling on the review) — because a reader deciding what to lose must see
-   everything that goes. None is erased by default: signing out leaves them
+   what they expect to keep. The `Didn't sign` rows go with the key and
+   the body does not name them (jakob 2026-12-10: "this is not info a
+   user expects to stay"). None is erased by default: signing out leaves them
    on this device, sealed with the key — unusable by
    anyone until this account signs in here again, online, with its current
    credentials. That is the same fate the key meets when the session is ended
