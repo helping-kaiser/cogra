@@ -545,7 +545,7 @@ describe("ProfileEditPage", () => {
     expect(readSignedProfile("u1")).toEqual({ displayName: "Ada", bio: null, websiteUrl: "https://ada.example" });
   });
 
-  // ProfileEdit.md:81,85: a reserved display name is refused on the field, the
+  // ProfileEdit.md:83,89: a reserved display name is refused on the field, the
   // name stays typed, the line stands through typing and goes at the next Save.
   it("says a reserved display name on its field and clears the line at the next Save", async () => {
     let calls = 0;
