@@ -19,7 +19,10 @@ import { resetReaderStateForTests } from "@/lib/session/reader-state";
 import { resetClipMemoryForTests } from "@/lib/ui2/media/clip-memory";
 import { resetElementPoolForTests } from "@/lib/ui2/media/video-stage";
 
+import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
+
 import { installTestFetch, resetRequestCountForTests, takeRunaway } from "./fetch";
+import { FetchBackedXhr } from "./fetch-xhr";
 import { installMediaEnvironment, resetMediaEnvironmentForTests } from "./media-env";
 
 afterEach(cleanup);
@@ -153,6 +156,11 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
 // ran past the limit fails by name.
 installTestFetch();
 beforeEach(() => resetRequestCountForTests());
+// Uploads ride XMLHttpRequest (`api/bounded-fetch.ts`); here they go through
+// the same `fetch`, which carries jsdom's multipart to msw (fetch-xhr.ts).
+beforeEach(() =>
+  setDefaultXhrForTests(() => new FetchBackedXhr() as unknown as XMLHttpRequest),
+);
 afterEach(() => {
   const runaway = takeRunaway();
   if (runaway !== null) throw new Error(runaway);
