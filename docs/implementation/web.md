@@ -246,6 +246,16 @@ The browser talks GraphQL same-origin: a Next.js rewrite proxies
 `/graphql` to `GRAPHQL_URL`, so no CORS configuration and no
 public endpoint variable exist.
 
+**Every request is bounded by idleness, never by total time.**
+A request with no byte moving either way for 30 s is aborted and
+fails as a dropped connection does — no answer reached the
+device; nothing re-sends it. Uploads ride `XMLHttpRequest` so
+their body's progress counts; once the body has gone, the answer
+gets 30 s plus the time its buffered tail (at most 4 MiB) could
+still need on the wire at 8 kbit/s.
+Operations whose server sends mail before answering get 90 s.
+The figures live in `web/src/lib/api/bounded-fetch.ts`.
+
 ## Routes
 
 The route map (Android parity per surface):
