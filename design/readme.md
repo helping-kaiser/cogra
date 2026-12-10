@@ -14112,7 +14112,7 @@ beside the stream's face.
   `Opinions given` (tabs `Received` · `Given`; a deleted account's
   `This account gave no opinions.`); `Erase them and sign out` is best
   effort and the `Didn't sign` rows follow the key; a sign-out that
-  clears a backed key asks first, `SignOutClear` (profile canvas 15 · 5,
+  clears a backed key asks first, `SignOutClear` (profile canvas 18 · 5,
   its answer `settings.dialog.leave`), and a device holding no key signs
   out with no dialog (18:05, point 4); the crop refuses a picture too big
   as encoded at `Next` (`Save` in the app); a close tapped again reopens its dialog; a cold
