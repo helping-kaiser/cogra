@@ -29,7 +29,7 @@ ksp = "2.3.14"
 # false positives against 2.3 metadata — detekt#8865, closed as not
 # planned, with "use detekt 2" as the answer. 2.x is the only line that
 # supports Kotlin 2.3 at all.
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 ktlint = "1.8.0"
 ktlintGradle = "14.2.0"
 

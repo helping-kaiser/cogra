@@ -4408,7 +4408,9 @@ impl Mutation {
     /// asynchronous; observe via `stagedWrite`. An entry whose approval
     /// may have reached the host without a recorded answer refuses as
     /// APPROVAL_OUTCOME_UNKNOWN, never as a code that says it did not
-    /// work; re-sending the same approval is idempotent and settles it.
+    /// work; re-sending the same approval is idempotent and settles it,
+    /// for the write's whole life: the collection expires a write whose
+    /// approval left only when a dependency it declares can never land.
     async fn approve_acts(
         &self,
         ctx: &Context<'_>,
