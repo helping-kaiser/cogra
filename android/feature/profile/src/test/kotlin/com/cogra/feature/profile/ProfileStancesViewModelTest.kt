@@ -92,6 +92,26 @@ class ProfileStancesViewModelTest {
         assertThat(state.loading).isFalse()
     }
 
+    // ProfileStances.md:11 — opened from the Opinions given figure, the page opens on
+    // Given and reads only that set; the Received set is never asked first.
+    @Test
+    fun `opened from the given figure the page opens on the person's By set`() = runTest(dispatcher) {
+        profiles.byHandle["ada"] = Outcome.Success(testProfile(id = "u2", handle = "ada"))
+        profiles.sets[OpinionDirection.BY] = Outcome.Success(listOf(held("mira")))
+        val vm = viewModel()
+        vm.start("ada", OpinionDirection.BY)
+        advanceUntilIdle()
+
+        assertThat(profiles.asked).containsExactly("u2" to OpinionDirection.BY)
+        assertThat(vm.state.value.direction).isEqualTo(OpinionDirection.BY)
+        assertThat(vm.state.value.rows!!.map { it.holder.handle }).containsExactly("mira")
+
+        // A second entry (a recomposition re-running the route's effect) changes nothing.
+        vm.start("ada", OpinionDirection.ON)
+        advanceUntilIdle()
+        assertThat(vm.state.value.direction).isEqualTo(OpinionDirection.BY)
+    }
+
     @Test
     fun `a tab tap reads the other direction in place`() = runTest(dispatcher) {
         profiles.byHandle["ada"] = Outcome.Success(testProfile(id = "u2", handle = "ada"))

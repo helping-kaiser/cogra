@@ -163,9 +163,11 @@ data class Profile(val handle: String? = null, val from: String? = null)
  * The opinions page (`ProfileStances`), opened from a profile's figures and
  * standing in that profile's stack: [handle] is the profile's, null on the
  * reader's own root. Its arrow returns to the profile as it was left.
+ * [given] is the figure that opened it: the page opens on Given from
+ * `Opinions given`, on Received from `Opinions received` (ProfileStances.md:11).
  */
 @Serializable
-data class ProfileStances(val handle: String? = null)
+data class ProfileStances(val handle: String? = null, val given: Boolean = false)
 
 /**
  * The Feed score's trace (FeedEntry and below): the thing the score was

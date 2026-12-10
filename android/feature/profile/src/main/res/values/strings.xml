@@ -68,11 +68,6 @@
     <string name="profile_figure_posts">Posts</string>
     <string name="profile_figure_received">Opinions received</string>
     <string name="profile_figure_given">Opinions given</string>
-    <!-- The figures' one door, spoken: what the eye reads, then its purpose
-         (copy-voice.md, *The profile's figures, spoken*). -->
-    <string name="profile_figures_door_own">your opinions, both directions</string>
-    <string name="profile_figures_door_other">opinions on and by @%1$s</string>
-    <string name="profile_figures_door_deleted">opinions on and by this account</string>
 
     <!-- The opinions page (ProfileStances; copy-voice.md, *The opinions page*). -->
     <string name="stances_title">@%1$s · Opinions</string>

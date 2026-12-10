@@ -2,6 +2,8 @@ package com.cogra.feature.profile
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -23,6 +25,7 @@ import com.cogra.domain.ProfileFigures
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordOpinion
 import com.cogra.domain.RecordRow
+import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -62,7 +65,7 @@ class ProfileScreensTest {
         onRequireAccount: (() -> Unit)? = null,
         backDescription: String? = null,
         onOpenHistory: () -> Unit = {},
-        onOpenOpinions: () -> Unit = {},
+        onOpenOpinions: (OpinionDirection) -> Unit = {},
         onMention: (String) -> Unit = {},
     ) {
         compose.setContent {
@@ -344,58 +347,52 @@ class ProfileScreensTest {
             .assertTextEquals("Opinions given")
     }
 
-    // ProfileOther.md:9, :57 — the figures are one tap target, spoken as each
-    // figure's number and words, then opinions on and by the person's handle.
-    @Test
-    fun anothersFiguresAreOneDoorToTheOpinionsPage() {
-        var opened = 0
-        render(
-            loaded().copy(figures = ProfileFigures(posts = 12, opinionsOn = 48, opinionsBy = 7)),
-            onOpenOpinions = { opened++ },
-        )
-        compose.onNodeWithTag((id / "figures").tag)
-            .assertContentDescriptionEquals(
-                "12 Posts, 48 Opinions received, 7 Opinions given, opinions on and by @ada",
-            )
+    // Profile.md:13, ProfileOther.md:9, ProfileDeleted.md:29 — the two opinion
+    // figures are two doors and Posts is none; each door is spoken as its
+    // figure's number and visible words and nothing more (copy-voice.md, *The
+    // profile's figures, spoken*); Received opens on ON, Given on BY (Profile.md:67,
+    // :69; ProfileOther.md:79, :81; ProfileDeleted.md:57, :59).
+    private fun assertTwoDoors(state: ProfileUiState, received: String, given: String, onBack: (() -> Unit)? = null) {
+        val opened = mutableListOf<OpinionDirection>()
+        render(state, onBack = onBack, onOpenOpinions = { opened += it })
+        val figures = id / "figures"
+        compose.onNodeWithTag((figures / "stancesOn").tag)
+            .assertContentDescriptionEquals(received)
+            .assertHasClickAction()
             .performScrollTo()
             .performClick()
-        assertThat(opened).isEqualTo(1)
+        compose.onNodeWithTag((figures / "stancesTaken").tag)
+            .assertContentDescriptionEquals(given)
+            .assertHasClickAction()
+            .performClick()
+        assertThat(opened).containsExactly(OpinionDirection.ON, OpinionDirection.BY).inOrder()
+        // The row is no target, and Posts is no door.
+        compose.onNodeWithTag(figures.tag).assertHasNoClickAction()
+        compose.onNodeWithTag((figures / "posts").tag).assertHasNoClickAction().performClick()
+        assertThat(opened).hasSize(2)
     }
 
-    // Profile.md:13, :49 — one's own: your opinions, both directions.
     @Test
-    fun onesOwnFiguresAreOneDoorSpokenInTheSecondPerson() {
-        var opened = 0
-        render(
-            loaded(own = true).copy(figures = ProfileFigures(posts = 5, opinionsOn = 9, opinionsBy = 4)),
-            onOpenOpinions = { opened++ },
-        )
-        compose.onNodeWithTag((id / "figures").tag)
-            .assertContentDescriptionEquals(
-                "5 Posts, 9 Opinions received, 4 Opinions given, your opinions, both directions",
-            )
-            .performScrollTo()
-            .performClick()
-        assertThat(opened).isEqualTo(1)
-    }
+    fun anothersOpinionFiguresAreTwoDoorsEachSpokenAsItsNumberAndWords() = assertTwoDoors(
+        loaded().copy(figures = ProfileFigures(posts = 12, opinionsOn = 48, opinionsBy = 7)),
+        received = "48 Opinions received",
+        given = "7 Opinions given",
+    )
 
-    // ProfileDeleted.md:21, :47 — a deleted account's: opinions on and by this account.
     @Test
-    fun aDeletedAccountsFiguresAreOneDoorOnThisAccount() {
-        var opened = 0
-        render(
-            deleted().copy(figures = ProfileFigures(posts = 2, opinionsOn = 3, opinionsBy = 1)),
-            onBack = {},
-            onOpenOpinions = { opened++ },
-        )
-        compose.onNodeWithTag((id / "figures").tag)
-            .assertContentDescriptionEquals(
-                "2 Posts, 3 Opinions received, 1 Opinions given, opinions on and by this account",
-            )
-            .performScrollTo()
-            .performClick()
-        assertThat(opened).isEqualTo(1)
-    }
+    fun onesOwnOpinionFiguresAreTwoDoorsInTheSameWords() = assertTwoDoors(
+        loaded(own = true).copy(figures = ProfileFigures(posts = 5, opinionsOn = 9, opinionsBy = 4)),
+        received = "9 Opinions received",
+        given = "4 Opinions given",
+    )
+
+    @Test
+    fun aDeletedAccountsOpinionFiguresAreTwoDoorsToo() = assertTwoDoors(
+        deleted().copy(figures = ProfileFigures(posts = 2, opinionsOn = 3, opinionsBy = 1)),
+        received = "3 Opinions received",
+        given = "1 Opinions given",
+        onBack = {},
+    )
 
     // A count the server did not serve is no figure at all, never a false zero.
     @Test

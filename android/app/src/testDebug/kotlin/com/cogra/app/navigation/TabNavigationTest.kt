@@ -554,7 +554,7 @@ class TabNavigationTest {
         assertLit("search")
     }
 
-    // -- The opinions page (ProfileStances.md): the figures' door, its stack, its way back --
+    // -- The opinions page (ProfileStances.md): the two figures' doors, its stack, its way back --
 
     private fun held(id: String, handle: String) = HeldOpinion(
         holderId = "addr-$handle",
@@ -563,9 +563,10 @@ class TabNavigationTest {
         severed = false,
     )
 
-    private fun openTheFigures() {
-        waitForTag(FIGURES)
-        compose.onNodeWithTag(FIGURES).performScrollTo().performClick()
+    /** Taps one opinion figure, `stancesOn` (Opinions received) or `stancesTaken` (Opinions given). */
+    private fun openTheFigure(figure: String = "stancesOn") {
+        waitForTag("$FIGURES.$figure")
+        compose.onNodeWithTag("$FIGURES.$figure").performScrollTo().performClick()
         waitUntilOn { onTop<ProfileStances>() }
     }
 
@@ -583,7 +584,10 @@ class TabNavigationTest {
         memberOnTheFeed()
         compose.onNodeWithTag("feed.card.authorChip").performClick()
         waitUntilOn { onTop<Profile>() }
-        openTheFigures()
+        openTheFigure()
+        // Profile.md:67, ProfileStances.md:11 — Opinions received opens the page on Received.
+        assertThat(navController.currentBackStackEntry?.toRoute<ProfileStances>())
+            .isEqualTo(ProfileStances("author", given = false))
 
         // ProfileStances.md:55 — the slot of the root the profile was opened from.
         assertLit("feed")
@@ -628,10 +632,12 @@ class TabNavigationTest {
         }
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).performClick()
         waitUntilOn { onTop<Profile>() }
-        openTheFigures()
+        // Profile.md:69, ProfileStances.md:11 — Opinions given opens the page on Given:
+        // the row stands with no tab tapped.
+        openTheFigure("stancesTaken")
         assertLit("search")
-
-        compose.onNodeWithTag("profileStances.tabRow.byTab").performClick()
+        assertThat(navController.currentBackStackEntry?.toRoute<ProfileStances>())
+            .isEqualTo(ProfileStances("author", given = true))
         openTheRow("mira-1")
         // ProfileStances.md:57 — the root the page's stack began in, never Feed by default.
         assertLit("search")
@@ -642,7 +648,7 @@ class TabNavigationTest {
         profiles.figures["u1"] = ProfileFigures(posts = 1, opinionsOn = 0, opinionsBy = 0)
         memberOnTheFeed()
         openProfileTab()
-        openTheFigures()
+        openTheFigure()
 
         assertLit("profile")
         assertThat(navController.currentBackStackEntry?.toRoute<ProfileStances>()?.handle).isNull()

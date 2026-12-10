@@ -10,9 +10,10 @@
 // the person, the people they hold one on. They stand beside the avatar
 // under the name while they fit
 // its column, and move under the avatar-and-name block where they do not
-// (the master's two arrangements), and the whole line is one door to the
-// opinions page (`onCounts`). The own avatar's change badge is not here yet: the
-// crop-and-seal lives inside the edit flow only, handed to the impl loop.
+// (the master's two arrangements). Each opinion figure is its own door to the
+// opinions page on the direction it counts; Posts is no door (`onCounts`).
+// The own avatar's change badge is not here yet: the crop-and-seal lives
+// inside the edit flow only, handed to the impl loop.
 
 package com.cogra.feature.profile
 
@@ -56,6 +57,7 @@ import com.cogra.core.designsystem.v2.media.RemovedPlaceholder
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ProfileFigures
 import com.cogra.domain.ProfileView
+import com.cogra.domain.stance.OpinionDirection
 import com.cogra.core.designsystem.R as DesignR
 
 private val AVATAR = 80.dp
@@ -77,10 +79,11 @@ internal fun ProfileHeader(
     under: @Composable () -> Unit = {},
     /** The header's three figures; null until read, and each drawn only when served. */
     figures: ProfileFigures? = null,
-    /** One's own profile: the figures' door is spoken as one's own opinions. */
-    own: Boolean = false,
-    /** The figures' one door, the opinions page (`onCounts`); null draws them inert. */
-    onFigures: (() -> Unit)? = null,
+    /**
+     * The two opinion figures' doors, the opinions page on the figure's direction
+     * (`onCounts`; Profile.md:13, :67, :69); null draws them inert.
+     */
+    onFigures: ((OpinionDirection) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -91,8 +94,7 @@ internal fun ProfileHeader(
             .padding(top = Space.x3, bottom = Space.x1),
         verticalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
-        val door = onFigures?.let { FiguresDoor(figuresPurpose(profile, own), it) }
-        Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), door)
+        Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), onFigures)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
             // (ProfileDeleted.md:11). Its moment is not on the wire yet.
@@ -112,30 +114,26 @@ internal fun ProfileHeader(
     }
 }
 
-/** One figure as the header draws it: the number over its label, and the node they wear. */
-private class Figure(val value: Int, val label: String, val node: String)
-
-/** The figures as one tap target: what it opens, and the purpose its name ends on. */
-private class FiguresDoor(val purpose: String, val onOpen: () -> Unit)
-
 /**
- * The door's purpose, after the figures' own words (copy-voice.md, *The
- * profile's figures, spoken*): one's own, a deleted account's, or anyone's by
- * handle.
+ * One figure as the header draws it: the number over its label, the node they
+ * wear, and the direction it counts — the opinions page tab its door opens, null
+ * for Posts, which is no door (Profile.md:13).
  */
-@Composable
-private fun figuresPurpose(profile: ProfileView, own: Boolean): String = when {
-    own -> stringResource(R.string.profile_figures_door_own)
-    profile.deleted -> stringResource(R.string.profile_figures_door_deleted)
-    else -> stringResource(R.string.profile_figures_door_other, profile.handle)
-}
+private class Figure(val value: Int, val label: String, val node: String, val direction: OpinionDirection? = null)
+
+/** The two opinion figures' doors: the opinions page on the direction tapped. */
+private typealias FiguresDoor = (OpinionDirection) -> Unit
 
 /** The figures the header was served, in the master's order: Posts, on, by. */
 @Composable
 private fun profileFigures(figures: ProfileFigures): List<Figure> = listOfNotNull(
     figures.posts?.let { Figure(it, stringResource(R.string.profile_figure_posts), "posts") },
-    figures.opinionsOn?.let { Figure(it, stringResource(R.string.profile_figure_received), "stancesOn") },
-    figures.opinionsBy?.let { Figure(it, stringResource(R.string.profile_figure_given), "stancesTaken") },
+    figures.opinionsOn?.let {
+        Figure(it, stringResource(R.string.profile_figure_received), "stancesOn", OpinionDirection.ON)
+    },
+    figures.opinionsBy?.let {
+        Figure(it, stringResource(R.string.profile_figure_given), "stancesTaken", OpinionDirection.BY)
+    },
 )
 
 /**
@@ -194,33 +192,37 @@ private fun figuresWidth(figures: List<Figure>): Dp {
 private fun figureLabelStyle() = MaterialTheme.typography.labelSmall
 
 /**
- * The figures' one line: each a number over its label, 20 apart, never
- * wrapping. Given a [door] the whole line is ONE tap target toward the
- * opinions page (`onCounts`), named by what the eye reads and then its purpose
- * — `5 Posts, 9 Opinions received, 4 Opinions given, your opinions, both
- * directions` (ProfileHeader.jsx `figuresReading`); its target answers at
- * 48dp over the line's drawn height (`cg-hit`).
+ * The figures' line: each a number over its label, 20 apart, never wrapping.
+ * The row itself is no target. Given a [door], each opinion figure is its own
+ * button toward the opinions page on the direction it counts, and Posts stays
+ * inert (Profile.md:13, :67-:71; ProfileHeader.jsx `Figure`). Each door is
+ * spoken as its figure's number and visible words and nothing more, as
+ * `5 Opinions received` (`ariaLabel`), and answers at 48dp over the figure's
+ * drawn height (`cg-hit`).
  */
 @Composable
 private fun FiguresRow(figures: List<Figure>, node: DataNode, door: FiguresDoor?, modifier: Modifier = Modifier) {
     val cell = node / "figures"
-    val opened = door?.let {
-        val reading = figures.joinToString(", ") { figure -> "${figure.value} ${figure.label}" }
-        val name = "$reading, ${it.purpose}"
-        Modifier.hitTarget(
-            interactive = Modifier
-                .clickable(role = Role.Button, onClick = it.onOpen)
-                .semantics { contentDescription = name },
-            drawnHeight = FIGURES_INK,
-        )
-    } ?: Modifier
-    // The node names the drawn line, outside the grown target (AffordanceRow's order).
-    Row(horizontalArrangement = Arrangement.spacedBy(FIGURES_GAP), modifier = modifier.dataNode(cell).then(opened)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(FIGURES_GAP), modifier = modifier.dataNode(cell)) {
         figures.forEach { figure ->
             val own = cell / figure.node
-            // The number and the label share the figure's width (`display: flex;
-            // flex-direction: column` stretches both to the wider one).
-            Column(Modifier.width(IntrinsicSize.Max).dataNode(own)) {
+            val opens = figure.direction
+            val opened = if (door != null && opens != null) {
+                val name = "${figure.value} ${figure.label}"
+                Modifier.hitTarget(
+                    interactive = Modifier
+                        .clickable(role = Role.Button, onClick = { door(opens) })
+                        .semantics { contentDescription = name },
+                    drawnHeight = FIGURES_INK,
+                )
+            } else {
+                Modifier
+            }
+            // The node names the drawn figure, outside the grown target
+            // (AffordanceRow's order). The number and the label share the
+            // figure's width (`display: flex; flex-direction: column` stretches
+            // both to the wider one).
+            Column(Modifier.dataNode(own).then(opened).width(IntrinsicSize.Max)) {
                 Text(
                     text = figure.value.toString(),
                     style = MaterialTheme.typography.titleMedium,
@@ -343,5 +345,5 @@ private val FIGURES_TOP = 6.dp
 /** Between two figures: `--space-5`. */
 private val FIGURES_GAP = 20.dp
 
-/** The line's drawn height: a `title-medium` number (24) over a `label-small` label (16). */
+/** A figure's drawn height: a `title-medium` number (24) over a `label-small` label (16). */
 private val FIGURES_INK = 40.dp
