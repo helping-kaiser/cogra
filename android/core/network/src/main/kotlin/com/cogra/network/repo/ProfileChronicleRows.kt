@@ -179,16 +179,7 @@ private fun ChronicleRecordFields.touchedReading(tag: Boolean): RowReading {
     val person = target?.onUser
     return RowReading(
         snippet = minted?.content?.value ?: post?.title?.value ?: post?.content?.value ?: comment?.content?.value,
-        // A Review's thread opens at its parent post, when the parent is a
-        // post CoGra carries; nested reply chains stay unlinked until a
-        // comment permalink exists.
-        link = when {
-            minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToPost(it) }
-            post != null -> RecordLink.ToPost(post.id)
-            comment == null -> null
-            tag -> comment.target?.onPost?.id?.let { RecordLink.ToComment(it, comment.id) }
-            else -> comment.target?.onPost?.id?.let { RecordLink.ToPost(it) }
-        },
+        link = touchedLink(tag),
         about = when {
             person != null -> RecordAbout.PERSON
             post != null -> RecordAbout.POST
@@ -197,4 +188,25 @@ private fun ChronicleRecordFields.touchedReading(tag: Boolean): RowReading {
         },
         handle = person?.handle,
     )
+}
+
+/**
+ * Where a touched row opens. A Review's thread opens at its parent post, when
+ * the parent is a post CoGra carries. A tag of a comment opens the comment in
+ * that thread, landed on ([tag]); any other act on a comment opens its post.
+ * A comment answering a comment carries no post id in this read, so its row
+ * stays inert.
+ */
+private fun ChronicleRecordFields.touchedLink(tag: Boolean): RecordLink? {
+    val minted = terminal?.onComment
+    val post = target?.onPost
+    val comment = target?.onComment
+    val onPost = comment?.target?.onPost?.id
+    return when {
+        minted != null -> minted.target?.onPost?.id?.let { RecordLink.ToPost(it) }
+        post != null -> RecordLink.ToPost(post.id)
+        comment == null || onPost == null -> null
+        tag -> RecordLink.ToComment(onPost, comment.id)
+        else -> RecordLink.ToPost(onPost)
+    }
 }
