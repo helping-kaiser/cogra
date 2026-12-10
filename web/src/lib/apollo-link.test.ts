@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LogInDocument, UploadMediaDocument } from "@/__generated__/graphql";
 import { authorizedLink } from "./apollo-link";
 import type { TokenStore } from "@/lib/session/token-store";
+import { FakeXhr } from "@/test/fake-xhr";
 
 function store(token: string | null): TokenStore {
   return { accessToken: () => token } as TokenStore;
@@ -45,17 +46,26 @@ afterEach(() => {
 
 describe("the terminating link", () => {
   it("sends a file as a GraphQL multipart request", async () => {
-    const calls = captureFetch();
+    // A body of bytes rides XMLHttpRequest, whose upload progress the request
+    // bound reads (`api/bounded-fetch.ts`).
+    FakeXhr.reset();
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
     const file = new File([new Uint8Array([1, 2, 3]) as BlobPart], "shot.webp", {
       type: "image/webp",
     });
 
-    await clientWith("t0ken").mutate({
+    const sent = clientWith("t0ken").mutate({
       mutation: UploadMediaDocument,
       variables: { input: { file } },
     });
+    await vi.waitFor(() => expect(FakeXhr.made[0]?.sends).toBe(1));
+    const xhr = FakeXhr.made[0]!;
+    xhr.answer(200, JSON.stringify({ data: null }));
+    await sent.catch(() => {});
 
-    const body = calls[0]!.init.body;
+    expect(xhr.method).toBe("POST");
+    expect(xhr.url).toBe("/graphql");
+    const body = xhr.body;
     expect(body).toBeInstanceOf(FormData);
     const form = body as FormData;
 
@@ -76,11 +86,10 @@ describe("the terminating link", () => {
     expect(part.size).toBe(3);
 
     // The auth link still runs ahead of it: an upload is an authored act.
-    const headers = calls[0]!.init.headers as Record<string, string>;
-    expect(headers.authorization).toBe("Bearer t0ken");
+    expect(xhr.headers.get("authorization")).toBe("Bearer t0ken");
     // The boundary is the browser's to choose, so the link must NOT have set a
     // content type of its own — a hand-set one would break the parse.
-    expect(headers["content-type"]).toBeUndefined();
+    expect(xhr.headers.has("content-type")).toBe(false);
   });
 
   it("leaves every fileless operation on the plain JSON POST", async () => {
