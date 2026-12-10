@@ -679,7 +679,11 @@ export function CommentsSheet({
     if (!(target instanceof Element)) return;
     const link = target.closest("a[href]");
     if (link === null) return;
-    const href = link.getAttribute("href") ?? "";
+    holdForDoor(link.getAttribute("href") ?? "");
+  };
+
+  /** Hold the thread for a door whose route carries this thread's comments origin. */
+  const holdForDoor = (href: string) => {
     const query = href.indexOf("?");
     if (query < 0) return;
     const door = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
@@ -813,7 +817,14 @@ export function CommentsSheet({
       notify,
       onGuest: phase === "signedOut" ? () => setJoinOpen(true) : null,
       applicant,
-      navigate: (route) => router.push(route),
+      // CITE IS A DOOR OUT OF THE THREAD TOO: the composer it opens carries the
+      // thread's origin and leaves back to it (ComposePick.md:3, :9), so the
+      // press holds the thread as every other door does.
+      citeFrom: doorFrom(comment.id),
+      navigate: (route) => {
+        holdForDoor(route);
+        router.push(route);
+      },
       openCitedBy,
       openOpinions,
       openLicense,
