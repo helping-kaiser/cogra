@@ -166,6 +166,12 @@ fun FeedRoute(
      */
     onOpenCommentActor: ((String) -> Unit)? = null,
     /**
+     * A tag tapped inside the comments sheet — its own door, so the tag's page
+     * names the sheet as the way back (`Back to the comments`, TagPage.md:89).
+     * Null routes it through [onOpenTopic].
+     */
+    onOpenCommentTopic: ((String) -> Unit)? = null,
+    /**
      * The band's chats affordance. Null draws no control: the signed-in
      * reader's chat surface is an explicit gap on the canvas
      * (`graph.json`, `"the chat surface (not designed)"`), and a control
@@ -243,7 +249,7 @@ fun FeedRoute(
     ProvideRemoval {
         FeedScreen(
             // THE FEED'S THREAD IS THE ONE EVERY LIST RAISES ([ListThread]); a person
-            // tapped in it opens through the sheet's own door.
+            // or a tag tapped in it opens through the sheet's own door.
             commentsSheet = { postId, onDismiss ->
                 ListThread(
                     postId = postId,
@@ -251,7 +257,14 @@ fun FeedRoute(
                     viewerId = viewerId,
                     signedIn = signedIn,
                     onDismiss = onDismiss,
-                    doors = CardDoors(onOpenPost, { _, _, _ -> }, onOpenCommentActor ?: onOpenActor, onOpenTopic),
+                    doors = CardDoors(
+                        onOpenPost = onOpenPost,
+                        onOpenComment = { _, _, _ -> },
+                        onOpenActor = onOpenActor,
+                        onOpenTopic = onOpenTopic,
+                        onOpenCommentActor = onOpenCommentActor,
+                        onOpenCommentTopic = onOpenCommentTopic,
+                    ),
                     onCitePost = onCitePost,
                     onReply = onReply,
                     onEditComment = onEditComment,
