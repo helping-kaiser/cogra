@@ -2,7 +2,8 @@
    entry): reached from KeyConfirm's "Show my code". No back affordance by
    design (RecoveryCode.prompt.md) — the empty PageHeader keeps the header
    band's height without offering a way out; the typed-back confirmation is
-   the only exit.
+   the only exit, save the browser's second back on the web, whose leaving
+   makes nothing (jakob 2026-12-09, hand test H9).
 
    ANDROID'S BACK IS ANSWERED, NOT SWALLOWED SILENTLY (the key-loss round): a
    snackbar says what the way out is — `Type the code back to finish` — and

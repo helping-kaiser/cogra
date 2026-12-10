@@ -10,6 +10,8 @@ WHEN tap a tag row -> the tag's page opens
 
 WHEN tap a post's reference row -> the cited post opens
 
+ALWAYS a row whose post or comment was removed stands as the post's sheet draws it, Removed by its author in the name's place, and opens as there: the removed post's page, or the removed comment's thread at its place (jakob 2026-12-09, hand test H1, H1b)
+
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the thread stands as it was left
 
 WHEN the sheet opens -> postDetail.refsSheet stands at its final height at once, its rows' place as tall as the card's tag and reference counts AND NEVER the sheet grows when the rows arrive

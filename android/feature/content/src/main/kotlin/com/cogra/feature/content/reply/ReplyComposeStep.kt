@@ -36,6 +36,7 @@ import com.cogra.domain.content.MAX_COMMENT_BODY_CHARS
 import com.cogra.feature.content.R
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.UploadFailures
 import com.cogra.feature.content.wizard.CoverChoice
 import com.cogra.feature.content.wizard.CoverDoor
 import com.cogra.feature.content.wizard.inFlight
@@ -108,6 +109,10 @@ internal fun ColumnScope.ReplyComposeStepBody(
             onRemove = onRemovePickAt,
             testTag = "reply_tray",
         )
+        // A failed picture's words under the row, as the details step says
+        // them (ReplyPictures.md): a fault with Retry and Remove it; a refusal,
+        // and a picture over its cap as encoded, with Remove it alone.
+        UploadFailures(state.picked, onRetryUpload, onRemovePickAt, testTag = "reply_upload_failed")
         DescribeCounter(
             described = state.describedCount,
             total = state.picked.size,
@@ -149,11 +154,18 @@ internal fun ColumnScope.ReplyComposeStepBody(
     // pill to the bottom once the words have stopped doing it.
     if (!wordsFill) Spacer(Modifier.weight(1f))
 
-    // The footer goes with the upload it described: on a failed clip the
-    // error line is the state, and a second sentence promising the
-    // upload is happening would contradict it.
-    if (state.video?.upload is AssetUpload.Failed) return
+    ReplyHint(state)
+}
 
+/**
+ * The composer's footer. It goes with the upload it described: on a failed
+ * clip, or a failed picture (ReplyPictures.md, "the line Words first … goes"),
+ * the error line is the state, and a second sentence promising the upload is
+ * happening would contradict it.
+ */
+@Composable
+private fun ReplyHint(state: ReplyWizardState) {
+    if (state.uploadsFailed) return
     Text(
         // The media half of the sentence only becomes true once
         // something is uploading, which is exactly when the later boards

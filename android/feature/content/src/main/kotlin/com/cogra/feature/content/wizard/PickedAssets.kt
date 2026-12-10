@@ -87,8 +87,9 @@ internal suspend fun uploadPicture(
 ): AssetUpload {
     val picture = processor.process(uri, crop)
         ?: return AssetUpload.Failed(unreadable)
-    // Not worth retrying: the same source encodes to the same bytes.
-    if (picture.overPictureCap()) return AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG)
+    // Never Retry (ComposeUploading.md, ReplyPictures.md; jakob 2026-12-09):
+    // the same source encodes to the same bytes, so the answer cannot change.
+    if (picture.overPictureCap()) return AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG, retryable = false)
     // READY answers here at once — no extra request: Android's own
     // uploads are always within target. `awaitReady` only starts
     // polling for the backstop case, a PROCESSING asset.

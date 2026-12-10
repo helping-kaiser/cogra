@@ -7,8 +7,8 @@ import { Checkbox } from "../forms/Checkbox.jsx";
    combine, and the seen toggle riding under it in the same section, because
    both answer "how is this list arranged".
 
-   SEEN, PRECISELY. Seen means the content was fully in the viewport, the
-   first time only — a re-seeing is never counted. The seen-list is the
+   SEEN, PRECISELY. Seen means the content was fully in the viewport, or a
+   post's own page opened, the first time only — a re-seeing is never counted. The seen-list is the
    reader's `History` (feed-ranking.md §9.4): the reader's own record,
    application state and never a graph record. The feed's cut happens on the
    reader's device; the list leaves the device only if the reader picks an

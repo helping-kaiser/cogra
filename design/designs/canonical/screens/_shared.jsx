@@ -5702,7 +5702,7 @@ function TraceStepLine({ text }) {
 }
 
 /* ── WHO HOLDS AN OPINION ON THIS (backlog item 55) ────────────────────────
-   The profile's "opinions on you", mirrored onto content and UNGATED (jakob):
+   The profile's "Opinions received", mirrored onto content and UNGATED (jakob):
    everyone can check every post and every comment, the way everyone can read a
    profile's counts.
 
@@ -7422,6 +7422,36 @@ function InvitesBody({ approving = false, kept = "none", revoke, shown, closedFa
                 node="link"
                 nodeKey={SOL_INVITE_ID}
               />
+            </div>
+          )}
+          {/* A REVOKE THAT DID NOT GO THROUGH (backlog 385, jakob 2026-12-08):
+              the card stays and the line stands last on it, `Retry` at its
+              end, a row line's words and type (`SigningPending`'s `row`),
+              drawn here so its two parts carry names. */}
+          {revoke && revoke.failed && (
+            <div style={{ display: revoke.failed }} data-node-chip="revoke" data-node-key="failed">
+              <PayoutAddress
+                label="Single use · not used yet"
+                address={SOL_INVITE_LINK}
+                onCopy={() => {}}
+                copyLabel="Copy the link"
+                onChange={() => {}}
+                changeLabel="Revoke"
+                caption="Expires in 7 days · 22.09.2026"
+                node="link"
+                nodeKey={SOL_INVITE_ID}
+              >
+                <p
+                  role="alert"
+                  style={{ margin: 0, fontSize: "var(--text-label-small)", lineHeight: "var(--text-label-small--line-height)", fontWeight: "var(--text-label-small--font-weight)", letterSpacing: "var(--text-label-small--letter-spacing)", whiteSpace: "nowrap" }}
+                  data-node="revokeFault"
+                >
+                  <span style={{ color: "var(--text-failure)" }}>That didn&apos;t go through.</span>{" "}
+                  <InlineAction size="sm" onClick={() => {}} node="retry">
+                    Retry
+                  </InlineAction>
+                </p>
+              </PayoutAddress>
             </div>
           )}
           <PayoutAddress

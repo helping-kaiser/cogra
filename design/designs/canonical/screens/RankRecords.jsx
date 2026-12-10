@@ -26,19 +26,29 @@
    to go — a control that fills a clipboard nothing can yet read promises a
    workflow the product does not have.
 
+   A FEELING ABOUT A TOPIC KEEPS THE LINE (jakob 2026-12-09, question 10): its
+   two records open under `The two records behind how you feel about
+   #saltmaps.`, as an opinion's do. The `step` chip draws it once; its two
+   copies wrap only the unnamed line, so no named node moves into a chip copy,
+   and each record says what it is in the step's own title.
+
    REGISTERED under the `feedEntry` prefix (round 7): the held thing `origin`,
    the opening line `note`, each record a `record` keyed by the key it prints,
    and the closing line `closingNote`. */
 export const NODE = "feedEntry";
+export const PROPS = {
+  step: { editor: "enum", options: ["opinion", "feeling"], default: "opinion" },
+};
+export const VALS = `opinionShown: this.props.step === "feeling" ? "none" : "contents", feelingShown: this.props.step === "feeling" ? "contents" : "none", recordWhat: this.props.step === "feeling" ? "How you feel about #saltmaps" : "Your opinion of @ada"`;
 const STEP_RECORDS = [
   {
-    what: "Your opinion of @ada",
+    what: "{{recordWhat}}",
     pair: { pDirected: 0.45, pInterest: 0.1 },
     when: "8d",
     key: "3f9c2a41b77e0d58",
   },
   {
-    what: "Your opinion of @ada",
+    what: "{{recordWhat}}",
     pair: { pDirected: 0.1, pInterest: 0.1 },
     when: "14.02.2026",
     key: "a0417be2c9d3f16b",
@@ -52,7 +62,12 @@ export function Screen() {
       <ScoreColumn>
         <ScoreOrigin />
         <QuietNote node="note">
-          <TraceStepLine text="The two records behind your opinion of @ada." />
+          <span style={{ display: "{{opinionShown}}" }} data-node-chip="step" data-node-key="opinion">
+            <TraceStepLine text="The two records behind your opinion of @ada." />
+          </span>
+          <span style={{ display: "{{feelingShown}}" }} data-node-chip="step" data-node-key="feeling">
+            <TraceStepLine text="The two records behind how you feel about #saltmaps." />
+          </span>
         </QuietNote>
 
         <ActionLog records={STEP_RECORDS} />

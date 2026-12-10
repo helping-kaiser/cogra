@@ -140,7 +140,7 @@ private fun TabBarVariants() {
     Cogra2PreviewTheme {
         PreviewColumn(canvasWidth = true) {
             TabBar(chronicleTabs("Posts", "Comments", "Everything"), "everything", {}, "What the chronicle shows")
-            TabBar(listOf(TabBarTab("on", "On them"), TabBarTab("by", "By them")), "on", {}, "Opinions")
+            TabBar(listOf(TabBarTab("on", "Received"), TabBarTab("by", "Given")), "on", {}, "Opinions")
         }
     }
 }

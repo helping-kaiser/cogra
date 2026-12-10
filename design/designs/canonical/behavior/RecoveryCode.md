@@ -8,7 +8,7 @@ ALWAYS the code is shown once and never stored
 
 ALWAYS the header keeps its band and offers no way out
 
-ALWAYS the typed-back confirmation is the screen's only exit
+ALWAYS the typed-back confirmation is the screen's only exit, save the browser's second back on the web
 
 WHEN press Android Back -> the snackbar reads Type the code back to finish AND the screen stays AND NEVER the press is swallowed silently
 
@@ -34,6 +34,8 @@ WHEN press I've written it down GIVEN the code was made by the ceremony -> the k
 
 WHEN press I've written it down GIVEN the code was made by the ceremony and the ceremony finds that the account already runs on the key this device holds -> the ceremony ends as for an account whose key is attached AND the reader returns where the ceremony began AND the snackbar reads That code doesn't work for this account. You can make a new one in settings. (the words blessed, jakob 2026-12-04, question 34; the place blessed, jakob 2026-12-07, ApplicantWaiting's ending) AND NEVER the snackbar reads Key made and backed up.
 
+WHEN press I've written it down GIVEN the code was made by the ceremony and another tab replaced the account's key while the steps ran -> the ceremony ends as KeyCeremony says, as for an account whose key is attached, AND the reader returns where the ceremony began AND the snackbar reads That code doesn't work for this account. You can make a new one in settings., as the line above has it AND NEVER a line or a Retry answers AND NEVER the snackbar reads Key made and backed up. (jakob 2026-12-09, question 12 and point 7)
+
 WHEN press I've written it down GIVEN the code was made or replaced from settings -> the new backup uploads AND Settings opens AND the snackbar reads Your key is backed up with the new code.
 
 WHEN press I've written it down GIVEN the code was made by the ceremony and the attach is refused because the application was approved meanwhile -> the ceremony ends AND the feed opens with the member's key-elsewhere card at its head, as KeyCeremony says AND NEVER the new key is attached AND NEVER the backup uploads AND NEVER a fault line or Retry stands
@@ -58,4 +60,6 @@ ALWAYS the old code keeps working until the new one is typed back and its backup
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
-WHEN press the browser's back on the web -> the snackbar reads Type the code back to finish AND the screen stays, as Android Back answers AND NEVER the browser leaves the screen
+WHEN press the browser's back on the web -> the snackbar reads Type the code back to finish AND the screen stays, as Android Back answers
+
+WHEN press the browser's back again on the web after the snackbar answered the first press -> the browser may leave the screen AND the leaving makes nothing, no key and no code, as a closed tab (jakob 2026-12-09, hand test H9)

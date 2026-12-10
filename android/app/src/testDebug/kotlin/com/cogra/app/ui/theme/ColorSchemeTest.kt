@@ -152,6 +152,21 @@ class ColorSchemeTest {
         }
     }
 
+    // `--inverse-error` (colors.css, tokens.json; the inspection round, jakob 2026-12-09):
+    // CoGra's own role outside Material's scheme, each theme taking the other's `error`
+    // so the error snackbar's glyph reads on the inverse ground.
+    @Test
+    fun `the inverse error role matches the committed tokens and reads on the inverse ground`() {
+        assertThat(LightTokens.inverseError.hex()).isEqualTo(token("light", "inverseError"))
+        assertThat(DarkTokens.inverseError.hex()).isEqualTo(token("dark", "inverseError"))
+        assertThat(LightTokens.inverseError).isEqualTo(DarkColors.error)
+        assertThat(DarkTokens.inverseError).isEqualTo(LightColors.error)
+        assertWithMessage("light inverseError on inverseSurface")
+            .that(contrast(LightTokens.inverseError, LightColors.inverseSurface)).isAtLeast(4.5)
+        assertWithMessage("dark inverseError on inverseSurface")
+            .that(contrast(DarkTokens.inverseError, DarkColors.inverseSurface)).isAtLeast(4.5)
+    }
+
     @Test
     fun `the seed is the brand orange and dark primary is not the rejected tone`() {
         // §2.1: Material places dark primary at tone 80, where orange reads as

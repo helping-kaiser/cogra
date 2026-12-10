@@ -46,10 +46,22 @@
    `link`, the chronicle's empty line `empty`, `HistoryEmpty`'s name. The
    `application` chip draws the card once per value, one shown at a time, so
    both copies take the card's one path, keyed by the chip's value (the
-   chip-drawn duplicate rule). */
+   chip-drawn duplicate rule).
+
+   THE `load` CHIP DRAWS THE FAILED PULL OVER AN EMPTY TAB (jakob
+   2026-12-08: "it is faithfull. we know that there was nothing but the
+   refetch failed"). `refresh-failed` sets the tab's refresh line,
+   `ProfileTabRefreshFault`'s, above `Nothing here yet.` on Posts and on
+   Everything alike, the line keeping its place over the empty list as it
+   keeps it over cards; named `refreshFault` and its `retry` under `posts`
+   and under `chronicle`, keyed by the chip's value. */
 export const NODE = "profile";
-export const PROPS = { application: { editor: "enum", options: ["waiting", "closed"], default: "waiting" }, ...TAB_CHIP };
-export const VALS = `waitingShown: this.props.application === "closed" ? "none" : "block", closedShown: this.props.application === "closed" ? "block" : "none", ${TAB_VALS}`;
+export const PROPS = {
+  application: { editor: "enum", options: ["waiting", "closed"], default: "waiting" },
+  ...TAB_CHIP,
+  load: { editor: "enum", options: ["loaded", "refresh-failed"], default: "loaded" },
+};
+export const VALS = `waitingShown: this.props.application === "closed" ? "none" : "block", closedShown: this.props.application === "closed" ? "block" : "none", refreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", ${TAB_VALS}`;
 
 export function Screen() {
   return (
@@ -108,11 +120,13 @@ export function Screen() {
           tab="chip"
           posts={
             <div style={{ padding: "0 16px" }}>
+              <ProfileTabRefreshFault pad="8px 0 0" />
               <EmptyState title="Nothing here yet." node="empty" />
             </div>
           }
           chronicle={
             <ChronicleList node="chronicle">
+              <ProfileTabRefreshFault pad="0" />
               <EmptyState title="Nothing here yet." node="empty" />
             </ChronicleList>
           }

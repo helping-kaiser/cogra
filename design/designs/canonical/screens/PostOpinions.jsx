@@ -1,5 +1,5 @@
 /* WHO HOLDS AN OPINION ON THIS POST (backlog item 55; jakob's rulings
-   2026-09-11). The profile's "opinions on you", mirrored onto content — and
+   2026-09-11). The profile's "Opinions received", mirrored onto content — and
    UNGATED: everyone can check every post, the way everyone can read a profile's
    counts. No author sees more of this list than a stranger does.
 

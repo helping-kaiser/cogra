@@ -2007,6 +2007,8 @@ class ComposeWizardViewModelTest {
         val upload = vm.state.value.picked.single().upload
         assertThat((upload as AssetUpload.Failed).reason)
             .isEqualTo(UploadFailure.PICTURE_TOO_BIG)
+        // Never Retry: the same source encodes to the same bytes (ComposeUploading.md, jakob 2026-12-09).
+        assertThat(upload.retryable).isFalse()
         // Nothing was sent, and the seal cannot be crossed.
         assertThat(media.uploads).isEqualTo(0)
         assertThat(vm.state.value.uploadsComplete).isFalse()

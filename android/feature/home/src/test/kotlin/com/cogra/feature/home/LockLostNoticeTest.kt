@@ -39,8 +39,8 @@ class LockLostNoticeTest {
         "Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone " +
         "— no one, including CoGra, can bring them back."
     private val madeTitle = "What you kept here is gone"
-    private val madeBody = "Your draft and any opinions you kept pending here were locked when this account was " +
-        "signed out from another device, and that lock can't be opened anymore, so they're gone."
+    private val madeBody = "Your draft and any opinions you kept pending here were locked, and that lock can't " +
+        "be opened anymore, so they're gone."
 
     private fun render(code: LockLostCode, onGotIt: () -> Unit = {}) {
         compose.setContent {
@@ -75,6 +75,7 @@ class LockLostNoticeTest {
 
     @Test
     fun withARecoveryCodeTheNoticeSaysWhatWasKeptHereIsGone() {
+        // FeedLockLost.md:17 (jakob 2026-12-09): no cause is named with a code either.
         assertThat(board).contains(madeTitle)
         assertThat(board).contains(madeBody)
         render(LockLostCode.MADE)

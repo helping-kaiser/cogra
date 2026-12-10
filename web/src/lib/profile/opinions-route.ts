@@ -20,7 +20,7 @@
 // at a time. The reader's own root (`/profile/opinions`) is the Profile
 // stack's by itself and carries none.
 
-/** The page's two directions (`ProfileStances`: `On them` · `By them`). */
+/** The page's two directions (`ProfileStances`: `Received` · `Given`). */
 export type OpinionDirection = "on" | "by";
 
 /** The direction a `tab` search parameter names; anything else is the page's first tab. */

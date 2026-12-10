@@ -8,7 +8,7 @@ ALWAYS a tag's pair reads its confidence unsigned and a reference's pair reads b
 
 ALWAYS Still settling stands at the edge of a row's pair GIVEN that act has not landed
 
-ALWAYS a reference row reads Removed by its author in the name's place, its mark's tile empty, and opens nothing GIVEN the post or comment it points at was removed, a deleted account's swept one included
+ALWAYS a reference row reads Removed by its author in the name's place, its mark's tile empty, and stays a door GIVEN the post or comment it points at was removed, a deleted account's swept one included
 
 ALWAYS a reference row reads Removed under the platform's rules in the name's place in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal removed the post or comment it points at
 
@@ -27,6 +27,10 @@ WHEN tap a person's reference row -> their profile opens
 WHEN tap a post's reference row -> the cited post opens
 
 WHEN tap a comment's reference row -> the comment opens in its thread
+
+WHEN tap a post's reference row GIVEN the post was removed -> the removed post's page opens, its mark standing there (jakob 2026-12-09, hand test H1)
+
+WHEN tap a comment's reference row GIVEN the comment was removed -> its thread opens landed at the removed comment's place, the comment standing there as its mark (jakob 2026-12-09, hand test H1b)
 
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND nothing changes
 

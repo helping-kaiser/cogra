@@ -1,26 +1,34 @@
-/* SIGN OUT WITHOUT A BACKUP? — the one sign-out that asks first (the
+/* SIGN OUT WITHOUT A BACKUP? — a sign-out that asks first (the
    key-loss round; readme §11, Dialogs — the undo-vs-confirm rule).
 
    WHEN IT ASKS. Signing out is an auth act, not an identity act: the key
    stays on the device (auth.md, Sessions), so an ordinary sign-out asks
    nothing. The exception is the `Don't remember this account on this device`
    opt-in, made for shared and public devices, which clears the key with the
-   session. With a recovery code that costs nothing a restore cannot give
-   back, so it still asks nothing. Without one, this device holds the only
+   session. With a recovery code a restore gives the key back, so this
+   dialog does not ask; `SignOutClear` asks instead, every time, saying the
+   code is the way back (jakob 2026-12-09). Without one, this device holds the only
    copy of the key, and clearing it is irreversible — the rule's
    think-twice case, so the Sign out row raises this dialog instead of
    signing out.
 
-   WHAT IT SAYS, AND WHAT IT OFFERS. It names all three things the opt-in
+   WHAT IT SAYS, AND WHAT IT OFFERS. It names three things the opt-in
    would clear — the key, the draft, and any picks kept pending (jakob's
    ruling on the review) — because a reader deciding what to lose must see
-   everything that goes. None is erased by default: signing out leaves them
+   what they expect to keep. The `Didn't sign` rows go with the key and
+   the body does not name them (jakob 2026-12-10: "this is not info a
+   user expects to stay"). None is erased by default: signing out leaves them
    on this device, sealed with the key — unusable by
    anyone until this account signs in here again, online, with its current
    credentials. That is the same fate the key meets when the session is ended
    from somewhere else (below), so the two paths never disagree about what
    happens to it. The erase stays one press away, because the opt-in exists
-   for the shared device, and a shared device needs a clean exit. And the way
+   for the shared device, and a shared device needs a clean exit; it ends
+   the session on the device whatever the server answers, and with no
+   answer at all, so its press never meets a failure line (jakob
+   2026-12-08). The `Didn't sign` rows follow the key, unnamed in the body:
+   sealed with it and back at the next sign-in here, erased with it (jakob
+   2026-12-09). And the way
    out of the dilemma leads: `Make a recovery code`, the safe answer, filled.
 
    THE REMOTE PATH HAS NO MOMENT TO ASK, AND NEVER ERASES (jakob 2026-12-03,
@@ -52,7 +60,7 @@
    `line` slot between the body and the answers. `failed`, no answer, `That
    didn't send. Try again.`; `refused`, an answered refusal, `That didn't go
    through. Try again.` — each with the pressed answer reading `Retry`,
-   drawn on `Sign out, keep them locked`; `limited`, the device lock not
+   drawn on `Sign out, keep them locked`, the one answer they belong to; `limited`, the device lock not
    issued, `Too many tries. Wait a little, then try again.`, the lock
    answer keeping its word. `asking`, the default, is the dialog as it
    always stood and keeps its names unkeyed; each failure is a chip copy,

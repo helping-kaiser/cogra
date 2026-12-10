@@ -9,7 +9,10 @@
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
    Material's 80. `error` departs from Material in hue (5, not 25) and tone
-   (35 / 65). Why each departure is made: readme §4 *Colour*. */
+   (35 / 65). `inverse-error` is CoGra's own role, the one value here the
+   generator does not write: the error mark on the inverse ground, each theme
+   taking the other theme's `error`. Why each departure is made: readme §4
+   *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -66,6 +69,7 @@
   --on-error: #ffffff;
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
+  --inverse-error: #ff6b95;
 
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
@@ -115,6 +119,7 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
+  --inverse-error: #a5004a;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;

@@ -6,6 +6,8 @@ ALWAYS feed.card.removalMark.line reads Removed by its author
 
 ALWAYS feed.card.removalMark carries the line and the removal's date and no detail
 
+WHEN tap feed.card.removalMark -> the removed post's page opens, its mark standing there, as a removed card's mark opens on every host that draws one (jakob 2026-12-09, hand test H1)
+
 ALWAYS the removed card keeps feed.card.menu, its rows Save or Unsave, then Cite in a new post, then Cited by, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove, GIVEN the post is the reader's own
 
 ALWAYS the removed card keeps feed.card.authorChip, feed.card.actionRow.stance, feed.card.actionRow.score, feed.card.actionRow.comments.count and feed.card.actionRow.share

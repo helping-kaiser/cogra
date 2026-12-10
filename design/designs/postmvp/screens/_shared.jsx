@@ -720,8 +720,8 @@ function ProfileStancesExcerpt({ onOpenHistory }) {
         ariaLabel="Which direction"
         value="on"
         tabs={[
-          { id: "on", label: "On them" },
-          { id: "taken", label: "By them" },
+          { id: "on", label: "Received" },
+          { id: "taken", label: "Given" },
         ]}
       />
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", paddingTop: 4 }}>

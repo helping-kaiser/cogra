@@ -318,29 +318,30 @@ class ProfileScreensTest {
     }
 
     // ProfileHeader (Q35 closed toward the drawn figures): three figures, each
-    // labelled, never merged — another's `Opinions on them` · `Opinions by them`.
+    // labelled, never merged — `Opinions received` · `Opinions given` on every profile.
     @Test
     fun anothersHeaderCarriesItsThreeFiguresLabelled() {
         render(loaded().copy(figures = ProfileFigures(posts = 12, opinionsOn = 48, opinionsBy = 7)))
         val figures = DataNode("profile") / "identity" / "figures"
         for ((node, value, label) in listOf(
             Triple("posts", "12", "Posts"),
-            Triple("stancesOn", "48", "Opinions on them"),
-            Triple("stancesTaken", "7", "Opinions by them"),
+            Triple("stancesOn", "48", "Opinions received"),
+            Triple("stancesTaken", "7", "Opinions given"),
         )) {
             compose.onNodeWithTag((figures / node / "value").tag, useUnmergedTree = true).assertTextEquals(value)
             compose.onNodeWithTag((figures / node / "label").tag, useUnmergedTree = true).assertTextEquals(label)
         }
     }
 
+    // Profile.md:11 — one's own figures read the same words, never a `you` pair.
     @Test
-    fun onesOwnFiguresReadYou() {
+    fun onesOwnFiguresReadTheSameWords() {
         render(loaded(own = true).copy(figures = ProfileFigures(posts = 5, opinionsOn = 9, opinionsBy = 4)))
         val figures = DataNode("profile") / "identity" / "figures"
         compose.onNodeWithTag((figures / "stancesOn" / "label").tag, useUnmergedTree = true)
-            .assertTextEquals("Opinions on you")
+            .assertTextEquals("Opinions received")
         compose.onNodeWithTag((figures / "stancesTaken" / "label").tag, useUnmergedTree = true)
-            .assertTextEquals("Opinions by you")
+            .assertTextEquals("Opinions given")
     }
 
     // ProfileOther.md:9, :57 — the figures are one tap target, spoken as each
@@ -354,7 +355,7 @@ class ProfileScreensTest {
         )
         compose.onNodeWithTag((id / "figures").tag)
             .assertContentDescriptionEquals(
-                "12 Posts, 48 Opinions on them, 7 Opinions by them, opinions on and by @ada",
+                "12 Posts, 48 Opinions received, 7 Opinions given, opinions on and by @ada",
             )
             .performScrollTo()
             .performClick()
@@ -371,7 +372,7 @@ class ProfileScreensTest {
         )
         compose.onNodeWithTag((id / "figures").tag)
             .assertContentDescriptionEquals(
-                "5 Posts, 9 Opinions on you, 4 Opinions by you, your opinions, both directions",
+                "5 Posts, 9 Opinions received, 4 Opinions given, your opinions, both directions",
             )
             .performScrollTo()
             .performClick()
@@ -389,7 +390,7 @@ class ProfileScreensTest {
         )
         compose.onNodeWithTag((id / "figures").tag)
             .assertContentDescriptionEquals(
-                "2 Posts, 3 Opinions on them, 1 Opinions by them, opinions on and by this account",
+                "2 Posts, 3 Opinions received, 1 Opinions given, opinions on and by this account",
             )
             .performScrollTo()
             .performClick()

@@ -20,8 +20,8 @@
 // and the ⋮ on someone else's; Edit profile, Invites and the ⋮ on your own.
 //
 // THE FIGURES, EACH LABELLED, NEVER MERGED (ProfileHeader.jsx; readme §7):
-// `Posts`, then `Opinions on them` and `Opinions by them` (`… you` on one's
-// own). They count BUNDLES, never records — open-questions.md Q35, ruled by
+// `Posts`, then `Opinions received` and `Opinions given`, one wording on
+// every profile (jakob 2026-12-08). They count BUNDLES, never records — open-questions.md Q35, ruled by
 // jakob 2026-11-10: the posts published (a removed and a still-settling
 // one included, never an edit), the people holding an opinion on the person, and the people
 // they hold one on (`ProfileFigures`). While they fit the column
@@ -30,11 +30,12 @@
 // width, 96px of avatar and gap plus the labels' width in rem.
 //
 // THE ROW HOLDS TWO DOORS AND A FACT (ProfileHeader.jsx `onCounts`, J-A;
-// Profile.md:13, ProfileOther.md:9): `Opinions on …` opens the opinions page
-// on its On state, `Opinions by …` on By, and `Posts` is no door. The row
+// Profile.md:13, ProfileOther.md:9): `Opinions received` opens the opinions
+// page on its Received state, `Opinions given` on Given, and `Posts` is no
+// door. The row
 // itself is no target. Each door is spoken as its figure's number and visible
 // words and nothing more (copy-voice, *The profile's figures, spoken*):
-// `1,204 Opinions on them`, `7 Opinions by you`. A door is a link here, the
+// `1,204 Opinions received`, `7 Opinions given`. A door is a link here, the
 // web's element for a door that navigates; the master draws a button for the
 // canvas's own click.
 //
@@ -68,17 +69,18 @@ export const ACCOUNT_REMOVAL_DETAIL =
 
 /*
  * THE FIGURES MOVE UNDER WHEN THEY DO NOT FIT (ProfileHeader.jsx
- * `PROFILE_TOP_CSS`): below 96px of avatar and gap plus 16.375rem of another's
- * labels (15.5rem of one's own), the figures take the second row's full
- * width, the name centres on the avatar and the figures keep the header's
- * own 12px gap. Spelled whole for each case so the class scanner sees them.
+ * `PROFILE_TOP_CSS`): below 96px of avatar and gap plus 16rem of labels, one
+ * wording on every profile, the figures take the second row's full width,
+ * the name centres on the avatar and the figures keep the header's own 12px
+ * gap. Spelled whole so the class scanner sees them.
  */
-const UNDER_OTHER = "@max-[calc(96px+16.375rem)]:[grid-template-areas:'avatar_name''figures_figures']";
-const UNDER_OWN = "@max-[calc(96px+15.5rem)]:[grid-template-areas:'avatar_name''figures_figures']";
-const UNDER_OTHER_NAME = "@max-[calc(96px+16.375rem)]:self-center";
-const UNDER_OWN_NAME = "@max-[calc(96px+15.5rem)]:self-center";
-const UNDER_OTHER_FIGURES = "@max-[calc(96px+16.375rem)]:mt-3";
-const UNDER_OWN_FIGURES = "@max-[calc(96px+15.5rem)]:mt-3";
+const UNDER = "@max-[calc(96px+16rem)]:[grid-template-areas:'avatar_name''figures_figures']";
+const UNDER_NAME = "@max-[calc(96px+16rem)]:self-center";
+const UNDER_FIGURES = "@max-[calc(96px+16rem)]:mt-3";
+
+/** The opinion figures' words, the same on every profile (ProfileHeader.jsx). */
+const OPINIONS_RECEIVED = "Opinions received";
+const OPINIONS_GIVEN = "Opinions given";
 
 /** Figures are grouped the way every figure in the product groups them (copy-voice: `5,000`). */
 const FIGURE_FORMAT = new Intl.NumberFormat("en-US");
@@ -174,7 +176,7 @@ export function ProfileHeader({
   figures?: Figures | null;
   /** Where each opinion figure opens the opinions page, by its direction; absent, no figure is a door. */
   figuresHref?: (direction: OpinionDirection) => string;
-  /** One's own profile, whose figures say `you`. */
+  /** One's own profile: its avatar wears the change badge. */
   own?: boolean;
   handle: string;
   displayName?: string | null;
@@ -207,7 +209,7 @@ export function ProfileHeader({
       className="flex flex-col gap-3 pb-1 pt-3"
     >
       <div className="@container">
-      <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 [grid-template-areas:'avatar_name''avatar_figures'] ${own ? UNDER_OWN : UNDER_OTHER}`}>
+      <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 [grid-template-areas:'avatar_name''avatar_figures'] ${UNDER}`}>
         <div className="relative flex-none [grid-area:avatar]">
           <MonogramAvatar
             name={name}
@@ -234,7 +236,7 @@ export function ProfileHeader({
             </button>
           )}
         </div>
-        <div className={`flex min-w-0 flex-col gap-0.5 self-end [grid-area:name] ${own ? UNDER_OWN_NAME : UNDER_OTHER_NAME}`}>
+        <div className={`flex min-w-0 flex-col gap-0.5 self-end [grid-area:name] ${UNDER_NAME}`}>
           <h1
             ref={nameRef}
             {...testAttributes(part(node, "name"), "profile-display-name")}
@@ -259,7 +261,7 @@ export function ProfileHeader({
           // (ProfileHeader.jsx, *The row holds two doors and a fact*).
           <div
             {...testAttributes(part(node, "figures"), "profile-figures")}
-            className={`mt-1.5 flex w-fit max-w-full gap-5 self-start text-on-surface [grid-area:figures] ${own ? UNDER_OWN_FIGURES : UNDER_OTHER_FIGURES}`}
+            className={`mt-1.5 flex w-fit max-w-full gap-5 self-start text-on-surface [grid-area:figures] ${UNDER_FIGURES}`}
           >
             {figures && figures.posts !== null && (
               <Figure value={figures.posts} label="Posts" node={part(node, "figures.posts")} />
@@ -267,7 +269,7 @@ export function ProfileHeader({
             {figures && figures.opinionsOn !== null && (
               <Figure
                 value={figures.opinionsOn}
-                label={own ? "Opinions on you" : "Opinions on them"}
+                label={OPINIONS_RECEIVED}
                 node={part(node, "figures.stancesOn")}
                 href={figuresHref?.("on")}
               />
@@ -275,7 +277,7 @@ export function ProfileHeader({
             {figures && figures.opinionsBy !== null && (
               <Figure
                 value={figures.opinionsBy}
-                label={own ? "Opinions by you" : "Opinions by them"}
+                label={OPINIONS_GIVEN}
                 node={part(node, "figures.stancesTaken")}
                 href={figuresHref?.("by")}
               />

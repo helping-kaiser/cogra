@@ -52,15 +52,16 @@ export type PickOutcome = {
   readonly refusals: readonly PickRefusal[];
 };
 
-// The two sentences ComposePickedErrors draws, verbatim. The cap is named only
-// here — the board states it in the refusal and nowhere else, so a reader is
-// told the limit at the moment it matters instead of being warned in advance
-// about a file they may never pick.
+// The refusals' sentences, verbatim. The cap is named only in a refusal and
+// nowhere else, so a reader is told the limit at the moment it matters instead
+// of being warned in advance about a file they may never pick.
 //
 // The picture sentence is spoken by the UPLOAD (`runUpload`, and the avatar's
-// own resolve), never by this screening: the cap governs the encoded bytes, and
-// the encode is what makes it unreachable for an ordinary photo.
+// own resolve), never by this screening: a picture is weighed as CoGra encodes
+// it, refused at its upload and never in the pick's list (ComposeUploading.md,
+// ReplyPictures.md, ComposePickedErrors.md; jakob 2026-12-09).
 export const TOO_BIG_PICTURE = `That picture is too big — a picture can be up to ${megabytes(PICTURE_MAX_BYTES)}.`;
+/** The unknown format's line, drawn by ComposePickedErrors. */
 export const UNREADABLE = "That file isn't a picture or a video CoGra can read.";
 
 /**

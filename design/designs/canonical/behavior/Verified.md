@@ -27,5 +27,3 @@ WHEN the link's check is refused by its budget -> verify.fault reads Too many tr
 WHEN the link's check gets no answer -> verify.fault reads Can't reach the server — this link can't be checked right now. over verify.fault.retry, the reset link's own line, leading the screen AND NEVER verify.mark or verify.title stands AND NEVER the email is verified
 
 WHEN tap verify.fault.retry -> the same link is checked again AND the screen answers as the check does
-
-WHEN tap that Retry -> the same link is checked again AND the screen answers as the check does

@@ -10,6 +10,10 @@ WHEN a picture's upload fails -> its thumbnail is marked AND the line One pictur
 
 WHEN the server refuses a picture at its upload -> the line One picture didn't upload. stands under the row with Remove it alone AND NEVER Retry stands, retrying being unable to change the answer
 
+ALWAYS a picture is weighed as CoGra encodes it, at its upload, never at the pick (jakob 2026-12-09)
+
+WHEN a picture as CoGra encodes it is over 10 MiB at its upload -> its thumbnail is marked AND the line That picture is too big — a picture can be up to 10 MB. stands under the row with Remove it alone AND NEVER Retry stands (jakob 2026-12-09)
+
 WHEN more than one picture's upload fails -> each failed thumbnail is marked AND the line N pictures didn't upload., as 2 pictures didn't upload., stands under the row with Retry and Remove them
 
 WHEN press Remove them -> every failed picture leaves the batch

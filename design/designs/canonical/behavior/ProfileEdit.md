@@ -50,17 +50,15 @@ WHEN a field change or the picture stages a change GIVEN the last profile or pic
 
 ALWAYS the edit opens with nothing staged
 
-WHEN tap Save GIVEN a change is staged -> the change's seal opens AND NEVER anything is signed before the seal's own commit
+WHEN tap Save GIVEN a change is staged -> the server is asked to prepare the change AND the change's seal opens once the preparation passes AND NEVER anything is signed before the seal's own commit (jakob 2026-12-09, 2026-12-10)
 
-WHEN tap Save GIVEN a write-rule refusal was already seen in this session -> the line You can't sign right now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice AND NEVER a signing is prepared to learn it
-
-WHEN tap Save GIVEN a change is staged and no write-rule refusal was seen in this session -> the change's seal opens AND a refusal by the write rule is said there, at the seal's commit, as ProfileEditSeal reads it AND NEVER a signing is prepared at Save
+WHEN the server refuses the preparation at Save by the write rule -> the line You can't sign right now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice (jakob 2026-11-17, 2026-12-10)
 
 WHEN tap the ? beside You can't sign right now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
 
 ALWAYS the write rule's line on the edit is announced politely, as a status
 
-ALWAYS the write rule's line stands, and Save stays dimmed with it, until the next staged change or the next opening of the edit
+ALWAYS the write rule's line stands, and Save stays dimmed with it, until the next staged change or the next opening of the edit, which gets one fresh try at Save (jakob 2026-12-09)
 
 WHEN a field is typed in -> it edits in place
 
@@ -82,7 +80,9 @@ ALWAYS Website's refusal reads A website address is at most 2,048 characters. GI
 
 ALWAYS Save stands visible and disabled, the field's refusal on screen as the reason GIVEN a field is past its cap
 
-WHEN the change is refused because the display name is one of CoGra's reserved names -> the edit stands with the name still typed AND the Display name field's line reads That name isn't available. AND the field takes the error state AND NEVER anything is signed
+WHEN the server refuses the preparation at Save because the display name is one of CoGra's reserved names -> the edit stands with the name still typed AND the Display name field's line reads That name isn't available. AND the field takes the error state AND Save dims AND NEVER Save answers until the display name is changed AND NEVER the seal opens AND NEVER anything is signed (jakob 2026-12-10)
+
+WHEN the display name is changed GIVEN Save is dimmed for That name isn't available. -> Save answers again (jakob 2026-12-10)
 
 ALWAYS a display name is refused only when the whole name, its case and spacing folded, is on CoGra's reserved list, and never for a word inside a longer name
 

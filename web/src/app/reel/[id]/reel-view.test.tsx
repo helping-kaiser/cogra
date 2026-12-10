@@ -6,8 +6,9 @@
 //   fill rule, the fault and its Retry, the hold across the detail, the cold
 //   link): `lib/reel/stream-session.test.ts`; the tap's routing:
 //   `lib/reel/stream-routing.test.tsx`.
-// - Reel.md:65-69, ReelSensitive.md:25-27 (the hold's plate lines):
-//   `lib/ui/stance-control.test.tsx`, "the stance control over media".
+// - The stance control handing its hold's line to the stream (`onLine`):
+//   `lib/ui/stance-control.test.tsx`, "the stance control over media"; the
+//   error snackbar it raises is held here, "the error snackbar".
 // - The stage engine's own rules the stream inherits (one stage, a sheet
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
@@ -25,6 +26,8 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { setAccountFilterLevel, UNVEIL_LEVEL } from "@/lib/settings/sensitive-content";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
+import { TAP_DEFAULT } from "@/lib/stance/model";
+import { LONG_PRESS_MS } from "@/lib/ui/stance-control";
 import { backFor } from "@/lib/ui/back-origin";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
 import { DetailClip } from "@/lib/ui2/media/detail-clip";
@@ -657,6 +660,184 @@ describe("the pad, the sheet and the gates (Reel.md:61-73)", () => {
   it("the rail's opinion is the system's control in its media dress", () => {
     mountStream();
     expect(anchor()).toHaveStyle({ width: "56px", height: "44px" });
+  });
+});
+
+// THE ERROR SNACKBAR (Reel.md, ReelSensitive.md, Snackbar.jsx `tone="error"`;
+// jakob 2026-12-09): the hold's failures leave the rail and ride the house
+// snackbar's bar, the `error` glyph before the message. With Retry it stays
+// until answered or dismissed; without an action it leaves after 10s; a swipe
+// takes either away; a close control and Escape only where nothing swipes.
+describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
+  beforeEach(() => {
+    writeStanceTaught();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+  });
+
+  async function settle(ms = 0) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  const anchor = () => screen.getByTestId(byNode("reel.rail.stance.anchor"));
+  const bar = () => screen.queryByTestId(byNode("reel.snackbar"));
+
+  /** Press and hold the rail's face past the threshold, then lift. */
+  async function holdFace() {
+    fireEvent.pointerDown(anchor(), { pointerId: 1, clientX: 0, clientY: 0 });
+    await settle(LONG_PRESS_MS + 1);
+    await act(async () => {
+      fireEvent.pointerUp(anchor(), { pointerId: 1 });
+      fireEvent.click(anchor());
+    });
+    await settle();
+  }
+
+  /** A stream whose next hold does not sign (no answer). */
+  async function unsignedHold() {
+    const stance = createStubStanceData();
+    mountStream({ signedIn: true, stance });
+    await settle();
+    const commit = stance.commit;
+    stance.commit = createStubStanceData({ offline: true }).commit;
+    await holdFace();
+    return { stance, restore: () => (stance.commit = commit) };
+  }
+
+  /** A pointer that hovers: the web on a desktop, where nothing swipes. */
+  function onADesktop() {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === "(hover: hover)",
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    });
+    onTestFinished(() => {
+      delete (window as unknown as Record<string, unknown>).matchMedia;
+    });
+  }
+
+  it("a_hold_that_did_not_sign_reads_that_didnt_sign_with_retry_on_the_error_snackbar_and_no_line_beside_the_face", async () => {
+    await unsignedHold();
+    const snackbar = screen.getByTestId(byNode("reel.snackbar", "unsigned"));
+    expect(screen.getByTestId(byNode("reel.snackbar.message", "unsigned"))).toHaveTextContent("That didn't sign.");
+    expect(screen.getByTestId(byNode("reel.snackbar.action", "unsigned"))).toHaveTextContent("Retry");
+    // The error glyph before the message, in the inverse ground's own error colour.
+    const icon = screen.getByTestId(byNode("reel.snackbar.icon", "unsigned"));
+    expect(icon.compareDocumentPosition(screen.getByTestId(byNode("reel.snackbar.message", "unsigned")))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(icon.style.color).toBe("var(--error-on-snackbar)");
+    expect(icon.querySelector("path")).toHaveAttribute(
+      "d",
+      "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
+    );
+    // Announced as an alert; at the house snackbar's place, not on the rail.
+    expect(screen.getByTestId("reel-snackbar-alert-region")).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("reel-snackbar-alert-region")).toContainElement(snackbar);
+    expect(snackbar.className.split(" ")).toEqual(expect.arrayContaining(["fixed", "bottom-20"]));
+    expect(rail()).not.toContainElement(snackbar);
+    expect(rail()).not.toHaveTextContent("That didn't sign.");
+    expect(screen.queryByTestId("reel-stance-row-line")).toBeNull();
+    // On a phone a swipe takes it away: no close control.
+    expect(screen.queryByTestId(byNode("reel.snackbar.close"))).toBeNull();
+  });
+
+  it("with_retry_it_stays_until_answered_and_retry_signs_the_same_hold_again", async () => {
+    const { stance, restore } = await unsignedHold();
+    await settle(60_000);
+    expect(bar()).toHaveAttribute("data-testid-key", "unsigned");
+    restore();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(byNode("reel.snackbar.action", "unsigned")));
+    });
+    await settle();
+    expect(stance.sent).toEqual([{ target: "p1", pick: TAP_DEFAULT }]);
+    expect(bar()).toBeNull();
+  });
+
+  it("a_refused_hold_reads_you_cant_sign_right_now_with_no_action_and_leaves_after_10s", async () => {
+    mountStream({ signedIn: true, stance: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
+    await settle();
+    await holdFace();
+    expect(screen.getByTestId(byNode("reel.snackbar.message", "refused"))).toHaveTextContent("You can't sign right now.");
+    expect(screen.getByTestId(byNode("reel.snackbar.icon", "refused"))).toBeInTheDocument();
+    expect(screen.queryByTestId(byNode("reel.snackbar.action"))).toBeNull();
+    await settle(9_999);
+    expect(bar()).toHaveAttribute("data-testid-key", "refused");
+    await settle(1);
+    expect(bar()).toBeNull();
+  });
+
+  it("a_swipe_takes_it_away_and_a_short_drag_does_not", async () => {
+    const { stance } = await unsignedHold();
+    const snackbar = screen.getByTestId(byNode("reel.snackbar", "unsigned"));
+    fireEvent.pointerDown(snackbar, { pointerId: 3, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
+    fireEvent.pointerUp(snackbar, { pointerId: 3, clientX: 120, clientY: 700 });
+    expect(bar()).toBe(snackbar);
+    fireEvent.pointerDown(snackbar, { pointerId: 4, clientX: 100, clientY: 700 });
+    fireEvent.pointerMove(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    expect(snackbar.style.transform).toBe("translateX(80px)");
+    fireEvent.pointerUp(snackbar, { pointerId: 4, clientX: 180, clientY: 700 });
+    expect(bar()).toBeNull();
+    // Left unanswered, nothing more happens on the web: the hold is not
+    // signed (its row on Didn't sign is not built).
+    await settle(60_000);
+    expect(stance.sent).toEqual([]);
+    expect(bar()).toBeNull();
+  });
+
+  it("on_a_desktop_it_carries_a_close_control_and_escape_closes_it", async () => {
+    onADesktop();
+    await unsignedHold();
+    const close = screen.getByTestId(byNode("reel.snackbar.close", "unsigned"));
+    expect(close).toHaveAccessibleName("Close");
+    // At the bar's end, after the action.
+    expect(
+      screen.getByTestId(byNode("reel.snackbar.action", "unsigned")).compareDocumentPosition(close),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(close);
+    expect(bar()).toBeNull();
+    await holdFace();
+    expect(bar()).toHaveAttribute("data-testid-key", "unsigned");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(bar()).toBeNull();
+  });
+
+  it("a_newer_snackbar_replaces_it", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    onTestFinished(() => {
+      delete (navigator as unknown as Record<string, unknown>).clipboard;
+    });
+    await unsignedHold();
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.share")));
+    await settle();
+    expect(bar()).toHaveTextContent("Link copied");
+    expect(bar()).not.toHaveAttribute("data-testid-key");
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+  });
+
+  // Not drawn by the law (asked of design in the lane report): the hold's
+  // snackbar goes with its clip, as the plate's line did ("until it is
+  // answered or the clip leaves the screen"), since its Retry is that clip's.
+  it("the_holds_snackbar_goes_when_its_clip_leaves_the_screen", async () => {
+    await unsignedHold();
+    expect(bar()).toHaveAttribute("data-testid-key", "unsigned");
+    swipe(-200);
+    await settle();
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p2");
+    expect(bar()).toBeNull();
   });
 });
 
@@ -1559,12 +1740,12 @@ describe("the stream's menu (ReelMenu.md)", () => {
       expect(mark.parentElement).toHaveStyle({ left: "16px", right: "76px", top: "50%" });
     });
 
-    // ReelMenu.md:49-55 (jakob 2026-12-04, question 18): the think-twice
-    // dialog closed while the removal is out — the rail's row line beside the
-    // face reads Removing… in the quiet ink; not through, That didn't go
-    // through. with Retry in the plate's white; Retry asks the same removal
-    // again; taken, the line goes and the mark stands.
-    it("the_own_removal_closed_on_stands_its_line_on_the_rails_plate_beside_the_face", async () => {
+    // ReelMenu.md (jakob 2026-12-04, question 18; 2026-12-09): the think-twice
+    // dialog closed while the removal is out — the clip stands as it was and
+    // NEVER a wait word stands on the stream; not through, the error snackbar
+    // reads That didn't go through. with Retry, which asks the same removal
+    // again; taken, the mark stands.
+    it("the_own_removal_closed_on_says_its_failure_on_the_error_snackbar_and_no_wait_word", async () => {
       const at = new Date(Date.now() - 60_000).toISOString();
       const gate: { calls: number; release: (answer: "lost" | "taken") => void } = {
         calls: 0,
@@ -1604,33 +1785,31 @@ describe("the stream's menu (ReelMenu.md)", () => {
       // Close in Keep it's place; the dialog closes and the removal goes on.
       fireEvent.click(screen.getByTestId("reel-menu-remove-confirm-keep"));
       await waitFor(() => expect(screen.queryByTestId("reel-menu-remove-confirm-remove")).toBeNull());
-      const line = () => screen.queryByTestId("reel-removal-line");
-      expect(line()).toHaveTextContent("Removing…");
-      expect(line()).toHaveAttribute("role", "status");
-      expect(line()!.querySelector(".text-on-surface-variant")).toHaveTextContent("Removing…");
-      // On the rail, beside the face, reading leftward — where a hold's line
-      // stands — and never inside the stance control.
-      const stance = screen.getByTestId(byNode("reel.rail.stance"));
-      expect(rail()).toContainElement(line());
-      expect(stance).not.toContainElement(line());
-      expect(line()!.parentElement).toHaveStyle({ right: "calc(100% + 8px)" });
-      expect(line()).toHaveStyle({ background: "rgba(0,0,0,0.6)" });
-      // Not through: the clip stands as it was; the plate's white, words and
-      // Retry alike, never the snackbar.
+      // While it is out: no wait word anywhere on the stream, the clip as it was.
+      expect(screen.queryByText("Removing…")).toBeNull();
+      expect(screen.queryByTestId(byNode("reel.snackbar"))).toBeNull();
+      expect(clip()).toBeInTheDocument();
+      // Not through: the error snackbar, keyed by its board value, its glyph
+      // before the words and Retry its action; the clip stands as it was and
+      // the rail carries no line.
       gate.release("lost");
-      await waitFor(() => expect(line()).toHaveTextContent("That didn't go through."));
-      expect(line()).toHaveAttribute("role", "alert");
-      expect(line()!.querySelector(".text-error")).toBeNull();
-      expect(screen.getByTestId("reel-removal-line-retry")).toHaveClass("text-inherit");
-      expect(screen.queryByTestId(byNode("reel.stage.removalMark"))).toBeNull();
-      // The failure stands once, on the plate — never also on the snackbar.
+      const bar = await screen.findByTestId(byNode("reel.snackbar", "own-remove-failed"));
+      expect(screen.getByTestId(byNode("reel.snackbar.message", "own-remove-failed"))).toHaveTextContent(
+        "That didn't go through.",
+      );
+      expect(bar).toContainElement(screen.getByTestId(byNode("reel.snackbar.icon", "own-remove-failed")));
+      expect(screen.getByTestId("reel-snackbar-alert-region")).toContainElement(bar);
+      expect(rail()).not.toHaveTextContent("That didn't go through.");
       expect(screen.getAllByText("That didn't go through.")).toHaveLength(1);
-      // Retry asks the same removal again; taken, the line goes and the mark stands.
-      fireEvent.click(screen.getByTestId("reel-removal-line-retry"));
+      expect(screen.queryByTestId(byNode("reel.stage.removalMark"))).toBeNull();
+      // Retry asks the same removal again; the snackbar goes and no wait word
+      // stands while it is out; taken, the mark stands.
+      fireEvent.click(screen.getByTestId(byNode("reel.snackbar.action", "own-remove-failed")));
       await waitFor(() => expect(gate.calls).toBe(2));
+      expect(screen.queryByTestId(byNode("reel.snackbar"))).toBeNull();
+      expect(screen.queryByText("Removing…")).toBeNull();
       gate.release("taken");
       expect(await screen.findByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed by its author");
-      await waitFor(() => expect(line()).toBeNull());
       expect(onScreenId()).toBe("/reel/p1");
     });
 

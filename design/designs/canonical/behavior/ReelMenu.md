@@ -46,13 +46,15 @@ WHEN an applicant taps Save or Hide on reel.menuSheet -> it answers as it does f
 
 WHEN tap reel.menuSheet.remove -> the think-twice dialog opens over the stream
 
-WHEN the think-twice dialog over the stream is closed while the removal is out -> the dialog closes AND the removal goes on AND the rail's row line beside reel.rail.stance.anchor.face, where a hold's line stands on the stream's plate, reads Removing… in the quiet ink until it answers AND NEVER the removal is cancelled (jakob 2026-12-04, question 18)
+WHEN the think-twice dialog over the stream is closed while the removal is out -> the dialog closes AND the removal goes on AND the clip stands as it was until it answers AND NEVER a wait word stands on the stream AND NEVER the removal is cancelled (jakob 2026-12-04, question 18; jakob 2026-12-09)
 
-WHEN the removal does not go through GIVEN the dialog was closed while it answered -> the clip stands as it was AND the rail's row line reads That didn't go through. in the plate's white followed by Retry, which asks the same removal again, AND NEVER reel.snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
+WHEN the removal does not go through GIVEN the dialog was closed while it answered -> the clip stands as it was AND reel.snackbar reads That didn't go through. in its error form, reel.snackbar.icon before reel.snackbar.message and reel.snackbar.action reading Retry, as Reel.md has the error form AND NEVER the removal stands as a row on DidntSign (jakob 2026-12-09)
 
-WHEN tap Retry on the rail's row line -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
+WHEN tap reel.snackbar.action GIVEN the removal did not go through -> the same removal is asked again AND reel.snackbar goes AND NEVER a wait word stands on the stream
 
-WHEN the removal is taken GIVEN the dialog was closed while it answered -> the line goes AND reel.stage.removalMark stands in the clip's place, as for a removal taken with the dialog up
+WHEN the removal's error snackbar leaves unanswered -> the clip stands as it was AND NEVER the removal stands as a row on DidntSign
+
+WHEN the removal is taken GIVEN the dialog was closed while it answered -> reel.stage.removalMark stands in the clip's place, as for a removal taken with the dialog up
 
 WHEN the reader's own clip's removal is taken -> the stream stays on it AND reel.stage.removalMark, Removed by its author at now, stands in the clip's place, centred on the stage clear of reel.rail AND reel.rail and reel.caption's handle stay AND reel.soundDisc and reel.seekLine go AND NEVER the next clip takes the screen by itself
 

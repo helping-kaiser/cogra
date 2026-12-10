@@ -754,6 +754,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Mira Voss<", tag: "button" },
     { n: 3, find: ">Salt maps of the coast road<", tag: "button" },
     { n: 3, find: ">Low tide at six tomorrow, anyone walking the flats?<", tag: "button" },
+    // The `target` chip's removed rows stay doors (jakob 2026-12-09, hand test H1).
+    { n: 3, find: ">Removed by its author<", tag: "button" },
+    { n: 3, find: ">Removed under the platform&#x27;s rules<", tag: "button" },
     { n: 4, find: ">That stretch after the second bend…<", tag: "button" },
     { n: 5, find: 'class="cg-scrim-in"', tag: "div" },
   ],
@@ -1535,7 +1538,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
     { n: 3, find: 'aria-label="Manage the pictures"', tag: "button" },
     { n: 4, find: ">Retry</button>", tag: "button" },
-    { n: 5, find: ">Remove it</button>", tag: "button" },
+    // `Remove it` on the failed upload's line and on the too-big picture's
+    // (the `upload` chip, jakob 2026-12-09): one control, one number.
+    { n: 5, find: ">Remove it</button>", tag: "button", all: true },
     { n: 6, find: ">Describe the pictures</button>", tag: "button" },
     { n: 7, find: 'data-field="Title"', tag: "div" },
     { n: 8, find: 'data-field="Description"', tag: "div" },
@@ -1666,9 +1671,11 @@ Object.assign(FLOW_MARKERS, {
     // comes before the caption, so the first bare Retry is the face's), and
     // the load-more fault's Retry at the caption's head.
     { n: 16, find: 'aria-label="Play this video"', tag: "button" },
-    // The stage's own two Retries (`unloaded`, round 50 act 3; `unloaded-bare`,
-    // round 73) come first in the markup, so the face's is the third bare Retry.
-    { n: 17, find: ">Retry</button>", tag: "button", skip: 2 },
+    // The bare Retries in markup order: the stage's two (`unloaded`, round 50
+    // act 3; `unloaded-bare`, round 73), the caption's load-more (18, by its
+    // label), then the error snackbar's (jakob 2026-12-09): `unsigned`'s
+    // signs again (17), `no-word-back`'s asks the server first (21).
+    { n: 17, find: ">Retry</button>", tag: "button", skip: 3 },
     { n: 18, find: 'aria-label="Retry loading more"', tag: "button" },
     // The rail's ⋮ (round 49, M2): the post's menu over the stream.
     { n: 19, find: 'aria-label="More on this post"', tag: "button" },
@@ -1676,6 +1683,10 @@ Object.assign(FLOW_MARKERS, {
     // same Retry alone on the black where the cover did not load (round 73).
     { n: 20, find: ">Retry</button>", tag: "button" },
     { n: 20, find: ">Retry</button>", tag: "button", skip: 1 },
+    { n: 21, find: ">Retry</button>", tag: "button", skip: 4 },
+    // The error snackbar's close control, drawn in each of its three copies
+    // (the `device` chip's desktop shows it): one control, one number.
+    { n: 22, find: 'aria-label="Close"', tag: "button", all: true },
   ],
   ReelSensitive: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "button" },
@@ -1707,8 +1718,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 11, find: ">Remove</button>", tag: "button" },
     // `emptied` (round 73): the hide's snackbar, its Undo.
     { n: 12, find: ">Undo</button>", tag: "button" },
-    // `own-remove-failed` (round 83 part g): the closed removal's Retry on the rail.
+    // `own-remove-failed` (round 83 part g): the closed removal's Retry, on the
+    // error snackbar (jakob 2026-12-09), and its close control on a desktop.
     { n: 13, find: ">Retry</button>", tag: "button" },
+    { n: 14, find: 'aria-label="Close"', tag: "button" },
   ],
   // The `pick` chip (round 27) draws the post three times, one shown: every
   // control on the card stamps each copy (`all`), one number per control.
@@ -1818,7 +1831,7 @@ const ownProfile = () => [
   { n: 4, find: 'aria-label="Change your picture"', tag: "button" },
   // The two opinion doors (round 45): On at the one door's old number, By at
   // each board's next free one.
-  { n: 5, find: ' Opinions on you"', tag: "button" },
+  { n: 5, find: ' Opinions received"', tag: "button" },
   { n: 6, find: ">Edit profile</button>", tag: "button" },
   // The waiting dot rides inside the button (the invites round), so the label
   // is no longer the last thing before the closing tag: the find stops at the
@@ -1850,7 +1863,7 @@ Object.assign(FLOW_MARKERS, {
   // head to the number, the bell at `Profile`'s 15, the cards after.
   ProfilePostsOwn: [
     ...ownProfile(),
-    { n: 23, find: ' Opinions by you"', tag: "button" },
+    { n: 23, find: ' Opinions given"', tag: "button" },
     { n: 9, find: '<a href="/u/', tag: "a", all: true },
     { n: 10, find: 'aria-label="More on this post"', tag: "button", all: true },
     { n: 11, find: ">More</button>", tag: "button", all: true },
@@ -1873,7 +1886,7 @@ Object.assign(FLOW_MARKERS, {
   ],
   ProfileCommentsOwn: [
     ...ownProfile(),
-    { n: 21, find: ' Opinions by you"', tag: "button" },
+    { n: 21, find: ' Opinions given"', tag: "button" },
     { n: 9, find: '<a href="/u/', tag: "a", all: true },
     { n: 10, find: 'aria-label="More on this comment"', tag: "button", all: true },
     { n: 11, find: 'aria-label="Give your opinion on this comment"', tag: "button", all: true },
@@ -1889,7 +1902,7 @@ Object.assign(FLOW_MARKERS, {
   ],
   Profile: [
     ...ownProfile(),
-    { n: 17, find: ' Opinions by you"', tag: "button" },
+    { n: 17, find: ' Opinions given"', tag: "button" },
     // `all`: the `chronicle` chip's settling act (round 61) is the same door.
     { n: 9, find: 'data-node-key="1">Salt maps of the coast road</span', tag: "button", all: true },
     { n: 9, find: "The third headland light is real", tag: "button" },
@@ -1927,19 +1940,22 @@ Object.assign(FLOW_MARKERS, {
   ],
   ProfileApplicant: [
     ...ownProfile(),
-    { n: 17, find: ' Opinions by you"', tag: "button" },
+    { n: 17, find: ' Opinions given"', tag: "button" },
     ...nav(10),
     // The ask link's permanent home (jakob 2026-10-02): the next free number
     // after the bell's 15. The `application` chip draws the card twice, open
     // and closed (jakob 2026-10-05, D9); both copy controls carry the number.
     { n: 16, find: 'aria-label="Copy your ask link"', tag: "button", all: true },
+    // The `load` chip's refresh-failed (the inspection round, jakob
+    // 2026-12-08): the failed pull's Retry over each empty tab, one control.
+    { n: 18, find: ">Retry</button>", tag: "button", all: true },
   ],
   ProfileOther: [
     // The way back is the `from` chip's hole (round 45), as ProfileStances' is.
     { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 13, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 13, find: ' Opinions given"', tag: "button" },
     // The `reader` chip (round 63): the anchor's spoken name is a hole.
     { n: 4, find: 'aria-label="{{readerPersonName}}"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
@@ -1963,8 +1979,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileOtherHidden: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 14, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 14, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
@@ -1983,8 +1999,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileOtherHeld: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 13, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 13, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Your opinion on @ada', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
@@ -1996,11 +2012,12 @@ Object.assign(FLOW_MARKERS, {
     ...otherLandingCard(14),
   ],
   ProfileStances: [
-    // The words are the `whose` chip's holes, and the tab row is drawn once
-    // per `tab` value: one tab, one number, on both copies.
+    // The tabs read `Received` and `Given` on every page (jakob 2026-12-08),
+    // and the tab row is drawn once per `tab` value: one tab, one number, on
+    // both copies.
     { n: 1, find: 'aria-label="{{backLabel}}"', tag: "a" },
-    { n: 2, find: ">{{onWord}}</button>", tag: "button", all: true },
-    { n: 3, find: ">{{byWord}}</button>", tag: "button", all: true },
+    { n: 2, find: ">Received</button>", tag: "button", all: true },
+    { n: 3, find: ">Given</button>", tag: "button", all: true },
     { n: 4, find: ">Tobias Lindqvist</span>", tag: "button" },
     { n: 4, find: ">Sol Ferreira</span>", tag: "button" },
     { n: 4, find: ">Mira Voss</span>", tag: "button" },
@@ -2013,8 +2030,8 @@ Object.assign(FLOW_MARKERS, {
   ProfilePosts: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 22, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 22, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 4, find: ">Choose your opinion on @ada</button>", tag: "button" },
     { n: 4, find: ">Choose your opinion on this post</button>", tag: "button", all: true },
@@ -2043,8 +2060,8 @@ Object.assign(FLOW_MARKERS, {
   ProfileComments: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: 'aria-label="More about @ada"', tag: "button" },
-    { n: 3, find: ' Opinions on them"', tag: "button" },
-    { n: 18, find: ' Opinions by them"', tag: "button" },
+    { n: 3, find: ' Opinions received"', tag: "button" },
+    { n: 18, find: ' Opinions given"', tag: "button" },
     { n: 4, find: 'aria-label="Give your opinion on @ada"', tag: "button" },
     { n: 5, find: ">Message</button>", tag: "button" },
     { n: 6, find: 'aria-label="Posts"', tag: "button" },
@@ -2766,6 +2783,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">I accept the risk</button>", tag: "button" },
     { n: 2, find: ">Go back</button>", tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The `answer` chip's `failed` and `refused`: I accept the risk reading
+    // Retry, the same control, so the same number.
+    { n: 1, find: ">Retry</button>", tag: "button", all: true },
   ],
   // Round 82: the link check's Retry (the `link` chip), `ResetNew`'s.
   Verified: [{ n: 1, find: ">Back to CoGra</button>", tag: "button" }, { n: 2, find: ">Retry</button>", tag: "button", all: true }],
@@ -2827,7 +2847,7 @@ FLOW_MARKERS.ProfileOther.push({ n: 24, find: 'data-node="profile.chronicle.more
 // Everything tab's failed pull (`load` = `refresh-failed`) — each Retry the
 // board's next free number.
 FLOW_MARKERS.Feed.push({ n: 22, find: 'data-node="feed.moreFault.retry"', tag: "button" });
-FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button" });
+FLOW_MARKERS.PostDetail.push({ n: 18, find: 'data-node="postDetail.refreshFault.retry"', tag: "button", all: true });
 FLOW_MARKERS.Profile.push({ n: 27, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 FLOW_MARKERS.ProfileOther.push({ n: 25, find: 'data-node="profile.chronicle.refreshFault.retry"', tag: "button" });
 // Round 83 part h: the Posts and Comments tabs' failed pull (`load` =
@@ -3403,8 +3423,8 @@ Object.assign(FLOW_MARKERS, {
   // via on this board renumbers behind it.
   ProfileDeleted: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
-    { n: 2, find: ' Opinions on them"', tag: "button" },
-    { n: 12, find: ' Opinions by them"', tag: "button" },
+    { n: 2, find: ' Opinions received"', tag: "button" },
+    { n: 12, find: ' Opinions given"', tag: "button" },
     { n: 3, find: 'aria-label="Give your opinion on this account"', tag: "button" },
     { n: 3, find: ">Choose your opinion on this account</button>", tag: "button" },
     { n: 4, find: 'aria-label="Posts"', tag: "button", all: true },
@@ -3780,6 +3800,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 7, find: ">Revoke</button>", tag: "button", all: true },
     // The `revoke` chip's in-flight reading of the same control.
     { n: 7, find: ">Revoking…</button>", tag: "button" },
+    // The `revoke` chip's failed: the line's Retry, last on the card
+    // (backlog 385), at the next free number.
+    { n: 15, find: 'data-node="invites.link.revokeFault.retry"', tag: "button" },
     { n: 8, find: ">Close all</button>", tag: "button" },
     // The kept approval's row (the `kept` chip), head of Applications.
     { n: 9, find: ">@noor<", tag: "button" },
@@ -3952,6 +3975,14 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Sign out, keep them locked</button>", tag: "button" },
     { n: 3, find: ">Erase them and sign out</button>", tag: "button" },
     { n: 4, find: "background:var(--scrim-dialog)", tag: "div" },
+  ],
+  // The sign-out-and-clear dialog (jakob 2026-12-09): scanExempt like every
+  // dialog board; its two answers and its scrim carry this board's numbers,
+  // stamped on the `asking` copy.
+  SignOutClear: [
+    { n: 1, find: ">Cancel</button>", tag: "button" },
+    { n: 2, find: ">Sign out</button>", tag: "button" },
+    { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   // scanExempt like every dialog board: the settings page beneath is wired on
   // `Settings`. The erase is drawn once per backup chip value — one control

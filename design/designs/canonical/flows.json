@@ -372,13 +372,13 @@
     },
     {
       "name": "see-who-stands-with-someone",
-      "description": "The Opinions on figure, on any profile, opens the opinions page on its On state; reading who stands with them is the whole journey.",
-      "start": { "control": "the Opinions on figure" }
+      "description": "The Opinions received figure, on any profile, opens the opinions page on its Received state; reading who stands with them is the whole journey.",
+      "start": { "control": "the Opinions received figure" }
     },
     {
       "name": "see-who-someone-stands-with",
-      "description": "The Opinions by figure, on any profile, opens the opinions page on its By state; reading whom they hold an opinion on is the whole journey.",
-      "start": { "control": "the Opinions by figure" }
+      "description": "The Opinions given figure, on any profile, opens the opinions page on its Given state; reading whom they hold an opinion on is the whole journey.",
+      "start": { "control": "the Opinions given figure" }
     },
     {
       "name": "find-the-thread-a-comment-answers",
@@ -456,7 +456,7 @@
       "name": "follow-a-citation",
       "description": "The reference count, wherever a post is drawn, opens the topics-and-references sheet; a reference row opens what was cited — a cited post opens its own detail view.",
       "start": { "control": "reference count" },
-      "end": { "board": "RefsSheet", "via": 3 }
+      "end": { "board": "RefsSheet", "via": 3, "case": "the cited post opens" }
     },
     {
       "name": "search-and-open-a-post",
@@ -928,9 +928,15 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft and any kept picks sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
       "start": { "board": "Settings", "via": 16, "to": "SignOutConfirm" },
       "end": { "board": "SignOutConfirm", "via": 2 }
+    },
+    {
+      "name": "sign-out-and-clear",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "start": { "board": "Settings", "via": 16, "to": "SignOutClear" },
+      "end": { "board": "SignOutClear", "via": 2 }
     },
     {
       "name": "confirm-the-account-deletion",

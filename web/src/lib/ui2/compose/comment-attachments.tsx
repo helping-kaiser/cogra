@@ -41,6 +41,9 @@ import { UploadErrorLine } from "./upload-notice";
 const NO_URLS: readonly string[] = [];
 const NO_REFUSALS: readonly PickRefusal[] = [];
 
+/** A picture's upload that can be tried again (ReplyPictures.md, `UploadErrorLine`'s own words). */
+const PICTURE_DIDNT_UPLOAD = "One picture didn't upload.";
+
 /** The board's tile height; the width follows each picture's own ratio. */
 const THUMB_HEIGHT = 88;
 
@@ -277,7 +280,11 @@ export function CommentAttachments({
       )}
 
       {/* The ways out of a failure are words beside the row, never crammed
-          into the tile — the tile only wears the badge. */}
+          into the tile — the tile only wears the badge. A failure that can be
+          tried again reads the board's line, `One picture didn't upload.`; a
+          refusal no retry can change keeps its own reason — the picture over
+          its cap as encoded, `That picture is too big — …` — and `Remove it`
+          alone (ReplyPictures.md; jakob 2026-12-09). */}
       {failed.map((asset) => (
         <p
           key={asset.id}
@@ -285,7 +292,11 @@ export function CommentAttachments({
           data-testid={`${testIdPrefix}-media-error-${asset.id}`}
           className="m-0 flex flex-wrap items-center gap-2 text-label-small text-error"
         >
-          {asset.upload.kind === "failed" ? asset.upload.message : ""}
+          {asset.upload.kind === "failed"
+            ? asset.upload.retryable
+              ? PICTURE_DIDNT_UPLOAD
+              : asset.upload.message
+            : ""}
           {asset.upload.kind === "failed" && asset.upload.retryable && (
             <PillButton
               variant="text"
@@ -300,7 +311,7 @@ export function CommentAttachments({
             testId={`${testIdPrefix}-media-drop-${asset.id}`}
             onClick={() => onRemove(asset.id)}
           >
-            Remove
+            Remove it
           </PillButton>
         </p>
       ))}
