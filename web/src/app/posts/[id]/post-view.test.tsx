@@ -373,6 +373,10 @@ function storeFor(accountId: string) {
   return store;
 }
 
+// The held thread is module memory (`thread-memory.ts`): a door followed out of
+// one test's thread — a chip, a Cite — must not raise that thread in the next.
+afterEach(() => forgetThread());
+
 describe("PostView", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -3916,7 +3920,10 @@ describe("PostView", () => {
         gqlLink.query("CommentParent", ({ variables }) => HttpResponse.json({ data: parentOf(String(variables.id)) })),
         commentReferencesRead(),
       );
-      const first = renderWithProviders(<PostView postId="p1" from="saved" />, { writeSigner: fakeWriteSigner() });
+      const first = renderWithProviders(<PostView postId="p1" from="saved" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+      });
       await openComments();
       fireEvent.click(screen.getByTestId("replies-more-c1"));
       expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
@@ -3929,7 +3936,10 @@ describe("PostView", () => {
 
       // The composer's leave goes where `backFor(origin)` points: the post,
       // landed on c1, opened from Saved — and the thread stands as it was left.
-      renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" />, { writeSigner: fakeWriteSigner() });
+      renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+      });
       expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
       expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("A reply");
       expect(threadReads).toBe(1);
