@@ -8060,16 +8060,17 @@ This account can't sign anymore over …`), but neither law has a WHEN for a com
 on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
 edit behaves without its key is unwritten. Nothing changed. For design.
 
-### 393 · The records behind the combined citing-comment step · *design* · **filed 2026-12-10**
+### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10**
 
-The inspection round, item 16. An author's own comment citing the reached post reads as ONE step,
-`Cited it in your comment` (`RankPath.md:17`, `:29`), and that step carries two records, the comment and
-its citation. `RankRecords.md:17` ("a record says what it is in its step's own title") and `:5` (no line
-over a publish, a comment, a citation or a tag, "one record behind it") do not say what the two records
-read or whether a line stands over them. Options: (a) both records read the step's title and the line
-over them names the step, as an opinion's records do; (b) each record reads its own family's words
-(`You wrote it`, `You cited it in …`) with no line; (c) leave it until a board draws the step. Nothing
-changed. For jakob.
+Ruled (jakob 2026-12-10, the inspection round's question 3): EVERY record behind a trace's step names
+exactly what it is, for every step, not only the citing comment's. Two records never read the same words:
+records that read alike look like duplicates, and they are the two edges of one act ("i wrote the comment
+and the comment points at this"). The words per record are NOT ruled: a reading lane prepares a proposal
+per step family (an opinion's, a feeling about a topic, a publish, a comment, a citation, a tag, the
+combined `Cited it in your comment` step of `RankPath.md:17`, `:29`) for jakob. What changes with it
+includes the feeling's records line drawn this round, where both records read `How you feel about
+#saltmaps` (`RankRecords`), and `RankRecords.md:17` ("a record says what it is in its step's own title").
+`RankRecords`' law and board are unchanged until the words are ruled. For jakob.
 
 ### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10** · **closed 2026-12-10**
 

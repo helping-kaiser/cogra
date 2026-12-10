@@ -14122,8 +14122,19 @@ beside the stream's face.
   open; the failed Revoke is drawn (`Invites`' `revoke` = `failed`, 385
   closed); the failed reload stands over an empty tab (`ProfileApplicant`'s
   `load`); §4 *Interaction states* says what text is selectable.
-  `ProfileEdit.md`'s Save lines and the crop's too-big place are open
-  with jakob.
+- **The review** (jakob 2026-12-10, 17:00). The post page's two lines
+  stand 4px apart, the stacked lines' gap (`RowSigning`'s `two-acts`);
+  `SignOutClear` moves to a free place (profile canvas 18 · 5). Edit
+  profile's Save asks the server to prepare the change: a reserved
+  display name is refused there, `That name isn't available.` on the
+  field, and Save dims until the name is changed (`name-reserved`); the
+  write rule's refusal there stands on Save as `You can't sign right
+  now.`, nobody sent to the seal. The crop's `Next` stays dimmed after
+  `too-big` until the picture or its zoom changes. `SignOutConfirm`'s
+  body names three things, the `Didn't sign` rows going with the key
+  unnamed. The card masters stand both failed acts' lines in the slot
+  (`PostCard`, `CommentCard`). Every record names exactly what it is
+  (393, the words for jakob).
 - **Also written.** A request with no answer within the build's set time
   counts as no answer, the seal's signing never timed out (H10); two
   failure lines of different acts stand one under the other in a card's
@@ -14132,7 +14143,8 @@ beside the stream's face.
   upload with its reason and `Remove it` (`ComposeUploading`'s and
   `ReplyPictures`' `upload` = `too-big`), and the line leaves
   `ComposePickedErrors`; the homepage tile draws three stripes (386).
-- **Backlog:** 369, 381, 385, 386 and 394 closed; filed: 387 to 397.
+- **Backlog:** 369, 381, 385, 386 and 394 closed; filed: 387 to 397;
+  393 rewritten to the review's ruling.
 - **Registry:** 261 → 263 boards (`KeyDecline`, `SignOutClear`), 10363 →
   10509 board-paths, 2529 → 2535 distinct paths, 663 → 668 rule entries.
   Removed: the break's two paths and one rule entry; no rule entry's text
