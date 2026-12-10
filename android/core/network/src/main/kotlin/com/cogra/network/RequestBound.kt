@@ -50,7 +50,9 @@ data class RequestBound(
      * The wait for the answer once an upload of [bytes] has been written:
      * the idle bound plus the time the bytes still in flight need at the
      * slowest rate we serve (8 kbit/s). In flight is never more than the
-     * body, and never more than a socket buffer can hold.
+     * body, and never more than a slow link's send buffer holds: on such a
+     * link the buffer stays near its small default, so the cap keeps a lost
+     * answer from standing longer than about five minutes.
      */
     fun answerWaitAfterSendMs(bytes: Long): Long {
         val inFlight = bytes.coerceIn(0, uploadInFlightCapBytes)
@@ -70,7 +72,7 @@ data class RequestBound(
         const val IDLE_MS = 30_000L
         const val MAIL_WAIT_MS = 90_000L
         const val UPLOAD_FLOOR_BYTES_PER_SECOND = 1_000L
-        const val UPLOAD_IN_FLIGHT_CAP_BYTES = 4L * 1024 * 1024
+        const val UPLOAD_IN_FLIGHT_CAP_BYTES = 256L * 1024
 
         /**
          * The most an upload hands the socket at once. The write bound

@@ -88,9 +88,11 @@ class RequestBoundTest {
         assertThat(figures.answerWaitAfterSendMs(0)).isEqualTo(30_000)
         // jakob's 1.6.18 avatar: 109,088 bytes need 109 s at 1,000 B/s.
         assertThat(figures.answerWaitAfterSendMs(109_088)).isEqualTo(139_088)
-        // In flight is capped by what a socket buffer can hold.
-        assertThat(figures.answerWaitAfterSendMs(100L * 1024 * 1024))
-            .isEqualTo(30_000 + 4L * 1024 * 1024)
+        // In flight is capped at 256 KiB, so no wait after the last byte
+        // passes about five minutes, however large the body.
+        assertThat(figures.uploadInFlightCapBytes).isEqualTo(262_144)
+        assertThat(figures.answerWaitAfterSendMs(100L * 1024 * 1024)).isEqualTo(30_000 + 262_144)
+        assertThat(figures.answerWaitAfterSendMs(Long.MAX_VALUE)).isAtMost(5L * 60 * 1000)
     }
 
     @Test

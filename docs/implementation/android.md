@@ -33,7 +33,7 @@ compile error, not as a runtime surprise.
 never re-sent by itself. The bound is idle, never total, so a slow
 upload that keeps moving runs as long as it needs. After an upload's
 last byte the answer gets 30 s plus the body's drain time at 1 000 B/s
-(at most 4 MiB of it); operations that send mail before answering get
+(at most 256 KiB of it, so never past about five minutes); operations that send mail before answering get
 90 s. The figures live in `core:network`'s `RequestBound` and match
 the web client's.
 
