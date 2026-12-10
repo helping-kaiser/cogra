@@ -33,10 +33,12 @@ import com.cogra.network.graphql.type.MediaScale
 import com.cogra.network.graphql.type.MediaUploadKind
 import com.cogra.network.graphql.type.UploadMediaInput
 import com.cogra.network.payloadOutcome
+import com.cogra.network.writeInSlices
 import com.cogra.network.toDomain
 import kotlinx.coroutines.CancellationException
 import okio.source
 import java.io.File
+import java.io.InterruptedIOException
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -88,12 +90,14 @@ class MediaRepositoryImpl @Inject constructor(
         //
         // The content lambda writes the bytes already in memory: the
         // pipeline downscaled them to at most 1080px before this point,
-        // so the largest thing crossing here is a few hundred KiB.
+        // so the largest thing crossing here is a few hundred KiB. It
+        // writes them in slices so the write bound counts a slice, not
+        // the picture (RequestBound.kt).
         val upload = DefaultUpload.Builder()
             .fileName(UPLOAD_FILENAME)
             .contentType(UPLOAD_MIME)
             .contentLength(picture.bytes.size.toLong())
-            .content { sink -> sink.write(picture.bytes) }
+            .content { sink -> writeInSlices(sink, picture.bytes) }
             .build()
 
         client.mutation(
@@ -262,12 +266,17 @@ private const val MAX_GALLERY_IDS = 10
  * it already holds (`store_asset`), so a first try that did arrive costs
  * nothing twice. Only a transport fault is resent — a refusal is an answer,
  * and a GraphQL error is the server's own word on the request.
+ *
+ * A timeout is never resent: it is the request bound's "no answer" (an
+ * `InterruptedIOException`, which OkHttp itself does not replay once sending
+ * began), and Retry is the only re-send of that (RequestBound.kt).
  */
 private suspend fun resentOnceIfLostInTransport(
     send: suspend () -> Outcome<MediaAssetView>,
 ): Outcome<MediaAssetView> {
     val first = send()
-    return if (first is Outcome.Failed && first.cause is ApolloNetworkException) send() else first
+    val cause = (first as? Outcome.Failed)?.cause as? ApolloNetworkException ?: return first
+    return if (cause.platformCause is InterruptedIOException) first else send()
 }
 
 /**

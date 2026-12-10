@@ -231,6 +231,22 @@ class ProfileTabsNavigationTest {
         compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to your profile")
     }
 
+    // Profile.md:85 — a chronicle card for a tag or a citation of a comment
+    // opens the comment in its thread, landed on, its back arrow naming the profile.
+    @Test
+    fun aChronicleActOnACommentLandsTheThreadOnTheComment() {
+        memberOnTheFeed()
+        profiles.records = listOf(RecordRow("r2", Family.TAG, false, "Words", RecordLink.ToComment("p1", "c1")))
+        openOwnProfile()
+        openChroniclesPost()
+
+        val route = navController.currentBackStackEntry?.toRoute<PostDetail>()
+        assertThat(route?.postId).isEqualTo("p1")
+        assertThat(route?.commentId).isEqualTo("c1")
+        assertThat(route?.aimReply).isFalse()
+        assertThat(route?.from).isEqualTo("profile")
+    }
+
     /** Everything chosen, its one act's post opened (Profile.md:77). */
     private fun openChroniclesPost() {
         openTab("everythingTab")

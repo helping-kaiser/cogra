@@ -57,7 +57,9 @@ import com.cogra.domain.store.LockCustodyStore
 import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.HeldTopicsRepository
+import com.cogra.network.RequestBound
 import com.cogra.network.auth.BearerInterceptor
+import com.cogra.network.requestBound
 import com.cogra.network.auth.ElapsedClock
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
@@ -138,11 +140,20 @@ internal object NetworkProvidesModule {
     @Provides
     fun elapsedClock(): ElapsedClock = ElapsedClock(SystemClock::elapsedRealtime)
 
+    /** The one request bound both HTTP paths take (RequestBound.kt). */
+    @Provides
+    fun requestBound(): RequestBound = RequestBound()
+
     @Provides
     @Singleton
-    fun apolloClient(@GraphqlEndpoint endpoint: String, gate: SessionGate): ApolloClient =
+    fun apolloClient(
+        @GraphqlEndpoint endpoint: String,
+        gate: SessionGate,
+        bound: RequestBound,
+    ): ApolloClient =
         ApolloClient.Builder()
             .serverUrl(endpoint)
+            .requestBound(bound)
             .addHttpInterceptor(BearerInterceptor(gate))
             .build()
 
@@ -159,7 +170,8 @@ internal object NetworkProvidesModule {
         tokens: TokenStore,
         refresher: Provider<SessionRefresher>,
         @GraphqlEndpoint endpoint: String,
-    ): PartUploader = PartUploader(tokens, refresher, endpoint)
+        bound: RequestBound,
+    ): PartUploader = PartUploader(tokens, refresher, endpoint, bound)
 
     @Provides
     @Singleton
