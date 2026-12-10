@@ -517,6 +517,19 @@ class PostDetailViewModelTest {
         assertThat(vm.state.value.newer).isNull()
     }
 
+    // EditCompose.md:133: a page the reader's own edit opened (from a card's ⋮)
+    // lands that edit at once over the copy this device held, with no line.
+    @Test
+    fun aPageOpenedByTheReadersOwnEditLandsItOverTheHeldCopy() = runTest(dispatcher) {
+        seenPosts.saw(opened)
+        answer(edited)
+        val vm = viewModel()
+        vm.start("post-1", afterOwnEdit = true)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.post).isEqualTo(edited)
+        assertThat(vm.state.value.newer).isNull()
+    }
+
     // A reply landing asked for a reply, not for the post's newest version.
     @Test
     fun aReplysRecountHoldsAnotherVersionLikeAnyRead() = runTest(dispatcher) {

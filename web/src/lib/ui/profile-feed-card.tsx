@@ -31,7 +31,7 @@ import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import { Card } from "./card";
 import { part, testAttributes, type DataNode } from "./data-node";
 import { RowLine } from "./row-line";
-import { RowLineSlot, useRowLineSlot } from "./row-line-slot";
+import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { personCover } from "@/lib/score/cover";
@@ -82,6 +82,7 @@ export function ProfileFeedCard({
   const signedIn = useAuthPhase() === "signedIn";
   const comfort = useComfortLine(person.id);
   const [rowSlot, setRowSlot] = useRowLineSlot();
+  const [settlingSlot, setSettlingSlot] = useRowLineSlot();
   const deleted = person.displayName?.status === "REDACTED";
   const name = deleted ? REDACTED_ACTOR_NAME : (shown(person.displayName) ?? person.handle);
   const bio = deleted ? null : shown(person.bio);
@@ -136,6 +137,9 @@ export function ProfileFeedCard({
           {bio}
         </p>
       )}
+      {/* The opinion's own `Still settling`, over the row: the card is
+          `PostCard`'s (`_shared.jsx` `ProfileFeedCard`), its marker's place. */}
+      <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       <div
         {...testAttributes(part(node, "actionRow"), `${testId}-affordances`)}
         className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2"
@@ -145,6 +149,7 @@ export function ProfileFeedCard({
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
+          settlingSlot={settlingSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN SHARE (FeedKinds.md:5): the act's slot waits for chats. */}
         {scoreOrigin !== undefined && (

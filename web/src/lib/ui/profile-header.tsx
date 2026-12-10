@@ -239,7 +239,7 @@ export function ProfileHeader({
             ref={nameRef}
             {...testAttributes(part(node, "name"), "profile-display-name")}
             style={nameFit === null ? undefined : { fontSize: nameFit.size, lineHeight: `${nameFit.lineHeight}px` }}
-            className={`m-0 text-title-large [overflow-wrap:break-word] [word-break:normal] ${redacted ? "text-on-surface-variant" : ""}`}
+            className={`m-0 text-title-large [overflow-wrap:break-word] [word-break:normal] ${redacted ? "text-on-surface-variant" : "cg-selectable"}`}
           >
             {name}
           </h1>
@@ -248,7 +248,7 @@ export function ProfileHeader({
           {showHandle && !redacted && (
             <span
               {...testAttributes(part(node, "handle"), "profile-handle")}
-              className="truncate text-body-small text-on-surface-variant"
+              className="cg-selectable truncate text-body-small text-on-surface-variant"
             >
               @{handle}
             </span>
@@ -303,7 +303,7 @@ export function ProfileHeader({
         </div>
       ) : (
         bio?.trim() && (
-          <p {...testAttributes(part(node, "bio"), "profile-bio")} className={`m-0 text-body-medium ${WRITTEN}`}>
+          <p {...testAttributes(part(node, "bio"), "profile-bio")} className={`cg-selectable m-0 text-body-medium ${WRITTEN}`}>
             {bio}
           </p>
         )

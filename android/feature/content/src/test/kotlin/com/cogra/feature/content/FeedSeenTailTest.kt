@@ -63,7 +63,7 @@ class FeedSeenTailTest {
         render(posts = listOf("s1", "s2"), seenTail = setOf("s1", "s2"))
 
         compose.onNodeWithTag(SEPARATOR).assertExists()
-        compose.onNodeWithTag("feed_empty").assertDoesNotExist()
+        compose.onNodeWithTag("feed.empty").assertDoesNotExist()
         assertThat(bottom(SEPARATOR)).isAtMost(top(feedCard("s1")))
         assertThat(top(feedCard("s1"))).isLessThan(top(feedCard("s2")))
     }

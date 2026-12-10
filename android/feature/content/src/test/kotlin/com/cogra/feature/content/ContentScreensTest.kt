@@ -245,7 +245,7 @@ class ContentScreensTest {
     @Test
     fun anEmptyFeedShowsTheEmptyCopy() {
         renderFeed(FeedUiState(loading = false))
-        compose.onNodeWithTag("feed_empty").assertExists()
+        compose.onNodeWithTag("feed.empty").assertExists()
     }
 
     // Pending content shows in full — nothing greyed out or held back —
@@ -290,7 +290,7 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("feed.card:p1").performClick()
         assertThat(opened).isEqualTo("p1")
-        compose.onNodeWithTag("feed_empty").assertDoesNotExist()
+        compose.onNodeWithTag("feed.empty").assertDoesNotExist()
     }
 
     // The key banner rides the shared collapsing top: away scrolling
@@ -454,8 +454,8 @@ class ContentScreensTest {
             FeedUiState(loading = false, transportFault = TransportFault.REFRESH),
             onRefresh = { retried = true },
         )
-        compose.onNodeWithTag("feed_transport_error").assertExists()
-        compose.onNodeWithTag("feed_retry").performClick()
+        compose.onNodeWithTag("feed.fault").assertExists()
+        compose.onNodeWithTag("feed.fault.retry").performClick()
         assertThat(retried).isTrue()
     }
 
@@ -471,7 +471,7 @@ class ContentScreensTest {
             onRefresh = { retried = true },
         )
         compose.onNodeWithTag("feed.card:p1").assertExists()
-        compose.onNodeWithTag("feed_transport_error").assertDoesNotExist()
+        compose.onNodeWithTag("feed.fault").assertDoesNotExist()
         // Feed.md:21 — the line and its Retry above the first post, the posts staying.
         compose.onNodeWithTag("feed.refreshFault", useUnmergedTree = true)
             .assertExists()

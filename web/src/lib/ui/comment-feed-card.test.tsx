@@ -6,6 +6,10 @@ import { expectLineYieldsHandle, LONG_HANDLE } from "@/test/names";
 import { answersComment, answersPost, profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { expectWrapsLongWords } from "@/test/written";
+import { createTokenStore } from "@/lib/session/token-store";
+import { markSettling, resetSettlingForTests } from "@/lib/stance/settling";
+import { writeStanceTaught } from "@/lib/stance/stance-coach";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { CommentFeedCard, type CommentFeedView } from "./comment-feed-card";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -16,6 +20,38 @@ vi.mock("next/navigation", () => ({
 }));
 
 const moderated = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+
+// PadPendingReview.md:21 — the anchor wears `Still settling` until its record
+// is ordered, over the action row where `CommentCard.jsx:460` draws the
+// card's `PendingMarker`; the row-line slot under the row never carries it.
+describe("CommentFeedCard's Still settling", () => {
+  beforeEach(() => writeStanceTaught());
+  afterEach(() => resetSettlingForTests());
+
+  it("stands above the action row, never in the row-line slot", async () => {
+    markSettling([{ kind: "comment", id: "c1" }]);
+    const store = createTokenStore();
+    store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "u1" });
+    const comment = profileComment("c1", { content: moderated("Settled words") }) as unknown as CommentFeedView;
+    renderWithProviders(
+      <CommentFeedCard comment={comment} shape="thread" from="feed" testId="card" onNotify={() => {}} onLinkCopied={() => {}} />,
+      {
+        store,
+        stanceData: createStubStanceData({
+          seed: { c1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    const marker = await screen.findByTestId("card-stance-settling");
+    expect(marker).toHaveTextContent(/^Still settling$/);
+    expect(screen.getByTestId("card-settling-slot")).toContainElement(marker);
+    expect(screen.getByTestId("card-row-slot")).not.toContainElement(marker);
+    const row = screen.getByTestId("card-affordances");
+    expect(row).not.toContainElement(marker);
+    expect(marker.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
 
 function mount(words: string, shape: "thread" | "line" = "thread") {
   const comment = profileComment("c1", { content: moderated(words) }) as unknown as CommentFeedView;

@@ -114,6 +114,7 @@ export function SettingsHiddenSheet({
             <ContentRow
               key={entry.id}
               variant="chronicle"
+              nameSelectable
               title={name}
               titleAside={entry.displayName !== null && entry.handle !== null ? `@${entry.handle}` : undefined}
               disc={discOf(entry)}

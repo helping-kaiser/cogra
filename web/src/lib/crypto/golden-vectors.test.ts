@@ -100,6 +100,7 @@ interface Vectors {
   proposalHandshake: {
     approvalActId: string;
     approvalDigestHex: string;
+    approvalMsgHex: string;
     approvalSignatureHex: string;
     canonicalDepsHex: string;
     contentCommitmentHex: string;
@@ -188,10 +189,8 @@ function bodyOf(v: BodyVector): StructuralBody {
 // of vectors it holds, and this client reads that shape. Whether it was
 // regenerated recently is the exporter's own drift test to answer.
 it("is the contract version this client reads", () => {
-  // 3: the handshake took the original's structure (act identifier and
-  // pre-commitment in every pre-digest and commitment, editions, the
-  // approval over the verified act and its seal).
-  expect(vectors.version).toBe(3);
+  // 4: the handshake with the approval over the act alone.
+  expect(vectors.version).toBe(4);
 });
 
 it("encoding vectors match", () => {
@@ -365,6 +364,7 @@ it("the device reproduces every two-nonce handshake vector from the inputs", asy
     depsEdition: DEPENDENCY_EDITION,
   });
   expect(toHex(act.sealMsg())).toBe(h.sealMsgHex);
+  expect(toHex(act.approvalMsg())).toBe(h.approvalMsgHex);
   expect(toHex(host.publicKeyBytes())).toBe(h.host.publicKeyHex);
   const hostSeal = await host.signTagged(Tags.HOST_SEAL, act.sealMsg());
   expect(toHex(hostSeal)).toBe(h.hostSealHex);

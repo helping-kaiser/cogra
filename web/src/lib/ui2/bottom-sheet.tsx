@@ -421,7 +421,7 @@ export function BottomSheet({
       // rounded corners keep a strip of the surface behind visible.
       className={`${
         closing ? "cg-sheet-out" : "cg-sheet-in"
-      }${drag.dragging ? " select-none" : " cg-sheet-settle"} mt-auto mb-0 w-full max-w-[42rem] rounded-t-extra-large border-0 ${
+      }${drag.dragging ? " select-none **:select-none" : " cg-sheet-settle"} mt-auto mb-0 w-full max-w-[42rem] rounded-t-extra-large border-0 ${
         // ONE SCRIM, HOWEVER MANY SHEETS. The system has a single dimming
         // token (`--scrim-dialog`, 50% black) and stacking moves the z-layer,
         // never the tone (design/components/core/BottomSheet.jsx). Every
