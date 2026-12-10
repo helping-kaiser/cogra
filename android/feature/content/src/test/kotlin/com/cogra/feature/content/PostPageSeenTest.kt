@@ -9,12 +9,17 @@ package com.cogra.feature.content
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.domain.ActorRef
@@ -63,6 +68,10 @@ class PostPageSeenTest {
             onReference = {},
             onShare = {},
             onBack = {},
+            // The thread's stand-in: a control that drops it.
+            commentsSheet = { onDismiss ->
+                Button(onClick = onDismiss, modifier = Modifier.testTag(DROP_THE_THREAD)) { Text("Close") }
+            },
             landOn = landOn,
             seen = reports,
         )
@@ -107,10 +116,14 @@ class PostPageSeenTest {
     }
 
     @Test
-    fun nothingIsReportedWhileTheThreadCoversThePage() {
+    fun nothingIsReportedWhileTheThreadCoversThePageAndThePostIsSeenOnceItDrops() {
         render(testPost("p1", author = me), landOn = "c1")
         assertThat(seen).isEmpty()
         assertThat(edges).isEmpty()
+
+        compose.onNodeWithTag(DROP_THE_THREAD).performClick()
+        compose.waitForIdle()
+        assertThat(seen.flatten()).containsExactly("p1")
     }
 
     @Test
@@ -129,5 +142,7 @@ class PostPageSeenTest {
     private companion object {
         /** A page shorter than the bare card's header, title and row. */
         const val TALLER_THAN_THIS = 120
+
+        const val DROP_THE_THREAD = "drop_the_thread"
     }
 }
