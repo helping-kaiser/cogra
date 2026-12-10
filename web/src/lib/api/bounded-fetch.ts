@@ -246,7 +246,7 @@ function viaXhr(
     xhr.open(init.method ?? "GET", url);
     new Headers(init.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
     xhr.withCredentials = init.credentials === "include";
-    xhr.responseType = "blob";
+    xhr.responseType = "text";
 
     // Upload listeners go on before `send`: the platform fires upload events
     // only for listeners registered by then (XHR standard, "upload listener flag").
@@ -262,7 +262,7 @@ function viaXhr(
         return;
       }
       const response = new Response(
-        NULL_BODY_STATUS.has(xhr.status) ? null : (xhr.response as Blob),
+        NULL_BODY_STATUS.has(xhr.status) ? null : String(xhr.response ?? ""),
         {
           status: xhr.status,
           statusText: xhr.statusText,
