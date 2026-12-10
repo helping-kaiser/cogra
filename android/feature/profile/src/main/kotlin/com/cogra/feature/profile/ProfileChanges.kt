@@ -145,6 +145,12 @@ class ProfileChanges @Inject constructor(
     suspend fun sign(act: suspend (StillPressing) -> ProfileChangeOutcome): ProfileChangeOutcome =
         start(fromHead = false, owner = tokens.current()?.accountId, act).await()
 
+    /**
+     * The account active now: the one a Save's preparation is made for, so its
+     * signing can refuse to run under any other.
+     */
+    suspend fun active(): String? = tokens.current()?.accountId
+
     private fun start(
         fromHead: Boolean,
         owner: String?,
