@@ -38,9 +38,9 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * A reserved display name is refused on the Display name field itself
- * (ProfileEdit.md:81): the name stays typed, the field's line reads
+ * (ProfileEdit.md:83): the name stays typed, the field's line reads
  * "That name isn't available.", nothing is signed, and the line stands
- * through typing until the next press of Save (ProfileEdit.md:85).
+ * through typing until the next press of Save (ProfileEdit.md:89).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
