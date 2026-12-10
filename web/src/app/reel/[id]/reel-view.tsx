@@ -73,6 +73,7 @@ import {
 } from "@/lib/reel/stream-session";
 import { streamFit } from "@/lib/reel/stream-clip";
 import { streamFrom } from "@/lib/reel/stream-origin";
+import { reportHoldLine, type HoldOwner } from "@/lib/reel/hold-fault";
 import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
 import { useStanding } from "@/lib/score/use-standing";
@@ -275,8 +276,11 @@ function Stream({ session }: { session: StreamSession }) {
   // other, the newer standing.
   const [fault, setFault] = useState<StreamFault | null>(null);
   const faultTokens = useRef(0);
+  // The clip whose hold failure the snackbar stands for (`hold-fault.ts`).
+  const holdOwner = useRef<HoldOwner>(null);
   const raise = useCallback(
     (next: Omit<StreamFault, "token">) => {
+      if (next.source !== "hold") holdOwner.current = null;
       dismiss();
       faultTokens.current += 1;
       setFault({ ...next, token: faultTokens.current });
@@ -285,23 +289,31 @@ function Stream({ session }: { session: StreamSession }) {
   );
   const notifyOver = useCallback<Notify>(
     (message, action, cause) => {
+      holdOwner.current = null;
       setFault(null);
       notify(message, action, cause);
     },
     [notify],
   );
-  // THE HOLD'S LINE, as the stance control hands it (`onLine`): each new
-  // line raised once, and the snackbar of a hold goes with the hold's line —
-  // when Retry is pressed, another act is made on the face, or the clip
-  // leaves the screen and its control with it.
-  const heldLine = useRef<RowLineState | null>(null);
+  // THE HOLD'S LINE, as each clip's stance control hands it (`onLine`), keyed
+  // by its clip: a failure is raised once and owned by its clip, and only that
+  // clip's own report takes it away — Retry pressed, another act made on its
+  // face, or its control gone with the clip. Another clip's report leaves it
+  // standing, save a new failure there, which replaces it (`hold-fault.ts`).
   const onHoldLine = useCallback(
-    (line: RowLineState | null) => {
-      if (line === heldLine.current) return;
-      heldLine.current = line;
-      if (line?.kind === "didntSign") raise({ kind: "unsigned", source: "hold", onRetry: line.onRetry });
-      else if (line?.kind === "writeRule") raise({ kind: "refused", source: "hold" });
-      else setFault((current) => (current?.source === "hold" ? null : current));
+    (clip: string, line: RowLineState | null) => {
+      const report = reportHoldLine(holdOwner.current, clip, line);
+      holdOwner.current = report.owner;
+      if (report.effect === "clear") {
+        setFault((current) => (current?.source === "hold" ? null : current));
+      } else if (report.effect === "raise") {
+        const failed = report.owner.line;
+        raise(
+          failed.kind === "didntSign"
+            ? { kind: "unsigned", source: "hold", onRetry: failed.onRetry }
+            : { kind: "refused", source: "hold" },
+        );
+      }
     },
     [raise],
   );
@@ -322,7 +334,10 @@ function Stream({ session }: { session: StreamSession }) {
   // `Didn't sign` (Reel.md, DidntSign.md), and that is not done here: the web
   // has no `Didn't sign` page or store to keep the row in, so the hold is
   // neither kept nor signed. A refusal and a removal never become a row.
-  const leaveFault = useCallback(() => setFault(null), []);
+  const leaveFault = useCallback(() => {
+    holdOwner.current = null;
+    setFault(null);
+  }, []);
   // The direction the last move went, for the incoming clip's entrance.
   const [moved, setMoved] = useState<"next" | "previous" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -580,7 +595,7 @@ function Clip({
   comments: number;
   onCopied: () => void;
   onOpenMenu: () => void;
-  onHoldLine: (line: RowLineState | null) => void;
+  onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
 }) {
   // A REMOVED CLIP STANDS AS ITS MARK IN ITS PLACE (ReelMenu.md: the own
@@ -759,7 +774,7 @@ function Clip({
             node={part(RAIL, "stance")}
             // No line beside the face: the stream's error snackbar says a
             // hold that did not sign or was refused (Reel.md).
-            onLine={onHoldLine}
+            onLine={(line) => onHoldLine(post.id, line)}
           />
         }
         comments={comments}

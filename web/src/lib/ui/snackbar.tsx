@@ -60,12 +60,13 @@ export type SnackbarAction = {
 };
 
 /**
- * WHERE THERE IS NO SWIPE (Snackbar.jsx `closable`): the build tells a device
- * that has none by its pointer — one that hovers is a mouse or a trackpad, the
- * web on a desktop; a phone's finger does not hover (Media Queries Level 4,
- * `hover`; the orchestrator's reading of jakob 2026-12-09, "a pointer that
- * hovers, not the window's width"). Read live, so a tablet docking a mouse
- * follows.
+ * WHERE THERE IS NO SWIPE (Snackbar.jsx `closable`): how a device without a
+ * swipe is told apart is the build's technical call, which the design leaves
+ * to it. The build reads the primary pointer's `hover` media feature (Media
+ * Queries Level 4, https://drafts.csswg.org/mediaqueries-4/#hover; MDN
+ * https://developer.mozilla.org/en-US/docs/Web/CSS/@media/hover): a mouse or a
+ * trackpad hovers, a phone's finger does not. Read live, so a tablet docking a
+ * mouse follows.
  */
 const HOVER_QUERY = "(hover: hover)";
 
