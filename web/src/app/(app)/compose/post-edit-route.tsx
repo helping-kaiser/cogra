@@ -29,11 +29,16 @@ import { useApolloClient } from "@apollo/client/react";
 import {
   fetchPostBacking,
   fetchPostDetail,
+  isPending,
   preparePostEdit,
 } from "@/lib/api/content-api";
+import { fetchEditStanding } from "@/lib/api/edit-standing-api";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
-import type { StagedWriteView } from "@/lib/api/writes-api";
+import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
+import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { fetchKnownMedia } from "@/lib/api/media-api";
 import { editExpectation } from "@/lib/compose/intent";
@@ -145,14 +150,25 @@ function pickedAsset(file: File): PickedAsset {
 export function PostEditRoute({
   postId,
   store = identityStore,
+  settlingPollMs = SETTLING_POLL_MS,
 }: {
   postId: string;
   /** Test injection. */
   store?: IdentityStore;
+  /** Test injection: how often a held edit asks whether the last change landed. */
+  settlingPollMs?: number;
 }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  // THE HOLD (EditCompose.md:151-161): while the post or its last edit has not
+  // landed, the edit stands open and nothing signs (`settling-hold.ts`).
+  const readStanding = () => fetchEditStanding(client, "post", postId);
+  const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
+  const holdSettling = settling.hold;
+  // The batch this edit prepared and that did not answer: what Retry asks
+  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
+  const attempt = useRef<SigningAttempt | null>(null);
   const router = useRouter();
   const keyOnDevice = useKeyOnDevice(store);
 
@@ -215,13 +231,16 @@ export function PostEditRoute({
           backing.kind === "success" && backing.value !== null ? backing.value.rawSum : null,
         );
         dispatch({ type: "load", state: postEditOf(outcome.value.post) });
+        // The edit's own read says whether the last change landed: an
+        // unlanded edit, or a post not landed itself, leaves it PENDING.
+        if (isPending(outcome.value.post)) holdSettling();
         setLoaded({ kind: "ready" });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, postId]);
+  }, [client, guard, postId, holdSettling]);
 
   const rows = useMemo(
     () =>
@@ -339,6 +358,47 @@ export function PostEditRoute({
       record = postEdit(postGraphId, contentExpectation(postId, sent, "post", ledger), sent.pDirected);
     }
     const expected = editExpectation(postGraphId, record, touched, graphIds.value);
+    const intent = intentOf({
+      record: state.recordStaged ? sent : null,
+      tags: touched.tags,
+      references: touched.references,
+    });
+
+    // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27,
+    // EditCompose.md:79): the batch this edit prepared, never a second prepare
+    // beside it — the server refuses a second edit while the first is in
+    // flight, and a second citation would be summed with the first.
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const asked = await askAgain(
+        {
+          signer,
+          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+          retire: (id) => store.clearHandshake(id),
+        },
+        remembered,
+        intent,
+        expected,
+      );
+      if (asked.kind === "unread") {
+        end();
+        unanswered(asked.outcome);
+        return;
+      }
+      if (asked.kind === "landing") {
+        // The FIRST version was approved and is landing; an edit keeps no
+        // draft (SigningAfterClose.md:45), so the edit finishes as taken.
+        attempt.current = null;
+        await openWithTheEdit();
+        return;
+      }
+      if (asked.kind === "signed") {
+        await settle(asked.results);
+        return;
+      }
+      // Retired: nothing of it can land, and a fresh prepare may run.
+      attempt.current = null;
+    }
 
     const writes: StagedWriteView[] = [];
     const perTag: Record<number, string> = {};
@@ -354,6 +414,9 @@ export function PostEditRoute({
       return firstRefusalMessage(errors, "The server refused this write.");
     };
 
+    // THE RECORD IS PREPARED FIRST, and a refused record stops the batch: no
+    // tag or citation is staged for an edit the server will not take.
+    let recordRefused = false;
     if (state.recordStaged) {
       const prepared = await guard.run(() => preparePostEdit(client, sent));
       if (prepared.kind === "failed") {
@@ -361,11 +424,38 @@ export function PostEditRoute({
         unanswered(prepared);
         return;
       }
-      if (prepared.kind === "refused") general = refused(prepared.errors);
-      else writes.push(...prepared.value.writes);
+      if (prepared.kind === "refused" && refusedAt(prepared.errors, "id")) {
+        // ONE EDIT IN FLIGHT (EditCompose.md:157-159): a refusal at the post's
+        // id holds the edit where the edit's own read finds the post or its
+        // last edit unlanded — never the bug notice, never Retry, everything
+        // chosen kept. A removed post is the same code's other meaning.
+        const reading = readingOf(await readStanding());
+        if (reading === "settling") {
+          end();
+          holdSettling();
+          return;
+        }
+        if (reading === "removed") {
+          // REMOVED WHILE THE EDIT STOOD OPEN (EditCompose.md:161): nothing of
+          // the edit can be tried again, so it closes onto the post's page,
+          // whose cached post the read has just marked removed.
+          end();
+          router.push(`/posts/${postId}`);
+          return;
+        }
+        if (reading === "unread") {
+          end();
+          setFault(NO_ANSWER_LINE);
+          return;
+        }
+      }
+      if (prepared.kind === "refused") {
+        recordRefused = true;
+        general = refused(prepared.errors);
+      } else writes.push(...prepared.value.writes);
     }
 
-    for (const change of touched.tags) {
+    for (const change of recordRefused ? [] : touched.tags) {
       const prepared = await guard.run(() =>
         prepareTag(client, {
           target: postId,
@@ -391,7 +481,7 @@ export function PostEditRoute({
         writes.push(...prepared.value);
       }
     }
-    for (const change of touched.references) {
+    for (const change of recordRefused ? [] : touched.references) {
       const prepared = await guard.run(() =>
         change.kind === "reference"
           ? prepareReference(client, {
@@ -450,16 +540,40 @@ export function PostEditRoute({
       return;
     }
 
-    const results = await signer.sign(writes, expected);
-    end();
+    // The batch is remembered BEFORE it is signed, so a press after a signing
+    // that did not answer asks this one again (same-signing.ts).
+    attempt.current = { node: postId, writes: writes.map((write) => write.id), intent };
+    await settle(await signer.sign(writes, expected));
+  };
+
+  /**
+   * THE POST OPENS WITH THE EDIT SETTLING (EditCompose.md:133). The page
+   * paints first from the cache and holds a later read that differs as a
+   * newer version (`detail-freeze.ts`) — so a cache still holding the post as
+   * this edit read it would open the version before the edit and keep the edit
+   * behind `Edited since you opened it`. The author's read serves the edit in
+   * flight, and a query's answer is normalized onto the cached post (Apollo
+   * Client, "Caching in Apollo Client", data normalization), so the post is
+   * read again before the page opens. Best effort: a read that fails opens the
+   * page all the same, whose own read then answers. Busy stays up until the
+   * page replaces the edit, so nothing signs twice meanwhile.
+   */
+  const openWithTheEdit = async () => {
+    await fetchPostDetail(client, postId);
+    router.push(`/posts/${postId}`);
+  };
+
+  /** What one signing of the batch answered, read onto the edit. */
+  const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      // The post opens with the edit settling.
-      router.push(`/posts/${postId}`);
-    } else {
-      // An answered fault says its own line, never the no-answer one.
-      const answered = sealFaultOfResults(results, []);
-      setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+      attempt.current = null;
+      await openWithTheEdit();
+      return;
     }
+    setBusy(false);
+    // An answered fault says its own line, never the no-answer one.
+    const answered = sealFaultOfResults(results, []);
+    setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
   };
 
   // Signing is the side effect: the last upload landing releases the held
@@ -499,7 +613,7 @@ export function PostEditRoute({
   }
 
   const press = async () => {
-    if (signing || count === 0 || postEditProblem(state) !== null || failedUploads > 0) return;
+    if (settling.held || signing || count === 0 || postEditProblem(state) !== null || failedUploads > 0) return;
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
@@ -671,6 +785,7 @@ export function PostEditRoute({
           referenceErrors={referenceErrors}
           busy={busy}
           held={held}
+          settling={settling.held}
           slow={slow}
           countChanged={countChanged}
           writeRuleRefused={writeRuleRefused}

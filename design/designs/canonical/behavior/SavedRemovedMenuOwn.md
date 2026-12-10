@@ -4,6 +4,8 @@ WHEN tap saved.card.menu GIVEN the card is the reader's own removed post -> save
 
 ALWAYS saved.menuSheet reads Unsave, then Cite in a new post, then saved.menuSheet.citedBy, then Opinions on this, then License terms, your own post's menu less Edit, Mark as sensitive and Remove, with the post kept
 
+ALWAYS the rows read the same whichever removed the post, its author or a passed proposal
+
 WHEN tap saved.menuSheet.save -> the sheet closes AND the card leaves Saved AND the cards behind it move up AND saved.snackbar reads Removed from Saved. with Undo
 
 WHEN tap saved.menuSheet.license -> the menu closes AND the terms the post was published under come up over Saved, as any post's do

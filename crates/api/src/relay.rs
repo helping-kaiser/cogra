@@ -71,6 +71,14 @@ pub enum RelayError {
     /// The carried media gate could not read the write or its assets.
     #[error("carried media: {0}")]
     CarriedMedia(String),
+    /// The server durably took the approval — its send was marked, or it
+    /// was held for the settlement pass — and the failure that followed is
+    /// not the host's definite refusal: the host may hold the approval and
+    /// order the act. Never "did not work": the write reads
+    /// `APPROVAL_UNCONFIRMED` (or `RELAYING`) and the device must not
+    /// re-prepare it (api-spec.md "The write flow").
+    #[error("staged write {id}: the approval's outcome is unknown: {reason}")]
+    OutcomeUnknown { id: Uuid, reason: String },
 }
 
 fn wrong_state(id: Uuid, expected: &str, actual: StagedState) -> RelayError {
@@ -269,7 +277,12 @@ pub async fn submit_pre_signed<B: L1Boundary>(
 /// The send is marked on the row before the host is called
 /// ([`staged::mark_approval_sent`]), so a crash or an unknown outcome
 /// after the host took the approval still leaves the GC keeping the
-/// write; only a definite refusal takes the mark back.
+/// write, and the write reads `APPROVAL_UNCONFIRMED`
+/// ([`staged::approval_left`]); only a definite refusal takes the mark
+/// back. A failure before the mark sent nothing and is answered as
+/// itself. Every failure after it that is not a definite refusal is
+/// [`RelayError::OutcomeUnknown`] — the host's transport or storage
+/// failure, and a failure to record an acceptance the host gave.
 ///
 /// The one leg the relay holds: an unchained admission Registration whose
 /// address's funding has not settled (auth.md "Funding"). Its witness is
@@ -282,7 +295,9 @@ pub async fn submit_pre_signed<B: L1Boundary>(
 /// The funding is read again once the hold is stored: a settlement pass
 /// that ran between the first read and the hold found no hold to relay.
 /// Whichever side sees both facts relays, and relaying twice is
-/// idempotent, so no hold is stranded by the race.
+/// idempotent, so no hold is stranded by the race. Once the hold is
+/// stored the settlement pass will send it, so a failure after the hold
+/// is [`RelayError::OutcomeUnknown`] too, unless it is a definite refusal.
 pub async fn submit_approval<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -297,8 +312,18 @@ pub async fn submit_approval<B: L1Boundary>(
     if waits_for_funding(boundary, pool, &write).await? {
         check_witness(&write, &approval_signature)?;
         staged::hold_approval(pool, id, &approval_signature).await?;
-        if !waits_for_funding(boundary, pool, &write).await? {
-            relay_held(boundary, pool, id, approval_signature).await?;
+        let settled = !waits_for_funding(boundary, pool, &write)
+            .await
+            .map_err(|e| taken_then_failed(id, e))?;
+        if settled {
+            relay_held(boundary, pool, id, approval_signature)
+                .await
+                .map_err(|e| match e {
+                    RelayError::SignatureInvalid(_)
+                    | RelayError::Boundary(_)
+                    | RelayError::OutcomeUnknown { .. } => e,
+                    e => taken_then_failed(id, e),
+                })?;
         }
         return Ok(());
     }
@@ -308,11 +333,20 @@ pub async fn submit_approval<B: L1Boundary>(
     };
     staged::mark_approval_sent(pool, id).await?;
     match boundary.approve(witness).await {
-        Ok(()) => {
-            staged::record_relaying(pool, id).await?;
-            Ok(())
-        }
-        Err(e) => Err(approval_failed(pool, id, e).await?),
+        Ok(()) => staged::record_relaying(pool, id)
+            .await
+            .map_err(|e| taken_then_failed(id, e)),
+        Err(e) => Err(approval_failed(pool, id, e).await),
+    }
+}
+
+/// A failure after the server durably took the approval — its send
+/// marked, or it held — that is not the host's definite refusal: the
+/// outcome is unknown, never "did not work".
+fn taken_then_failed(id: Uuid, e: impl std::fmt::Display) -> RelayError {
+    RelayError::OutcomeUnknown {
+        id,
+        reason: e.to_string(),
     }
 }
 
@@ -322,24 +356,29 @@ pub async fn submit_approval<B: L1Boundary>(
 /// (`Authentication`), the act is unknown to it (`UnknownAct`), or it
 /// refused the act's formation or identifier (`Formation`, `Conflict`).
 /// A `Substrate` failure (storage, transport, a timeout) leaves the
-/// outcome unknown, so the mark stands and the GC keeps the write
-/// (data-model.md "Staged writes").
-async fn approval_failed(
-    pool: &PgPool,
-    id: Uuid,
-    e: BoundaryError,
-) -> Result<RelayError, RelayError> {
-    match e {
-        BoundaryError::Substrate(_) => {}
-        BoundaryError::Authentication(_)
-        | BoundaryError::UnknownAct(_)
-        | BoundaryError::Formation(_)
-        | BoundaryError::Conflict(_) => staged::approval_refused(pool, id).await?,
+/// outcome unknown, so the mark stands, the GC keeps the write
+/// (data-model.md "Staged writes") and the answer is
+/// [`RelayError::OutcomeUnknown`].
+///
+/// A definite refusal is answered as the refusal even when taking the mark
+/// back fails: the host took nothing, and the mark that stands only makes
+/// the write read `APPROVAL_UNCONFIRMED`, the safe side, until it expires.
+async fn approval_failed(pool: &PgPool, id: Uuid, e: BoundaryError) -> RelayError {
+    let refusal = match e {
+        BoundaryError::Substrate(m) => return RelayError::OutcomeUnknown { id, reason: m },
+        refusal => refusal,
+    };
+    if let Err(unmarked) = staged::approval_refused(pool, id).await {
+        tracing::error!(
+            staged = %id,
+            error = %unmarked,
+            "the host refused the approval and its send's mark could not be taken back"
+        );
     }
-    Ok(match e {
+    match refusal {
         BoundaryError::Authentication(m) => RelayError::SignatureInvalid(m),
-        e => RelayError::Boundary(e),
-    })
+        refusal => RelayError::Boundary(refusal),
+    }
 }
 
 /// The relay's view of [crate::onboarding::awaits_funding].
@@ -356,7 +395,10 @@ async fn waits_for_funding<B: L1Boundary>(
 /// Verifies a witness the relay is about to hold, exactly as the host
 /// would at approve: a held witness is relayed later by a pass the device
 /// never hears from, so a bad signature must be refused now, while the
-/// device can still fix it.
+/// device can still fix it. The rule is the host's own
+/// (`common::l1::handshake::approval_form_of`), with the write's mark of an
+/// act sealed before the approval covered the act alone — the same mark
+/// the host keeps, set by the same switch.
 fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Result<(), RelayError> {
     let act = write.sealed_act().ok_or(RelayError::Wedged(write.id))?;
     let author_pubkey = write
@@ -373,11 +415,14 @@ fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Resu
         act_id: write.proposal.body.act_id(),
         approval_signature: approval_signature.to_vec(),
     };
-    if act.verify_approval(author_pubkey, &witness) {
+    if act
+        .approval_form_of(author_pubkey, &witness, write.sealed_before_switch())
+        .is_some()
+    {
         Ok(())
     } else {
         Err(RelayError::SignatureInvalid(
-            "approval witness does not verify over the sealed act".into(),
+            "approval witness does not verify over the act".into(),
         ))
     }
 }
@@ -397,13 +442,17 @@ pub async fn relay_held<B: L1Boundary>(
         act_id: write.proposal.body.act_id(),
         approval_signature: approval_signature.clone(),
     };
-    staged::mark_approval_sent(pool, id).await?;
+    staged::mark_approval_sent(pool, id)
+        .await
+        .map_err(|e| taken_then_failed(id, e))?;
     match boundary.approve(witness).await {
         Ok(()) => {
-            staged::release_held_approval(pool, id, &approval_signature).await?;
+            staged::release_held_approval(pool, id, &approval_signature)
+                .await
+                .map_err(|e| taken_then_failed(id, e))?;
             tracing::info!(staged = %id, "held admission Registration relayed after its funding settled");
             Ok(())
         }
-        Err(e) => Err(approval_failed(pool, id, e).await?),
+        Err(e) => Err(approval_failed(pool, id, e).await),
     }
 }

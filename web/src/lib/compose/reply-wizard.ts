@@ -219,7 +219,18 @@ export type SealUploads = {
   readonly total: number;
   /** The clip's gate names the video, a gallery's the pictures. */
   readonly video: boolean;
+  /**
+   * Every failure is one no retry can change — a refusal, or a clip whose
+   * re-encode failed — so the gate keeps the fact alone, no wait and no Retry
+   * (ReplySealUploadFailed.md:7-9, ReplySealUploading.md:17).
+   */
+  readonly refused: boolean;
 };
+
+function refusedOnly(uploads: readonly AssetUpload[]): boolean {
+  const failed = uploads.filter((upload) => upload.kind === "failed");
+  return failed.length > 0 && failed.every((upload) => !upload.retryable);
+}
 
 function moving(upload: AssetUpload): boolean {
   return (
@@ -242,11 +253,25 @@ export function sealUploads(state: ReplyState): SealUploads {
     const legs = face === null ? state.media.map((a) => a.upload) : [...state.media.map((a) => a.upload), face.upload];
     const failed = legs.some((upload) => upload.kind === "failed") ? 1 : 0;
     const pending = failed === 0 && legs.some(moving) ? 1 : 0;
-    return { pending, failed, done: 1 - pending - failed, total: 1, video: true };
+    return {
+      pending,
+      failed,
+      done: 1 - pending - failed,
+      total: 1,
+      video: true,
+      refused: refusedOnly(legs),
+    };
   }
   const pending = state.media.filter((asset) => moving(asset.upload)).length;
   const failed = state.media.filter((asset) => asset.upload.kind === "failed").length;
-  return { pending, failed, done: state.media.length - pending - failed, total: state.media.length, video: false };
+  return {
+    pending,
+    failed,
+    done: state.media.length - pending - failed,
+    total: state.media.length,
+    video: false,
+    refused: refusedOnly(state.media.map((asset) => asset.upload)),
+  };
 }
 
 /**

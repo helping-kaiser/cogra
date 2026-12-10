@@ -1,5 +1,6 @@
 package com.cogra.feature.profile
 
+import androidx.lifecycle.SavedStateHandle
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
@@ -15,6 +16,10 @@ import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.UserProfile
 import com.cogra.domain.history.SeenTracker
+import com.cogra.domain.profile.Setting
+import com.cogra.domain.profile.SignedPicture
+import com.cogra.domain.profile.SignedProfile
+import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingViewHistoryRepository
 import com.cogra.domain.testing.ThrowingAccountRepository
@@ -68,12 +73,18 @@ class ProfileViewModelTest {
             return figures
         }
 
-        override suspend fun myProfile(): Outcome<ProfileView?> = mine
+        /** The own read hangs until the test lets it through: a read still in flight. */
+        var mineGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun myProfile(): Outcome<ProfileView?> {
+            mineGate?.await()
+            return mine
+        }
 
         override suspend fun profileByHandle(handle: String): Outcome<ProfileView?> =
             byHandle[handle] ?: Outcome.Success(null)
 
-        override suspend fun authorRecords(authorId: String, first: Int, after: String?): Outcome<Page<RecordRow>> {
+        override suspend fun chronicle(authorId: String, first: Int, after: String?): Outcome<Page<RecordRow>> {
             rowRequests += "records"
             cursors += after
             gate?.await()
@@ -111,7 +122,9 @@ class ProfileViewModelTest {
         SeenTracker(history, session, scope, testSeenRecord(session, scope))
     }
 
-    private fun viewModel() = ProfileViewModel(profiles, account, seenTracker)
+    private val signedProfile = SignedProfile(session, TestScope(dispatcher))
+
+    private fun viewModel() = ProfileViewModel(SavedStateHandle(), profiles, account, seenTracker, signedProfile)
 
     @Before
     fun setDispatcher() = Dispatchers.setMain(dispatcher)
@@ -137,7 +150,7 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun theOwnProfileLoadsAndLandsOnEverything() = runTest(dispatcher) {
+    fun theOwnProfileLoadsAndLandsOnPosts() = runTest(dispatcher) {
         val vm = viewModel()
         vm.start(null)
         dispatcher.scheduler.advanceUntilIdle()
@@ -145,10 +158,10 @@ class ProfileViewModelTest {
         assertThat(s.loading).isFalse()
         assertThat(s.profile?.handle).isEqualTo("jakob")
         assertThat(s.own).isTrue()
-        assertThat(s.tab).isEqualTo(ProfileTab.EVERYTHING)
-        // Every visitor lands on Everything: every profile board draws the
-        // tab row at `value="everything"` (Profile.md:21) — the chronicle.
-        assertThat(profiles.rowRequests).containsExactly("records")
+        // Profile.md:25 — the own profile lands with the Posts tab lit, "AND
+        // NEVER it lands on Everything or Comments": the posts page alone is read.
+        assertThat(s.tab).isEqualTo(ProfileTab.POSTS)
+        assertThat(profiles.rowRequests).containsExactly("posts")
     }
 
     /**
@@ -259,8 +272,6 @@ class ProfileViewModelTest {
         vm.start(null)
         dispatcher.scheduler.advanceUntilIdle()
 
-        vm.onTabChange(ProfileTab.POSTS)
-        dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.posts.map { it.id }).containsExactly("p1", "p2").inOrder()
         assertThat(vm.state.value.rows).isEmpty()
         assertThat(vm.state.value.hasMore).isTrue()
@@ -269,18 +280,21 @@ class ProfileViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.comments.map { it.comment.id }).containsExactly("c1")
         assertThat(vm.state.value.posts).isEmpty()
-        assertThat(profiles.rowRequests).containsExactly("records", "posts", "comments").inOrder()
+
+        vm.onTabChange(ProfileTab.EVERYTHING)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.rowRequests).containsExactly("posts", "comments", "records").inOrder()
     }
 
-    // ProfilePosts.md:21 — a tap on the standing tab changes nothing.
+    // ProfilePosts.md:45 — a tap on the standing tab changes nothing.
     @Test
     fun theStandingTabReadsNothingAgain() = runTest(dispatcher) {
         val vm = viewModel()
         vm.start(null)
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onTabChange(ProfileTab.EVERYTHING)
+        vm.onTabChange(ProfileTab.POSTS)
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(profiles.rowRequests).containsExactly("records")
+        assertThat(profiles.rowRequests).containsExactly("posts")
     }
 
     // ProfilePosts.md:13 — only the list below the tab row changes, and only
@@ -288,12 +302,11 @@ class ProfileViewModelTest {
     // lands on the new one.
     @Test
     fun aLateOldTabsPageNeverLandsOnTheNewTab() = runTest(dispatcher) {
-        val vm = viewModel()
-        vm.start(null)
-        dispatcher.scheduler.advanceUntilIdle()
+        // The landing's own Posts page is still on its way when Comments is tapped.
         profiles.posts = Outcome.Success(Page(listOf(testPost("p1")), endCursor = null, hasNextPage = false))
         profiles.gate = CompletableDeferred()
-        vm.onTabChange(ProfileTab.POSTS)
+        val vm = viewModel()
+        vm.start(null)
         dispatcher.scheduler.advanceUntilIdle()
         vm.onTabChange(ProfileTab.COMMENTS)
         profiles.gate?.complete(Unit)
@@ -313,8 +326,6 @@ class ProfileViewModelTest {
         profiles.posts = postsPage("p1", "p2", next = "c1")
         val vm = viewModel()
         vm.start(null)
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onTabChange(ProfileTab.POSTS)
         dispatcher.scheduler.advanceUntilIdle()
 
         profiles.posts = postsPage("p2", "p3")
@@ -349,12 +360,12 @@ class ProfileViewModelTest {
     // arrive: the first page when nothing has landed yet, else the next.
     @Test
     fun retryAsksAgainForThePageThatDidNotArrive() = runTest(dispatcher) {
+        // The landing's first Posts page does not arrive.
+        profiles.posts = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         vm.start(null)
         dispatcher.scheduler.advanceUntilIdle()
-        profiles.posts = Outcome.Failed(IOException("offline"))
-        vm.onTabChange(ProfileTab.POSTS)
-        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.pageFailed).isTrue()
 
         profiles.posts = Outcome.Success(Page(listOf(testPost("p1")), endCursor = "c1", hasNextPage = true))
         vm.onRetryPage()
@@ -406,8 +417,6 @@ class ProfileViewModelTest {
             )
             val vm = viewModel()
             vm.start(handle)
-            dispatcher.scheduler.advanceUntilIdle()
-            vm.onTabChange(ProfileTab.POSTS)
             dispatcher.scheduler.advanceUntilIdle()
             profiles.posts = postsPage("p2", "p1")
             vm.onLoadMore()
@@ -531,5 +540,198 @@ class ProfileViewModelTest {
 
         assertThat(vm.state.value.profile?.id).isEqualTo("u2")
         assertThat(history.calls).isEmpty()
+    }
+
+    // -- THE HEAD WEARS A CHANGE THIS DEVICE SIGNED (ProfileEditSeal.md:45,
+    // AvatarSeal.md:37, Profile.md:97) --
+    //
+    // The profile under the edit holds the head it read before it; a change
+    // taken since is laid over it from the return's first frame, and the
+    // first read asked after the change replaces it, whatever it answers.
+
+    private val renamed = SignedProfileFields(
+        displayName = "Noa",
+        bio = Setting("new bio"),
+        websiteUrl = Setting("https://noa.example"),
+    )
+
+    /** The own profile, read with its pre-edit head; the list read once. */
+    private fun TestScope.ownProfileRead(): ProfileViewModel {
+        profiles.mine = Outcome.Success(
+            testProfile(id = "u1", handle = "jakob", displayName = "Jakob", bio = "old bio", websiteUrl = null),
+        )
+        val vm = viewModel()
+        vm.start(null)
+        dispatcher.scheduler.advanceUntilIdle()
+        return vm
+    }
+
+    private suspend fun taken(fields: SignedProfileFields, profileId: String = "u1") =
+        signedProfile.lay(signedProfile.begin(), profileId, fields)
+
+    @Test
+    fun aTakenEditDressesTheHeadBeforeTheReturnsReadAnswers() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        val rowReads = profiles.rowRequests.size
+        val held = vm.state.value
+
+        taken(renamed)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // The return's first frame: no read asked yet, the head already wears it.
+        val head = vm.state.value
+        assertThat(head.profile?.displayName?.value).isEqualTo("Noa")
+        assertThat(head.profile?.bio?.value).isEqualTo("new bio")
+        assertThat(head.profile?.websiteUrl?.value).isEqualTo("https://noa.example")
+        assertThat(head.profile?.handle).isEqualTo("jakob")
+        // Nothing else moves: no loading state, the list as it was left.
+        assertThat(head.copy(profile = held.profile)).isEqualTo(held)
+        assertThat(profiles.rowRequests.size).isEqualTo(rowReads)
+
+        // The return's read, still on its way: the head keeps wearing it, and
+        // the read is quiet — no refresh indicator, no loading state (Profile.md:93, :97).
+        profiles.mineGate = CompletableDeferred()
+        vm.onReturn()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Noa")
+        assertThat(vm.state.value.refreshing).isFalse()
+        assertThat(vm.state.value.loading).isFalse()
+
+        // The server serves the change from its signature on; its answer stands.
+        profiles.mine = Outcome.Success(
+            testProfile(
+                id = "u1",
+                handle = "jakob",
+                displayName = "Noa",
+                bio = "new bio",
+                websiteUrl = "https://noa.example",
+            ),
+        )
+        profiles.mineGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile).isEqualTo((profiles.mine as Outcome.Success).value)
+        assertThat(signedProfile.laid.value).isNull()
+    }
+
+    @Test
+    fun aNewPictureAndARemovedPictureShowOnTheHead() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+
+        taken(SignedProfileFields(avatar = Setting(SignedPicture("m1", "https://media/m1"))))
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.avatar?.id).isEqualTo("m1")
+        assertThat(vm.state.value.profile?.avatar?.url).isEqualTo("https://media/m1")
+        // A picture-only change leaves the fields it did not set as read.
+        assertThat(vm.state.value.profile?.bio?.value).isEqualTo("old bio")
+
+        taken(SignedProfileFields(avatar = Setting(null)))
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.avatar).isNull()
+    }
+
+    @Test
+    fun theReadsAnswerStandsOverWhatWasSigned() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        taken(renamed)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // The read asked after the change answers something else: the
+        // server is the truth about the profile.
+        profiles.mine = Outcome.Success(
+            testProfile(id = "u1", handle = "jakob", displayName = "Jakob", bio = "server bio"),
+        )
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Jakob")
+        assertThat(vm.state.value.profile?.bio?.value).isEqualTo("server bio")
+    }
+
+    @Test
+    fun aReadInFlightWhenTheChangeIsTakenConfirmsNothing() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+
+        // A read asked before the change, answering after it was taken.
+        profiles.mineGate = CompletableDeferred()
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        taken(renamed)
+        dispatcher.scheduler.advanceUntilIdle()
+        profiles.mineGate?.complete(Unit)
+        profiles.mineGate = null
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Noa")
+        assertThat(vm.state.value.profile?.bio?.value).isEqualTo("new bio")
+
+        // The next read was asked after it: its answer replaces it.
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Jakob")
+        assertThat(vm.state.value.profile?.bio?.value).isEqualTo("old bio")
+    }
+
+    @Test
+    fun aSecondChangeBeforeTheFirstReadKeepsTheFirstsUntouchedFields() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        taken(renamed)
+        taken(SignedProfileFields(avatar = Setting(SignedPicture("m1", "https://media/m1"))))
+        taken(
+            SignedProfileFields(displayName = "Noa", bio = Setting(null), websiteUrl = Setting("https://noa.example")),
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val head = vm.state.value.profile
+        assertThat(head?.displayName?.value).isEqualTo("Noa")
+        assertThat(head?.bio?.value).isNull()
+        assertThat(head?.websiteUrl?.value).isEqualTo("https://noa.example")
+        assertThat(head?.avatar?.id).isEqualTo("m1")
+    }
+
+    @Test
+    fun anAccountChangeDropsWhatTheLastAccountSigned() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        taken(renamed)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Noa")
+
+        session.tokens.value = AuthTokens("a2", "r2", "u2")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Jakob")
+        assertThat(vm.state.value.profile?.bio?.value).isEqualTo("old bio")
+    }
+
+    @Test
+    fun anotherProfilesHeadNeverWearsIt() = runTest(dispatcher) {
+        profiles.byHandle["ada"] = Outcome.Success(testProfile(id = "u2", handle = "ada", displayName = "Ada"))
+        val vm = viewModel()
+        vm.start("ada")
+        dispatcher.scheduler.advanceUntilIdle()
+        taken(renamed)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile?.displayName?.value).isEqualTo("Ada")
+    }
+
+    @Test
+    fun anOrdinaryReturnWithoutAnEditIsUnchanged() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        val held = vm.state.value
+        profiles.mineGate = CompletableDeferred()
+        vm.onReturn()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value).isEqualTo(held)
+        profiles.mineGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.profile).isEqualTo(held.profile)
+        assertThat(signedProfile.laid.value).isNull()
+    }
+
+    @Test
+    fun aPullStillShowsThePlatformsRefreshIndicator() = runTest(dispatcher) {
+        val vm = ownProfileRead()
+        profiles.mineGate = CompletableDeferred()
+        vm.refresh()
+        assertThat(vm.state.value.refreshing).isTrue()
+        profiles.mineGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.refreshing).isFalse()
     }
 }

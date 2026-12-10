@@ -11,6 +11,9 @@ import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.VideoProcessor
+import com.cogra.domain.removal.RemovalKind
+import com.cogra.domain.removal.RemovedMeanwhile
+import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
@@ -82,6 +85,7 @@ class CommentEditViewModel @Inject constructor(
     video: VideoProcessor,
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
+    private val removedMeanwhile: RemovedMeanwhile,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CommentEditState())
@@ -161,7 +165,14 @@ class CommentEditViewModel @Inject constructor(
                     // unaddressable — no write could name it — so it
                     // stays out of the editable section entirely and its
                     // absence is never read as a removal.
-                    val refs = loaded.comment.references.mapNotNull { it.editableRow() }
+                    //
+                    // THE EDIT OPENS ON THE WHOLE CITATION SET, OR NOT AT ALL:
+                    // `CommentForEdit` carries the list beside the card's
+                    // count, and a read without it must never open an edit
+                    // that would stage a set the author never chose.
+                    val cited = loaded.comment.references
+                        ?: return@launch _state.update { it.copy(loading = false, transportFailed = true) }
+                    val refs = cited.mapNotNull { it.editableRow() }
                     _state.update {
                         it.copy(
                             loading = false,
@@ -470,18 +481,25 @@ class CommentEditViewModel @Inject constructor(
         val writes = mutableListOf<PreparedWriteView>()
         if (current.contentChanged) {
             val sent = sentContent(current)
-            writes += staged(
-                content.prepareCommentEdit(
-                    id = current.commentId,
-                    content = current.body,
-                    attachments = sent.attachments,
-                    // Complete state: whatever the Mark row leaves standing,
-                    // touched or not. An edit that omitted it would unveil a
-                    // comment its author marked.
-                    sensitive = current.sensitive,
-                    sensitiveReason = current.sensitiveReason,
-                ).map { it.writes },
-            ) ?: return null
+            val record = content.prepareCommentEdit(
+                id = current.commentId,
+                content = current.body,
+                attachments = sent.attachments,
+                // Complete state: whatever the Mark row leaves standing,
+                // touched or not. An edit that omitted it would unveil a
+                // comment its author marked.
+                sensitive = current.sensitive,
+                sensitiveReason = current.sensitiveReason,
+            ).map { it.writes }
+            // Refused at the comment's own id: read whether it was removed
+            // while the edit stood open, and close onto the post's page if so.
+            if (record is Outcome.Refused && refusedAtId(record.errors)) {
+                removedMeanwhile(RemovalKind.Comment, current.commentId)?.let { removed ->
+                    end { it.copy(removed = removed) }
+                    return null
+                }
+            }
+            writes += staged(record) ?: return null
         }
         for (row in current.tagSection.adds) {
             writes += staged(topics.prepareTag(current.commentId, row.name, row.relevance, row.confidence))
@@ -579,6 +597,8 @@ class CommentEditViewModel @Inject constructor(
     )
 
     fun onSavedConsumed() = _state.update { it.copy(saved = false) }
+
+    fun onRemovedConsumed() = _state.update { it.copy(removed = null) }
 
     /** The press answered, or dropped: it is released, and the slow line goes. */
     private fun end(block: (CommentEditState) -> CommentEditState) {

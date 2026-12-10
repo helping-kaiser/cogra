@@ -45,6 +45,7 @@ export function PageHeader({
   deletionBand,
   inGutter = false,
   titleRef,
+  titleSelectable = false,
 }: {
   /** The host pads this header by the 24px screen gutter (`px-6`); the band bleeds through it. */
   inGutter?: boolean;
@@ -87,6 +88,11 @@ export function PageHeader({
    * title (`useLineCut`) — the tag page's full-name heading (TagPage.md).
    */
   titleRef?: Ref<HTMLHeadingElement>;
+  /**
+   * The title is content, selectable (seam 631): a tag's name on its own page,
+   * a handle standing alone in a profile's bar. A page's name is chrome.
+   */
+  titleSelectable?: boolean;
 }) {
   return (
     <div>
@@ -113,7 +119,7 @@ export function PageHeader({
             // (`nameInLine`).
             <h1
               ref={titleRef}
-              className="min-w-0 truncate whitespace-nowrap text-title-large"
+              className={`min-w-0 truncate whitespace-nowrap text-title-large${titleSelectable ? " cg-selectable" : ""}`}
               {...testAttributes(part(node, "title"))}
             >
               {nameInLine(title)}

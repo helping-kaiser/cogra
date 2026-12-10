@@ -43,7 +43,7 @@ Postgres as everything else, which shapes the backup rules below.
 | `cogra-web` | `cogra-web:<commit>` | edge | none |
 | `cogra-api` | `cogra-api:<commit>` | edge, internal | none |
 | `cogra-ranker` | `cogra-ranker:<commit>` | internal | none |
-| `cogra-postgres` | `postgres:18-alpine` | internal | none |
+| `cogra-postgres` | `postgres:19-alpine` | internal | none |
 | `cogra-media` | MinIO, dev's pin | internal | none |
 | `cogra-media-held` | MinIO, dev's pin | internal | none |
 | `cogra-media-init`, `cogra-media-held-init` | MinIO, one-shot | internal | none |
@@ -300,9 +300,16 @@ every tick of the epoch clock, empty epochs included, so a stalled
 ## Logs
 
 Containers log to the journal: `journalctl -u cogra-api`. The
-journal is capped (`SystemMaxUse=2G`,
-[`deploy/host/journald-cogra.conf`](../../deploy/host/journald-cogra.conf))
-so logs cannot fill the disk.
+journal keeps thirty days (`MaxRetentionSec=30day`) and is capped at two
+gigabytes (`SystemMaxUse=2G`,
+[`deploy/host/journald-cogra.conf`](../../deploy/host/journald-cogra.conf)),
+so logs cannot fill the disk. The database logs at
+`log_error_verbosity=terse`: its server log carries no `DETAIL`, `HINT`,
+`QUERY` or `CONTEXT` lines, the ones that quote a failing row's values.
+A failing statement's text is still logged (`log_min_error_statement`,
+default `ERROR`); it carries placeholders, because the statements pass their
+values as bind parameters, and bind values stay out of the log
+(`log_parameter_max_length_on_error`, default `0`).
 
 ---
 
@@ -419,7 +426,7 @@ podman exec -i cogra-api release publish --component web --version <v> \
 
 ## Postgres upgrades
 
-The pin is `postgres:18-alpine`. A major upgrade is a dump and
+The pin is `postgres:19-alpine`. A major upgrade is a dump and
 restore, never a tag bump in place: the data directory's format
 changes between majors.
 

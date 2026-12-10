@@ -45,7 +45,10 @@ pub struct OnboardingConfig {
     /// The community-funded admission burn per approved applicant, in
     /// micro-units (`ADMISSION_BURN_MICRO`, development.md). An
     /// operational value until the economics slice wires the subsidy
-    /// machinery; sized like the genesis cast's funding by default.
+    /// machinery; sized like the genesis cast's funding by default, so
+    /// that no account runs out while the stand-in runs: 10^14 µ buys
+    /// about 1.99 billion acts at the reference θ (50,186 µ), and an i64
+    /// balance holds 92,233 such credits before it would overflow.
     pub admission_burn_micro: i64,
     /// The staged-write GC bound the prepare legs report.
     pub gc_after_epochs: i64,
@@ -54,7 +57,7 @@ pub struct OnboardingConfig {
 impl Default for OnboardingConfig {
     fn default() -> Self {
         Self {
-            admission_burn_micro: 100_000_000,
+            admission_burn_micro: 100_000_000_000_000,
             gc_after_epochs: crate::ingest::DEFAULT_GC_AFTER_EPOCHS,
         }
     }
@@ -188,6 +191,10 @@ pub struct RegisteredAccount {
 /// email conflicts surface here, at the form. Pure L2 — nothing touches
 /// L1.
 ///
+/// A reserved handle ([`crate::reserved`]) is refused as a held one is,
+/// at the same point in the flow, so every earlier refusal answers first
+/// for both alike and the client cannot tell the two causes apart.
+///
 /// The two clocks are independent (auth.md "Expiry"): the link's expiry
 /// bounds registration through it, the account dies unverified on its own
 /// clock, and the application row carries none. The verification mail
@@ -225,6 +232,9 @@ pub async fn register(
         .ok_or(OnboardingError::InviteUnusable)?;
 
     let password_hash = auth::hash_password(&input.password)?;
+    if crate::reserved::is_reserved_handle(&handle) {
+        return Err(OnboardingError::HandleTaken);
+    }
     let verification = auth::new_secret();
     let account_id = Uuid::new_v4();
     let outcome = store::register_account(
@@ -550,19 +560,40 @@ async fn not_landed_elsewhere(
     Ok(())
 }
 
+/// The refusal of an application that is waiting yet can no longer be
+/// approved — its account's deletion executed, or the gate refused it for
+/// a reason the row does not show.
+fn no_longer_approvable() -> OnboardingError {
+    OnboardingError::BadInput {
+        field: "application",
+        message: "no longer approvable".into(),
+    }
+}
+
+/// Refuses a path whose account's deletion executed: a deleted account
+/// left every vouch surface, and an approval would fund and stage a
+/// Registration no device can ever sign. A deletion still in its grace
+/// can be cancelled, so it refuses nothing.
+async fn not_deleted(
+    pool: &PgPool,
+    application: &store::Application,
+) -> Result<(), OnboardingError> {
+    if store::account_deletion_executed(pool, application.account_id).await? {
+        return Err(no_longer_approvable());
+    }
+    Ok(())
+}
+
 /// Names why a gated mark found the row no longer waiting — the loser of
-/// a race against an approval, a rejection or a landing reads the
-/// winner's answer.
+/// a race against an approval, a rejection, a landing or an executed
+/// deletion reads the winner's answer.
 async fn answered_meanwhile(pool: &PgPool, id: Uuid) -> OnboardingError {
     match store::application(pool, id).await {
         Ok(Some(application)) => match still_waiting(&application) {
             Err(answered) => answered,
             Ok(()) => match not_landed_elsewhere(pool, &application).await {
                 Err(landed) => landed,
-                Ok(()) => OnboardingError::BadInput {
-                    field: "application",
-                    message: "no longer approvable".into(),
-                },
+                Ok(()) => no_longer_approvable(),
             },
         },
         Ok(None) => unknown_application(),
@@ -629,6 +660,7 @@ async fn validate_approval(
     let application = queued_application(pool, inviter, approval.application).await?;
     still_waiting(&application)?;
     not_landed_elsewhere(pool, &application).await?;
+    not_deleted(pool, &application).await?;
     if !application.email_verified {
         return Err(OnboardingError::BadInput {
             field: "application",
@@ -659,6 +691,13 @@ async fn validate_approval(
 /// vouch as dead. A sequence that fails after the mark clears it again,
 /// so the path waits rather than reading approved with nothing in play.
 ///
+/// An account deleted since its validation is refused before anything is
+/// funded or staged: one deleted whole (an unfunded applicant) has no
+/// credentials row left to lock and reads as an unknown application; a
+/// husk whose deletion executed fails the mark's gate, which re-checks it
+/// under this lock, and reads `no longer approvable`. The batch was
+/// already priced, and nothing refunds the entry's unit.
+///
 /// The Opinion depends on the Registration, so it orders after the anchor
 /// it vouches for (invitations.md §2), and it is signable at once whether
 /// or not the burn has settled: the Registration's relay waits for the
@@ -673,9 +712,7 @@ async fn approve_one<B: L1Boundary>(
 ) -> Result<prepare::Prepared, OnboardingError> {
     let mut lock = pool.begin().await?;
     if !store::lock_account(&mut lock, application.account_id).await? {
-        return Err(OnboardingError::Internal(
-            "account vanished at approval".into(),
-        ));
+        return Err(unknown_application());
     }
     let Some(account_id) = store::approve_application(pool, application.id).await? else {
         return Err(answered_meanwhile(pool, application.id).await);

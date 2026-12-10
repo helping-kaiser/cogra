@@ -18,6 +18,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { PillButton } from "@/lib/ui2/pill-button";
@@ -39,21 +40,20 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
-import type { StagedWriteView } from "@/lib/api/writes-api";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
 import { postExpectation } from "@/lib/compose/intent";
 import { snapDimension } from "@/lib/stance/model";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import type { Expectation } from "@/lib/signing/intent";
+import type { WriteResult } from "@/lib/signing/write-signer";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   advanceGate,
-  attachmentClaims,
-  bodyContent,
   COVER_FROM_PICTURE,
-  descriptionContent,
   effectiveCover,
   emptyWizard,
   isVideoPost,
+  postRequestOf,
   shapeRatio,
   skipsCoverStep,
   stageKeyboard,
@@ -92,6 +92,7 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { PINNED_FLOOR, PINNED_FLOOR_STILL, PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { SealStep, type SealSheet } from "./seal-step";
+import { backFor } from "@/lib/ui/back-origin";
 
 /** A stable empty list, so the preview effect does not re-run on every render. */
 const NO_ASSETS: readonly PickedAsset[] = [];
@@ -168,6 +169,12 @@ export function ComposeWizard({
   const params = useSearchParams();
   const prefill = params.get("reference");
   const prefillTag = params.get("tag");
+  // THE DOOR IT WAS OPENED FROM (ComposePick.md:3, :9): leaving before Sign
+  // and publish returns to the surface the door stood on, from every stage.
+  // A door names its surface as an origin (`?from=`, `back-origin.ts`) — Cite
+  // from a comment's menu names the thread, whose way back raises it as it was
+  // left (`thread-memory.ts`); a door that names none leaves for the feed.
+  const exitHref = backFor(params.get("from")).href;
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -193,6 +200,8 @@ export function ComposeWizard({
   // Which explanation is open, if any — the `?`s share one dialog because only
   // one can be open at a time and each names its own topic.
   const [help, setHelp] = useState<HelpTopic | null>(null);
+  /** The bug notice's `Report a problem`: the one report page, over the wizard (ReportProblem.md:3,31). */
+  const { openReport, reportLayer } = useReportProblem();
   // Which picker stands in the details stage's place, if any — `+ Add a tag`
   // and `+ Cite something` open them; Done and the arrow close them, every
   // staged pick already applied (TagPicker.md, ReferencePicker.md).
@@ -755,18 +764,54 @@ export function ComposeWizard({
     // One request, read twice: once by the API layer and once by the payload
     // expectation, so the device checks the envelope against exactly what it
     // asked for (payload-expectation.ts).
-    const sent = {
-      title: state.title.trim() === "" ? null : state.title,
-      description: descriptionContent(state),
-      content: bodyContent(state),
-      sensitive: state.sensitive,
-      sensitiveReason: state.sensitiveReason,
-      license: state.license,
-      pDirected: state.pDirected,
-      tags: state.tags,
-      references: state.references,
-      attachments: attachmentClaims(state) ?? undefined,
-    };
+    const sent = postRequestOf(state);
+    const intent = intentOf(sent);
+    const expectedFor = (node: string): Expectation =>
+      postExpectation(state, contentExpectation(node, sent, "post", wizardLedger(state)), graphIds.value);
+
+    // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27). A press
+    // that follows a signing which did not answer continues that signing; a
+    // second prepare would stage a second post beside it (same-signing.ts).
+    let draft = state;
+    if (state.attempt !== null) {
+      const attempt = state.attempt;
+      const asked = await askAgain(
+        {
+          signer,
+          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+          retire: (id) => store.clearHandshake(id),
+        },
+        attempt,
+        intent,
+        expectedFor(attempt.node),
+      );
+      if (asked.kind === "unread") {
+        setBusy(false);
+        setFault(sealFaultOfOutcome(asked.outcome));
+        return;
+      }
+      if (asked.kind === "landing") {
+        // The FIRST content was approved and is landing, while the reader has
+        // changed the post since. INTERIM (no drawn state covers this moment;
+        // it is with design): the first post opens exactly as a success
+        // does, and the changed words stay the working draft, with no signing
+        // of their own — never sealed, never cleared, never signed on top.
+        setBusy(false);
+        const kept = { ...state, attempt: null };
+        setState(kept);
+        await drafts.save(kept).catch(() => {});
+        router.push(`/posts/${attempt.node}?published=1`);
+        return;
+      }
+      if (asked.kind === "signed") {
+        await finish(attempt, asked.results);
+        return;
+      }
+      // Retired: nothing of it can land, and the fresh prepare below may run.
+      draft = { ...state, attempt: null };
+      setState((current) => ({ ...current, attempt: null }));
+    }
+
     const prepared = await guard.run(() => preparePost(client, sent));
 
     if (prepared.kind === "failed") {
@@ -784,66 +829,89 @@ export function ComposeWizard({
     }
 
     const node = prepared.value.node;
-    const content = contentExpectation(node, sent, "post", wizardLedger(state));
-    await finish(node, prepared.value.writes, postExpectation(state, content, graphIds.value));
+    const attempt: SigningAttempt = {
+      node,
+      writes: prepared.value.writes.map((write) => write.id),
+      intent,
+    };
+    // The attempt rides the draft BEFORE anything is signed, so a reload in
+    // the middle of the signing still asks this one again.
+    draft = { ...draft, attempt };
+    setState((current) => ({ ...current, attempt }));
+    // Awaited, so the save has settled before the first pre-signature; a save
+    // that fails does not hold the signing back.
+    await drafts.save(draft).catch(() => {});
+    await finish(attempt, await signer.sign(prepared.value.writes, expectedFor(node)));
   };
 
-  const finish = async (
-    node: string,
-    writes: readonly StagedWriteView[],
-    expected: Expectation,
-  ) => {
-    const results = await signer.sign(writes, expected);
+  /**
+   * The post is taken: its draft is sealed out of the composer and the post's
+   * own page opens. `landed` says the whole batch has already landed, so no
+   * fate is left open and no copy is needed.
+   */
+  const taken = async (node: string, writes: readonly string[], landedAlready: boolean) => {
+    // The draft has become a post, so it stops being a draft. The latch goes
+    // up BEFORE the clear, so a save the reader's last keystroke armed cannot
+    // slip in behind it.
+    landed.current = true;
+    // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
+    // unlanded epochs from now, and the expiry notice promises the draft is
+    // kept then (ComposeExpired.md:3). So the composed state is SEALED — out
+    // of the composer, never offered while the write is alive — and the
+    // same transaction drops the working draft, so there is no instant at
+    // which neither holds the post. A batch that has already landed has no
+    // fate left open and needs no copy.
+    if (!landedAlready) {
+      try {
+        await seals.seal({ ...state, attempt: null }, { node, writes });
+      } catch {
+        // The seal did not take, so the working draft was not dropped
+        // either (one transaction). It is written current and LEFT: a draft
+        // offered while its post settles is the lesser fault next to one
+        // the expiry would find gone.
+        await drafts.save({ ...state, attempt: null }).catch(() => {});
+        router.push(`/posts/${node}?published=1`);
+        return;
+      }
+    }
+    // Still cleared here, after the seal: `clear` is what retires a save
+    // already reading blobs when the post was signed (draft-store.ts).
+    await drafts.clear();
+    // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
+    // feed carrying a card: what an author wants after publishing is to see
+    // the thing they published, and the board draws exactly that.
+    router.push(`/posts/${node}?published=1`);
+  };
+
+  const finish = async (attempt: SigningAttempt, results: readonly WriteResult[]) => {
     setBusy(false);
 
     if (results.every((result) => result.kind === "done")) {
-      // The draft has become a post, so it stops being a draft. The latch goes
-      // up BEFORE the clear, so a save the reader's last keystroke armed cannot
-      // slip in behind it.
-      landed.current = true;
-      // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
-      // unlanded epochs from now, and the expiry notice promises the draft is
-      // kept then (ComposeExpired.md:3). So the composed state is SEALED — out
-      // of the composer, never offered while the write is alive — and the
-      // same transaction drops the working draft, so there is no instant at
-      // which neither holds the post. A batch that has already landed has no
-      // fate left open and needs no copy.
-      if (results.some((result) => result.kind === "done" && result.state !== "LANDED")) {
-        try {
-          await seals.seal(state, { node, writes: writes.map((write) => write.id) });
-        } catch {
-          // The seal did not take, so the working draft was not dropped
-          // either (one transaction). It is written current and LEFT: a draft
-          // offered while its post settles is the lesser fault next to one
-          // the expiry would find gone.
-          await drafts.save(state).catch(() => {});
-          router.push(`/posts/${node}?published=1`);
-          return;
-        }
-      }
-      // Still cleared here, after the seal: `clear` is what retires a save
-      // already reading blobs when the post was signed (draft-store.ts).
-      await drafts.clear();
-      // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
-      // feed carrying a card: what an author wants after publishing is to see
-      // the thing they published, and the board draws exactly that.
-      router.push(`/posts/${node}?published=1`);
+      await taken(
+        attempt.node,
+        attempt.writes,
+        results.every((result) => result.kind === "done" && result.state === "LANDED"),
+      );
       return;
     }
 
     // The batch lands together or not at all, so one unlanded write means the
     // post did not land — and nothing was spent. The draft is kept exactly
     // because this screen promises it is.
-    const expired = results.some(
-      (result) =>
-        result.kind === "refused" &&
-        result.errors.some((error) => error.code === "STAGED_WRITE_EXPIRED"),
-    );
-    await drafts.save(state);
-    if (expired) {
-      router.push("/feed?compose=expired");
+    // EXPIRED IS THE WHOLE BATCH'S ANSWER, never one write's: while another
+    // write is undecided it may still land on its own, so the attempt is kept
+    // and the seal shows the fault line with Retry (same-signing.ts).
+    if (expiredWhole(results)) {
+      // An expired batch is no signing to ask again: the kept draft carries none.
+      await drafts.save({ ...state, attempt: null });
+      setState((current) => ({ ...current, attempt: null }));
+      // `at` is when the notice arrives, so the did-not-land cards stand
+      // newest first through a reload (ComposeExpired.md:17).
+      router.push(`/feed?compose=expired&at=${Date.now()}`);
       return;
     }
+    // The draft keeps the attempt, so the Retry below asks THIS signing again.
+    await drafts.save({ ...state, attempt });
     setFault(sealFaultOfResults(results, state.references));
   };
 
@@ -865,7 +933,7 @@ export function ComposeWizard({
     // uploaded came from the framing the author is about to change.
     if (previous === "details" && state.mode === "media") invalidateUploads();
     dispatch({ type: "back" });
-    if (previous === "pick") router.push("/feed");
+    if (previous === "pick") router.push(exitHref);
   };
 
   // A picker belongs to the details stage that opened it; a stage change (a
@@ -895,7 +963,7 @@ export function ComposeWizard({
   // author five stages deep was stuck backing out tap by tap.
   const leaveFlow = () => {
     keep();
-    router.push("/feed");
+    router.push(exitHref);
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,
@@ -961,7 +1029,7 @@ export function ComposeWizard({
   if (!loaded) {
     return (
       <main className={`mx-auto flex ${PINNED_FLOOR} w-full max-w-2xl flex-col`}>
-        <HeaderBar title="New post" onBack={() => router.push("/feed")} backLabel="Back" />
+        <HeaderBar title="New post" onBack={() => router.push(exitHref)} backLabel="Back" />
         <p className="px-6">Loading…</p>
       </main>
     );
@@ -1317,16 +1385,14 @@ export function ComposeWizard({
               references: state.references.filter((reference) => reference.targetId !== targetId),
             });
           }}
-          // The report page Settings opens is not built on the web yet
-          // (HAND TO FABLE): the word stands where the board draws it.
-          onReport={() => {}}
+          onReport={openReport}
           onDiscard={() => setDiscarding(true)}
           onDiscardConfirmed={() => {
             // The draft goes, with its pictures, tags and citations; nothing
             // was ever signed. The flow is left for where composing began.
             setDiscarding(false);
             landed.current = true;
-            void drafts.clear().then(() => router.push("/feed"));
+            void drafts.clear().then(() => router.push(exitHref));
           }}
           onKeepDiscarding={() => setDiscarding(false)}
         />
@@ -1440,6 +1506,7 @@ export function ComposeWizard({
         topic={help ?? HELP_TOPICS.howSigningWorks}
         testId="wizard-help"
       />
+      {reportLayer}
     </main>
   );
 }

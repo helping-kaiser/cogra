@@ -12,6 +12,10 @@ ALWAYS postDetail.newerVersion stands in the page's flow and scrolls with it, fu
 
 WHEN tap postDetail.newerVersion -> postDetail.card swaps in place to the newest version of the post, its tags and its citations AND postDetail.newerVersion goes
 
+WHEN a refresh does not arrive GIVEN the post is on screen -> postDetail.refreshFault stands directly above postDetail.card, reading Can't reach the server — this post can't load right now. with postDetail.refreshFault.retry AND postDetail.card stays readable and live under it, as the feed's failed refresh leaves its posts (jakob 2026-12-04, question 9)
+
+WHEN tap postDetail.refreshFault.retry -> the post is read again AND postDetail.refreshFault goes once the read arrives
+
 WHEN a fresh read finds the post or any of its parts redacted -> the redaction shows in postDetail.card at once, with its mark AND NEVER it waits behind postDetail.newerVersion
 
 ALWAYS postDetail.card.actionRow reads postDetail.card.actionRow.stance, then postDetail.card.actionRow.score, then postDetail.card.actionRow.comments, then postDetail.card.actionRow.share
@@ -60,8 +64,8 @@ ALWAYS postDetail.bottomBar lights postDetail.bottomBar.feedSlot GIVEN the post 
 
 ALWAYS postDetail.bottomBar keeps lit the slot of the root the bell was tapped on GIVEN the post was opened from a row of Notifications, postDetail.bottomBar.feedSlot from the feed's bell and postDetail.bottomBar.profileSlot from the profile's
 
-ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your key under the kept pick's face GIVEN a pick is kept pending on the post and the key is not on this device
+ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your key in the card's row-line slot under postDetail.card.actionRow, the face level with the other actions (jakob 2026-12-07, point 2 (a)), GIVEN a pick is kept pending on the post and the key is not on this device
 
-ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your review under the kept pick's face GIVEN the key is on this device and the kept picks' review was left unsigned
+ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your review in the card's row-line slot under postDetail.card.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
 ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, and Back to your profile from a card on the reader's own

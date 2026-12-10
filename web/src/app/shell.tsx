@@ -32,6 +32,7 @@ import { notificationsOrigin } from "@/lib/notifications/origin";
 import type { BellRoot } from "@/lib/notifications/row-content";
 import { parseOpinionsOrigin } from "@/lib/profile/opinions-route";
 import { useAuthPhase } from "@/lib/session/provider";
+import { useSignInPrefetched } from "@/lib/session/sign-in-ready";
 import { KeptPicksNavigation } from "@/lib/stance/kept-picks-route";
 import { FROM_YOUR_TOPICS } from "@/lib/topics/your-topics";
 import { carriedOrigin, parseInvitesOrigin } from "@/lib/ui/back-origin";
@@ -108,6 +109,9 @@ function DetailBar({ bar }: { bar: (active: NavSlot) => ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const phase = useAuthPhase();
+  // Every sign-out lands on the sign-in screen, the network up or not: its
+  // route is held while a session stands (`sign-in-ready.ts`).
+  useSignInPrefetched();
   const pathname = usePathname();
   const signedIn = phase === "signedIn";
   const readSurface =
@@ -129,12 +133,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (signedIn && pathname === "/history") ||
     (signedIn && pathname === "/notifications");
   const showBar = phase !== "resolving" && readSurface;
-  // THE STREAM DRAWS ITS OWN BAR (Reel.jsx:147-149): the bar is inline on the
-  // stream's dark ground, over the clip's frame, so the shell's is not drawn —
-  // but a bar still stands beneath, and the pad parks above it.
+  // THE STREAM DRAWS ITS OWN BAR, below its dark ground in the app's theme
+  // (jakob 2026-11-30, question 29.3), its node and lit root the stream's own,
+  // so the shell's is not drawn — but a bar still stands beneath, and the pad
+  // parks above it.
   const streaming = pathname.startsWith("/reel/");
   // SAVED AND HISTORY KEEP PROFILE LIT (Saved.md, design digest item 51;
-  // History.md:121: the originating root stays lit on a drill-in) — their one
+  // History.md:143: the originating root stays lit on a drill-in) — their one
   // door is the reader's own profile.
   // NOTIFICATIONS KEEPS LIT THE ROOT THE BELL WAS TAPPED ON (Notifications.md:27).
   const active =
@@ -221,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           A comment's edit asked for off its thread rises here, over the
           surface its menu was opened on (`comment-edit-door.tsx`). */}
       <KeptPicksNavigation navigate={router.push}>
-      <CommentEditDoor editor={CommentEditor}>
+      <CommentEditDoor editor={CommentEditor} openPost={(postId) => router.push(`/posts/${postId}`)}>
       <ScrollHostProvider value={scroller}>
         <PadParkingProvider value={showBar || streaming}>
         <div

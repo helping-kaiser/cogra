@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (approval_sends_open > 0\n                   OR approved_at IS NOT NULL\n                   OR state IN ('relaying', 'landed')) AS \"left!\"\n           FROM staged_writes WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "left!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "775a33327634cf1fe5e958c6a5346cd7dfaddca918589d9469c00e9a80c7146c"
+}

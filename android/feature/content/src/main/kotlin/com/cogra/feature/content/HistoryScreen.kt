@@ -536,12 +536,12 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
     },
 )
 
-/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `topics`). */
+/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
 private fun FeedKind.chipValue(): String = when (this) {
     FeedKind.POST -> "posts"
     FeedKind.COMMENT -> "comments"
     FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "topics"
+    FeedKind.TAG -> "tags"
 }
 
 /**
@@ -727,6 +727,7 @@ private fun HistoryCardFor(entry: HistoryEntry, actions: CardActions, tags: TagC
             onReveal = { actions.onReveal(card.post.id, card.post.sensitiveMark()) },
             stanceControl = actions.stanceControl,
             placement = HISTORY_PLACEMENT,
+            onOpenStream = doors.onOpenStream,
         )
 
         // A HISTORY COMMENT CARD CARRIES NO VIEW-REPLIES LINE (History.md:37):

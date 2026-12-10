@@ -4,7 +4,15 @@ ALWAYS the step states its folded value, how many records stand behind it and wh
 
 ALWAYS the step's value is the folded net of every opinion behind it, the same fold the pad shows as the current opinion
 
-ALWAYS the note over the step names it by its step title and its place, as Your opinion of @ada
+ALWAYS the note over the step names it by its place and its giver, by handle, as Your opinion of @ada, or @ada's opinion of @tobias when another person gave it, and @mira's opinion of @ada under a borrowed view
+
+ALWAYS the note over a step of another family is the step's own words, as RankPath gives them, with the giver's handle in front, as @ada published it, @ada wrote it, @ada replied to it, @ada cited it in "The long way home", @ada tagged it #saltmaps and How @ada feels about #saltmaps, the same form naming any other object as the step names it, as @ada replied to @sol GIVEN another person gave it (jakob 2026-12-04, question 11)
+
+ALWAYS the note over a step of another family is the step's own words in the reader's own voice, as You published it, You wrote it, You replied to it, You cited it in "The long way home", You tagged it #saltmaps and How you feel about #saltmaps GIVEN the reader gave it and the feed is the reader's own (jakob 2026-12-07, point 6 (a))
+
+ALWAYS a deleted giver stands in the note as a deleted account, the naming a removed or deleted thing's author takes, as A deleted account published it, How a deleted account feels about #saltmaps, or A deleted account's opinion of @tobias GIVEN the giver's account is gone
+
+ALWAYS the note over the step takes two lines at most and is cut at its end with … past that, a handle never standing on two lines
 
 ALWAYS the fold's note reads in the reader's own word, as You have given @ada two opinions. They add up to one, and that one is what carries. GIVEN the step is the reader's own
 

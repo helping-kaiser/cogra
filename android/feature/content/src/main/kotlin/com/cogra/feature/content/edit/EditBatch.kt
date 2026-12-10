@@ -23,6 +23,7 @@ import com.cogra.feature.content.ReferenceRow
 import com.cogra.feature.content.ReferenceSectionState
 import com.cogra.feature.content.TagRow
 import com.cogra.feature.content.TagSectionState
+import com.cogra.feature.content.removedCitationName
 
 /** The kinds an edit stages, in the order the acts card lists them (copy-voice "The edit's acts"). */
 enum class EditActKind(val label: String) {
@@ -91,17 +92,6 @@ private class Gathered(val noun: String) {
 /** What one signature commits, in records — the footer's and the sheet's one number. */
 fun List<EditActRow>.actCount(): Int = sumOf { it.count }
 
-/**
- * The foot's sentence (`ActsFooter.jsx`): `Nothing to sign yet` at zero — and
- * then the line is no control — `You're signing 1 thing`, `You're signing N
- * things`.
- */
-fun actsFooterLine(count: Int): String = when (count) {
-    0 -> "Nothing to sign yet"
-    1 -> "You're signing 1 thing"
-    else -> "You're signing $count things"
-}
-
 /** The acts sheet's title (copy-voice "What one signature commits"). */
 fun actsSheetTitle(count: Int): String = if (count == 1) "1 thing, signed" else "$count things, signed together"
 
@@ -133,11 +123,12 @@ fun ReferenceSectionState.undoWithdrawal(targetId: String): ReferenceSectionStat
  * A citation's name as the acts card and its `Withdrawn:` line read it: a
  * person by handle, a post or comment by its title (or words) and its author —
  * `Tide tables and the third headland — @juno` — and the id where nothing
- * resolved.
+ * resolved. A removed target is named by its kind and the mark,
+ * `Post, Removed by its author`, never its removed name (RefPairEdit.md:21).
  */
 fun ReferenceRow.label(): String = when (val target = target) {
     is ReferenceTargetView.Profile -> "@${target.handle}"
-    is ReferenceTargetView.Content -> listOfNotNull(
+    is ReferenceTargetView.Content -> removedCitationName(target) ?: listOfNotNull(
         target.title?.takeIf { it.isNotBlank() } ?: target.snippet?.takeIf { it.isNotBlank() },
         target.authorHandle?.let { "@$it" },
     ).joinToString(" — ").ifEmpty { targetId }

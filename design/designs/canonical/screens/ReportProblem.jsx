@@ -45,9 +45,28 @@
    THE FIXTURE is a report written from the bug register, so the two boards
    read as one moment; the platform value is the settings page's own session
    fixture. A TASK PAGE: the back arrow and no bottom bar. The page is
-   `ReportProblemBody`, shared with its empty state. */
+   `ReportProblemBody`, shared with its empty state.
+
+   THE `To` ROW'S COPY CONTROL (jakob 2026-11-30, 28d) stands on both boards.
+   A refused copy is silent (jakob 2026-12-03, question 12): no `Copied`,
+   the address stays selectable text, no line and no `Retry`
+   (`ReportProblem.md`). The `copy` chip's `copied` draws the copy that went
+   through as the browser answers it, and Android before 13: `Copied` in the
+   house snackbar, 16px off the foot of a page with no bar
+   (`SettingsUnhidden`'s; round 83, part c, seam 564, 3) — on Android 13
+   and later the system's own confirmation answers alone (`ReportProblem.md`).
+   REGISTERED under `reportProblem`
+   (`ReportProblemBody`'s note names the parts). */
+export const NODE = "reportProblem";
+export const PROPS = {
+  copy: { editor: "enum", options: ["rest", "copied"], default: "rest" },
+};
+export const VALS = `copiedShown: this.props.copy === "copied" ? "contents" : "none"`;
 export function Screen() {
   return (
-    <ReportProblemBody words="I tried to post with a citation and the seal said this shouldn't have happened. Try again said the same thing." />
+    <ReportProblemBody
+      words="I tried to post with a citation and the seal said this shouldn't have happened. Try again said the same thing."
+      copied="{{copiedShown}}"
+    />
   );
 }

@@ -18,6 +18,7 @@ enum class ErrorCode {
     INVITE_UNUSABLE,
     ASK_LINK_UNUSABLE,
     HANDLE_TAKEN,
+    DISPLAY_NAME_RESERVED,
     WEAK_PASSWORD,
     EMAIL_IN_USE,
     ACTOR_KEY_IN_USE,
@@ -37,6 +38,9 @@ enum class ErrorCode {
 
     /** Retryable: a released carried write's media is not yet live; the handshake material is kept. */
     CARRIED_MEDIA_UNPUBLISHED,
+
+    /** The approval may have reached the host with no answer recorded: not terminal, the material is kept. */
+    APPROVAL_OUTCOME_UNKNOWN,
 
     /** A code this client version does not know — treat as INTERNAL. */
     UNKNOWN,

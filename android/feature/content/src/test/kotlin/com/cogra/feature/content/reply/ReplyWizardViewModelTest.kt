@@ -231,6 +231,9 @@ class ReplyWizardViewModelTest {
         video,
         WriteSigner(sealer, identity),
         com.cogra.domain.testing.ScriptedSearchRepository(),
+        stagedWrites = sealer,
+        identity = identity,
+        tokens = com.cogra.domain.testing.signedInSession(),
     ).apply { start(target) }
 
     private val target = ReplyTarget(
@@ -287,12 +290,12 @@ class ReplyWizardViewModelTest {
 
     /**
      * A PROCESSING asset the server only refuses after accepting the
-     * bytes surfaces through the existing failure line with the server's
-     * own reason, and offers no retry — the round trip already happened
-     * once.
+     * bytes reads as a file the server refused (ReplySealUploading.md:17):
+     * the refusal's words, never the server's `failureReason`, and no
+     * retry — the round trip already happened once.
      */
     @Test
-    fun aProcessingPictureThatFailsCarriesTheReasonAndBlocksRetry() = runTest(dispatcher) {
+    fun aProcessingPictureThatFailsReadsTheRefusalAndBlocksRetry() = runTest(dispatcher) {
         media.still = Outcome.Success(ScriptedMedia.asset("m1", MediaAssetState.PROCESSING))
         media.pollAnswers["m1"] = MediaAssetState.FAILED to "not a readable picture"
         val vm = viewModel()
@@ -304,8 +307,9 @@ class ReplyWizardViewModelTest {
         assertThat(failed).isInstanceOf(AssetUpload.Failed::class.java)
         failed as AssetUpload.Failed
         assertThat(failed.reason).isEqualTo(UploadFailure.REFUSED_PICTURE)
-        assertThat(failed.serverMessage).isEqualTo("not a readable picture")
+        assertThat(failed.serverMessage).isNull()
         assertThat(failed.retryable).isFalse()
+        assertThat(vm.state.value.uploadsRefused).isTrue()
         assertThat(vm.state.value.uploadsComplete).isFalse()
     }
 

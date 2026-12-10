@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +54,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.MediaAssetView
 import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
 import com.cogra.domain.ModeratedField
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.saved.SavedWrites
@@ -108,53 +112,56 @@ class ContentScreensTest {
         thread: CommentsUiState = CommentsUiState(loading = false),
         onThreadRaised: (String) -> Unit = {},
         saved: SavedWrites? = null,
+        references: ReferenceReads = ReferenceReads(),
     ) {
         compose.setContent {
-            FeedScreen(
-                saved = saved,
-                onShare = onShare,
-                stanceControl = { target, tag, node ->
-                    onStance(target, tag)
-                    onStanceNode(node)
-                },
-                state = state,
-                onRefresh = onRefresh,
-                onLoadMore = onLoadMore,
-                onOpenPost = onOpenPost,
-                onOpenActor = onOpenActor,
-                onOpenTopic = onOpenTopic,
-                onChats = onChats,
-                keyBanner = keyBanner,
-                borrowedViewBand = borrowedViewBand,
-                viewerId = viewerId,
-                onEditPost = onEditPost,
-                onCitePost = onCitePost,
-                // The same stateless sheet the detail mounts: the feed
-                // supplies the slot, and the thread state stands in for
-                // the holder the route would bind.
-                commentsSheet = { postId, onDismiss ->
-                    onThreadRaised(postId)
-                    CommentsSheet(
-                        state = thread,
-                        viewerId = viewerId,
-                        signedIn = true,
-                        onDismiss = onDismiss,
-                        onLoadMoreComments = {},
-                        onAddComment = {},
-                        onReplyTo = {},
-                        onEditComment = {},
-                        onCommentSignedShown = {},
-                        onLoadMoreReplies = {},
-                        onReveal = { _, _ -> },
-                        onOpenActor = onOpenActor,
-                        onOpenTopic = onOpenTopic,
-                        onOpenPost = {},
-                        onReference = onCitePost,
-                        onLicense = {},
-                        onSignInOrJoin = {},
-                    )
-                },
-            )
+            CompositionLocalProvider(LocalReferenceReads provides references) {
+                FeedScreen(
+                    saved = saved,
+                    onShare = onShare,
+                    stanceControl = { target, tag, node ->
+                        onStance(target, tag)
+                        onStanceNode(node)
+                    },
+                    state = state,
+                    onRefresh = onRefresh,
+                    onLoadMore = onLoadMore,
+                    onOpenPost = onOpenPost,
+                    onOpenActor = onOpenActor,
+                    onOpenTopic = onOpenTopic,
+                    onChats = onChats,
+                    keyBanner = keyBanner,
+                    borrowedViewBand = borrowedViewBand,
+                    viewerId = viewerId,
+                    onEditPost = onEditPost,
+                    onCitePost = onCitePost,
+                    // The same stateless sheet the detail mounts: the feed
+                    // supplies the slot, and the thread state stands in for
+                    // the holder the route would bind.
+                    commentsSheet = { postId, onDismiss ->
+                        onThreadRaised(postId)
+                        CommentsSheet(
+                            state = thread,
+                            viewerId = viewerId,
+                            signedIn = true,
+                            onDismiss = onDismiss,
+                            onLoadMoreComments = {},
+                            onAddComment = {},
+                            onReplyTo = {},
+                            onEditComment = {},
+                            onCommentSignedShown = {},
+                            onLoadMoreReplies = {},
+                            onReveal = { _, _ -> },
+                            onOpenActor = onOpenActor,
+                            onOpenTopic = onOpenTopic,
+                            onOpenPost = {},
+                            onReference = onCitePost,
+                            onLicense = {},
+                            onSignInOrJoin = {},
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -238,7 +245,7 @@ class ContentScreensTest {
     @Test
     fun anEmptyFeedShowsTheEmptyCopy() {
         renderFeed(FeedUiState(loading = false))
-        compose.onNodeWithTag("feed_empty").assertExists()
+        compose.onNodeWithTag("feed.empty").assertExists()
     }
 
     // Pending content shows in full — nothing greyed out or held back —
@@ -283,7 +290,7 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("feed.card:p1").performClick()
         assertThat(opened).isEqualTo("p1")
-        compose.onNodeWithTag("feed_empty").assertDoesNotExist()
+        compose.onNodeWithTag("feed.empty").assertDoesNotExist()
     }
 
     // The key banner rides the shared collapsing top: away scrolling
@@ -447,8 +454,8 @@ class ContentScreensTest {
             FeedUiState(loading = false, transportFault = TransportFault.REFRESH),
             onRefresh = { retried = true },
         )
-        compose.onNodeWithTag("feed_transport_error").assertExists()
-        compose.onNodeWithTag("feed_retry").performClick()
+        compose.onNodeWithTag("feed.fault").assertExists()
+        compose.onNodeWithTag("feed.fault.retry").performClick()
         assertThat(retried).isTrue()
     }
 
@@ -464,14 +471,20 @@ class ContentScreensTest {
             onRefresh = { retried = true },
         )
         compose.onNodeWithTag("feed.card:p1").assertExists()
-        compose.onNodeWithTag("feed_transport_error").assertDoesNotExist()
-        compose.onNodeWithTag("feed_transport_banner").assertExists()
-        compose.onNodeWithTag("feed_retry").performClick()
+        compose.onNodeWithTag("feed.fault").assertDoesNotExist()
+        // Feed.md:21 — the line and its Retry above the first post, the posts staying.
+        compose.onNodeWithTag("feed.refreshFault", useUnmergedTree = true)
+            .assertExists()
+            .onChildren()
+            .filterToOne(hasText("Can't reach the server — the feed can't load right now."))
+            .assertExists()
+        compose.onNodeWithTag("feed.refreshFault.retry").assertTextEquals("Retry").performClick()
         assertThat(retried).isTrue()
     }
 
+    /** Feed.md:25 — the next page that did not arrive ends the list, quiet, with Retry. */
     @Test
-    fun aFailedPageFetchSurfacesAtTheLoadMoreSlot() {
+    fun aFailedNextPageEndsTheListWithCouldntLoadMore() {
         var more = false
         renderFeed(
             FeedUiState(
@@ -483,11 +496,37 @@ class ContentScreensTest {
             onLoadMore = { more = true },
         )
         compose.onNodeWithTag("feed.card:p1").assertExists()
-        compose.onNodeWithTag("feed_transport_banner").assertDoesNotExist()
-        compose.onNodeWithTag("feed_load_more").assertDoesNotExist()
-        compose.onNodeWithTag("feed_load_more_error").performScrollTo().assertExists()
-        compose.onNodeWithTag("feed_load_more_retry").performClick()
+        compose.onAllNodesWithTag("feed.refreshFault").assertCountEquals(0)
+        compose.onNodeWithTag("feed.moreFault").performScrollTo()
+        compose.onNodeWithTag("feed.moreFault", useUnmergedTree = true)
+            .onChildren()
+            .filterToOne(hasText("Couldn't load more"))
+            .assertExists()
+        // The old long line is never the next page's.
+        compose.onAllNodesWithText("Can't reach the server", substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("feed.moreFault.retry", useUnmergedTree = true).assertTextEquals("Retry").performClick()
         assertThat(more).isTrue()
+    }
+
+    /** Feed.md:27 — a retried page keeps the row for 200ms, then `Loading…` stands in its place. */
+    @Test
+    fun aRetriedNextPageSaysLoadingOnlyOnceItIsLate() {
+        compose.mainClock.autoAdvance = false
+        renderFeed(
+            FeedUiState(
+                loading = false,
+                posts = listOf(testPost("p1")),
+                hasNextPage = true,
+                loadingMore = true,
+                transportFault = TransportFault.APPEND,
+            ),
+        )
+        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS / 2)
+        compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(1)
+        compose.onAllNodesWithTag("feed_loading_more").assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS)
+        compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(0)
+        compose.onNodeWithTag("feed_loading_more", useUnmergedTree = true).assertTextEquals("Loading…")
     }
 
     // -- The save row (saved-surface packet, "The save action") --
@@ -977,61 +1016,64 @@ class ContentScreensTest {
         onShare: (String) -> Unit = {},
         onOpenPost: (String) -> Unit = {},
         onCommentsDepart: (CommentsScroll) -> Unit = {},
+        references: ReferenceReads = ReferenceReads(),
     ) {
         compose.setContent {
-            // The license sheet the comment menus raise stands OUTSIDE the
-            // thread's own window, exactly as `CommentsSheetRoute` holds it.
-            var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
-            PostDetailScreen(
-                stanceControl = { target, tag, _ -> onStance(target, tag) },
-                state = state.detail,
-                viewerId = viewerId,
-                onRefresh = onRefresh,
-                onEdit = onEdit,
-                onOpenActor = onOpenActor,
-                onOpenPost = onOpenPost,
-                onOpenTopic = onOpenTopic,
-                onReference = onReference,
-                onShare = onShare,
-                onReveal = { _, _ -> },
-                onBack = {},
-                // The sheet is its own state holder now, so the detail
-                // test drives it as the app does: through the slot, with
-                // the thread's own state beside the post's.
-                commentsSheet = { onDismiss ->
-                    CommentsSheet(
-                        state = state.comments,
-                        viewerId = viewerId,
-                        signedIn = signedIn,
-                        onDismiss = onDismiss,
-                        onLoadMoreComments = onLoadMoreComments,
-                        onAddComment = onAddComment,
-                        onReplyTo = onReplyTo,
-                        onEditComment = onEditComment,
-                        onCommentSignedShown = {},
-                        onLoadMoreReplies = onLoadMoreReplies,
-                        onReveal = { _, _ -> },
-                        onOpenActor = onOpenActor,
-                        onOpenTopic = onOpenTopic,
-                        onOpenPost = {},
-                        onReference = onReference,
-                        onLicense = { licenseShown = it },
-                        onSignInOrJoin = onSignInOrJoin,
-                        onDepart = onCommentsDepart,
-                        stanceControl = { target, tag, _ -> onStance(target, tag) },
-                    )
-                },
-            )
-            // Stacked, as `CommentsSheetRoute` mounts it: only a COMMENT's
-            // terms reach this mount, and they stand over the thread's own
-            // sheet (design/readme.md:2364).
-            licenseShown?.let { license ->
-                LicenseSheet(
-                    license = license,
-                    onDismiss = { licenseShown = null },
-                    stacked = true,
-                    node = POST_DETAIL / "licenseSheet",
+            CompositionLocalProvider(LocalReferenceReads provides references) {
+                // The license sheet the comment menus raise stands OUTSIDE the
+                // thread's own window, exactly as `CommentsSheetRoute` holds it.
+                var licenseShown by remember { mutableStateOf<LicenseChoice?>(null) }
+                PostDetailScreen(
+                    stanceControl = { target, tag, _ -> onStance(target, tag) },
+                    state = state.detail,
+                    viewerId = viewerId,
+                    onRefresh = onRefresh,
+                    onEdit = onEdit,
+                    onOpenActor = onOpenActor,
+                    onOpenPost = onOpenPost,
+                    onOpenTopic = onOpenTopic,
+                    onReference = onReference,
+                    onShare = onShare,
+                    onReveal = { _, _ -> },
+                    onBack = {},
+                    // The sheet is its own state holder now, so the detail
+                    // test drives it as the app does: through the slot, with
+                    // the thread's own state beside the post's.
+                    commentsSheet = { onDismiss ->
+                        CommentsSheet(
+                            state = state.comments,
+                            viewerId = viewerId,
+                            signedIn = signedIn,
+                            onDismiss = onDismiss,
+                            onLoadMoreComments = onLoadMoreComments,
+                            onAddComment = onAddComment,
+                            onReplyTo = onReplyTo,
+                            onEditComment = onEditComment,
+                            onCommentSignedShown = {},
+                            onLoadMoreReplies = onLoadMoreReplies,
+                            onReveal = { _, _ -> },
+                            onOpenActor = onOpenActor,
+                            onOpenTopic = onOpenTopic,
+                            onOpenPost = {},
+                            onReference = onReference,
+                            onLicense = { licenseShown = it },
+                            onSignInOrJoin = onSignInOrJoin,
+                            onDepart = onCommentsDepart,
+                            stanceControl = { target, tag, _ -> onStance(target, tag) },
+                        )
+                    },
                 )
+                // Stacked, as `CommentsSheetRoute` mounts it: only a COMMENT's
+                // terms reach this mount, and they stand over the thread's own
+                // sheet (design/readme.md:2364).
+                licenseShown?.let { license ->
+                    LicenseSheet(
+                        license = license,
+                        onDismiss = { licenseShown = null },
+                        stacked = true,
+                        node = POST_DETAIL / "licenseSheet",
+                    )
+                }
             }
         }
     }
@@ -1301,6 +1343,16 @@ class ContentScreensTest {
 
         compose.onNodeWithTag("detail_no_comments").assertExists()
         assertThat(restored).isEqualTo(1)
+    }
+
+    /** No noun and no Retry beside it: the house long line (copy-voice, *No answer at all*). */
+    @Test
+    fun aThreadThatCannotLoadSaysTheHouseLongLine() {
+        renderSheet(CommentsUiState(loading = false, comments = emptyList(), transportFault = TransportFault.REFRESH))
+
+        compose.onNodeWithTag("comments_transport_error")
+            .assertTextEquals("Can't reach the server. Check your connection and try again.")
+        compose.onNodeWithTag("detail_no_comments").assertDoesNotExist()
     }
 
     /**
@@ -1873,13 +1925,20 @@ class ContentScreensTest {
             ),
             onRefresh = { retried = true },
         )
-        openComments()
-        compose.onNodeWithTag("detail_body").assertExists()
-        compose.onNodeWithTag(threadCard("c1")).assertExists()
+        // PostDetail.md:15 — the post's line and Retry directly above the card, the card staying.
         compose.onNodeWithTag("detail_transport_error").assertDoesNotExist()
-        compose.onNodeWithTag("detail_transport_banner").assertExists()
-        compose.onNodeWithTag("detail_retry").performClick()
+        compose.onNodeWithTag("postDetail.refreshFault", useUnmergedTree = true)
+            .onChildren()
+            .filterToOne(hasText("Can't reach the server — this post can't load right now."))
+            .assertExists()
+        val line = compose.onNodeWithTag("postDetail.refreshFault").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithTag("detail_body").getUnclippedBoundsInRoot()
+        assertThat(line.bottom.value).isAtMost(card.top.value)
+        // :17 — Retry reads the post again.
+        compose.onNodeWithTag("postDetail.refreshFault.retry").assertTextEquals("Retry").performClick()
         assertThat(retried).isTrue()
+        openComments()
+        compose.onNodeWithTag(threadCard("c1")).assertExists()
     }
 
     @Test
@@ -1898,7 +1957,7 @@ class ContentScreensTest {
         )
         openComments()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
-        compose.onNodeWithTag("detail_transport_banner").assertDoesNotExist()
+        compose.onAllNodesWithTag("postDetail.refreshFault").assertCountEquals(0)
         compose.onNodeWithTag("detail_more_comments").assertDoesNotExist()
         compose.onNodeWithTag("detail_more_comments_error").performScrollTo().assertExists()
         compose.onNodeWithTag("detail_more_comments_retry").performClick()
@@ -2759,7 +2818,7 @@ class ContentScreensTest {
         )
         compose.onNodeWithTag("postDetail.card.tagsLine.tag:rust", useUnmergedTree = true).performClick()
         assertThat(opened).isNull()
-        compose.onNodeWithTag("detail_post_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
     }
 
     /** The comment card wears the same line the post does. */
@@ -2806,10 +2865,10 @@ class ContentScreensTest {
         compose.onNodeWithTag("feed_post_p1_refs_sheet").assertDoesNotExist()
         compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("feed_post_p1_refs_sheet").assertExists()
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography_pair", useUnmergedTree = true)
-            .assertTextEquals("+0.40 / 0.90")
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography_face", useUnmergedTree = true)
-            .assertTextEquals("🔗")
+        // The thirteen objects' glyph stands; the pair is heard with the anchor's word.
+        compose.onNodeWithTag("feed_post_p1_refs_topic_photography")
+            .heardAs("definitely linked, +0.40 / 0.90")
+        compose.onNode(inRow("feed_post_p1_refs_topic_photography", "🔗"), useUnmergedTree = true).assertExists()
     }
 
     /**
@@ -2860,11 +2919,11 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_sheet").assertExists()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_pair", useUnmergedTree = true)
-            .assertTextEquals("+0.55 / +0.20")
-        compose.onNodeWithTag("detail_post_refs_reference_l1-p2_face", useUnmergedTree = true)
-            .assertTextEquals("😊")
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        // The twenty faces' glyph stands; a citation is heard as its pair alone.
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1")
+            .heardAs("+0.55 / +0.20")
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "😊"), useUnmergedTree = true).assertExists()
     }
 
     /**
@@ -2884,9 +2943,9 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_topic_coastroad_pending", useUnmergedTree = true)
+        compose.onNode(inRow("postDetail.refsSheet.tag:coastroad", "Still settling"), useUnmergedTree = true)
             .assertExists()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-user-mira_pending", useUnmergedTree = true)
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "Still settling"), useUnmergedTree = true)
             .assertDoesNotExist()
     }
 
@@ -2903,7 +2962,54 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
-        compose.onNodeWithTag("detail_post_refs_reference_l1-untypeable").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
+    }
+
+    /**
+     * RefsSheet.md:11: a row whose post was removed reads `Removed by its
+     * author` in the name's place and opens nothing — the name was the page's
+     * address.
+     */
+    @Test
+    fun aRemovedTargetsRowWearsTheMarkAndOpensNothing() {
+        val removed = testContentTarget("p2", title = null, snippet = null).copy(removed = true)
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(removed))),
+            ),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNode(inRow("postDetail.refsSheet.reference:1", "Removed by its author"), useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertHasNoClickAction()
+    }
+
+    /**
+     * Seam 546: a reference row whose target a passed proposal removed reads
+     * `Removed under the platform's rules` in the name's place (copy-voice, *Two
+     * removal marks, never interchangeable*); AUTHOR and ACCOUNT the author's.
+     */
+    @Test
+    fun aRemovedTargetsRowReadsItsAgentsOwnLine() {
+        val lines = mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+        )
+        val claims = lines.keys.mapIndexed { i, by ->
+            testReferenceClaim(
+                testContentTarget("p${i + 2}", title = null, snippet = null).copy(removed = true, removedBy = by),
+            )
+        }
+        renderDetail(
+            detailFixture(loading = false, post = testPost("p1").copy(references = claims)),
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        lines.values.forEachIndexed { i, line ->
+            compose.onNode(inRow("postDetail.refsSheet.reference:${i + 1}", line), useUnmergedTree = true)
+                .assertExists()
+        }
     }
 
     /**
@@ -2926,6 +3032,75 @@ class ContentScreensTest {
         openComments()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("comment_c1_refs_sheet").assertExists()
+    }
+
+    // -- A card carries the count; its sheet reads the rows by id (api-spec.md "Query budgets") --
+
+    /** A feed card as its read draws it: `referenceCount`, and no list. */
+    private fun countedCard(count: Int) = testPost("p1", references = null).copy(
+        topics = listOf(testTopicClaim("photography")),
+        referenceCount = count,
+    )
+
+    @Test
+    fun aFeedCardPrintsTheCountItsReadCarried() {
+        val reads = ScriptedReferenceReads()
+        renderFeed(FeedUiState(loading = false, posts = listOf(countedCard(3))), references = reads.reads)
+        compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true)
+            .assertTextEquals("· 3 references")
+        assertThat(reads.asked).isEmpty()
+    }
+
+    @Test
+    fun aFeedCardsSheetReadsThePostsRowsByIdAsItRises() {
+        val reads = ScriptedReferenceReads(
+            answer = Outcome.Success(
+                listOf(
+                    testReferenceClaim(testMentionTarget("mira")),
+                    testReferenceClaim(testContentTarget("p2")),
+                    testReferenceClaim(null),
+                ),
+            ),
+        )
+        renderFeed(FeedUiState(loading = false, posts = listOf(countedCard(3))), references = reads.reads)
+        compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-user-mira").assertExists()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-p2").assertExists()
+        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-untypeable").assertExists()
+        assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
+    }
+
+    /**
+     * The detail's own read carries the list: its sheet reads nothing — and a
+     * post painted off a card (the count only) reads the rows by id instead.
+     */
+    @Test
+    fun theDetailsOwnListIsHeldAndReadsNothing() {
+        val reads = ScriptedReferenceReads()
+        renderDetail(
+            detailFixture(
+                loading = false,
+                post = testPost("p1").copy(references = listOf(testReferenceClaim(testContentTarget("p2")))),
+            ),
+            references = reads.reads,
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
+        assertThat(reads.asked).isEmpty()
+    }
+
+    @Test
+    fun aDetailPaintedOffACardReadsItsRowsById() {
+        val reads = ScriptedReferenceReads(
+            answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p2")))),
+        )
+        renderDetail(
+            detailFixture(loading = false, post = countedCard(1)),
+            references = reads.reads,
+        )
+        compose.onNodeWithTag("postDetail.card.tagsLine").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
+        assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
     }
 
     // -- What the composer is pinned to (graph.json `ReplyEntry` 5, 7) --
@@ -3387,3 +3562,10 @@ private val LONG_BODY = "Salt maps of the coast road, walked at low tide. ".repe
  * places.
  */
 private val OVERLONG_TOPIC = "saltmarsh".repeat(12)
+
+/** [text] drawn inside the references sheet's [row], found by the row's tag. */
+private fun inRow(row: String, text: String) = hasText(text) and hasAnyAncestor(hasTestTag(row))
+
+/** The row is heard saying [text], whichever painting geek mode chose. */
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.heardAs(text: String) =
+    assert(androidx.compose.ui.test.hasContentDescription(text))

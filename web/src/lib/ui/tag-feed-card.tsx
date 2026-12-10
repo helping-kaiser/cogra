@@ -43,6 +43,7 @@ import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { topicCover } from "@/lib/score/cover";
 import { ShareButton } from "./share-button";
+import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { StanceControl } from "./stance-control";
 import { AFFINITY_AXES } from "./stance-format";
 import { shortTimestamp } from "./timestamp";
@@ -181,6 +182,8 @@ export function TagFeedCard({
   const applicant = useReaderIsApplicant();
   const phase = useAuthPhase();
   const [joinOpen, setJoinOpen] = useState(false);
+  const [rowSlot, setRowSlot] = useRowLineSlot();
+  const [settlingSlot, setSettlingSlot] = useRowLineSlot();
   const name = topic.name.value ?? "";
   const tag = `#${name}`;
   const href = `/topics/${encodeURIComponent(name)}?from=${from}`;
@@ -270,6 +273,9 @@ export function TagFeedCard({
           </span>
         )}
       </Link>
+      {/* The opinion's own `Still settling`, over the row: the card is
+          `PostCard`'s (`_shared.jsx` `TagFeedCard`), its marker's place. */}
+      <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       <div
         {...testAttributes(part(node, "actionRow"), `${testId}-affordances`)}
         className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2"
@@ -283,6 +289,8 @@ export function TagFeedCard({
             testIdPrefix={`${testId}-stance`}
             axes={AFFINITY_AXES}
             node={part(node, "actionRow.stance")}
+            rowSlot={rowSlot}
+            settlingSlot={settlingSlot}
           />
         )}
         {/* OPINION, THEN THE SCORE, THEN THE KIND'S OWN ACT (FeedKinds.md:3). */}
@@ -321,6 +329,10 @@ export function TagFeedCard({
           node={part(node, "actionRow.share")}
         />
       </div>
+      {/* THE ROW-LINE SLOT, inside the card under the action row (RowSigning.md:25;
+          `PostCard.jsx`'s `rowLine`, the shell this card rides): the stance's
+          own lines. */}
+      <RowLineSlot slotRef={setRowSlot} testId={testId} />
       {/* Conditionally mounted, as every card's ask is: `JoinPrompt` draws
           its own dialog and covers the surface while it stands. */}
       {joinOpen && <JoinPrompt open onClose={() => setJoinOpen(false)} />}

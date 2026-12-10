@@ -232,6 +232,15 @@ resolution drops the row when the addressee is the acting actor —
 self-citation is already refused at the surface, but self-comment
 and self-opinion are ordinary acts.
 
+**A deleted account has no list.** When an account's deletion
+executes, its rows and its seen pointer are deleted with the rest
+of its private state
+([erasure.md §2](../instances/erasure.md#2-account-deletion-two-redaction-levels)),
+and no writer addresses it afterwards — not a reply to a post it
+left standing, a mention of its profile, or a transition on an
+application it applied through or approves. Rows naming it in
+other readers' lists stand and read the deleted form.
+
 ### Read state has two levels
 
 - **Seen** clears the dot. Opening the list marks everything it
@@ -259,9 +268,9 @@ per-kind preferences, not a broom.
 
 ### Retention
 
-**Notification rows are kept.** No age bound, no count cap, no
-pruning job: a viewer's list holds every row ever written for
-them. The test phase is the wrong moment to throw rows away — a
+**Notification rows are kept while the account lives.** No age
+bound, no count cap, no pruning job: a viewer's list holds every
+row ever written for them until their account's deletion executes. The test phase is the wrong moment to throw rows away — a
 list that quietly forgets is a list nobody can audit when the
 channel misbehaves, and the volumes a bound would protect against
 are volumes nobody has measured yet.

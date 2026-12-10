@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
+import { readSignedProfile } from "@/lib/profile/signed-profile";
 import { createTokenStore } from "@/lib/session/token-store";
 import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -17,6 +18,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { meAttachedElsewhere } from "@/test/invites";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -160,7 +162,7 @@ describe("the crop, opened from the head's change badge", () => {
     server.use(myProfileHandler());
     draw();
     expect(await screen.findByRole("heading", { name: "Your picture" })).toBeInTheDocument();
-    expect(screen.getByTestId("avatar-crop-next")).toHaveTextContent("Next");
+    expect(screen.getByTestId("avatarCrop.next")).toHaveTextContent("Next");
   });
 
   it("goes back to its opener, the profile, from the arrow, nothing signed (seam 335, 325-2)", async () => {
@@ -169,8 +171,8 @@ describe("the crop, opened from the head's change badge", () => {
     const seen = { calls: 0 };
     server.use(myProfileHandler(), capturingPrepare(seen));
     draw();
-    fireEvent.click(await screen.findByLabelText("Back a step"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    fireEvent.click(await screen.findByLabelText("Back to your profile"));
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(seen.calls).toBe(0);
     // The pick is nobody's once the flow is left.
     expect(heldPicture()).toBeNull();
@@ -183,7 +185,7 @@ describe("the crop, opened from the head's change badge", () => {
     server.use(myProfileHandler(), capturingPrepare(seen));
     draw();
     fireEvent.click(await screen.findByLabelText("Leave"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(seen.calls).toBe(0);
   });
 
@@ -191,7 +193,7 @@ describe("the crop, opened from the head's change badge", () => {
     server.use(myProfileHandler());
     draw();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
-    expect(screen.queryByTestId("avatar-crop")).toBeNull();
+    expect(screen.queryByTestId("avatarCrop")).toBeNull();
   });
 
   it("opens the picture's own seal from Next, never the edit (AvatarCrop.md:17)", async () => {
@@ -200,11 +202,95 @@ describe("the crop, opened from the head's change badge", () => {
     const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
     server.use(myProfileHandler(), uploadHandler("m-9"), capturingPrepare(seen));
     const signer = draw();
-    fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
     expect(await screen.findByTestId("avatar-seal")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-edit")).toBeNull();
     // Next stages the change and signs nothing; the seal's commit does.
     expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+});
+
+// AvatarCrop.md:49-63 — a picked file refused at the pick opens the crop
+// empty, its line under the circle, Next dimmed and moving nothing on.
+describe("a pick refused at the pick, from the badge", () => {
+  function clip() {
+    return new File([new Uint8Array([0, 0, 0, 0x18]) as BlobPart], "clip.mp4", { type: "video/mp4" });
+  }
+  function movingGif() {
+    const header = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0];
+    const frame = [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0x00];
+    return new File([new Uint8Array([...header, ...frame, ...frame, 0x3b]) as BlobPart], "wave.gif", { type: "image/gif" });
+  }
+  function undecodable() {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => {
+        throw new DOMException("The source image could not be decoded.", "InvalidStateError");
+      }),
+    );
+    return new File([new Uint8Array([1, 2, 3]) as BlobPart], "face.heic", { type: "image/heic" });
+  }
+
+  it.each([
+    ["a video", () => clip(), "That file isn't a picture CoGra can read."],
+    ["a moving GIF", () => movingGif(), "That GIF moves, and CoGra can't take a moving GIF here. A still one is fine."],
+    ["a file this browser cannot decode", () => undecodable(), "That file isn't a picture CoGra can read."],
+  ])("opens the crop empty under the line for %s, uploading nothing", async (_kind, picked, line) => {
+    installEncoder();
+    holdPicture(picked());
+    const upload = vi.fn();
+    server.use(
+      myProfileHandler(),
+      gqlLink.mutation("UploadMedia", () => {
+        upload();
+        return HttpResponse.json({ data: { uploadMedia: null } });
+      }),
+    );
+    draw();
+    expect((await screen.findByTestId("avatarCrop.refusal")).textContent).toBe(line);
+    expect(screen.getByTestId("avatar-crop-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.viewport")).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Zoom" })).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("avatar-seal")).toBeNull();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the profile from the arrow, the refused pick let go", async () => {
+    installEncoder();
+    holdPicture(clip());
+    server.use(myProfileHandler());
+    draw();
+    await screen.findByTestId("avatarCrop.refusal");
+    fireEvent.click(screen.getByLabelText("Back to your profile"));
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
+    expect(heldPicture()).toBeNull();
+  });
+
+  it("frames a good pick made after a refused one", async () => {
+    installEncoder();
+    holdPicture(clip());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
+    const first = renderWithProviders(<AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: signedInStore(),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId("avatarCrop.refusal");
+    fireEvent.click(screen.getByLabelText("Back to your profile"));
+    first.unmount();
+    // The badge again, a picture this time.
+    holdPicture(face());
+    draw();
+    expect(await screen.findByTestId("avatarCrop.viewport")).toBeInTheDocument();
+    expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    expect(screen.queryByTestId("avatar-crop-empty")).toBeNull();
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    expect(await screen.findByTestId("avatar-seal")).toBeInTheDocument();
   });
 });
 
@@ -215,12 +301,15 @@ describe("the avatar-only prepare", () => {
     const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
     server.use(myProfileHandler(), uploadHandler("m-9"), capturingPrepare(seen));
     draw();
-    fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
     await screen.findByTestId("avatar-seal");
-    expect(seen.input).toEqual({ avatarMediaId: "m-9" });
+    // The prepare rides the press, once the picture is up.
+    expect(seen.calls).toBe(0);
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    await waitFor(() => expect(seen.input).toEqual({ avatarMediaId: "m-9" }));
   });
 
-  it("keeps today's line on the crop for a picture over the cap, uploading nothing (held at design)", async () => {
+  it("refuses a picture over the cap on the crop, uploading nothing (AvatarCrop.md:43, :55)", async () => {
     installEncoder(PICTURE_MAX_BYTES + 1);
     holdPicture(face());
     const upload = vi.fn();
@@ -232,8 +321,8 @@ describe("the avatar-only prepare", () => {
       }),
     );
     draw();
-    fireEvent.click(await screen.findByTestId("avatar-crop-next"));
-    expect(await screen.findByTestId("avatar-crop-refused")).toHaveTextContent(TOO_BIG_PICTURE);
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    expect(await screen.findByTestId("avatarCrop.refusal")).toHaveTextContent(TOO_BIG_PICTURE);
     expect(upload).not.toHaveBeenCalled();
     expect(screen.queryByTestId("avatar-seal")).toBeNull();
   });
@@ -247,7 +336,7 @@ describe("the picture's seal in its flow", () => {
     const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
     server.use(myProfileHandler(), uploadHandler("m-9"), capturingPrepare(seen));
     draw(signer);
-    fireEvent.click(await screen.findByTestId("avatar-crop-next"));
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
     await screen.findByTestId("avatar-seal");
     return signer;
   }
@@ -255,28 +344,41 @@ describe("the picture's seal in its flow", () => {
   it("signs the change, lands on the profile and confirms in the snackbar", async () => {
     const signer = await toSeal();
     fireEvent.click(screen.getByTestId("avatar-seal-sign"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(
       "Signed — your profile shows it now, still settling.",
     );
+    // AvatarSeal.md:37 "the profile shows the change": the head wears the new
+    // picture — and no other field — until its next read answers.
+    expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  // W-HUSK-COMPARE-ATTACHED (AvatarSeal.md, the key-absent notice): a slot key
+  // the account has not attached is no key here, and nothing signs.
+  it("puts the key-absent notice there when this browser's key is not the account's attached key", async () => {
+    server.use(meAttachedElsewhere());
+    const signer = await toSeal();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatar-seal-key-absent")).toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
   it("brings the crop back, one stage behind, from Back and the arrow (AvatarSeal.md:41-43)", async () => {
     await toSeal();
     fireEvent.click(screen.getByTestId("avatar-seal-back"));
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("avatar-crop-next"));
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
     await screen.findByTestId("avatar-seal");
     fireEvent.click(screen.getByLabelText("Back a step"));
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
 
   it("leaves the flow from the X, nothing signed (AvatarSeal.md:45)", async () => {
     const signer = await toSeal();
     fireEvent.click(screen.getByLabelText("Leave"));
-    expect(push).toHaveBeenCalledWith("/profile");
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
@@ -291,6 +393,219 @@ describe("the picture's seal in its flow", () => {
     fireEvent.click(screen.getByTestId("avatar-seal-sign"));
     expect(await screen.findByTestId("avatar-seal-bug")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("avatar-seal-not-now"));
-    expect(await screen.findByTestId("avatar-crop")).toBeInTheDocument();
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
+  });
+});
+
+/** An upload the test answers when it chooses: ok, a failure, or the server's refusal. */
+function heldUpload() {
+  let answer: (how: "ok" | "fail" | "refuse") => void = () => {};
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("UploadMedia", async () => {
+    calls.count += 1;
+    const how = await new Promise<"ok" | "fail" | "refuse">((resolve) => {
+      answer = resolve;
+    });
+    if (how === "fail") return HttpResponse.error();
+    if (how === "refuse") {
+      return HttpResponse.json({
+        data: {
+          uploadMedia: {
+            __typename: "UploadMediaPayload",
+            media: null,
+            userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "not a picture", field: ["file"] }],
+          },
+        },
+      });
+    }
+    return HttpResponse.json({
+      data: {
+        uploadMedia: {
+          __typename: "UploadMediaPayload",
+          media: {
+            __typename: "MediaAttachment",
+            id: "m-9",
+            url: "https://media.test/m-9.webp",
+            altText: null,
+            status: "NORMAL",
+            mimeType: "image/webp",
+            options: { __typename: "MediaOptions", aspectRatio: "1:1", durationMs: null },
+            coverMedia: null,
+            coverTaken: false,
+            state: "READY",
+            failureReason: null,
+            digest: ENCODED_DIGEST,
+            uploadDigest: ENCODED_DIGEST,
+          },
+          userErrors: [],
+        },
+      },
+    });
+  });
+  return { handler, calls, answer: (how: "ok" | "fail" | "refuse") => answer(how) };
+}
+
+// AvatarSeal.md:13-23 — the seal opens at once, its upload behind the gate;
+// a press held at the gate is the act (design/readme.md, round 50).
+describe("the picture's seal waits on its upload", () => {
+  async function toGate(signer = fakeWriteSigner()) {
+    installEncoder();
+    holdPicture(face());
+    const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
+    const upload = heldUpload();
+    server.use(myProfileHandler(), upload.handler, capturingPrepare(seen));
+    draw(signer);
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    await screen.findByTestId("avatar-seal");
+    await waitFor(() => expect(upload.calls.count).toBe(1));
+    return { signer, seen, upload };
+  }
+
+  it("opens before the picture is up, the gate running over the foot and Sign the change live (:13)", async () => {
+    await toGate();
+    const gate = screen.getByTestId("avatarSeal.gate");
+    expect(gate).toHaveAttribute("data-testid-key", "uploading");
+    expect(screen.getByTestId("avatarSeal.gate.line")).toHaveTextContent(
+      "Uploading 0 of 1 — signing waits for the picture.",
+    );
+    expect(screen.getByTestId("avatar-seal-sign")).toBeEnabled();
+  });
+
+  it("holds a press until the picture is up, then prepares and signs once (:13)", async () => {
+    const { signer, seen, upload } = await toGate();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    // From the press itself Back reads Close (:63).
+    expect(await screen.findByTestId("avatar-seal-back")).toHaveTextContent("Close");
+    expect(seen.calls).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    upload.answer("ok");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(seen.input).toEqual({ avatarMediaId: "m-9" });
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+    expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  it("reads the gate's fault with Retry and disables the commit when the upload fails, no Remove it (:15, :19)", async () => {
+    const { upload } = await toGate();
+    upload.answer("fail");
+    const gate = await screen.findByTestId("avatarSeal.gate.message");
+    expect(gate).toHaveTextContent("One picture didn't upload.");
+    expect(gate).toHaveClass("text-error");
+    expect(screen.getByTestId("avatarSeal.gate.wait")).toHaveTextContent("Signing waits for it.");
+    expect(screen.getByTestId("avatarSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+    expect(screen.getByTestId("avatarSeal.gate.retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("avatar-seal-sign")).toBeDisabled();
+    expect(screen.queryByText("Remove it")).toBeNull();
+  });
+
+  it("drops a held press when its upload fails: Sign the change and Back again, nothing signed (:21)", async () => {
+    const { signer, seen, upload } = await toGate();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatar-seal-back")).toHaveTextContent("Close");
+    upload.answer("fail");
+    await screen.findByTestId("avatarSeal.gate.message");
+    await waitFor(() => expect(screen.getByTestId("avatar-seal-back")).toHaveTextContent("Back"));
+    expect(screen.getByTestId("avatar-seal-sign")).toHaveTextContent("Sign the change");
+    expect(seen.calls).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("starts the upload again from Retry, the gate running and the commit live, signing nothing until pressed (:23)", async () => {
+    const { signer, upload } = await toGate();
+    upload.answer("fail");
+    fireEvent.click(await screen.findByTestId("avatarSeal.gate.retry"));
+    await waitFor(() => expect(upload.calls.count).toBe(2));
+    expect(screen.getByTestId("avatarSeal.gate.line")).toHaveTextContent(
+      "Uploading 0 of 1 — signing waits for the picture.",
+    );
+    expect(screen.getByTestId("avatar-seal-sign")).toBeEnabled();
+    upload.answer("ok");
+    await waitFor(() => expect(screen.queryByTestId("avatarSeal.gate")).toBeNull());
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
+  });
+
+  it("reads a refused upload's fact alone, no Retry, the commit disabled and Back to the crop (:17)", async () => {
+    const { upload } = await toGate();
+    upload.answer("refuse");
+    const message = await screen.findByTestId("avatarSeal.gate.message");
+    expect(message).toHaveTextContent("One picture didn't upload.");
+    expect(message).toHaveClass("text-error");
+    expect(screen.getByTestId("avatarSeal.gate")).toHaveAttribute("data-testid-key", "upload-refused");
+    expect(screen.queryByTestId("avatarSeal.gate.wait")).toBeNull();
+    expect(screen.queryByTestId("avatarSeal.gate.retry")).toBeNull();
+    expect(screen.getByTestId("avatar-seal-sign")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    expect(await screen.findByTestId("avatarCrop")).toBeInTheDocument();
+  });
+
+  it("goes on after Close on a held press: the upload finishes and the signing proceeds (:65; readme)", async () => {
+    const { signer, upload } = await toGate();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    fireEvent.click(await screen.findByTestId("avatar-seal-back"));
+    expect(push).toHaveBeenCalledWith("/profile", { scroll: false });
+    upload.answer("ok");
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
+  });
+});
+
+// AvatarCrop.md:23-29 — from the badge, the crop holds while the last profile
+// or picture change has not landed, and lets go once it lands.
+describe("the crop holds while the last change settles", () => {
+  function standingHandler(states: readonly ("PENDING" | "LANDED")[]) {
+    let read = 0;
+    return gqlLink.query("MyProfileStanding", () => {
+      const state = states[Math.min(read, states.length - 1)];
+      read += 1;
+      return HttpResponse.json({
+        data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state } } },
+      });
+    });
+  }
+
+  function drawHeld(pollMs: number) {
+    renderWithProviders(
+      <AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={pollMs} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+  }
+
+  it("keeps Next inert under the settling line, the seal never opening", async () => {
+    installEncoder();
+    holdPicture(face());
+    const seen = { calls: 0 };
+    server.use(myProfileHandler(), capturingPrepare(seen), standingHandler(["PENDING"]));
+    drawHeld(60_000);
+    expect(await screen.findByTestId("avatarCrop.settling.line")).toHaveTextContent(
+      "Your last change is still settling.",
+    );
+    const next = screen.getByTestId("avatarCrop.next");
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(screen.queryByTestId("avatar-seal")).toBeNull();
+    expect(seen.calls).toBe(0);
+  });
+
+  it("lets Next answer once the last change lands", async () => {
+    installEncoder();
+    holdPicture(face());
+    server.use(myProfileHandler(), standingHandler(["PENDING", "LANDED"]));
+    drawHeld(20);
+    await screen.findByTestId("avatarCrop.settling");
+    await waitFor(() => expect(screen.queryByTestId("avatarCrop.settling")).toBeNull());
+    expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+  });
+
+  it("holds nothing when the profile reads landed", async () => {
+    installEncoder();
+    holdPicture(face());
+    server.use(myProfileHandler(), standingHandler(["LANDED"]));
+    drawHeld(60_000);
+    await screen.findByRole("heading", { name: "Your picture" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("avatarCrop.settling")).toBeNull();
+    expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
   });
 });

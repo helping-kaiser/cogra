@@ -15,6 +15,7 @@
 // - :53-55 the back arrow's noun table: `back-origin.test.ts`; :59 the lit
 //   slot: `shell.test.tsx`.
 
+import { InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { byNode } from "@/test/data-node";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { chroniclePage } from "@/test/chronicle";
 import { commentsPage, profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
@@ -35,8 +37,9 @@ import { stanceHandlers } from "@/test/stance";
 import { ProfileScreen } from "./profile-view";
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
 
 const server = startMswServer(
@@ -128,41 +131,32 @@ function servePosts(pages: Record<string, { posts: PostView[]; next: string | nu
 function serveChronicle(): (string | null)[] {
   const families: (string | null)[] = [];
   server.use(
-    gqlLink.query("AuthorRecords", ({ variables }) => {
+    gqlLink.query("ProfileChronicle", ({ variables }) => {
       families.push((variables as { family?: string | null }).family ?? null);
-      return HttpResponse.json({
-        data: {
-          records: {
-            __typename: "RecordConnection",
-            edges: [
-              {
-                __typename: "RecordEdge",
-                node: {
-                  __typename: "Record",
-                  id: "act:1",
-                  family: "PUBLISH",
-                  act: "GENESIS",
-                  targetId: "mint:act:1",
-                  terminalId: null,
-                  landedAt: new Date(Date.now() - 86_400_000).toISOString(),
-                  pDirected: 0,
-                  pInterest: 0,
-                  severed: null,
-                  target: {
-                    __typename: "Post",
-                    id: "p1",
-                    title: { __typename: "ModeratedText", value: "The long way home" },
-                    content: { __typename: "ModeratedText", value: "Body" },
-                    removal: null,
-                  },
-                  terminal: null,
-                },
-              },
-            ],
-            pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+      return HttpResponse.json(
+        chroniclePage([
+          {
+            __typename: "Record",
+            id: "act:1",
+            family: "PUBLISH",
+            act: "GENESIS",
+            targetId: "mint:act:1",
+            terminalId: null,
+            landedAt: new Date(Date.now() - 86_400_000).toISOString(),
+            pDirected: 0,
+            pInterest: 0,
+            severed: null,
+            target: {
+              __typename: "Post",
+              id: "p1",
+              title: { __typename: "ModeratedText", value: "The long way home" },
+              content: { __typename: "ModeratedText", value: "Body" },
+              removal: null,
+            },
+            terminal: null,
           },
-        },
-      });
+        ]),
+      );
     }),
   );
   return families;
@@ -187,9 +181,37 @@ async function openPostsTab() {
 const cardIds = () =>
   screen.getAllByTestId(byNode("profile.posts.card")).map((card) => card.getAttribute("data-testid-key"));
 
+/** Whether a tab of the row stands lit. */
+const lit = (tab: "postsTab" | "commentsTab" | "everythingTab") =>
+  screen.getByTestId(byNode(`profile.tabRow.${tab}`)).getAttribute("aria-pressed");
+
+/**
+ * Open Ada's profile from the feed, switch to Comments, leave by `leave`, then
+ * open it from the feed again: the second opening must land on Posts.
+ */
+async function leaveOnComments(leave: () => void) {
+  serveAda();
+  serveChronicle();
+  servePosts({ "": { posts: [adas("p1")], next: null } });
+  server.use(
+    gqlLink.query("ProfileComments", () => HttpResponse.json({ data: commentsPage("u-ada", [profileComment("c1")]) })),
+  );
+  const left = renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+  await screen.findByTestId(byNode("profile.identity.name"));
+  fireEvent.click(screen.getByTestId(byNode("profile.tabRow.commentsTab")));
+  await screen.findByTestId(byNode("profile.comments.commentCard", "c1"));
+  leave();
+  left.unmount();
+  const again = renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+  await waitFor(() => expect(lit("postsTab")).toBe("true"));
+  expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+  again.unmount();
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   push.mockReset();
+  replace.mockReset();
   forgetAllProfileViews();
   forgetStream();
 });
@@ -252,7 +274,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     expect(screen.getByTestId(byNode("profile.identity.name"))).toBe(name);
     // :21 — Everything: the chronicle.
     fireEvent.click(screen.getByTestId(byNode("profile.tabRow.everythingTab")));
-    await waitFor(() => expect(families).toEqual([null, null]));
+    await waitFor(() => expect(families).toEqual([null]));
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
   });
 
@@ -406,25 +428,152 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     expect(screen.getByTestId(byNode("profile.header.back"))).toHaveAttribute("aria-label", "Back to Saved");
   });
 
-  it("a_profile_opened_afresh_or_left_off_the_posts_view_lands_on_everything", async () => {
-    // Every profile board draws the reader landing on Everything: the held
-    // view is a return's, never a new opening's.
+  it("a_profile_opened_afresh_lands_on_posts_never_on_the_view_held", async () => {
+    // ProfileOther.md:21 — another's profile lands on Posts from any door: the
+    // held view is a return's, never a new opening's.
     serveAda();
     const families = serveChronicle();
+    server.use(
+      gqlLink.query("ProfileComments", () =>
+        HttpResponse.json({ data: commentsPage("u-ada", [profileComment("c1")]) }),
+      ),
+    );
     servePosts({ "": { posts: [adas("p1")], next: null } });
     const first = renderWithProviders(<ProfileScreen handle="ada" from="saved" />);
-    await openPostsTab();
+    await screen.findByTestId("profile-posts");
+    fireEvent.click(screen.getByTestId(byNode("profile.tabRow.commentsTab")));
+    await screen.findByTestId(byNode("profile.comments.commentCard", "c1"));
     first.unmount();
     // Opened from another list, it is a new opening.
     const fresh = renderWithProviders(<ProfileScreen handle="ada" from="history" />);
-    await screen.findByTestId(byNode("profile.chronicle.act", "1"));
-    expect(screen.queryByTestId("profile-posts")).toBeNull();
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("profile.tabRow.postsTab"))).toHaveAttribute("aria-pressed", "true");
     fresh.unmount();
     // And the fresh opening let the held view go.
+    renderWithProviders(<ProfileScreen handle="ada" from="saved" />);
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(families).toEqual([]);
+  });
+
+  // THE LANDING (ProfilePosts.md:5, ProfileOther.md:21; the own profile's
+  // Profile.md:25, ProfilePostsOwn.md:3): every profile lands with the Posts
+  // tab lit and the posts view below it, from any door, for a guest and for a
+  // signed-in reader alike — and reads that view alone, never the chronicle.
+  it("anothers_profile_lands_on_posts_for_a_guest_reading_the_posts_view_alone", async () => {
+    serveAda();
+    const families = serveChronicle();
+    const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
     renderWithProviders(<ProfileScreen handle="ada" />);
-    await screen.findByTestId(byNode("profile.chronicle.act", "1"));
-    expect(screen.queryByTestId("profile-posts")).toBeNull();
-    expect(families.every((family) => family === null)).toBe(true);
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(lit("postsTab")).toBe("true");
+    expect(lit("everythingTab")).toBe("false");
+    expect(reads).toEqual([{ id: "u-ada", after: null }]);
+    expect(families).toEqual([]);
+  });
+
+  it("anothers_profile_lands_on_posts_for_a_signed_in_reader", async () => {
+    server.use(meAs("u1", "pixel"));
+    serveAda();
+    const families = serveChronicle();
+    const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle="ada" />, { store: signedIn() });
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(lit("postsTab")).toBe("true");
+    expect(reads).toHaveLength(1);
+    expect(families).toEqual([]);
+  });
+
+  it("the_readers_own_profile_lands_on_posts_from_its_root", async () => {
+    // Profile.md:25 — "NEVER it lands on Everything or Comments".
+    serveOwn();
+    const families = serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle={null} />, { store: signedIn("u-ada") });
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(lit("postsTab")).toBe("true");
+    expect(families).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  // Profile.md, "WHEN the reader's own profile is tapped from anywhere" (jakob
+  // 2026-12-04, question 6): the Profile tab opens at its root, never a
+  // drill-in in another tab's stack, never a back arrow over it.
+  it("the_readers_own_profile_reached_by_its_handle_hands_over_to_the_profile_tab_root", async () => {
+    serveOwn();
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />, { store: signedIn("u-ada") });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
+    expect(screen.queryByTestId(byNode("profile.header.back"))).toBeNull();
+    expect(screen.queryByTestId(byNode("profile.identity.name"))).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("the_readers_own_profile_by_its_handle_draws_no_drill_in_frame_once_the_viewer_was_read", async () => {
+    // The page load read the viewer already (the root's own read): the route
+    // hands over before its first frame, the back arrow never drawn.
+    serveOwn();
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    const cache = new InMemoryCache();
+    const root = renderWithProviders(<ProfileScreen handle={null} />, { store: signedIn("u-ada"), cache });
+    await screen.findByTestId("profile-posts");
+    root.unmount();
+    renderWithProviders(<ProfileScreen handle="ada" from="reel" />, { store: signedIn("u-ada"), cache });
+    expect(screen.queryByTestId(byNode("profile.header.back"))).toBeNull();
+    expect(screen.queryByTestId("profile-loading")).toBeNull();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile"));
+  });
+
+  it("someone_elses_profile_by_its_handle_stays_a_drill_in", async () => {
+    server.use(meAs("u1", "pixel"));
+    serveAda();
+    serveChronicle();
+    servePosts({ "": { posts: [adas("p1")], next: null } });
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />, { store: signedIn() });
+    expect(await screen.findByTestId("profile-posts")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("profile.header.back"))).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("the_way_back_from_an_everything_act_returns_to_everything_as_it_was_left", async () => {
+    // ProfileOther.md:101 — "the reader returns to where they came from, in the
+    // state they left it": a post opened from the chronicle comes back on it.
+    serveAda();
+    const families = serveChronicle();
+    const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
+    const left = renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    await screen.findByTestId("profile-posts");
+    fireEvent.click(screen.getByTestId(byNode("profile.tabRow.everythingTab")));
+    const act = await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+    fireEvent.click(act.querySelector("a")!);
+    left.unmount();
+    renderWithProviders(<ProfileScreen handle="ada" from="feed" />);
+    expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+    expect(lit("everythingTab")).toBe("true");
+    await screen.findByTestId(byNode("profile.identity.name"));
+    // Neither view is read again.
+    expect(families).toHaveLength(1);
+    expect(reads).toHaveLength(1);
+  });
+
+  it("a_profile_left_by_its_own_back_arrow_lands_on_posts_when_opened_again", async () => {
+    // ProfileOther.md:21 — the feed's chip opens the profile with the same
+    // origin its way back carries; leaving by the bar's arrow is no card's door.
+    await leaveOnComments(() => fireEvent.click(screen.getByTestId(byNode("profile.header.back"))));
+  });
+
+  it("a_profile_left_by_a_door_outside_the_page_or_the_browsers_back_lands_on_posts", async () => {
+    // The bottom bar's slots and the browser's own back stand outside the page:
+    // the next opening is a new one (ProfileOther.md:21).
+    const outside = document.createElement("a");
+    outside.href = "/feed";
+    document.body.appendChild(outside);
+    await leaveOnComments(() => fireEvent.click(outside));
+    await leaveOnComments(() => window.dispatchEvent(new PopStateEvent("popstate")));
+    outside.remove();
   });
 
   it("the_next_page_arrives_in_place_and_a_failed_one_says_so_with_retry", async () => {
@@ -452,7 +601,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_pull_at_the_top_refreshes_the_profile_and_keeps_the_posts_view", async () => {
-    // ProfilePosts.md:57.
+    // ProfilePosts.md:83.
     serveAda();
     const families = serveChronicle();
     const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
@@ -469,7 +618,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     pullsAtTop(scroller, PULL_THRESHOLD);
     await waitFor(() => expect(reads).toHaveLength(2));
     expect(screen.getByTestId("profile-posts")).toBeInTheDocument();
-    expect(families).toEqual([null]);
+    expect(families).toEqual([]);
     scroller.remove();
   });
 });
@@ -500,18 +649,6 @@ describe("the profile's doors carry the origin it was opened with", () => {
     renderWithProviders(<ProfileScreen handle="ada" />);
     await openPostsTab();
     expect(screen.getByTestId("profile-post-p1-link")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
-  });
-
-  // W-REEL-OWN-BACK-NOUN (Reel.md:85; ProfilePosts.md:45).
-  it("your_own_profile_reached_by_handle_opens_a_stream_back_to_your_profile_in_its_stack", async () => {
-    server.use(meAs("u-ada", "ada"));
-    serveAda();
-    serveChronicle();
-    servePosts({ "": { posts: [adas("v1", "9:16")], next: null } });
-    renderWithProviders(<ProfileScreen handle="ada" from="search" />, { store: signedIn("u-ada") });
-    await openPostsTab();
-    fireEvent.click(screen.getByTestId("profile-post-v1-stream-link"));
-    expect(streamBack(heldStream()!.snapshot.origin)).toEqual({ href: "/u/ada?from=search", label: "Back to your profile" });
   });
 });
 

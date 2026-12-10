@@ -626,7 +626,7 @@
       "x": -5930,
       "y": 0,
       "w": 5510,
-      "h": 4361,
+      "h": 4646,
       "page": "comments",
       "title": "Comments · flow map"
     },
@@ -635,7 +635,7 @@
       "x": -9700,
       "y": 0,
       "w": 9280,
-      "h": 6349,
+      "h": 6491,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -760,6 +760,15 @@
       "file": "PostNotFound.dc.html",
       "title": "Post · no such post",
       "x": 2880,
+      "y": 4676,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
+      "file": "PostUnreachable.dc.html",
+      "title": "Post · can't reach the server",
+      "x": 4800,
       "y": 4676,
       "w": 390,
       "h": 844,

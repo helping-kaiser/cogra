@@ -14,6 +14,7 @@ import { RankedFeed, type FeedIo } from "@/lib/feed/ranked-feed";
 import { feedOrigin } from "./origins";
 import {
   atTheEnd,
+  emptied,
   forgetStream,
   heldStream,
   onScreen,
@@ -57,10 +58,10 @@ function pages(script: (OriginPage | "fault")[]): { load: LoadOrigin; asked: () 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("what the stream carries (Reel.md:3)", () => {
-  it("the_stream_is_the_derived_list_narrowed_to_portrait_clips_in_order", () => {
+  it("the_stream_is_the_derived_list_narrowed_to_portrait_and_square_clips_in_order", () => {
     const rows = [post("a"), post("wide", "16:9"), post("b", "3:4"), post("sq", "1:1"), post("ph", "photo"), post("c")];
     const stream = openStream({ origin: { kind: "feed" }, rows, startId: "b" });
-    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "c"]);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "sq", "c"]);
     expect(onScreen(stream.snapshot)?.id).toBe("b");
   });
 
@@ -120,10 +121,10 @@ describe("the swipe grammar (Reel.md:31-43)", () => {
 });
 
 describe("past the clips loaded (Reel.md:45-47; the fill rule)", () => {
-  it("a_window_with_no_portrait_clip_loads_the_next", async () => {
+  it("a_window_with_no_stream_clip_loads_the_next", async () => {
     const origin = pages([
       { rows: [post("w1", "16:9"), post("p1", "photo")], hasMore: true },
-      { rows: [post("sq", "1:1")], hasMore: true },
+      { rows: [post("un", null)], hasMore: true },
       { rows: [post("d")], hasMore: true },
     ]);
     const stream = openStream({ origin: { kind: "feed" }, rows: [post("a")], startId: "a", more: origin.load, hasMore: true });
@@ -306,5 +307,93 @@ describe("the origin the stream's doors carry", () => {
     [{ kind: "profile", handle: "ada", own: false, from: "opinions:tobias/saved" } as const, "u:ada/opinions:tobias/saved"],
   ])("%o → %s", (origin, token) => {
     expect(streamOriginToken(origin)).toBe(token);
+  });
+});
+
+// AFTER A HIDE ON THE STREAM (ReelMenu.md: "that person's clips leave the
+// stream at once, the one on screen too AND the next clip takes the screen";
+// jakob 2026-11-30, question 29.4, as round 73 places it).
+describe("a hide on the stream (ReelMenu.md; jakob 2026-11-30, 29.4)", () => {
+  const by = (id: string, author: string) => post(id, "9:16", { author: { id: author } });
+  const mixed = () => [by("a", "mira"), by("b", "sol"), by("c", "mira"), by("d", "sol"), by("e", "mira")];
+  const hiddenOf = (...people: string[]) => {
+    const set = new Set(people);
+    return (author: string) => set.has(author);
+  };
+
+  it("the_hidden_persons_clips_leave_and_the_next_clip_takes_the_screen", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: mixed(), startId: "c" });
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    expect(ids(stream.snapshot.clips)).toEqual(["b", "d"]);
+    expect(onScreen(stream.snapshot)?.id).toBe("d");
+  });
+
+  it("undo_puts_the_clips_back_in_their_places_and_the_screen_stays_on_its_clip", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: mixed(), startId: "c" });
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    stream.syncHidden(hiddenOf(), true);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(onScreen(stream.snapshot)?.id).toBe("d");
+  });
+
+  it("a_hidden_last_clip_hands_the_screen_to_the_one_before_with_the_end_line", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: mixed(), startId: "e" });
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    expect(onScreen(stream.snapshot)?.id).toBe("d");
+    expect(atTheEnd(stream.snapshot)).toBe(true);
+  });
+
+  it("a_stream_of_only_their_clips_stays_emptied_and_undo_stands_it_as_it_was", () => {
+    const rows = [by("a", "mira"), by("c", "mira"), by("e", "mira")];
+    const stream = openStream({ origin: { kind: "profile", handle: "mira", own: false }, rows, startId: "c" });
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    expect(emptied(stream.snapshot)).toBe(true);
+    expect(onScreen(stream.snapshot)).toBeUndefined();
+    expect(heldStream()).toBe(stream);
+    stream.syncHidden(hiddenOf(), true);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "c", "e"]);
+    expect(onScreen(stream.snapshot)?.id).toBe("c");
+  });
+
+  it("a_person_hidden_before_the_stream_opened_keeps_their_clips — the list it was opened from carries them", () => {
+    const rows = [by("a", "mira"), by("c", "mira")];
+    const stream = openStream({ origin: { kind: "profile", handle: "mira", own: false }, rows, startId: "c" });
+    stream.syncHidden(hiddenOf("mira"), true);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "c"]);
+    // Unhidden from the menu's Unhide row, then hidden again: now they leave.
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    expect(emptied(stream.snapshot)).toBe(true);
+  });
+
+  it("nothing_leaves_before_the_hidden_set_is_known", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: mixed(), startId: "a" });
+    stream.syncHidden(hiddenOf("mira"), false);
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("a_page_arriving_after_a_hide_brings_none_of_their_clips", async () => {
+    const more = pages([{ rows: [by("f", "mira"), by("g", "sol")], hasMore: false }]);
+    const stream = openStream({ origin: { kind: "feed" }, rows: [by("a", "sol")], startId: "a", more: more.load, hasMore: true });
+    stream.syncHidden(hiddenOf(), true);
+    stream.syncHidden(hiddenOf("mira"), true);
+    await flush();
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "g"]);
+    expect(onScreen(stream.snapshot)?.id).toBe("a");
+  });
+});
+
+// A REMOVAL'S MARK (ReelMenu.md: "the stream stays on it"; round 73, 29.5).
+describe("a removal on the stream", () => {
+  it("replace_stands_the_marked_clip_in_place_and_nothing_moves", () => {
+    const stream = openStream({ origin: { kind: "feed" }, rows: [post("a"), post("b")], startId: "b" });
+    stream.replace(post("b", "9:16", { removal: { at: "now", by: "AUTHOR" } }));
+    expect(onScreen(stream.snapshot)?.id).toBe("b");
+    expect(onScreen(stream.snapshot)?.removal).toEqual({ at: "now", by: "AUTHOR" });
+    expect(ids(stream.snapshot.clips)).toEqual(["a", "b"]);
   });
 });

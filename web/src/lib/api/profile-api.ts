@@ -7,16 +7,17 @@
 import type { ApolloClient } from "@apollo/client";
 
 import {
-  AuthorRecordsDocument,
   MyProfileDocument,
   PrepareProfileUpdateDocument,
+  ProfileChronicleDocument,
   ProfileCommentsDocument,
   ProfileFiguresDocument,
   ProfilePostsDocument,
   UserProfileDocument,
-  type AuthorRecordsQuery,
+  type ProfileChronicleQuery,
   type UserProfileQuery,
 } from "@/__generated__/graphql";
+import { removalMark } from "@/lib/stance/kept-preview";
 import type { CommentFeedView } from "@/lib/ui/comment-feed-card";
 import { fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
 import { stagedFromPrepared, type StagedWriteView } from "./writes-api";
@@ -25,11 +26,12 @@ import type { Page, PostView } from "./content-api";
 export type ProfileView = NonNullable<UserProfileQuery["user"]>;
 
 /**
- * The profile's tabs (`CHRONICLE_TABS`). Every profile board draws the
- * reader landing on Everything, the one tab the chronicle stands on: Posts
+ * The profile's tabs (`CHRONICLE_TABS`). Every profile lands on Posts, from
+ * any door (ProfilePosts.md:5, ProfileOther.md:21, Profile.md:25): Posts
  * lists the person's posts as post cards (ProfilePosts.md:3,
  * `fetchProfilePosts`), Comments their comments as comment cards
- * (ProfileComments.md:3, `fetchProfileComments`).
+ * (ProfileComments.md:3, `fetchProfileComments`), Everything is the one tab
+ * the chronicle stands on.
  */
 export type ChronicleFilter = "posts" | "comments" | "everything";
 
@@ -65,7 +67,40 @@ export type RecordRow = {
   cited: "post" | "comment" | "person" | null;
   /** The person a mention names, and their picture, for the avatar its disc wears. */
   mentioned: { readonly handle: string; readonly avatar: string | null } | null;
+  /**
+   * The comment the act's door lands the thread on: a tag or a citation of a
+   * comment opens the comment in its thread, landed on (Profile.md:85,
+   * ProfileOther.md:93); null for every other act.
+   */
+  commentId: string | null;
 };
+
+/**
+ * A POST OR A COMMENT THE PERSON SIGNED THAT IS STILL SETTLING, on the
+ * chronicle as its act's card (Profile.md:31, ProfileOther.md:27): the row its
+ * landed record will draw — the disc, the verb, the snippet, the door — with
+ * its age read off its signing and `Still settling` under it. Its `id` is the
+ * record it lands as (`genesisRecordId`), so the settling entry and its record
+ * are one row by key.
+ */
+export type SettlingRow = Omit<RecordRow, "landedAt"> & {
+  /**
+   * Its own `landing` read PENDING. The server serves a post or comment here
+   * only while it settles; one read LANDED in the instant its record is
+   * mirrored keeps its row, unmarked, until the next read serves the record.
+   */
+  readonly pending: boolean;
+  /** When its minting record was authored (`createdAt`): the age it reads. */
+  readonly signedAt: string;
+};
+
+/** One row of the Everything tab: a landed act, or a post or comment still settling. */
+export type ChronicleRow = RecordRow | SettlingRow;
+
+/** Whether a chronicle row is a post or comment entry rather than a landed record. */
+export function isSettlingEntry(row: ChronicleRow): row is SettlingRow {
+  return "signedAt" in row;
+}
 
 /**
  * One page of the chronicle per fetch — the server's own default, pinned
@@ -203,7 +238,11 @@ export async function fetchProfileComments(
   });
 }
 
-export type RecordNode = AuthorRecordsQuery["records"]["edges"][number]["node"];
+type ChronicleNode = NonNullable<
+  ProfileChronicleQuery["user"]
+>["chronicle"]["edges"][number]["node"];
+
+export type RecordNode = Extract<ChronicleNode, { __typename: "Record" }>;
 
 /** What a row's target is, in the chronicle's own words (`on a post`). */
 type TargetWords = { aside: string | null; snippet: string | null };
@@ -316,7 +355,13 @@ function toRow(node: RecordNode, own: boolean): RecordRow {
           : null;
   // The second line is the target's own words: a review its comment, a
   // citation the cited thing's, anything else the post or comment it names.
+  // Once that thing is removed its mark stands where its words were, and no
+  // other node's words ever fall through in their place (Profile.md:37, :39).
+  const quoted = family === "comment" || family === "citation" ? node.terminal : node.target;
+  const removed =
+    quoted?.__typename === "Post" || quoted?.__typename === "Comment" ? removalMark(quoted.removal) : null;
   const snippet =
+    removed ??
     terminalComment?.content.value ??
     (family === "citation" ? cited.snippet : null) ??
     targetPost?.title?.value ??
@@ -351,38 +396,93 @@ function toRow(node: RecordNode, own: boolean): RecordRow {
         : null,
     cited: family === "citation" ? (mentioned !== null ? "person" : node.terminal?.__typename === "Comment" ? "comment" : "post") : null,
     mentioned,
+    // A TAG OR A CITATION OF A COMMENT OPENS THE COMMENT IN ITS THREAD, LANDED
+    // ON (Profile.md:85, ProfileOther.md:93), as a comment's reference row
+    // opens it: the tagged comment is the record's target, the cited one its
+    // terminal. A removed one lands the same way, standing as its mark (:87).
+    commentId:
+      family === "tag"
+        ? (targetComment?.id ?? null)
+        : family === "citation"
+          ? (terminalComment?.id ?? null)
+          : null,
   };
 }
 
 /**
- * THE EVERYTHING TAB'S PAGE: the chronicle, every family the person signed,
- * one act to a row. The Posts and Comments tabs are card views on reads of
- * their own.
+ * A still-settling post or comment as its act's row: the verb its landed
+ * genesis record reads (`Published a post`, `Commented` — copy-voice, *The
+ * chronicle's verbs*), its own words as the snippet (a post's title, else
+ * its words), and the door its card opens on the Posts or Comments tab — the
+ * post itself, or the thread landed on the comment.
  */
-export async function fetchAuthorRecords(
+function toSettlingRow(
+  node: Extract<ChronicleNode, { __typename: "Post" | "Comment" }>,
+): SettlingRow {
+  const common = {
+    id: node.genesisRecordId,
+    aside: null,
+    face: null,
+    cited: null,
+    mentioned: null,
+    pending: node.landing.state === "PENDING",
+    signedAt: node.createdAt,
+  } as const;
+  // A removed one reads its mark where its words were (Profile.md:39).
+  const removed = removalMark(node.removal);
+  if (node.__typename === "Post") {
+    return {
+      ...common,
+      kind: "post",
+      label: "Published a post",
+      snippet: removed ?? node.title.value ?? node.content.value ?? null,
+      postId: node.postId,
+      commentId: null,
+    };
+  }
+  return {
+    ...common,
+    kind: "comment",
+    label: "Commented",
+    snippet: removed ?? node.content.value ?? null,
+    postId: node.post?.id ?? null,
+    commentId: node.commentId,
+  };
+}
+
+/**
+ * THE EVERYTHING TAB'S PAGE (`User.chronicle`): the chronicle, every family
+ * the person signed, one act to a row — the posts and comments still settling
+ * first, newest signed first, then the landed acts newest first, in the order
+ * the server pages them (Profile.md:31, ProfileOther.md:27). The Posts and
+ * Comments tabs are card views on reads of their own.
+ */
+export async function fetchProfileChronicle(
   client: ApolloClient,
-  authorId: string,
+  id: string,
   after: string | null = null,
   /** The reader's own chronicle, whose profile updates say `your`. */
   own = false,
-): Promise<Outcome<Page<RecordRow>>> {
+): Promise<Outcome<Page<ChronicleRow>>> {
   const fetched = await fetchOutcome(() =>
     client.query({
-      query: AuthorRecordsDocument,
-      variables: {
-        author: authorId,
-        first: PROFILE_PAGE_SIZE,
-        after,
-      },
+      query: ProfileChronicleDocument,
+      variables: { id, first: PROFILE_PAGE_SIZE, after },
       fetchPolicy: "network-only",
     }),
   );
   if (fetched.kind !== "success") return fetched;
-  const records = fetched.value.records;
+  const chronicle = fetched.value.user?.chronicle;
+  if (chronicle === undefined) return success({ items: [], endCursor: null, hasNextPage: false });
+  // Every entry in the order served: no client-side merge or sort.
+  const items: ChronicleRow[] = [];
+  for (const { node } of chronicle.edges) {
+    items.push(node.__typename === "Record" ? toRow(node, own) : toSettlingRow(node));
+  }
   return success({
-    items: records.edges.map((edge) => toRow(edge.node, own)),
-    endCursor: records.pageInfo.endCursor ?? null,
-    hasNextPage: records.pageInfo.hasNextPage,
+    items,
+    endCursor: chronicle.pageInfo.endCursor ?? null,
+    hasNextPage: chronicle.pageInfo.hasNextPage,
   });
 }
 

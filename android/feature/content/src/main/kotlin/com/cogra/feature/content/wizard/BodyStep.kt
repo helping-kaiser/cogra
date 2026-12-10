@@ -240,12 +240,10 @@ internal fun ColumnScope.PickStage(
  * play disc and its own × (`Remove this video`), and beside it the line that
  * says why nothing else can join and what comes next.
  *
- * **THE CAPTION IS THE SHAPE'S AND THE STEP'S** (jakob 2026-09-24, backlog
- * item 104; `ComposePickVideoCover`). A vertical clip skips the cover step
- * ([ComposeWizardState.skipsCoverStep]), so it wears the trim
- * `content_video_body_caption_vertical`; a clip whose cover was chosen
- * reads the settled fact, `A video is the whole post. This one has its
- * cover.`, because the promise of a cover step has been kept.
+ * **ONE CAPTION FOR EVERY SHAPE** (`ComposePickVideo.md:7-9`, round 42):
+ * `A video is the whole post.` whether the clip is wide, square or tall, and
+ * still once its cover was chosen (`ComposePickVideoCover`; copy-voice
+ * "Staging a video").
  */
 @Composable
 private fun PickedTray(
@@ -295,11 +293,7 @@ private fun ClipTrayRow(state: ComposeWizardState, clip: PickedAsset, onRemove: 
             testTag = "wizard_tray_0",
         )
         Text(
-            text = when {
-                state.coverModel() != null -> "A video is the whole post. This one has its cover."
-                state.skipsCoverStep -> stringResource(R.string.content_video_body_caption_vertical)
-                else -> "A video is the whole post. Its cover comes next."
-            },
+            text = stringResource(R.string.content_video_body_caption),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier

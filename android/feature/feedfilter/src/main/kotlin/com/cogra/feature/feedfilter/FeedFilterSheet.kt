@@ -111,12 +111,12 @@ private val SIGN_INDENT = DOT + DOT_GAP
 /** A sign word's drawn line (body-medium's 20): its target grows to 48 around it (ruling 92). */
 private val SIGN_LINE = 20.dp
 
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `topics`). */
+/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
 fun FeedKind.chipValue(): String = when (this) {
     FeedKind.POST -> "posts"
     FeedKind.COMMENT -> "comments"
     FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "topics"
+    FeedKind.TAG -> "tags"
 }
 
 private fun FeedForm.chipValue(): String = name.lowercase()
@@ -338,7 +338,7 @@ private fun Sections(
     // ONE TOPIC, LAST (FeedSheet.md:29-35, :53): only the topics held FOR, at
     // most one on — a second pick replaces the first, the held one's tap
     // clears it — and the door out to everything held under them.
-    if (topics.isNotEmpty()) TopicSection(staged, onStage, node / "topic", words.topicHint, topics, onOpenTopics)
+    if (topics.isNotEmpty()) TopicSection(staged, onStage, node / "tags", words.topicHint, topics, onOpenTopics)
 }
 
 private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
@@ -573,6 +573,9 @@ private fun TopicSection(
                 selected = on,
                 onClick = { onStage(staged.copy(topic = if (on) null else topic)) },
                 testTag = (node / "tag").keyed(topic.name).tag,
+                // A tag too long for the sheet ends in "…" and the chip stays
+                // inside it (`Chip.jsx` `cut`, round 62).
+                cut = true,
             )
         }
         Box(Modifier.fillMaxWidth()) {
@@ -583,7 +586,7 @@ private fun TopicSection(
                 onClick = onOpenTopics ?: {},
                 kind = ButtonKind.Text,
                 size = ButtonSize.Compact,
-                testTag = (node / "allTopics").tag,
+                testTag = (node / "allTags").tag,
             )
         }
     }

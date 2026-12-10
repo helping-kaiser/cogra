@@ -3,14 +3,15 @@
 // THE STREAM (`design/designs/canonical/screens/Reel.jsx`, `ReelSensitive.jsx`;
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609).
 //
-// A portrait clip's tap opens it: the list the clip was tapped in, narrowed to
-// clips taller than they are wide, in that list's order (Reel.md:3) — held by
+// A portrait or square clip's tap opens it: the list the clip was tapped in,
+// narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
 // `stream-session.ts`. This file is the SCREEN over that state:
 //
-// - THE GROUND is the stream's own black in the dark theme (`data-theme`,
-//   Reel.jsx:59), standing below the system status bar and never painting its
-//   strip (Reel.md:7-9): the page sets no `theme-color` and draws nothing
-//   outside its own box.
+// - THE GROUND is the stream's own black in the dark theme (`data-theme`),
+//   standing below the system status bar and never painting its strip
+//   (Reel.md:7-9): the page sets no `theme-color` and draws nothing outside
+//   its own box. It ENDS AT THE BAR'S TOP EDGE: the bar below it wears the
+//   app's theme (jakob 2026-11-30, question 29.3; round 73's `ReelFrame`).
 // - ONE CLIP ON ONE STAGE (web-stage-law.md L01, "one stage per scroll
 //   surface"): the clip on screen is the only candidate, so the stage elects
 //   it the moment it is on screen where the device allows autoplay, and
@@ -41,15 +42,21 @@ import {
   useState,
   useSyncExternalStore,
   ViewTransition,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
 
 import { isPending, readCachedPost, type PostView } from "@/lib/api/content-api";
 import { fetchFeedWindow } from "@/lib/api/feed-api";
+import { withCachedRemoval } from "@/lib/api/removal-api";
+import { useRemovalLine } from "@/lib/removal/provider";
+import { RowLine } from "@/lib/ui/row-line";
+import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
   atTheEnd,
+  emptied,
   onScreen,
   streamBack,
   streamFor,
@@ -58,23 +65,36 @@ import {
   type StreamSession,
   type StreamState,
 } from "@/lib/reel/stream-session";
+import { streamFit } from "@/lib/reel/stream-clip";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
 import { useStanding } from "@/lib/score/use-standing";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
-import { useAuthPhase } from "@/lib/session/provider";
+import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
-import { bodyIsSensitive, galleryItems, payloadIsRedacted, veilReason, veilSource } from "@/lib/ui/post-media";
+import {
+  bodyIsSensitive,
+  galleryItems,
+  payloadIsRedacted,
+  removalReason,
+  removalWhen,
+  veilReason,
+  veilSource,
+} from "@/lib/ui/post-media";
 import { useShareCapable } from "@/lib/ui/share-button";
 import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import type { PostMenuRow } from "@/lib/ui2/post-menu";
+import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { VeilContext, VisibilityGlyph, veilSourceLine } from "@/lib/ui2/media/body-veil";
+import { RemovedPlaceholder } from "@/lib/ui2/media/removed-placeholder";
 import { ReelCaption } from "@/lib/ui2/media/reel-caption";
 import { ReelPlate } from "@/lib/ui2/media/reel-plate";
 import { ReelRail } from "@/lib/ui2/media/reel-rail";
@@ -97,18 +117,33 @@ const CAPTION = part(REEL, "caption");
 /** The stream's lines (Reel.jsx:126-138; copy-voice, the slice-3 round). */
 export const LAST_CLIP_HERE = "That's the last clip here.";
 export const COULDNT_LOAD_MORE = "Couldn't load more";
+/** The stream with no clip left after a hide — the house empty state (round 73's `emptied`; 29.4). */
+export const NOTHING_HERE_YET = "Nothing here yet.";
+
+/**
+ * The rows `ReelMenu` registers (`reel.menuSheet.*`, nodes.json ReelMenu): the
+ * reader's post menu and the own one, row for row, under the stream's prefix.
+ */
+function reelMenuRow(row: PostMenuRow): DataNode {
+  return part(part(REEL, "menuSheet"), row);
+}
 
 /** The veil's face (`SensitiveVeil` media face; copy-voice.md:3100-3107). */
 const VEIL_LABEL = "Sensitive — tap to view";
 
 /**
- * Where the stream's stacked chrome stands above the screen's foot: the bar's
- * own height plus the phone's bottom inset, and the drawn lift over it
- * (`BAND_HEIGHT + n`, Reel.jsx:87, :123, :143).
+ * Where the stream's stacked chrome stands, from the stage's foot — the bar's
+ * top edge, since the stage ends there (jakob 2026-11-30, question 29.3; round
+ * 73's `REEL_RAIL_FOOT` and `REEL_CAPTION_FOOT`, unchanged on screen).
  */
-function aboveBar(px: number): string {
-  return `calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + ${px}px)`;
-}
+const RAIL_FOOT = "95px";
+const CAPTION_FOOT = "65px";
+
+/**
+ * The bottom wash, from the bar's top edge: the gradient that ran 260px from
+ * the screen's foot at 0.62, cut at the edge (round 73's `REEL_WASH_BOTTOM`).
+ */
+const WASH_BOTTOM = { height: 195, background: "linear-gradient(to top, rgba(0,0,0,0.465), rgba(0,0,0,0))" };
 
 /** How far a drag travels before it is a swipe rather than a tap. */
 const SWIPE_PX = 48;
@@ -155,30 +190,70 @@ export function ReelView({ postId }: { postId: string }) {
     };
   }, [client, postId, router, session]);
 
+  // ONE COLUMN: the stream's dark scope takes what the bar leaves, and the
+  // bar stands below it in the app's theme (round 73's `ReelFrame`).
+  return (
+    <div data-testid="reel" className="relative flex min-h-0 flex-1 flex-col">
+      {session !== null ? <Stream session={session} /> : <Ground />}
+    </div>
+  );
+}
+
+/**
+ * THE STREAM'S DARK SCOPE — the stage, the black, the washes and the chrome —
+ * ending at the bar's top edge, the bar's own hairline meeting the black
+ * (jakob 2026-11-30, question 29.3). The black is a literal, as the media
+ * ground is everywhere: the viewer's ground is black in both themes.
+ */
+function Ground({ children }: { children?: ReactNode }) {
   return (
     <div
       data-theme="dark"
-      data-testid="reel"
-      // THE STREAM'S BLACK (Reel.jsx:59) — a literal, as the media ground is
-      // everywhere: the viewer's ground is black in both themes.
+      data-testid="reel-ground"
       className="relative min-h-0 flex-1 overflow-hidden text-on-surface"
       style={{ background: "#000", colorScheme: "dark" }}
     >
-      {session !== null && <Stream session={session} />}
+      {children}
     </div>
   );
 }
 
 function Stream({ session }: { session: StreamSession }) {
+  const client = useApolloClient();
   const state = useSyncExternalStore(session.subscribe, () => session.snapshot, () => session.snapshot);
-  const clip = onScreen(state);
+  const held = onScreen(state);
+  // A removal the cache learned since the stream took the clip — the detail's
+  // fresh read behind the score door — stands as its mark at once (round 73,
+  // jakob 2026-11-30, 29.5).
+  const clip = held === undefined ? undefined : withCachedRemoval(client, held);
+  // The stream holds what it learned, so the mark stays put once seen.
+  useEffect(() => {
+    if (clip !== undefined && clip !== held) session.replace(clip);
+  }, [clip, held, session]);
   const back = streamBack(state.origin);
   const phase = useAuthPhase();
+  const reader = useActiveAccountId();
   const { snack, notify, dismiss } = useHostSnack();
   // The direction the last move went, for the incoming clip's entrance.
   const [moved, setMoved] = useState<"next" | "previous" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The clip the menu was last raised over, kept past the stream's last clip
+  // (React's "storing information from previous renders" pattern).
+  const [lastClip, setLastClip] = useState<PostView | null>(clip ?? null);
+  if (clip !== undefined && clip.id !== lastClip?.id) setLastClip(clip);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
+
+  // THE READER'S HIDDEN SET TAKES CLIPS OUT AT ONCE (ReelMenu.md: "that
+  // person's clips leave the stream at once, the one on screen too"), and its
+  // Undo puts them back (29.4). A guest has no set.
+  const hidden = useHiddenSet();
+  const hiddenVersion = useSyncExternalStore(hidden.subscribe, hidden.snapshot, hidden.snapshot);
+  useEffect(() => {
+    if (reader === null) return;
+    if (hidden.status === "unread") void hidden.ensure();
+    session.syncHidden((author) => hidden.has(author), hidden.status === "read");
+  }, [hidden, hiddenVersion, reader, session]);
 
   // THE ADDRESS FOLLOWS THE CLIP ON SCREEN, so a reload opens on it. The
   // native `replaceState` is the App Router's documented way to change the URL
@@ -201,7 +276,7 @@ function Stream({ session }: { session: StreamSession }) {
   // a field in a sheet — is that control's.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || commentsOpen) return;
+      if (event.defaultPrevented || commentsOpen || menuOpen) return;
       const target = event.target;
       if (target instanceof Element && target.closest("input, textarea, [role=slider], [role=dialog], dialog") !== null) return;
       if (event.key === "ArrowDown" || event.key === "PageDown") {
@@ -214,7 +289,7 @@ function Stream({ session }: { session: StreamSession }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [commentsOpen, next, previous]);
+  }, [commentsOpen, menuOpen, next, previous]);
 
   // THE SWIPE: a vertical drag past `SWIPE_PX` that travelled more than it
   // strayed. Controls that own their own drag — the seek line, the opinion's
@@ -242,60 +317,117 @@ function Stream({ session }: { session: StreamSession }) {
     else previous();
   };
 
-  if (clip === undefined) return null;
+  // THE WAY BACK (Reel.md:107-111), the media disc's surface because it sits
+  // on photography. Back closes onto the origin exactly — the origin keeps its
+  // own place (`feed-memory.ts`), so the arrow does not scroll it. It is also
+  // the way out of a stream with no clip left (round 73's `emptied`).
+  const backDisc = (
+    <Link
+      href={back.href}
+      scroll={false}
+      aria-label={back.label}
+      {...testAttributes(part(REEL, "backDisc"))}
+      className="cg-state cg-focus cg-hit absolute grid size-9 place-items-center rounded-full"
+      style={{ top: 8, left: 8, zIndex: 4, background: "var(--surface-snackbar)", color: "var(--on-surface-snackbar)" }}
+    >
+      <Icon name="arrow_back" size={20} />
+    </Link>
+  );
+  const snackbar = (
+    <Snackbar
+      testId="reel-snackbar"
+      node={part(REEL, "snackbar")}
+      message={snack?.message ?? null}
+      action={snack?.action}
+      token={snack?.token}
+      onDismiss={dismiss}
+    />
+  );
+  const bar = <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />;
+  // THE POST'S OWN MENU, over the stream (ReelMenu.md; ReelMenu.jsx): the
+  // card's rows, the reader's or the own, through the one host every surface
+  // raises it with — Save, Hide and their Undo, Report's confirm, Remove's
+  // think-twice dialog, the readings, the license and the guest gate are that
+  // host's, never a second copy. Its sheet suspends the stage as the comments
+  // sheet does, so the clip pauses under it and plays on from where it paused
+  // when it closes without leaving. No Share row folds in at any width: the
+  // rail keeps the share (round 73, a reading written as law). It outlives the
+  // last clip, so a hide that empties the stream lets the sheet finish closing.
+  const menu = (
+    <PostMenuHost
+      post={clip ?? lastClip}
+      open={menuOpen}
+      onClose={() => setMenuOpen(false)}
+      nodes={{ sheet: part(REEL, "menuSheet"), row: reelMenuRow }}
+      testId="reel-menu"
+      notify={notify}
+      narrowShare={false}
+      // THE STREAM STAYS ON IT, its mark in the clip's place (ReelMenu.md:
+      // "the reader's own clip's removal is taken -> the stream stays on it").
+      onRemoved={(removed) => session.replace(removed)}
+    />
+  );
+
+  if (clip === undefined) {
+    // EVERY CLIP WAS THE HIDDEN PERSON'S: the stream STAYS and reads the house
+    // empty state on its black, the hide's Undo still on the snackbar, and the
+    // back disc is the way out — no rail, caption, sound disc or seek line
+    // (jakob 2026-11-30, 29.4: "the nothing here variant"; round 73's
+    // `emptied`). It never closes by itself.
+    return (
+      <>
+        <Ground>
+          {emptied(state) && (
+            <div {...testAttributes(STAGE)} className="absolute inset-0 grid place-items-center px-4">
+              <EmptyState title={NOTHING_HERE_YET} node={part(STAGE, "empty")} testId="reel-empty" />
+            </div>
+          )}
+          {backDisc}
+          {snackbar}
+        </Ground>
+        {bar}
+        {menu}
+      </>
+    );
+  }
   const comments = liveComments?.id === clip.id ? liveComments.total : clip.comments.totalCount;
 
   return (
     <>
-      <div
-        className="absolute inset-0"
-        style={{ touchAction: "none" }}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => (start.current = null)}
-        onWheel={onWheel}
-      >
-        {/* THE STREAM'S ONE STAGE (web-stage-law.md L01). */}
-        <StageHost>
-          <Clip
-            key={clip.id}
-            post={clip}
-            state={state}
-            entrance={moved}
-            onRetry={() => session.retry()}
-            onOpenComments={() => setCommentsOpen(true)}
-            comments={comments}
-            onCopied={() => notify(LINK_COPIED)}
-          />
-        </StageHost>
-        {/* THE WAY BACK (Reel.md:75-79), the media disc's surface because it
-            sits on photography. Back closes onto the origin exactly — the
-            origin keeps its own place (`feed-memory.ts`), so the arrow does
-            not scroll it. */}
-        <Link
-          href={back.href}
-          scroll={false}
-          aria-label={back.label}
-          {...testAttributes(part(REEL, "backDisc"))}
-          className="cg-state cg-focus cg-hit absolute grid size-9 place-items-center rounded-full"
-          style={{ top: 8, left: 8, zIndex: 4, background: "var(--surface-snackbar)", color: "var(--on-surface-snackbar)" }}
+      <Ground>
+        <div
+          className="absolute inset-0"
+          style={{ touchAction: "none" }}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => (start.current = null)}
+          onWheel={onWheel}
         >
-          <Icon name="arrow_back" size={20} />
-        </Link>
-      </div>
-      {/* THE BOTTOM BAR STAYS (Reel.md:17; Reel.jsx:147-149), its origin's
-          root lit (`streamRoot`). */}
-      <div className="absolute inset-x-0 bottom-0" style={{ zIndex: 4 }}>
-        <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />
-      </div>
-      <Snackbar
-        testId="reel-snackbar"
-        node={part(REEL, "snackbar")}
-        message={snack?.message ?? null}
-        action={snack?.action}
-        token={snack?.token}
-        onDismiss={dismiss}
-      />
+          {/* THE STREAM'S ONE STAGE (web-stage-law.md L01). */}
+          <StageHost>
+            <Clip
+              key={clip.id}
+              post={clip}
+              state={state}
+              entrance={moved}
+              onRetry={() => session.retry()}
+              onOpenComments={() => setCommentsOpen(true)}
+              comments={comments}
+              onCopied={() => notify(LINK_COPIED)}
+              onOpenMenu={() => setMenuOpen(true)}
+            />
+          </StageHost>
+          {backDisc}
+        </div>
+        {snackbar}
+      </Ground>
+      {/* THE BOTTOM BAR STAYS (Reel.md:19), its origin's root lit
+          (`streamRoot`) — the ordinary bar in the APP'S theme, light or dark,
+          below the stream's black and never over the clip (jakob 2026-11-30,
+          question 29.3: "the bottom bar should have the apps theme color and
+          not always black"). */}
+      {bar}
+      {menu}
       {/* THE SAME COMMENTS SHEET, over the clip (Reel.md:71): its covering
           layer stops the clip — a sheet suspends the stage. */}
       <CommentsSheet
@@ -303,6 +435,8 @@ function Stream({ session }: { session: StreamSession }) {
         onOpenChange={setCommentsOpen}
         post={clip}
         onCount={(total) => setLiveComments({ id: clip.id, total })}
+        // Its doors come back to the post, opened from the stream at this clip.
+        from={streamFrom(clip.id, streamOriginToken(state.origin))}
       />
     </>
   );
@@ -330,6 +464,7 @@ function Clip({
   onOpenComments,
   comments,
   onCopied,
+  onOpenMenu,
 }: {
   post: PostView;
   state: StreamState;
@@ -338,19 +473,31 @@ function Clip({
   onOpenComments: () => void;
   comments: number;
   onCopied: () => void;
+  onOpenMenu: () => void;
 }) {
-  const [media] = galleryItems(post);
+  // A REMOVED CLIP STANDS AS ITS MARK IN ITS PLACE (ReelMenu.md: the own
+  // removal taken; round 73, 29.5: a removal or redaction learned): the payload
+  // went, so the clip, the sound disc and the seek line go with it, and the
+  // title and the words with the caption — the rail and the handle stay.
+  const removed = payloadIsRedacted(post);
+  const [media] = removed ? [] : galleryItems(post);
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
   const shareCapable = useShareCapable();
+  // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md:49-55): `Removing…`
+  // in the quiet ink while it is out, `That didn't go through.` with `Retry`
+  // in the plate's white if it did not go through — on the rail's row line
+  // beside the face, where a hold's line stands. Drawn copies, no names
+  // (ReelMenu.jsx `own-removing`, `own-remove-failed`).
+  const removal = useRemovalLine(post.id);
   // A CLIP STANDING ON THE STREAM'S STAGE COUNTS ITS POST SEEN, once (the
   // packet's RL-G14 reading; History.md:5-7 — the top-layer content, whole).
   useSeenOnOpen(post.id);
 
   const from = streamFrom(post.id, streamOriginToken(state.origin));
   const author = post.author;
-  const title = post.title.value ?? null;
-  const description = post.description.value ?? null;
+  const title = removed ? null : (post.title.value ?? null);
+  const description = removed ? null : (post.description.value ?? null);
   // WHOSE MARK THE VEIL IS: the author's mark alone says (`veilSource`) — every
   // status, `moderationStatus` included, reads the OR of the two marks — and
   // the reason follows it where there is one (ReelSensitive.md:9).
@@ -375,11 +522,13 @@ function Clip({
         entrance === "next" ? "cg-reel-next absolute inset-0" : entrance === "previous" ? "cg-reel-previous absolute inset-0" : "absolute inset-0"
       }
     >
-      {/* THE CLIP, at its own full frame (Reel.jsx:60-64): cover, as drawn —
-          "letterboxing exists nowhere" (the packet's RL-G10 reading). Under
-          the veil it stays mounted and blurred in place, so the unveil moves
-          nothing and is an eligibility change on the same element
-          (ReelSensitive.jsx:24-28; `body-veil.tsx`). */}
+      {/* THE CLIP, WHOLE ON THE BLACK (`streamFit`; jakob 2026-11-30,
+          question 29.1): its own shape, as large as the stage allows,
+          centred, never cropped — a square and a 9:16 on a taller phone
+          alike stand with the black above and below. Under the veil it
+          stays mounted and blurred in place, so the unveil moves nothing and
+          is an eligibility change on the same element (ReelSensitive.jsx
+          :24-28; `body-veil.tsx`). */}
       <div {...testAttributes(STAGE, undefined)} className="absolute inset-0 overflow-hidden">
         <div
           aria-hidden={veiled ? "true" : undefined}
@@ -392,22 +541,42 @@ function Clip({
                 <div className="absolute inset-0">
                   <VideoPlayer
                     src={media.src}
-                    poster={media.poster}
+                    // NO POSTER: "the stream never shows a clip's cover" while
+                    // the clip can still load — black before the first picture
+                    // (jakob 2026-11-30, question 29.2; Reel.md:69). The cover
+                    // is handed over only for the face of a clip that cannot
+                    // load (Reel.md:71).
+                    cover={media.poster}
                     altText={media.altText}
                     durationMs={media.durationMs}
                     mediaId={media.mediaId}
                     surface="stream"
                     framed
+                    fit={streamFit()}
                     testId="reel-clip"
                     soundNode={part(REEL, "soundDisc")}
                     playNode={part(REEL, "playDisc")}
                     seekNode={part(REEL, "seekLine")}
+                    loadingNode={{ ...part(STAGE, "loading"), key: "loading" }}
+                    retryNode={part(STAGE, "retry")}
                   />
                 </div>
               </ViewTransition>
             )}
           </VeilContext.Provider>
         </div>
+        {removed && (
+          // Centred on the stage's black, kept clear of the rail as the veil's
+          // face is (ReelMenu.jsx `own-removed`: left 16, right 76).
+          <div className="absolute" style={{ left: 16, right: 76, top: "50%", transform: "translateY(-50%)" }}>
+            <RemovedPlaceholder
+              reason={removalReason(post)}
+              when={removalWhen(post)}
+              node={part(STAGE, "removalMark")}
+              testId="reel-removed"
+            />
+          </div>
+        )}
         {veiled && (
           // THE STANDARD VEIL'S MEDIA FACE over the whole frame (ReelSensitive.jsx
           // :42-48): the mark, whose mark it is, and the face's words kept clear
@@ -449,11 +618,11 @@ function Clip({
         aria-hidden="true"
         {...testAttributes(part(REEL, "washBottom"))}
         className="pointer-events-none absolute inset-x-0 bottom-0"
-        style={{ height: 260, zIndex: 2, background: "linear-gradient(to top, rgba(0,0,0,0.62), rgba(0,0,0,0))" }}
+        style={{ ...WASH_BOTTOM, zIndex: 2 }}
       />
       <ReelRail
         node={RAIL}
-        bottom={aboveBar(96)}
+        bottom={RAIL_FOOT}
         author={
           author === null
             ? null
@@ -462,11 +631,13 @@ function Clip({
                 displayName: author.displayName.value ?? author.handle,
                 src: author.avatar?.url ?? null,
                 // The profile's way back reads `Back to the stream`
-                // (copy-voice.md:721-722) — the reader's own clip's included
-                // (the packet's RL-G16 reading).
+                // (copy-voice.md:721-722); the reader's own clip's opens the
+                // Profile tab at its root instead, its route handing over
+                // (Reel.md's own-clip rule, `own-profile-route.ts`).
                 href: `/u/${encodeURIComponent(author.handle)}?from=${encodeURIComponent(from)}`,
               }
         }
+        stanceLine={removal === null ? undefined : <RowLine plate state={removal} testId="reel-removal-line" />}
         stance={
           // THE SYSTEM'S OWN CONTROL in its media dress: the same tap, hold,
           // pad over the paused clip, seal, guest gate and key notice
@@ -504,10 +675,11 @@ function Clip({
           settling: standing.kind === "settling",
           href: `/posts/${post.id}?from=${encodeURIComponent(from)}`,
         }}
+        onOpenMenu={onOpenMenu}
       />
       <ReelCaption
         node={CAPTION}
-        bottom={aboveBar(66)}
+        bottom={CAPTION_FOOT}
         handle={author?.handle ?? null}
         title={title}
         description={description}

@@ -43,7 +43,7 @@ export function ReelCaption({
   handle: string | null;
   title: string | null;
   description: string | null;
-  /** Distance from the surface's bottom edge (`BAND_HEIGHT + 66`). */
+  /** Distance from the stage's bottom edge, the bar's top (`REEL_CAPTION_FOOT`, 65). */
   bottom: string;
   /** The stream's line at the caption's head, on its plate. */
   notice?: ReactNode;
@@ -100,7 +100,7 @@ export function ReelCaption({
           // clamp clips first, so the blur's halo stays soft on every side
           // (ReelCaption.jsx:35-37; `SensitiveVeil kind="text"`).
           <span className="inline-flex max-w-full items-baseline" style={{ gap: 8 }}>
-            <span aria-hidden="true" className="min-w-0 select-none" style={{ filter: "blur(6px)", opacity: 0.75 }}>
+            <span aria-hidden="true" className="min-w-0" style={{ filter: "blur(6px)", opacity: 0.75 }}>
               {clamp}
             </span>
             <button

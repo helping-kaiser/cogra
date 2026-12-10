@@ -39,4 +39,9 @@ class ScriptedRemovalRepository : RemovalRepository {
         reads += kind to id
         return readAnswers.removeFirstOrNull() ?: Outcome.Success(Removal(removedAt, RemovalAgent.AUTHOR))
     }
+
+    /** The post every comment's thread hangs under, unless a test sets another. */
+    var threadPost: Outcome<String?> = Outcome.Success(TEST_POST_ID)
+
+    override suspend fun threadPostOf(commentId: String): Outcome<String?> = threadPost
 }

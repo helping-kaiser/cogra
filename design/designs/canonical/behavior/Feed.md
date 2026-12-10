@@ -1,5 +1,35 @@
 # Feed · `spec:design:behavior-feed`
 
+ALWAYS feed.didntSign stands at the feed's head, titled 1 thing didn't sign. or {n} things didn't sign., GIVEN the Didn't sign page holds at least one row, and no control dismisses it
+
+ALWAYS feed.didntSign is the last of the head cards, after the security notice, the applicant's cards and the vouch card, directly above the feed's own lines and posts
+
+ALWAYS feed.didntSign keeps the feed card's ground with the brand ring and the mark, never the olive
+
+WHEN tap feed.didntSign.review -> DidntSign opens
+
+WHEN the Didn't sign page's last row leaves -> feed.didntSign goes from the feed's head
+
+ALWAYS the feed's own lines, its wait, its faults and its empty line, stand below every head card, the security notice, the applicant's cards, the vouch card, a notice card and feed.didntSign, in the posts' place
+
+WHEN the feed's first page has not arrived 200ms after it was asked for -> feed.loading stands in the posts' place, reading Loading… AND NEVER an empty line stands meanwhile AND NEVER a skeleton card or a spinner appears
+
+WHEN the feed's first page does not arrive GIVEN nothing is on screen -> feed.fault stands in the posts' place, reading Can't reach the server — the feed can't load right now. over feed.fault.retry, outlined AND NEVER the line names posts
+
+WHEN tap feed.fault.retry -> the first page is read again AND feed.loading stands in the fault's place once the read is 200ms late
+
+WHEN a refresh does not arrive GIVEN posts are on screen -> feed.refreshFault stands directly above the first post, reading Can't reach the server — the feed can't load right now. with feed.refreshFault.retry AND the posts on screen stay readable and live under it
+
+WHEN tap feed.refreshFault.retry -> the feed refreshes AND feed.refreshFault goes once the refresh arrives
+
+WHEN the feed's next page does not arrive -> the posts on screen stay AND feed.moreFault ends the list, reading Couldn't load more with feed.moreFault.retry, Retry, as Saved's and the profile's next page read AND NEVER the line takes the error colour (jakob 2026-12-04, question 8) AND NEVER the line moves what stands above it (jakob 2026-12-07)
+
+WHEN tap feed.moreFault.retry -> the next page is asked for again AND Loading… stands in the row's place once the read is 200ms late
+
+ALWAYS feed.empty reads Nothing here yet — write the first post., the line alone, GIVEN the feed's first page holds nothing and the seen tail admits no row
+
+ALWAYS feed.empty reads Nothing here yet. GIVEN the reader is an applicant, who cannot post
+
 ALWAYS at most one clip plays on the feed
 
 ALWAYS feed.card.media.frame competes for the feed's one stage GIVEN it holds a clip

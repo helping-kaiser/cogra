@@ -58,6 +58,12 @@ WHEN the tag page is next derived GIVEN the feed's filter has Removed on -> a re
 
 WHEN the tag page is next derived GIVEN the feed's filter keeps Removed off -> a removed tagged post or comment is not listed AND NEVER the tag page carries a switch of its own
 
+ALWAYS tagPage.leftOut.line stands under the last listed thing in the quiet register, reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., with tagPage.leftOut.help at its end, GIVEN the feed's filter keeps Removed off and at least one tagged thing is removed
+
+ALWAYS tagPage.empty reads Only removed things carry this tag right now. in the rows' place, tagPage.leftOut.line under it reading {n} removed things aren't shown., with tagPage.leftOut.help at its end, GIVEN every tagged thing is removed and the feed's filter keeps Removed off (jakob 2026-12-07, point 4 (b))
+
+WHEN tap tagPage.leftOut.help -> a plain dialog titled Removed things opens over the page with the two paragraphs copy-voice gives it (the tag's glimpse line) and Close as its one answer
+
 ALWAYS every row carries the claim above it, its exact pair painting only in geek mode
 
 ALWAYS the tag page shows no count of people or of uses
@@ -107,3 +113,5 @@ WHEN a link or a typed address opens a tag page GIVEN its name cannot be a tag n
 ALWAYS the page for a name that cannot be a tag is the answer no, never the failure voice and never the error colour, and nothing on it retries
 
 ALWAYS a legal name nothing carries opens the tag page empty, reading Nothing carries this tag right now., and never This tag doesn't exist.
+
+ALWAYS a tagged post or comment removed under the platform's rules stands as the author's removal does, its mark reading Removed under the platform's rules with the removal's date, GIVEN the feed's filter has Removed on

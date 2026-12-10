@@ -36,8 +36,6 @@ WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN a s
 
 WHEN tap The pad, Sliders or Typed values -> that input is how every opinion and every backing is taken, everywhere AND the other two stand unselected AND the choice stays on this device
 
-WHEN tap Confirm multi-action submits -> the switch flips AND NEVER a dialog asks
-
 ALWAYS the Default license row reads the account's default license in the license block's own words
 
 ALWAYS the What your feed shows row reads the default every feed opens with, in the filter pill's own words
@@ -52,7 +50,9 @@ WHEN tap Always unveil sensitive content GIVEN the switch is off -> the switch t
 
 WHEN tap Always unveil sensitive content GIVEN the switch is on -> the switch turns off AND sensitive content stays veiled until it is tapped
 
-ALWAYS settings.sensitive.unveil carries no second line, on or off
+WHEN the switch's write does not go through, no answer or an answered refusal alike -> the switch goes back AND its row's second line reads That didn't go through. in the failure voice followed by Retry while the failure stands, as a read-side comfort's does AND NEVER the snackbar carries the failure
+
+ALWAYS settings.sensitive.unveil carries no second line, on or off, GIVEN no failure of its write stands
 
 ALWAYS settings.sensitive carries no footnote: a setting that follows the account never says so
 
@@ -104,7 +104,9 @@ WHEN tap Revoke -> that session's row goes AND the snackbar reads Signed out of,
 
 WHEN the revoke has not answered 200ms after the press -> Revoke reads Revoking… in its own place AND NEVER a spinner appears
 
-WHEN tap Revoke GIVEN the reader is offline -> the network error answers AND the session's row stays
+WHEN the revoke does not go through, no answer or an answered refusal alike -> the session's row stays AND That didn't go through. stands last on the row, in the failure voice, with Retry at its end, as Invites' Revoke reads AND NEVER the snackbar carries the failure
+
+WHEN tap Retry on the session's row -> the same revoke is asked again AND Revoke's wait reads Revoking… once 200ms pass without an answer
 
 WHEN tap Sign out everywhere else -> every session row but this one goes AND the snackbar reads Signed out everywhere else. AND this device stays signed in AND NEVER a dialog asks
 
@@ -140,7 +142,9 @@ WHEN tap Report a problem GIVEN no words were kept -> the report opens with its 
 
 WHEN tap Contact -> the reader's own mail opens addressed to the contact address AND NEVER the report opens
 
-WHEN tap Privacy or Terms -> the written document opens
+WHEN tap Privacy -> the Privacy page opens, its back arrow reading Back to settings
+
+WHEN tap Terms -> the Terms page opens, its back arrow reading Back to settings
 
 ALWAYS the don't-remember switch's line reads Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out. on the web
 
@@ -176,6 +180,8 @@ WHEN uninstalling CoGra on android -> the phone's own uninstall dialog offers to
 
 WHEN tap Don't remember this account on this device -> the switch flips AND NEVER a dialog asks AND NEVER the reader is signed out
 
+WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads Too many tries. Wait a little, then try again. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
+
 ALWAYS the login form carries the same Don't remember this account on this device
 
 WHEN tap Sign out GIVEN the don't-remember switch is off -> the session ends AND the sign-in screen opens with the account still offered AND the key stays on this device AND NEVER a dialog asks
@@ -190,6 +196,10 @@ ALWAYS the deletion group carries no footnote
 
 ALWAYS the Delete account row's state reads User.deletionPath, the one value the server computes, and never the application's fields
 
+ALWAYS User.deletionPath reads LOCKED GIVEN the applicant's Registration was sent and has not landed
+
+ALWAYS User.deletionPath reads IMMEDIATE GIVEN the applicant's Registration was never sent, whether or not an approval funded the address
+
 WHEN tap Delete account GIVEN User.deletionPath reads IMMEDIATE or BY_LINK and no deletion is in its grace -> the deletion's request screen opens AND NEVER anything is deleted from the row
 
 ALWAYS Delete account wears the locked look, visibly inactive at the disabled opacity and still tappable GIVEN User.deletionPath reads LOCKED
@@ -202,9 +212,7 @@ WHEN tap settings.credentials.handle GIVEN its second line reads Changing handle
 
 ALWAYS settings.credentials.handle reads That didn't go through. with Retry in its trailing slot GIVEN a handle change was closed on and did not go through — a handle change's retry needs nothing typed again, unlike the password and email rows, whose tap reopens the form (jakob 2026-11-12)
 
-ALWAYS settings.backup.kept reads That didn't sign. in the failure voice in its second line followed by Retry in its trailing slot GIVEN the kept picks' batch was closed on while it signed and did not go through, the row inert apart from its Retry
-
-WHEN tap Retry on settings.backup.kept -> the whole batch is asked to sign again AND each target's row reads Signing… under its face until the batch answers AND NEVER part of the batch is signed alone
+ALWAYS settings.backup.kept is gone GIVEN the kept picks' batch was closed on and still signs, or was closed on and did not go through, its failure then standing as one row on DidntSign
 
 ALWAYS settings.credentials.password reads That didn't go through. in the failure voice in its second line, with no Retry, GIVEN a password change was closed on after its press and did not go through
 

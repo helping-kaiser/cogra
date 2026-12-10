@@ -12,7 +12,15 @@ export interface RecoveryCodeProps {
   /** Seeds the confirm field — how a board draws the typed-back state at
    *  rest (the diverged prefix on RecoveryCodeMismatch). Defaults to empty. */
   defaultTypedBack?: string;
-  /** Turns on its parts' data-node names (design ⇄ impl seam 002; renders as attributes only): the master draws no box of its own, so its placer names the `Card` it sits in and the parts join under it — `value`, `explainer`, `copy`, `copied`, `confirm`, `done`. */
+  /** Seeds the copy's answer line — how a board draws a copy that went
+   *  through (`"copied"`, `Code copied`) or was refused (`"failed"`) at
+   *  rest. Defaults to no line. */
+  defaultCopy?: "copied" | "failed" | null;
+  /** The press's fault line, drawn above `done` in the failure voice —
+   *  `That didn't send. Try again.` or `That didn't go through. Try again.`
+   *  (RecoveryCode.md). Left out, no line stands. */
+  fault?: string;
+  /** Turns on its parts' data-node names (design ⇄ impl seam 002; renders as attributes only): the master draws no box of its own, so its placer names the `Card` it sits in and the parts join under it — `value`, `explainer`, `copy`, `copied`, `confirm`, `fault`, `done`. */
   node?: string;
 }
 

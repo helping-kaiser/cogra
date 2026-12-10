@@ -51,17 +51,23 @@
    place, the tile empty, the row inert (`ReferenceRow`'s `removed`, seam
    248), still counted and in its place. A deleted account's citing post
    still there keeps its title, as `live` draws it — the row prints no
-   author. */
+   author. `moderated` (round 80) is the fourth row's post removed by a
+   passed proposal: the platform's mark's line in the name's place
+   (copy-voice, *Two removal marks, never interchangeable*; the kept picks'
+   row and `YourTopics`' `redacted` hold the same line), the row as
+   `removed` draws it. */
 export const NODE = "postDetail";
 export const PROPS = {
   list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
-  citing: { editor: "enum", options: ["live", "removed", "swept"], default: "live" },
+  citing: { editor: "enum", options: ["live", "removed", "swept", "moderated"], default: "live" },
 };
-export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
+export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" || this.props.citing === "moderated" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", moderatedShown: this.props.citing === "moderated" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
 /* Which rows the `citing` chip redraws, by place: the third, `Three mornings
    on the wall`, a deleted account's post (`DELETED_POST`'s first words),
-   swept with the account; the fourth removed by its author. */
-const CITING_MARKED = { 2: "swept", 3: "removed" };
+   swept with the account; the fourth removed by its author, or by a passed
+   proposal. Each value's mark, as copy-voice words it. */
+const CITING_MARKED = { 2: ["swept"], 3: ["removed", "moderated"] };
+const CITING_MARK = { swept: "Removed by its author", removed: "Removed by its author", moderated: "Removed under the platform's rules" };
 export function Screen() {
   return (
     <>
@@ -76,16 +82,18 @@ export function Screen() {
         <div style={{ display: "{{rowsShown}}", flexDirection: "column", overflow: "hidden" }}>
           {CITING_ARTIFACTS.map((artifact, index) => {
             const row = <ReferenceRow key={artifact.name} {...artifact} onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />;
-            const marked = CITING_MARKED[index];
-            if (!marked) return row;
+            const marks = CITING_MARKED[index];
+            if (!marks) return row;
             return (
               <React.Fragment key={artifact.name}>
-                <div style={{ display: `{{${marked}Live}}` }} data-node-chip="citing" data-node-key="live">
+                <div style={{ display: `{{${marks[0]}Live}}` }} data-node-chip="citing" data-node-key="live">
                   {row}
                 </div>
-                <div style={{ display: `{{${marked}Shown}}` }} data-node-chip="citing" data-node-key={marked}>
-                  <ReferenceRow {...artifact} removed="Removed by its author" redacted node="citation" nodeKey={String(index + 1)} />
-                </div>
+                {marks.map((marked) => (
+                  <div key={marked} style={{ display: `{{${marked}Shown}}` }} data-node-chip="citing" data-node-key={marked}>
+                    <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted node="citation" nodeKey={String(index + 1)} />
+                  </div>
+                ))}
               </React.Fragment>
             );
           })}

@@ -4,7 +4,6 @@
 
 package com.cogra.feature.onboarding
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +18,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,7 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.RecoveryCodeBackRefusal
 import com.cogra.core.designsystem.RecoveryCodeConfirm
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.domain.identity.recoveryCodePrefixDiverged
@@ -40,13 +43,19 @@ import com.cogra.domain.identity.recoveryCodeTypedBack
 
 @Composable
 fun KeyCeremonyRoute(
-    onDone: () -> Unit,
+    /**
+     * The ceremony ended; the reader returns where it began. [notice] is the
+     * snackbar the road ends on ([CeremonyEnding]: RecoveryCode.md:33, :35;
+     * KeyDecline.md:15, :17), null when it ends on none.
+     */
+    onDone: (notice: String?) -> Unit,
     onBack: () -> Unit,
     viewModel: KeyCeremonyViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val notice = state.ending?.let { stringResource(it.words) }
     LaunchedEffect(state.done) {
-        if (state.done) onDone()
+        if (state.done) onDone(notice)
     }
     KeyCeremonyScreen(
         state = state,
@@ -69,14 +78,14 @@ fun KeyCeremonyScreen(
     onConfirmDecline: () -> Unit,
     onBack: () -> Unit = {},
 ) {
-    // While the code is on screen this is a trap (design/readme.md, the
-    // entry flow): the code is shown once and never stored, so a back
-    // gesture that leaves takes the actor with it. The typed-back
-    // confirmation is the only way out, and back is swallowed rather than
-    // answered — there is nowhere safe for it to go.
-    BackHandler(enabled = state.recoveryCode != null) {}
+    // While the code is on screen the typed-back confirmation is the only
+    // way out (RecoveryCode.md:11): Back is answered with a snackbar and the
+    // screen stays (:13).
+    val snackbar = remember { SnackbarHostState() }
+    if (state.recoveryCode != null) RecoveryCodeBackRefusal(snackbar)
 
     Scaffold(
+        snackbarHost = { CograSnackbarHost(snackbar, testTag = "key_ceremony_snackbar") },
         topBar = {
             // The band's arrow is the same door the gesture is: while the
             // trap holds, it is not drawn either.
@@ -102,7 +111,6 @@ fun KeyCeremonyScreen(
             Text(stringResource(R.string.backup_explainer))
             when (state.attachError) {
                 AttachError.NETWORK -> ErrorLine(R.string.error_transport, testTag = "ceremony_attach_error")
-                AttachError.KEY_IN_USE -> ErrorLine(R.string.error_key_in_use, testTag = "ceremony_key_in_use")
                 null -> Unit
             }
             if (state.inProgress) {
@@ -138,6 +146,9 @@ fun KeyCeremonyScreen(
                             diverged = { recoveryCodePrefixDiverged(code, it) },
                             onConfirmed = onCodeSaved,
                             modifier = Modifier.padding(16.dp),
+                            confirming = state.confirming,
+                            notSent = state.notSent,
+                            notThrough = state.notThrough,
                         )
                     }
                 }

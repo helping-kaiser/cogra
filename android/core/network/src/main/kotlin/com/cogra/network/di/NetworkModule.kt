@@ -5,6 +5,7 @@
 package com.cogra.network.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -47,6 +48,7 @@ import com.cogra.domain.score.TraceRepository
 import com.cogra.domain.search.ExploreDeviceStore
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.settings.SettingsRepository
+import com.cogra.domain.intro.IntroRepository
 import com.cogra.domain.signing.CarriedLandingGate
 import com.cogra.domain.store.DeviceData
 import com.cogra.domain.store.DevicePreferences
@@ -56,6 +58,7 @@ import com.cogra.domain.store.StorageHealth
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.HeldTopicsRepository
 import com.cogra.network.auth.BearerInterceptor
+import com.cogra.network.auth.ElapsedClock
 import com.cogra.network.auth.SessionGate
 import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountDeletionRepositoryImpl
@@ -69,6 +72,7 @@ import com.cogra.network.repo.ProfileRepositoryImpl
 import com.cogra.network.repo.OnboardingRepositoryImpl
 import com.cogra.network.repo.SessionRepositoryImpl
 import com.cogra.network.repo.SettingsRepositoryImpl
+import com.cogra.network.repo.IntroRepositoryImpl
 import com.cogra.network.repo.StanceRepositoryImpl
 import com.cogra.network.repo.ReferenceRepositoryImpl
 import com.cogra.network.repo.CitedByRepositoryImpl
@@ -125,6 +129,14 @@ annotation class GraphqlEndpoint
 @Module
 @InstallIn(SingletonComponent::class)
 internal object NetworkProvidesModule {
+
+    /**
+     * The refresh retry's clock: `elapsedRealtime` counts deep sleep and is
+     * monotonic (SystemClock docs), so a device that dozes in the backoff
+     * counts the doze and a changed wall clock moves nothing.
+     */
+    @Provides
+    fun elapsedClock(): ElapsedClock = ElapsedClock(SystemClock::elapsedRealtime)
 
     @Provides
     @Singleton
@@ -242,6 +254,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun settingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    abstract fun introRepository(impl: IntroRepositoryImpl): IntroRepository
 
     @Binds
     abstract fun devicePreferences(impl: DevicePreferencesImpl): DevicePreferences

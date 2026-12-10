@@ -51,6 +51,27 @@ fun sealFaultOf(errors: List<UserError>, references: List<ReferenceRow>): SealFa
     return SealFault.Bug
 }
 
+/**
+ * Whether [errors] refuse the WHOLE act rather than one staged act — the
+ * web's `wholeActLine` (`lib/ui/error-messages.ts`): FORBIDDEN, INTERNAL,
+ * SIGNATURE_INVALID, EMAIL_NOT_VERIFIED, or a BAD_INPUT naming no field. Such
+ * an answer is `That didn't go through.` in the boards (EditCompose.md:77,
+ * CommentEdit.md:131, NetworkError.md), never the bug's notice.
+ */
+internal fun refusesTheWholeAct(errors: List<UserError>): Boolean = errors.any { error ->
+    error.code in WHOLE_ACT_CODES || (error.code == ErrorCode.BAD_INPUT && error.field.isNullOrEmpty())
+}
+
+private val WHOLE_ACT_CODES = setOf(
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL,
+    ErrorCode.SIGNATURE_INVALID,
+    ErrorCode.EMAIL_NOT_VERIFIED,
+)
+
+/** The test tags one seal's [SealFault.Bug] notice wears (`SealBugNotice`): the panel and its three ways out. */
+internal class SealBugTags(val panel: String, val tryAgain: String, val report: String, val discard: String)
+
 /** `["references", "<i>", "target"]`. */
 private const val REFERENCE_TARGET_PATH = 3
 

@@ -122,7 +122,9 @@
    post. On, @ada's tagged comment stands in its row under its claim with
    `CommentCard`'s own mark, `Removed by its author` and the removal's `2h`,
    in the words' place, as `ProfileComments`' `removed` draws the same
-   comment, its author, its age and its pointer kept.
+   comment, its author, its age and its pointer kept. Both chips' `moderated`
+   is the same row removed under the platform's rules: the platform's mark
+   with its date under the sentence (jakob 2026-12-03, question 75 (a)).
 
    A TAGGED COMMENT'S ⋮ RAISES THE COMMENT'S WHOLE MENU (round 60; jakob
    2026-11-19, C2 "as rec"): the reader's comment menu on another's, live or
@@ -174,19 +176,29 @@
    opinion on the page — @tobias's post, the face the member's fixture draws —
    and none on the topic, @sol's post or @ada's comment, which wear the hollow
    face; every anchor is spoken `@genesis_mod's opinion on …` (point 8 (a)). */
-const LONG_NAME = "salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third";
+/* THE `leftOut` CHIP (jakob 2026-12-03, question 16; its words blessed
+   2026-12-04, questions 2 (a) and 3 (a)):
+   the tag's count keeps removed things, and with the feed's `Removed` off
+   this list leaves them out. `line` draws the quiet line under the last
+   standing thing, `2 removed things aren't shown.`, a "?" at its end;
+   `help` that "?" open, `Removed things` (`TagPageBody`'s note). `all`
+   (round 83 part h; jakob 2026-12-07, point 4 (b)) is a tag whose every
+   tagged thing is removed: the list empty, `Only removed things carry this
+   tag right now.` in its place and the quiet line with its "?" under it. */
+const LONG_NAME ="salt_maps_of_the_coast_road_and_the_third_headland_light_and_the_third_headland_light_and_the_third_headland_light_and_the_third";
 const MIDDLE_NAME = LONG_NAME.slice(0, 85);
 
 export const NODE = "tagPage";
 export const FRAME = { width: 390, height: 1344 };
 export const PROPS = {
   load: { editor: "enum", options: ["loaded", "failed", "notFound"], default: "loaded" },
-  post: { editor: "enum", options: ["live", "removed"], default: "live" },
-  comment: { editor: "enum", options: ["live", "removed", "pictures", "clip"], default: "live" },
+  post: { editor: "enum", options: ["live", "removed", "moderated"], default: "live" },
+  comment: { editor: "enum", options: ["live", "removed", "moderated", "pictures", "clip"], default: "live" },
   name: { editor: "enum", options: ["short", "middle", "long", "long-hyphens"], default: "short" },
+  leftOut: { editor: "enum", options: ["none", "line", "help", "all"], default: "none" },
   ...READER_CHIP,
 };
-export const VALS = `loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "removed" ? "none" : "contents", postRemoved: this.props.post === "removed" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
+export const VALS = `leftOutShown: this.props.leftOut === "none" || this.props.leftOut === "all" ? "none" : "flex", tagRowsShown: this.props.leftOut === "all" ? "none" : "contents", tagOnlyRemovedShown: this.props.leftOut === "all" ? "flex" : "none", leftOutHelpShown: this.props.leftOut === "help" ? "block" : "none", loadedShown: this.props.load === "loaded" ? "contents" : "none", failedShown: this.props.load === "failed" ? "contents" : "none", notFoundShown: this.props.load === "notFound" ? "contents" : "none", postLive: this.props.post === "live" ? "contents" : "none", postRemoved: this.props.post === "removed" ? "contents" : "none", postModerated: this.props.post === "moderated" ? "contents" : "none", commentLive: this.props.comment === "live" ? "contents" : "none", commentRemoved: this.props.comment === "removed" ? "contents" : "none", commentModerated: this.props.comment === "moderated" ? "contents" : "none", commentPictures: this.props.comment === "pictures" ? "contents" : "none", commentClip: this.props.comment === "clip" ? "contents" : "none", tagName: this.props.name === "middle" ? ${JSON.stringify(MIDDLE_NAME)} : this.props.name === "long" ? ${JSON.stringify(LONG_NAME)} : this.props.name === "long-hyphens" ? ${JSON.stringify(LONG_NAME.replaceAll("_", "-"))} : "saltmaps", tagHeading: this.props.name === "short" ? "none" : "block", tagHeadingSize: this.props.name === "middle" ? "17px" : this.props.name === "short" ? "var(--text-title-large)" : "12px", tagHeadingLineHeight: this.props.name === "middle" ? "22px" : this.props.name === "short" ? "var(--text-title-large--line-height)" : "15px",${READER_VALS}, ${readerNames([
   ["readerTopicName", "#saltmaps", undefined, undefined],
   ["readerTobiasName", "this post", mkBundle(0.1, 0.1), mkBundle(0.1, 0.1)],
   ["readerSolName", "this post", mkBundle(0.1, 0.1), undefined],
@@ -197,7 +209,7 @@ export function Screen() {
   return (
     <>
       <div style={{ display: "{{loadedShown}}" }}>
-        <TagPageBody removed="hole" commentRemoved="hole" named vantageHoles={READER_HOLES} title="#{{tagName}}" heading="{{tagHeading}}" headingSize="{{tagHeadingSize}}" headingLineHeight="{{tagHeadingLineHeight}}" />
+        <TagPageBody removed="hole" commentRemoved="hole" named leftOut vantageHoles={READER_HOLES} title="#{{tagName}}" heading="{{tagHeading}}" headingSize="{{tagHeadingSize}}" headingLineHeight="{{tagHeadingLineHeight}}" />
       </div>
       <div style={{ display: "{{failedShown}}" }}>
         <PageHeader title="#{{tagName}}" backHref="#" backLabel="Back to Explore" />

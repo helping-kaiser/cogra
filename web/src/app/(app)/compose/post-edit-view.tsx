@@ -52,7 +52,7 @@ import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
 import { DescribeCounter, PickedRow, type PickedThumb } from "@/lib/ui2/compose/picked-row";
 import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { ActsFooter, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import { ActsFooter, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
 import { EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { PICKABLE_VIDEO_TYPES } from "@/lib/ui2/media/video";
@@ -126,6 +126,7 @@ export function PostEditView({
   referenceErrors,
   busy,
   held,
+  settling = false,
   slow,
   countChanged,
   writeRuleRefused,
@@ -181,6 +182,12 @@ export function PostEditView({
   busy: boolean;
   /** A press is held at the upload gate, waiting on the bytes. */
   held: boolean;
+  /**
+   * The post or its last edit has not landed: the edit holds (EditCompose.md:
+   * 151-159) — `postEdit.settling` in the foot's place, the gate and the
+   * faults gone, `Sign the edit` visible and inert.
+   */
+  settling?: boolean;
   /** The press has gone 5s unanswered. */
   slow: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
@@ -517,7 +524,7 @@ export function PostEditView({
             the edit took are going up, the seal's line stands over the foot,
             naming the cover where the edit set one; failed, it takes its fault
             reading with Retry. */}
-        {faulted > 0 ? (
+        {settling ? null : faulted > 0 ? (
           <UploadStatusLine
             done={0}
             total={0}
@@ -540,15 +547,26 @@ export function PostEditView({
           )
         )}
 
-        <ActsFooter
-          count={count}
-          onOpen={onOpenActs}
-          subline={subline}
-          sublineIsSlow={slow}
-          testId="post-edit-acts-footer"
-          node={part(NODE, "acts")}
-        />
-        {keyAbsent ? (
+        {/* THE HOLD (EditCompose.md:151-161; the board's `last: settling`):
+            the line in the foot's place, and Sign the edit visible and inert —
+            never a fault, never Retry, never the bug notice. */}
+        {settling ? (
+          <SettlingLine node={part(NODE, "settling")} />
+        ) : (
+          <ActsFooter
+            count={count}
+            onOpen={onOpenActs}
+            subline={subline}
+            sublineIsSlow={slow}
+            testId="post-edit-acts-footer"
+            node={part(NODE, "acts")}
+          />
+        )}
+        {settling ? (
+          <PillButton testId="post-edit-sign" node={part(NODE, "sign")} full disabled>
+            Sign the edit
+          </PillButton>
+        ) : keyAbsent ? (
           keyCard
         ) : writeRuleRefused ? (
           // The write rule's notice takes the commit's place, its fact ending

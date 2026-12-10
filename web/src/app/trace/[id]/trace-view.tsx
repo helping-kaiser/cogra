@@ -48,10 +48,12 @@ import {
   pathValue,
   placeNote,
   recordAge,
+  recordsLineStands,
   recordsNote,
   spokenPeople,
   spokenTrace,
   stepAge,
+  stepNoteTitle,
   stepPeople,
   stepSecondLine,
   stepTitle,
@@ -142,7 +144,7 @@ async function readTrace(
   const answer = traced.value;
   // WHAT THE FETCH FOUND IS ADOPTED, number or dash (FeedKinds.md:11), on
   // every surface that draws this thing — never moving a row.
-  adoptTrace(open.targetId, answer.score);
+  adoptTrace(open.targetId, answer.score, reader);
   const ids = new Set<string>([viewer]);
   if (open.cover === null) ids.add(open.targetId);
   // The held thing is "held, not re-read" (score-readout §7): only a cold
@@ -448,7 +450,8 @@ function StepLevel({
 }) {
   const step = steps[place - 1]!;
   const hop = carryingHop(step);
-  const title = stepTitle(path, step, context);
+  // THE NOTE KEEPS THE GIVER (RankHop.md:7); the row's giver-less title is not it.
+  const title = stepNoteTitle(path, step, context);
   const people = stepPeople(path, step, context);
   return (
     <>
@@ -461,7 +464,9 @@ function StepLevel({
           node={at("trace")}
         />
       </div>
-      <QuietNote node={at("note")}>{placeNote(title)}</QuietNote>
+      <QuietNote node={at("note")} lines={2}>
+        {placeNote(title)}
+      </QuietNote>
       <div className="flex flex-col">
         <FactRow
           label="What carries it"
@@ -484,18 +489,26 @@ function StepLevel({
 
 function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceStep; context: TraceContext }) {
   const hop = carryingHop(step);
+  // The opening line keeps the giver (RankRecords.md:3-5), and stands over an
+  // opinion's records alone: a publish, comment, citation or tag step's one
+  // record has no line over it (:5). Each record says what it is in the words
+  // RankPath gives its step (RankRecords.md:15).
   const title = stepTitle(path, step, context);
   const pairs = memberPairs(path, step);
   const sum = memberSum(path, step);
   return (
     <>
-      <QuietNote node={at("note")}>{recordsNote(title, pairs.length)}</QuietNote>
+      {recordsLineStands(step) && (
+        <QuietNote node={at("note")} lines={2}>
+          {recordsNote(stepNoteTitle(path, step, context), pairs.length)}
+        </QuietNote>
+      )}
       <div className="flex flex-col gap-2">
         {pairs.map(({ record, pDirected, pInterest }) => (
           <RecordRow
             key={record.id}
             record={record}
-            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:11).
+            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:15).
             what={title}
             when={recordAge(record, context.now)}
             pair={{ pDirected, pInterest }}

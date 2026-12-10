@@ -61,6 +61,9 @@ import type { TraceOrigin } from "@/lib/score/trace-session";
 import { ProfileFeedCard } from "@/lib/ui/profile-feed-card";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, useScrollHost } from "@/lib/ui/scroll-host";
+import { ANCHOR_ATTRIBUTE } from "@/lib/ui/scroll-pin";
+import { useOriginPlace } from "@/lib/reel/origin-memory";
+import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -90,7 +93,7 @@ export const SAVED_SEARCH_DEBOUNCE_MS = 250;
 
 /** Where a card's doors say the reader came from: `Back to Saved`. */
 const FROM = "saved";
-/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:37). */
+/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:47). */
 const SAVED_ORIGIN: TraceOrigin = { kind: "saved" };
 
 type Entry = SavedEntry & { readonly id: string };
@@ -100,6 +103,15 @@ function isCardKind(entry: SavedEntry): boolean {
   const kind = entry.node.__typename;
   return kind === "Post" || kind === "Comment" || kind === "User";
 }
+
+/** Saved as its clip left it for the stream: the pages and the query they answer. */
+type SavedHeld = {
+  readonly entries: readonly Entry[];
+  readonly endCursor: string | null;
+  readonly hasNextPage: boolean;
+  readonly query: string;
+  readonly listQuery: string | null;
+};
 
 function entriesOf(items: readonly SavedEntry[]): Entry[] {
   return items.filter(isCardKind).map((entry) => ({ ...entry, id: entry.node.id }));
@@ -116,19 +128,25 @@ export function SavedScreen({
   const host = useScrollHost();
   const writes = useSavedWrites();
   const { snack, notify, dismiss } = useHostSnack();
+  // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:109): the list as
+  // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+  const origin = useOriginPlace<SavedHeld>("saved", phase === "signedIn" ? account : null, host);
+  const returned = origin.returned;
 
-  const [entries, setEntries] = useState<readonly Entry[]>([]);
-  const [endCursor, setEndCursor] = useState<string | null>(null);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<readonly Entry[]>(returned?.entries ?? []);
+  const [endCursor, setEndCursor] = useState<string | null>(returned?.endCursor ?? null);
+  const [hasNextPage, setHasNextPage] = useState(returned?.hasNextPage ?? false);
+  const [loading, setLoading] = useState(returned === null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   // What the reader typed, and the query the list on screen answers — null
   // until the first read lands. They differ while typing settles and while
   // the narrowed read is on its way.
-  const [query, setQuery] = useState("");
-  const [listQuery, setListQuery] = useState<string | null>(null);
+  const [query, setQuery] = useState(returned?.query ?? "");
+  const [listQuery, setListQuery] = useState<string | null>(returned?.listQuery ?? null);
   // The feed's own two hosted sheets: a post card's menu, and the thread its
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
@@ -141,7 +159,7 @@ export function SavedScreen({
   // overwrite it.
   const request = useRef(0);
   // The query the list on screen answers, for the reads that continue it.
-  const listQueryRef = useRef<string | null>(null);
+  const listQueryRef = useRef<string | null>(returned?.listQuery ?? null);
 
   /** The first page of Saved narrowed by `asked` (blank: the whole list). */
   const read = useCallback(
@@ -184,7 +202,15 @@ export function SavedScreen({
   // the whole list at once. The first arrival is this same read, blank.
   const asked = query.trim();
   const arrived = useRef(false);
+  // A RETURN FROM THE STREAM READS NOTHING: its pages are the ones left, the
+  // answer to the query it left — until the reader asks for another.
+  const restoredAsk = useRef(returned === null ? null : returned.query.trim());
   useEffect(() => {
+    if (restoredAsk.current === asked) {
+      arrived.current = true;
+      return;
+    }
+    restoredAsk.current = null;
     const wait = !arrived.current || asked === "" ? 0 : searchDebounceMs;
     arrived.current = true;
     const timer = setTimeout(() => read(asked), wait);
@@ -196,10 +222,12 @@ export function SavedScreen({
 
   // Saved pull-down on (Saved.md): the platform's own refresh, through the
   // same read the first arrival takes, of the list the field asks for.
+  const { release } = origin;
   const onPull = useCallback(() => {
+    release();
     setLoading(true);
     read(asked);
-  }, [read, asked]);
+  }, [release, read, asked]);
   usePullToRefresh({ host, onPull });
 
   // THE NEXT PAGE OF THE SAME LIST: a narrowed list pages on cursors of its
@@ -268,6 +296,7 @@ export function SavedScreen({
   // Saved's own next pages under the query this list answers — never a
   // ranking. Its way back reads `Back to Saved` (`streamBack`).
   const openSavedStream = (startId: string) => {
+    origin.hold({ entries, endCursor, hasNextPage, query, listQuery: listQueryRef.current });
     openStream({
       origin: { kind: "saved" },
       rows: shown.map((entry) => entry.node).filter((node): node is SavedPost => node.__typename === "Post"),
@@ -295,25 +324,31 @@ export function SavedScreen({
     <main className="mx-auto flex w-full max-w-2xl flex-col">
       {/* THE HEADER AND THE FIELD COLLAPSE ON THE WAY DOWN AND RETURN ON THE
           WAY UP, and a reader three screens down summons Back to top with
-          them; its tap goes up, animated, and never re-reads. */}
-      <CollapsingTop onBackToTop={() => scrollHostToTopAnimated(host)}>
-        <PageHeader
-          title="Saved"
-          backHref="/profile"
-          backLabel="Back to your profile"
-          backScroll={false}
-          backTestId="saved-back"
-          node={{ path: "saved.header" }}
-        />
-        {fielded && (
-          <SearchBar
-            query={query}
-            onChange={setQuery}
-            placeholder={SEARCH_WHAT_YOU_SAVED}
-            ariaLabel={SEARCH_WHAT_YOU_SAVED}
-            node={{ path: "saved.searchField" }}
+          them; its tap goes up, animated, and never re-reads. ONE BLOCK: the
+          board stacks the header and the field with no gap of their own
+          (Saved.jsx), so the region's column gap never opens between them.
+          FLUSH: what stands under it — the list, SavedNone, SavedEmpty — keeps
+          its own 8px top, as the boards draw it. */}
+      <CollapsingTop flush onBackToTop={() => scrollHostToTopAnimated(host)}>
+        <div className="flex flex-col">
+          <PageHeader
+            title="Saved"
+            backHref="/profile"
+            backLabel="Back to your profile"
+            backScroll={false}
+            backTestId="saved-back"
+            node={{ path: "saved.header" }}
           />
-        )}
+          {fielded && (
+            <SearchBar
+              query={query}
+              onChange={setQuery}
+              placeholder={SEARCH_WHAT_YOU_SAVED}
+              ariaLabel={SEARCH_WHAT_YOU_SAVED}
+              node={{ path: "saved.searchField" }}
+            />
+          )}
+        </div>
       </CollapsingTop>
       {loading && entries.length === 0 && (
         <p role="status" aria-live="polite" data-testid="saved-loading" className="px-4 pt-2">
@@ -338,40 +373,47 @@ export function SavedScreen({
       )}
       {empty && (
         // SAVEDEMPTY: words only — no action button, no error colour, and the
-        // save named in words, never drawn as its glyph.
-        <div className="px-6 pt-2" data-testid="saved.empty">
-          <p
-            ref={emptyRef}
-            tabIndex={-1}
-            data-testid="saved.empty.title"
-            className="py-2 text-body-medium text-on-surface-variant outline-none"
-          >
-            {SAVED_EMPTY}
-          </p>
+        // save named in words, never drawn as its glyph. `saved.empty` is the
+        // empty state's own box (EmptyState.jsx); the board's 8px 24px wrapper
+        // around it is the page's, unregistered (SavedEmpty.jsx).
+        <div className="px-6 py-2">
+          <div className="flex flex-col items-start gap-3 py-2" data-testid="saved.empty">
+            <p
+              ref={emptyRef}
+              tabIndex={-1}
+              data-testid="saved.empty.title"
+              className="text-body-medium text-on-surface-variant outline-none"
+            >
+              {SAVED_EMPTY}
+            </p>
+          </div>
         </div>
       )}
       {none && (
         // SAVEDNONE: the reader's own search found nothing — the field keeps
-        // the query, and the one way back clears it.
-        <div className="flex flex-col items-start gap-3 px-6 pt-2" data-testid="saved.empty">
-          <p
-            ref={emptyRef}
-            tabIndex={-1}
-            data-testid="saved.empty.title"
-            className="py-2 text-body-medium text-on-surface-variant outline-none"
-          >
-            {SAVED_NONE}
-          </p>
-          <Button
-            testId="saved-none-action"
-            node={{ path: "saved.empty.action" }}
-            variant="outline"
-            size="sm"
-            selfStart
-            onClick={() => setQuery("")}
-          >
-            {SHOW_EVERYTHING}
-          </Button>
+        // the query, and the one way back clears it. The node and its
+        // wrapper as SavedEmpty's (SavedNone.jsx).
+        <div className="px-6 py-2">
+          <div className="flex flex-col items-start gap-3 py-2" data-testid="saved.empty">
+            <p
+              ref={emptyRef}
+              tabIndex={-1}
+              data-testid="saved.empty.title"
+              className="text-body-medium text-on-surface-variant outline-none"
+            >
+              {SAVED_NONE}
+            </p>
+            <Button
+              testId="saved-none-action"
+              node={{ path: "saved.empty.action" }}
+              variant="outline"
+              size="sm"
+              selfStart
+              onClick={() => setQuery("")}
+            >
+              {SHOW_EVERYTHING}
+            </Button>
+          </div>
         </div>
       )}
       {shown.length > 0 && (
@@ -380,7 +422,12 @@ export function SavedScreen({
         <StageHost>
           <ul data-testid="saved-list" className="m-0 flex list-none flex-col gap-2 p-0 pt-2">
             {shown.map((entry, index) => (
-              <li key={entry.id} data-saved-id={entry.id} ref={index === tailIndex ? tailRef : undefined}>
+              <li
+                key={entry.id}
+                data-saved-id={entry.id}
+                {...{ [ANCHOR_ATTRIBUTE]: entry.id }}
+                ref={index === tailIndex ? tailRef : undefined}
+              >
                 <div
                   ref={(element) => {
                     if (element === null) cards.current.delete(entry.id);
@@ -449,7 +496,7 @@ export function SavedScreen({
         testId="saved-menu"
         notify={notify}
         // A kept post the reader removes keeps its place on the shelf, wearing
-        // its mark (RM-G9's build word; History.md:39's "keeps its place").
+        // its mark (RM-G9's build word; History.md:43's "keeps its place").
         onRemoved={(removed) =>
           setEntries((current) =>
             current.map((entry) =>
@@ -466,6 +513,8 @@ export function SavedScreen({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to the post, opened from Saved.
+          from={FROM}
         />
       )}
     </main>

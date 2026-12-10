@@ -86,7 +86,9 @@ function mount({
     />
   );
   return renderWithProviders(
-    editor === undefined ? card : <CommentEditDoor editor={editor}>{card}</CommentEditDoor>,
+    editor === undefined ? card : <CommentEditDoor editor={editor} openPost={(postId) => routerPush(`/posts/${postId}`)}>
+        {card}
+      </CommentEditDoor>,
     {
       store: reader === null ? createTokenStore() : signedIn(reader),
       writeSigner: fakeWriteSigner(),
@@ -189,6 +191,12 @@ describe("the comment card's menu reads its host's rows", () => {
     const sheet = await openMenu();
     fireEvent.click(within(sheet).getByTestId("history.menuSheet.hide"));
     expect(await screen.findByTestId("card-row-line")).toHaveTextContent("That didn't go through.");
+    // In the comment card's row-line slot, under its action row (jakob
+    // 2026-12-07, point 5 (a)), never inside the row.
+    expect(screen.getByTestId("card-row-slot-host")).toContainElement(screen.getByTestId("card-row-line"));
+    expect(screen.getByTestId(byNode(`${CARD.history}.actionRow`, "c1"))).not.toContainElement(
+      screen.getByTestId("card-row-line"),
+    );
     fireEvent.click(screen.getByTestId("card-row-line-retry"));
     await waitFor(() => expect(log.hides).toHaveLength(2));
   });
@@ -297,15 +305,19 @@ describe("Report on a comment off the thread", () => {
     await waitFor(() => expect((screen.getByTestId("card-report-sheet") as HTMLDialogElement).open).toBe(false));
   });
 
-  // ReportConfirm.md:15 — refused: the sheet stays, NEVER Reported.
-  it("a_refused_report_keeps_the_sheet_and_never_reads_reported", async () => {
+  // ReportConfirm.md:13 — refused: the sheet stays with its line and Retry,
+  // NEVER the snackbar.
+  it("a_refused_report_keeps_the_sheet_with_its_line_and_never_notifies", async () => {
     server.use(reportHandler("refused").handler);
     const notify = vi.fn();
     mount({ notify });
     fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.report"));
     fireEvent.click(await screen.findByTestId("card-report-sheet-report"));
-    await waitFor(() => expect(notify).toHaveBeenCalledWith("That didn't send. Try again."));
-    expect(notify).not.toHaveBeenCalledWith("Reported.");
+    expect(await screen.findByTestId("card-report-sheet-line")).toHaveTextContent(
+      /^That didn't go through\. Try again\.$/,
+    );
+    expect(screen.getByTestId("card-report-sheet-report")).toHaveTextContent(/^Retry$/);
+    expect(notify).not.toHaveBeenCalled();
     expect((screen.getByTestId("card-report-sheet") as HTMLDialogElement).open).toBe(true);
   });
 
@@ -370,6 +382,30 @@ describe("Edit on your own comment off the thread", () => {
     expect(screen.queryByTestId("stub-leave")).toBeNull();
     expect(notify).not.toHaveBeenCalled();
     expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  // CommentEdit.md:169 — the comment removed while the edit stood open: off the
+  // thread, the edit leaves and the post's page opens, its read carrying the mark.
+  it("an_edit_of_a_comment_removed_meanwhile_closes_onto_the_posts_page", async () => {
+    const notify = vi.fn();
+    mount({
+      reader: "u-ada",
+      notify,
+      editor: ({ onRemoved }) => (
+        <button
+          type="button"
+          data-testid="stub-removed"
+          onClick={() => onRemoved({ __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" })}
+        >
+          removed
+        </button>
+      ),
+    });
+    fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.edit"));
+    fireEvent.click(await screen.findByTestId("stub-removed"));
+    expect(screen.queryByTestId("stub-removed")).toBeNull();
+    expect(routerPush).toHaveBeenCalledWith("/posts/p1");
+    expect(notify).not.toHaveBeenCalled();
   });
 
   // Seam 316 item 7, design's lean (a) at jakob as question 21: the edit

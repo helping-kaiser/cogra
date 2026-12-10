@@ -4,6 +4,7 @@ import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.content.isCommentBodyTooLong
 import com.cogra.domain.content.isSensitiveReasonTooLong
+import com.cogra.domain.removal.RemovedWhileOpen
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.feature.content.ReferenceSectionState
 import com.cogra.feature.content.TagSectionState
@@ -111,6 +112,12 @@ data class CommentEditState(
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,
     val saved: Boolean = false,
+    /**
+     * One-shot: the comment was removed while the edit stood open — the edit
+     * closes onto the post's page, the comment wearing its mark, never Retry
+     * and never the bug notice (CommentEdit.md:169).
+     */
+    val removed: RemovedWhileOpen? = null,
 ) {
     val hasPictures: Boolean get() = !gallery.isEmpty && gallery.clip == null
 

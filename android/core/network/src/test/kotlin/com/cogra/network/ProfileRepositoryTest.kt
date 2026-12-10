@@ -74,6 +74,12 @@ class ProfileRepositoryTest {
            "topic":$topic}}"""
     }
 
+    /** One page of `User.chronicle` around the given edges. */
+    private fun chronicle(edges: String) =
+        """{"data":{"user":{"__typename":"User","id":"u1","chronicle":{"__typename":"ChronicleEntryConnection",
+           "edges":[$edges],
+           "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}"""
+
     @Test
     fun aRowCarriesItsActAndWhatItIsAbout() = runTest {
         tokenStore.save(AuthTokens("a", "r", "u1"))
@@ -86,12 +92,9 @@ class ProfileRepositoryTest {
             record("r4", "TAG", "ORDINARY", target = post, pair = "0,0"),
             record("r5", "REGISTRATION", "GENESIS"),
         ).joinToString(",")
-        enqueue(
-            """{"data":{"records":{"__typename":"RecordConnection","edges":[$rows],
-               "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}""",
-        )
+        enqueue(chronicle(rows))
 
-        val page = (repo().authorRecords("u1", 20, null) as Outcome.Success).value.items
+        val page = (repo().chronicle("u1", 20, null) as Outcome.Success).value.items
 
         val published = page[0]
         val walkedBack = page[1]
@@ -129,12 +132,9 @@ class ProfileRepositoryTest {
             record("r2", "REFERENCE", "WITHDRAWAL", target = post, terminal = post, pair = "-0.5,-0.5"),
             record("r3", "OPINION", "SOMETHING_NEWER", target = post),
         ).joinToString(",")
-        enqueue(
-            """{"data":{"records":{"__typename":"RecordConnection","edges":[$rows],
-               "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}""",
-        )
+        enqueue(chronicle(rows))
 
-        val page = (repo().authorRecords("u1", 20, null) as Outcome.Success).value.items
+        val page = (repo().chronicle("u1", 20, null) as Outcome.Success).value.items
 
         assertThat(page[0].topic).isEqualTo("saltmaps")
         assertThat(page[1].act).isEqualTo(RecordAct.WITHDRAWAL)
@@ -275,7 +275,7 @@ class ProfileRepositoryTest {
          "removal":${if (removed) removedJson else "null"},"genesisRecordId":"rec:$id",
          "license":{"__typename":"License","attribution":0.5,"provenance":1.0},
          "topics":[],
-         "references":[],
+         "references":[],"referenceCount":0,
          "commentCount":{"__typename":"CommentConnection","totalCount":3}}
     """.trimIndent()
 
@@ -295,7 +295,7 @@ class ProfileRepositoryTest {
          "sensitiveSelfMark":false,"sensitiveReason":null,
          "license":{"__typename":"License","attribution":1.0,"provenance":0.0},
          "topics":[],
-         "references":[],
+         "references":[],"referenceCount":0,
          "target":{"__typename":"Post","id":"p9",
            "title":{"__typename":"ModeratedText","value":"Salt maps","status":"NORMAL"},
            "content":{"__typename":"ModeratedText","value":"words","status":"NORMAL"},
@@ -345,7 +345,7 @@ class ProfileRepositoryTest {
         assertThat(page.endCursor).isEqualTo("c2")
         val sent = server.takeRequest().body.readUtf8()
         assertThat(sent).containsMatch("\"after\"\\s*:\\s*\"c1\"")
-        assertThat(sent).containsMatch("posts\\(first:\\s*10,\\s*after:\\s*\\\$after\\)")
+        assertThat(sent).containsMatch("posts\\(first:\\s*20,\\s*after:\\s*\\\$after\\)")
         assertThat(sent).doesNotContain("outgoingRecords")
     }
 
@@ -376,7 +376,7 @@ class ProfileRepositoryTest {
         assertThat(page.items[1].comment.removal).isNotNull()
         assertThat(page.hasNextPage).isFalse()
         val sent = server.takeRequest().body.readUtf8()
-        assertThat(sent).containsMatch("comments\\(first:\\s*10,\\s*after:\\s*\\\$after\\)")
+        assertThat(sent).containsMatch("comments\\(first:\\s*20,\\s*after:\\s*\\\$after\\)")
         assertThat(sent).doesNotContain("outgoingRecords")
         assertThat(unknown.items).isEmpty()
         assertThat(unknown.hasNextPage).isFalse()

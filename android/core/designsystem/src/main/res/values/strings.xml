@@ -9,6 +9,12 @@
     <string name="recovery_code_type_back">Type or paste the code to confirm</string>
     <string name="recovery_code_saved">I\'ve written it down</string>
     <string name="recovery_code_mismatch">That doesn\'t match the code above.</string>
+    <!-- RecoveryCode.md:39: the confirming press got no answer; the button stays, the retry. -->
+    <string name="recovery_code_not_sent">That didn\'t send. Try again.</string>
+    <!-- RecoveryCode.md:41: the server answered INTERNAL, CHALLENGE_EXPIRED or SIGNATURE_INVALID. -->
+    <string name="recovery_code_not_through">That didn\'t go through. Try again.</string>
+    <!-- RecoveryCode.md:13: Android Back while the code shows. -->
+    <string name="recovery_code_back_refused">Type the code back to finish</string>
     <string name="pending_settling">Still settling</string>
 
     <!-- The borrowed-view band (design/readme.md §13, "Guest and applicant
@@ -450,9 +456,14 @@
          line a target's own row carries for what happened to a gesture made
          on it. -->
     <string name="row_line_signing">Signing…</string>
+    <string name="row_line_removing">Removing…</string>
     <string name="row_line_didnt_sign">That didn\'t sign.</string>
     <string name="row_line_didnt_go_through">That didn\'t go through.</string>
     <string name="row_line_retry">Retry</string>
+
+    <!-- A list's next page that did not arrive (Feed.md, `Feed`'s `load` = `more`):
+         the quiet row that ends the list, as Saved and the profile say it. -->
+    <string name="more_fault_line">Couldn\'t load more</string>
 
     <!-- A deleted account's row (`ActorChip.jsx` REDACTED_ACTOR_NAME). -->
     <string name="content_row_deleted_account">Deleted account</string>

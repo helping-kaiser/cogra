@@ -21,9 +21,8 @@
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -81,11 +80,6 @@
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -134,11 +128,6 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -430,7 +419,6 @@
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -632,9 +620,8 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
-   Material's 80. `success` is a CoGra role outside Material's set; `error`
-   departs from Material in hue (5, not 25) and tone (35 / 65). Why each departure
-   is made: readme §4 *Colour*. */
+   Material's 80. `error` departs from Material in hue (5, not 25) and tone
+   (35 / 65). Why each departure is made: readme §4 *Colour*. */
 
 [data-theme="dark"] {
   --seed: #ef6c1a;
@@ -692,11 +679,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
 
-  --success: #006c4f;
-  --on-success: #ffffff;
-  --success-container: #98f5ce;
-  --on-success-container: #002116;
-
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
   --scrim: #000000;
@@ -745,11 +727,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
-
-  --success: #7cd8b3;
-  --on-success: #003828;
-  --success-container: #00513b;
-  --on-success-container: #98f5ce;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -1041,7 +1018,6 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --text-link: var(--primary);
   --text-on-loud: var(--on-primary-container);
   --text-failure: var(--error);
-  --text-landed: var(--success);
 
   /* Lines. Elevation is tonal; shadows stay soft and never manufacture urgency. */
   --border-hairline: var(--outline-variant);
@@ -1247,10 +1223,10 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
 .cg-range::-moz-range-progress { height: 8px; border-radius: var(--radius-full); background: var(--primary); }
 .cg-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -4px; border: 0; border-radius: var(--radius-full); background: var(--primary); }
 .cg-range::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: var(--radius-full); background: var(--primary); }
-</style><input type="range" min="1" max="10" step="0.01" aria-label="Zoom" class="cg-focus cg-range" style="display:block;width:100%;height:var(--touch-target-min);margin:0;--cg-range-at:2.22%" value="1.2" data-node="avatarCrop.zoom.input"/></div></div><div style="display:{{emptyShown}};flex:none;width:390px;height:390px;margin:0 -24px;position:relative"><div aria-hidden="true" style="position:absolute;left:24px;top:24px;width:342px;height:342px;border-radius:var(--radius-full);background:var(--surface-container-highest)"></div></div><div style="display:{{tooBigShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="too-big">That picture is too big — a picture can be up to 10 MB.</p></div><div style="display:{{gifShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="gif">That GIF moves, and CoGra can&#x27;t take a moving GIF here. A still one is fine.</p></div><div style="display:{{unreadableShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="unreadable">That file isn&#x27;t a picture CoGra can read.</p></div><div style="flex:1"></div><button data-flow="3" type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:{{nextOpacity}};cursor:{{nextCursor}};text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box;width:100%" data-node="avatarCrop.next">Next</button></div>
+</style><input type="range" min="1" max="10" step="0.01" aria-label="Zoom" class="cg-focus cg-range" style="display:block;width:100%;height:var(--touch-target-min);margin:0;--cg-range-at:2.22%" value="1.2" data-node="avatarCrop.zoom.input"/></div></div><div style="display:{{emptyShown}};flex:none;width:390px;height:390px;margin:0 -24px;position:relative"><div aria-hidden="true" style="position:absolute;left:24px;top:24px;width:342px;height:342px;border-radius:var(--radius-full);background:var(--surface-container-highest)"></div></div><div style="display:{{tooBigShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="too-big">That picture is too big — a picture can be up to 10 MB.</p></div><div style="display:{{gifShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="gif">That GIF moves, and CoGra can&#x27;t take a moving GIF here. A still one is fine.</p></div><div style="display:{{unreadableShown}}"><p role="alert" style="margin:0;font-size:var(--text-label-small);font-weight:var(--text-label-small--font-weight);line-height:var(--text-label-small--line-height);letter-spacing:var(--text-label-small--letter-spacing);color:var(--error)" data-node="avatarCrop.refusal" data-node-key="unreadable">That file isn&#x27;t a picture CoGra can read.</p></div><div style="flex:1"></div><div role="status" style="display:{{settlingShown}};align-items:center;justify-content:center" data-node="avatarCrop.settling"><p style="margin:0;font-size:var(--text-label-small);line-height:var(--text-label-small--line-height);font-weight:var(--text-label-small--font-weight);letter-spacing:var(--text-label-small--letter-spacing);color:var(--text-secondary)" data-node="avatarCrop.settling.line">Your last change is still settling.</p></div><button data-flow="3" type="button" class="cg-state cg-focus cg-hit" style="background:var(--primary);color:var(--on-primary);border:1px solid transparent;padding:9px 24px;border-radius:var(--radius-full);font-family:var(--font-sans);font-size:var(--text-label-large);line-height:var(--text-label-large--line-height);letter-spacing:var(--text-label-large--letter-spacing);font-weight:var(--text-label-large--font-weight);opacity:{{nextOpacity}};cursor:{{nextCursor}};text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:40px;min-width:64px;box-sizing:border-box;width:100%" data-node="avatarCrop.next">Next</button></div>
 </div>
 </x-dc>
-<script data-dc-script data-props='{"theme":{"editor":"enum","options":["auto","light","dark"],"default":"auto"},"geek":{"editor":"enum","options":["off","on"],"default":"off"},"opener":{"editor":"enum","options":["badge","edit"],"default":"badge"},"picked":{"editor":"enum","options":["fine","too-big","gif","unreadable"],"default":"fine"}}'>
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["auto","light","dark"],"default":"auto"},"geek":{"editor":"enum","options":["off","on"],"default":"off"},"opener":{"editor":"enum","options":["badge","edit"],"default":"badge"},"picked":{"editor":"enum","options":["fine","too-big","gif","unreadable"],"default":"fine"},"last":{"editor":"enum","options":["landed","settling"],"default":"landed"}}'>
 class Component extends DCLogic {
   componentDidMount() {
     this.media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -1312,7 +1288,7 @@ class Component extends DCLogic {
       : mode === "dark";
     const remoteGeek = this.state ? this.state.remoteGeek : null;
     const geek = remoteGeek ?? this.props.geek ?? "off";
-    return { theme: dark ? "dark" : "light", geek, backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", nextOpacity: this.props.picked === "fine" ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" ? "pointer" : "default" };
+    return { theme: dark ? "dark" : "light", geek, backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default" };
   }
 }
 </script>

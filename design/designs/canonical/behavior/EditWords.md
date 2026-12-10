@@ -71,3 +71,17 @@ WHEN press Sign the edit -> the header X is named Close from the press itself AN
 WHEN the signing gets no answer or is answered with a refusal GIVEN the edit stands open -> the line in its answer's words, That didn't send. Try again. or That didn't go through. Try again., takes Sign the edit's place AND an outlined Retry stands under it AND the acts footer stays above the line, as EditCompose's fault draws it AND NEVER a Back stands under Retry, the header's arrow and X being the edit's way back
 
 WHEN press the header back arrow, the header X or the system's Back GIVEN Sign the edit was pressed and has not answered -> the edit closes AND the edit goes on, its wait and its answer on the edited card as SigningAfterClose draws them AND NEVER the edit is cancelled
+
+ALWAYS one edit of a post is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
+
+WHEN the edit opens GIVEN the last edit of this post has not landed, or the post itself has not landed since it was signed -> Sign the edit stays visible and inert AND postEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes, drawn once on EditCompose's board at its settling state AND NEVER anything is signed AND NEVER the bug notice answers
+
+WHEN the server drops this edit, not yet signed, because the same post's edit was prepared somewhere else GIVEN the edit stands open -> the edit answers as EditCompose's does, postEdit.elsewhere.line in the footer's place AND Sign the edit stays visible and inert AND every field keeps what was typed AND NEVER Retry appears
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id while the post or its last edit has not landed -> the edit holds as EditCompose's does, postEdit.settling.line in the footer's place AND everything the reader chose stays as it was AND NEVER Retry appears AND NEVER the bug notice answers
+
+WHEN press Sign the edit GIVEN the server refuses the edit BAD_INPUT at id because the post was removed while the edit stood open -> the edit closes as EditCompose's does, onto the post's page with the removal mark AND NEVER anything is signed AND NEVER Retry appears
+
+WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
+
+WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says

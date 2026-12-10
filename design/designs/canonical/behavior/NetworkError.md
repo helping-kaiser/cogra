@@ -6,6 +6,22 @@ ALWAYS no answer at all reads That didn't send. Try again., an answered refusal 
 
 ALWAYS a refusal the signer on the device makes itself, with no server answer at all, reads as an answered refusal, That didn't go through. Try again.
 
+ALWAYS a signing surface has three states after its commit: it did not work, an answered refusal or no answer before the approval left, read in the lines above with Retry and the content free to change; still working, read in the commit's wait and the slow line with nothing free to change; and no word back on the approval, read as Can't reach the server — this may or may not have gone through. with Retry and nothing free to change
+
+WHEN the approval gets no word back -> the line Can't reach the server — this may or may not have gone through. takes the commit's place AND an outlined Retry stands under it AND Close stands under Retry AND the header's X is named Close
+
+ALWAYS the seal stays locked exactly as it is while it signs, Back reading Close and the fact rows not opening, GIVEN the approval got no word back
+
+WHEN press Retry GIVEN the approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second act is signed
+
+WHEN the server answers that the attempt was taken GIVEN Retry asked it after no word back -> the seal finishes as taken, as a signing that goes through finishes
+
+WHEN the server answers that the attempt was not taken GIVEN Retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads the original commit's in-flight label
+
+WHEN press Close GIVEN the approval got no word back -> the seal closes AND the act stands as a row on DidntSign in the same words, its Retry asking the server first AND the feed's head carries its door card AND NEVER the act is cancelled
+
+ALWAYS a pad, a dialog and an edit screen read no word back by their own fault shapes, the line in their fault's place, Retry in their commit's, and their way out reading Close
+
 WHEN the signing gets no answer at all -> the line That didn't send. Try again. takes the commit's place AND an outlined Retry stands under it AND Back stands under Retry
 
 ALWAYS the fault line is in the failure voice, the error colour, and announced as an alert
@@ -52,10 +68,16 @@ WHEN a dialog's or a small sheet's commitment gets no answer -> it stays up with
 
 WHEN a dialog's or a small sheet's commitment is answered with a refusal -> it stays up with its pair AND the line That didn't go through. Try again. stands in it AND the commitment reads Retry
 
-WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays, the card's copy fault reading so already
+WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays
 
 WHEN a form's submit gets no answer -> every field keeps what was typed AND the fault line stands on the form
 
 WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry
 
 ALWAYS a failure is never carried on the snackbar
+
+WHEN the attempt read back after a fault finds part of the batch landed and the rest not -> the acts card stays AND each landed row reads Landed in its count's slot, in the quiet register AND the total counts only the rest, as 2 things, signed together AND the commit reads Sign 2 things, signing only the rest AND the way out reads Close AND NEVER a landed part is signed again
+
+WHEN press Close GIVEN part of the batch landed -> the seal closes AND the rest stands as one row on DidntSign
+
+ALWAYS the How signing works dialog keeps its sentence that the parts land together or none does GIVEN part of a batch landed

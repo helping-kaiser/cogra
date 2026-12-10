@@ -23,19 +23,19 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
-import { createBackupManager, type BackupManager } from "@/lib/identity/backup";
+import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
-import { Card } from "@/lib/ui/card";
 import { fallbackMessage } from "@/lib/ui/error-messages";
-import { RecoveryCode } from "@/lib/ui/recovery-code";
+import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { dateline } from "@/lib/ui/timestamp";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
+import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
 import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
@@ -70,7 +70,7 @@ export function BackupView({
   const [mode, setMode] = useState<BackupMode | null>(null);
   const [madeAt, setMadeAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [newCode, setNewCode] = useState<string | null>(null);
+  const [newCode, setNewCode] = useState<PreparedBackup | null>(null);
   const [current, setCurrent] = useState("");
   /** `length` re-checks live; `wrong` stands until the next press. */
   const [fieldLine, setFieldLine] = useState<{ kind: "length" | "wrong"; text: string } | null>(null);
@@ -100,8 +100,8 @@ export function BackupView({
     setFault(null);
     const result = await backup.enable();
     setBusy(false);
-    if (result.kind === "created") {
-      setNewCode(result.code);
+    if (result.kind === "prepared") {
+      setNewCode(result.backup);
     } else if (result.kind === "refused") {
       setFault(fallbackMessage(result.errors[0].code));
     } else {
@@ -129,8 +129,8 @@ export function BackupView({
     const result = await backup.rekey(current);
     setBusy(false);
     switch (result.kind) {
-      case "created":
-        setNewCode(result.code);
+      case "prepared":
+        setNewCode(result.backup);
         setCurrent("");
         break;
       case "malformedCode":
@@ -153,21 +153,19 @@ export function BackupView({
 
   if (newCode !== null) {
     return (
-      <TaskPage bandOnly title="Your recovery code">
-        <div className="mt-6">
-          <Card>
-            <RecoveryCode
-              testId="settings_backup_code"
-              code={newCode}
-              explainer="This is the only way to restore your key. It is shown once and never stored — keep it offline, written down, somewhere safe."
-              onConfirmed={() => {
-                setNewCode(null);
-                router.push("/settings?done=backup");
-              }}
-            />
-          </Card>
-        </div>
-      </TaskPage>
+      <RecoveryCodeScreen
+        testId="settings_backup_code"
+        code={newCode.code}
+        onConfirmed={async () => {
+          // The upload is THIS press (SettingsBackup.md:31): until it is
+          // answered, the old backup and the seed stand as they were.
+          const uploaded = await newCode.upload();
+          if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
+          setNewCode(null);
+          router.push("/settings?done=backup");
+          return null;
+        }}
+      />
     );
   }
 

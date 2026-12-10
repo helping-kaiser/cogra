@@ -11,16 +11,23 @@
 // So what is left here is the post: its card, its media, its own menu and the
 // sheets that menu raises, and the read behind all of it.
 
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
-import { fetchPostDetail, readCachedPost, type PostView as CardPost } from "@/lib/api/content-api";
+import {
+  fetchCommentResolves,
+  fetchPostDetail,
+  readCachedPost,
+  type PostView as CardPost,
+} from "@/lib/api/content-api";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { Button } from "@/lib/ui/button";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { EmptyState } from "@/lib/ui/empty-state";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
@@ -41,6 +48,9 @@ import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
@@ -49,6 +59,10 @@ import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
+
+/** The post's first read that reached no server (PostUnreachable.md:3): the house line's noun form. */
+export const POST_UNREACHABLE = "Can't reach the server — this post can't load right now.";
+const REFRESH_FAULT: DataNode = { path: "postDetail.refreshFault" };
 
 /**
  * The post the page holds: the card's shape, painted off the feed's cache, or
@@ -122,7 +136,37 @@ export function PostView({
   // row's comment count and dropped like any other drawer. The post keeps its
   // place underneath: nothing about the page scrolls when the sheet opens.
   // A Saved comment row opens the post with its thread already up.
-  const [commentsOpen, setCommentsOpen] = useState(landOn !== null);
+  //
+  // A COMMENT LINK WHOSE COMMENT RESOLVES TO NOTHING IS THE WHOLE SCREEN, AND
+  // NEVER A THREAD OPENS (CommentNotFound.md:3): so the thread waits for the
+  // comment's own answer. A failed read is not the answer no — the thread
+  // opens as it always did, its landing settling for what it can find.
+  //
+  // BACK THROUGH ONE OF THE THREAD'S DOORS (`thread-memory.ts`): the thread
+  // the reader left rises at once, as they left it — no landing, no read.
+  const viewerId = useActiveAccountId();
+  const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  useEffect(() => {
+    if (resumed !== null) spendThread(resumed);
+  }, [resumed]);
+  const landTo = resumed === null ? landOn : null;
+  const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
+    landTo === null ? "none" : "asking",
+  );
+  const [commentsOpen, setCommentsOpen] = useState(resumed !== null);
+  useEffect(() => {
+    if (landTo === null) return;
+    let cancelled = false;
+    void fetchCommentResolves(client, landTo).then((outcome) => {
+      if (cancelled) return;
+      const answer = outcome.kind !== "success" ? "unread" : outcome.value ? "resolves" : "missing";
+      setLanding(answer);
+      if (answer !== "missing") setCommentsOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, landTo]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -157,8 +201,12 @@ export function PostView({
   // answer second: the two are the same operation with the same variables,
   // and Apollo Client deduplicates identical queries in flight
   // (`queryDeduplication`, on by default), so both settle on one answer.
+  // The ask of the last read that went out, so the refresh fault's Retry reads
+  // the post again the way the failed read would have landed it.
+  const lastAsked = useRef(false);
   const refresh = useCallback((asked = false) => {
     let cancelled = false;
+    lastAsked.current = asked;
     void fetchPostDetail(client, postId).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
@@ -224,6 +272,20 @@ export function PostView({
   // one drag is not also a refetch of the page underneath.
   usePullToRefresh({ host, onPull, enabled: !commentsOpen });
 
+  // THE POST'S OWN PAGE IS A SEEING (jakob 2026-12-09; `seen-tracker.ts`): the
+  // post block — the clip and the card, one block — is tracked as a list of one
+  // by the lists' own rule, wholly in view or both edges of a tall post, for a
+  // signed-in reader only, once per session. A removed post counts as its card
+  // does in a list. While a sheet or the viewer covers the page, nothing under
+  // it is on screen.
+  const pageRef = useRef<HTMLElement>(null);
+  useSeenTracker({
+    root: host,
+    list: pageRef,
+    ids: post === null ? [] : [post.id],
+    suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
+  });
+
   // The header rides every branch — a dead end (not found, transport
   // fault) is exactly where the back arrow matters most.
   //
@@ -268,7 +330,26 @@ export function PostView({
 
   // The page's own lines — a loading line, a dead end, a fault — keep the 24px
   // screen gutter under the edge-to-edge header.
-  if (loading) {
+  // A LINK THAT NAMES NOTHING (PostNotFound.jsx, CommentNotFound.jsx): the
+  // header's back arrow with no title and no menu, and the one calm line —
+  // `EmptyState`, never `TransportError`: the answer arrived and was no, so
+  // nothing retries and nothing takes the error colour. The bar is the
+  // shell's. A removed post or comment never reaches here: it resolves, and
+  // stands as its mark.
+  const nothingHere = (title: string, node: string) => (
+    <main className="mx-auto flex w-full max-w-2xl flex-col">
+      {header(false)}
+      <div className="flex flex-col px-6 py-2">
+        <EmptyState title={title} testId={node} node={{ path: node }} />
+      </div>
+    </main>
+  );
+  if (landing === "missing") {
+    return nothingHere("This comment doesn't exist.", "postDetail.commentNotFound");
+  }
+  // While the comment's answer is out, a post answered no waits with it: the
+  // link named a comment, and its answer is the one the screen gives.
+  if (loading || (notFound && landing === "asking")) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
         {header(false)}
@@ -279,25 +360,22 @@ export function PostView({
     );
   }
   if (notFound) {
-    return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
-        {header(false)}
-        <p role="alert" className="px-6" data-testid="post-not-found">
-          This post no longer resolves.
-        </p>
-      </main>
-    );
+    return nothingHere("This post doesn't exist.", "postDetail.notFound");
   }
+  // THE POST'S FIRST READ REACHED NO SERVER (PostUnreachable.md:3,
+  // PostUnreachable.jsx): the house line's noun form in the failure voice, an
+  // outlined Retry under it, in the page's 16px 24px column.
   if (post === null) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(false)}
-        <div className="flex items-center gap-3 px-6">
-          <TransportError testId="post-transport-error" />
+        <div className="flex flex-col items-start gap-3 px-6 py-4">
+          <TransportError testId="post-transport-error" message={POST_UNREACHABLE} />
           <Button
             testId="post-retry"
             variant="outline"
             size="sm"
+            selfStart
             onClick={() => {
               setLoading(true);
               refresh();
@@ -337,7 +415,7 @@ export function PostView({
     // THE DETAIL'S COLUMN (`DetailColumn`): the post stands directly under the
     // header and the column ends 8px above the bar. No gap of its own between
     // the header and the post: PostDetail draws the card at y 48.
-    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2">
+    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
       {/* A REMOVED POST KEEPS THE HEADER'S ⋮ (Removed.md:11, RemovedOther.md:5):
           the reader's post menu whole, or the author's less Edit, Mark as
           sensitive and Remove — `postMenuItems`' `removed`, which the host
@@ -351,11 +429,6 @@ export function PostView({
             Loading…
           </p>
         )}
-        {/* A failed whole-post refresh, where the failed read was asked for —
-            the page, not the thread, which is a sheet the reader may never
-            open. A failed thread read surfaces inside that sheet instead
-            (web.md "Design guidelines", the Android twin). */}
-        {transportFault === "refresh" && <TransportError testId="post-thread-transport-error" />}
       </div>
       {/* THE POST IS A CARD HERE TOO (`PostCard.jsx:363` — `<Card>` for every
           variant, `detail` included). It was the page ground while its own
@@ -369,7 +442,7 @@ export function PostView({
           and never between its halves. Edge to edge like the card's own
           media, and in the page's flow — it scrolls with the page
           (PostDetailVideo.md:5). */}
-      <div className="flex flex-col">
+      <div className="flex flex-col" {...{ [SEEN_ATTRIBUTE]: post.id }}>
         {/* BETWEEN THE HEADER AND THE POST (PostDetail.md:7; PostDetailVideo.md
             :65 — "under the header", so above a video post's clip too): the
             line that says a fresh read found another version, and whose tap
@@ -380,6 +453,30 @@ export function PostView({
           onSwap={() => land({ kind: "swap" })}
           node={{ path: "postDetail.newerVersion" }}
         />
+        {/* A REFRESH THAT DID NOT ARRIVE WITH THE POST ON SCREEN (PostDetail.md
+            :15, `PostDetail`'s `read` = `refresh-failed`): the feed's refresh
+            shape with the post's noun, directly above the post, which stays
+            readable and live under it. Retry reads the post again, and the
+            line goes only once that read arrives (:17). A failed thread read
+            surfaces inside the sheet instead (web.md "Design guidelines"). */}
+        {transportFault === "refresh" && (
+          <div className="px-4 pt-2">
+            <div className="flex items-center gap-3" {...testAttributes(REFRESH_FAULT)}>
+              <TransportError testId="post-refresh-error" message={POST_UNREACHABLE} />
+              <Button
+                testId="post-refresh-retry"
+                variant="outline"
+                size="sm"
+                node={part(REFRESH_FAULT, "retry")}
+                onClick={() => {
+                  refresh(lastAsked.current);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          </div>
+        )}
         {/* THE DETAIL CLIP'S VEIL FACE (jakob 2026-09-24): a sensitive post's
             clip veils IN PLACE, not demoted into the card, and ONE scope spans
             both — `BodyRegion` keys the reveal on the post's own id and
@@ -469,9 +566,14 @@ export function PostView({
         store={store}
         onCount={setLiveComments}
         refreshToken={threadToken}
-        landOn={landOn}
+        landOn={landTo}
         aimReply={aimReply}
         node={{ path: "postDetail.threadSheet" }}
+        // Its doors return here, opened with this detail's own origin, the
+        // thread up as the reader left it (TagPage.md:89, ProfileOther.md:105).
+        from={from}
+        overDetail
+        resume={resumed}
       />
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}

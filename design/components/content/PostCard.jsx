@@ -3,7 +3,7 @@ import { Card } from "../core/Card.jsx";
 import { ActorChip } from "../people/ActorChip.jsx";
 import { PendingMarker, EditedMarker } from "../honesty/PendingMarker.jsx";
 import { LICENSE_MENU_LABEL } from "../forms/LicenseChooser.jsx";
-import { StanceControl } from "../stance/StanceControl.jsx";
+import { StanceControl, StanceRowLine } from "../stance/StanceControl.jsx";
 import { ExplainableNumber } from "../proposed/ExplainableNumber.jsx";
 import { MediaGallery } from "../media/MediaAttachment.jsx";
 import { MediaViewer } from "../media/MediaViewer.jsx";
@@ -160,6 +160,17 @@ export function PostCard({
      stand, before the share. Additive: given none, the card renders exactly
      as before. */
   act,
+  /* THE CARD'S ROW LINE (jakob 2026-12-04, questions 4 and 19 (a)): one
+     slot, inside the card under the action row, so the face never leaves
+     the row's line and the row keeps one height in every state. The
+     stance's own row line stands there (`StanceRowLine`, from
+     `stanceSigning` with the pad closed); `rowLine` hands the slot a line of
+     the host's own (a removal's after its dialog closed, `FeedRemoveConfirm`),
+     `rowLineShown` its display hole for a board drawing it per chip value.
+     Additive — given neither, and no row-side signing, the card renders
+     exactly as before. */
+  rowLine,
+  rowLineShown,
   /* THE POST'S ID, as the wire carries it (round 33, seam 264): what keys
      the card when it is named — what has an id on the wire is keyed by that
      id. Draws nothing. */
@@ -168,6 +179,9 @@ export function PostCard({
   nodeKey,
 }) {
   const detail = variant === "detail";
+  // The stance's row line, drawn in the card's slot under the action row
+  // (`StanceControl`'s `lineBelow`); none while the pad is open.
+  const stanceLine = showStance && !stanceOpen ? StanceRowLine({ signing: stanceSigning }) : null;
   // THE SENSITIVE MARK (readme §13): one flag veils the BODY and the
   // DESCRIPTION while the title stays readable, and the veil names whose mark it
   // is — the author's warning or the platform's verdict — with the reason after
@@ -535,7 +549,7 @@ export function PostCard({
           marker takes its tappable form rather than growing a control beside it —
           a history door is a readout. */}
       {edited && <EditedMarker onInspect={onInspectEdit} />}
-      {pending && <PendingMarker />}
+      {pending && <PendingMarker node={node && "pending"} />}
       {/* THE AFFORDANCE ROW. The stance control leads — it is the gesture the
           product lives on — then the Feed score, then comments, then anything
           else a post grows. It is the unified row every feed card wears
@@ -594,6 +608,7 @@ export function PostCard({
               vantageHoles={stanceVantageHoles}
               anchorOpacity={stanceOpacity}
               {...(stanceAxes ? { axes: stanceAxes } : null)}
+              lineBelow
               node={node && "stance"}
             />
           )}
@@ -645,6 +660,20 @@ export function PostCard({
               slot; a row that grows by arrival order stops meaning anything. */}
           {showShare && <ShareButton targetLabel={targetLabel} onShare={onShare} node={node && "share"} />}
           {actions}
+        </div>
+      )}
+      {/* THE ROW LINE'S ONE SLOT: under the action row, inside the card, at
+          the stance column's own 4px from the row (the card's gap taken
+          back), so the line reads as the row's; one line or wrapped, the row
+          above it never moves. */}
+      {/* A KEPT PICK'S MARKER stands in the same slot (jakob 2026-12-07,
+          point 2 (a)): the stance control places it there and the card keeps
+          its line's height here, so the row above never moves; a row line
+          under the same card stands below it. */}
+      {showStance && stancePendingPick && <div aria-hidden="true" style={{ height: "var(--text-label-small--line-height)", marginTop: "calc(var(--space-1) - var(--card-gap))" }} />}
+      {(rowLine ?? stanceLine) && (
+        <div style={{ display: rowLine && rowLineShown ? rowLineShown : "block", marginTop: "calc(var(--space-1) - var(--card-gap))" }}>
+          {rowLine ?? stanceLine}
         </div>
       )}
     </>

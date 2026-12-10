@@ -10,7 +10,7 @@ import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readRecents, rememberSearch, RECENTS_KEPT, withRecent } from "@/lib/search/recents";
+import { readRecents, recentNodeKey, rememberSearch, RECENTS_KEPT, withRecent } from "@/lib/search/recents";
 import { detailRoot } from "@/app/shell";
 import { createTokenStore } from "@/lib/session/token-store";
 import { CLEAR_SEARCH } from "@/lib/ui2/search-bar";
@@ -180,7 +180,7 @@ describe("Explore at rest", () => {
     const order = [
       byNode("explore.searchField"),
       byNode("explore.skyCard"),
-      byNode("explore.topics"),
+      byNode("explore.yourTagsDoor"),
       byNode("explore.recentLabel"),
     ].map((matcher) => screen.getByTestId(matcher));
     for (let i = 1; i < order.length; i += 1) {
@@ -326,6 +326,20 @@ describe("Explore at rest", () => {
     await waitFor(() => expect(asks.map((ask) => ask.query)).toEqual(["#saltmaps"]));
   });
 
+  // `RecentRow` (_shared.jsx:1007-1041, round 62; jakob 2026-11-23, no
+  // wrapping for tags in lists): one line, a 128-character tag ends in "…".
+  it("a_recent_stands_on_one_line_and_a_long_tag_is_cut_whole_in_its_words", () => {
+    const LONG = `#${"sweepfixture".repeat(10)}abcdefgh`;
+    serveSearch(() => answer([]));
+    rememberSearch("me", LONG);
+    renderExplore();
+    const query = screen.getByTestId(byNode("explore.recent.query", recentNodeKey(LONG)));
+    expect(query.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["min-w-0", "overflow-hidden", "text-ellipsis", "whitespace-nowrap"]),
+    );
+    expect(query).toHaveTextContent(LONG);
+  });
+
   it("explore_md_31_recents_are_kept_per_account_and_a_guests_on_the_device_alone", () => {
     rememberSearch("me", "mine");
     rememberSearch("other", "theirs");
@@ -339,7 +353,7 @@ describe("Explore at rest", () => {
   it("explore_md_35_37_a_guest_has_the_bare_band_and_no_your_topics", () => {
     renderExplore({ guest: true });
     expect(screen.queryByTestId(byNode("explore.band.bell"))).toBeNull();
-    expect(screen.queryByTestId(byNode("explore.topics"))).toBeNull();
+    expect(screen.queryByTestId(byNode("explore.yourTagsDoor"))).toBeNull();
   });
 
   it("explore_md_41_your_topics_second_line_counts_the_topics_held_and_the_door_opens_the_list", async () => {
@@ -353,10 +367,12 @@ describe("Explore at rest", () => {
       }),
     );
     renderExplore();
-    const door = screen.getByTestId(byNode("explore.topics"));
-    expect(within(door).getByTestId(byNode("explore.topics.title"))).toHaveTextContent("Your tags");
-    expect(within(door).getByTestId(byNode("explore.topics.chevron"))).toBeInTheDocument();
-    expect(await within(door).findByTestId(byNode("explore.topics.second"))).toHaveTextContent("5 held");
+    const door = screen.getByTestId(byNode("explore.yourTagsDoor"));
+    expect(within(door).getByTestId(byNode("explore.yourTagsDoor.title"))).toHaveTextContent("Your tags");
+    expect(within(door).getByTestId(byNode("explore.yourTagsDoor.chevron"))).toBeInTheDocument();
+    expect(await within(door).findByTestId(byNode("explore.yourTagsDoor.second"))).toHaveTextContent("5 held");
+    // Round 84 renamed the door: the old path stands nowhere.
+    expect(screen.queryByTestId(byNode("explore.topics"))).toBeNull();
     // The count is the length of the list the door opens: pending acts in.
     expect(asked).toEqual([{ includePending: true }]);
     expect(within(door).getByRole("link")).toHaveAttribute("href", "/explore/topics");
@@ -373,9 +389,9 @@ describe("Explore at rest", () => {
       ),
     );
     renderExplore();
-    const door = screen.getByTestId(byNode("explore.topics"));
-    expect(within(door).queryByTestId(byNode("explore.topics.second"))).toBeNull();
-    expect(await within(door).findByTestId(byNode("explore.topics.second"))).toHaveTextContent("0 held");
+    const door = screen.getByTestId(byNode("explore.yourTagsDoor"));
+    expect(within(door).queryByTestId(byNode("explore.yourTagsDoor.second"))).toBeNull();
+    expect(await within(door).findByTestId(byNode("explore.yourTagsDoor.second"))).toHaveTextContent("0 held");
   });
 
   it("explore_md_41_the_door_prints_no_count_it_could_not_read", async () => {
@@ -389,15 +405,53 @@ describe("Explore at rest", () => {
       }),
     );
     renderExplore();
-    const door = screen.getByTestId(byNode("explore.topics"));
+    const door = screen.getByTestId(byNode("explore.yourTagsDoor"));
     await waitFor(() => expect(counted).toBe(1));
     await act(() => settleFetches());
-    expect(within(door).queryByTestId(byNode("explore.topics.second"))).toBeNull();
+    expect(within(door).queryByTestId(byNode("explore.yourTagsDoor.second"))).toBeNull();
     expect(within(door).getByRole("link")).toHaveAttribute("href", "/explore/topics");
   });
 });
 
 describe("Explore searching", () => {
+  // ExploreSearch.md:5 — explore.searchField and the trigger row under it
+  // collapse together on the way down and return together on the way up, as
+  // History's search top does: one CollapsingTop holds both.
+  it("explore_search_md_5_the_field_and_the_trigger_row_collapse_and_return_together", async () => {
+    serveSearch(() => answer([{ node: post("p1", "Salt maps") }]));
+    renderExplore();
+    const region = screen.getByTestId("collapsing-top");
+    // At rest the field stands in the flow: nothing pins it, nothing hides it.
+    expect(region).toContainElement(field());
+    expect(region.className).not.toContain("sticky");
+
+    type("salt");
+    const trigger = screen.getByTestId(byNode("explore.filterTrigger"));
+    expect(region).toContainElement(field());
+    expect(region).toContainElement(trigger);
+    expect(region.className).toContain("sticky");
+
+    // jsdom has no layout: the region is 100px tall over a 900px window.
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+    Object.defineProperty(region, "offsetHeight", { value: 100, configurable: true });
+    (region.previousElementSibling as HTMLElement).getBoundingClientRect = () =>
+      ({ top: -window.scrollY }) as DOMRect;
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      await act(async () => {
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      });
+    };
+    await scrollTo(600);
+    expect(region.className).toContain("-translate-y-");
+    await scrollTo(0);
+    expect(region.className).toContain("translate-y-0");
+    expect(region).toContainElement(screen.getByTestId(byNode("explore.filterTrigger")));
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+  });
+
   it("explore_search_md_3_results_refine_as_the_reader_types_once_typing_settles", async () => {
     const asks = serveSearch((ask) => answer([{ node: post("p1", `${ask.query} maps`) }]));
     renderExplore({ debounceMs: 30 });
@@ -477,7 +531,7 @@ describe("Explore searching", () => {
     type("sal");
     await waitFor(() => expect(rowNames()).toHaveLength(6));
     const seams = screen.getAllByTestId(byNode("explore.seam"));
-    expect(seams.map((seam) => seam.getAttribute("data-testid-key"))).toEqual(["people", "topics", "content"]);
+    expect(seams.map((seam) => seam.getAttribute("data-testid-key"))).toEqual(["people", "tags", "content"]);
     const resultAt = (key: string) => screen.getByTestId(byNode("explore.result", key));
     const before = (a: Element, b: Element) =>
       expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -719,7 +773,7 @@ describe("the search filter sheet", () => {
     const sheet = await openSheet();
     await waitFor(() => expect(asks).toHaveLength(1));
     fireEvent.click(within(sheet).getByTestId("explore.filterSheet.kinds.postsChip"));
-    fireEvent.click(within(sheet).getByTestId("explore.filterSheet.kinds.topicsChip"));
+    fireEvent.click(within(sheet).getByTestId("explore.filterSheet.kinds.tagsChip"));
     fireEvent.click(within(sheet).getByTestId(byNode("explore.filterSheet.order.picker.newestOption")));
     await new Promise((resolve) => setTimeout(resolve, 20));
     // Nothing behind the sheet moves before Done.

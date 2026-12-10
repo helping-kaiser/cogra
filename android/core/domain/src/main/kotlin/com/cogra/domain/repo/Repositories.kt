@@ -28,6 +28,8 @@ import com.cogra.domain.ProfileFigures
 import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordRow
 import com.cogra.domain.ReferenceCandidateView
+import com.cogra.domain.ReferenceClaimView
+import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.SelfMarkView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.TaggedContentView
@@ -499,10 +501,20 @@ interface ProfileRepository {
     suspend fun myProfile(): Outcome<ProfileView?>
 
     /**
-     * The actor's chronicle, newest first — every record they authored
-     * (the tab row's right-most tab, Everything: Profile.md:23).
+     * Whether the viewer's last profile or picture change has landed
+     * (`User.landing`: an unlanded update leaves it pending), read afresh;
+     * null when the session is gone.
      */
-    suspend fun authorRecords(
+    suspend fun myProfileLanded(): Outcome<Boolean?>
+
+    /**
+     * The actor's chronicle (`User.chronicle`; the tab row's right-most tab,
+     * Everything: Profile.md:23) in the server's order — their posts and
+     * comments still settling first, newest signed first, then every landed
+     * record newest first (Profile.md:31, :33). A settling entry's row is
+     * keyed by the record it lands as, so it and that record are one row.
+     */
+    suspend fun chronicle(
         authorId: String,
         first: Int,
         after: String?,
@@ -633,6 +645,14 @@ interface ReferenceRepository {
         limit: Int? = null,
         kinds: Set<FeedKind> = emptySet(),
     ): Outcome<List<ReferenceCandidateView>>
+
+    /**
+     * One node's standing citations, read by id when a surface that shows
+     * them opens (api-spec.md "Query budgets"): a card carries only the
+     * count, and the rows it counts arrive here — the same default view the
+     * card's read used. Null: the id names no node any more.
+     */
+    suspend fun referencesOf(kind: ReferenceContentKind, id: String): Outcome<List<ReferenceClaimView>?>
 
     /**
      * Stages one standalone citation on existing content — the edit

@@ -36,7 +36,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { FeedKindValue } from "@/lib/feed/feed-filter";
+import { kindChipName, type FeedKindValue } from "@/lib/feed/feed-filter";
 import { fetchHeldTopicsCount } from "@/lib/api/held-topics-api";
 import { fetchSearchPage, type SearchHit } from "@/lib/api/search-api";
 import { YOUR_TOPICS_HREF } from "@/lib/topics/your-topics";
@@ -74,6 +74,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { CograBand } from "@/lib/ui/cogra-band";
+import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
@@ -527,37 +528,44 @@ export function ExploreView({
           place in the tree in both states, so the typing that takes the screen
           never unmounts the input it is typed into. */}
       {!searching && band}
-      <div className={searching ? "flex-none pt-3" : "flex-none"}>
-        <SearchBar
-          query={query}
-          onChange={onChange}
-          placeholder={EXPLORE_PLACEHOLDER}
-          ariaLabel={EXPLORE_FIELD_NAME}
-          node={node("searchField")}
-          onClear={toRest}
-          // THE ACTION KEY ONLY DISMISSES THE KEYBOARD (Explore.md:25): the field
-          // lets go of focus, and the query joins the recents.
-          onAction={() => {
-            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-            remember(asked);
-          }}
-        />
-        {searching && (
-          <div className="flex items-center justify-between gap-1 px-4 pb-2">
-            <FilterTrigger
-              reading={reading}
-              purpose={WHAT_THE_SEARCH_SHOWS}
-              expanded={sheetOpen}
-              onOpen={() => {
-                setStaged(filter);
-                setSheetOpen(true);
-              }}
-              node={node("filterTrigger")}
-            />
-            <HelpDot ariaLabel={HOW_SEARCHING_WORKS} onOpen={() => setSearchHelp(true)} node={node("help")} />
-          </div>
-        )}
-      </div>
+      {/* THE FIELD AND THE TRIGGER ROW COLLAPSE TOGETHER on the way down and
+          return together on the way up, as History's search top does
+          (ExploreSearch.md:5) — History's own `CollapsingTop`, flush as its
+          block is. At rest the region stands still in the flow: the same
+          element in both states, so the field typed into stays mounted. */}
+      <CollapsingTop flush still={!searching}>
+        <div className={searching ? "flex-none pt-3" : "flex-none"}>
+          <SearchBar
+            query={query}
+            onChange={onChange}
+            placeholder={EXPLORE_PLACEHOLDER}
+            ariaLabel={EXPLORE_FIELD_NAME}
+            node={node("searchField")}
+            onClear={toRest}
+            // THE ACTION KEY ONLY DISMISSES THE KEYBOARD (Explore.md:25): the field
+            // lets go of focus, and the query joins the recents.
+            onAction={() => {
+              if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+              remember(asked);
+            }}
+          />
+          {searching && (
+            <div className="flex items-center justify-between gap-1 px-4 pb-2">
+              <FilterTrigger
+                reading={reading}
+                purpose={WHAT_THE_SEARCH_SHOWS}
+                expanded={sheetOpen}
+                onOpen={() => {
+                  setStaged(filter);
+                  setSheetOpen(true);
+                }}
+                node={node("filterTrigger")}
+              />
+              <HelpDot ariaLabel={HOW_SEARCHING_WORKS} onOpen={() => setSearchHelp(true)} node={node("help")} />
+            </div>
+          )}
+        </div>
+      </CollapsingTop>
 
       {!searching && (
         <AtRest
@@ -705,7 +713,7 @@ function AtRest({
             second={heldCount === null ? undefined : heldLine(heldCount)}
             href={YOUR_TOPICS_HREF}
             disc={{ kind: "letter", letter: "#" }}
-            node={node("topics")}
+            node={node("yourTagsDoor")}
             testId="explore-topics"
           />
         </div>
@@ -726,7 +734,12 @@ function AtRest({
                 <span aria-hidden="true" className="inline-flex text-on-surface-variant" {...testAttributes(part(row, "glyph"))}>
                   <Icon name="search" size={18} />
                 </span>
-                <span className="text-body-medium" {...testAttributes(part(row, "query"))}>
+                <span
+                  // ONE LINE (`RecentRow`, round 62): a query too long for it —
+                  // a 128-character tag among them — ends in "…".
+                  className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body-medium"
+                  {...testAttributes(part(row, "query"))}
+                >
                   {recent}
                 </span>
               </button>
@@ -883,7 +896,7 @@ function FilterSheet({
           <Chip
             key={kind.value}
             testId={`explore-filter-${kind.value}`}
-            node={part(sheet, `kinds.${kind.value}Chip`)}
+            node={part(sheet, `kinds.${kindChipName(kind.value)}`)}
             selected={staged.kinds.includes(kind.value)}
             onClick={() => onStage({ ...staged, kinds: toggleKind(staged.kinds, kind.value as FeedKindValue) })}
           >

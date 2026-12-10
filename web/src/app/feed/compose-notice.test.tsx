@@ -5,7 +5,7 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { ComposeNotice } from "./compose-notice";
+import { ComposeNotice, composeNoticeAt, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
 
 const drafts = {
   load: () => Promise.resolve({ ...emptyWizard(), title: "Salt maps of the coast road" }),
@@ -56,5 +56,41 @@ describe("ComposeNotice", () => {
     expect(screen.getByTestId("compose-expired-open")).toHaveAttribute("href", "/compose");
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
     await screen.findByText(/couldn't finish settling/);
+  });
+});
+
+// ComposeExpired.md:13, :15; ProfileEdit.md:101: the profile family keeps the
+// post's shape, names itself, and carries Dismiss alone.
+describe("ProfileChangeNotice", () => {
+  it("is the same task card in the profile family's words, Dismiss alone", () => {
+    const onDismiss = vi.fn();
+    render(<ProfileChangeNotice onDismiss={onDismiss} />);
+    const card = screen.getByTestId("compose-expired-profile");
+    expect(card.className).toContain("cg-task-ring");
+    expect(screen.getByRole("heading", { name: "Your profile change didn't land" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("Your profile change couldn't finish settling. Nothing was spent.");
+    expect(card).not.toHaveTextContent("draft");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByTestId("compose-expired-profile-dismiss"));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ComposeExpired.md:17 (jakob 2026-12-04, question 13): newest first.
+describe("the did-not-land cards' order", () => {
+  it("reads the wizard's arrival off the URL, and nothing that is not a time", () => {
+    expect(composeNoticeAt("1733650000000")).toBe(1733650000000);
+    expect(composeNoticeAt(null)).toBeNull();
+    expect(composeNoticeAt("soon")).toBeNull();
+    expect(composeNoticeAt("-5")).toBeNull();
+    expect(composeNoticeAt("99999999999999999999")).toBeNull();
+  });
+
+  it("stands newest first, a post notice with no known arrival as the newest", () => {
+    expect(postNoticeLeads(1, 2)).toBe(false);
+    expect(postNoticeLeads(3, 2)).toBe(true);
+    expect(postNoticeLeads(null, 2)).toBe(true);
+    expect(postNoticeLeads(1, null)).toBe(true);
   });
 });

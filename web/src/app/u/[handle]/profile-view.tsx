@@ -24,7 +24,7 @@
 // nothing under the header; each slot carries its own spacing instead.
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -38,17 +38,18 @@ import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import type { PostView } from "@/lib/api/content-api";
 import { withRemoval } from "@/lib/api/removal-api";
 import {
-  fetchAuthorRecords,
   fetchMyProfile,
   fetchProfileByHandle,
+  fetchProfileChronicle,
   fetchProfileComments,
   fetchProfileFigures,
   fetchProfilePosts,
+  isSettlingEntry,
   type ChronicleFilter,
+  type ChronicleRow,
   type ProfileCommentView,
   type ProfileFigures,
   type ProfileView as Profile,
-  type RecordRow,
 } from "@/lib/api/profile-api";
 import {
   forgetProfileView,
@@ -69,7 +70,8 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { StatusBanners } from "@/app/status-banners";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
-import { instance, type DataNode } from "@/lib/ui/data-node";
+import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { InlineAction } from "@/lib/ui2/inline-action";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
@@ -88,11 +90,18 @@ import { useComfortLine } from "@/lib/saved/comfort-line";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { RowLine } from "@/lib/ui/row-line";
 import { useProfileChange, useProfileChangesLanded } from "@/lib/profile/profile-change";
+import {
+  signedProfileAsked,
+  signedProfileRead,
+  useSignedProfile,
+  withSigned,
+} from "@/lib/profile/signed-profile";
 import { usePicturePick } from "@/app/profile/picture/use-picture-pick";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { backFor, personOrigin } from "@/lib/ui/back-origin";
 import { opinionsHref } from "@/lib/profile/opinions-route";
+import { knownOwnHandle, OWN_PROFILE_ROOT } from "@/lib/profile/own-profile-route";
 import { notificationsHref } from "@/lib/notifications/origin";
 import { firstArrival, useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { ProfileMenu } from "@/lib/ui2/profile-menu";
@@ -109,21 +118,52 @@ export const CHRONICLE_TABS_LABEL = "What the chronicle shows";
 export const INVITE_LOCKED = "You can invite once you're in.";
 /** ProfileApplicant.md:21 — the applicant-foot family's `once you're in`. */
 export const APPLICANT_CHRONICLE_EMPTY = "Nothing here yet.";
-/** The chronicle page that did not arrive (Profile.md:35; copy-voice.md). */
+/** A next page that did not arrive (Profile.md:51, ProfileOther.md:99; copy-voice.md). */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
-/** How long a next page may take before `Loading…` stands for it (Profile.md:33). */
+/**
+ * The Everything tab's FIRST page that did not arrive (Profile.md:115,
+ * ProfileOther.md:123; `_shared.jsx` `ChronicleRows`): the first-page family's
+ * line, `this activity` (jakob 2026-11-30, 10).
+ */
+export const CHRONICLE_FIRST_PAGE_FAULT = "Can't reach the server — this activity can't load right now.";
+/**
+ * A card tab's FIRST page that did not arrive (ProfilePosts.md:23,
+ * ProfileComments.md:27; `_shared.jsx` `ProfileTabFirstPage`): the house
+ * line's noun form (copy-voice *A read with nothing loaded*).
+ */
+export function tabFirstPageFault(tab: "posts" | "comments"): string {
+  return `Can't reach the server — ${tab} can't load right now.`;
+}
+/**
+ * A pull that did not arrive over a tab's list (Profile.md:99, ProfileOther.md:113,
+ * ProfilePosts.md:33, ProfilePostsOwn.md:43, ProfileComments.md:37, ProfileCommentsOwn.md:43).
+ */
+export const PROFILE_REFRESH_FAULT = "Can't reach the server — this profile can't load right now.";
+/**
+ * Whether a failed pull says the profile's line over a tab showing `shown`
+ * items. The boards draw it over items only; a failed pull over an empty tab
+ * is unruled (design seam, round 83 part h, H6) and keeps the tab's first-page
+ * fault. Ruling the line over an empty tab too is this one line.
+ */
+export function pullFaultStands(shown: number): boolean {
+  return shown > 0;
+}
+/** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:21). */
 export const LOADING_AFTER_MS = 200;
 
 const CHRONICLE: DataNode = { path: "profile.chronicle" };
+/** The bar's back arrow (`PageHeader`'s `back` part under `profile.header`). */
+const BACK_ARROW = "profile.header.back";
 const IDENTITY: DataNode = { path: "profile.identity" };
 const ROW = (name: string): DataNode => ({ path: `profile.identity.actionRow.${name}` });
 
 /**
  * WHAT AN ARRIVAL DOES WITH THE LIST BELOW THE TAB ROW. A first arrival lands
- * on Everything and reads it; a return keeps the card view — Posts or
- * Comments — it came back to as it was left; a pull re-reads the tab on screen
- * and keeps it (Profile.md:69, ProfilePosts.md:57, ProfileComments.md:51 — the
- * profile refreshes; nothing says the tab moves).
+ * on Posts and reads it alone (ProfilePosts.md:5, ProfileOther.md:21,
+ * Profile.md:25 — every profile, from any door); a return keeps the view —
+ * Posts, Comments or Everything — it came back to as it was left; a pull
+ * re-reads the tab on screen and keeps it (ProfilePosts.md:83 — the profile
+ * refreshes; nothing says the tab moves).
  */
 type ListArrival = "land" | "keep" | ChronicleFilter;
 
@@ -157,9 +197,10 @@ export function ProfileScreen({
   useFreshRootBell(reader, freshRoot);
   const bellIsLit = useBellLit(reader);
 
-  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:83; ProfilePosts.md:51;
-  // ProfileComments.md:45): a profile left from a card view — through the
-  // stream, a card's post or its trace, a comment's thread — comes back on that
+  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:83; ProfilePosts.md:77;
+  // ProfileComments.md:81): a profile left from a tab view — through the
+  // stream, a card's post or its trace, a comment's thread, a chronicle act's
+  // post — comes back on that
   // view, its cards, its paging and its place, and its own back arrow keeps the
   // origin it was opened with (`profile-memory.ts`). Read once, at mount.
   const memoryReader = phase === "signedIn" ? account : null;
@@ -176,9 +217,10 @@ export function ProfileScreen({
   const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   const [transportFailed, setTransportFailed] = useState(false);
-  // Every profile board draws the reader landing on Everything.
-  const [filter, setFilter] = useState<ChronicleFilter>(held?.tab ?? "everything");
-  const [rows, setRows] = useState<readonly RecordRow[]>([]);
+  // EVERY PROFILE LANDS ON POSTS, from any door (ProfilePosts.md:5,
+  // ProfileOther.md:21, Profile.md:25); a return stands on the tab it left.
+  const [filter, setFilter] = useState<ChronicleFilter>(held?.tab ?? "posts");
+  const [rows, setRows] = useState<readonly ChronicleRow[]>(held?.tab === "everything" ? held.rows : []);
   // THE POSTS VIEW'S CARDS (ProfilePosts.md:3), in the order the read serves.
   const [posts, setPosts] = useState<readonly PostView[]>(held?.tab === "posts" ? held.posts : []);
   // THE COMMENTS VIEW'S CARDS (ProfileComments.md:3), in the order the read serves.
@@ -189,6 +231,12 @@ export function ProfileScreen({
   // Which read the list last asked for, as state the render can read.
   const [pageAsk, setPageAsk] = useState(0);
   const [pageFailed, setPageFailed] = useState(false);
+  // A pull that did not arrive while a tab's list stands (Profile.md:99,
+  // ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37): said
+  // above the first item, the items staying, never the next page's line.
+  const [pullFailed, setPullFailed] = useState(false);
+  // How many items the lit tab shows, for reads that resolve after a render.
+  const shownOnTab = useRef(0);
   const [endCursor, setEndCursor] = useState<string | null>(returned?.endCursor ?? null);
   const [hasMore, setHasMore] = useState(returned?.hasNextPage ?? false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -214,11 +262,19 @@ export function ProfileScreen({
   const rowsRequest = useRef(0);
 
   const loadRows = useCallback(
-    async (authorId: string, which: ChronicleFilter, after: string | null, mine: boolean) => {
+    async (authorId: string, which: ChronicleFilter, after: string | null, mine: boolean, pulled = false) => {
       const request = (rowsRequest.current += 1);
       setPageAsk(request);
       setRowsLoading(true);
       setPageFailed(false);
+      // A read that did not arrive: the pull's re-read of the first page over
+      // a list that stands says the profile's line above it, the items and
+      // the cursor they were paged with staying theirs; any other read says
+      // its page's own fault.
+      const failed = () => {
+        if (pulled && after === null && pullFaultStands(shownOnTab.current)) setPullFailed(true);
+        else setPageFailed(true);
+      };
       if (which === "posts") {
         // THE POSTS VIEW pages the same way the chronicle does, on its own read.
         const outcome = await fetchProfilePosts(client, authorId, after);
@@ -230,8 +286,9 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
@@ -246,33 +303,43 @@ export function ProfileScreen({
           );
           setEndCursor(outcome.value.endCursor);
           setHasMore(outcome.value.hasNextPage);
+          if (after === null) setPullFailed(false);
         } else {
-          setPageFailed(true);
+          failed();
         }
         return;
       }
-      const outcome = await fetchAuthorRecords(client, authorId, after, mine);
+      const outcome = await fetchProfileChronicle(client, authorId, after, mine);
       if (request !== rowsRequest.current) return;
       setRowsLoading(false);
       if (outcome.kind === "success") {
         // The chronicle is the surface most exposed to the repeat
-        // `appendDeduped` exists for: it lists the author's own records, and a
-        // record that lands between two fetches leaves the pending namespace
-        // for a place below the cursor the walk resumes from.
+        // `appendDeduped` exists for: a post or comment that lands between two
+        // fetches leaves the settling head for its record's place below the
+        // cursor the walk resumes from. A settling row is keyed by the record
+        // it lands as (`genesisRecordId`), so that record is the same row by
+        // id: the held copy stands and the repeat is dropped, never both.
         setRows((current) =>
           after === null ? outcome.value.items : appendDeduped(current, outcome.value.items),
         );
         setEndCursor(outcome.value.endCursor);
         setHasMore(outcome.value.hasNextPage);
+        if (after === null) setPullFailed(false);
       } else {
-        setPageFailed(true);
+        failed();
       }
     },
     [client],
   );
 
-  const refresh = useCallback((list: ListArrival) => {
+  // Which refresh is the live one, so only the newest pull says it failed.
+  const refreshAsk = useRef(0);
+  const refresh = useCallback((list: ListArrival, pulled = false) => {
     let cancelled = false;
+    const ask = (refreshAsk.current += 1);
+    // A change this device signed before this read was asked is the read's to
+    // confirm; one signed while it is out waits for the next read.
+    const asked = signedProfileAsked();
     void (async () => {
       const viewer =
         phase === "signedIn" ? await guard.run(() => fetchMe(client)) : null;
@@ -291,15 +358,16 @@ export function ProfileScreen({
         setNotFound(false);
         setTransportFailed(false);
         setProfile(loaded);
+        signedProfileRead(asked, loaded.id);
         const me = viewer?.kind === "success" ? viewer.value : null;
         const mine = me !== null && me.id === loaded.id;
         setViewer(me);
         setOwn(mine);
         if (list === "land") {
-          setFilter("everything");
-          void loadRows(loaded.id, "everything", null, mine);
+          setFilter("posts");
+          void loadRows(loaded.id, "posts", null, mine);
         } else if (list !== "keep") {
-          void loadRows(loaded.id, list, null, mine);
+          void loadRows(loaded.id, list, null, mine, pulled);
         }
         void fetchProfileFigures(client, loaded.id).then((counted) => {
           if (!cancelled) setFigures(counted.kind === "success" ? counted.value : null);
@@ -310,6 +378,11 @@ export function ProfileScreen({
         setNotFound(true);
       } else {
         setTransportFailed(true);
+        // A pull over a tab's list that reached no server is the same failed
+        // refresh as its list's re-read failing.
+        if (pulled && ask === refreshAsk.current && pullFaultStands(shownOnTab.current)) {
+          setPullFailed(true);
+        }
       }
     })();
     return () => {
@@ -352,8 +425,11 @@ export function ProfileScreen({
   const onPull = useCallback(() => {
     releasePin();
     setLoading(true);
-    refresh(filter);
+    refresh(filter, true);
   }, [refresh, filter, releasePin]);
+  useEffect(() => {
+    shownOnTab.current = filter === "posts" ? posts.length : filter === "comments" ? comments.length : rows.length;
+  }, [filter, posts, comments, rows]);
   usePullToRefresh({ host, onPull });
 
   // A profile change taken after its seal closed: the head reads the profile
@@ -363,6 +439,10 @@ export function ProfileScreen({
   // The own avatar's change badge opens the picker, then the picture's crop
   // and its own seal (Profile.md:47).
   const picturePick = usePicturePick();
+  // ONE PROFILE OR PICTURE CHANGE IN FLIGHT (Profile.md:103-105): while a
+  // change signs, Edit profile and the badge never open — the board draws
+  // them unchanged, so the tap answers nothing rather than dimming them.
+  const changeSigning = useProfileChange()?.kind === "signing";
   const landedSeen = useRef(landed);
   useEffect(() => {
     if (landed === landedSeen.current || handle !== null) return;
@@ -373,7 +453,7 @@ export function ProfileScreen({
   const onFilter = (next: ChronicleFilter) => {
     if (next === filter || profile === null) return;
     // Off the view that was held, the profile's landing is the tab's own
-    // again; a card view now standing is held afresh, at its top.
+    // again; the view now standing is held afresh, at its top.
     forgetProfileView(memoryReader, handle);
     setFilter(next);
     setRows([]);
@@ -381,6 +461,7 @@ export function ProfileScreen({
     setComments([]);
     setEndCursor(null);
     setHasMore(false);
+    setPullFailed(false);
     void loadRows(profile.id, next, null, own);
   };
 
@@ -399,21 +480,36 @@ export function ProfileScreen({
   const listed =
     filter === "posts" ? posts.length : filter === "comments" ? comments.length : rows.length;
   const tailIndex = tailIndexOf(listed);
-  // `Loading…` stands only once a next page is 200ms late (Profile.md:33):
-  // the timer marks the read it was started for, so an answered read — or the
-  // next one — is never shown late.
+  const cardTab = filter === "posts" || filter === "comments" ? filter : null;
+  const cardView = cardTab !== null;
+  // `Loading…` stands only once a next page is 200ms late (Profile.md:47), and
+  // so does a card tab's first page (ProfilePosts.md:21, :25;
+  // ProfileComments.md:25, :29): the timer marks the read it was started for,
+  // so an answered read — or the next one, a tab switched mid-read or a Retry
+  // — is never shown late. Everything's first page waits the same 200ms
+  // (Profile.md:113, ProfileOther.md:121; `ChronicleRows`' `loading`).
   const [lateRead, setLateRead] = useState<number | null>(null);
-  const paging = rowsLoading && listed > 0;
   useEffect(() => {
-    if (!paging) return;
+    if (!rowsLoading) return;
     const timer = window.setTimeout(() => setLateRead(pageAsk), LOADING_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [paging, pageAsk]);
-  const loadingShown = paging && lateRead === pageAsk;
+  }, [rowsLoading, pageAsk]);
+  const loadingShown = rowsLoading && lateRead === pageAsk;
+  // The list's own node prefix for its first-page wait and fault: the card
+  // view's, or the chronicle's (`ChronicleRows`: `profile.chronicle.*`).
+  const listNode = cardTab ?? "chronicle";
 
   // A DELETED ACCOUNT READS OFF ITS REDACTED STATUS (ER-G10, design digest
   // item 19): the wire serves null values and the mark.
   const deleted = profile?.displayName.status === "REDACTED";
+  // THE HEAD WEARS A CHANGE THIS DEVICE SIGNED FROM ITS FIRST FRAME
+  // (ProfileEditSeal.md:45, AvatarSeal.md:37, Profile.md:97): a return draws
+  // the head it held — the page as tall as it was left, the list unmoved — and
+  // a change taken since lays what was signed over it until the arrival's read
+  // answers (`signed-profile.ts`), so the values from before the edit never
+  // stand under `Signed — your profile shows it now`.
+  const signedOver = useSignedProfile(profile?.id ?? null);
+  const head = profile === null ? null : withSigned(profile, signedOver);
   const comfort = useComfortLine(profile?.id ?? "");
   const back = backFor(openedFrom);
   // Where a chronicle card's post says it was opened from — this profile, and
@@ -435,18 +531,17 @@ export function ProfileScreen({
   // History's own); the chronicle keeps its 16px gutter (`profile.chronicle`:
   // `8px 16px 0`). The lines that stand where cards would keep the gutter
   // either way.
-  const cardView = filter === "posts" || filter === "comments";
   const lineGutter = cardView ? "px-4" : "";
   // WHAT A COMMENT CARD'S REPLY DOES FOR THIS READER (ProfileComments.md:25,
   // :29): a member's opens the thread, an applicant's is locked, and a guest
   // has none, as in the thread.
   const reply = phase !== "signedIn" ? "none" : applicant ? "locked" : "open";
 
-  // THE CARD VIEW IS KEPT AS IT STANDS (`profile-memory.ts`) — written from
-  // an effect rather than from each read, so no path can change it and forget
-  // to record it. Only a view with something to come back to is kept.
+  // THE TAB VIEW IS KEPT AS IT STANDS (`profile-memory.ts`) — written from an
+  // effect rather than from each read, so no path can change it and forget to
+  // record it. Only a view with something to come back to is kept.
   useEffect(() => {
-    if (profile === null || !cardView || (rowsLoading && listed === 0)) return;
+    if (profile === null || (rowsLoading && listed === 0)) return;
     rememberProfileView({
       reader: memoryReader,
       route: handle,
@@ -455,11 +550,51 @@ export function ProfileScreen({
       figures,
       viewer,
       own,
-      list: filter === "posts" ? { tab: "posts", posts } : { tab: "comments", comments },
+      list:
+        filter === "posts"
+          ? { tab: "posts", posts }
+          : filter === "comments"
+            ? { tab: "comments", comments }
+            : { tab: "everything", rows },
       endCursor,
       hasNextPage: hasMore,
     });
-  }, [memoryReader, handle, openedFrom, profile, figures, viewer, own, filter, cardView, rowsLoading, listed, posts, comments, endCursor, hasMore]);
+  }, [memoryReader, handle, openedFrom, profile, figures, viewer, own, filter, rowsLoading, listed, posts, comments, rows, endCursor, hasMore]);
+
+  // A PROFILE LEFT BY NO DOOR OF ITS OWN IS NOT COME BACK TO. Every way back to
+  // a profile is a link to its route carrying the origin it was opened with —
+  // the same URL the door that opened it carries (the feed's chip, Saved's
+  // row) — so the held view alone cannot tell a return from a new opening.
+  // What tells them apart is how the reader left: through one of the page's
+  // own doors (a card, a figure, Message, the menu — every click inside the
+  // page but its bar's back arrow) the view waits for the way back; by the
+  // bar's back arrow, a door outside the page (the bottom bar) or the
+  // browser's own back, the reader has left the profile, and its next opening
+  // lands on Posts (ProfileOther.md:21, Profile.md:25).
+  //
+  // Every click first marks the page left for good, at the WINDOW — the one
+  // target whose capture runs before React's own listener, which the App
+  // Router roots at the document itself — and one inside the page's own React
+  // tree (its sheets included, which a portal puts outside its DOM but not
+  // outside its tree) then takes the mark back in the page's capture handler
+  // (`onPageClick`).
+  const leftForGood = useRef(false);
+  const onPageClick = (event: ReactMouseEvent) => {
+    const target = event.target instanceof Element ? event.target : null;
+    leftForGood.current = target?.closest(`[data-testid="${BACK_ARROW}"]`) != null;
+  };
+  useEffect(() => {
+    const leaveForGood = () => {
+      leftForGood.current = true;
+    };
+    window.addEventListener("click", leaveForGood, true);
+    window.addEventListener("popstate", leaveForGood);
+    return () => {
+      window.removeEventListener("click", leaveForGood, true);
+      window.removeEventListener("popstate", leaveForGood);
+      if (leftForGood.current) forgetProfileView(memoryReader, handle);
+    };
+  }, [memoryReader, handle]);
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
   // ProfilePosts.md:43-45), in its order, and past the page on screen through
@@ -483,8 +618,23 @@ export function ProfileScreen({
     });
   };
 
+  // THE READER'S OWN PROFILE REACHED BY ITS HANDLE IS THE PROFILE TAB'S ROOT
+  // (Profile.md, "from anywhere"; Reel.md's own-clip rule): the route hands
+  // over to `/profile`, in place of its own history entry, and draws no frame
+  // of a drill-in meanwhile — never a back arrow over one's own profile. Known
+  // before the read when this page load already read the viewer, else once
+  // the read finds the profile is the reader's.
+  const handsToOwnRoot =
+    handle !== null &&
+    ((phase === "signedIn" && knownOwnHandle(client, account, handle)) ||
+      (own && profile !== null && !deleted));
+  useEffect(() => {
+    if (handsToOwnRoot) router.replace(OWN_PROFILE_ROOT);
+  }, [handsToOwnRoot, router]);
+  if (handsToOwnRoot) return null;
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2">
+    <main className="mx-auto flex w-full max-w-2xl flex-col pb-2" onClickCapture={onPageClick}>
       <CollapsingTop
         flush
         // A return lands scrolled where it was left: the header is collapsed
@@ -528,6 +678,7 @@ export function ProfileScreen({
             <PageHeader
               node={{ path: "profile.header" }}
               title={profile === null ? undefined : deleted ? undefined : `@${profile.handle}`}
+              titleSelectable
               backHref={back.href}
               backScroll={false}
               backLabel={back.label}
@@ -574,16 +725,16 @@ export function ProfileScreen({
           </Button>
         </div>
       )}
-      {profile && (
+      {profile && head && (
         <>
           <div className="px-4">
             <ProfileHeader
               node={IDENTITY}
-              handle={profile.handle}
-              displayName={profile.displayName.value}
-              avatarSrc={profile.avatar?.url}
-              bio={profile.bio.value}
-              website={profile.websiteUrl.value}
+              handle={head.handle}
+              displayName={head.displayName.value}
+              avatarSrc={head.avatar?.url}
+              bio={head.bio.value}
+              website={head.websiteUrl.value}
               redacted={deleted}
               figures={figures}
               // EACH OPINION FIGURE OPENS THE OPINIONS PAGE ON ITS OWN
@@ -592,7 +743,13 @@ export function ProfileScreen({
               // this profile did and returns to it as it was opened.
               figuresHref={(direction) => opinionsHref(handle, direction, openedFrom)}
               own={own}
-              onAvatarChange={own ? picturePick.open : undefined}
+              onAvatarChange={
+                own
+                  ? () => {
+                      if (!changeSigning) picturePick.open();
+                    }
+                  : undefined
+              }
               // The handle repeats only where the bar does not carry it: the
               // own root's band carries none.
               showHandle={handle === null}
@@ -602,6 +759,10 @@ export function ProfileScreen({
                   <Link
                     href="/profile/edit"
                     data-testid="profile.identity.actionRow.edit"
+                    aria-disabled={changeSigning || undefined}
+                    onClick={(event) => {
+                      if (changeSigning) event.preventDefault();
+                    }}
                     className={`${buttonClassName({ variant: "outline", size: "sm" })} min-w-0 flex-1`}
                   >
                     Edit profile
@@ -720,6 +881,33 @@ export function ProfileScreen({
             className={cardView ? "flex flex-col" : "flex flex-col gap-2 px-4 pt-2"}
           >
             <div className={cardView ? "flex flex-col gap-2 pt-2" : "contents"}>
+              {/* A PULL THAT DID NOT ARRIVE OVER THE LIT TAB'S LIST
+                  (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33,
+                  ProfilePostsOwn.md:43, ProfileComments.md:37,
+                  ProfileCommentsOwn.md:43; the boards' `refresh-failed`): the
+                  feed's refresh shape with the profile's noun, above the first
+                  act or card, the list readable and live under it — a card
+                  tab's at `8px 16px 0`, the chronicle's inside its own padded
+                  list. Retry is the pull again, and the line goes once that
+                  refresh arrives (Profile.md:101, ProfileOther.md:115,
+                  ProfilePosts.md:35, ProfileComments.md:39). */}
+              {pullFailed && pullFaultStands(listed) && (
+                <div
+                  className={`flex items-center gap-3 ${lineGutter}`}
+                  {...testAttributes({ path: `profile.${listNode}.refreshFault` })}
+                >
+                  <TransportError testId="profile-refresh-error" message={PROFILE_REFRESH_FAULT} />
+                  <Button
+                    testId="profile-refresh-retry"
+                    variant="outline"
+                    size="sm"
+                    node={{ path: `profile.${listNode}.refreshFault.retry` }}
+                    onClick={onPull}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
               {/* NOTHING PUBLISHED: the line alone (ProfilePosts.md:5). */}
               {filter === "posts" && posts.length === 0 && !rowsLoading && !pageFailed && (
                 <div className={lineGutter}>
@@ -790,20 +978,51 @@ export function ProfileScreen({
                   ))}
                 </ul>
               )}
-              {rowsLoading && listed === 0 && (
+              {/* A TAB'S FIRST PAGE, 200ms LATE: `LoadingState` in the list's
+                  place (`ProfileTabFirstPage`, `ChronicleRows`), never the
+                  empty line. */}
+              {loadingShown && listed === 0 && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  {...testAttributes({ path: `profile.${listNode}.loading` })}
+                  className={`m-0 text-body-medium text-on-surface-variant ${lineGutter}`}
+                >
+                  Loading…
+                </p>
+              )}
+              {loadingShown && listed > 0 && (
                 <p role="status" aria-live="polite" data-testid="profile-rows-loading" className={`py-2 ${lineGutter}`}>
                   Loading…
                 </p>
               )}
-              {loadingShown && (
-                <p role="status" aria-live="polite" data-testid="profile-rows-loading" className={`py-2 ${lineGutter}`}>
-                  Loading…
-                </p>
+              {/* A TAB'S FIRST PAGE THAT DID NOT ARRIVE (ProfilePosts.md:23,
+                  ProfileComments.md:27, Profile.md:115, ProfileOther.md:123):
+                  `ProfileMoreFailed`'s quiet row in the first-page family's
+                  words, Retry ending the line, where the list would stand —
+                  never the error colour, never a full-tab fault. Retry asks
+                  the first page again. */}
+              {pageFailed && listed === 0 && (
+                <div className={lineGutter} role="alert">
+                  <p
+                    className="m-0 pb-4 text-body-medium text-on-surface-variant"
+                    {...testAttributes({ path: `profile.${listNode}.moreFault` })}
+                  >
+                    {cardTab !== null ? tabFirstPageFault(cardTab) : CHRONICLE_FIRST_PAGE_FAULT}{" "}
+                    <InlineAction
+                      size="sm"
+                      node={{ path: `profile.${listNode}.moreFault.retry` }}
+                      onClick={() => profile && void loadRows(profile.id, filter, null, own)}
+                    >
+                      Retry
+                    </InlineAction>
+                  </p>
+                </div>
               )}
-              {/* THE PAGE THAT DID NOT ARRIVE (Profile.md:35): the quiet line and
-                  Retry where the next page would have stood — never the error
-                  colour. */}
-              {pageFailed && (
+              {/* A NEXT PAGE THAT DID NOT ARRIVE (Profile.md:51,
+                  ProfileOther.md:99): the quiet line and Retry where the next
+                  page would have stood — never the error colour. */}
+              {pageFailed && listed > 0 && (
                 <div className={`flex items-center gap-3 ${lineGutter}`} role="alert">
                   <span className="text-body-medium text-on-surface-variant" data-testid="profile-rows-failed">
                     {COULDNT_LOAD_MORE}
@@ -836,7 +1055,7 @@ export function ProfileScreen({
 }
 
 /** Each act's disc, by kind (`_shared.jsx` `ProfileOwnBody`'s chronicle). */
-function discOf(row: RecordRow): ContentRowDisc {
+function discOf(row: ChronicleRow): ContentRowDisc {
   switch (row.kind) {
     case "post":
       return { kind: "glyph", glyph: "dynamic_feed" };
@@ -878,30 +1097,42 @@ function discOf(row: RecordRow): ContentRowDisc {
  * One act (`ContentRow` chronicle): its disc, its verb and snippet, its age on
  * the trailing edge. A card with somewhere to go opens its post, whose back
  * arrow names this profile; one with nowhere to go is the same card, inert.
+ *
+ * A POST OR A COMMENT STILL SETTLING (Profile.md:31, ProfileOther.md:27) is
+ * its act's card, its age its signing and `Still settling` under it
+ * (`_shared.jsx` `ChronicleAct`'s `settling`: `ContentRow` `pending`); its
+ * door is its card's on the Posts or Comments tab — the post, or the thread
+ * landed on the comment (`comment-feed-card.tsx` `place`).
  */
 function ChronicleAct({
   row,
   position,
   origin,
 }: {
-  row: RecordRow;
+  row: ChronicleRow;
   position: number;
   origin: string | null;
 }) {
   const node = instance(CHRONICLE, "act", String(position));
+  const entry = isSettlingEntry(row) ? row : null;
+  // A comment's door lands its thread on it: a settling comment's, and a tag's
+  // or a citation's of a comment (Profile.md:85, ProfileOther.md:93).
+  const query = [
+    row.commentId !== null ? `comment=${row.commentId}` : null,
+    origin === null ? null : `from=${encodeURIComponent(origin)}`,
+  ].filter((part) => part !== null);
   const href =
     row.postId === null
       ? undefined
-      : origin === null
-        ? `/posts/${row.postId}`
-        : `/posts/${row.postId}?from=${encodeURIComponent(origin)}`;
+      : `/posts/${row.postId}${query.length > 0 ? `?${query.join("&")}` : ""}`;
   return (
     <ContentRow
       variant="chronicle"
       title={row.label}
       titleAside={row.aside ?? undefined}
       second={row.snippet?.trim() ? row.snippet : undefined}
-      trailing={ladderAge(row.landedAt)}
+      trailing={ladderAge(isSettlingEntry(row) ? row.signedAt : row.landedAt)}
+      pending={entry?.pending === true}
       disc={discOf(row)}
       href={href}
       node={node}

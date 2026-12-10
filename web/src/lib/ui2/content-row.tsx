@@ -30,6 +30,7 @@ import { bundleReadout, EMPTY_PICK_LABEL, ZERO_BUNDLE_EMOJI } from "@/lib/stance
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon, type GlyphName } from "@/lib/ui/icons";
 import { nameInLine } from "@/lib/ui/names";
+import { PendingMarker } from "@/lib/ui/pending-marker";
 import { formatStancePair, STANCE_SEVERANCE_WORDS } from "@/lib/ui/stance-format";
 import { MonogramAvatar } from "./monogram-avatar";
 
@@ -73,13 +74,16 @@ const SEVERED_LABEL = STANCE_SEVERANCE_WORDS.zero;
 
 const ELLIPSIS ="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
 
-/** What the title's aside holds: a bare `@handle`, words naming one, or neither. */
-type AsideHandle = "none" | "bare" | "words";
+/**
+ * What the title's aside holds: a bare `@handle`, words naming one, other
+ * words (`#saltmaps`, `on #saltmaps`), or none at all.
+ */
+type AsideHandle = "none" | "bare" | "words" | "text";
 
 function asideKind(aside: string | undefined): AsideHandle {
   if (aside === undefined) return "none";
   if (/^@[A-Za-z0-9_]+$/.test(aside)) return "bare";
-  return /(?<![\w@])@[A-Za-z0-9_]/.test(aside) ? "words" : "none";
+  return /(?<![\w@])@[A-Za-z0-9_]/.test(aside) ? "words" : "text";
 }
 
 /** The title beside each kind of aside (ContentRow.jsx `heading`). */
@@ -87,13 +91,20 @@ const HEADING_FLEX: Record<AsideHandle, string> = {
   none: "",
   bare: "shrink-[999]",
   words: "flex-none max-w-full",
+  text: "flex-none max-w-full",
 };
 
-/** The aside's share of the squeeze (ContentRow.jsx `ASIDE_FLEX`). */
+/**
+ * The aside's share of the squeeze (ContentRow.jsx `ASIDE_FLEX`). Words with
+ * no handle — a tag up to 128 characters — end in "…" while the title, the
+ * verb, keeps its room (round 62; jakob 2026-11-23: "everywhere the tag is
+ * one-line at most").
+ */
 const ASIDE_FLEX: Record<AsideHandle, string> = {
   none: "flex-none",
   bare: `${ELLIPSIS} shrink`,
   words: `${ELLIPSIS} shrink`,
+  text: `${ELLIPSIS} shrink`,
 };
 
 function Disc({ disc }: { disc: ContentRowDisc }) {
@@ -165,10 +176,22 @@ export function ContentRow({
   node,
   testId,
   unread = false,
+  pending = false,
   sentence = false,
   titleId,
   chevron = variant === "door",
+  nameSelectable = false,
 }: {
+  /**
+   * The title and its aside are a person's name and handle standing as plain
+   * text, on an inert row: content, selectable (seam 631). A door's never are.
+   */
+  nameSelectable?: boolean;
+  /**
+   * Signed and not yet landed: `Still settling` under the trailing edge
+   * (ContentRow.jsx `pending`), the chronicle's still-settling post or comment.
+   */
+  pending?: boolean;
   /**
    * The chevron that says the row opens another surface (ContentRow.jsx
    * `chevron`, default on). A door draws it; a chronicle row that opens a
@@ -219,12 +242,13 @@ export function ContentRow({
   // law: the title (the name) gives way first, the handle stays whole until
   // it alone cannot fit. An aside whose words name a handle — `on @mira` —
   // gives up its handle first, the title and the words kept (`nameInLine`).
-  // An aside with no handle keeps its width.
+  // An aside with no handle — a tag — ends in "…", the title keeping its room.
   const asideHandle = asideKind(aside);
+  const selectable = nameSelectable && !redacted ? " cg-selectable" : "";
   const heading = (
     <span
       id={titleId}
-      className={`${ELLIPSIS} ${HEADING_FLEX[asideHandle]} text-label-large ${quiet ? "text-on-surface-variant" : "text-on-surface"}`}
+      className={`${ELLIPSIS} ${HEADING_FLEX[asideHandle]} text-label-large ${quiet ? "text-on-surface-variant" : "text-on-surface"}${selectable}`}
       {...testAttributes(part(node, "title"), `${testId}-title`)}
     >
       {nameInLine(title)}
@@ -240,7 +264,7 @@ export function ContentRow({
           <span className="flex min-w-0 items-baseline gap-2">
             {heading}
             <span
-              className={`${ASIDE_FLEX[asideHandle]} text-label-small text-on-surface-variant`}
+              className={`${ASIDE_FLEX[asideHandle]} text-label-small text-on-surface-variant${selectable}`}
               {...testAttributes(part(node, "aside"), `${testId}-aside`)}
             >
               {asideHandle === "words" ? nameInLine(aside) : aside}
@@ -260,7 +284,7 @@ export function ContentRow({
           </span>
         )}
       </span>
-      {(trailing !== undefined || unread) && (
+      {(trailing !== undefined || unread || pending) && (
         <span className="flex flex-none flex-col items-end gap-0.5">
           {trailing !== undefined && (
             <span
@@ -271,6 +295,12 @@ export function ContentRow({
             >
               {trailing}
             </span>
+          )}
+          {/* STILL SETTLING UNDER THE AGE (ContentRow.jsx `pending`): the
+              honesty marker, in its phrasing form — the row is a link or a
+              button, which takes phrasing content (`PendingMarker.jsx`). */}
+          {pending && (
+            <PendingMarker inline node={part(node, "pending")} testId={`${testId}-pending`} />
           )}
           {/* The shell's unread mark at row scale: a dot, never a weight
               change, so a list of unread rows stays a list. */}

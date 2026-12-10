@@ -10,6 +10,7 @@ import com.cogra.crypto.PreSignedProposal
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.stance.StanceInputMode
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 /**
  * What the token store knows about the device's session once it has
@@ -83,6 +84,13 @@ interface IdentityStore {
 
     suspend fun saveActorSeed(seed: ByteArray)
 
+    /**
+     * Empties the active account's key slot. Only for a key the account
+     * never had: the ceremony's new key when the approval came first and
+     * the slot was empty before (RecoveryCode.md:37, :47).
+     */
+    suspend fun clearActorSeed()
+
     /** A sealed blob whose upload has not succeeded yet. */
     suspend fun pendingBackupBlob(): ByteArray?
 
@@ -140,6 +148,40 @@ interface IdentityStore {
     suspend fun putApplicationCardAway()
 
     /**
+     * The security notice waiting for `Got it` (FeedSecurityNotice.md: it
+     * "stands until Got it is pressed … across an app restart"): the
+     * detection time the sign-in carried, kept on this device in its
+     * account's own slot — hidden under another account, never erased by a
+     * switch (auth.md "Multi-account device custody"), and purged with the
+     * slot by a forgetting sign-out. Follows the active account.
+     */
+    val securityNotice: Flow<Instant?>
+
+    /**
+     * Keeps [detectedAt] for [account], the account the sign-in belongs to —
+     * named outright because the notice is kept before that account's tokens
+     * are saved and it becomes the active one.
+     */
+    suspend fun keepSecurityNotice(account: String, detectedAt: Instant)
+
+    /** `Got it`: the active account's notice goes for good. */
+    suspend fun dropSecurityNotice()
+
+    /**
+     * The dead lock's notice waiting for `Got it` (FeedLockLost.md:5: it
+     * stands "after leaving the feed and coming back and across an app
+     * restart"), kept as the security notice is: in its account's own slot,
+     * hidden under another account, following the active one.
+     */
+    val lockLostNotice: Flow<Boolean>
+
+    /** Keeps the dead lock's notice for [account], before its tokens are saved. */
+    suspend fun keepLockLostNotice(account: String)
+
+    /** `Got it`: the active account's dead-lock notice goes for good. */
+    suspend fun dropLockLostNotice()
+
+    /**
      * Which surface the stance control offers, everywhere (design.md
      * §8.6). A rendering preference with nothing private in it, kept
      * here because this is the device's preference store; a Flow because
@@ -173,11 +215,18 @@ interface IdentityStore {
     /**
      * Whether the active account's key is positively known to be backed up
      * on the server — set when an upload succeeds or the key was restored
-     * from its backup, cleared when a fresh key is minted. The device lock
-     * reads it as "backup positively known" (sign-out-custody §3.2 reading
-     * 1): absent is unknown, and unknown locks rather than purges.
+     * from its backup, cleared when a fresh key is minted. No custody
+     * decision reads it: a session ended elsewhere locks or keeps the key
+     * whatever it says, and the person's own sign-out asks the server.
      */
     suspend fun setKeyBacked(value: Boolean)
+
+    /**
+     * Whether the active account's key reads as backed up on this device
+     * (RecoveryCode.md:55: only once this device saw the code typed back and
+     * the upload land, or the key was restored from its backup).
+     */
+    suspend fun keyBacked(): Boolean
 
     /**
      * The explicit sign-out's purge (Settings.md "Sign out" with the

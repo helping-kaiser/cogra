@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   backFor,
   carriedOrigin,
+  commentsOrigin,
   EXPLORE_COLD,
   letInOrigin,
+  parseCommentsOrigin,
   parseInvitesOrigin,
   personOrigin,
   postOrigin,
@@ -129,5 +131,36 @@ describe("backFor", () => {
       label: "Back to the post",
     });
     expect(carriedOrigin(personOrigin("ada", postOrigin("p1", "saved")))).toBe("post:p1:saved");
+  });
+
+  // TagPage.md:89 (`Back to the comments` from a comment's chips in the
+  // thread) and ProfileOther.md:105 (from the comments sheet): the way back is
+  // the post with its thread up, landed on the comment the door was taken
+  // from, the post opened with the origin its host was opened with.
+  it("names the comments, returning to the post landed on the comment", () => {
+    expect(backFor(commentsOrigin("p1", "c1"), EXPLORE_COLD)).toEqual({
+      href: "/posts/p1?comment=c1",
+      label: "Back to the comments",
+    });
+    expect(backFor(commentsOrigin("p1", "c1", "feed"))).toEqual({
+      href: "/posts/p1?comment=c1&from=feed",
+      label: "Back to the comments",
+    });
+    // A host opened from a chained origin keeps it whole, colons and all.
+    expect(parseCommentsOrigin(commentsOrigin("p1", "c1", postOrigin("p0", "u:ada/saved")))).toEqual({
+      postId: "p1",
+      commentId: "c1",
+      via: "post:p0:u:ada/saved",
+    });
+    expect(backFor(commentsOrigin("p1", "c1", "u:ada/saved")).href).toBe(
+      "/posts/p1?comment=c1&from=u%3Aada%2Fsaved",
+    );
+    // The lit root walks the host's own origin.
+    expect(carriedOrigin(commentsOrigin("p1", "c1", "saved"))).toBe("saved");
+    expect(carriedOrigin(commentsOrigin("p1", "c1"))).toBeNull();
+    // A token missing its post or its comment names nothing.
+    expect(parseCommentsOrigin("comments:p1")).toBeNull();
+    expect(parseCommentsOrigin("comments::c1")).toBeNull();
+    expect(backFor("comments:p1", EXPLORE_COLD)).toEqual(EXPLORE_COLD);
   });
 });
