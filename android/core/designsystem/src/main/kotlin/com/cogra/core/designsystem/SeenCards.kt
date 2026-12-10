@@ -42,9 +42,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * necessarily at once" (History.md:13). A card that fits has no edges to
  * report: two halves of it seen apart are not a whole view.
  *
- * **What wears no effect.** Page renderings — a post's detail, a tag
- * page's header — and the comments sheet's thread. An opened profile joins
- * History as a page event, not here (`ProfileViewModel`).
+ * **A post's own page wears it too** (jakob 2026-12-09): the detail tracks
+ * its one post block as a list of one, by this same rule.
+ *
+ * **What wears no effect.** A tag page's header and the comments sheet's
+ * thread. An opened profile joins History as a page event, not here
+ * (`ProfileViewModel`).
  *
  * **When the surface reports.** On every layout the list commits, read
  * through `snapshotFlow` over `layoutInfo` — the documented way to observe

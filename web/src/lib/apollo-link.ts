@@ -46,6 +46,10 @@
 // it sends a plain POST for every operation whose variables hold no file, and
 // switches to the multipart encoding only when one does — which means every
 // existing call keeps its current shape on the wire.
+//
+// EVERY REQUEST IT MAKES IS BOUNDED. Its `fetch` is `boundedFetch`: an
+// operation with nothing moving for the idle bound ends as no answer, the
+// upload included (`api/bounded-fetch.ts`).
 
 import { ApolloLink } from "@apollo/client";
 import { SetContextLink } from "@apollo/client/link/context";
@@ -53,6 +57,7 @@ import UploadHttpLink from "apollo-upload-client/UploadHttpLink.mjs";
 import { OperationTypeNode } from "graphql";
 import { map } from "rxjs";
 
+import { boundedFetch } from "@/lib/api/bounded-fetch";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
@@ -93,7 +98,11 @@ export function authorizedLink(
       headers: { ...prevContext.headers, authorization: `Bearer ${accessToken}` },
     };
   });
-  return ApolloLink.from([authLink, answeredAsSender(store), new UploadHttpLink({ uri })]);
+  return ApolloLink.from([
+    authLink,
+    answeredAsSender(store),
+    new UploadHttpLink({ uri, fetch: boundedFetch() }),
+  ]);
 }
 
 /**

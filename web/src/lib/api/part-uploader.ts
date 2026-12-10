@@ -20,6 +20,7 @@
 // (https://developer.mozilla.org/en-US/docs/Web/API/Blob/slice), so a 90 MiB
 // video is never held twice.
 
+import { boundedFetch } from "./bounded-fetch";
 import { delayMs, retryable } from "./upload-retry";
 
 /** The part route's own vocabulary — null on success, a message on failure. */
@@ -90,7 +91,7 @@ export function createPartUploader(deps: {
 }): PartUploader {
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const random = deps.random ?? Math.random;
-  const doFetch = deps.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const doFetch = deps.fetchImpl ?? boundedFetch();
 
   const partUrl = (uploadId: string, partNumber: number) =>
     `${deps.origin}/media/uploads/${uploadId}/parts/${partNumber}`;
@@ -105,15 +106,11 @@ export function createPartUploader(deps: {
    * (NOT_FOUND, BAD_INPUT, FORBIDDEN) are all in the same terminal set the
    * write signer clears material on.
    *
-   * NO REQUEST TIMEOUT, and that is the deviation from android worth naming.
-   * `HttpURLConnection.readTimeout` bounds one idle read; `fetch` has no such
-   * knob — `AbortSignal.timeout()` bounds the WHOLE request instead
-   * (https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout), so
-   * any value large enough for eight mebibytes over a poor link is too large
-   * to catch anything, and any value small enough to catch a stall would kill
-   * the slow-but-working upload this class exists to protect. A dead
-   * connection still surfaces: the platform rejects the promise, which is a
-   * transient fault here.
+   * THE BOUND IS IDLE, like android's `HttpURLConnection.readTimeout`: the
+   * default transport is `boundedFetch`, which cuts a part only when nothing
+   * has moved for the idle bound, so eight mebibytes over a poor link that
+   * keeps moving go through. A cut part rejects like a dead connection, which
+   * is a transient fault here.
    */
   async function attemptPart(
     uploadId: string,

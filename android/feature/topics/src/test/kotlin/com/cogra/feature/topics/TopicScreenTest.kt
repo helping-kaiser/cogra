@@ -440,12 +440,15 @@ class TopicScreenTest {
         val origins = listOf(
             TOPIC_FROM_SEARCH, TOPIC_FROM_YOUR_TOPICS, TOPIC_FROM_FEED, TOPIC_FROM_POST, TOPIC_FROM_PROFILE,
             TOPIC_FROM_OWN_PROFILE, TOPIC_FROM_SAVED, TOPIC_FROM_HISTORY, topicFromTopic("fieldnotes"),
+            TOPIC_FROM_COMMENTS,
         )
         compose.setContent { origins.forEach { labels[it] = topicBack(it) } }
         compose.waitForIdle()
+        // TagPage.md:89: `Back to the comments` from a comment's chips in the thread.
         assertThat(origins.map { labels[it] }).containsExactly(
             "Back to the search", "Back to Your tags", "Back to feed", "Back to the post", "Back to the profile",
             "Back to your profile", "Back to Saved", "Back to History", "Back to #fieldnotes",
+            "Back to the comments",
         ).inOrder()
     }
 
