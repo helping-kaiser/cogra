@@ -65,10 +65,15 @@ export const UPLOAD_FLOOR_BYTES_PER_SECOND = 1_000;
 
 /**
  * The most of an upload's tail assumed to sit in buffers when the browser
- * calls the body sent — the largest TCP send buffer a stock Linux kernel
- * autotunes to (`tcp_wmem`'s 4 MiB maximum).
+ * calls the body sent: 256 KiB, an ESTIMATE. A TCP send buffer starts at
+ * `tcp_wmem`'s default, 16 KiB, and only automatic tuning grows it toward its
+ * max of 64 KiB to 4 MiB
+ * (https://docs.kernel.org/networking/ip-sysctl.html, `tcp_wmem`). That ceiling
+ * is reached on fast paths, not on the slow link the floor rate describes, so
+ * the cap sits well below it: the wait after the last byte stays under five
+ * minutes for any size.
  */
-export const UPLOAD_IN_FLIGHT_CAP_BYTES = 4 * 1024 * 1024;
+export const UPLOAD_IN_FLIGHT_CAP_BYTES = 256 * 1024;
 
 /** The rejection of a request no answer reached: the platform's own timeout shape. */
 export function noAnswer(): DOMException {

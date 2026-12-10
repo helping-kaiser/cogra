@@ -74,6 +74,16 @@ describe("the figures", () => {
     );
   });
 
+  it("pins the figures: a 1000 B/s floor and a 256 KiB tail, so no wait after the body passes five minutes", () => {
+    expect(UPLOAD_FLOOR_BYTES_PER_SECOND).toBe(1_000);
+    expect(UPLOAD_IN_FLIGHT_CAP_BYTES).toBe(262_144);
+    // jakob's 109,088-byte avatar keeps its whole tail: 139 s.
+    expect(answerWaitAfterSendMs(109_088)).toBe(139_088);
+    // An 8 MiB resumable part, or any body past the cap: about 4.9 minutes.
+    expect(answerWaitAfterSendMs(8 * 1024 * 1024)).toBe(30_000 + 262_144);
+    expect(answerWaitAfterSendMs(100 * 1024 * 1024)).toBeLessThan(5 * 60_000);
+  });
+
   it("gives an operation that waits on outbound mail the mail bound", () => {
     expect(boundForBody(JSON.stringify({ operationName: "Register" }))).toBe(MAIL_WAIT_BOUND_MS);
     expect(boundForBody(JSON.stringify({ operationName: "RequestEmailChange" }))).toBe(
