@@ -163,20 +163,12 @@ fun PostDetailRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(postId) { viewModel.start(postId, landOn, afterOwnEdit = edited) }
-    // In an effect, not the composition body: a recomposition that never
-    // commits would otherwise consume the signal and fire the refetch
-    // anyway.
-    OnSignal(refreshSignal, onRefreshSignalConsumed, viewModel::refresh)
+    DetailSignals(refreshSignal, onRefreshSignalConsumed, commentsReturn.landed, viewModel)
     // THE PULL REACHES BOTH OWNERS. The thread is the sheet's and the count
     // on the affordance row is this screen's, so one re-pull has to say so
     // twice — otherwise the reader pulls, opens the thread, and reads the
     // page from before the pull.
     var threadToken by remember { mutableIntStateOf(0) }
-    // …and a reply landing changes the POST's own comment count, which is
-    // read with the post rather than with the thread.
-    // The reader asked for a reply, not for the post's newest version: the
-    // count read holds another version behind the line like any other read.
-    LaunchedEffect(commentsReturn.landed) { if (commentsReturn.landed) viewModel.recount() }
     // THE PAGE'S REMOVAL, for the post's ⋮ and every comment's in the thread
     // over it: one in flight at a time, and every node drawn through its marks.
     ProvideRemoval {
@@ -863,21 +855,7 @@ private fun PostDetailBody(
         onTurn = { if (viewerAt == null) viewerAt = 0 },
     )
 
-    // THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
-    // History.md:5, :7): the block — clip and card, one row — is tracked as a
-    // list of one by the lists' own rule, wholly in view or both edges of a
-    // tall post. A removed post counts as its card does in a list. While a
-    // sheet, a dialog or the viewer covers the page, nothing under it is on
-    // screen; the opinion pad only pauses, and the post stays in view.
-    val layers = LocalCoveringLayers.current
-    SeenCardsEffect(
-        listState = listState,
-        nodeIdOf = { key -> post.id.takeIf { key == DETAIL_BLOCK_KEY } },
-        onSeen = seen.onSeen,
-        onEdgesSeen = seen.onEdgesSeen,
-        onCheckpoint = seen.onCheckpoint,
-        suspended = layers?.cover == SurfaceCover.Suspended || viewerAt != null,
-    )
+    PostBlockSeen(listState, post.id, seen, viewerUp = viewerAt != null)
 
     // The post is a card here too, edge to edge — on the boards the post
     // wears the card and the thread stands in its own sheet over it, not as
@@ -945,6 +923,28 @@ private fun PostDetailBody(
             onClose = { viewerAt = null },
         )
     }
+}
+
+/**
+ * THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
+ * History.md:5, :7): the block — clip and card, one row — is tracked as a
+ * list of one by the lists' own rule ([SeenCardsEffect]), wholly in view or
+ * both edges of a tall post. A removed post counts as its card does in a list.
+ * While a sheet, a dialog or the fullscreen viewer ([viewerUp]) covers the
+ * page, nothing under it is on screen; the opinion pad only pauses the clip,
+ * and the post stays in view.
+ */
+@Composable
+private fun PostBlockSeen(listState: LazyListState, postId: String, seen: PageSeenReports, viewerUp: Boolean) {
+    val layers = LocalCoveringLayers.current
+    SeenCardsEffect(
+        listState = listState,
+        nodeIdOf = { key -> postId.takeIf { key == DETAIL_BLOCK_KEY } },
+        onSeen = seen.onSeen,
+        onEdgesSeen = seen.onEdgesSeen,
+        onCheckpoint = seen.onCheckpoint,
+        suspended = layers?.cover == SurfaceCover.Suspended || viewerUp,
+    )
 }
 
 /**
@@ -1261,6 +1261,28 @@ private const val TARGET_SNIPPET_CHARS = 120
 
 /** `ComposeLanded`'s snackbar, verbatim. */
 const val LANDED_SNACKBAR = "Signed — it's in the thread now, still settling."
+
+/**
+ * The page's two signals from the back stack: a re-read asked from elsewhere,
+ * and a reply landed from the thread.
+ */
+@Composable
+private fun DetailSignals(
+    refresh: Boolean,
+    onRefreshConsumed: () -> Unit,
+    replyLanded: Boolean,
+    viewModel: PostDetailViewModel,
+) {
+    // In an effect, not the composition body: a recomposition that never
+    // commits would otherwise consume the signal and fire the refetch
+    // anyway.
+    OnSignal(refresh, onRefreshConsumed, viewModel::refresh)
+    // A reply landing changes the POST's own comment count, which is read
+    // with the post rather than with the thread. The reader asked for a
+    // reply, not for the post's newest version: the count read holds another
+    // version behind the line like any other read.
+    LaunchedEffect(replyLanded) { if (replyLanded) viewModel.recount() }
+}
 
 /**
  * A one-shot signal from the back stack, consumed in an effect rather than
