@@ -58,7 +58,10 @@
    chip's `changed-refresh-failed` draws a failed refresh while `Edited since
    you opened it` waits, in the order header, the edited line, the failed
    refresh's line, the post. The refresh line is drawn a second time, keyed
-   by this value, as a chip copy of the same nodes. On a video post both lines
+   by this value, as a chip copy of the same nodes. The two lines stand
+   close (jakob 2026-12-10: "we dont need that big of a gap between them"):
+   the refresh line's box 4px under the edited line's 48px row, the house's
+   gap for two stacked notice lines (`RowSigning`'s `two-acts`). On a video post both lines
    stand under the header, above the clip (question 7; the law's, not drawn
    on `PostDetailVideo`). */
 const PICK_SCROLL = 160;
@@ -81,7 +84,9 @@ export function Screen() {
             </Button>
           </div>
         </div>
-        <div style={{ display: "{{bothShown}}", padding: "8px 16px 0" }} data-node-chip="read" data-node-key="changed-refresh-failed">
+        {/* Under the edited line at the stacked lines' 4px (`RowSigning`'s
+            `two-acts`), the column's 12px taken back. */}
+        <div style={{ display: "{{bothShown}}", padding: "0 16px", marginTop: "calc(var(--space-1) - 12px)" }} data-node-chip="read" data-node-key="changed-refresh-failed">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-node="refreshFault">
             <TransportError message="Can't reach the server — this post can't load right now." />
             <Button variant="outline" size="sm" node="retry">
