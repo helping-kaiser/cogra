@@ -8,6 +8,8 @@ WHEN tap Already have an account? Sign in on Join GIVEN Join opened over the sig
 
 WHEN press the header's back arrow GIVEN SignIn opened from the join layer over the signed-in state -> the join layer comes back AND NEVER FeedBare opens
 
+WHEN SignIn's address is opened cold on the web GIVEN it names the join layer as where SignIn opened from -> an empty frame stands until the address is read AND SignIn then stands as opened from the join layer AND NEVER the plain sign-in shows first (jakob 2026-12-09)
+
 WHEN the sign-in is taken GIVEN SignIn opened from the join layer over the signed-in state -> this device switches to the account signed in, exactly as Create account switches it AND the other account's sessions stay valid wherever they are AND the app opens where app-open lands for the account signed in
 
 WHEN press the password's reveal control GIVEN the password is hidden -> the password shows AND the control is named Hide password

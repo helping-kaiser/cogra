@@ -12,9 +12,11 @@ ALWAYS the rest of a batch that landed in part stands as one row, named for what
 
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
-ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here, save a hold on the stream that got no word back
+ALWAYS a press-and-hold that did not sign keeps its line on the target's row and never becomes a row here, save a hold on the stream whose error snackbar left unanswered (Reel.md)
 
-ALWAYS a hold on the stream that got no word back stands as one didntSign.unsigned row, an opinion's, named for the hold's target, didntSign.unsigned.state reading Can't reach the server — this may or may not have gone through. (jakob 2026-12-04, question 4)
+ALWAYS a hold on the stream whose error snackbar left unanswered stands as one didntSign.unsigned row, an opinion's, named for the hold's target, didntSign.unsigned.state reading That didn't sign. or, after no word back, Can't reach the server — this may or may not have gone through. (jakob 2026-12-04, question 4; jakob 2026-12-09, 2026-12-10)
+
+ALWAYS the write rule's refusal of a hold on the stream and a removal on the stream that did not go through never become a row here (jakob 2026-12-09)
 
 WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got no word back -> the server is asked what became of the hold first AND the row leaves once the hold proves taken AND the same hold is signed again once it proves not taken AND NEVER a second hold is signed
 
@@ -42,7 +44,7 @@ ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-ALWAYS no control gives a row up; a row leaves when its act is taken or when the server expires it
+ALWAYS no control gives a row up; a row leaves when its act is taken, when the server expires it, or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 

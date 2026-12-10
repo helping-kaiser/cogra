@@ -6,7 +6,7 @@ ALWAYS the signed-out sentence stands under the heading in the secondary ink
 
 ALWAYS the draft and any picks kept pending stay on the device through the sign-in
 
-ALWAYS the key, backed or not, and any picks kept pending stay on the device, sealed where the device can seal them, otherwise kept and refused by the app, until this device signs in again online with the account's current credentials GIVEN the account is set to forget this device and its session was ended from elsewhere
+ALWAYS the key, backed or not, any picks kept pending and the rows on DidntSign stay on the device, sealed where the device can seal them, otherwise kept and refused by the app, until this device signs in again online with the account's current credentials GIVEN the account is set to forget this device and its session was ended from elsewhere
 
 ALWAYS every control on the screen is SignIn's, with SignIn's outcomes
 

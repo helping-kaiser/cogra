@@ -3,18 +3,17 @@
 // THE OPINIONS PAGE (design/designs/canonical/screens/ProfileStances.jsx;
 // behavior/ProfileStances.md; graph.json `ProfileStances`). Opened from any
 // profile's figures row: titled with the person's handle and `Opinions`, the
-// two directions on two tabs named in words — `On them` · `By them`, `On you` ·
-// `By you` on the reader's own — and
-// never one merged list. Each row is a person with the public opinion the row
+// two directions on two tabs named in words — `Received` · `Given` on every
+// page — and never one merged list. Each row is a person with the public opinion the row
 // is about (`StanceRow`), read-only, strongest first; tapping one opens their
 // profile, whose arrow reads `Back to the opinions`. A read drill-in: the back
 // arrow names the profile it came from, and the bar rides, lit for the root
 // that profile was opened from.
 //
 // THE FIGURE AND THE PAGE COUNT THE SAME PEOPLE (open-questions.md Q35, ruled
-// 2026-11-10): `Opinions on them` counts the bundles of unmarked Opinion
+// 2026-11-10): `Opinions received` counts the bundles of unmarked Opinion
 // records aimed at the person — one per person, however often revised — and
-// `On them` draws one row per person, at the opinion they hold now
+// `Received` draws one row per person, at the opinion they hold now
 // (`held-opinions.ts`).
 //
 // THE WHOLE SET IS READ, 100 RECORDS A PAGE, BEFORE A ROW IS DRAWN: the order
@@ -23,7 +22,8 @@
 //
 // REGISTERED AS `profileStances` (nodes.json, round 26): the rows stand in
 // `list`, each `list.row` keyed by the handle of the person it names — the
-// opinion's holder on On, the one it is held on on By — never by position. A
+// opinion's holder on Received, the one it is held on on Given — never by
+// position. A
 // deleted account's row is `list.redactedRow`, keyed by its id (round 27), and
 // opens the deleted account's page like any row (ProfileStances.md:23-27).
 
@@ -69,38 +69,26 @@ export function rowNode(opinion: HeldOpinionView): DataNode {
 }
 
 /**
- * The tab row (ProfileStances.jsx): the choice is named `Which direction`.
- * Another's page and a deleted account's read `On them` · `By them`; the
- * reader's own speaks in the own figures' second person, `On you` · `By
- * you` (ProfileStances.md:9-11; copy-voice, *The opinions page*).
+ * The tab row (ProfileStances.jsx): the choice is named `Which direction`,
+ * its tabs `Received` · `Given` on every page, the reader's own, another's
+ * and a deleted account's — the figures' own words, no pronoun
+ * (ProfileStances.md:9; jakob 2026-12-08).
  */
-export function directionTabs(own: boolean): readonly Tab<OpinionDirection>[] {
-  return own ? OWN_TABS : THEIR_TABS;
-}
-const THEIR_TABS: readonly Tab<OpinionDirection>[] = [
-  { id: "on", label: "On them" },
-  { id: "by", label: "By them" },
-];
-const OWN_TABS: readonly Tab<OpinionDirection>[] = [
-  { id: "on", label: "On you" },
-  { id: "by", label: "By you" },
+export const DIRECTION_TABS: readonly Tab<OpinionDirection>[] = [
+  { id: "on", label: "Received" },
+  { id: "by", label: "Given" },
 ];
 export const DIRECTION_TABS_LABEL = "Which direction";
 
 /**
- * The empty list's line, per tab and whose page it is: the figure's own noun
- * at zero, in the empty sheet's calm register, never the error colour
- * (ProfileStances.md:27-39; copy-voice, *The opinions page*). Another's
- * `On them` reads `No opinions yet.`; a deleted account, which will give
- * none again, says so in the past.
+ * The empty list's line, per tab: the figure's own noun at zero, in the empty
+ * sheet's calm register, never the error colour (ProfileStances.md:35-39;
+ * jakob 2026-12-08). A deleted account, which will give none again, says so
+ * in the past on its Given tab.
  */
-export function emptyLine(direction: OpinionDirection, whose: "own" | "other" | "deleted", handle: string): string {
-  if (direction === "on") {
-    if (whose === "other") return "No opinions yet.";
-    return whose === "own" ? "No opinions on you yet." : "No opinions on this account yet.";
-  }
-  if (whose === "own") return "No opinions by you yet.";
-  return whose === "other" ? `No opinions by @${handle} yet.` : "This account gave no opinions.";
+export function emptyLine(direction: OpinionDirection, whose: "own" | "other" | "deleted"): string {
+  if (direction === "on") return "No opinions received yet.";
+  return whose === "deleted" ? "This account gave no opinions." : "No opinions given yet.";
 }
 
 type Rows = { readonly direction: OpinionDirection; readonly rows: readonly HeldOpinionView[] };
@@ -251,7 +239,7 @@ export function OpinionsScreen({
             backTestId="opinions-back"
           />
           <TabBar
-            tabs={directionTabs(own)}
+            tabs={DIRECTION_TABS}
             value={direction}
             ariaLabel={DIRECTION_TABS_LABEL}
             onSelect={onDirection}
@@ -281,7 +269,7 @@ export function OpinionsScreen({
       {rows !== null && rows.length === 0 && profile !== null && (
         <div className="px-6 pt-2">
           <EmptyState
-            title={emptyLine(direction, whose, profile.handle)}
+            title={emptyLine(direction, whose)}
             testId="opinions-empty"
             node={part(PAGE, "empty")}
           />

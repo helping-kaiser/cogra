@@ -4,9 +4,9 @@ ALWAYS the header bar is titled with the person's handle and carries the way bac
 
 ALWAYS the profile carries no cover image and no banner
 
-ALWAYS the figures read Posts, Opinions on them and Opinions by them, each labelled, and never one merged figure
+ALWAYS the figures read Posts, Opinions received and Opinions given, each labelled, and never one merged figure, the same words on every profile (jakob 2026-12-08)
 
-ALWAYS the two opinion figures are two doors and the Posts figure is no door, each door spoken as its figure's number and visible words and nothing more, as 6 Opinions on them and 6 Opinions by them
+ALWAYS the two opinion figures are two doors and the Posts figure is no door, each door spoken as its figure's number and visible words and nothing more, as 6 Opinions received and 6 Opinions given
 
 ALWAYS profile.identity.figures.posts counts every post the person published, a removed one and a still-settling one included, and never an edit, so the figure and profile.posts agree
 
@@ -76,9 +76,9 @@ WHEN a guest taps Message -> the guest gate opens
 
 WHEN tap the ⋮ in the actions row -> the profile's menu opens over the page
 
-WHEN tap the Opinions on figure -> the opinions page opens on this profile on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this profile on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this profile on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this profile on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 
@@ -86,11 +86,15 @@ WHEN tap profile.tabRow.postsTab GIVEN another tab is lit -> the person's posts 
 
 WHEN tap profile.tabRow.commentsTab -> the person's comments stand below profile.tabRow as comment cards AND the header above stays as it was
 
+ALWAYS a tab keeps its list for as long as the profile is open: a switch back to it shows the list at once, at its place, reading nothing, and a pull refreshes it (jakob 2026-12-09)
+
 WHEN tap a chronicle card for a published post -> the post's detail opens AND its back arrow reads Back to the profile
 
 WHEN tap a chronicle card for a tag or a citation of a post -> the tagged or cited post's detail opens AND its back arrow reads Back to the profile
 
 WHEN tap a chronicle card for a tag or a citation of a comment -> the comment opens in its thread, landed on, as a comment's reference row opens it
+
+WHEN tap a chronicle card for a comment, Commented -> the post's detail opens with its comments sheet landed on that comment, as a comment's reference row opens it (jakob 2026-12-09)
 
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 
@@ -111,6 +115,8 @@ WHEN a link to the profile opens GIVEN the app was already open -> the profile o
 WHEN pull down GIVEN the profile stands all the way at its top -> the profile refreshes AND the platform's own refresh indicator shows
 
 WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit and acts stand on screen -> profile.chronicle.refreshFault stands above the first act, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry AND the acts on screen stay readable and live under it, as the feed's failed refresh leaves its posts (jakob 2026-12-04, question 10)
+
+WHEN the pull's refresh does not arrive GIVEN profile.tabRow.everythingTab is lit and the chronicle holds no act -> profile.chronicle.refreshFault stands above profile.chronicle.empty, reading Can't reach the server — this profile can't load right now. with profile.chronicle.refreshFault.retry (jakob 2026-12-08)
 
 WHEN tap profile.chronicle.refreshFault.retry -> the profile refreshes again AND profile.chronicle.refreshFault goes once the refresh arrives
 

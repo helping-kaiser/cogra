@@ -4,7 +4,7 @@
 // card: the top of a screen, on the page ground. web's twin is
 // `web/src/lib/ui/profile-header.tsx`.
 //
-// THE FIGURES (Posts · Opinions on · Opinions by) count BUNDLES, never records
+// THE FIGURES (Posts · Opinions received · Opinions given) count BUNDLES, never records
 // — open-questions Q35, ruled by jakob 2026-11-10 — read through
 // `ProfileFigures`: the posts published, the people holding an opinion on
 // the person, the people they hold one on. They stand beside the avatar
@@ -77,7 +77,7 @@ internal fun ProfileHeader(
     under: @Composable () -> Unit = {},
     /** The header's three figures; null until read, and each drawn only when served. */
     figures: ProfileFigures? = null,
-    /** One's own profile: the figures read `Opinions on you` · `Opinions by you`. */
+    /** One's own profile: the figures' door is spoken as one's own opinions. */
     own: Boolean = false,
     /** The figures' one door, the opinions page (`onCounts`); null draws them inert. */
     onFigures: (() -> Unit)? = null,
@@ -92,7 +92,7 @@ internal fun ProfileHeader(
         verticalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
         val door = onFigures?.let { FiguresDoor(figuresPurpose(profile, own), it) }
-        Identity(profile, showHandle, node, figures?.let { profileFigures(it, own) }.orEmpty(), door)
+        Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), door)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
             // (ProfileDeleted.md:11). Its moment is not on the wire yet.
@@ -132,16 +132,10 @@ private fun figuresPurpose(profile: ProfileView, own: Boolean): String = when {
 
 /** The figures the header was served, in the master's order: Posts, on, by. */
 @Composable
-private fun profileFigures(figures: ProfileFigures, own: Boolean): List<Figure> = listOfNotNull(
+private fun profileFigures(figures: ProfileFigures): List<Figure> = listOfNotNull(
     figures.posts?.let { Figure(it, stringResource(R.string.profile_figure_posts), "posts") },
-    figures.opinionsOn?.let {
-        val label = if (own) R.string.profile_figure_on_you else R.string.profile_figure_on_them
-        Figure(it, stringResource(label), "stancesOn")
-    },
-    figures.opinionsBy?.let {
-        val label = if (own) R.string.profile_figure_by_you else R.string.profile_figure_by_them
-        Figure(it, stringResource(label), "stancesTaken")
-    },
+    figures.opinionsOn?.let { Figure(it, stringResource(R.string.profile_figure_received), "stancesOn") },
+    figures.opinionsBy?.let { Figure(it, stringResource(R.string.profile_figure_given), "stancesTaken") },
 )
 
 /**
@@ -203,7 +197,7 @@ private fun figureLabelStyle() = MaterialTheme.typography.labelSmall
  * The figures' one line: each a number over its label, 20 apart, never
  * wrapping. Given a [door] the whole line is ONE tap target toward the
  * opinions page (`onCounts`), named by what the eye reads and then its purpose
- * — `5 Posts, 9 Opinions on you, 4 Opinions by you, your opinions, both
+ * — `5 Posts, 9 Opinions received, 4 Opinions given, your opinions, both
  * directions` (ProfileHeader.jsx `figuresReading`); its target answers at
  * 48dp over the line's drawn height (`cg-hit`).
  */

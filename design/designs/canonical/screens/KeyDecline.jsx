@@ -15,25 +15,57 @@
 
    THE PLATFORM NOUN IS THE `wording` CHIP (jakob 2026-10-05, E13), as on
    `KeyElsewhere` and `Restore`: the pledge says `on this browser` or `in this app`. The app renderings are blessed
-   (jakob 2026-10-05; copy-voice, *The collected rulings' entry lines*). */
-export const PROPS = { wording: { editor: "enum", options: ["browser", "app"], default: "browser" } };
-export const VALS = KEY_PLEDGE_VALS;
+   (jakob 2026-10-05; copy-voice, *The collected rulings' entry lines*).
+
+   THE `answer` CHIP DRAWS THE TWO FAULT LINES (`KeyDecline.md`): with no
+   answer, `That didn't send. Try again.` (`failed`); with an answered refusal,
+   `That didn't go through. Try again.` (`refused`), in the dialog, the pair
+   standing and `I accept the risk` reading `Retry`. Each value draws the
+   dialog once, one shown at a time, as `FeedRemoveConfirm`'s `answer` does.
+
+   REGISTERED under the `keyCeremony` prefix, as `KeyConfirm` (a dialog
+   belongs to the surface it is raised over): `dialog`, with its `title`,
+   `body` and `line`, and its two answers `back` (Go back) and `accept`
+   (I accept the risk). The ceremony drawn beneath stays unnamed: it is wired
+   on `KeyCeremony`. */
+export const NODE = "keyCeremony";
+export const PROPS = {
+  wording: { editor: "enum", options: ["browser", "app"], default: "browser" },
+  answer: { editor: "enum", options: ["asking", "failed", "refused"], default: "asking" },
+};
+export const VALS = `${KEY_PLEDGE_VALS}, askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none"`;
+
+function DeclineDialog({ line }) {
+  return (
+    <DialogSurface
+      node="dialog"
+      onScrimPress={() => {}}
+      title="Continue without a backup?"
+      body="Without a recovery code, losing this device means losing your key. Your sign-in survives, but no one — including CoGra — can bring the key back. You can still create a code later, from settings, while the key exists."
+      line={line}
+      actions={
+        <>
+          <Button variant="text" node="accept">{line === undefined ? "I accept the risk" : "Retry"}</Button>
+          <Button node="back">Go back</Button>
+        </>
+      }
+    />
+  );
+}
 
 export function Screen() {
   return (
     <>
       <KeyPledge />
-      <DialogSurface
-        onScrimPress={() => {}}
-        title="Continue without a backup?"
-        body="Without a recovery code, losing this device means losing your key. Your sign-in survives, but no one — including CoGra — can bring the key back. You can still create a code later, from settings, while the key exists."
-        actions={
-          <>
-            <Button variant="text">I accept the risk</Button>
-            <Button>Go back</Button>
-          </>
-        }
-      />
+      <div style={{ display: "{{askingShown}}" }} data-node-chip="answer" data-node-key="asking">
+        <DeclineDialog />
+      </div>
+      <div style={{ display: "{{failedShown}}" }} data-node-chip="answer" data-node-key="failed">
+        <DeclineDialog line="That didn't send. Try again." />
+      </div>
+      <div style={{ display: "{{refusedShown}}" }} data-node-chip="answer" data-node-key="refused">
+        <DeclineDialog line="That didn't go through. Try again." />
+      </div>
     </>
   );
 }

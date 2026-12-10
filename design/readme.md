@@ -260,6 +260,12 @@ designed, not derived by inversion.
   negative stance and never for the honesty surfaces of §9. A negative
   stance is an ordinary opinion; colouring it as an error editorialises
   it.
+- `inverseError` (`#FF6B95` / `#A5004A`, `--inverse-error`) is a CoGra
+  role outside Material's set: the error mark on the inverse ground, the
+  error snackbar's icon (`--error-on-snackbar`; jakob 2026-12-09). Each
+  theme takes the other theme's `error`, because its own reads 1.70:1 /
+  2.09:1 on `inverseSurface` and the other's 4.90:1 / 6.03:1. The
+  generator does not write it, so `scheme.json` does not carry it.
 - **`tertiaryContainer` — the olive — is the account-notice register**:
   the system speaking to the reader about their own account and what they
   have to do about it. The key-absent and write-rule panels wear it
@@ -602,6 +608,19 @@ across its whole surface while either is pressed (`cg-door-card`); the
 controls inside it keep their own layers. The avatar picture is not a
 door — the badge is.
 
+**Content is selectable; chrome is not** (jakob 2026-12-09). Selectable,
+with the platform's own selection: a post's title and body on the
+post's own page; a comment's body; a bio; a display name and a handle
+where they stand as plain text, not inside a door; a tag's name on its
+own page; quoted words in a trace or a notice; every value a person may
+copy by hand, even with a copy button beside it (the recovery code, an
+invite link, a payout address, the key export, an error's reference id
+where one is shown); and the legal and help texts (Terms, the Privacy
+Policy, the `?` sheets). Everything else is chrome, with no selection
+and no caret: the text on a card (its title, its description, anything
+inside its door), the pad and its dot, every control, icon, spinner and
+label. Inputs and text areas keep the platform's caret.
+
 ### Loading
 
 **M3's ladder, and nothing else** (jakob, the key-loss round). A wait
@@ -642,8 +661,9 @@ beneath them, so their arrows are links that name a board (*The shell
 round's stops*). **System Back answers as the arrow does** (jakob
 2026-10-05): on a funnel screen it follows the arrow's link; an arrowless
 mail landing leaves to wherever the mail was opened from; and the web's
-recovery-code screen holds a history entry, so the browser's back answers
-as Android's Back does there. The ask link is not the funnel: `VouchAsk` and its two
+recovery-code screen holds a history entry, so the browser's first back
+answers as Android's Back does there; a second may leave, and the leaving
+makes nothing (jakob 2026-12-09, hand test H9). The ask link is not the funnel: `VouchAsk` and its two
 siblings follow the layer law, so an ask opened from a chat returns there
 and a cold open lands on Feed, and their arrows read a plain `Back`.
 A funnel arrow carries no origin noun: `Join` reads a plain `Back`, and
@@ -1008,20 +1028,21 @@ paper over:
 - `ProfileHeader` — §6 specifies it, the product never built it, and the
   profile round (2026-09-01) made it canonical: the compact avatar-left
   shape with name and figures beside it, and the figures are the design
-  work — **Posts**, **"Opinions on them"**, **"Opinions by them"** —
+  work — **Posts**, **"Opinions received"**, **"Opinions given"**, the
+  same words on every profile (jakob 2026-12-08) —
   because the two directions are different facts and the label has to
   say which one it counts; one merged "followers" figure would describe
   a different product, where a link is one-way and carries no opinion.
   Each figure counts bundles, never records (jakob 2026-11-10): the
   posts published, never their edits, a removed post included (jakob
   2026-11-18) and a still-settling one included (jakob 2026-11-19), so
-  the figure and the Posts tab's list agree; `Opinions on them` the people who
-  hold an opinion on the person; `Opinions by them` the people they hold
+  the figure and the Posts tab's list agree; `Opinions received` the people who
+  hold an opinion on the person; `Opinions given` the people they hold
   an opinion on. One person's opinions toward one target are one
   bundle, counted once however often they were revised; a revision count
   belongs only inside that person's bundle view. Each opinion figure is
-  a door to the opinions page on its own direction — `Opinions on …` its
-  On state, `Opinions by …` its By — and Posts is no door (jakob
+  a door to the opinions page on its own direction — `Opinions received`
+  its Received state, `Opinions given` its Given — and Posts is no door (jakob
   2026-11-11). On another's profile the stance wears the wide anchor with
   Message beside it; one's own avatar wears the change badge (the
   standalone crop-and-seal shortcut). No cover image: the largest thing on
@@ -1315,7 +1336,8 @@ the key-loss round):
   draft, walking an opinion all the way back, closing an application,
   declining a backup, changing the handle (a freed handle is claimable
   and its links die), and signing out of a device set to forget the
-  account while it holds the only copy of the key.
+  account while it holds the key, the only copy or a backed one (jakob
+  2026-12-09).
 - **Nothing** for an act the reader undoes by doing it again — a switch
   flipped back, a pick made over.
 
@@ -1458,6 +1480,20 @@ printed figure. The thresholds and the rounding, stated once:
 title above it and the caption clamped below behind a `More` opener. The
 author chip still leads: §1 is not negotiable even where every other
 product puts the picture first.
+
+### The error snackbar
+
+**A named departure from Material 3**, whose snackbar guidelines say
+"Avoid adding icons to snackbars". The error snackbar (`Snackbar`'s
+`tone="error"`) puts Material's `error` glyph before its message, in
+`--error-on-snackbar`, because an error must look different from a
+confirmation (jakob 2026-12-09). Its reach is one surface: a failure
+rides the snackbar only where a surface has no calm place of its own for
+a line, today the stream alone; everywhere else a failure keeps its line
+on the surface it happened on (`NetworkError`). With `Retry` it stays
+until answered or dismissed, without an action it leaves after 10
+seconds, and either can be swiped away sooner; where there is no swipe,
+the web on a desktop, it carries a close control and Escape closes it.
 
 ### Small fixes
 
@@ -4175,10 +4211,14 @@ four-rung ladder.
 - **A stack is where a screen was opened FROM, never what it is
   about.** A post detail, an actor's profile and a tag page reached
   from the feed are Feed's stack, and one screen may sit in two tabs at
-  two positions at once. The Profile TAB is your own profile; your own
-  profile reached from a chip in the feed is still Feed's. The reel
+  two positions at once. The Profile TAB is your own profile: reached
+  from anywhere, a chip in the feed or a shared link opened cold
+  included, your own profile is the Profile tab's root, never a
+  drill-in in another tab's stack (jakob 2026-12-04, question 6;
+  2026-12-09). The reel
   stream lights its origin's root, the stack of the list it was opened
-  from; an arrival with no origin, a shared link, lights Feed. A tag
+  from; an arrival with no origin, a shared link, lights Feed, save a
+  link to your own profile, which lights Profile. A tag
   page stays lit on the root it was opened from, and a stream opened
   from a tag page lights that same root (jakob 2026-11-10).
 - **The compose slot has no ladder** — it is an action, not a
@@ -14015,6 +14055,100 @@ branch. Nothing is designed here: every change is ruled.
   the retired row; filed: 385, 386.
 - **Registry:** 261 boards; 10401 → 10363 board-paths, 2540 → 2529
   distinct paths, 666 → 663 rule entries; nothing added.
+
+### The inspection round, jakob's answers of 2026-12-07 to 2026-12-09 — 2026-12-09
+
+The round writes what jakob ruled from 2026-12-07 to 2026-12-09: the
+inspection's twelve questions (2026-12-09 15:11), the six hand-test
+questions (15:32), the error snackbar's thread (15:32 to 16:10), the
+selectable text (16:06 to 16:10), the seven open choices (18:05) and the
+homepage tile (18:08), with the two points of 2026-12-08 (17:44, 20:30,
+21:51). Three lanes wrote in series: feed, content and entry; profile and
+settings; the stream. It carries one registry break, ruled: the line
+beside the stream's face.
+
+- **The error snackbar** (jakob 2026-12-09, 15:32, 15:45, 15:51, 16:10,
+  18:05). A failure rides the snackbar only on a surface with no calm
+  place of its own for a line, today the stream (`Reel`, `ReelSensitive`,
+  `ReelMenu`); `NetworkError.md`'s "a failure is never carried on the
+  snackbar" names that one exception and every other NEVER stands.
+  `Snackbar`'s `tone="error"` puts Material's `error` glyph (`Icon`,
+  iconography) before the message in `--error-on-snackbar`, the alias of
+  the new role `--inverse-error` (§4), `Retry` where the failure can be
+  retried; with `Retry` it stays until answered or dismissed, without an
+  action it leaves after 10 seconds, either can be swiped away sooner,
+  and `closable` draws a close control where there is no swipe (the web
+  on a desktop), Escape too. The icon is a named departure from Material
+  (§11, *The error snackbar*). Its words: `That didn't sign.` and `Can't
+  reach the server — this may or may not have gone through.` with
+  `Retry`, `You can't sign right now.` alone, a removal's `That didn't go
+  through.` with `Retry`. A hold whose snackbar leaves unanswered stands
+  as its row on `Didn't sign` (item 381); the refusal and a failed
+  removal leave none, and no wait word stands on the stream while a
+  removal is out.
+- **The break:** `reel.rail.stanceLine` (keys `unsigned`, `refused`),
+  `reel.rail.stanceLine.retry` (`unsigned`) and the line's key-rule entry
+  leave `Reel`, and `ReelRail` loses its `stanceLine`. Added: `Reel`'s
+  `state` = `no-word-back` and a `device` chip (`phone` | `desktop`, also
+  on `ReelMenu`); `reel.snackbar` and `.message` keyed by `state` beside
+  the unkeyed `Link copied`, with a rule entry, and `.icon`, `.close`,
+  `.action`; `ReelMenu`'s `own-remove-failed` on `reel.snackbar` with
+  `.icon` and `.close`.
+- **Feed, content and entry.** `FeedLockLost`'s body names no cause; the
+  browser's second back leaves the recovery code screen; a post's own
+  page counts as a seeing; `Back to the comments` from a comment's
+  tags-and-references sheet; the trace names things by kind and reads an
+  author's own citing comment as one step, `Cited it in your comment`,
+  another's note `@genesis cited it in their comment` (18:05, point 6);
+  a feeling about a topic keeps its records' line (369 closed); the post
+  page stacks its edited and failed-refresh lines (`PostDetail`'s `read`
+  = `changed-refresh-failed`); `KeyDecline` is registered with its two
+  fault lines (`answer` chip); a removed post's card and reference rows
+  open its page and a removed comment's row its thread; the join link's
+  cold open holds an empty frame. Another tab's key replacing the
+  ceremony's: the code road says the void code's snackbar, the decline
+  road ends silently (18:05, point 7).
+- **Profile and settings.** The figures read `Opinions received` ·
+  `Opinions given` (tabs `Received` · `Given`; a deleted account's
+  `This account gave no opinions.`); `Erase them and sign out` is best
+  effort and the `Didn't sign` rows follow the key; a sign-out that
+  clears a backed key asks first, `SignOutClear` (profile canvas 18 · 5,
+  its answer `settings.dialog.leave`), and a device holding no key signs
+  out with no dialog (18:05, point 4); the crop refuses a picture too big
+  as encoded at `Next` (`Save` in the app); a close tapped again reopens its dialog; a cold
+  open of one's own handle lands on the Profile tab; a return from one's
+  own signed edit lands at the top; a `Commented` row opens the post with
+  the sheet at the comment; a tab keeps its list while the profile is
+  open; the failed Revoke is drawn (`Invites`' `revoke` = `failed`, 385
+  closed); the failed reload stands over an empty tab (`ProfileApplicant`'s
+  `load`); §4 *Interaction states* says what text is selectable.
+- **The review** (jakob 2026-12-10, 17:00). The post page's two lines
+  stand 4px apart, the stacked lines' gap (`RowSigning`'s `two-acts`);
+  `SignOutClear` moves to a free place (profile canvas 18 · 5). Edit
+  profile's Save asks the server to prepare the change: a reserved
+  display name is refused there, `That name isn't available.` on the
+  field, and Save dims until the name is changed (`name-reserved`); the
+  write rule's refusal there stands on Save as `You can't sign right
+  now.`, nobody sent to the seal. The crop's `Next` stays dimmed after
+  `too-big` until the picture or its zoom changes. `SignOutConfirm`'s
+  body names three things, the `Didn't sign` rows going with the key
+  unnamed. The card masters stand both failed acts' lines in the slot
+  (`PostCard`, `CommentCard`). Every record names exactly what it is
+  (393, the words for jakob).
+- **Also written.** A request with no answer within the build's set time
+  counts as no answer, the seal's signing never timed out (H10); two
+  failure lines of different acts stand one under the other in a card's
+  slot, each with its `Retry` (2026-12-08, 17:44; `RowSigning`'s
+  `failure` = `two-acts`); a picture too big as encoded is refused at its
+  upload with its reason and `Remove it` (`ComposeUploading`'s and
+  `ReplyPictures`' `upload` = `too-big`), and the line leaves
+  `ComposePickedErrors`; the homepage tile draws three stripes (386).
+- **Backlog:** 369, 381, 385, 386 and 394 closed; filed: 387 to 397;
+  393 rewritten to the review's ruling.
+- **Registry:** 261 → 263 boards (`KeyDecline`, `SignOutClear`), 10363 →
+  10509 board-paths, 2529 → 2535 distinct paths, 663 → 668 rule entries.
+  Removed: the break's two paths and one rule entry; no rule entry's text
+  changed.
 
 
 ## 14. The canvases

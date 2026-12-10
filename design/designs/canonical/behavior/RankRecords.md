@@ -1,6 +1,6 @@
 # RankRecords · `spec:design:behavior-rank-records`
 
-ALWAYS the records open under a line naming the step they stand behind, as The two records behind your opinion of @ada., in the third person for a step another gave, as The two records behind @mira's opinion of @ada. GIVEN the step is an opinion's
+ALWAYS the records open under a line naming the step they stand behind, as The two records behind your opinion of @ada. or The two records behind how you feel about #saltmaps., in the third person for a step another gave, as The two records behind @mira's opinion of @ada. or The two records behind how @mira feels about #saltmaps. GIVEN the step is an opinion's or a feeling about a topic's (the feeling: jakob 2026-12-09, question 10)
 
 ALWAYS no line stands over the record, its row saying what it is GIVEN the step is a publish, a comment, a citation or a tag, one record behind it (jakob 2026-12-07, point 7 (a))
 

@@ -2,7 +2,7 @@
 
 ALWAYS History is the reader's seen-list, the list slice-3 ranking filters the feed by, and holds nothing else
 
-ALWAYS a content joins History the first time it was fully in the viewport
+ALWAYS a content joins History the first time it was fully in the viewport, and a post also the first time its own page opens, for every post, the reader's own and others' alike (jakob 2026-12-09)
 
 ALWAYS the reader's own posts and comments join History as anything else does, and their cards' ⋮ opens the own menus
 

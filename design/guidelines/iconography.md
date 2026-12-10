@@ -41,6 +41,7 @@ product already inlines, so web and Android match. A glyph marked
 | `more_vert` | every overflow menu — a post's, a comment's, and either profile's actions row | `<Icon name="more_vert" />` |
 | `chat_bubble` | the comments affordance on a card; the chronicle's comments tab | `<Icon name="chat_bubble" />` |
 | `share` | handing a post to the OS share sheet | `<Icon name="share" />` |
+| `error` | the error snackbar's mark before its message, on the stream — *addition* | `<Icon name="error" />` |
 | `graph_3` | the Feed score | `<Icon name="graph" />` |
 | `sentiment_neutral` | the stance anchor's unset state on the stream's rail | `<Icon name="sentiment_neutral" />` |
 | `bookmark` | the unsave control on a Saved row — *addition* | `<Icon name="bookmark" />` |

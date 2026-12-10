@@ -34,8 +34,6 @@ export interface ReelRailProps {
   settling?: boolean;
   /** A board drawing the score door in more than one state hands the slot itself (`ReelRailScore` copies). */
   scoreSlot?: React.ReactNode;
-  /** The opinion face's row line — a hold that did not sign, or the write rule's refusal — on a `ReelPlate` beside the face. */
-  stanceLine?: React.ReactNode;
   /** Omitted, the comment item is not drawn. */
   comments?: number;
   /** Distance from the surface's bottom edge; clears the bottom bar and the caption. */
@@ -85,7 +83,7 @@ export declare function ReelRailScore(props: ReelRailScoreProps): JSX.Element;
 export interface ReelPlateProps {
   children: React.ReactNode;
   role?: "status" | "alert";
-  /** The data-node name its placer gives the line (`notice`, `stanceLine`). */
+  /** The data-node name its placer gives the line (`notice`, `loading`). */
   node?: string;
 }
 

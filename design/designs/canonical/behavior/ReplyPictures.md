@@ -20,6 +20,8 @@ WHEN a picture's upload fails -> its thumbnail is marked AND the line One pictur
 
 WHEN the server refuses a picture at its upload -> the line One picture didn't upload. stands under the row with Remove it alone AND NEVER Retry stands, retrying being unable to change the answer
 
+WHEN a picture as CoGra encodes it is over 10 MiB at its upload -> its tile is marked AND the line That picture is too big — a picture can be up to 10 MB. stands under the row with Remove it alone AND NEVER Retry stands (jakob 2026-12-09)
+
 WHEN press Retry under the pictures -> the failed picture's upload tries again AND its ring returns AND the line goes AND Next answers again
 
 WHEN press Remove it under the pictures -> the failed picture leaves the tray AND the line goes AND Next answers again AND NEVER another picture leaves

@@ -19,6 +19,10 @@
      Material gives the inverted surface the inverted brand colour; this is the
      only place it is spent. */
   --action-on-snackbar: var(--inverse-primary);
+  /* The error snackbar's icon (the stream's failures, jakob 2026-12-09). Each
+     theme's own `error` is unreadable on the inverse ground (1.70:1 light,
+     2.09:1 dark), so the ground takes the other theme's: 4.90:1 and 6.03:1. */
+  --error-on-snackbar: var(--inverse-error);
 
   /* Text. Secondary text is `onSurfaceVariant`, never `onSurface` at reduced
      opacity — opacity breaks the contrast guarantee the token carries. */

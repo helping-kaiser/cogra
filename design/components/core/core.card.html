@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" viewport="700x540" name="Core" subtitle="Buttons and the bare primary word, the filled card, the snackbar, the guest dialog" -->
+<!-- @dsCard group="Components" viewport="700x640" name="Core" subtitle="Buttons and the bare primary word, the filled card, the snackbar and its error form, the guest dialog" -->
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
@@ -52,6 +52,9 @@ function Demo(){return (
     <QuietNote>Words first — pictures can join them, and they upload while you write.</QuietNote>
     <span className="lbl">Snackbar — tonal elevation on inverseSurface, 4px rung, centred</span>
     <div className="snackbar-slot"><Snackbar inline message="Signed, still settling." /></div>
+    <span className="lbl">Error snackbar — the stream alone: the error glyph, Retry where it can be retried; the close control only where there is no swipe (the web on a desktop)</span>
+    <div className="snackbar-slot"><Snackbar inline tone="error" message="That didn't sign." action="Retry" /></div>
+    <div className="snackbar-slot"><Snackbar inline tone="error" message="That didn't sign." action="Retry" closable /></div>
   </div>
   <div className="col" style={{width:280}}>
     <span className="lbl">Filled card</span>

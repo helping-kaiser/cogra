@@ -417,7 +417,7 @@ export function StanceControl({
   vouchesIn = false,
   wide = false,
   overMedia = false,
-  lineNode,
+  onLine,
   rowSlot,
   settlingSlot,
   padNode: plainPadNode,
@@ -447,17 +447,18 @@ export function StanceControl({
    */
   padNode?: DataNode;
   /**
-   * The registered node of the row line this control raises, where its board
-   * names one (`reel.rail.stanceLine`, ReelRail.jsx: the face's line is the
-   * placer's own, a sibling of the stance node — never its part). Its Retry
-   * is the line's `retry`.
+   * THE HOST SAYS THE ROW LINE (the stream's error snackbar; Reel.md, jakob
+   * 2026-12-09: "NEVER a line stands beside the face"): given, the control
+   * draws no row line of its own and hands the line it would draw — a hold
+   * that did not sign with its Retry, or the write rule's refusal — to the
+   * host, `null` once it goes (Retry pressed, another act made, the control
+   * gone).
    */
-  lineNode?: DataNode;
+  onLine?: (line: RowLineState | null) => void;
   /**
    * THE MEDIA DRESS (`StanceControl.jsx` `overMedia`; the stream's rail): the
-   * anchor is the rail's white 56 × 44 slot, the unset state a line face, and
-   * the hold's row line stands beside the face on the stream's plate. The
-   * tap, the hold, the pad and its seal are unchanged.
+   * anchor is the rail's white 56 × 44 slot and the unset state a line face.
+   * The tap, the hold, the pad and its seal are unchanged.
    */
   overMedia?: boolean;
   target: StanceTargetRef;
@@ -1586,6 +1587,13 @@ export function StanceControl({
     keptBatchSigning || inFlight === "row" || (inFlight !== null && !considered && !dialogUp);
   const rowSpeaksSigning = keptBatchSigning || (rowSigning && slow);
   const rowState: RowLineState | null = rowLine;
+  // THE HOST SAYS IT (`onLine`): every change of the line reaches it, and a
+  // control that goes takes its line with it.
+  const reportLine = useEffectEvent((line: RowLineState | null) => onLine?.(line));
+  useEffect(() => {
+    reportLine(rowState);
+  }, [rowState]);
+  useEffect(() => () => reportLine(null), []);
 
   // THE KEPT PICKS JUST SIGNED, until their records are ordered
   // (PadPendingReview.md:21) — never under a pick still kept. A card that
@@ -1608,10 +1616,10 @@ export function StanceControl({
       )}
       {settlingSlot === undefined && settlingMark}
       {/* THE ROW LINE (RowSigning.md, RowWriteRule.md): a hold's failure with
-          Retry, or the write rule's quiet notice. Over media it stands beside
-          the face instead (below). */}
-      {rowState !== null && !overMedia && (
-        <RowLine state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
+          Retry, or the write rule's quiet notice — unless the host says it
+          (`onLine`). */}
+      {rowState !== null && onLine === undefined && (
+        <RowLine state={rowState} testId={`${testIdPrefix}-row-line`} />
       )}
     </>
   );
@@ -2025,14 +2033,6 @@ export function StanceControl({
         <span role="status" data-testid={`${testIdPrefix}-signing`} className="sr-only">
           {SIGNING_ROW}
         </span>
-      )}
-      {/* OVER MEDIA THE LINE STANDS BESIDE THE FACE, on the stream's plate,
-          reading leftward (ReelRail.jsx:178-186; Reel.md:65-69): the row the
-          card would carry it on does not exist over a clip. */}
-      {anchored && rowState !== null && overMedia && (
-        <div className="absolute top-1/2 -translate-y-1/2" style={{ right: "calc(100% + 8px)" }}>
-          <RowLine plate state={rowState} node={lineNode} testId={`${testIdPrefix}-row-line`} />
-        </div>
       )}
 
       {open && inBrowser && createPortal(pad, document.body)}

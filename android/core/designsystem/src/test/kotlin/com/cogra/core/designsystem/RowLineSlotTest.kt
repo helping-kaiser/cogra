@@ -154,6 +154,36 @@ class RowLineSlotTest {
         assertThat(top(HOST_LINE).value).isAtLeast(bottom("feed.card.actionRow.stance.pending").value)
     }
 
+    // RowSigning.md (`failure` = `two-acts`), NetworkError.md (jakob 2026-12-08): the hold's
+    // line and the card's own act's line both stand, the hold's first; neither replaces the other.
+    @Test
+    fun aHoldsLineAndTheCardsOwnLineBothStandTheHoldsFirst() {
+        state = StanceControlState(failed = true)
+        hostLine = true
+        card()
+        compose.onNodeWithTag("${TAG}_stance_row", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(HOST_LINE, useUnmergedTree = true).assertExists()
+        assertThat(top(HOST_LINE).value).isAtLeast(bottom("${TAG}_stance_row").value)
+        assertThat(top("${TAG}_stance_row").value).isAtLeast(bottom(ROW).value)
+    }
+
+    // RowSigning.md: one line going (its own Retry answered) leaves the other standing.
+    @Test
+    fun eitherLineGoesAloneTheOtherStays() {
+        state = StanceControlState(failed = true)
+        hostLine = true
+        card()
+        hostLine = false
+        compose.waitForIdle()
+        compose.onNodeWithTag("${TAG}_stance_row", useUnmergedTree = true).assertExists()
+        assertThat(compose.onAllNodesWithTag(HOST_LINE).fetchSemanticsNodes()).isEmpty()
+        hostLine = true
+        state = StanceControlState()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HOST_LINE, useUnmergedTree = true).assertExists()
+        assertThat(compose.onAllNodesWithTag("${TAG}_stance_row").fetchSemanticsNodes()).isEmpty()
+    }
+
     // Nothing to say takes no room: the slot draws nothing at rest.
     @Test
     fun anEmptySlotDrawsNothing() {

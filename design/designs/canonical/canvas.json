@@ -2049,7 +2049,7 @@
       "x": -4190,
       "y": 0,
       "w": 3770,
-      "h": 5698,
+      "h": 5793,
       "page": "compose",
       "title": "Compose · flow map"
     },
@@ -2085,7 +2085,7 @@
       "x": -2450,
       "y": 0,
       "w": 2030,
-      "h": 5846,
+      "h": 5997,
       "page": "media",
       "title": "Media · flow map"
     },
@@ -2130,7 +2130,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 10189,
+      "h": 10522,
       "page": "profile",
       "title": "Profile · flow map"
     },
@@ -2669,6 +2669,15 @@
       "file": "SignOutConfirm.dc.html",
       "title": "Settings · signing out without a backup",
       "x": 4320,
+      "y": 2988,
+      "w": 390,
+      "h": 844,
+      "page": "profile"
+    },
+    {
+      "file": "SignOutClear.dc.html",
+      "title": "Settings · signing out and clearing this browser",
+      "x": 8160,
       "y": 2988,
       "w": 390,
       "h": 844,

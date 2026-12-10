@@ -2,10 +2,10 @@
 // registered nodes a host's snackbar wears (`feed.snackbar{,.message,.action}`,
 // `postDetail.snackbar.*`; item 83's aftermath slot).
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { Snackbar } from "./snackbar";
+import { ERROR_SNACKBAR_MS, SNACKBAR_MS, Snackbar } from "./snackbar";
 
 describe("Snackbar", () => {
   it("a_hosts_snackbar_wears_its_node_with_the_words_on_message", () => {
@@ -55,5 +55,63 @@ describe("Snackbar", () => {
     );
     expect(screen.getByTestId("profile-snackbar")).toHaveTextContent("Saved.");
     expect(screen.getByTestId("profile-snackbar-action")).toHaveTextContent("Undo");
+  });
+
+  // HOW LONG IT STAYS (Snackbar.jsx; jakob 2026-12-09): a confirmation 4s, an
+  // error without an action 10s, an error with one until answered.
+  describe("how long it stays", () => {
+    const fakeTime = () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    };
+
+    it.each([
+      ["a confirmation", "confirmation", undefined, SNACKBAR_MS],
+      ["an error with no action", "error", undefined, ERROR_SNACKBAR_MS],
+    ] as const)("%s leaves after its time", (_, tone, action, ms) => {
+      fakeTime();
+      const dismiss = vi.fn();
+      render(<Snackbar testId="s" tone={tone} action={action} message="Words." onDismiss={dismiss} />);
+      act(() => vi.advanceTimersByTime(ms - 1));
+      expect(dismiss).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("an error with an action never leaves on a timer", () => {
+      fakeTime();
+      const dismiss = vi.fn();
+      render(
+        <Snackbar
+          testId="s"
+          tone="error"
+          action={{ label: "Retry", onAction: () => {} }}
+          message="That didn't sign."
+          onDismiss={dismiss}
+        />,
+      );
+      act(() => vi.advanceTimersByTime(10 * 60_000));
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+  });
+
+  it("an_error_is_an_alert_and_a_confirmation_host_mounts_no_alert_region", () => {
+    const { rerender } = render(<Snackbar testId="s" message="Saved." onDismiss={() => {}} />);
+    expect(screen.queryByTestId("s-alert-region")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    rerender(<Snackbar testId="s" errors message={null} onDismiss={() => {}} />);
+    expect(screen.getByTestId("s-alert-region")).toBeEmptyDOMElement();
+    rerender(<Snackbar testId="s" errors tone="error" message="You can't sign right now." onDismiss={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("You can't sign right now.");
+    expect(screen.getByTestId("s-region")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("s-icon").style.color).toBe("var(--error-on-snackbar)");
+  });
+
+  it("a_confirmation_carries_no_glyph_and_no_swipe", () => {
+    render(<Snackbar testId="s" message="Saved." onDismiss={() => {}} />);
+    expect(screen.queryByTestId("s-icon")).toBeNull();
+    expect(screen.getByTestId("s").style.touchAction).toBe("");
   });
 });

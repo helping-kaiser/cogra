@@ -30,3 +30,7 @@ style:
     maxLineLength: 120
   ReturnCount:
     active: false
+  StringShouldBeRawString:
+    # On by default since 2.0.0-alpha.7; its 93 findings are all escaped
+    # JSON fixtures in tests — converting them is its own pass (backlog).
+    excludes: ['**/test/**', '**/testDebug/**', '**/testFixtures/**']

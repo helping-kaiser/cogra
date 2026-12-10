@@ -54,9 +54,9 @@ WHEN a guest taps the wide anchor -> the guest gate opens
 
 WHEN tap the ⋮ in the actions row -> the deleted account's menu opens over the page
 
-WHEN tap the Opinions on figure -> the opinions page opens on this account on its On state
+WHEN tap the Opinions received figure -> the opinions page opens on this account on its Received state
 
-WHEN tap the Opinions by figure -> the opinions page opens on this account on its By state
+WHEN tap the Opinions given figure -> the opinions page opens on this account on its Given state
 
 WHEN tap the Posts figure -> NEVER anything happens
 
@@ -64,11 +64,15 @@ WHEN tap profile.tabRow.postsTab GIVEN another tab is lit -> the account's posts
 
 WHEN tap profile.tabRow.commentsTab -> the account's comments stand below profile.tabRow as comment cards AND the header above stays as it was
 
+ALWAYS a tab keeps its list for as long as the profile is open: a switch back to it shows the list at once, at its place, reading nothing, and a pull refreshes it (jakob 2026-12-09)
+
 WHEN tap a chronicle card for a published post -> the post's detail opens AND its back arrow reads Back to the profile
 
 WHEN tap a chronicle card for a tag or a citation of a post -> the tagged or cited post's detail opens AND its back arrow reads Back to the profile
 
 WHEN tap a chronicle card for a tag or a citation of a comment -> the comment opens in its thread, landed on, as a comment's reference row opens it
+
+WHEN tap a chronicle card for a comment, Commented -> the post's detail opens with its comments sheet landed on that comment, as a comment's reference row opens it (jakob 2026-12-09)
 
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 

@@ -14,9 +14,9 @@ ALWAYS every age on the path reads on the ages ladder
 
 ALWAYS a publish by the post's author counts as a step, its age the post's own
 
-ALWAYS a step is one record, a record with two legs reading as one step that names the thing it passed through, and the trace above the steps shows the people and the reached thing's mark, never a thing passed through
+ALWAYS a step is one record, a record with two legs reading as one step that names the thing it passed through, save one: a comment citing the post the path reached reads with its writing as one step, as Cited it in your comment (jakob 2026-12-09, hand test H8), and the trace above the steps shows the people and the reached thing's mark, never a thing passed through
 
-ALWAYS a step names the thing the path reached as it, any other post by its title, a comment by its author's handle, a person by their handle and a topic by its #name
+ALWAYS a step names the thing the path reached as it, any other post by its title, an untitled post by its kind as your post or @genesis's post, a comment by its kind as your comment or @genesis's comment, a person by their handle and a topic by its #name (jakob 2026-12-09, hand test H8)
 
 ALWAYS a step another person gave names no giver, the trace's faces above the steps telling who gave it
 
@@ -26,7 +26,7 @@ ALWAYS a publish's step reads Published it, and a comment reached through its ow
 
 ALWAYS a comment's step that passes through the comment to what it answers reads Replied to it
 
-ALWAYS a citation's step reads Cited it in, then the citing post's title, as Cited it in "The long way home"
+ALWAYS a citation's step reads Cited it in, then the citing post's title, as Cited it in "The long way home", or the citing comment or untitled post by its kind, as Cited it in your comment, or Cited it in @genesis's comment when another person wrote it (jakob 2026-12-09, hand test H8)
 
 ALWAYS a tag's step reads Tagged it, then the topic, as Tagged it #saltmaps
 

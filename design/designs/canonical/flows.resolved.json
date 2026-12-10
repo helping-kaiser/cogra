@@ -1458,7 +1458,7 @@
     },
     {
       "name": "see-who-stands-with-someone",
-      "description": "The Opinions on figure, on any profile, opens the opinions page on its On state; reading who stands with them is the whole journey.",
+      "description": "The Opinions received figure, on any profile, opens the opinions page on its Received state; reading who stands with them is the whole journey.",
       "status": "resolved",
       "startsOn": [
         "Profile",
@@ -1473,7 +1473,7 @@
         "ProfilePostsOwn"
       ],
       "steps": [
-        "start · «the Opinions on figure» on 10 boards → ProfileStances",
+        "start · «the Opinions received figure» on 10 boards → ProfileStances",
         "end · arrival at ProfileStances"
       ],
       "boards": [
@@ -1492,7 +1492,7 @@
     },
     {
       "name": "see-who-someone-stands-with",
-      "description": "The Opinions by figure, on any profile, opens the opinions page on its By state; reading whom they hold an opinion on is the whole journey.",
+      "description": "The Opinions given figure, on any profile, opens the opinions page on its Given state; reading whom they hold an opinion on is the whole journey.",
       "status": "resolved",
       "startsOn": [
         "Profile",
@@ -1507,7 +1507,7 @@
         "ProfilePostsOwn"
       ],
       "steps": [
-        "start · «the Opinions by figure» on 10 boards → ProfileStances",
+        "start · «the Opinions given figure» on 10 boards → ProfileStances",
         "end · arrival at ProfileStances"
       ],
       "boards": [
@@ -3078,15 +3078,29 @@
     },
     {
       "name": "sign-out-without-a-backup",
-      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft and any kept picks sealed on this device until the account signs in here again.",
+      "description": "Sign out where this device holds the only copy of an unbacked key asks first; Sign out, keep them locked ends the session with the key, the draft, any kept picks and the rows on Didn't sign sealed on this device until the account signs in here again.",
       "status": "resolved",
       "steps": [
         "start · Settings · 16 «Sign out» → SignOutConfirm — not remembered, and this device holds the only copy of an unbacked key — it asks first",
-        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft and any picks kept pending stay on this device, sealed until this account signs in here again, online, with its current credentials"
+        "end · SignOutConfirm · 2 «Sign out, keep them locked» → SignIn — the session ends; the unbacked key, the draft, any picks kept pending and the rows on Didn't sign stay on this device, sealed until this account signs in here again, online, with its current credentials"
       ],
       "boards": [
         "Settings",
         "SignOutConfirm",
+        "SignIn"
+      ]
+    },
+    {
+      "name": "sign-out-and-clear",
+      "description": "Sign out on a device set to forget the account, holding a backed key, asks first, every time; Sign out ends the session and clears the key, the draft, any kept picks, the rows on Didn't sign and the seen list's copy from this device.",
+      "status": "resolved",
+      "steps": [
+        "start · Settings · 16 «Sign out» → SignOutClear — not remembered, and this device holds a backed key — it asks first, every time (jakob 2026-12-09)",
+        "end · SignOutClear · 2 «Sign out» → SignIn — the session ends; the key, the draft, any picks kept pending, the rows on Didn't sign and the seen list's copy are cleared from this device, whatever the server answers"
+      ],
+      "boards": [
+        "Settings",
+        "SignOutClear",
         "SignIn"
       ]
     },
@@ -4476,7 +4490,7 @@
       "status": "resolved",
       "steps": [
         "start · Profile · 7 «Invites» → Invites — links out, people waiting, or both",
-        "Invites · 5 «a row's close» → RejectConfirm — the think-twice dialog, named on the row it was raised from",
+        "Invites · 5 «a row's close» → RejectConfirm — the think-twice dialog, named on the row it was raised from; tapped again while its closing is still out, it opens showing Closing it… and Close, nothing asked twice (jakob 2026-12-09)",
         "end · RejectConfirm · 1 «Close it» → Invites — the row leaves this inviter's list and the applicant is told — their account stays a signed-in reader, and any other member can still vouch them in"
       ],
       "boards": [
@@ -4491,7 +4505,7 @@
       "status": "resolved",
       "steps": [
         "start · Profile · 7 «Invites» → Invites — links out, people waiting, or both",
-        "Invites · 8 «a group's Close all» → RejectAllConfirm — the think-twice dialog for the whole group, naming the count it is about to act on",
+        "Invites · 8 «a group's Close all» → RejectAllConfirm — the think-twice dialog for the whole group, naming the count it is about to act on; tapped again while the closing is still out, it opens showing Closing them… and Close, nothing asked twice (jakob 2026-12-09)",
         "end · RejectAllConfirm · 1 «Close them» → Invites — every application still waiting on that link leaves this list at once and each person is told — the sweep passes over the ones already closed, and any member can still vouch any of them in"
       ],
       "boards": [
@@ -7429,6 +7443,7 @@
         "set-the-default-license",
         "set-what-every-feed-opens-with",
         "sign-out",
+        "sign-out-and-clear",
         "sign-out-without-a-backup",
         "unhide-an-account",
         "watch-the-intro-again"
@@ -7458,6 +7473,7 @@
         "set-the-default-license",
         "set-what-every-feed-opens-with",
         "sign-out",
+        "sign-out-and-clear",
         "sign-out-without-a-backup",
         "unhide-an-account",
         "watch-the-intro-again"
@@ -7557,6 +7573,7 @@
         "sign-in-where-no-backup-can-restore",
         "sign-in-with-the-key-elsewhere",
         "sign-out",
+        "sign-out-and-clear",
         "sign-out-without-a-backup"
       ],
       "endpoint": [
@@ -7571,6 +7588,7 @@
         "sign-in-where-no-backup-can-restore",
         "sign-in-with-the-key-elsewhere",
         "sign-out",
+        "sign-out-and-clear",
         "sign-out-without-a-backup"
       ]
     },
@@ -7591,6 +7609,12 @@
     "SignInLimited": {
       "flows": [
         "sign-in-after-the-backoff"
+      ],
+      "endpoint": []
+    },
+    "SignOutClear": {
+      "flows": [
+        "sign-out-and-clear"
       ],
       "endpoint": []
     },

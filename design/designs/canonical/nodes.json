@@ -11954,6 +11954,12 @@
           "5d2e8f41-0c6a-4b93-8e17-a4f6c3b9d025",
           "e71a0c36-9f24-4d58-b3e2-1c8d5a7f4b90"
         ],
+        "invites.link.revokeFault": [
+          "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15"
+        ],
+        "invites.link.revokeFault.retry": [
+          "8f3c1d2a-5b47-4e90-9a61-2d7fbc084e15"
+        ],
         "invites.linksDoor": [
           "capped"
         ],
@@ -12272,6 +12278,43 @@
         "keyCeremony.dialog.cancel": [],
         "keyCeremony.dialog.show": [],
         "keyCeremony.dialog.title": []
+      }
+    },
+    "KeyDecline": {
+      "prefix": "keyCeremony",
+      "keys": {
+        "keyCeremony.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
+      "nodes": {
+        "keyCeremony.dialog": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.accept": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.back": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.body": [
+          "asking",
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.line": [
+          "failed",
+          "refused"
+        ],
+        "keyCeremony.dialog.title": [
+          "asking",
+          "failed",
+          "refused"
+        ]
       }
     },
     "KeyElsewhere": {
@@ -13652,10 +13695,12 @@
         "postDetail.header.menu": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
-          "refresh-failed"
+          "refresh-failed",
+          "changed-refresh-failed"
         ],
         "postDetail.refreshFault.retry": [
-          "refresh-failed"
+          "refresh-failed",
+          "changed-refresh-failed"
         ]
       }
     },
@@ -14248,6 +14293,8 @@
       "prefix": "profile",
       "keys": {
         "profile.application": "the application chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.chronicle.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "profile.posts.refreshFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "profile.tabRow": "the tab chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
@@ -14298,6 +14345,12 @@
         "profile.chronicle": [],
         "profile.chronicle.empty": [],
         "profile.chronicle.empty.title": [],
+        "profile.chronicle.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.chronicle.refreshFault.retry": [
+          "refresh-failed"
+        ],
         "profile.identity": [],
         "profile.identity.actionRow": [],
         "profile.identity.actionRow.edit": [],
@@ -14320,6 +14373,12 @@
         "profile.posts": [],
         "profile.posts.empty": [],
         "profile.posts.empty.title": [],
+        "profile.posts.refreshFault": [
+          "refresh-failed"
+        ],
+        "profile.posts.refreshFault.retry": [
+          "refresh-failed"
+        ],
         "profile.snackbar": [],
         "profile.snackbar.message": [],
         "profile.tabRow": [
@@ -17811,7 +17870,7 @@
       "keys": {
         "reel.caption.notice": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.rail.score": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
-        "reel.rail.stanceLine": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "reel.snackbar": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.loading": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "reel.stage.retry": "the state chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
@@ -17856,16 +17915,31 @@
         "reel.rail.stance": [],
         "reel.rail.stance.anchor": [],
         "reel.rail.stance.anchor.face": [],
-        "reel.rail.stanceLine": [
-          "unsigned",
-          "refused"
-        ],
-        "reel.rail.stanceLine.retry": [
-          "unsigned"
-        ],
         "reel.seekLine": [],
-        "reel.snackbar": [],
-        "reel.snackbar.message": [],
+        "reel.snackbar": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.action": [
+          "unsigned",
+          "no-word-back"
+        ],
+        "reel.snackbar.close": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.icon": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
+        "reel.snackbar.message": [
+          "unsigned",
+          "refused",
+          "no-word-back"
+        ],
         "reel.soundDisc": [],
         "reel.stage": [],
         "reel.stage.loading": [
@@ -18047,13 +18121,22 @@
         ],
         "reel.seekLine": [],
         "reel.snackbar": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
         ],
         "reel.snackbar.action": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
+        ],
+        "reel.snackbar.close": [
+          "own-remove-failed"
+        ],
+        "reel.snackbar.icon": [
+          "own-remove-failed"
         ],
         "reel.snackbar.message": [
-          "emptied"
+          "emptied",
+          "own-remove-failed"
         ],
         "reel.soundDisc": [],
         "reel.stage": [],
@@ -23040,6 +23123,171 @@
         "signIn.password.label": [],
         "signIn.password.reveal": [],
         "signIn.title": []
+      }
+    },
+    "SignOutClear": {
+      "prefix": "settings",
+      "keys": {
+        "settings.dialog": "the answer chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "settings.sessions.session": "the session's position in the list, this device first, counted from 1 (Settings' sessions)"
+      },
+      "nodes": {
+        "settings.about": [],
+        "settings.about.aboutCogra": [],
+        "settings.about.aboutCogra.chevron": [],
+        "settings.about.aboutCogra.label": [],
+        "settings.about.contact": [],
+        "settings.about.contact.chevron": [],
+        "settings.about.contact.label": [],
+        "settings.about.contact.value": [],
+        "settings.about.intro": [],
+        "settings.about.intro.chevron": [],
+        "settings.about.intro.label": [],
+        "settings.about.label": [],
+        "settings.about.privacy": [],
+        "settings.about.privacy.chevron": [],
+        "settings.about.privacy.label": [],
+        "settings.about.report": [],
+        "settings.about.report.chevron": [],
+        "settings.about.report.label": [],
+        "settings.about.terms": [],
+        "settings.about.terms.chevron": [],
+        "settings.about.terms.label": [],
+        "settings.about.whatsNew": [],
+        "settings.about.whatsNew.chevron": [],
+        "settings.about.whatsNew.label": [],
+        "settings.about.whatsNew.value": [],
+        "settings.backup": [],
+        "settings.backup.footnote": [],
+        "settings.backup.key": [],
+        "settings.backup.key.chevron": [],
+        "settings.backup.key.label": [],
+        "settings.backup.label": [],
+        "settings.backup.recovery": [],
+        "settings.backup.recovery.chevron": [],
+        "settings.backup.recovery.label": [],
+        "settings.backup.recovery.status": [],
+        "settings.clearing": [],
+        "settings.clearing.erase": [],
+        "settings.clearing.erase.label": [],
+        "settings.clearing.footnote": [],
+        "settings.clearing.label": [],
+        "settings.credentials": [],
+        "settings.credentials.email": [],
+        "settings.credentials.email.chevron": [],
+        "settings.credentials.email.label": [],
+        "settings.credentials.email.value": [],
+        "settings.credentials.handle": [],
+        "settings.credentials.handle.chevron": [],
+        "settings.credentials.handle.label": [],
+        "settings.credentials.handle.value": [],
+        "settings.credentials.label": [],
+        "settings.credentials.password": [],
+        "settings.credentials.password.chevron": [],
+        "settings.credentials.password.label": [],
+        "settings.credentials.password.status": [],
+        "settings.dialog": [
+          "signing"
+        ],
+        "settings.dialog.body": [
+          "signing"
+        ],
+        "settings.dialog.cancel": [
+          "signing"
+        ],
+        "settings.dialog.leave": [
+          "signing"
+        ],
+        "settings.dialog.title": [
+          "signing"
+        ],
+        "settings.ending": [],
+        "settings.ending.delete": [],
+        "settings.ending.delete.chevron": [],
+        "settings.ending.delete.label": [],
+        "settings.header": [],
+        "settings.header.back": [],
+        "settings.header.title": [],
+        "settings.leaving": [],
+        "settings.leaving.forget": [],
+        "settings.leaving.forget.label": [],
+        "settings.leaving.forget.status": [],
+        "settings.leaving.forget.switch": [],
+        "settings.leaving.leave": [],
+        "settings.leaving.leave.label": [],
+        "settings.people": [],
+        "settings.people.footnote": [],
+        "settings.people.hidden": [],
+        "settings.people.hidden.chevron": [],
+        "settings.people.hidden.label": [],
+        "settings.people.hidden.value": [],
+        "settings.people.label": [],
+        "settings.reading": [],
+        "settings.reading.exact": [],
+        "settings.reading.exact.label": [],
+        "settings.reading.exact.status": [],
+        "settings.reading.exact.switch": [],
+        "settings.reading.feed": [],
+        "settings.reading.feed.chevron": [],
+        "settings.reading.feed.label": [],
+        "settings.reading.feed.value": [],
+        "settings.reading.help": [],
+        "settings.reading.label": [],
+        "settings.sensitive": [],
+        "settings.sensitive.label": [],
+        "settings.sensitive.unveil": [],
+        "settings.sensitive.unveil.label": [],
+        "settings.sensitive.unveil.switch": [],
+        "settings.sessions": [],
+        "settings.sessions.elsewhere": [],
+        "settings.sessions.elsewhere.label": [],
+        "settings.sessions.footnote": [],
+        "settings.sessions.label": [],
+        "settings.sessions.session": [
+          "1",
+          "2",
+          "3"
+        ],
+        "settings.sessions.session.label": [
+          "1",
+          "2",
+          "3"
+        ],
+        "settings.sessions.session.revoke": [
+          "2",
+          "3"
+        ],
+        "settings.sessions.session.status": [
+          "1",
+          "2",
+          "3"
+        ],
+        "settings.stance": [],
+        "settings.stance.footnote": [],
+        "settings.stance.help": [],
+        "settings.stance.label": [],
+        "settings.stance.pad": [],
+        "settings.stance.pad.choice": [],
+        "settings.stance.pad.label": [],
+        "settings.stance.sliders": [],
+        "settings.stance.sliders.choice": [],
+        "settings.stance.sliders.label": [],
+        "settings.stance.typed": [],
+        "settings.stance.typed.choice": [],
+        "settings.stance.typed.label": [],
+        "settings.theme": [],
+        "settings.theme.label": [],
+        "settings.theme.picker": [],
+        "settings.theme.picker.autoOption": [],
+        "settings.theme.picker.darkOption": [],
+        "settings.theme.picker.lightOption": [],
+        "settings.writing": [],
+        "settings.writing.footnote": [],
+        "settings.writing.label": [],
+        "settings.writing.license": [],
+        "settings.writing.license.chevron": [],
+        "settings.writing.license.label": [],
+        "settings.writing.license.value": []
       }
     },
     "SignOutConfirm": {

@@ -1009,9 +1009,9 @@ never records ([open-questions.md Q35](../open-questions.md)): one
 person's opinions toward one target are one, however often revised.
 `Posts` is `User.posts`' `totalCount` — every post the person
 published, a still-settling one and a removed one included, never an
-edit: exactly the rows the Posts view lists. `Opinions on them` is `incomingRecords(family: OPINION,
+edit: exactly the rows the Posts view lists. `Opinions received` is `incomingRecords(family: OPINION,
 payloadMarked: false)`'s `bundleCount` — the people holding an
-opinion on the person — and `Opinions by them` is
+opinion on the person — and `Opinions given` is
 `outgoingRecords(family: OPINION, toKind: USER, payloadMarked:
 false)`'s — the people they hold one on: exactly the rows the
 opinions page lists, which folds the same unmarked records.

@@ -52,15 +52,15 @@ import { ExplainableNumber } from "../proposed/ExplainableNumber.jsx";
 
 const RAIL_SHADOW = "drop-shadow(0 1px 6px rgba(0,0,0,0.75))";
 
-/* THE STREAM'S PLATE (jakob 2026-10-12, the slice-3 round: RL-G4, RL-G8,
-   RL-G13). A line the stream owes the reader — a hold that did not sign, the
-   load that did not come, the last clip — has no row to stand on over a clip,
+/* THE STREAM'S PLATE (jakob 2026-10-12, the slice-3 round: RL-G4, RL-G13).
+   A line the stream owes the reader — the load that did not come, the last
+   clip, the wait for the first picture — has no row to stand on over a clip,
    so it stands on the wash's own black, a pill at 60 %, the one surface a word
-   can be read on over any frame. It is a line and not a snackbar: it stands
-   until it is answered and never fades on a timer (the row line's law). The
-   words keep their own registers — the quiet secondary, the bare `Retry` —
-   the plate only gives them ground; a failure says itself in the plate's
-   white, words and `Retry` alike (jakob 2026-12-03, question 32). */
+   can be read on over any frame. It stands until it is answered and never
+   fades on a timer (the row line's law). The words keep their own registers —
+   the quiet secondary, the bare `Retry` — the plate only gives them ground. A
+   failed act on the stream is no plate's: the error snackbar says it (jakob
+   2026-12-09). */
 export function ReelPlate({ children, role = "status", node }) {
   return (
     <p
@@ -152,7 +152,6 @@ export function ReelRail({
   score,
   settling = false,
   scoreSlot,
-  stanceLine,
   comments,
   bottom = 168,
   onOpenProfile,
@@ -165,8 +164,8 @@ export function ReelRail({
   /* NAMED ONLY WHEN PLACED NAMED (readme §13, the data-node join): the rail is
      `rail`, its author `author`, the system's opinion control `stance`, the
      glyph controls `comments`, `share` and `menu` (the card's own ⋮ name), the
-     door `score`. The face's row line is the placer's own (`stanceLine`, on its
-     plate), beside the face. */
+     door `score`. A failure of the face's hold is no line here: the stream
+     says it in its error snackbar (jakob 2026-12-09). */
   return (
     <div
       data-node={node}
@@ -193,15 +192,8 @@ export function ReelRail({
           <MonogramAvatar name={author.displayName} size={44} src={author.src} />
         </a>
       )}
-      {/* The face's row line has no row to stand under here, so it stands
-          beside the face, on the stream's plate, reading leftward. */}
       <div style={{ position: "relative" }}>
         <StanceControl targetLabel="this post" overMedia node={node && "stance"} />
-        {stanceLine && (
-          <div style={{ position: "absolute", right: "calc(100% + 8px)", top: "50%", transform: "translateY(-50%)" }}>
-            {stanceLine}
-          </div>
-        )}
       </div>
       {comments !== undefined && (
         <ReelRailItem

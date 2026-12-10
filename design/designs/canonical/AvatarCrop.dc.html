@@ -22,7 +22,10 @@
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
    Material's 80. `error` departs from Material in hue (5, not 25) and tone
-   (35 / 65). Why each departure is made: readme §4 *Colour*. */
+   (35 / 65). `inverse-error` is CoGra's own role, the one value here the
+   generator does not write: the error mark on the inverse ground, each theme
+   taking the other theme's `error`. Why each departure is made: readme §4
+   *Colour*. */
 
 :root {
   --seed: #ef6c1a;
@@ -79,6 +82,7 @@
   --on-error: #ffffff;
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
+  --inverse-error: #ff6b95;
 
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
@@ -128,6 +132,7 @@
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
+  --inverse-error: #a5004a;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -411,6 +416,10 @@
      Material gives the inverted surface the inverted brand colour; this is the
      only place it is spent. */
   --action-on-snackbar: var(--inverse-primary);
+  /* The error snackbar's icon (the stream's failures, jakob 2026-12-09). Each
+     theme's own `error` is unreadable on the inverse ground (1.70:1 light,
+     2.09:1 dark), so the ground takes the other theme's: 4.90:1 and 6.03:1. */
+  --error-on-snackbar: var(--inverse-error);
 
   /* Text. Secondary text is `onSurfaceVariant`, never `onSurface` at reduced
      opacity — opacity breaks the contrast guarantee the token carries. */
@@ -621,7 +630,10 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
    Both themes are designed, not derived by inversion (§10): the dark neutrals are
    rebuilt at chroma 1.5 / 2.5 and dark `primary` is taken at tone 70, not
    Material's 80. `error` departs from Material in hue (5, not 25) and tone
-   (35 / 65). Why each departure is made: readme §4 *Colour*. */
+   (35 / 65). `inverse-error` is CoGra's own role, the one value here the
+   generator does not write: the error mark on the inverse ground, each theme
+   taking the other theme's `error`. Why each departure is made: readme §4
+   *Colour*. */
 
 [data-theme="dark"] {
   --seed: #ef6c1a;
@@ -678,6 +690,7 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --on-error: #ffffff;
   --error-container: #ffd9df;
   --on-error-container: #8f003f;
+  --inverse-error: #ff6b95;
 
   --outline: #8c7165;
   --outline-variant: #e0c0b2;
@@ -727,6 +740,7 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
   --on-error: #66002b;
   --error-container: #8f003f;
   --on-error-container: #ffd9df;
+  --inverse-error: #a5004a;
 
   --outline: #968f8d;
   --outline-variant: #4b4644;
@@ -1010,6 +1024,10 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
      Material gives the inverted surface the inverted brand colour; this is the
      only place it is spent. */
   --action-on-snackbar: var(--inverse-primary);
+  /* The error snackbar's icon (the stream's failures, jakob 2026-12-09). Each
+     theme's own `error` is unreadable on the inverse ground (1.70:1 light,
+     2.09:1 dark), so the ground takes the other theme's: 4.90:1 and 6.03:1. */
+  --error-on-snackbar: var(--inverse-error);
 
   /* Text. Secondary text is `onSurfaceVariant`, never `onSurface` at reduced
      opacity — opacity breaks the contrast guarantee the token carries. */
@@ -1288,7 +1306,7 @@ class Component extends DCLogic {
       : mode === "dark";
     const remoteGeek = this.state ? this.state.remoteGeek : null;
     const geek = remoteGeek ?? this.props.geek ?? "off";
-    return { theme: dark ? "dark" : "light", geek, backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" ? "flex" : "none", emptyShown: this.props.picked === "fine" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default" };
+    return { theme: dark ? "dark" : "light", geek, backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back to your profile", cropShown: this.props.picked === "fine" || this.props.picked === "too-big" ? "flex" : "none", emptyShown: this.props.picked === "fine" || this.props.picked === "too-big" ? "none" : "block", tooBigShown: this.props.picked === "too-big" ? "block" : "none", gifShown: this.props.picked === "gif" ? "block" : "none", unreadableShown: this.props.picked === "unreadable" ? "block" : "none", settlingShown: this.props.last === "settling" && this.props.opener !== "edit" ? "flex" : "none", nextOpacity: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "1" : "var(--state-disabled)", nextCursor: this.props.picked === "fine" && !(this.props.last === "settling" && this.props.opener !== "edit") ? "pointer" : "default" };
   }
 }
 </script>

@@ -6,6 +6,8 @@ ALWAYS no answer at all reads That didn't send. Try again., an answered refusal 
 
 ALWAYS a refusal the signer on the device makes itself, with no server answer at all, reads as an answered refusal, That didn't go through. Try again.
 
+ALWAYS a request that gets no answer within a set time counts as no answer reaching the device and reads in that answer's lines, the time being the build's own, save the seal's signing, which waits on its own answer and is never timed out (SealSigning.md) (jakob 2026-12-09, H10)
+
 ALWAYS a signing surface has three states after its commit: it did not work, an answered refusal or no answer before the approval left, read in the lines above with Retry and the content free to change; still working, read in the commit's wait and the slow line with nothing free to change; and no word back on the approval, read as Can't reach the server — this may or may not have gone through. with Retry and nothing free to change
 
 WHEN the approval gets no word back -> the line Can't reach the server — this may or may not have gone through. takes the commit's place AND an outlined Retry stands under it AND Close stands under Retry AND the header's X is named Close
@@ -44,7 +46,7 @@ WHEN the server answers UNAUTHENTICATED or REFRESH_TOKEN_INVALID mid-session -> 
 
 WHEN press Retry -> the same signing is asked again AND past 200ms the commit's slot reads the original commit's in-flight label AND Back reads Close again
 
-ALWAYS Retry is the only re-send: the seal never asks again by itself, and the design sets no timeout of its own
+ALWAYS Retry is the only re-send: the seal never asks again by itself, and its signing is never timed out
 
 WHEN press Retry GIVEN the signing goes through this time -> the post's own detail view opens wearing Still settling
 
@@ -68,13 +70,13 @@ WHEN a dialog's or a small sheet's commitment gets no answer -> it stays up with
 
 WHEN a dialog's or a small sheet's commitment is answered with a refusal -> it stays up with its pair AND the line That didn't go through. Try again. stands in it AND the commitment reads Retry
 
-WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays
+WHEN an act on a card does not go through, whether no answer came or a refusal -> the line That didn't go through. stands last on the card with Retry at its end AND the card stays AND NEVER it replaces the line of another act that failed on the same card, the two standing one under the other, each with its own Retry (jakob 2026-12-08)
 
 WHEN a form's submit gets no answer -> every field keeps what was typed AND the fault line stands on the form
 
-WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry
+WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry, save on the stream, where the error snackbar says it (Reel.md)
 
-ALWAYS a failure is never carried on the snackbar
+ALWAYS a failure is never carried on the snackbar, save on a surface with no calm place of its own for a line, today the stream alone, where it rides the error snackbar (Reel.md, ReelMenu.md; jakob 2026-12-09)
 
 WHEN the attempt read back after a fault finds part of the batch landed and the rest not -> the acts card stays AND each landed row reads Landed in its count's slot, in the quiet register AND the total counts only the rest, as 2 things, signed together AND the commit reads Sign 2 things, signing only the rest AND the way out reads Close AND NEVER a landed part is signed again
 

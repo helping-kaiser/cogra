@@ -35,8 +35,8 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-start gap-3 py-2" {...testAttributes(node, testId)}>
-      {/* A notice is TEXT THAT WRAPS (NamesLong.md:11): `No opinions by @… yet.`
-          wraps at its spaces and the handle is one unit (`nameInText`). */}
+      {/* A notice is TEXT THAT WRAPS (NamesLong.md:11): it wraps at its spaces
+          and a handle in it is one unit (`nameInText`). */}
       <p
         className="max-w-full text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
         {...testAttributes(part(node, "title"))}
