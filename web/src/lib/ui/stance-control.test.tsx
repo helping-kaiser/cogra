@@ -458,7 +458,7 @@ describe("the stance control at rest", () => {
   });
 
   // THE VANTAGE LAW (stance-control.md, *A guest's view*, jakob 2026-10-13/14;
-  // readme §13; TagPage.md:55-57, ProfileOther.md:51-53).
+  // readme §13; TagPage.md:57-59, ProfileOther.md:51-53).
   describe("a guest's wide anchor names the borrowed view", () => {
     const words = () => screen.getByTestId(`${PREFIX}-words`);
     const guestWide = async (options: StubStanceOptions = {}) => {
@@ -811,7 +811,7 @@ describe("the hold", () => {
     expect(screen.getByTestId(`${PREFIX}-resting-exact`)).toHaveTextContent("+0.55 / +0.20");
   });
 
-  // KeptPicksSeal.md:61: the kept picks' seal closed while its batch signs —
+  // KeptPicksSeal.md:63: the kept picks' seal closed while its batch signs —
   // "each target's wait is carried by the closed ring around its face,
   // Signing… spoken from a visually hidden status and never drawn … AND NEVER
   // a line stands under a face for the wait".
@@ -4731,7 +4731,7 @@ describe("an applicant's stance face", () => {
 });
 
 // A GUEST'S FACES WEAR THE BORROWED VIEW'S OWN STANCE (FeedBare.md:7-9,
-// TagPage.md:73-81, GuestGate.md:11; the master's `anchorName`), read-only:
+// TagPage.md:75-83, GuestGate.md:11; the master's `anchorName`), read-only:
 // display, never a bundle, a projection, a severance, a kept pick or a write.
 describe("a guest's face wears the borrowed view's stance", () => {
   const HELD = { current: { pDirected: 0.55, pInterest: 0.2 }, records: 2, inert: false, severed: false };

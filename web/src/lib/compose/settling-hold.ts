@@ -1,8 +1,8 @@
 "use client";
 
 // THE EDIT HOLDS WHILE THE LAST CHANGE SETTLES (EditCompose.md:147-161,
-// EditComposeVideo.md:119-123, EditWords.md:77-81, CommentEdit.md:155-169,
-// CommentEditVideo.md:113-117, ProfileEdit.md:95-99): one change of an item is
+// EditComposeVideo.md:119-123, EditWords.md:77-81, CommentEdit.md:157-171,
+// CommentEditVideo.md:115-119, ProfileEdit.md:97-101): one change of an item is
 // in flight at a time, so while the item's last change has not landed the
 // edit stands open with its commit inert and `Your last change is still
 // settling.` in the foot's place, and the hold goes once the change lands.
@@ -23,9 +23,9 @@
 // THE REFUSAL IS READ, NEVER GUESSED. `BAD_INPUT` at the edit's own id also
 // refuses an edit of a removed node (and, on a profile, `input` an empty
 // update), so the refusal holds the edit only where the edit's own read finds
-// the node unlanded (EditCompose.md:159, CommentEdit.md:167). A node the read
+// the node unlanded (EditCompose.md:159, CommentEdit.md:169). A node the read
 // finds removed closes the edit onto the post's page, its mark standing
-// (EditCompose.md:161, CommentEdit.md:169): nothing about the edit can be
+// (EditCompose.md:161, CommentEdit.md:171): nothing about the edit can be
 // tried again.
 
 import { useCallback, useEffect, useRef, useState } from "react";

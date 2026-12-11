@@ -552,7 +552,7 @@ export function CommentEditView({
                     {clipUpload?.kind === "failed" && (
                       // That video didn't upload. with its two ways out; a
                       // refusal of the bytes — a failed re-encode among them —
-                      // offers Remove it alone (CommentEditVideo.md:19, :71, :103).
+                      // offers Remove it alone (CommentEditVideo.md:19, :71, :105).
                       <UploadErrorLine
                         message={failedClipRowLineOf(gallery) ?? failedLineOf(gallery)}
                         onRetry={clipUpload.retryable ? onRetryUploads : undefined}
@@ -849,7 +849,7 @@ export function CommentEditView({
                 done={0}
                 total={0}
                 failed
-                // Nothing retryable: the fact alone, no wait, no Retry (CommentEditVideo.md:101).
+                // Nothing retryable: the fact alone, no wait, no Retry (CommentEditVideo.md:103).
                 refused={failureRefused(gallery)}
                 failedCount={faulted}
                 message={failedLineOf(gallery)}
@@ -873,7 +873,7 @@ export function CommentEditView({
 
             {/* What the edit would sign, and the way into the detail — or,
                 while the last change settles, the hold's line in its place
-                (CommentEdit.md:159). */}
+                (CommentEdit.md:161). */}
             {settling ? (
               <SettlingLine node={part(NODE, "settling")} />
             ) : (

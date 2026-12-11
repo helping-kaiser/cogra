@@ -105,7 +105,7 @@ describe("backFor", () => {
     });
   });
 
-  // TagPage.md:39: Back to Your tags from Your tags.
+  // TagPage.md:41: Back to Your tags from Your tags.
   it("names Your tags, the list a tag row opens from", () => {
     expect(backFor("yourTopics")).toEqual({ href: "/explore/topics", label: "Back to Your tags" });
   });
@@ -114,7 +114,7 @@ describe("backFor", () => {
     expect(backFor("u:")).toEqual({ href: "/feed", label: "Back to feed" });
   });
 
-  // TagPage.md:37: a tag page entered with no history reads Back to Explore.
+  // TagPage.md:39: a tag page entered with no history reads Back to Explore.
   it("wears the cold label a screen names when nothing is behind it", () => {
     expect(backFor(null, EXPLORE_COLD)).toEqual({ href: "/explore", label: "Back to Explore" });
     expect(backFor("nowhere", EXPLORE_COLD)).toEqual({ href: "/explore", label: "Back to Explore" });
@@ -133,8 +133,8 @@ describe("backFor", () => {
     expect(carriedOrigin(personOrigin("ada", postOrigin("p1", "saved")))).toBe("post:p1:saved");
   });
 
-  // TagPage.md:89 (`Back to the comments` from a comment's chips in the
-  // thread) and ProfileOther.md:105 (from the comments sheet): the way back is
+  // TagPage.md:91 (`Back to the comments` from a comment's chips in the
+  // thread) and ProfileOther.md:109 (from the comments sheet): the way back is
   // the post with its thread up, landed on the comment the door was taken
   // from, the post opened with the origin its host was opened with.
   it("names the comments, returning to the post landed on the comment", () => {

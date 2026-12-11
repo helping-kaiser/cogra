@@ -1,6 +1,6 @@
 // Landing at the hard top (`hard-top-landing.ts`): the settle detector the
 // stage's re-election hangs on (Feed.md:19/21, ReplyEntry.md:3/5,
-// TagPage.md:25/27, ProfilePosts.md:7/9), driven through the events a
+// TagPage.md:25/27, ProfilePosts.md:9/11), driven through the events a
 // scroller actually fires (`src/test/media-env.ts`). These are the settle
 // halves of the stage-law packet's `stage-host.test.tsx` rows; the election
 // halves land with the stage host.

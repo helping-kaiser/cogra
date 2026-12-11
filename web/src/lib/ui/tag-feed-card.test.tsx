@@ -189,7 +189,7 @@ describe("TagFeedCard's Tag a new post with it", () => {
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
-  // FeedTagShapes.md:29, GuestGate.md:3 — a guest's tap on the compose glyph
+  // FeedTagShapes.md:31, GuestGate.md:3 — a guest's tap on the compose glyph
   // opens the ask over the feed AND NEVER the reader is bounced to another
   // screen (no /compose, so no /login after it).
   it("a_guests_compose_glyph_opens_the_guest_gate_over_the_feed", () => {
@@ -208,7 +208,7 @@ describe("TagFeedCard's Tag a new post with it", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // FeedTagShapes.md:29's other half — the card's face, the shared control.
+  // FeedTagShapes.md:31's other half — the card's face, the shared control.
   it("a_guests_tap_on_the_tag_cards_face_opens_the_guest_gate", async () => {
     renderWithProviders(
       <TagFeedCard topic={TOPIC} from="feed" testId="tag" node={{ path: "feed.tagCard", key: "t1" }} onLinkCopied={() => {}} />,

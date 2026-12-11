@@ -359,7 +359,7 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
     expect(failedLineOf(failedClip)).toBe("The video didn't upload.");
   });
 
-  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // CommentEditVideo.md:71, :103, :105 — a clip whose re-encode failed reads as
   // a file the server refused, never the server's reason and never Retry.
   it("reads a failed re-encode as the server's refusal, row and gate", () => {
     const reencode = withUpload(withClip([], pickedClip()), "clip", {

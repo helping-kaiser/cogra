@@ -75,7 +75,7 @@ describe("a profile change and the seal that started it", () => {
   });
 });
 
-// ProfileEditSeal.md:45 / :75-79, Profile.md:99: the head wears a change once
+// ProfileEditSeal.md:45 / :75-79, Profile.md:103: the head wears a change once
 // it is taken, and stands as it was while it signs or after it did not go
 // through. The change is the signing account's (auth.md "Multi-account device
 // custody").
@@ -167,7 +167,7 @@ it("reads a device's own refusal of the bytes as not through", () => {
   });
 });
 
-// ProfileEdit.md:101: a taken change can still expire, so the writes still
+// ProfileEdit.md:103: a taken change can still expire, so the writes still
 // relaying are kept for the signing account and the feed asks after them.
 describe("a taken change's writes still open", () => {
   const signInAs = (accountId: string) =>

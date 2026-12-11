@@ -660,8 +660,8 @@ export function CommentsSheet({
   // ---- the doors out, and the way back -----------------------------------
 
   /**
-   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:89: `Back to
-   * the comments` from a comment's chips in the thread; ProfileOther.md:105:
+   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:91: `Back to
+   * the comments` from a comment's chips in the thread; ProfileOther.md:109:
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
@@ -975,7 +975,7 @@ export function CommentsSheet({
                 testId={`comment-author-${comment.id}`}
                 node={part(card, "authorChip")}
                 // A door out of the thread: the profile reads `Back to the
-                // comments` (ProfileOther.md:105).
+                // comments` (ProfileOther.md:109).
                 from={doorFrom(comment.id)}
               />
             )}
@@ -1096,7 +1096,7 @@ export function CommentsSheet({
               testIdPrefix={`comment-${comment.id}`}
               node={part(card, "tagsLine")}
               // Each chip a door out of the thread: the tag's page reads
-              // `Back to the comments` (TagPage.md:89).
+              // `Back to the comments` (TagPage.md:91).
               from={doorFrom(comment.id)}
               onOpenReferences={() => {
                 setRefsFor(comment);
@@ -1429,7 +1429,7 @@ export function CommentsSheet({
           onClose={() => setOpinionsOn(null)}
           on="comment"
           opinions={opinionsOn.opinions}
-          // A holder's profile reads `Back to the comments` (ProfileOther.md:105).
+          // A holder's profile reads `Back to the comments` (ProfileOther.md:109).
           from={doorFrom(opinionsOn.node)}
           stacked
           testId="opinions-sheet"
@@ -1518,7 +1518,7 @@ export function CommentsSheet({
           postId={post.id}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
-          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): the edit
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
           // when the thread stands on that page; otherwise the page opens.
           onRemoved={(removal) => {

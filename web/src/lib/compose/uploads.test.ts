@@ -525,7 +525,7 @@ describe("runUpload — waiting for a PROCESSING asset", () => {
     expect(polls).toBe(2);
   });
 
-  // ComposeUploading.md:27 — a failed re-encode reads as a file the server
+  // ComposeUploading.md:23 — a failed re-encode reads as a file the server
   // refused: the board's words, never the server's developer-facing reason.
   it("reads the board's refused line, not retryable, when the poll settles FAILED", async () => {
     encodable();

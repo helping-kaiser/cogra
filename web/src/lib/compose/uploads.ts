@@ -124,7 +124,7 @@ async function awaitReady(
     }
     if (read.value.state === "FAILED") {
       // A FAILED RE-ENCODE READS AS A FILE THE SERVER REFUSED
-      // (ComposeUploading.md:27): the board's words for the row, and not
+      // (ComposeUploading.md:23): the board's words for the row, and not
       // retryable — the bytes already sent are what failed to become
       // servable, and only a new pick sends different ones. The server's
       // `failureReason` is developer-facing text and never reaches the screen.
@@ -171,7 +171,7 @@ function transportMessage(outcome: Outcome<unknown> & { kind: "failed" }): strin
  * rejected promise there is an unhandled rejection rather than a message the
  * reader can act on. Every failure comes back as a `failed` step instead, and
  * the two kinds are told apart because only one of them is worth a retry
- * button — a picture whose encode lands over the cap lands there again.
+ * button — a file the server refused is refused again.
  *
  * A FAILED READ IS WORTH A RETRY. Every picture reaching here was read once
  * already — the pick held its bytes (`holdBytes`) and the composer drew them — so a

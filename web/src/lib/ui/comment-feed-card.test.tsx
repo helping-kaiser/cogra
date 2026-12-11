@@ -187,7 +187,7 @@ describe("CommentFeedCard's media", () => {
 // THE POINTER DOOR (jakob 2026-11-23, seams 405 and 417: "the one line "On
 // <post name>..:" should just open the corresponding post not the comment
 // section of it"; "a reply's pointer opens the thread at the comment it
-// names"). FeedKinds.md:27, History.md:51, Saved.md:29, ProfileComments.md:45,
+// names"). FeedKinds.md:27, History.md:51, Saved.md:29, ProfileComments.md:47,
 // ProfileCommentsOwn.md:15, TagPage.md:23 — in both shapes, under the host's
 // registered `target` name, as a link of its own a keyboard and a screen
 // reader meet by its `On …` name.
@@ -246,10 +246,10 @@ describe("CommentFeedCard's pointer door", () => {
 
 // THE CARD IS THE DOOR TO THE COMMENT'S PLACE (jakob, 2026-11-19: "the whole
 // comment card (besides the other elements (actions and user)) should open").
-// FeedKinds.md:27, History.md:53, Saved.md:31, ProfileComments.md:49,
+// FeedKinds.md:27, History.md:53, Saved.md:31, ProfileComments.md:51,
 // ProfileCommentsOwn.md:17 — "WHEN …commentCard is tapped outside
 // …commentCard.target and its own controls -> the post's comment section
-// opens scrolled to that comment"; ProfileComments.md:41 — the inert author
+// opens scrolled to that comment"; ProfileComments.md:43 — the inert author
 // chip on the person's own page changes nothing.
 describe("CommentFeedCard's body door", () => {
   const PLACE = "/posts/p1?comment=c1&from=u%3Asol";
@@ -302,7 +302,7 @@ describe("CommentFeedCard's body door", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("leaves the inert author chip inert on the person's own page (ProfileComments.md:41)", () => {
+  it("leaves the inert author chip inert on the person's own page (ProfileComments.md:43)", () => {
     card("line", { content: moderated("A plain answer") }, true);
     fireEvent.click(screen.getByTestId("profile.comments.commentCard.authorChip"));
     expect(router.push).not.toHaveBeenCalled();

@@ -27,7 +27,7 @@ export type ProfileView = NonNullable<UserProfileQuery["user"]>;
 
 /**
  * The profile's tabs (`CHRONICLE_TABS`). Every profile lands on Posts, from
- * any door (ProfilePosts.md:5, ProfileOther.md:21, Profile.md:25): Posts
+ * any door (ProfilePosts.md:7, ProfileOther.md:21, Profile.md:25): Posts
  * lists the person's posts as post cards (ProfilePosts.md:3,
  * `fetchProfilePosts`), Comments their comments as comment cards
  * (ProfileComments.md:3, `fetchProfileComments`), Everything is the one tab
@@ -141,7 +141,7 @@ export async function fetchMyProfile(
  * jakob 2026-11-10): they count BUNDLES, never records — each labelled and
  * never merged — the posts published (the Posts tab's own connection, a
  * removed and a still-settling post included, never an edit —
- * ProfilePosts.md:15), the people holding an opinion on the person, and the people they
+ * ProfilePosts.md:17), the people holding an opinion on the person, and the people they
  * hold one on. One person's opinions toward one target are one, however often
  * revised (`RecordConnection.bundleCount`).
  */
@@ -176,7 +176,7 @@ export async function fetchProfileFigures(
 /**
  * THE POSTS VIEW'S PAGE (ProfilePosts.md:3): the person's posts as the feed
  * card draws them (`User.posts`), the still-settling ones at the head
- * (ProfilePosts.md:7), then the landed ones newest first — the connection the
+ * (ProfilePosts.md:9), then the landed ones newest first — the connection the
  * `Posts` figure counts, so the list and the figure agree (:15). Twenty a page,
  * the document's own literal (`profile.graphql`).
  */

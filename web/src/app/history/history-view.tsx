@@ -19,13 +19,13 @@
 // (History.md:35). A removed thing keeps its place wearing its card's own
 // removal mark (History.md:43); sensitive content keeps its card's veil.
 //
-// NEWEST FIRST, BY FIRST SEEING, FROZEN PER OPEN (History.md:27, :131). The
+// NEWEST FIRST, BY FIRST SEEING, FROZEN PER OPEN (History.md:27, :133). The
 // server pages on `(firstSeenAt, node id)`, so a thing first seen while the
 // reader scrolls sorts above the open page and joins only at the next open or
 // the next pull. A quiet day divider stands above the first thing seen on
 // each day; it belongs to the list, never to a card.
 //
-// SEARCH AND FILTER ON TOP (History.md:107-129; HistoryFilter.md;
+// SEARCH AND FILTER ON TOP (History.md:109-131; HistoryFilter.md;
 // HistorySearch.md): the one search law over the seen set, RUN ON THE SERVER
 // (`viewHistory(query:)`), so a match is found wherever it stands, never only
 // among the loaded cards; and the kinds trigger, whose sheet stages and whose
@@ -102,7 +102,7 @@ export const HISTORY_NONE_KINDS = "Nothing you've seen is of that kind.";
 /** HistoryNone.md:9 — the empty state's one action. */
 export const SHOW_EVERYTHING = "Show everything";
 
-/** History.md:107: the field's placeholder and name, naming the list it searches. */
+/** History.md:109: the field's placeholder and name, naming the list it searches. */
 export const SEARCH_YOUR_HISTORY = "Search your history";
 
 /** HistoryFilter.md:3: the sheet's title, and the trigger's purpose. */
@@ -124,7 +124,7 @@ export const HISTORY_SEARCH_DEBOUNCE_MS = 250;
 
 /** Where a card's doors say the reader came from: `Back to History`. */
 const FROM = "history";
-/** A card's score opens its trace, whose back arrow reads `Back to History` (History.md:77). */
+/** A card's score opens its trace, whose back arrow reads `Back to History` (History.md:79). */
 const HISTORY_ORIGIN: TraceOrigin = { kind: "history" };
 
 type Entry = HistoryEntry & { readonly id: string };
@@ -311,7 +311,7 @@ export function HistoryScreen({
     };
   }, [ask, asked, read, searchDebounceMs]);
 
-  // PULL DOWN AT THE TOP RE-READS (History.md:133): the platform's own
+  // PULL DOWN AT THE TOP RE-READS (History.md:135): the platform's own
   // refresh, through the same read the first arrival takes.
   const { release } = origin;
   const onPull = useCallback(() => {
@@ -463,9 +463,9 @@ export function HistoryScreen({
         {said}
       </span>
       {/* THE HEADER, THE FIELD AND THE TRIGGER COLLAPSE ON THE WAY DOWN AND
-          RETURN ON THE WAY UP (History.md:141), and a reader three screens
+          RETURN ON THE WAY UP (History.md:143), and a reader three screens
           down summons Back to top with them; its tap goes up, animated, and
-          never re-reads (History.md:135-139). ONE BLOCK, FLUSH: the board
+          never re-reads (History.md:137-141). ONE BLOCK, FLUSH: the board
           stacks the header, the field and the trigger with no gap of their
           own and ends on the trigger row's 8px, so the region adds neither. */}
       <CollapsingTop flush onBackToTop={() => scrollHostToTopAnimated(host)}>
@@ -541,7 +541,7 @@ export function HistoryScreen({
         </div>
       )}
       {entries.length > 0 && (
-        // THE FEED'S ONE STAGE (History.md:97-101): at most one clip plays, and
+        // THE FEED'S ONE STAGE (History.md:99-103): at most one clip plays, and
         // the stage re-elects at the list's hard top, by the feed's law.
         <StageHost>
           {/* ONE COLUMN AT THE FEED LIST'S 8px RHYTHM (`FeedList`): captions,

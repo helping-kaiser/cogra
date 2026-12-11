@@ -118,25 +118,25 @@ export const CHRONICLE_TABS_LABEL = "What the chronicle shows";
 export const INVITE_LOCKED = "You can invite once you're in.";
 /** ProfileApplicant.md:21 — the applicant-foot family's `once you're in`. */
 export const APPLICANT_CHRONICLE_EMPTY = "Nothing here yet.";
-/** A next page that did not arrive (Profile.md:51, ProfileOther.md:99; copy-voice.md). */
+/** A next page that did not arrive (Profile.md:51, ProfileOther.md:103; copy-voice.md). */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 /**
- * The Everything tab's FIRST page that did not arrive (Profile.md:115,
- * ProfileOther.md:123; `_shared.jsx` `ChronicleRows`): the first-page family's
+ * The Everything tab's FIRST page that did not arrive (Profile.md:119,
+ * ProfileOther.md:127; `_shared.jsx` `ChronicleRows`): the first-page family's
  * line, `this activity` (jakob 2026-11-30, 10).
  */
 export const CHRONICLE_FIRST_PAGE_FAULT = "Can't reach the server — this activity can't load right now.";
 /**
- * A card tab's FIRST page that did not arrive (ProfilePosts.md:23,
- * ProfileComments.md:27; `_shared.jsx` `ProfileTabFirstPage`): the house
+ * A card tab's FIRST page that did not arrive (ProfilePosts.md:25,
+ * ProfileComments.md:29; `_shared.jsx` `ProfileTabFirstPage`): the house
  * line's noun form (copy-voice *A read with nothing loaded*).
  */
 export function tabFirstPageFault(tab: "posts" | "comments"): string {
   return `Can't reach the server — ${tab} can't load right now.`;
 }
 /**
- * A pull that did not arrive over a tab's list (Profile.md:99, ProfileOther.md:113,
- * ProfilePosts.md:33, ProfilePostsOwn.md:43, ProfileComments.md:37, ProfileCommentsOwn.md:43).
+ * A pull that did not arrive over a tab's list (Profile.md:103, ProfileOther.md:117,
+ * ProfilePosts.md:35, ProfilePostsOwn.md:43, ProfileComments.md:39, ProfileCommentsOwn.md:43).
  */
 export const PROFILE_REFRESH_FAULT = "Can't reach the server — this profile can't load right now.";
 /**
@@ -148,7 +148,7 @@ export const PROFILE_REFRESH_FAULT = "Can't reach the server — this profile ca
 export function pullFaultStands(shown: number): boolean {
   return shown > 0;
 }
-/** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:21). */
+/** How long a page may take before `Loading…` stands for it (Profile.md:47, ProfilePosts.md:23). */
 export const LOADING_AFTER_MS = 200;
 
 const CHRONICLE: DataNode = { path: "profile.chronicle" };
@@ -159,10 +159,10 @@ const ROW = (name: string): DataNode => ({ path: `profile.identity.actionRow.${n
 
 /**
  * WHAT AN ARRIVAL DOES WITH THE LIST BELOW THE TAB ROW. A first arrival lands
- * on Posts and reads it alone (ProfilePosts.md:5, ProfileOther.md:21,
+ * on Posts and reads it alone (ProfilePosts.md:7, ProfileOther.md:21,
  * Profile.md:25 — every profile, from any door); a return keeps the view —
  * Posts, Comments or Everything — it came back to as it was left; a pull
- * re-reads the tab on screen and keeps it (ProfilePosts.md:83 — the profile
+ * re-reads the tab on screen and keeps it (ProfilePosts.md:85 — the profile
  * refreshes; nothing says the tab moves).
  */
 type ListArrival = "land" | "keep" | ChronicleFilter;
@@ -197,8 +197,8 @@ export function ProfileScreen({
   useFreshRootBell(reader, freshRoot);
   const bellIsLit = useBellLit(reader);
 
-  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:83; ProfilePosts.md:77;
-  // ProfileComments.md:81): a profile left from a tab view — through the
+  // THE WAY BACK LANDS WHERE THE READER LEFT (Reel.md:83; ProfilePosts.md:79;
+  // ProfileComments.md:83): a profile left from a tab view — through the
   // stream, a card's post or its trace, a comment's thread, a chronicle act's
   // post — comes back on that
   // view, its cards, its paging and its place, and its own back arrow keeps the
@@ -217,7 +217,7 @@ export function ProfileScreen({
   const [loading, setLoading] = useState(returned === null);
   const [notFound, setNotFound] = useState(false);
   const [transportFailed, setTransportFailed] = useState(false);
-  // EVERY PROFILE LANDS ON POSTS, from any door (ProfilePosts.md:5,
+  // EVERY PROFILE LANDS ON POSTS, from any door (ProfilePosts.md:7,
   // ProfileOther.md:21, Profile.md:25); a return stands on the tab it left.
   const [filter, setFilter] = useState<ChronicleFilter>(held?.tab ?? "posts");
   const [rows, setRows] = useState<readonly ChronicleRow[]>(held?.tab === "everything" ? held.rows : []);
@@ -231,8 +231,8 @@ export function ProfileScreen({
   // Which read the list last asked for, as state the render can read.
   const [pageAsk, setPageAsk] = useState(0);
   const [pageFailed, setPageFailed] = useState(false);
-  // A pull that did not arrive while a tab's list stands (Profile.md:99,
-  // ProfileOther.md:113, ProfilePosts.md:33, ProfileComments.md:37): said
+  // A pull that did not arrive while a tab's list stands (Profile.md:103,
+  // ProfileOther.md:117, ProfilePosts.md:35, ProfileComments.md:39): said
   // above the first item, the items staying, never the next page's line.
   const [pullFailed, setPullFailed] = useState(false);
   // How many items the lit tab shows, for reads that resolve after a render.
@@ -439,7 +439,7 @@ export function ProfileScreen({
   // The own avatar's change badge opens the picker, then the picture's crop
   // and its own seal (Profile.md:47).
   const picturePick = usePicturePick();
-  // ONE PROFILE OR PICTURE CHANGE IN FLIGHT (Profile.md:103-105): while a
+  // ONE PROFILE OR PICTURE CHANGE IN FLIGHT (Profile.md:107-109): while a
   // change signs, Edit profile and the badge never open — the board draws
   // them unchanged, so the tap answers nothing rather than dimming them.
   const changeSigning = useProfileChange()?.kind === "signing";
@@ -483,11 +483,11 @@ export function ProfileScreen({
   const cardTab = filter === "posts" || filter === "comments" ? filter : null;
   const cardView = cardTab !== null;
   // `Loading…` stands only once a next page is 200ms late (Profile.md:47), and
-  // so does a card tab's first page (ProfilePosts.md:21, :25;
-  // ProfileComments.md:25, :29): the timer marks the read it was started for,
+  // so does a card tab's first page (ProfilePosts.md:23, :27;
+  // ProfileComments.md:27, :31): the timer marks the read it was started for,
   // so an answered read — or the next one, a tab switched mid-read or a Retry
   // — is never shown late. Everything's first page waits the same 200ms
-  // (Profile.md:113, ProfileOther.md:121; `ChronicleRows`' `loading`).
+  // (Profile.md:117, ProfileOther.md:125; `ChronicleRows`' `loading`).
   const [lateRead, setLateRead] = useState<number | null>(null);
   useEffect(() => {
     if (!rowsLoading) return;
@@ -503,7 +503,7 @@ export function ProfileScreen({
   // item 19): the wire serves null values and the mark.
   const deleted = profile?.displayName.status === "REDACTED";
   // THE HEAD WEARS A CHANGE THIS DEVICE SIGNED FROM ITS FIRST FRAME
-  // (ProfileEditSeal.md:45, AvatarSeal.md:37, Profile.md:97): a return draws
+  // (ProfileEditSeal.md:45, AvatarSeal.md:37, Profile.md:101): a return draws
   // the head it held — the page as tall as it was left, the list unmoved — and
   // a change taken since lays what was signed over it until the arrival's read
   // answers (`signed-profile.ts`), so the values from before the edit never
@@ -517,7 +517,7 @@ export function ProfileScreen({
   // chain), so the post keeps lit the root this profile's stack began in.
   const origin = own && handle === null ? "profile" : profile ? personOrigin(profile.handle, openedFrom) : null;
   // What a posts-view card's score names on its trace's way back
-  // (ProfilePosts.md:39-41): `Back to your profile` from your own root,
+  // (ProfilePosts.md:41-43): `Back to your profile` from your own root,
   // `Back to the profile` from a profile by its handle.
   const scoreOrigin: TraceOrigin | null =
     origin === "profile"
@@ -532,7 +532,7 @@ export function ProfileScreen({
   // `8px 16px 0`). The lines that stand where cards would keep the gutter
   // either way.
   const lineGutter = cardView ? "px-4" : "";
-  // WHAT A COMMENT CARD'S REPLY DOES FOR THIS READER (ProfileComments.md:25,
+  // WHAT A COMMENT CARD'S REPLY DOES FOR THIS READER (ProfileComments.md:27,
   // :29): a member's opens the thread, an applicant's is locked, and a guest
   // has none, as in the thread.
   const reply = phase !== "signedIn" ? "none" : applicant ? "locked" : "open";
@@ -597,7 +597,7 @@ export function ProfileScreen({
   }, [memoryReader, handle]);
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE POSTS VIEW (Reel.md:3,
-  // ProfilePosts.md:43-45), in its order, and past the page on screen through
+  // ProfilePosts.md:45-47), in its order, and past the page on screen through
   // the view's own next pages — never a ranking. Its back disc names this
   // profile by the stream's noun table (Reel.md:85) and returns to its route,
   // handing the profile the origin it was opened with.
@@ -882,15 +882,15 @@ export function ProfileScreen({
           >
             <div className={cardView ? "flex flex-col gap-2 pt-2" : "contents"}>
               {/* A PULL THAT DID NOT ARRIVE OVER THE LIT TAB'S LIST
-                  (Profile.md:99, ProfileOther.md:113, ProfilePosts.md:33,
-                  ProfilePostsOwn.md:43, ProfileComments.md:37,
+                  (Profile.md:103, ProfileOther.md:117, ProfilePosts.md:35,
+                  ProfilePostsOwn.md:43, ProfileComments.md:39,
                   ProfileCommentsOwn.md:43; the boards' `refresh-failed`): the
                   feed's refresh shape with the profile's noun, above the first
                   act or card, the list readable and live under it — a card
                   tab's at `8px 16px 0`, the chronicle's inside its own padded
                   list. Retry is the pull again, and the line goes once that
-                  refresh arrives (Profile.md:101, ProfileOther.md:115,
-                  ProfilePosts.md:35, ProfileComments.md:39). */}
+                  refresh arrives (Profile.md:105, ProfileOther.md:119,
+                  ProfilePosts.md:37, ProfileComments.md:41). */}
               {pullFailed && pullFaultStands(listed) && (
                 <div
                   className={`flex items-center gap-3 ${lineGutter}`}
@@ -908,7 +908,7 @@ export function ProfileScreen({
                   </Button>
                 </div>
               )}
-              {/* NOTHING PUBLISHED: the line alone (ProfilePosts.md:5). */}
+              {/* NOTHING PUBLISHED: the line alone (ProfilePosts.md:7). */}
               {filter === "posts" && posts.length === 0 && !rowsLoading && !pageFailed && (
                 <div className={lineGutter}>
                   <EmptyState
@@ -996,8 +996,8 @@ export function ProfileScreen({
                   Loading…
                 </p>
               )}
-              {/* A TAB'S FIRST PAGE THAT DID NOT ARRIVE (ProfilePosts.md:23,
-                  ProfileComments.md:27, Profile.md:115, ProfileOther.md:123):
+              {/* A TAB'S FIRST PAGE THAT DID NOT ARRIVE (ProfilePosts.md:25,
+                  ProfileComments.md:29, Profile.md:119, ProfileOther.md:127):
                   `ProfileMoreFailed`'s quiet row in the first-page family's
                   words, Retry ending the line, where the list would stand —
                   never the error colour, never a full-tab fault. Retry asks
@@ -1020,7 +1020,7 @@ export function ProfileScreen({
                 </div>
               )}
               {/* A NEXT PAGE THAT DID NOT ARRIVE (Profile.md:51,
-                  ProfileOther.md:99): the quiet line and Retry where the next
+                  ProfileOther.md:103): the quiet line and Retry where the next
                   page would have stood — never the error colour. */}
               {pageFailed && listed > 0 && (
                 <div className={`flex items-center gap-3 ${lineGutter}`} role="alert">
@@ -1143,7 +1143,7 @@ function ChronicleAct({
 
 /**
  * The line under one's own head for a profile change whose seal was closed
- * while it signs (Profile.md:117; Profile.jsx's `change` chip, `none` /
+ * while it signs (Profile.md:121; Profile.jsx's `change` chip, `none` /
  * `signing`): `Signing…` in the pending marker's quiet register once 200ms
  * pass without an answer, standing until the change answers. A change that
  * does not go through leaves no line here: the line goes, the head stands as

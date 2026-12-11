@@ -270,7 +270,7 @@ describe("TopicView", () => {
     expect(screen.getByTestId(byNode("tagPage.card.actionRow.stance.anchor", "p1"))).toBeInTheDocument();
   });
 
-  // TagPage.md:45: the word "follow" appears nowhere on the tag page.
+  // TagPage.md:47: the word "follow" appears nowhere on the tag page.
   it("offers no follow gesture", async () => {
     serve("rust", [row(postNode("p1", "About Rust"))]);
     renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
@@ -312,7 +312,7 @@ describe("TopicView", () => {
   });
 
   // A GUEST IS NOT SPECIAL HERE (backlog item 81, ruled 2026-09-15;
-  // TagPage.md:53, :59): any reader who taps a tag reaches the page and sees
+  // TagPage.md:55, :61): any reader who taps a tag reaches the page and sees
   // what is tagged. The face wears the no-opinion 🫥 and the tap opens the
   // join prompt — it never bounces them.
   it("lets a guest read the page and gates the row at the join prompt", async () => {
@@ -329,7 +329,7 @@ describe("TopicView", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  // TagPage.md:55 — the topic's wide anchor's words beside the hollow face
+  // TagPage.md:57 — the topic's wide anchor's words beside the hollow face
   // name the borrowed view, its handle ellipsized before `'s opinion`.
   it("tagpage_md_55_a_guests_topic_anchor_words_name_the_borrowed_view", async () => {
     server.use(borrowedViewHandler("genesismod"));
@@ -345,7 +345,7 @@ describe("TopicView", () => {
     expect(within(anchor).getByTestId("topic-affinity-words-suffix").className).toContain("flex-none");
   });
 
-  // TagPage.md:57 — the accessible name keeps the borrowed view's full handle.
+  // TagPage.md:59 — the accessible name keeps the borrowed view's full handle.
   it("tagpage_md_57_a_guests_topic_anchor_name_keeps_the_full_handle", async () => {
     server.use(borrowedViewHandler("genesismod"));
     serve("rust", [row(postNode("p1", "About Rust"))]);
@@ -365,7 +365,7 @@ describe("TopicView", () => {
     expect(screen.getByTestId("tagPage.actionRow.stance.anchor.face")).toHaveTextContent("🫥");
   });
 
-  // TagPage.md:73, TagPageEmpty.md:3-7 — a legal name nothing carries opens
+  // TagPage.md:75, TagPageEmpty.md:3-7 — a legal name nothing carries opens
   // the page empty, never "doesn't exist", no action, no error colour.
   it("a_legal_name_nothing_carries_opens_the_page_empty_never_this_tag_doesnt_exist", async () => {
     serve("nevertagged", []);
@@ -378,7 +378,7 @@ describe("TopicView", () => {
     expect(empty.innerHTML).not.toContain("text-error");
   });
 
-  // TagPage.md:69-71 — a name that cannot be a tag: the header keeps the name
+  // TagPage.md:71-73 — a name that cannot be a tag: the header keeps the name
   // asked for, `This tag doesn't exist.` in the page's place, the answer no —
   // never the failure voice, the error colour, a row, a card or a Retry.
   it("a_name_that_cannot_be_a_tag_reads_this_tag_doesnt_exist_under_the_name_asked_for", async () => {
@@ -507,7 +507,7 @@ describe("TopicView", () => {
     });
   });
 
-  // TagPage.md:65-67 — the first read gets no answer: the header stands, the
+  // TagPage.md:67-69 — the first read gets no answer: the header stands, the
   // house line's noun form over an outlined Retry; Retry reads again.
   it("the_first_read_getting_no_answer_stands_the_header_over_the_line_and_retry_and_heals", async () => {
     let calls = 0;
@@ -528,7 +528,7 @@ describe("TopicView", () => {
     expect(screen.queryByTestId("topic-transport-error")).not.toBeInTheDocument();
   });
 
-  // TagPage.md:51: "ALWAYS the back arrow reads Back to Explore and leads to
+  // TagPage.md:53: "ALWAYS the back arrow reads Back to Explore and leads to
   // Explore GIVEN the page was entered with no history behind it".
   it("backs to Explore when entered with no origin behind it", async () => {
     serve("rust", []);
@@ -538,7 +538,7 @@ describe("TopicView", () => {
     expect(back).toHaveAttribute("aria-label", "Back to Explore");
   });
 
-  // TagPage.md:49: "… Back to feed from the feed in any of its states".
+  // TagPage.md:51: "… Back to feed from the feed in any of its states".
   it("backs to the feed when opened from the feed", async () => {
     serve("rust", []);
     renderWithProviders(<TopicView name="rust" from="feed" />, { writeSigner: fakeWriteSigner() });
@@ -547,7 +547,7 @@ describe("TopicView", () => {
     expect(back).toHaveAttribute("aria-label", "Back to feed");
   });
 
-  // TagPage.md:49: "… Back to the post from a post's tags-and-references sheet".
+  // TagPage.md:51: "… Back to the post from a post's tags-and-references sheet".
   it("backs to the post, opened as it was, when opened from its sheet", async () => {
     serve("rust", []);
     renderWithProviders(<TopicView name="rust" from="post:p1:saved" />, { writeSigner: fakeWriteSigner() });
@@ -556,7 +556,7 @@ describe("TopicView", () => {
     expect(back).toHaveAttribute("aria-label", "Back to the post");
   });
 
-  // TagPage.md:89: "… Back to the comments from a comment's chips in the
+  // TagPage.md:91: "… Back to the comments from a comment's chips in the
   // thread" — the post, its thread up on the comment, opened as it was.
   it("backs to the comments when opened from a comment's chip in the thread", async () => {
     serve("rust", []);
@@ -666,7 +666,7 @@ describe("TopicView — the rows", () => {
   // jakob, hand test 2026-11-23: "if i am on the tags page of "wood" clicking
   // "wood" chips does nothing. clicking any other chip (or anything else)
   // sends me there tho." — as the profile's own author chip is inert on the
-  // person's own page (`ActorChip`'s `here`, ProfilePosts.md:25): the same
+  // person's own page (`ActorChip`'s `here`, ProfilePosts.md:27): the same
   // pill, no link, nothing to focus, and the card's door passes it by.
   describe("the tag's own chip on its own page", () => {
     const tag = (name: string) => ({
@@ -739,7 +739,7 @@ describe("TopicView — the rows", () => {
     expect(log.asked).toEqual([]);
   });
 
-  // TagPage.md:65 — the page's read is both reads: the comment cards' read
+  // TagPage.md:67 — the page's read is both reads: the comment cards' read
   // getting no answer is the page's read getting none.
   it("the_comment_cards_read_getting_no_answer_stands_the_failure_line_and_retry", async () => {
     serve("rust", [row(taggedComment("c1"))]);
@@ -988,11 +988,11 @@ describe("TopicView — what it opens keeps its origin's root", () => {
   });
 });
 
-// W-REEL-TAG-ORIGIN: the tag page is a stream origin (TagPage.md:71; Reel.md:3,
+// W-REEL-TAG-ORIGIN: the tag page is a stream origin (TagPage.md:73; Reel.md:3,
 // "a tag page's list, whose clips are the ones tagged with that tag"; jakob
 // 2026-11-11, seam 511 G2). The web's stream carries portrait clips only
 // (`stream-clip.ts`); a square's entry waits for its own ruling.
-describe("TopicView — a clip's tap opens the stream (TagPage.md:71-73)", () => {
+describe("TopicView — a clip's tap opens the stream (TagPage.md:73-75)", () => {
   afterEach(() => forgetStream());
 
   const clipPost = (id: string, ratio: string) => ({
@@ -1206,7 +1206,7 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     expect(screen.getByTestId(byNode("tagPage.claim", "c1"))).toBeInTheDocument();
   });
 
-  // TagPage.md:111 + LadderStates.md:21-25 (round 82, question 75): a row a
+  // TagPage.md:113 + LadderStates.md:21-25 (round 82, question 75): a row a
   // passed proposal removed stands as the author's removal does, its mark the
   // platform's — the line, the detail sentence, the removal's date under it —
   // and never reads like the author's, which carries its date alone.
@@ -1262,7 +1262,7 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
       "tagPage.commentCard.removalMark.detail",
       "tagPage.commentCard.removalMark.when",
     ]);
-    // In the words' place, its author and its pointer kept (TagPage.md:57).
+    // In the words' place, its author and its pointer kept (TagPage.md:59).
     expect(comment).not.toHaveTextContent("nice crate");
     expect(within(comment).getByTestId(byNode("tagPage.commentCard.authorChip", "c2"))).toHaveTextContent("@bob");
     expect(within(comment).getByTestId(byNode("tagPage.commentCard.target", "c2"))).toBeInTheDocument();
@@ -1278,7 +1278,7 @@ describe("TopicView — a removed tagged post or comment follows the feed's Remo
     expect(screen.queryByTestId("tagPage.commentCard")).toBeNull();
   });
 
-  // TagPage.md:61-63: the quiet line under the last standing thing, and its "?".
+  // TagPage.md:63-65: the quiet line under the last standing thing, and its "?".
   const line = () => screen.queryByTestId("tagPage.leftOut.line");
 
   it("the_quiet_line_says_how_many_removed_things_the_filter_left_out_and_the_singular_keeps_the_numeral", async () => {
@@ -1587,7 +1587,7 @@ describe("TopicView — the tag page's registered nodes (TagPage, TagPageHeldPad
     expect(registered("TagPageEmpty").filter((path) => !seen.has(path))).toEqual([]);
   });
 
-  // TagPage.md:63: every tagged thing removed and Removed off — the empty
+  // TagPage.md:65: every tagged thing removed and Removed off — the empty
   // place's own sentence, the quiet line and its "?" under it.
   it("when_every_tagged_thing_is_removed_and_removed_is_off_the_empty_place_says_so_with_the_line_under_it", async () => {
     serve("rust", removedRows());

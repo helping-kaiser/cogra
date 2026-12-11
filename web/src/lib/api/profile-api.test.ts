@@ -144,7 +144,7 @@ describe("fetchProfileFigures", () => {
 
   // The query's own recipes, read from the document the client sends, so a
   // count quietly changing its filter fails here.
-  // THE POSTS FIGURE IS THE POSTS LIST'S OWN COUNT (ProfilePosts.md:15,
+  // THE POSTS FIGURE IS THE POSTS LIST'S OWN COUNT (ProfilePosts.md:17,
   // ProfilePostsOwn.md:11; seam 395 item 1): `User.posts`' `totalCount` —
   // landed, still settling and removed, never an edit — the very connection
   // the Posts tab pages, so the figure and the list cannot disagree. The old
@@ -215,7 +215,7 @@ describe("fetchProfilePosts", () => {
 
   // The figure and the list are one connection, read from the document the
   // client sends: the Posts count can never disagree with the cards it counts
-  // (ProfilePosts.md:15). Still-settling posts ride it (ProfilePosts.md:7).
+  // (ProfilePosts.md:17). Still-settling posts ride it (ProfilePosts.md:9).
   it("asks for the connection the Posts figure counts, twenty to a page, each node a whole card", () => {
     const document = readFileSync(join(process.cwd(), "src", "lib", "graphql", "profile.graphql"), "utf-8");
     const posts = document.slice(document.indexOf("query ProfilePosts"), document.indexOf("query ProfileComments"));

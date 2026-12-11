@@ -747,9 +747,9 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
 });
 
 // BN-EDIT-SETTLING: one edit of a comment is in flight at a time, so while the
-// comment or its last edit has not landed the edit holds (CommentEdit.md:155-169,
-// CommentEditVideo.md:113-117).
-describe("CommentEditor — the edit holds while the last change settles (CommentEdit.md:155-169)", () => {
+// comment or its last edit has not landed the edit holds (CommentEdit.md:157-171,
+// CommentEditVideo.md:115-119).
+describe("CommentEditor — the edit holds while the last change settles (CommentEdit.md:157-171)", () => {
   function pending(): CommentView {
     return { ...comment(), landing: { __typename: "Landing", state: "PENDING" } } as unknown as CommentView;
   }
@@ -847,7 +847,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
   });
 
-  // CommentEdit.md:169 — removed while the edit stood open: the edit closes
+  // CommentEdit.md:171 — removed while the edit stood open: the edit closes
   // onto the post's page, the comment wearing its mark; nothing signed, no
   // Retry, no bug notice.
   it("a_refusal_at_id_of_a_removed_comment_closes_onto_the_post_with_its_mark", async () => {

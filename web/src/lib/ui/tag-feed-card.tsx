@@ -329,7 +329,7 @@ export function TagFeedCard({
         <button
           type="button"
           aria-label={TAG_ACT}
-          // A guest is asked over the read, never bounced (FeedTagShapes.md:29,
+          // A guest is asked over the read, never bounced (FeedTagShapes.md:31,
           // GuestGate.md:3); an applicant is told on the shell's snackbar,
           // never the wizard (`reader-state.ts`; the bar's New post, the same door).
           onClick={() => {

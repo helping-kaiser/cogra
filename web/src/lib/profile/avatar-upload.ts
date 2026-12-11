@@ -7,7 +7,7 @@
 //
 // TWO LEGS. The encode is the device's own and answers at once: a picture this
 // browser cannot read, or one over the picture cap, is refused before anything
-// leaves, so it stands where the picked file is (AvatarCrop.md:43-57, the
+// leaves, so it stands where the picked file is (AvatarCrop.md:49-57, the
 // crop's refusal line). The upload is the network's: behind the picture's own
 // seal it runs under the seal's gate (AvatarSeal.md:13-23), where a failure
 // offers Retry and a refusal by the server does not (:15, :17).

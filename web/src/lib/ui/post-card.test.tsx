@@ -478,7 +478,7 @@ describe("PostCard", () => {
       expect(screen.queryByTestId("card-menu")).not.toBeInTheDocument();
     });
 
-    // A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:11): the
+    // A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:13): the
     // host's menu rises over it as over any card.
     it("keeps the menu on a removed post", () => {
       const onOpenMenu = vi.fn();

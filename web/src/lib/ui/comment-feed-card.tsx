@@ -39,7 +39,7 @@
 // IN BOTH SHAPES THE CARD IS THE DOOR TO THE COMMENT'S PLACE: a tap anywhere
 // outside what it answers and its own controls opens the post's comment
 // section scrolled to it (FeedKinds.md:27, History.md:53, Saved.md:31,
-// ProfileComments.md:49, ProfileCommentsOwn.md:17), a removed comment's card
+// ProfileComments.md:51, ProfileCommentsOwn.md:17), a removed comment's card
 // as much as a live one's. The words and the pictures carry the door
 // (`cg-door`, `CommentCard.jsx`'s body), and the card's bare ground forwards
 // to the same place (`Card`'s `onOpen`).
@@ -118,7 +118,7 @@ import { WRITTEN } from "./written";
    cannot measure; the card measures the clamped words (`clamp-fold.ts`), so a
    comment that fits its two lines carries no opener. */
 /**
- * An applicant's Reply answers in place (ProfileComments.md:29; the comment
+ * An applicant's Reply answers in place (ProfileComments.md:31; the comment
  * foot's twin, staged-surfaces.md): locked, never gone, never the composer.
  * The wording lives with the family's others (`reader-state.ts`).
  */
@@ -308,7 +308,7 @@ export function CommentFeedCard({
   shape?: "thread" | "line";
   /**
    * The card stands on its author's own profile, where the chip's door would
-   * open the page it is on: the chip is inert (ProfileComments.md:21).
+   * open the page it is on: the chip is inert (ProfileComments.md:23).
    */
   authorHere?: boolean;
   /**
@@ -395,7 +395,7 @@ export function CommentFeedCard({
   const head = comment.target ? headRowOf(comment.target) : null;
   // THE POINTER OPENS WHAT IT NAMES, in both shapes and on every host (jakob
   // 2026-11-23, seams 405 and 417; FeedKinds.md:27, TagPage.md:23,
-  // ProfileComments.md:45): a post is opened itself, at its top, its comment
+  // ProfileComments.md:47): a post is opened itself, at its top, its comment
   // section closed — a removed post's as much, its detail shows the mark; a
   // comment is opened in its thread, landed on it.
   const headHref =
@@ -726,7 +726,7 @@ export function CommentFeedCard({
           />
           {/* Over the host, unregistered, as a list's post card raises its
               own (`post-card.tsx`): its rows carry the list's origin, and on a
-              tag page that tag's row stands inert (TagPage.md:43). */}
+              tag page that tag's row stands inert (TagPage.md:45). */}
           <RefsSheet
             open={refsOpen}
             onClose={() => setRefsOpen(false)}
@@ -852,7 +852,7 @@ export function CommentFeedCard({
         )}
         {/* THE LINE SHAPE'S REPLY IS THE THREAD'S TEXT BUTTON (`CommentCard`
             without `replyGlyph`): the thread opens, its composer aimed at
-            this comment (ProfileComments.md:25) — and a removed comment keeps
+            this comment (ProfileComments.md:27) — and a removed comment keeps
             it, as in its thread (CommentRemoved.md). An applicant's stands
             locked and answers in the snackbar, never the composer (:29). */}
         {line && place !== null && reply === "open" && (
@@ -905,7 +905,7 @@ export function CommentFeedCard({
       </RowLineSlot>
     </Card>
   );
-  // NO VIEW-REPLIES LINE on any host of this card (ProfileComments.md:47,
+  // NO VIEW-REPLIES LINE on any host of this card (ProfileComments.md:49,
   // ProfileCommentsOwn.md:15, FeedKinds.md:25, History.md:41, Saved.md:19,
   // TagPage.md:17): the collapsed branch is the thread's own line, and the
   // card's door already opens the thread on this comment.

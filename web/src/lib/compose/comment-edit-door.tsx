@@ -35,7 +35,7 @@ export type CommentEditRequest = {
   /** The signing was taken. */
   readonly onSigned: () => void;
   /**
-   * The comment was removed while the edit stood open (CommentEdit.md:169):
+   * The comment was removed while the edit stood open (CommentEdit.md:171):
    * the edit closes onto the post's page, the comment wearing its mark.
    */
   readonly onRemoved: (removal: Removal) => void;

@@ -163,7 +163,7 @@ export function KeptPicksView() {
   /** The account the batch was pressed as: the one whose batch a Close closes. */
   const pressedAs = useRef<string | null>(null);
   // The system's Back leaves the route mid-signing: the seal is closed, the
-  // batch goes on (KeptPicksSeal.md:59). A seal not signing closes nothing.
+  // batch goes on (KeptPicksSeal.md:61). A seal not signing closes nothing.
   useEffect(() => {
     closedRef.current = false;
     return () => {
@@ -279,7 +279,7 @@ export function KeptPicksView() {
   };
 
   /**
-   * From the press, every way out only closes the seal (KeptPicksSeal.md:57,
+   * From the press, every way out only closes the seal (KeptPicksSeal.md:59,
    * :59): it leaves for where the review was opened from, and the batch goes on.
    */
   const close = () => {
@@ -394,7 +394,7 @@ export function KeptPicksView() {
   });
   const note = slow ? SLOW_SIGNING_LINE : null;
   // From the press, Back reads Close and the X is named Close, never dimmed;
-  // every way out only closes the seal (KeptPicksSeal.md:57, :59).
+  // every way out only closes the seal (KeptPicksSeal.md:59, :61).
   const back = signing ? close : backToReview;
 
   return (

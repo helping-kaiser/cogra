@@ -18,11 +18,11 @@ export const HISTORY_KINDS: readonly { readonly value: FeedKindValue; readonly l
   { value: "topics", label: "Tags" },
 ];
 
-/** What the trigger reads with nothing narrowed — search's word (History.md:105). */
+/** What the trigger reads with nothing narrowed — search's word (History.md:107). */
 export const EVERYTHING = "Everything";
 
 /**
- * The trigger's reading (History.md:105; HistoryFilter.md:31): `Everything`
+ * The trigger's reading (History.md:107; HistoryFilter.md:31): `Everything`
  * at the default, else the narrowed kinds in the filter pill's state words —
  * one kind's name, `2 kinds`, or `All kinds` (copy-voice, *The filter pill's
  * state words*). The order of the chips never changes the words.

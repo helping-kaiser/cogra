@@ -218,7 +218,7 @@ export async function screenPick(
       // rate overflows — is refused now, in the same words, rather than after
       // the wait. Where there is no encode, the picked bytes are what go, and
       // they are weighed as they are. Whatever still comes out over the cap is
-      // refused at upload (`runVideoUpload`), as a picture is.
+      // refused at upload (`runVideoUpload`).
       const outlook = await clipOutlook(file, scale.videoMaxBytes);
       // A picture that is not H.264 — an iPhone's HEVC — on a browser that
       // cannot turn it into H.264 is a video CoGra cannot take from here: the

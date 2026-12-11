@@ -277,7 +277,7 @@ export function PostCard({
   /**
    * The card stands on its author's own profile (the posts view), where the
    * author chip would open the page it is on: the chip is drawn inert
-   * (ProfilePosts.md:25, `ActorChip`'s `here`).
+   * (ProfilePosts.md:27, `ActorChip`'s `here`).
    */
   authorHere?: boolean;
   /**
@@ -454,7 +454,7 @@ export function PostCard({
               {stamp}
             </time>
           )}
-          {/* A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:11,
+          {/* A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:13,
               ProfilePostsOwn.md:13): the reader's menu whole, or the author's
               less Edit, Mark as sensitive and Remove (`postMenuItems`'
               `removed`). The menu itself, and the sheets its rows open, belong

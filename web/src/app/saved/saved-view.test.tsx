@@ -262,7 +262,7 @@ describe("SavedScreen — a feed of kept things", () => {
     expect(await screen.findByTestId(byNode("saved.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
-    // In each card's row-line slot under its action row (Saved.md:137-139),
+    // In each card's row-line slot under its action row (Saved.md:139-141),
     // the face level with the other actions: never inside the row.
     for (const [card, key] of [["saved.card", "p1"], ["saved.commentCard", "c1"]] as const) {
       const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
@@ -1124,7 +1124,7 @@ describe("the stream from Saved", () => {
 // comment stands as the feed's own comment card, registering
 // `saved.commentCard.media`, `.media.dots`, `.media.frame` keyed
 // `<comment id>/<position>` and `.media.frame.soundDisc`.
-describe("SavedScreen — a comment's media, as the feed's comment card draws it (Saved.md:35, :95, :97)", () => {
+describe("SavedScreen — a comment's media, as the feed's comment card draws it (Saved.md:35, :97, :99)", () => {
   const REGISTRY = JSON.parse(
     readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
   ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
@@ -1188,7 +1188,7 @@ describe("SavedScreen — a comment's media, as the feed's comment card draws it
   });
 
   it("a_veiled_clip_has_no_sound_disc_until_the_reader_shows_it", async () => {
-    // Saved.md:73, :95, :97.
+    // Saved.md:75, :97, :99.
     show([withMedia("c-veiled", [clip()], { attachmentsStatus: "SENSITIVE", sensitiveSelfMark: true })]);
     await screen.findByTestId(byNode("saved.commentCard", "c-veiled"));
     expect(screen.getByTestId("saved-comment-c-veiled-veil")).toBeInTheDocument();
@@ -1204,7 +1204,7 @@ describe("SavedScreen — a comment's media, as the feed's comment card draws it
   });
 
   it("a_removed_media_comment_wears_its_mark_and_none_of_its_media", async () => {
-    // Saved.md:67.
+    // Saved.md:69.
     show([
       withMedia("c-gone", [{ ...picture(1), status: "REDACTED" }], {
         content: moderated(null, "REDACTED"),

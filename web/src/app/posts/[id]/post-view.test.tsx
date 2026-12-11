@@ -2455,7 +2455,7 @@ describe("PostView", () => {
     expect(screen.getByTestId("postDetail.snackbar")).toBeInTheDocument();
   });
 
-  // CommentEdit.md:169 — the comment removed while the edit stood open: the
+  // CommentEdit.md:171 — the comment removed while the edit stood open: the
   // edit closes onto the post's page, the comment wearing its mark, and
   // nothing is signed.
   it("closes a comment edit onto the thread with the comment's mark when it was removed meanwhile", async () => {
@@ -3326,7 +3326,7 @@ describe("PostView", () => {
     await openComments();
     expect(await screen.findByTestId(byNode("postDetail.card.authorChip"))).toHaveAttribute("href", "/u/alice?from=post%3Ap1");
     // A comment's author is a door out of the thread: the profile reads
-    // `Back to the comments` (ProfileOther.md:105).
+    // `Back to the comments` (ProfileOther.md:109).
     expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute(
       "href",
       "/u/bob?from=comments%3Ap1%3Ac1",
@@ -3817,7 +3817,7 @@ describe("PostView", () => {
     });
   });
 
-  // TagPage.md:89, ProfileOther.md:105: every door out of the thread reads
+  // TagPage.md:91, ProfileOther.md:109: every door out of the thread reads
   // `Back to the comments` on what it opens; design/readme.md (the back
   // rule): "back from wherever it led returns the screen with its sheet up,
   // at the sheet's offset, its expanded branches still expanded".

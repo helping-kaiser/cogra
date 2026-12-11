@@ -358,7 +358,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     expect(screen.getByTestId("commentEdit.pictures.add")).toHaveTextContent("+ Add pictures or a video");
   });
 
-  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // CommentEditVideo.md:71, :103, :105 — a clip whose re-encode failed reads as
   // a file the server refused: That video didn't upload. with Remove it alone
   // under the clip, The video didn't upload. alone on the gate, never Retry,
   // and never the server's own reason.

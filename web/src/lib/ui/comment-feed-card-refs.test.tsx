@@ -119,7 +119,7 @@ describe("CommentFeedCard's tags-and-references sheet", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  // TagPage.md:43 — over the tag page, the page's own tag row changes nothing;
+  // TagPage.md:45 — over the tag page, the page's own tag row changes nothing;
   // another tag's row opens that tag's page (:45).
   it("leaves the tag page's own tag row inert in the sheet raised over it", async () => {
     mount("tag:alpha", "alpha");
