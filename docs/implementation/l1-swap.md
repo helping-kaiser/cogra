@@ -294,7 +294,11 @@ legs:
   epoch of that form (`handshake::approval_form_of`, `close_epoch`);
 - the trait's five error meanings map to client codes
   (`relay.rs:249-260`); a retried seal leg is idempotent for the exact
-  pre-commitment and a re-sent approval is idempotent.
+  pre-commitment and a re-sent approval is idempotent;
+- the server stores the approval signature of every send and sends
+  the same approval again itself until the host answers, the act
+  lands or the write expires (`relay::resend_stop`;
+  [data-model.md "Staged writes"](data-model.md#staged-writes)).
 
 **The planned network.**
 
@@ -321,9 +325,12 @@ legs:
   ([data-model.md "Staged writes"](data-model.md#staged-writes)) go.
   CoGra keeps every document of an act not yet included and resends
   the whole set on a retry; a Refusal 1 on a retry of an act that has
-  landed reads as landed. The relay's error map follows the three
-  outcomes and eighteen details. The golden vectors (`make vectors`,
-  `intent-vectors.json`) are made again.
+  landed reads as landed. The server's own re-send stays and its stop
+  rule (`relay::resend_stop`) changes: a receipt ends nothing, and the
+  re-send runs until an epoch's acts list holds the act or a refusal
+  that cannot change answers it. The relay's error map follows the
+  three outcomes and eighteen details. The golden vectors
+  (`make vectors`, `intent-vectors.json`) are made again.
 - *Web and Android.* The device forms the act, the witnessed act and
   the content and dependency documents with its two random values,
   and signs once (`handshake.ts`, `hashing.ts`, `cbor.ts` and
@@ -787,7 +794,8 @@ Nothing here builds Layer 1 into the stand-in.
        identifier form, admission's chain work as Q68 decides (§3.1).
 4. [ ] Implement `L1Boundary` for the network: one hand-in returning a
        receipt, the relay's map of its outcomes, resending every
-       document of an act not yet included; reads by claim. Remove
+       document of an act not yet included until an epoch's acts list
+       holds it; reads by claim. Remove
        `seal`, `approve`, `host_public_key`, `drop_carriage`,
        `request_admission_burn` and `burn_settlement` (§2.1, §3.2).
 5. [ ] Give the admission fund its chain operations: build, sign,
