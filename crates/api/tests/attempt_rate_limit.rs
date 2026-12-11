@@ -111,7 +111,10 @@ async fn an_operation_of_each_class_is_refused_past_its_limit(pool: PgPool) {
     for (name, document) in [("read", READ), ("check", CHECK), ("write", WRITE)] {
         for _ in 0..2 {
             let response = rig.gql_raw(Some(&token), document, json!({})).await;
-            assert!(!is_rate_limited(&response), "{name} within its limit: {response}");
+            assert!(
+                !is_rate_limited(&response),
+                "{name} within its limit: {response}"
+            );
         }
         let refused = rig.gql_raw(Some(&token), document, json!({})).await;
         assert_eq!(codes(&refused), ["RATE_LIMITED"], "{name}: {refused}");
@@ -168,16 +171,17 @@ async fn a_relay_spends_one_unit_per_entry(pool: PgPool) {
     }"#;
     let entries = |n: usize| {
         let proposals: Vec<Value> = (0..n)
-            .map(|_| {
-                json!({ "stagedWriteId": uuid::Uuid::new_v4(), "signature": "AAAA" })
-            })
+            .map(|_| json!({ "stagedWriteId": uuid::Uuid::new_v4(), "signature": "AAAA" }))
             .collect();
         json!({ "input": { "proposals": proposals } })
     };
     let first = rig.gql_raw(Some(&token), relay, entries(3)).await;
     assert!(!is_rate_limited(&first), "{first}");
     let refused = rig.gql_raw(Some(&token), relay, entries(3)).await;
-    assert!(is_rate_limited(&refused), "three entries, two units left: {refused}");
+    assert!(
+        is_rate_limited(&refused),
+        "three entries, two units left: {refused}"
+    );
     let passes = rig.gql_raw(Some(&token), relay, entries(2)).await;
     assert!(!is_rate_limited(&passes), "two entries fit: {passes}");
     let spent = rig.gql_raw(Some(&token), WRITE, json!({})).await;
@@ -205,8 +209,7 @@ async fn the_charge_comes_before_the_display_name_check(pool: PgPool) {
     let checked = rig.gql_raw(Some(&token), update, reserved.clone()).await;
     assert!(!is_rate_limited(&checked), "{checked}");
     assert_eq!(
-        checked["data"]["prepareProfileUpdate"]["userErrors"][0]["code"],
-        "DISPLAY_NAME_RESERVED",
+        checked["data"]["prepareProfileUpdate"]["userErrors"][0]["code"], "DISPLAY_NAME_RESERVED",
         "the first attempt reaches the check: {checked}"
     );
     let refused = rig.gql_raw(Some(&token), update, reserved).await;
@@ -265,7 +268,9 @@ async fn an_anonymous_caller_is_charged_only_under_the_address_key(pool: PgPool)
         attempts(|a| a.read = class(1)),
     );
     for _ in 0..3 {
-        let response = off.gql_raw(None, "{ health { __typename } }", json!({})).await;
+        let response = off
+            .gql_raw(None, "{ health { __typename } }", json!({}))
+            .await;
         assert!(!is_rate_limited(&response), "{response}");
     }
     let on = rig_with(
@@ -276,9 +281,13 @@ async fn an_anonymous_caller_is_charged_only_under_the_address_key(pool: PgPool)
             a.anonymous = AnonymousKey::Address;
         }),
     );
-    let first = on.gql_raw(None, "{ health { __typename } }", json!({})).await;
+    let first = on
+        .gql_raw(None, "{ health { __typename } }", json!({}))
+        .await;
     assert!(!is_rate_limited(&first), "{first}");
-    let second = on.gql_raw(None, "{ health { __typename } }", json!({})).await;
+    let second = on
+        .gql_raw(None, "{ health { __typename } }", json!({}))
+        .await;
     assert!(is_rate_limited(&second), "{second}");
 }
 
@@ -297,13 +306,10 @@ async fn an_upload_part_is_charged_as_a_write(pool: PgPool) {
     );
     let token = signed_in(&rig, "uploader").await;
     let part = || {
-        axum::http::Request::put(format!(
-            "/media/uploads/{}/parts/1",
-            uuid::Uuid::new_v4()
-        ))
-        .header("authorization", format!("Bearer {token}"))
-        .body(axum::body::Body::from(vec![0u8; 16]))
-        .expect("request")
+        axum::http::Request::put(format!("/media/uploads/{}/parts/1", uuid::Uuid::new_v4()))
+            .header("authorization", format!("Bearer {token}"))
+            .body(axum::body::Body::from(vec![0u8; 16]))
+            .expect("request")
     };
     let first = rig.app.clone().oneshot(part()).await.expect("response");
     assert_eq!(first.status(), axum::http::StatusCode::NOT_FOUND);
@@ -331,9 +337,24 @@ const HONEST_WRITES_PER_HOUR: u32 = 1_500;
 fn the_shipped_figures_are_ten_times_honest_use() {
     let shipped = AttemptLimits::default();
     for (name, limit, minute, hour) in [
-        ("read", shipped.read, HONEST_READS_PER_MINUTE, HONEST_READS_PER_HOUR),
-        ("check", shipped.check, HONEST_CHECKS_PER_MINUTE, HONEST_CHECKS_PER_HOUR),
-        ("write", shipped.write, HONEST_WRITES_PER_MINUTE, HONEST_WRITES_PER_HOUR),
+        (
+            "read",
+            shipped.read,
+            HONEST_READS_PER_MINUTE,
+            HONEST_READS_PER_HOUR,
+        ),
+        (
+            "check",
+            shipped.check,
+            HONEST_CHECKS_PER_MINUTE,
+            HONEST_CHECKS_PER_HOUR,
+        ),
+        (
+            "write",
+            shipped.write,
+            HONEST_WRITES_PER_MINUTE,
+            HONEST_WRITES_PER_HOUR,
+        ),
     ] {
         assert!(limit.per_minute.get() >= 10 * minute, "{name} per minute");
         assert!(limit.per_hour.get() >= 10 * hour, "{name} per hour");
@@ -372,6 +393,9 @@ async fn the_heaviest_honest_minute_passes_the_shipped_figures(pool: PgPool) {
 /// limit, with the database work each call costs read from Postgres's own
 /// statistics. Run by hand with `--ignored --nocapture`; it waits for the
 /// statistics to flush.
+///
+/// A refused attempt reaches no resolver, so a loop past the limit costs the database only the request door's session read.
+/// ´claim:attempts:a-refused-attempt-costs-only-the-door´
 #[sqlx::test(migrations = "../../migrations")]
 #[ignore = "a measurement, run by hand; it waits on Postgres statistics"]
 async fn measure_the_refused_display_name_loop(pool: PgPool) {

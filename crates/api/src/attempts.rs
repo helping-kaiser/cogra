@@ -20,7 +20,7 @@
 //! ([`AnonymousKey::Address`]); the default leaves anonymous callers to the
 //! per-IP limits of the auth operations, because whose address counts
 //! behind the web server's renders and the ranker container is not
-//! decided (`docs/open-questions.md` Q58).
+//! decided (`docs/open-questions.md` Q75).
 //!
 //! **The state is in memory**, governor's keyed GCRA cells (one per key
 //! and class, per window): a refusal is decided without touching the
@@ -287,7 +287,10 @@ impl AttemptLimits {
                 "RATE_LIMIT_ATTEMPT_READ_PER_MINUTE",
                 &mut limits.read.per_minute,
             ),
-            ("RATE_LIMIT_ATTEMPT_READ_PER_HOUR", &mut limits.read.per_hour),
+            (
+                "RATE_LIMIT_ATTEMPT_READ_PER_HOUR",
+                &mut limits.read.per_hour,
+            ),
             (
                 "RATE_LIMIT_ATTEMPT_CHECK_PER_MINUTE",
                 &mut limits.check.per_minute,
@@ -571,9 +574,7 @@ fn entry_units(ctx: &ExtensionContext<'_>, info: &ResolveInfo<'_>) -> u32 {
     };
     match input {
         Value::Object(fields) => match fields.get(*list) {
-            Some(Value::List(entries)) => {
-                u32::try_from(entries.len()).unwrap_or(u32::MAX).max(1)
-            }
+            Some(Value::List(entries)) => u32::try_from(entries.len()).unwrap_or(u32::MAX).max(1),
             _ => 1,
         },
         _ => 1,
@@ -653,10 +654,16 @@ mod tests {
         }
         let unclassed: Vec<_> = schema_fields.difference(&table).collect();
         let stale: Vec<_> = table.difference(&schema_fields).collect();
-        assert!(unclassed.is_empty(), "operations without a class: {unclassed:?}");
+        assert!(
+            unclassed.is_empty(),
+            "operations without a class: {unclassed:?}"
+        );
         assert!(stale.is_empty(), "classes for no operation: {stale:?}");
         for (operation, _) in PER_ENTRY {
-            assert_eq!(class_of(Root::Mutation, operation), Some(AttemptClass::Write));
+            assert_eq!(
+                class_of(Root::Mutation, operation),
+                Some(AttemptClass::Write)
+            );
         }
     }
 
@@ -678,7 +685,10 @@ mod tests {
         assert!(limiter.charge(&me, AttemptClass::Check, 1));
         assert!(limiter.charge(&account(), AttemptClass::Write, 1));
         clock.advance(Duration::from_secs(20));
-        assert!(limiter.charge(&me, AttemptClass::Write, 1), "a third of a minute frees one");
+        assert!(
+            limiter.charge(&me, AttemptClass::Write, 1),
+            "a third of a minute frees one"
+        );
     }
 
     /// The hour window binds a caller the minute window lets through.
@@ -711,7 +721,10 @@ mod tests {
         let limiter = AttemptLimiter::with_clock(small(10, 1_000), &clock);
         let me = account();
         assert!(limiter.charge(&me, AttemptClass::Write, 4));
-        assert!(!limiter.charge(&me, AttemptClass::Write, 50), "six left, not ten");
+        assert!(
+            !limiter.charge(&me, AttemptClass::Write, 50),
+            "six left, not ten"
+        );
         clock.advance(Duration::from_secs(60));
         assert!(limiter.charge(&me, AttemptClass::Write, 50));
         assert!(!limiter.charge(&me, AttemptClass::Write, 1));
