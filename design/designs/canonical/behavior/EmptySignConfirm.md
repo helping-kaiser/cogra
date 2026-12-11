@@ -36,7 +36,7 @@ WHEN the signing does not go through GIVEN no answer reaches the device -> the d
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the dialog stays up AND the line That didn't go through. Try again. stands above the pair AND Set it anyway reads Retry AND nothing is signed
 
-WHEN the write rule refuses the empty sign -> the dialog stays up AND the line You can't sign right now. Nothing was signed or spent. stands where the fault line would, in the pending marker's quiet register AND Set it anyway dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
+WHEN the write rule refuses the empty sign -> the dialog stays up AND the line Signing limit reached for now. Nothing was signed or spent. stands where the fault line would, in the pending marker's quiet register AND Set it anyway dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
 
 WHEN press Keep it GIVEN Set it anyway is not waiting on its signing and its approval did not go without word back -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
 

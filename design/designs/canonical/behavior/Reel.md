@@ -140,7 +140,7 @@ WHEN the hold's signing gets no word back -> the ring goes AND reel.rail.stance.
 
 WHEN tap reel.snackbar.action GIVEN the hold got no word back -> the server is asked what became of the hold first AND reel.snackbar goes AND the face moves once the hold proves taken AND the same hold is signed again once it proves not taken AND NEVER a second hold is signed
 
-WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar reads You can't sign right now. in its error form, reel.snackbar.icon before reel.snackbar.message AND NEVER reel.snackbar.action appears (jakob 2026-12-09)
+WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face stays where it was AND reel.snackbar reads Signing limit reached for now. in its error form, reel.snackbar.icon before reel.snackbar.message AND NEVER reel.snackbar.action appears (jakob 2026-12-09)
 
 ALWAYS the error form of reel.snackbar is the house snackbar's bar with reel.snackbar.icon, the error glyph, before reel.snackbar.message in the bar's own ink, at the house snackbar's place above reel.bottomBar, announced as an alert (jakob 2026-12-09)
 

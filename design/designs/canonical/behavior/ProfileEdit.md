@@ -52,9 +52,9 @@ ALWAYS the edit opens with nothing staged
 
 WHEN tap Save GIVEN a change is staged -> the server is asked to prepare the change AND the change's seal opens once the preparation passes AND NEVER anything is signed before the seal's own commit (jakob 2026-12-09, 2026-12-10)
 
-WHEN the server refuses the preparation at Save by the write rule -> the line You can't sign right now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice (jakob 2026-11-17, 2026-12-10)
+WHEN the server refuses the preparation at Save by the write rule -> the line Signing limit reached for now. stands on Save in the quiet voice with its ? AND Save dims AND NEVER the seal opens AND NEVER Retry appears AND NEVER the line takes the failure voice (jakob 2026-11-17, 2026-12-10)
 
-WHEN tap the ? beside You can't sign right now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
+WHEN tap the ? beside Signing limit reached for now. -> the dialog Why signing waits opens, its second paragraph the pad's reading for a surface that keeps no draft, Nothing was signed or spent. Try again in a little while.
 
 ALWAYS the write rule's line on the edit is announced politely, as a status
 
@@ -98,7 +98,7 @@ WHEN the stage opens -> focus lands on the stage's heading AND NEVER the keyboar
 
 WHEN the keyboard is up -> the stage's pinned foot stays at the bottom, under the keyboard, AND the focused field takes the room and is brought into view AND NEVER the foot rides above the keyboard
 
-WHEN the edit opens GIVEN the last profile or picture change has not landed -> Save stays visible and inert AND profileEdit.settling.line reads Your last change is still settling. on Save in the quiet voice, in the place Nothing to sign yet and You can't sign right now. take AND NEVER the seal opens AND NEVER the bug notice answers
+WHEN the edit opens GIVEN the last profile or picture change has not landed -> Save stays visible and inert AND profileEdit.settling.line reads Your last change is still settling. on Save in the quiet voice, in the place Nothing to sign yet and Signing limit reached for now. take AND NEVER the seal opens AND NEVER the bug notice answers
 
 ALWAYS profileEdit.settling is announced politely, as a status, and never takes the failure voice
 

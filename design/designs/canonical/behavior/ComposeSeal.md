@@ -22,7 +22,7 @@ WHEN the signing is refused for one staged tag GIVEN the tag never landed -> the
 
 WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the place of Sign and publish AND Try again, Report a problem and Discard the post stand with it AND everything above the foot stays as it was AND NEVER a line in the failure voice appears
 
-WHEN the signing is refused by the write rule -> the notice You can't sign right now takes the place of Sign and publish AND Keep the draft, sign later stands under it AND everything above the foot stays as it was AND NEVER Retry appears AND NEVER the notice takes the error colour
+WHEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the place of Sign and publish AND Keep the draft, sign later stands under it AND everything above the foot stays as it was AND NEVER Retry appears AND NEVER the notice takes the error colour
 
 WHEN Sign and publish is pressed GIVEN the signing key is not on this device -> the notice Your key isn't on this browser and Restore the key take the place of Sign and publish AND Keep the draft, restore later stands under it AND nothing is staged or signed AND NEVER the notice takes the error colour
 

@@ -20,7 +20,7 @@ WHEN press Retry GIVEN the signing goes through this time -> the pad closes back
 
 WHEN press Retry GIVEN the signing still does not go through -> the fault stays in place AND the pad stays open at the pick
 
-WHEN press Retry GIVEN the write rule refuses -> the notice You can't sign right now stands where the landing line and the commit row were, with Not now AND nothing is staged or spent
+WHEN press Retry GIVEN the write rule refuses -> the notice You've reached the signing limit stands where the landing line and the commit row were, with Not now AND nothing is staged or spent
 
 WHEN press Retry GIVEN the pick now nets the standing bundle to (0, 0) -> the dialog Walk it all back? opens over the pad, which stays parked beneath it, with the pick line and its cost of 1 thing AND NEVER the pick is refused
 

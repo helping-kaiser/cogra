@@ -38,7 +38,7 @@ WHEN the signing is taken -> the profile shows the change, met at its top (jakob
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the place of Sign the change AND everything above the foot stays as it was
 
-WHEN the signing is refused by the write rule -> the notice You can't sign right now takes the place of Sign the change, over Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent. AND Not now stands under the notice AND NEVER Retry appears AND NEVER the notice takes the error colour AND NEVER the notice promises a kept draft
+WHEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the place of Sign the change, over Only so much can be signed in a short time. Nothing was signed or spent. AND Not now stands under the notice AND NEVER Retry appears AND NEVER the notice takes the error colour AND NEVER the notice promises a kept draft
 
 ALWAYS the write-rule notice carries its own ? beside the header's ?, as every seal's notice does
 
@@ -72,7 +72,7 @@ WHEN the change has not answered GIVEN the seal was closed while it signed -> th
 
 WHEN the signing does not go through GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign AND the feed's head carries its door card AND NEVER the snackbar carries the failure
 
-WHEN the signing is refused by the write rule or for any other reason GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads You can't sign right now. under the head
+WHEN the signing is refused by the write rule or for any other reason GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the change stands as a row on DidntSign, as any failure does AND NEVER a line reads Signing limit reached for now. under the head
 
 WHEN the server refuses the picture GIVEN the seal was closed while it uploaded -> the line under the head goes AND the profile's head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry AND NEVER anything is signed
 

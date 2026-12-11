@@ -94,7 +94,7 @@ WHEN the hold's signing is taken -> the face moves to the new opinion AND the sn
 
 WHEN the hold's signing does not go through -> the face stays where it was AND the line under it reads That didn't sign. followed by Retry AND NEVER the snackbar carries the failure
 
-WHEN the hold's signing is refused by the write rule -> the face stays where it was AND the line under it reads You can't sign right now. AND NEVER Retry appears AND NEVER the line takes the failure voice
+WHEN the hold's signing is refused by the write rule -> the face stays where it was AND the line under it reads Signing limit reached for now. AND NEVER Retry appears AND NEVER the line takes the failure voice
 
 ALWAYS at most one clip plays in History, by the feed's stage law
 
