@@ -356,7 +356,6 @@ class CommentEditViewModel @Inject constructor(
     /** `Discard the edit` under the bug notice: asks first (`Discard the changes?`). */
     fun onDiscardAsked() = _state.update { it.copy(confirmingDiscard = true) }
 
-    /** `Not now` under the write rule's notice: the notice goes, the edit stands with the changes as they were. */
     /**
      * `Not now` under the write rule's notice or the key-absent seal: back to
      * the edit with the changes as they were (CommentEdit.md:147).

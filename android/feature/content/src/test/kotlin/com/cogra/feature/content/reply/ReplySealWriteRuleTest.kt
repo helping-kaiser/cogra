@@ -49,8 +49,11 @@ class ReplySealWriteRuleTest {
     private val identity = FakeIdentityStore().apply { seed = actor.seed() }
     private val sealer = SealingWriteRepository(actor)
 
-    /** Every prepare is refused by the write rule. */
+    /** Every prepare answers [outcome]: by default the write rule's refusal. */
     private val content = object : ThrowingContentRepository() {
+        var outcome: Outcome<PreparedContentView> =
+            Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule: spent")))
+
         override suspend fun prepareComment(
             target: String,
             content: String,
@@ -62,8 +65,7 @@ class ReplySealWriteRuleTest {
             pInterest: Double,
             sensitive: Boolean,
             sensitiveReason: String?,
-        ): Outcome<PreparedContentView> =
-            Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule: spent")))
+        ): Outcome<PreparedContentView> = outcome
     }
 
     private val viewModel = ReplyWizardViewModel(
@@ -117,6 +119,19 @@ class ReplySealWriteRuleTest {
         // Never the server's words, and never a kept draft.
         compose.onNodeWithText("write rule: spent", substring = true).assertDoesNotExist()
         compose.onNodeWithText("your draft is kept", substring = true).assertDoesNotExist()
+        // Nothing staged or spent, and never a fault with Retry (ReplySeal.md:29).
+        assertThat(viewModel.state.value.signingFailed).isFalse()
+        assertThat(viewModel.state.value.refusal).isNull()
+    }
+
+    /** A `RATE_LIMITED` answer is never the signing limit's notice (round 87, limits C). */
+    @Test
+    fun aRateLimitedPrepareIsNeverTheNotice() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
+        signedAtTheSeal()
+
+        compose.onNodeWithTag("reply_seal_write_rule").assertDoesNotExist()
+        assertThat(viewModel.state.value.writeRuleRefused).isFalse()
     }
 
     @Test

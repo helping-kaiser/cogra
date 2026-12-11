@@ -67,6 +67,24 @@ enum class ButtonKind {
  */
 enum class ButtonSize { Default, Compact }
 
+/** The size's own side padding: 24dp at [ButtonSize.Default], 16dp at [ButtonSize.Compact]. */
+private val ButtonSize.sidePadding: Dp
+    get() = when (this) {
+        ButtonSize.Default -> Layout.ButtonPadding
+        ButtonSize.Compact -> Layout.ButtonPaddingCompact
+    }
+
+/** A pill's label; [singleLine] keeps it on one line, never wrapping. */
+@Composable
+private fun ButtonLabel(text: String, singleLine: Boolean) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        softWrap = !singleLine,
+    )
+}
+
 /**
  * The 2.0 pill.
  *
@@ -100,23 +118,12 @@ fun CograButton(
         ButtonSize.Default -> Layout.ButtonHeight
         ButtonSize.Compact -> Layout.ButtonHeightCompact
     }
-    val sizePadding = when (size) {
-        ButtonSize.Default -> Layout.ButtonPadding
-        ButtonSize.Compact -> Layout.ButtonPaddingCompact
-    }
-    val sidePadding = sidePaddingOverride?.coerceAtMost(sizePadding) ?: sizePadding
+    val sidePadding = sidePaddingOverride?.coerceAtMost(size.sidePadding) ?: size.sidePadding
     val shared = modifier
         .defaultMinSize(minWidth = Layout.ButtonMinWidth, minHeight = height)
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     val padding = PaddingValues(horizontal = sidePadding, vertical = 0.dp)
-    val label: @Composable () -> Unit = {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-            softWrap = !singleLine,
-        )
-    }
+    val label: @Composable () -> Unit = { ButtonLabel(text, singleLine) }
 
     // The text button's ink: `primary` on the page, the panel's own on a tonal panel.
     val textInk = MaterialTheme.colorScheme.let {

@@ -1011,6 +1011,23 @@ private fun TurnToLandscapeOpensTheViewer(landscapeClip: Boolean, onTurn: () -> 
     }
 }
 
+/**
+ * The post's title on its own page, never clamped, and selectable: it is
+ * content (design/readme.md §4). Nothing stands for an untitled post.
+ */
+@Composable
+private fun DetailTitle(title: String?, card: DataNode) {
+    title?.takeIf { it.isNotEmpty() }?.let {
+        SelectionContainer {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.dataNode(card / "title"),
+            )
+        }
+    }
+}
+
 /** The post itself, as the card it wears on every surface. */
 @Composable
 private fun DetailCard(
@@ -1062,18 +1079,7 @@ private fun DetailCard(
             // than in the bar: below the picture it would read as a caption,
             // and the caption as a second one. The detail is the read surface,
             // so it never clamps.
-            val title: @Composable () -> Unit = {
-                post.title.value?.takeIf { it.isNotEmpty() }?.let { title ->
-                    // The title is content on the post's own page: selectable (design/readme.md §4).
-                    SelectionContainer {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.dataNode(card / "title"),
-                        )
-                    }
-                }
-            }
+            val title: @Composable () -> Unit = { DetailTitle(post.title.value, card) }
             // Media, words and description are one region because the veil
             // covers them as one state (D12); the title stays outside it.
             TitledBody(post, title) {

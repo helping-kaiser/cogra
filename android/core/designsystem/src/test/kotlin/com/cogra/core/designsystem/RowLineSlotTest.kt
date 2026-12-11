@@ -130,7 +130,8 @@ class RowLineSlotTest {
     fun theWriteRulesLineStandsInTheSlot() {
         state = StanceControlState(writeRule = true)
         card()
-        compose.onNodeWithTag("${TAG}_stance_row", useUnmergedTree = true).assertTextEquals("Signing limit reached for now.")
+        compose.onNodeWithTag("${TAG}_stance_row", useUnmergedTree = true)
+            .assertTextEquals("Signing limit reached for now.")
         assertThat(top("${TAG}_stance_row").value).isAtLeast(bottom(ROW).value)
     }
 

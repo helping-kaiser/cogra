@@ -566,9 +566,12 @@ class CredentialSubpagesTest {
         collecting.cancel()
     }
 
+    /** The confirm page [resendSnackbar] last pressed Resend on. */
+    private lateinit var lastConfirm: ChangeEmailConfirmViewModel
+
     private suspend fun resendSnackbar(owed: com.cogra.domain.settings.PendingEmailChange): ConfirmEmailEvent? {
         settings.read = Outcome.Success(account(pendingEmailChange = owed))
-        val vm = confirm()
+        val vm = confirm().also { lastConfirm = it }
         idle()
         val events = mutableListOf<ConfirmEmailEvent>()
         val collecting = kotlinx.coroutines.CoroutineScope(dispatcher).launch { vm.events.toList(events) }
@@ -598,33 +601,16 @@ class CredentialSubpagesTest {
     @Test
     fun `resend_rate_limit_spent_line_and_no_snackbar`() = runTest(dispatcher) {
         settings.resend = refused(ErrorCode.RATE_LIMITED)
-        settings.read = Outcome.Success(account(pendingEmailChange = pending()))
-        val vm = confirm()
-        idle()
-        val events = mutableListOf<ConfirmEmailEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onResend()
-        idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
-        assertThat(events).isEmpty()
-        collecting.cancel()
+        assertThat(resendSnackbar(pending())).isNull()
+        assertThat(lastConfirm.state.value.fault).isEqualTo(R.string.limit_reached)
     }
 
-    // ChangeEmailConfirm.md:50 (round 87): offline, the line above Confirm the
-    // code, never a snackbar and never `Sent again`.
+    // ChangeEmailConfirm.md:50 (round 87): offline, the line above Confirm the code, never a snackbar.
     @Test
     fun `resend_offline_stands_the_line_and_no_snackbar`() = runTest(dispatcher) {
         settings.resend = Outcome.Failed(IOException("offline"))
-        settings.read = Outcome.Success(account(pendingEmailChange = pending()))
-        val vm = confirm()
-        idle()
-        val events = mutableListOf<ConfirmEmailEvent>()
-        val collecting = launch { vm.events.toList(events) }
-        vm.onResend()
-        idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
-        assertThat(events).isEmpty()
-        collecting.cancel()
+        assertThat(resendSnackbar(pending())).isNull()
+        assertThat(lastConfirm.state.value.fault).isEqualTo(R.string.network_error)
     }
 
     @Test

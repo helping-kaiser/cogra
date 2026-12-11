@@ -191,9 +191,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         // the confirm (ReportConfirm.md:21).
         onRequireAccount = { requireJoin() }.takeIf { signedIn == false },
         onReply = { target -> navController.openReplyWizard(target) },
-        onEditComment = { commentId, parentTitle ->
-            navController.navigate(EditComment(commentId, parentTitle))
-        },
+        onEditComment = { commentId, parentTitle -> navController.navigate(EditComment(commentId, parentTitle)) },
         onSignInOrJoin = { navController.navigate(Login) },
         commentsReturn = thread.value,
         onCommentsReturnConsumed = thread.onConsumed,
