@@ -341,7 +341,7 @@ is about 6 KB with its fragments; the widest content gesture is a
 media post at every text cap — 10 740 characters, at most six
 bytes each once JSON-encoded — at about 75 KB; and the widest
 request of all is a relay carrying the longest batch one prepare
-can stage under the shipped signing budget ("A list is bounded by
+can stage under the shipped signing rate limit ("A list is bounded by
 the longest batch"), a thousand entries at about 256 bytes each —
 a staged-write id and a base64 pre-commitment blob of two 32-byte nonces
 and a 64-byte signature. 384 KiB is the smallest multiple of 64 KiB
@@ -476,15 +476,17 @@ capacity: the operator's `l1-dev burn` raises one account's budget,
 and the admission burn is sized so that an account does not run out
 while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
-The per-account signing budget is the third such refusal and rides
-the same `WRITE_RULE_FAILED`: there is only so much to sign at a
-time, and the person acts on it by waiting (see "The signing
-budget" under the mutation conventions). W1 and W2a share the one
-code, and W2a passes trivially until the real substrate's stamps
-arrive at the swap
+The per-account signing rate limit is the third such refusal and
+rides the same `WRITE_RULE_FAILED`: there is only so much to sign at
+a time, and the person acts on it by waiting (see "The signing rate
+limit" under the mutation conventions). A rate limit is CoGra's own
+bound and the budget is the act's cost on Layer 1: two things, each
+with its own name and its own words, though one code carries both
+until the swap. W1 and W2a share the one code, and W2a passes
+trivially until the real substrate's stamps arrive at the swap
 ([roadmap.md "The stand-in and the swap"](roadmap.md#the-stand-in-and-the-swap)),
 so until then every write-rule refusal reads the solvency words;
-telling the two gates apart on the surface is Q58 in
+how the refusals reach the surface apart is Q58 in
 [open-questions.md](../open-questions.md).
 
 A single `ErrorCode` enum is the one vocabulary across both tiers — the
@@ -604,7 +606,7 @@ enum ErrorCode {
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   NOT_FOUND                    # an id resolved to nothing
   BAD_INPUT                    # malformed args, or a constraint not modeled as data
-  RATE_LIMITED                 # an auth or upload endpoint's per-IP / per-account budget (incl. the email change's request and resend mail budget, and the report mail budget), or a private-viewer-state budget (markSeen) — never a signing act
+  RATE_LIMITED                 # an auth or upload endpoint's per-IP / per-account rate limit (incl. the email change's request and resend mail rate limits, and the report mail rate limit), or a private-viewer-state rate limit (markSeen) — never a signing act
   INTERNAL                     # collapsed server fault; detail is logged, not surfaced
 
   # Expected business failures — carried in UserError.code
@@ -625,7 +627,7 @@ enum ErrorCode {
   RESET_TOKEN_INVALID          # password-reset token invalid, expired, or used
   DELETION_TOKEN_INVALID       # the account-deletion link is unknown, superseded, cancelled, expired, or spent
   REFRESH_TOKEN_INVALID        # refresh token invalid, expired, or reuse-detected
-  WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency, W2 stamps, or the signing budget (with an approval's admission funding budget)
+  WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency (the act's budget), W2 stamps, or the signing rate limit (with an approval's admission funding rate limit) — today one code; a rate-limit refusal and a budget refusal are two things (Q58)
   STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
@@ -2895,12 +2897,12 @@ type Query {
    expired all answer null alike. Holding the live 256-bit token is
    the proof: it was mailed to the account and already lets its
    holder set the password, so the address it reveals is no more
-   than the link grants. Spends the per-IP token-confirmation budget,
+   than the link grants. Spends the per-IP token-confirmation rate limit,
    a tripped one answering RATE_LIMITED (auth.md \"Rate limiting\")."
   passwordResetLink(token: String!): PasswordResetLinkCheck
 
   "The Boolean form of `passwordResetLink`: true exactly where that
-   is non-null, carrying nothing about the account. Same budget."
+   is non-null, carrying nothing about the account. Same rate limit."
   passwordResetLinkCheck(token: String!): Boolean!
     @deprecated(reason: "Use `passwordResetLink`, null exactly where this answers false.")
 
@@ -3526,10 +3528,10 @@ These bind every mutation below.
   common failure — an author who plainly cannot afford the batch —
   is refused whole and up front rather than discovered halfway
   through.
-- **The signing budget.** Beside solvency, prepare spends the
-  batch from the acting account's signing budget — under `actAs`,
+- **The signing rate limit.** Beside solvency, prepare spends the
+  batch from the acting account's signing rate limit — under `actAs`,
   the Collective's actor's — before staging a single act, and a
-  batch the budget cannot carry is refused entire and spends
+  batch the rate limit cannot carry is refused entire and spends
   nothing. The unit is the staged act, counted per signing class
   (posts, comments, edits, stances with their severance
   counter-records, claims — Tags and References with their
@@ -3537,18 +3539,18 @@ These bind every mutation below.
   approvals), plus a daily backstop over every act. A refusal is a
   `WRITE_RULE_FAILED` userError with no field, never the auth
   endpoints' `RATE_LIMITED`. Only prepare spends: `submitProposals`
-  and `approveActs` are never budgeted, so an act the author
+  and `approveActs` never spend it, so an act the author
   already signed is never dropped by a transient limit. The
   thresholds are operational, sized so no one acting in earnest
   meets them
   ([development.md](development.md#environment-variables)). An
   approval batch also spends the inviter's **admission funding
-  budget** — one unit per entry that funds a fresh address, none for
+  rate limit** — one unit per entry that funds a fresh address, none for
   an applicant already funded — in the same all-or-nothing charge,
   with the same refusal.
 - **A list is bounded by the longest batch.** `submitProposals`,
   `approveActs` and `approveApplicants` carry at most as many
-  entries as one prepare can stage under the signing budget. A
+  entries as one prepare can stage under the signing rate limit. A
   batch is spent whole from its class's window and the daily
   backstop, so the longest are the netting batches — a severance's
   counter-records (the stance window), a reference withdrawal's
@@ -3668,7 +3670,7 @@ These bind every mutation below.
 The system view is
 [architecture.md "The write path"](architecture.md#the-write-path);
 these are its API types. A prepare validates, pre-checks the write
-rule — solvency, and the per-account signing budget (a failure is
+rule — solvency, and the per-account signing rate limit (a failure is
 a `WRITE_RULE_FAILED` userError — a normal account state, never an
 auth fault) — stages
 the write, and returns the canonical material.
@@ -4912,7 +4914,7 @@ parts rather than the object.
   under-declaring buys no allowance.
 - **One session costs one upload's rate limit**, consumed at
   `beginMediaUpload` and not per part — charging per part would
-  price a large file out of an hourly budget sized for whole
+  price a large file out of an hourly rate limit sized for whole
   pictures.
 - **A session expires after 24 hours**
   (`MEDIA_UPLOAD_SESSION_TTL_SECS`), the window an unreferenced
@@ -5670,7 +5672,7 @@ type StageApplicantPayload { application: Application }
  the account lock the deletion's execution takes, so the two
  serialize.
  An entry that funds a fresh address spends the inviter's admission
- funding budget, priced with the batch: a batch it cannot carry is
+ funding rate limit, priced with the batch: a batch it cannot carry is
  refused whole with WRITE_RULE_FAILED before anything is burned.
  Returns the inviter's own Opinion records to sign — the vouch is
  the inviter's signature, not a server write. Approval requires an
@@ -5832,9 +5834,9 @@ type ChangePasswordPayload { ok: Boolean }
  replaced address's verification link dies, and opening the new one
  (verifyEmail) applies the address and verifies in one step; the
  7-day reap window does not restart.
- Requests spend a per-account mail budget; a spent budget answers a
+ Requests spend a per-account mail rate limit; a spent one answers a
  transport-tier RATE_LIMITED and nothing is mailed or recorded. The
- budget is per account and says nothing about newEmail, so it leaks
+ rate limit is per account and says nothing about newEmail, so it leaks
  nothing. The password re-proof spends the re-authentication backoff
  changePassword shares, refused the same way."
 input RequestEmailChangeInput {
@@ -5893,7 +5895,7 @@ type ConfirmEmailChangePayload { user: User }
  (to the current address) once the link's side is confirmed; only
  the link (to the new address) once the code's side is confirmed.
  A confirmed side is never reset. A fresh code re-arms the wrong-try
- count. Spends the account's mail budget like a request — a
+ count. Spends the account's mail rate limit like a request — a
  transport-tier RATE_LIMITED when spent, nothing sent. Refused with a
  NOT_FOUND userError when no change is pending."
 type ResendEmailChangePayload { pendingEmailChange: PendingEmailChange }
@@ -6116,8 +6118,8 @@ type RemoveContentPayload { records: [Record!]! }
  recorded choice. A request while a confirmed deletion is in its
  grace changes nothing: it returns that deletion, never supersedes
  it, mails nothing and never moves the deadline. Requests spend a
- per-account mail budget, and a tripped
- budget answers a transport-tier RATE_LIMITED, never a silent
+ per-account mail rate limit, and a tripped
+ rate limit answers a transport-tier RATE_LIMITED, never a silent
  drop — the mail screen claims a message goes, so a silent trip
  would falsify it (auth.md \"Rate limiting\")."
 input RequestAccountDeletionInput {
@@ -6268,14 +6270,14 @@ extend type Mutation {
   createKeyBackupChallenge: KeyBackupChallengePayload!
   uploadKeyBackup(input: UploadKeyBackupInput!): UploadKeyBackupPayload!
   "Mint a device lock for the signed-in account. RATE_LIMITED past
-   the account's issue budget or its live-lock cap (auth.md \"Rate
+   the account's issue rate limit or its live-lock cap (auth.md \"Rate
    limiting\")."
   issueDeviceLock: IssueDeviceLockPayload!
   "Release a lock's secret behind the current password. The
-   re-authentication budget answers first, then the password, then
+   re-authentication rate limit answers first, then the password, then
    the lock — so lock existence is not probeable without the
    password. A wrong password is an INVALID_CREDENTIALS userError at
-   [\"password\"] and spends the re-authentication budget
+   [\"password\"] and spends the re-authentication rate limit
    changePassword shares; another account's or an unknown lock is a
    NOT_FOUND userError at [\"lock\"]. Idempotent; never spends the
    lock."
@@ -6289,7 +6291,7 @@ extend type Mutation {
    slice 8's moderation half). Mails the report address the reporter,
    the reported node's id and the time; writes nothing to the graph
    and keeps no row. Needs a session. Spends a per-account report
-   budget: a spent budget answers a transport-tier RATE_LIMITED and
+   rate limit: a spent one answers a transport-tier RATE_LIMITED and
    nothing is mailed."
   sendReport(input: SendReportInput!): SendReportPayload!
   createInviteLink(input: CreateInviteLinkInput!): CreateInviteLinkPayload!
@@ -6430,7 +6432,7 @@ extend type Mutation {
    order they were seen, and a batch keeps that order. Needs a
    session (UNAUTHENTICATED otherwise) and no particular account
    state — an applicant's seeing counts like a member's; this is
-   private viewer state, not acting. A per-account budget bounds the
+   private viewer state, not acting. A per-account rate limit bounds the
    rate: over it is RATE_LIMITED, and the batch writes nothing."
   markSeen(input: MarkSeenInput!): MarkSeenPayload!
   "Advance the viewer's last-read pointer in a Chat."

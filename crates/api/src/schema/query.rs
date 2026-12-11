@@ -162,7 +162,7 @@ impl Query {
     }
 
     /// The Boolean form of `passwordResetLink`: true exactly where that
-    /// is non-null, carrying nothing about the account. Same budget.
+    /// is non-null, carrying nothing about the account. Same rate limit.
     #[graphql(deprecation = "Use `passwordResetLink`, null exactly where this answers false.")]
     async fn password_reset_link_check(
         &self,
@@ -184,7 +184,7 @@ impl Query {
     /// alike. Holding the live 256-bit token is the proof: it was mailed
     /// to the account and already lets its holder set the password, so
     /// the address it reveals is no more than the link grants. Spends the
-    /// per-IP token-confirmation budget, a tripped one answering
+    /// per-IP token-confirmation rate limit, a tripped one answering
     /// RATE_LIMITED.
     async fn password_reset_link(
         &self,
@@ -927,7 +927,7 @@ fn search_cost(
     }
 }
 
-/// The reset link's checks spend the per-IP token-confirmation budget
+/// The reset link's checks spend the per-IP token-confirmation rate limit
 /// beside the confirmation verbs, so reading a token is no free guess.
 async fn guard_reset_link_check(ctx: &Context<'_>) -> async_graphql::Result<()> {
     let limits = ctx.data::<RateLimitConfig>()?;

@@ -29,7 +29,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { BottomSheet } from "./bottom-sheet";
 import { PillButton } from "./pill-button";
 
-/** Why the last press did not go out: no answer, refused or gone, or the day's budget spent. */
+/** Why the last press did not go out: no answer, refused or gone, or the day's rate limit spent. */
 export type ReportFault = "failed" | "refused" | "limited";
 
 /** The board's `REPORT_FAULT_LINES` (`_shared.jsx` `ReportPostSheet`), verbatim. */

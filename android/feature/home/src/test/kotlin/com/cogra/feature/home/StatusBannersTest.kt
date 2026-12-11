@@ -230,7 +230,7 @@ class StatusBannersTest {
 
     @Test
     fun aRateLimitedResendShowsTheDeliberateRefusalCopy() {
-        // copy-voice RATE_LIMITED: a spent mail budget, not sign-in's backoff.
+        // copy-voice RATE_LIMITED: a spent mail rate limit, not sign-in's backoff.
         render(
             applicant(awaiting(emailVerified = false))
                 .copy(resendError = ErrorCode.RATE_LIMITED),

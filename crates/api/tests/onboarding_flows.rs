@@ -441,7 +441,7 @@ async fn the_attach_guards_hold(pool: PgPool) {
         &rig.pool,
         &rig.boundary,
         &rig.cfg,
-        &api::ratelimit::SigningBudget::UNLIMITED,
+        &api::ratelimit::SigningRateLimit::UNLIMITED,
         inviter,
         &[Approval {
             application: application.id,
@@ -619,7 +619,7 @@ async fn approval_guards_hold(pool: PgPool) {
             &rig.pool,
             &rig.boundary,
             &rig.cfg,
-            &api::ratelimit::SigningBudget::UNLIMITED,
+            &api::ratelimit::SigningRateLimit::UNLIMITED,
             who,
             &[Approval {
                 application: id,
@@ -898,7 +898,7 @@ async fn a_verified_application_stays_approvable_past_the_links_expiry(pool: PgP
         &rig.pool,
         &rig.boundary,
         &rig.cfg,
-        &api::ratelimit::SigningBudget::UNLIMITED,
+        &api::ratelimit::SigningRateLimit::UNLIMITED,
         inviter,
         &[Approval {
             application: application.id,
@@ -1024,7 +1024,7 @@ async fn an_approved_application_keeps_holding_the_slot(pool: PgPool) {
         &rig.pool,
         &rig.boundary,
         &rig.cfg,
-        &api::ratelimit::SigningBudget::UNLIMITED,
+        &api::ratelimit::SigningRateLimit::UNLIMITED,
         inviter,
         &[Approval {
             application: application.id,
@@ -1095,7 +1095,7 @@ async fn a_concurrent_reject_and_approve_resolve_to_one(pool: PgPool) {
             &rig.pool,
             &rig.boundary,
             &rig.cfg,
-            &api::ratelimit::SigningBudget::UNLIMITED,
+            &api::ratelimit::SigningRateLimit::UNLIMITED,
             inviter,
             &approval,
         );

@@ -578,7 +578,7 @@ describe("the link's check that did not answer (ResetNew · link chip)", () => {
     await expectFault("fault", UNCHECKED);
   });
 
-  it("a_check_refused_by_its_budget_reads_the_budget_line_over_the_same_retry", async () => {
+  it("a_check_refused_by_its_rate_limit_reads_the_rate_limit_line_over_the_same_retry", async () => {
     answers(limited);
     renderWithProviders(<ResetForm />);
     await expectFault("limited", LIMITED);

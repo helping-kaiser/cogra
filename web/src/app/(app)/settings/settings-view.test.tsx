@@ -7,6 +7,7 @@ import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import type { Outcome } from "@/lib/api/outcome";
 import { closeKeptBatchSeal, resetKeptBatchForTests, signKeptBatch } from "@/lib/stance/kept-batch";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
+import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -40,6 +41,14 @@ const server = startMswServer();
 const DAY_MS = 86_400_000;
 /** A profile change watched and its did-not-land notice standing (`profile-change-fate.ts`). */
 const PROFILE_FATE = JSON.stringify({ watching: [["w-1"]], expired: true });
+/** One `Didn't sign` row, nothing staged (`didnt-sign/rows.ts`). */
+const DIDNT_SIGN_ROW: NewDidntSignRow = {
+  kind: "profileChange",
+  name: "sol",
+  mark: { kind: "person", handle: "sol", avatarUrl: null },
+  pressedAt: Date.now(),
+  retry: { kind: "none" },
+};
 
 type Session = {
   id: string;
@@ -1013,10 +1022,13 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).not.toBeNull();
+    // The `Didn't sign` rows wait for the account's return (SignOutConfirm.md:41).
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
     // The account's device choices wait for its return (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBe("entry");
     expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
@@ -1043,9 +1055,15 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
+    // The `Didn't sign` rows go with the backed key (DidntSign.md:45; seam 650
+    // point 5), and no other account's.
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    expect(await listDidntSignRows("acct-2")).toHaveLength(1);
     // The account's device choices go with its other device material, and no
     // other account's (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBeNull();
@@ -1409,6 +1427,20 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await nothingErased(r);
     // The seen record is never locked; it goes, as on the remote path (PR-69).
     await waitFor(() => expect(r.forgetSeenRecord).toHaveBeenCalledWith("acct-1"));
+  });
+
+  // SignOutConfirm.md:19 — the rows on DidntSign stay on this device, sealed,
+  // AND NEVER anything is erased: the page never touches them, and nothing
+  // stands between the press and the lock (the order above is all there is).
+  it("never erases the Didn't sign rows: the lock seals them with the draft", async () => {
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    const r = await openDialog();
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    // The stub lock seals nothing, so the rows still stand in plaintext:
+    // the page itself removed none of them.
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
   });
 
   it("an unreachable server never stops it: the lock still seals and the session ends here", async () => {

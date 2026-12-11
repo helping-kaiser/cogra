@@ -631,33 +631,44 @@ a pre-check, never a reservation).
 **Where it shows up:**
 [api-spec.md "Errors are tiered"](implementation/api-spec.md#errors-are-tiered--transport-faults-vs-expected-outcomes)
 (one `WRITE_RULE_FAILED` for the W1 solvency gate, the W2a stamp
-wall, and the signing budget)
+wall, and the signing rate limit)
 **Status:** open (deferred — until the real Layer 1 swap)
 
 ### Context
 
 The write-rule pre-check refuses on W1 (solvency) or W2a (the wall
-under which an actor's standing cannot write), and the signing
-budget rides the same refusal. All three surface as the one
-`WRITE_RULE_FAILED` code with one copy family. On the stand-in every
-act's stamp is taken as 1, so W2a passes trivially
+under which an actor's standing cannot write), and the signing rate
+limit rides the same refusal. All three surface as the one
+`WRITE_RULE_FAILED` code. On the stand-in every act's stamp is taken
+as 1, so W2a passes trivially
 ([roadmap.md "The stand-in and the swap"](implementation/roadmap.md#the-stand-in-and-the-swap),
 `crates/api/src/prepare.rs`): no MVP surface can show a W2a refusal,
-and no test can provoke one. Every write-rule refusal reads the
-solvency words (or the budget's wait).
+and no test can provoke one.
+
+**Rate limit and budget are two things.** A rate limit is CoGra's own
+bound on how often something may be done — per hour, per day, per
+IP, per account — and reads, checks and writes can all meet one. The
+budget is what getting an act saved and approved on Layer 1 takes,
+so only a write that carries an act meets it (a password change is
+a write and no act). A rate-limit refusal and a budget refusal keep
+their own names and their own words on the surface, and neither is
+ever named as the other. Nothing of the split is built before the
+swap.
 
 ### The question
 
 When real stamps arrive at the swap, does a W2a refusal need its own
-reading on the surface — and if so, by what carrier?
+reading beside the budget's — and by what carrier do the refusals
+reach the surface apart?
 
-- **Split the code.** A separate error code for the stamp wall —
-  against "one code, one surface".
+- **Split the code.** A separate error code per refusal — against
+  "one code, one surface".
 - **A gate field.** A typed value on the refusal naming which gate
-  fired (solvency, stamps, budget), read by the product surface to
-  pick its copy.
-- **Keep one reading.** The wall's words are close enough to the
-  solvency words that one copy family stays honest.
+  fired (solvency, stamps, rate limit), read by the product surface
+  to pick its copy.
+- **Keep one reading for the wall.** The wall's words are close
+  enough to the solvency words that one copy family stays honest;
+  the rate limit still reads apart.
 
 Whichever carrier is chosen lands with its first provoking test,
 which the real substrate makes possible.

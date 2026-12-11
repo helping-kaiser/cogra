@@ -229,8 +229,8 @@ async fn a_json_body_past_its_ceiling_is_refused_before_the_parse(pool: PgPool) 
 /// client can legitimately send must pass it with headroom: the post
 /// composer's whole document file beside a media post at every text cap,
 /// each character the six-byte JSON escape, and a relay carrying the
-/// longest batch the shipped signing budget lets one prepare stage. A
-/// cap, a budget or a document growing into the headroom fails here
+/// longest batch the shipped signing rate limit lets one prepare stage. A
+/// cap, a rate limit or a document growing into the headroom fails here
 /// before it grows past the ceiling.
 ///
 /// The widest legitimate request passes the JSON body ceiling with at least half again as much room.
@@ -293,7 +293,7 @@ async fn the_widest_legitimate_request_fits_under_the_json_ceiling(pool: PgPool)
         }
         .encode(),
     );
-    let longest = api::ratelimit::SigningBudget::default().longest_batch();
+    let longest = api::ratelimit::SigningRateLimit::default().longest_batch();
     let proposals: Vec<serde_json::Value> = (0..longest)
         .map(|_| serde_json::json!({ "stagedWriteId": uuid::Uuid::new_v4(), "signature": signature }))
         .collect();

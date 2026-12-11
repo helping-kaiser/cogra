@@ -164,7 +164,7 @@ describe("changePassword", () => {
     expect(hasCode(await changePassword(client(), "old", "new"), "INVALID_CREDENTIALS")).toBe(true);
   });
 
-  it("lifts the re-authentication budget out of the transport tier", async () => {
+  it("lifts the re-authentication rate limit out of the transport tier", async () => {
     server.use(
       gqlLink.mutation("ChangePassword", () =>
         HttpResponse.json({

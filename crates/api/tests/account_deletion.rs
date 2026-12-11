@@ -1,7 +1,7 @@
 //! The account-deletion lifecycle through the real HTTP surface (auth.md
 //! "Self-service deletion"; erasure.md §5): the member's mailed request,
 //! the session-free confirm and its 7-day grace, supersede, cancel, the
-//! dead links' one code, the deletion mail budget, the viewer-only read,
+//! dead links' one code, the deletion mail rate limit, the viewer-only read,
 //! and the applicant's immediate whole-account delete with its
 //! funded-window refusal (design item 69). Execution — the husk — is
 //! `account_execution.rs`. Requires a live Postgres (`make up`).
@@ -11,14 +11,14 @@
 //! paths, RATE_LIMITED on the request, and DELETION_TOKEN_INVALID for
 //! the unknown, superseded, cancelled and expired link (the executed one
 //! is `account_execution.rs`'s); the confirm's RATE_LIMITED is
-//! `rate_limits.rs`'s shared per-IP budget. EMAIL_NOT_VERIFIED is not
+//! `rate_limits.rs`'s shared per-IP rate limit. EMAIL_NOT_VERIFIED is not
 //! provocable on these verbs: the mailed path's accounts are verified by
 //! construction, and the applicant verb does not gate on the proof (seam
 //! 049.1).
 
 use api::l1::StandInBoundary;
 use api::onboarding::{self, Approval, OnboardingConfig};
-use api::ratelimit::{RateLimitConfig, SigningBudget, Window};
+use api::ratelimit::{RateLimitConfig, SigningRateLimit, Window};
 use chrono::{DateTime, Duration, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
@@ -261,7 +261,7 @@ async fn approve(rig: &WireRig, voucher: &Member, who: &Applicant) -> Uuid {
         &rig.pool,
         &StandInBoundary(rig.standin.clone()),
         &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
+        &SigningRateLimit::UNLIMITED,
         voucher.id,
         &[Approval {
             application: path,
@@ -363,14 +363,14 @@ async fn an_applicant_cannot_request_the_member_path(pool: PgPool) {
     );
 }
 
-/// The deletion mail budget answers visibly: past it the request is a
+/// The deletion mail rate limit answers visibly: past it the request is a
 /// transport-tier RATE_LIMITED, and nothing is recorded, mailed or
 /// superseded — the request standing before the refusal still confirms.
 ///
-/// A spent deletion mail budget refuses visibly, recording, mailing and superseding nothing.
-/// ´claim:deletion:requests-trip-the-account-budget´
+/// A spent deletion mail rate limit refuses visibly, recording, mailing and superseding nothing.
+/// ´claim:deletion:requests-trip-the-account-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn deletion_requests_trip_the_account_budget(pool: PgPool) {
+async fn deletion_requests_trip_the_account_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.deletion_request_account = Window {
         limit: 2,
@@ -538,7 +538,7 @@ async fn racing_requests_leave_one_standing(pool: PgPool) {
 
 /// A request while a confirmed deletion is in its grace (C-2) changes
 /// nothing: it answers the standing deletion, mails nothing, spends no
-/// budget, keeps the deadline, and the opened link stays valid.
+/// rate limit, keeps the deadline, and the opened link stays valid.
 ///
 /// A request during the grace returns the standing deletion and changes, mails and spends nothing.
 /// ´claim:deletion:a-request-during-the-grace-changes-nothing´

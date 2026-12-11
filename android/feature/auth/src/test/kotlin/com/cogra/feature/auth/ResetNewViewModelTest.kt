@@ -224,7 +224,7 @@ class ResetNewViewModelTest {
     @Test
     fun aCheckWithoutAnAnswerOpensTheForm() = runTest(dispatcher) {
         // Not drawn (a design gap named by the lane): no answer, or the
-        // budget refusing the check, opens the form, whose press still
+        // rate limit refusing the check, opens the form, whose press still
         // meets a spent link with RESET_TOKEN_INVALID (:41).
         for (answer in listOf(Outcome.Failed(IOException("offline")), refused(ErrorCode.RATE_LIMITED))) {
             account.check = answer
