@@ -352,14 +352,14 @@ describe("PostCard", () => {
   it("opens the tags-and-references sheet from the counts on a summary card", async () => {
     servedReferences([MIRA]);
     mount(post(tagged()));
-    expect(screen.getByTestId("card-refs-sheet")).not.toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("postDetail.refsSheet"))).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("card-topics-counts"));
-    expect(screen.getByTestId("card-refs-sheet")).toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("postDetail.refsSheet"))).toHaveAttribute("open");
     expect(screen.getByText("Tags")).toBeInTheDocument();
-    expect(screen.getByTestId("card-refs-sheet-topic-photography-pair")).toHaveTextContent(
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag.value", "photography"))).toHaveTextContent(
       "+0.40 / 0.90",
     );
-    expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
   });
 
   it("makes the whole line the opener on the detail surface", () => {
@@ -399,9 +399,9 @@ describe("PostCard", () => {
       expect(await screen.findByTestId("card-refs-sheet-loading", {}, { timeout: 1000 })).toHaveTextContent(
         "Loading…",
       );
-      expect(screen.queryByTestId("card-refs-sheet-reference-l1-mira")).toBeNull();
+      expect(screen.queryByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeNull();
       release();
-      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
       expect(screen.queryByTestId("card-refs-sheet-loading")).toBeNull();
       expect(screen.getByText("References")).toBeInTheDocument();
     });
@@ -410,7 +410,7 @@ describe("PostCard", () => {
       const log = servedReferences([MIRA]);
       mount(post(tagged()));
       fireEvent.click(screen.getByTestId("card-topics-counts"));
-      await screen.findByTestId("card-refs-sheet-reference-l1-mira");
+      await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"));
       // Following a row drops the sheet (`RefsSheet`); the next rise is a new read.
       fireEvent.click(screen.getByRole("link", { name: /@mira/ }));
       fireEvent.click(screen.getByTestId("card-topics-counts"));
@@ -434,8 +434,8 @@ describe("PostCard", () => {
         "Can't reach the server — references can't load right now.",
       );
       fail = false;
-      fireEvent.click(screen.getByTestId("card-refs-sheet-retry"));
-      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(byNode("postDetail.refsSheet.fault.retry")));
+      expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
       expect(screen.queryByTestId("card-refs-sheet-error")).toBeNull();
       expect(reads).toBe(2);
     });

@@ -609,9 +609,10 @@ export function PostCard({
             onRetry={cited.retry}
             from={doorFrom}
             here={tagHere}
-            // Registered over the detail (RefsSheet.jsx `postDetail`); a list's
-            // card raises the same sheet unregistered.
-            node={detail ? REFS_SHEET : undefined}
+            // ONE PATH WHEREVER IT IS RAISED (FeedKinds.md:41, History.md:67,
+            // Saved.md:41, TagPage.md:37, ProfilePosts.md:5; round 87): a list's
+            // card wears the detail's `postDetail.refsSheet`, never a host prefix.
+            node={REFS_SHEET}
             testId={`${testId}-refs-sheet`}
           />
         </>

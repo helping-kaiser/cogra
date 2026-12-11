@@ -719,12 +719,18 @@ describe("TopicView — the rows", () => {
       serve("rust", rows());
       renderWithProviders(<TopicView name="rust" />, { writeSigner: fakeWriteSigner() });
       fireEvent.click(await screen.findByTestId(byNode("tagPage.card.tagsLine.counts", "p1")));
-      const ownRow = await screen.findByTestId("topic-post-p1-refs-sheet-topic-rust");
+      // Every card raises the one `postDetail.refsSheet` path; the open one is p1's.
+      const open = await waitFor(() => {
+        const sheet = [...document.querySelectorAll('dialog[open][data-testid="postDetail.refsSheet"]')][0];
+        expect(sheet).toBeDefined();
+        return sheet as HTMLElement;
+      });
+      const ownRow = await within(open).findByTestId(byNode("postDetail.refsSheet.tag", "rust"));
       // The row is the link (`ReferenceRow`), so an inert row is no link at all.
       expect(ownRow.closest("a")).toBeNull();
       expect(within(ownRow).queryByRole("link")).toBeNull();
       expect(within(ownRow).getByText("rust")).toBeInTheDocument();
-      expect(screen.getByTestId("topic-post-p1-refs-sheet-topic-wasm").closest("a")?.getAttribute("href")).toMatch(
+      expect(within(open).getByTestId(byNode("postDetail.refsSheet.tag", "wasm")).closest("a")?.getAttribute("href")).toMatch(
         /^\/topics\/wasm\?from=/,
       );
     });

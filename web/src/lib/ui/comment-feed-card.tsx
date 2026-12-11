@@ -133,6 +133,9 @@ export type LineReply =
   /** A guest: no Reply, as the thread draws none for one. */
   | "none";
 
+/** The tags-and-references sheet, one path on every host (ProfileComments.md:13). */
+const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
+
 const REMOVED_LINE: Record<RemovalReason, string> = {
   author: REMOVED_BY_AUTHOR,
   platform: "Removed under the platform's rules",
@@ -724,10 +727,13 @@ export function CommentFeedCard({
             from={from}
             here={tagHere}
           />
-          {/* Over the host, unregistered, as a list's post card raises its
-              own (`post-card.tsx`): its rows carry the list's origin, and on a
-              tag page that tag's row stands inert (TagPage.md:45). */}
+          {/* Over the host, as a list's post card raises its own
+              (`post-card.tsx`): one path, `postDetail.refsSheet`, wherever it
+              is raised (ProfileComments.md:13, FeedKinds.md:41; round 87); its
+              rows carry the list's origin, and on a tag page that tag's row
+              stands inert (TagPage.md:45). */}
           <RefsSheet
+            node={REFS_SHEET}
             open={refsOpen}
             onClose={() => setRefsOpen(false)}
             topics={comment.topics}
