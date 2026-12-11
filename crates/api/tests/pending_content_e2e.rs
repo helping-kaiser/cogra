@@ -3082,7 +3082,11 @@ async fn the_server_resend_settles_an_unconfirmed_write(pool: PgPool) {
     assert_eq!(pass.accepted, vec![id], "{pass:?}");
     assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
     assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("approved"));
-    assert_eq!(rig.resend_row(id).await.bytes, None, "the bytes are deleted");
+    assert_eq!(
+        rig.resend_row(id).await.bytes,
+        None,
+        "the bytes are deleted"
+    );
 
     rig.close_and_ingest().await;
     assert_eq!(rig.staged_state(&token, &id.to_string()).await, "LANDED");
@@ -3261,18 +3265,22 @@ async fn a_device_resend_racing_the_servers_settles_the_write_once(pool: PgPool)
     assert!(host.calls() >= 1);
     assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
     assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("approved"));
-    assert!(rig.approval_marks(&act_id).await.0, "the acceptance is recorded");
+    assert!(
+        rig.approval_marks(&act_id).await.0,
+        "the acceptance is recorded"
+    );
 
     let host = api::l1::StandInBoundary(rig.standin.clone());
     api::relay::resend_approvals(&host, &rig.pool).await;
     assert_eq!(rig.resend_row(id).await.bytes, None);
     rig.close_and_ingest().await;
     assert_eq!(rig.staged_state(&token, &id.to_string()).await, "LANDED");
-    let landed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mirror_records WHERE record_id = $1")
-        .bind(&act_id)
-        .fetch_one(&rig.pool)
-        .await
-        .expect("counts");
+    let landed: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM mirror_records WHERE record_id = $1")
+            .bind(&act_id)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("counts");
     assert_eq!(landed, 1);
 }
 
@@ -3336,8 +3344,14 @@ async fn the_bytes_are_deleted_at_every_recorded_stop(pool: PgPool) {
     rig.let_back_off_run_out().await;
     let pass = api::relay::resend_approvals(&host, &rig.pool).await;
     assert_eq!(pass.stopped.len(), 2, "{pass:?}");
-    assert!(pass.stopped.contains(&(reaped, api::relay::ResendStop::Reaped)));
-    assert!(pass.stopped.contains(&(expired, api::relay::ResendStop::Expired)));
+    assert!(
+        pass.stopped
+            .contains(&(reaped, api::relay::ResendStop::Reaped))
+    );
+    assert!(
+        pass.stopped
+            .contains(&(expired, api::relay::ResendStop::Expired))
+    );
     assert_eq!(host.calls(), 1, "only the first write's own relay was sent");
     for id in [reaped, expired] {
         assert_eq!(rig.resend_row(id).await.bytes, None);

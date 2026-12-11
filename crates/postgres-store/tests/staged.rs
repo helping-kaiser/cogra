@@ -794,7 +794,9 @@ async fn an_approval_sent_with_no_answer_keeps_custody(pool: PgPool) {
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
-    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await.expect("marks");
+    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+        .await
+        .expect("marks");
     let (state, approved): (String, bool) =
         sqlx::query_as("SELECT state, approved_at IS NOT NULL FROM staged_writes WHERE id = $1")
             .bind(id)
@@ -884,7 +886,9 @@ async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
     seal(&pool, id, &p, 21, false).await;
     assert!(!staged::approval_left(&pool, id).await.expect("reads"));
 
-    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await.expect("marks");
+    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+        .await
+        .expect("marks");
     assert_eq!(
         staged::load(&pool, id).await.expect("loads").state,
         StagedState::AwaitingApproval,
@@ -895,7 +899,9 @@ async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
     staged::approval_refused(&pool, id).await.expect("settles");
     assert!(!staged::approval_left(&pool, id).await.expect("reads"));
 
-    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await.expect("marks");
+    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+        .await
+        .expect("marks");
     staged::record_relaying(&pool, id).await.expect("relays");
     assert!(staged::approval_left(&pool, id).await.expect("reads"));
     assert!(
@@ -920,7 +926,9 @@ async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
-    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await.expect("marks");
+    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+        .await
+        .expect("marks");
     sqlx::raw_sql(
         "CREATE FUNCTION refuse_relaying() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN RAISE EXCEPTION 'injected: the transition fails'; END $$;
@@ -1037,7 +1045,9 @@ async fn a_refused_send_lets_the_collection_expire_the_write(pool: PgPool) {
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
-    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await.expect("marks");
+    staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+        .await
+        .expect("marks");
     staged::approval_refused(&pool, id).await.expect("settles");
 
     assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 1);
@@ -1972,9 +1982,11 @@ async fn a_sends_bytes_ride_its_mark(pool: PgPool) {
     let late = stage(&pool, actor_id, &late_p, 0).await;
     seal(&pool, late, &late_p, 22, false).await;
     assert_eq!(staged::expire_due(&pool, 8, 8).await.expect("gc"), 1);
-    assert!(staged::mark_approval_sent(&pool, late, &[0x5A; 64], 2)
-        .await
-        .is_err());
+    assert!(
+        staged::mark_approval_sent(&pool, late, &[0x5A; 64], 2)
+            .await
+            .is_err()
+    );
     assert_eq!(resend_parts(&pool, late).await, (None, None, 0));
 }
 
@@ -2036,9 +2048,11 @@ async fn a_resend_is_claimed_once_per_row_version(pool: PgPool) {
     };
     let first = read(pool.clone()).await;
     assert!(!first.due);
-    assert!(!staged::claim_resend(&pool, id, &first.version, 300)
-        .await
-        .expect("claims"));
+    assert!(
+        !staged::claim_resend(&pool, id, &first.version, 300)
+            .await
+            .expect("claims")
+    );
     sqlx::query("UPDATE staged_writes SET approval_resend_at = NOW() WHERE id = $1")
         .bind(id)
         .execute(&pool)
@@ -2046,21 +2060,34 @@ async fn a_resend_is_claimed_once_per_row_version(pool: PgPool) {
         .expect("runs out");
     let due = read(pool.clone()).await;
     assert!(due.due);
-    assert!(staged::claim_resend(&pool, id, &due.version, 300)
-        .await
-        .expect("claims"));
-    assert!(!staged::claim_resend(&pool, id, &due.version, 300)
-        .await
-        .expect("claims"));
+    assert!(
+        staged::claim_resend(&pool, id, &due.version, 300)
+            .await
+            .expect("claims")
+    );
+    assert!(
+        !staged::claim_resend(&pool, id, &due.version, 300)
+            .await
+            .expect("claims")
+    );
     assert_eq!(resend_parts(&pool, id).await.1, Some(300), "capped");
 
-    assert!(!staged::stop_resending(&pool, id, Some(&due.version))
-        .await
-        .expect("stops"));
+    assert!(
+        !staged::stop_resending(&pool, id, Some(&due.version))
+            .await
+            .expect("stops")
+    );
     let now = read(pool.clone()).await;
-    assert!(staged::stop_resending(&pool, id, Some(&now.version))
-        .await
-        .expect("stops"));
+    assert!(
+        staged::stop_resending(&pool, id, Some(&now.version))
+            .await
+            .expect("stops")
+    );
     assert_eq!(resend_parts(&pool, id).await, (None, None, 1));
-    assert!(staged::resend_candidates(&pool).await.expect("reads").is_empty());
+    assert!(
+        staged::resend_candidates(&pool)
+            .await
+            .expect("reads")
+            .is_empty()
+    );
 }

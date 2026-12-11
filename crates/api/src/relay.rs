@@ -874,7 +874,10 @@ mod resend_stop_tests {
             BoundaryError::Formation("a".into()),
             BoundaryError::Conflict("a".into()),
         ] {
-            assert!(matches!(HostAnswer::of(Err(refusal)), HostAnswer::Refused(_)));
+            assert!(matches!(
+                HostAnswer::of(Err(refusal)),
+                HostAnswer::Refused(_)
+            ));
         }
     }
 }
