@@ -110,7 +110,7 @@ WHEN tap Retry on the session's row -> the same revoke is asked again AND Revoke
 
 WHEN tap Sign out everywhere else -> every session row but this one goes AND the snackbar reads Signed out everywhere else. AND this device stays signed in AND NEVER a dialog asks
 
-WHEN tap Sign out everywhere else GIVEN the reader is offline -> the network error answers AND every session row stays
+WHEN tap Sign out everywhere else GIVEN the reader is offline -> every session row stays AND That didn't go through. stands last on settings.sessions.elsewhere, in the failure voice, with Retry at its end, as a session's Revoke reads AND NEVER the snackbar carries the failure (jakob 2026-12-11)
 
 ALWAYS the Password row reads Changed and the age of the last change
 

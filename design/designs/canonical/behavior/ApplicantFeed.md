@@ -60,7 +60,7 @@ WHEN the last owed step is done -> the waiting card takes the task cards' place
 
 WHEN tap Resend the link -> the verification mail goes out again AND feed.verifyCard stays AND the snackbar reads Sent — the link is on its way to noor@fieldmail.org. with the address the card prints
 
-WHEN tap Resend the link GIVEN the reader is offline -> the network error answers
+WHEN tap Resend the link GIVEN the reader is offline -> feed.verifyCard stays AND the line That didn't go through. stands last on feed.verifyCard with Retry at its end, in the card's own ink AND NEVER the line takes the error colour AND NEVER the snackbar carries the failure (jakob 2026-12-11)
 
 WHEN tap feed.verifyCard.wrongAddress -> the applicant's email change opens
 

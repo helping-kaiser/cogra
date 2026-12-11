@@ -1705,7 +1705,12 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   and a session's `Revoke` in Settings, last on the session's row; jakob
   2026-12-03, question 60 (a),
   **drawn** on `Settings`' `session` = `failed`): `That didn't go
-  through.` with `Retry`.
+  through.` with `Retry`. A card's row and a band take the card's shape,
+  the line last on the row or band: offline, the verify card's `Resend
+  the link` (`ApplicantFeed`), `Sign out everywhere else` on its row in
+  Settings, and `Cancel` on the deletion band (`FeedDeleting`,
+  `SettingsDeleting`) read `That didn't go through.` with `Retry` (jakob
+  2026-12-11; *copy-only*).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
