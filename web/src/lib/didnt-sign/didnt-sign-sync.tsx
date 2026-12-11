@@ -1,0 +1,105 @@
+"use client";
+
+// THE `Didn't sign` FEEDERS' APP-WIDE PART, mounted once in the root layout
+// beside the other syncs (`seen-record-sync.tsx`):
+//
+// - REGISTERS what each feeder's rows do on the page: the profile change's
+//   fresh signing (`profile-change-feeder.ts`) and its kind's landing — the
+//   snackbar "as the act's own landing does" (DidntSign.md:29;
+//   AvatarSeal.md:37, `Signed — your profile shows it now, still settling.`)
+//   and the profile reading itself again. Registered here, not on the page,
+//   because the signer, the client and the guard live in the app's providers.
+// - ASKS ONCE PER LOAD what became of an act an earlier load left in flight
+//   (jakob 2026-12-11, seam 650 point 1; SigningAfterClose.md:37): for the
+//   signed-in account, the first time it is seen in this page load, every
+//   in-flight entry no live runner holds is read once
+//   (`resolveDidntSignInFlight`): taken → it goes and nothing shows; expired
+//   → the kind's did-not-land card where one is drawn; otherwise it stands
+//   as a row. Nothing is signed or sent by it — only a row's Retry does.
+
+import { useEffect } from "react";
+import { useApolloClient } from "@apollo/client/react";
+
+import { prepareAvatarChange } from "@/lib/api/profile-api";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { uploadEncodedPicture } from "@/lib/profile/avatar-upload";
+import {
+  noteProfileChangeSignedAfresh,
+  noteProfileChangeTakenFromRow,
+  PROFILE_SIGNED,
+} from "@/lib/profile/profile-change";
+import { profileChangeFates } from "@/lib/profile/profile-change-fate";
+import { profileChangeFeeder } from "@/lib/profile/profile-change-feeder";
+import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
+import { tokenStore } from "@/lib/session/token-store";
+import { useWriteSigner } from "@/lib/signing/provider";
+
+import { registerDidntSignFeeder, registerDidntSignKind } from "./retry";
+import { resolveDidntSignInFlight, updateDidntSignRow, writeFateOf, type ExpiredDidntSignRow } from "./rows";
+
+/** The accounts whose left in-flight entries this page load already asked after. */
+const asked = new Set<string>();
+
+/** Claims the one ask of this load for `account`; false once it was claimed. */
+export function claimInFlightAsk(account: string): boolean {
+  if (asked.has(account)) return false;
+  asked.add(account);
+  return true;
+}
+
+/** An expired act's did-not-land card, where its kind has one drawn. */
+export function raiseExpiredCards(account: string, expired: readonly ExpiredDidntSignRow[]): void {
+  // The profile change's card (ProfileEditSeal.md:85-87). A post's card is
+  // the post feeder's to raise (the feed's sweep carries it); no other kind
+  // has one drawn.
+  if (expired.some((row) => row.kind === "profileChange")) profileChangeFates.raise(account);
+}
+
+export function DidntSignSync() {
+  const client = useApolloClient();
+  const guard = useAuthGuard();
+  const signer = useWriteSigner();
+  const phase = useAuthPhase();
+  const account = useActiveAccountId();
+
+  useEffect(() => {
+    const feeder = registerDidntSignFeeder(
+      profileChangeFeeder({
+        activeAccount: () => tokenStore.activeAccountId(),
+        upload: (picture) => uploadEncodedPicture(client, guard, picture),
+        prepare: (mediaId) => guard.run(() => prepareAvatarChange(client, { mediaId })),
+        sign: (writes, expected) => signer.sign(writes, expected),
+        keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+        taken: noteProfileChangeSignedAfresh,
+      }),
+    );
+    const kind = registerDidntSignKind("profileChange", {
+      snackbar: PROFILE_SIGNED,
+      landed: (row) => {
+        const owner = tokenStore.activeAccountId();
+        if (owner !== null) noteProfileChangeTakenFromRow(owner, row);
+      },
+    });
+    return () => {
+      feeder();
+      kind();
+    };
+  }, [client, guard, signer]);
+
+  useEffect(() => {
+    if (phase !== "signedIn" || account === null || !claimInFlightAsk(account)) return;
+    void resolveDidntSignInFlight(account, async (id) =>
+      writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+    )
+      .then((expired) => raiseExpiredCards(account, expired))
+      .catch(() => {});
+  }, [phase, account, client, guard]);
+
+  return null;
+}
+
+/** Forgets which accounts this load asked after — for tests. */
+export function resetDidntSignSyncForTests(): void {
+  asked.clear();
+}
