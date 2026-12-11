@@ -103,6 +103,55 @@ describe("TagFeedCard", () => {
   });
 });
 
+// FeedTagShapes.md:19, :21, :29 (round 87, jakob 2026-12-11): a removed thing
+// is never named; the glimpse steps past it, and a tag whose every thing was
+// removed reads the count in the glimpse's place, with no age.
+describe("TagFeedCard's removed things", () => {
+  const thing = (id: string, handle: string, words: string, removed: boolean, hoursAgo: number) => ({
+    node: {
+      __typename: "Post" as const,
+      id,
+      title: { value: null, status: removed ? "REDACTED" : "NORMAL" },
+      content: { value: removed ? null : words, status: removed ? "REDACTED" : "NORMAL" },
+      attachments: [],
+      author: { id: `u-${id}`, handle },
+      createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+    },
+  });
+  const draw = (taggedContent: TagCardTopic["taggedContent"]) =>
+    renderWithProviders(
+      <TagFeedCard
+        topic={{ ...TOPIC, taggedContent }}
+        from="history"
+        testId="tag"
+        node={{ path: "history.tagCard", key: "t1" }}
+        onLinkCopied={() => {}}
+      />,
+    );
+
+  it("steps past a removed newest thing to the newest that stands, still counting the removed", () => {
+    draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "Low tide at six", false, 3)]);
+    expect(screen.getByTestId("history.tagCard.glimpse.newest")).toHaveTextContent(/^Low tide at six$/);
+    expect(screen.getByTestId("history.tagCard.glimpse.by")).toHaveTextContent("@ada · and 1 more");
+    expect(screen.queryByText(/Removed by/)).toBeNull();
+    expect(screen.getByTestId("history.tagCard.timestamp")).toHaveTextContent("3h");
+  });
+
+  it("reads the count in the glimpse's place, and no age, when every thing was removed", () => {
+    draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "", true, 3)]);
+    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveClass("text-on-surface-variant");
+    expect(screen.queryByTestId("history.tagCard.glimpse")).toBeNull();
+    expect(screen.queryByTestId("history.tagCard.nothing")).toBeNull();
+    expect(screen.queryByTestId("history.tagCard.timestamp")).toBeNull();
+  });
+
+  it("reads one removed thing in the singular", () => {
+    draw([thing("p1", "mira", "", true, 1)]);
+    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+  });
+});
+
 // THE KIND'S OWN ACT IS A DOOR INTO THE COMPOSER (FeedKinds.md:27), and an
 // applicant's every such door answers as the bar's New post does
 // (ApplicantFeed.md:49: the snackbar reads You can post once you're in. AND
