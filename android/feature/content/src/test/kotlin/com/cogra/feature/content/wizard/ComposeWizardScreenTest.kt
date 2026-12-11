@@ -1764,6 +1764,8 @@ class ComposeWizardScreenTest {
 
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Remove it", substring = true).assertIsDisplayed()
+        // A size and its unit never part across lines (copy-voice, *Screens say MB*).
+        compose.onNodeWithText("up to 100 MB.", substring = true).assertIsDisplayed()
     }
 
     // ComposePickedErrors.md:21 and :9: a moving GIF is refused in the board's
