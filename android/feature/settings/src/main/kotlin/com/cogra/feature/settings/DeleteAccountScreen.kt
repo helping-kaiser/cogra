@@ -176,7 +176,7 @@ class DeleteAccountViewModel @Inject constructor(
 
 /**
  * The line above the commitment. No answer is the drawn `That didn't send.
- * Try again.`; a spent deletion mail budget is its own drawn line, the
+ * Try again.`; a spent deletion mail rate limit is its own drawn line, the
  * commitment staying and nothing mailed (ER-G2; `DeleteAccount.md:23`,
  * `DeleteAccountMail.md:15`); a refusal the boards draw no line for reads
  * the house `That didn't go through.`

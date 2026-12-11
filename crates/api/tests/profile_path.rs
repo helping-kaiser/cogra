@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unbudgeted(GC);
+const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
 
 struct Rig {
     pool: PgPool,

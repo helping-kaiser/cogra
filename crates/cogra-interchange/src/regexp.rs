@@ -73,12 +73,13 @@
 //!
 //! A Saxon-derived engine backtracks, so no linear-time bound in the
 //! length of the subject is available by construction, and the guard duty
-//! (´req:xchg:regexp-guard´) is discharged by measurement. Under the
-//! correct anchored matching the classic exponential shapes are real —
-//! `(a+)+b` against thirty characters measured **761 seconds** unbounded
-//! (2026-08-21), where the unanchored search's early-exit optimizations
-//! had masked the blowup at microseconds. The remedy the guard requirement
-//! pre-authorized therefore stands: every match runs under the
+//! (´req:xchg:regexp-guard´) is discharged by measurement. Under anchored
+//! matching nested repetitions cost a high power of the subject's length —
+//! `(a+)+b` needs 25 515 operations against thirty characters, 864 360
+//! against a hundred and 6 788 710 against two hundred, close to the cube
+//! of the length (measured 2026-12-11) — and a pattern may nest deeper.
+//! The remedy the guard requirement pre-authorized therefore stands:
+//! every match runs under the
 //! deterministic operation budget [`OPS_BUDGET`], exhaustion is a loud
 //! refusal and never an answer, and [`tests::pathological_patterns`]
 //! asserts both the speed and the honesty of the refusal. The exposure is
@@ -93,15 +94,14 @@ use crate::error::RegexpError;
 
 /// The operation budget of one [`XsdPattern::is_match`] call.
 ///
-/// Calibrated 2026-08-21 against the pinned engine (debug build): the
-/// conventions' namespace-form pattern costs 253 operations to accept a
-/// 56-character label and 1017 to reject one — rejection is the expensive
-/// direction — while `(a+)+b` against thirty characters exhausts any
-/// budget (761 s unbounded; ×16 more operations per four characters of
-/// subject). 100 000 leaves two orders of magnitude of headroom over the
-/// measured legitimate cases and refuses the exponential shapes in
-/// single-digit milliseconds. Raising it is a recorded decision, not a
-/// tweak: the budget is part of what a verdict means.
+/// Calibrated against the pinned engine (debug build, measured
+/// 2026-12-11): the conventions' namespace-form pattern costs 840
+/// operations to accept a 56-character label and 978 to reject one, while
+/// `(a+)+b` costs 864 360 against a hundred characters and grows close to
+/// the cube of the subject's length. 100 000 leaves two orders of
+/// magnitude of headroom over the measured legitimate cases and refuses
+/// the nested shapes in tens of milliseconds. Raising it is a recorded
+/// decision, not a tweak: the budget is part of what a verdict means.
 pub(crate) const OPS_BUDGET: usize = 100_000;
 
 /// A compiled XSD regular expression, as `.regexp` means it.
@@ -347,6 +347,15 @@ mod tests {
         }
     }
 
+    /// The counted cases after `a{2,3}` are the nullable and ambiguous
+    /// operands, where an engine that tracks one path through the
+    /// repetition loses counts. `(a?){20}a{20}` is the witness: each of the
+    /// twenty iterations of the nullable `a?` may match nothing, so twenty
+    /// `a` are matched with the whole subject left to `a{20}` (958
+    /// operations, measured 2026-12-11), and nineteen or forty-one are not.
+    /// `{0}` admits only the empty match. Five equal alternatives before a
+    /// suffix still reach the count that leaves the suffix its characters.
+    ///
     /// A bounded quantifier admits the counts between its bounds and no others.
     /// ´claim:regexp:a-bounded-quantifier-binds-both-ends´
     #[test]
@@ -355,6 +364,21 @@ mod tests {
         assert!(!p.is_match("a").expect("within budget"));
         assert!(p.is_match("aa").expect("within budget"));
         assert!(p.is_match("aaa").expect("within budget"));
+
+        let nullable = compile("(a?){20}a{20}");
+        assert!(nullable.is_match(&"a".repeat(20)).expect("within budget"));
+        assert!(!nullable.is_match(&"a".repeat(19)).expect("within budget"));
+        assert!(!nullable.is_match(&"a".repeat(41)).expect("within budget"));
+
+        let none = compile("(a?){0}a{0}");
+        assert!(none.is_match("").expect("within budget"));
+        assert!(!none.is_match("a").expect("within budget"));
+
+        let duplicates = compile("(a|a|a|a|a|aa)+ab");
+        assert!(duplicates.is_match("aab").expect("within budget"));
+        assert!(duplicates.is_match("aaab").expect("within budget"));
+        assert!(duplicates.is_match("aaaaaab").expect("within budget"));
+        assert!(!duplicates.is_match("ab").expect("within budget"));
     }
 
     /// A pattern able to match nothing matches the empty subject.
@@ -426,10 +450,10 @@ mod tests {
 
     /// The guard duty (´req:xchg:regexp-guard´): a backtracking engine
     /// offers no linear-time bound, so the budget bounds the walk instead,
-    /// and this measures that it does. Under anchored matching the
-    /// exponential shapes are real — `(a+)+b` against thirty characters
-    /// ran 761 seconds unbounded when first measured — so every case must
-    /// now finish fast, either with an answer or with the budget refusal,
+    /// and this measures that it does. Under anchored matching nested
+    /// repetitions cost a high power of the subject's length — `(x+x+)+y`
+    /// against thirty characters needs 109 819 operations — so every case
+    /// must finish fast, either with an answer or with the budget refusal,
     /// and a refusal is never disguised as "no match".
     ///
     /// A pattern with no linear-time bound finishes inside the budget, answering or refusing but never running on.
@@ -443,7 +467,6 @@ mod tests {
             ("(a|a)*b", "a".repeat(30)),
             ("(x+x+)+y", "x".repeat(30)),
             ("(a|b|ab)*c", "ab".repeat(20)),
-            ("(a?){20}a{20}", "a".repeat(20)),
             ("([a-z]+)+$", "a".repeat(40)),
         ];
 

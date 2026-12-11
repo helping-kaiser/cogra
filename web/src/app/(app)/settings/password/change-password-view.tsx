@@ -10,7 +10,7 @@
 // those checks is the breach. The length and mismatch lines re-check live
 // once they stand; a wrong current password and the breach line stand until
 // the next press. A run of wrong current passwords answers the account's
-// re-authentication budget, said in the whole-act slot above the commit (B7's
+// re-authentication rate limit, said in the whole-act slot above the commit (B7's
 // line, ruled PR-4), as does a press that gets no answer. The commit waits on
 // the three fields with no line above it: the wait explains itself (round 41).
 

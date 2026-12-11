@@ -517,7 +517,7 @@ the carried acts as one batch, each depending on the admission
 Registration and the winning vouch, and the device's poll signs
 them without a prompt. Never earlier: an act signed at
 registration could leave permanent graph content from someone no
-member's edge ever reached. The signing budget is spent at
+member's edge ever reached. The signing rate limit is spent at
 staging, and solvency is left to ordering — the applicant may hold
 no funds yet, and the batch cannot be orderable before the funded
 landing.
@@ -545,7 +545,7 @@ backend then runs the admission sequence:
    address keeps its row even when its account is deleted. Every
    ingestion pass reads the pending burns' settlement. An approval
    that funds a fresh address also spends the inviter's admission
-   funding budget ("Rate limiting" below).
+   funding rate limit ("Rate limiting" below).
 2. **Registration** — the backend prepares the staged
    Registration; the applicant's device **runs the full signing
    handshake on next app open** — pre-commitment, then approval
@@ -899,7 +899,7 @@ before anything about its change. Ended rows go with the spent-secret
 sweep after its retention; past it, a stale link reads as unknown.
 
 Request and Resend mail addresses of the caller's choosing, so both
-spend a per-account mail budget ("Rate limiting" below), which
+spend a per-account mail rate limit ("Rate limiting" below), which
 answers visibly with `RATE_LIMITED` and sends nothing.
 
 If the new address gets registered by someone else before both sides
@@ -1172,7 +1172,7 @@ blob's posture.
   stored hash, never against anything cached on the device, so
   after a reset or a change elsewhere the old password cannot
   unlock. The re-proof spends the account's re-authentication
-  budget ("Rate limiting"). Sign-in releases before it commits the
+  rate limit ("Rate limiting"). Sign-in releases before it commits the
   new session's tokens, so no signed-in screen ever reads a locked
   slot.
 - **Never spent, never rotated, never revoked.** A release hands
@@ -1246,10 +1246,10 @@ limits survive restarts and hold across instances.
 - Password-reset requests — limited per IP and per account.
 - Verification-email resend — limited per account.
 - Account-deletion requests (`requestAccountDeletion`) — limited per
-  account. The caller is authenticated, so the budget answers
+  account. The caller is authenticated, so the rate limit answers
   visibly.
 - Email-change requests and resends (`requestEmailChange`,
-  `resendEmailChange`) — one mail budget each, per account; visible
+  `resendEmailChange`) — one mail rate limit each, per account; visible
   for the same reason.
 - Device-lock issues (`issueDeviceLock`) — limited per account,
   with a cap on the locks one account holds at once: issuing
@@ -1259,24 +1259,24 @@ limits survive restarts and hold across instances.
 - Token confirmations (`verifyEmail`, `confirmPasswordReset`,
   `confirmEmailChange`, `confirmAccountDeletion`) and the reset link's
   read-only checks (`passwordResetLink`, `passwordResetLinkCheck`) —
-  one per-IP budget. The
-  tokens are high-entropy; the budget bounds guessing anyway, and a
+  one per-IP rate limit. The
+  tokens are high-entropy; the rate limit bounds guessing anyway, and a
   check that answered for free would be a guessing oracle beside it.
 
 A tripped limit is a transport-tier `RATE_LIMITED` fault
 (api-spec.md "Errors are tiered") — with one deliberate
-exception: **the email-keyed per-account budgets never answer
+exception: **the email-keyed per-account rate limits never answer
 visibly.** They are keyed by the submitted email whether or not
-an account exists, and on the silent verbs a tripped budget returns the
+an account exists, and on the silent verbs a tripped rate limit returns the
 same `ok: true` and just stops sending — a visible refusal would
 reopen the enumeration channel those verbs exist to close. The
 login backoff refuses visibly, but arms identically for unknown
 emails, and serves no retry-after figure.
 
-Signing acts are not auth endpoints: their per-account budget is
+Signing acts are not auth endpoints: their per-account rate limit is
 spent at prepare and refuses as a `WRITE_RULE_FAILED` userError,
 never `RATE_LIMITED` (api-spec.md "Conventions" — the signing
-budget). The admission funding budget is priced the same way: per
+rate limit). The admission funding rate limit is priced the same way: per
 voucher, spent only by approvals that fund a fresh address — the
 community fund's outflow — and refused with the approval batch,
 whole, before anything is burned. It is per voucher rather than
@@ -1296,8 +1296,8 @@ switches derivation to the proxy-set header (rightmost
 `X-Forwarded-For` hop — [development.md](development.md));
 forwarded headers are never trusted otherwise. Under a header source,
 a request without a usable header is refused as `BAD_INPUT`: the
-socket peer is then the proxy or a sibling service, and keying budgets
-by it would pool every such caller into one budget.
+socket peer is then the proxy or a sibling service, and keying rate limits
+by it would pool every such caller into one rate limit.
 
 Abuse mitigation lives at the API edge, not in the graph primitives — same
 framing as [moderation.md](../instances/moderation.md).

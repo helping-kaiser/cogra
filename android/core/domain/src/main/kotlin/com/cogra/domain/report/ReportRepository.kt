@@ -11,7 +11,7 @@ import java.time.Instant
 interface ReportRepository {
     /**
      * Reports one post, comment or profile — never the reader's own. Success
-     * answers when it was sent. A spent daily budget is a RATE_LIMITED
+     * answers when it was sent. A spent daily rate limit is a RATE_LIMITED
      * refusal and an unknown or own target a refusal at `target`: nothing
      * was mailed either way.
      */
