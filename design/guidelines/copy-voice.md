@@ -1249,7 +1249,10 @@ a quick answer never flashes a word.
   one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
   `3h`, the name saying what it is. An opinion signed with no side reads
   `Opinion`, and the rest of a batch that landed in part reads the kind of
-  what the batch was about (jakob 2026-12-11). A walk-back's `Retry` signs the walk-back. A vouch left behind a taken approval is a row
+  what the batch was about (jakob 2026-12-11). A walk-back's `Retry` signs the walk-back. A pick whose dialog was never
+  asked: its `Retry` opens the pad where that thing lives, the post's
+  page, the profile, the tag's page or the comment in its thread (jakob
+  2026-12-11). A vouch left behind a taken approval is a row
   of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
@@ -1704,7 +1707,8 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   locked exactly as while it signs: the way out reads `Close`, the fact rows
   and fields do not open, a pad's field does not move. `Close` leaves, and
   the act stands as a row on `DidntSign` in the same words, its `Retry`
-  asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
+  asking first; an act whose no word back arrives only after `Close`
+  reads the same on its row (jakob 2026-12-11). **Drawn** on `NetworkError`'s, `PadFailed`'s,
   `SeveranceConfirm`'s and `EditCompose`'s `no-word-back` (*blessed (jakob
   2026-12-03, questions 9 and 10)*). A removal signs nothing and asking it
   again answers the same, so its dialog has the first state alone (round

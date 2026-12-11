@@ -50,9 +50,9 @@ ALWAYS the profile change's row reads One picture didn't upload. in didntSign.un
 
 WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
 
-WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target with the dialog it owes over it AND NEVER the pick is signed without the dialog
+WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target where that thing lives, a post's detail, a person's profile, a tag's page or a comment in its thread, landed on, by the doors the profile's activity uses (Profile) (jakob 2026-12-11), with the dialog it owes over it AND NEVER the pick is signed without the dialog
 
-ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's surface was closed after its approval got no word back
+ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's approval got no word back, before or after its surface closed (jakob 2026-12-11)
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 

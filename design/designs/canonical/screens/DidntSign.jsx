@@ -57,7 +57,9 @@
 
    A PICK THAT DID NOT SIGN BECAUSE ITS DIALOG WAS NEVER ASKED (26): its row
    is an opinion's row like any other, and its `Retry` opens the pad at the
-   pick with the dialog over it.
+   pick with the dialog over it, where that thing lives: the post's page,
+   the profile, the tag's page, the comment in its thread, the doors the
+   profile's activity uses (jakob 2026-12-11).
 
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
    first, the kept picks' batch its oldest row (round 82: it takes the sixth
