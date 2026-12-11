@@ -1194,7 +1194,8 @@ private fun CommentCardBody(
         )
     }
     if (comment.landing.isPending) {
-        PendingMarker(testTag = "comment_pending_${comment.id}")
+        // Registered on the thread (ReplySettled, round 87): `postDetail.threadSheet.commentCard.pending`.
+        PendingMarker(testTag = (node / "pending").tag)
     }
 }
 

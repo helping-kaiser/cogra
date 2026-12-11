@@ -1498,9 +1498,11 @@ class ContentScreensTest {
         )
         openComments()
         compose.onNodeWithTag("detail_pending").assertDoesNotExist()
-        compose.onNodeWithTag("comment_pending_c1").assertExists()
+        compose.onNodeIn(threadCard("c1"), "postDetail.threadSheet.commentCard.pending", useUnmergedTree = true)
+            .assertExists()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
-        compose.onNodeWithTag("comment_pending_c2").assertDoesNotExist()
+        compose.onNodeIn(threadCard("c2"), "postDetail.threadSheet.commentCard.pending", useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test
