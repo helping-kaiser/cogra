@@ -8092,13 +8092,15 @@ Closed 2026-12-11, (a) (jakob 2026-12-11, c5): a no-break space stands between a
 unit on every surface, the rule in copy-voice's *Screens say MB* and drawn in the two video lines,
 `up to 100 MB.` and `up to 50 MB.`; the picture's line left with its state (round 87).
 
-### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10**
+### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 The inspection round, item 18. At the house snackbar's place on the stream (80px off the screen's foot)
 the two-line `Can't reach the server — this may or may not have gone through.` rises over the caption's
 last line and its `More` opener (`Reel`'s `no-word-back`, 390px); the one-line messages clear it. Options:
 (a) as drawn, the snackbar standing over the caption while it shows; (b) the caption rises above the
 snackbar while it shows; (c) the stream's snackbar sits lower. Nothing changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, a5): the two-line error snackbar stands over the caption's
+`More` as drawn, the caption back as soon as the bar goes; nothing drawn or written changes (round 87).
 
 ### 397 · Elements that carry two flow numbers · *design* · **filed 2026-12-10**
 
