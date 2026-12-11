@@ -107,7 +107,7 @@ describe("DeleteAccountMail", () => {
     );
   });
 
-  it("a_spent_mail_budget_says_too_many_tries_above_resend_and_sends_nothing", async () => {
+  it("a_spent_mail_rate_limit_says_too_many_tries_above_resend_and_sends_nothing", async () => {
     server.use(
       gqlLink.mutation("RequestAccountDeletion", () =>
         HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] }),
