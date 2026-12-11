@@ -188,7 +188,6 @@ class ThreadDoorsBackTest {
         waitForTag(THREAD_CARD)
     }
 
-
     // -- Saved --
 
     /** TagPage.md:89 — Saved's thread chip: Back to the comments, never Back to Saved; back lands on Saved, the thread up. */
