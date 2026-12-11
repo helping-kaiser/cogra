@@ -139,7 +139,7 @@ function reportHandler(answer: ReportAnswer) {
       targets.push(variables.target as string);
       if (answer === "no-answer") return HttpResponse.error();
       if (answer === "rate-limited") {
-        // A spent budget rides the transport tier (api-spec `sendReport`).
+        // A spent rate limit rides the transport tier (api-spec `sendReport`).
         return HttpResponse.json({
           data: null,
           errors: [{ message: "rate limited; retry later", extensions: { code: "RATE_LIMITED" } }],

@@ -71,7 +71,7 @@ export function ResetForm() {
  * stands before the check answers"), so while the read-only check is out the
  * page stands bare under no header for 200ms, then `Loading…` heads the column
  * (`:7`). A check that does not answer with the link — no answer, an answered
- * fault, the budget's refusal (`:9-13`) — stands as the link chip's fault in
+ * fault, the rate limit's refusal (`:9-13`) — stands as the link chip's fault in
  * the form's place, NEVER the form, and its Retry checks the same link again
  * (`:15`).
  */
@@ -94,7 +94,7 @@ function ResetCheck({ token, onAnswer }: { token: string; onAnswer: (answer: Lin
     void checkPasswordResetLink(client, token.trim()).then((outcome) => {
       if (cancelled) return;
       // ResetNew.md:11 — a read's two answers, none and a fault, read alike;
-      // an answered refusal that is not the budget's is no link either.
+      // an answered refusal that is not the rate limit's is no link either.
       if (outcome.kind !== "success") setFault(linkFaultOf(outcome));
       else answer.current(outcome.value === null ? { live: false } : { live: true, email: outcome.value });
     });

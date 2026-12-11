@@ -75,7 +75,7 @@ class DeleteAccountMailViewModel @Inject constructor(
      * `Resend the link`: the same request again, with the choice the request
      * screen recorded — it supersedes the earlier one, so its link dies and
      * never two stand (`DeleteAccountMail.md:13`, `:21`). Answered, the
-     * snackbar names the address; a spent budget says its line above the
+     * snackbar names the address; a spent rate limit says its line above the
      * Resend instead and sends nothing (`:15`).
      */
     fun onResend(includeContent: Boolean) {

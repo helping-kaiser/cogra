@@ -14,7 +14,7 @@ use api::deletion::{self, Tick};
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
-use api::ratelimit::{RateLimitConfig, SigningBudget};
+use api::ratelimit::{RateLimitConfig, SigningRateLimit};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
@@ -1363,7 +1363,7 @@ async fn registered_applicant(rig: &WireRig, inviter: &Member, handle: &str) -> 
         &rig.pool,
         &StandInBoundary(rig.standin.clone()),
         &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
+        &SigningRateLimit::UNLIMITED,
         inviter.id,
         &[Approval {
             application: path,

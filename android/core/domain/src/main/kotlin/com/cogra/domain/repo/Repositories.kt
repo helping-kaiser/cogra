@@ -160,7 +160,7 @@ interface AccountRepository {
     /**
      * The anonymous, read-only check of a reset link (`passwordResetLinkCheck`):
      * true while the link is live. Used, expired and unknown all answer false
-     * alike; a tripped token-confirmation budget is a RATE_LIMITED refusal.
+     * alike; a tripped token-confirmation rate limit is a RATE_LIMITED refusal.
      */
     suspend fun passwordResetLinkCheck(token: String): Outcome<Boolean>
 

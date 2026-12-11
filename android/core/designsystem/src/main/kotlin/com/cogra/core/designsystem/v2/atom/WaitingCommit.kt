@@ -69,7 +69,7 @@ fun rememberWaitedPast(active: Boolean, millis: Long): Boolean {
  * and the line goes. A form whose board draws no line passes a null
  * [reason] (`ChangePassword.md`: disabled "with no line above it").
  *
- * A form's own fault — no answer, a spent budget, a change that ran out —
+ * A form's own fault — no answer, a spent rate limit, a change that ran out —
  * stands in the same column above the commit ([fault], `SignInError`'s
  * slot: `bodyMedium` in the failure voice, announced), the fields keeping
  * what was typed and the commit being the retry.

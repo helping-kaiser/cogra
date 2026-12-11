@@ -2,7 +2,7 @@
 // Verified.jsx `FAULT`, their `link` chip; ResetNew.md:9-15, Verified.md:25-31):
 // the fault family's one shape, leading the column in the screen's place — the
 // line over an OUTLINED `Retry`, sized to its word, 12px under it — and never
-// the form or the mark. `limited` is the check refused by its budget, `fault`
+// the form or the mark. `limited` is the check refused by its rate limit, `fault`
 // the check with no answer; each is its own `<prefix>.fault` copy keyed by the
 // chip's value (nodes.json `ResetNew`, `Verified`).
 
@@ -20,7 +20,7 @@ export type LinkFault = "limited" | "fault";
 export const LINK_UNCHECKED_LINE = "Can't reach the server — this link can't be checked right now.";
 
 /**
- * Which fault a check that did not answer with the link reads: its budget's
+ * Which fault a check that did not answer with the link reads: its rate limit's
  * refusal, or the no-answer line every other unusable answer shares.
  */
 export function linkFaultOf(outcome: Outcome<unknown>): LinkFault {
