@@ -155,7 +155,7 @@ class AvatarSealScreenTest {
     @Test
     fun theWriteRuleIsItsNoticeWithNotNow() {
         render(atRest.copy(fault = ProfileSealFault.WriteRule))
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithTag("avatar_seal_write_rule_help").assertExists()
         compose.onNodeWithTag("avatar_seal_retry").assertDoesNotExist()
         compose.onNodeWithTag("avatar_seal_not_now").performScrollTo().performClick()

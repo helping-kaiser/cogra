@@ -1230,9 +1230,9 @@ class StancePadTest {
     @Test
     fun theWriteRulesNoticeStandsWhereTheLandingAndCommitRowWere() {
         show(open.copy(writeRule = true, standing = heldStanding))
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(
-            "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+            "Only so much can be signed in a short time. Nothing was signed or spent.",
         ).assertExists()
         compose.onNodeWithTag("${TAG}_stance_set").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_stance_cancel").assertDoesNotExist()
@@ -1255,7 +1255,7 @@ class StancePadTest {
     @Test
     fun aRefusedHoldSaysSoQuietlyWithNoRetry() {
         show(StanceControlState(standing = heldStanding, writeRule = true))
-        compose.onNodeWithTag("${TAG}_stance_row").assertTextEquals("You can't sign right now.")
+        compose.onNodeWithTag("${TAG}_stance_row").assertTextEquals("Signing limit reached for now.")
         compose.onNodeWithTag("${TAG}_stance_row_retry", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -1442,7 +1442,7 @@ class StancePadTest {
     fun theWriteRulesNoInTheAlternatesIsTheNoticeAndNotNow() {
         show(alternates.copy(standing = heldStanding, writeRule = true))
         compose.onNodeWithTag("${TAG}_stance_write_rule").assertExists()
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithTag("${TAG}_stance_write_rule_help").assertExists()
         compose.onNodeWithTag("${TAG}_stance_landing").assertDoesNotExist()
         for (gone in listOf("set", "cancel", "sever")) {

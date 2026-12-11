@@ -299,7 +299,7 @@ fun ProfileEditScreen(
 
 /**
  * The write rule's refusal at Save's preparation (ProfileEdit.md:55-61, the
- * board's `refused`): `You can't sign right now.` on Save in the quiet voice,
+ * board's `refused`): `Signing limit reached for now.` on Save in the quiet voice,
  * announced politely as a status, never the failure voice, with its "?"
  * opening `Why signing waits` — its second paragraph the reading for a surface
  * that keeps no draft (:57).
@@ -333,7 +333,7 @@ private fun WriteRuleAtSave() {
 }
 
 /** The write rule's line on Save (ProfileEdit.md:55; copy-voice). */
-internal const val WRITE_RULE_AT_SAVE = "You can't sign right now."
+internal const val WRITE_RULE_AT_SAVE = "Signing limit reached for now."
 
 /**
  * One picture with the two things you can do to it: replace it, or go

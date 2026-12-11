@@ -404,7 +404,7 @@ class CommentEditTest {
             )
         }
 
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(EDIT_WRITE_RULE_FACT).assertExists()
         compose.onNodeWithText("Retry").assertDoesNotExist()
         compose.onNodeWithTag("commentEdit.sign").assertDoesNotExist()

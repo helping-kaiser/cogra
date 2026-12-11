@@ -75,7 +75,7 @@ import com.cogra.feature.content.wizard.uploadsRefused
  * comment edit and 2026-10-16 for the post edit).
  */
 const val EDIT_WRITE_RULE_FACT =
-    "Each signing is paid for, and there's only so much to go around at a time. " +
+    "Only so much can be signed in a short time. " +
         "Nothing was signed or spent — your edit is still here."
 
 /** The clip's quiet line where an add control would stand (copy-voice, *Staging a video*: the edit's trim). */
@@ -346,7 +346,7 @@ internal fun RefusedFileRows(refused: List<RefusedPick>, onDismiss: (Int) -> Uni
 
 /**
  * The write rule's notice in the commit's place (copy-voice, *Faults by
- * code*): `You can't sign right now`, its fact ending on what is true of an
+ * code*): `You've reached the signing limit`, its fact ending on what is true of an
  * edit, its "?" — `Why signing waits`, the edit's clause — and `Not now` back
  * to the edit with the changes as they were. NEVER Retry, and never a kept
  * draft (EditCompose.md, CommentEdit.md).

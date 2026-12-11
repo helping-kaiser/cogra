@@ -123,7 +123,7 @@ class EmptySignConfirmTest {
     fun theWriteRulesNoIsTheQuietLineTheActDimmedAndNoRetry() {
         show(EmptySignPrompt(writeRule = true))
         compose.onNodeWithTag("${TAG}_empty_sign_write_rule")
-            .assertTextEquals("You can't sign right now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").assertIsNotEnabled()
             .performClick()

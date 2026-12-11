@@ -953,7 +953,7 @@ class ContentScreensTest {
     }
 
     /**
-     * EditCompose.md: the notice You can't sign right now takes the commit's
+     * EditCompose.md: the notice You've reached the signing limit takes the commit's
      * place AND the notice's fact ends Nothing was signed or spent — your edit
      * is still here. AND the way out reads Not now AND NEVER the notice says a
      * draft is kept AND NEVER Retry appears.
@@ -962,7 +962,7 @@ class ContentScreensTest {
     fun theWriteRuleNoticeTakesTheCommitsPlace() {
         renderComposer(PostEditUiState(postId = "p1", body = "b", recordStaged = true, writeRuleRefused = true))
         compose.onNodeWithTag("post_edit_write_rule").assertExists()
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(EDIT_WRITE_RULE_FACT).assertExists()
         assertThat(EDIT_WRITE_RULE_FACT).endsWith("Nothing was signed or spent — your edit is still here.")
         compose.onNodeWithTag("post_edit_not_now").assertTextContains("Not now")
