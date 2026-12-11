@@ -278,6 +278,8 @@ function writeDown(signing: Signing): void {
       }),
     )
     .catch(() => null);
+  const written = signing.entry;
+  signing.ops = signing.ops.then(() => written).then(() => undefined);
 }
 
 /** The refused picture's row leaves at the next profile change (DidntSign.md:39). */
@@ -348,22 +350,24 @@ export async function signProfileChange(
   if (outcome.kind === "taken" && worn !== undefined && by !== null && tokenStore.activeAccountId() === by) {
     laySignedProfile(by, worn, mine);
   }
+  // A later change was pressed meanwhile — another account's, it may be:
+  // the slot is that change's now.
+  if (mine === signings) {
+    publish(null);
+    if (signing.closed && outcome.kind === "taken") {
+      landed += 1;
+      if (isOwners()) carrySnackbar(PROFILE_SIGNED);
+    }
+  }
   // THE CLOSED CHANGE'S ENTRY, whichever change holds the head's slot now:
-  // taken or expired, it goes and nothing shows here (the expiry is the
-  // feed's card, raised above); anything else, it becomes the change's row.
+  // taken or expired, it goes and nothing shows (the expiry is the feed's
+  // card, raised above); anything else, it becomes the change's row. A tab
+  // closed before this write leaves the entry to the next load's one ask.
   if (signing.closed) {
     if (outcome.kind === "taken" || outcome.kind === "expired") await onEntry(signing, (entry) => entry.taken());
     else if (outcome.kind === "dropped" && outcome.refused === true) {
       await onEntry(signing, (entry) => entry.failed("pictureRefused", { kind: "none" }));
     } else await onEntry(signing, async (entry) => entry.failed("failed", await retryOf(signing)));
-  }
-  // A later change was pressed meanwhile — another account's, it may be:
-  // the slot is that change's now.
-  if (mine !== signings) return outcome;
-  publish(null);
-  if (signing.closed && outcome.kind === "taken") {
-    landed += 1;
-    if (isOwners()) carrySnackbar(PROFILE_SIGNED);
   }
   return outcome;
 }
