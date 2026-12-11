@@ -284,9 +284,24 @@ generic transport failure.
 **The fold bound is enforced, not assumed.** Fifty is the
 write-side cap on one author's standing set per artifact, per
 fold family — so a fold list cannot serve more rows than it was
-priced for, and the budget is a bound on the server's work rather
-than a hope about it. A gallery's bound is enforced the same way,
-by the cap prepare refuses past.
+priced for, and the budget bounds the rows a request reads rather
+than hoping about them. A gallery's bound is enforced the same way,
+by the cap prepare refuses past. Complexity counts fields and rows;
+it bounds one request's work only where every field's work is a
+row count, which is why the reach reads carry a price of their own.
+
+**A request carries at most two reach reads.** `feedSlice`,
+`feedRanking`, `feedTrace` and `search` with `order: RANKED` each
+walk the viewer's whole reach at the pinned epoch, or relay to the
+ranker container, which reads that reach back through the slice:
+work that grows with the network, not with the selection, so no row
+count prices it. Each costs just over a third of the ceiling
+(23 334) on top of its selection, so two fit in one request and a
+third — an alias or any mix of the four — is "Query is too
+complex." The price reads the request's variables, so an order
+bound through `$order` is priced like a literal one. No client
+operation carries more than one. How often a client may send them
+is the rate limits' matter, not the budget's.
 
 **A list of mixed kinds is priced at the sum of its kinds.** A
 selection on a union list prices every row at the cost of every
@@ -303,10 +318,10 @@ its dearest kind needs a cost calculator of CoGra's own
 as the corpus shrinks** — a ceiling admits what the clients
 actually send, never a legacy high-water mark. Both are derived
 from replaying every committed operation of both clients against
-the schema; the heaviest is the Android post-detail read at
-49 671 complexity and 9 levels, and 70 000 is the smallest round
-ten-thousand above the 1.4× floor (69 540) the standing test
-enforces. A thread arrives at its comments
+the schema; the heaviest is the Android history page at
+29 603 complexity and 9 levels, and 1.4× of it (41 445) stays
+under the ceiling of 70 000, as the standing test enforces. A
+thread arrives at its comments
 collapsed behind `totalCount` rather than carrying a page of
 replies (Q49): the reader unfolds a branch with its own
 `CommentReplies` read, so a post-detail read prices its comments

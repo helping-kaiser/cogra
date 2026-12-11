@@ -73,12 +73,17 @@ fn default_page_size() -> usize {
 /// visitor prices every branch of a document whatever its flags say, so
 /// leaving them unset measures the worst case, which is what a ceiling
 /// has to admit.
+///
+/// `order` is bound to `RANKED`, the dearer of the two: a ranked search
+/// is a reach read and carries its price (`schema::REACH_READ_COST`), so
+/// the search documents are measured as the ranked read they can be.
 fn page_variables() -> serde_json::Value {
     let page = default_page_size();
     serde_json::json!({
         "first": page,
         "commentsFirst": page,
         "limit": null,
+        "order": "RANKED",
     })
 }
 
@@ -740,9 +745,10 @@ async fn a_nodes_read_is_priced_at_its_batch(pool: PgPool) {
 
 /// The extraction is load-bearing — an operation silently dropped would
 /// make the guards above pass by not looking. Both corpora carry the
-/// post-detail read, which is the heaviest document either client sends.
+/// post-detail read, the feed ranking, the reply read and the post
+/// prepare.
 ///
-/// The extraction is load-bearing, an operation silently dropped making the guards pass by not looking, so both corpora are checked to carry the heaviest document either client sends.
+/// The extraction is load-bearing, an operation silently dropped making the guards pass by not looking, so both corpora are checked to carry the reads the guards exist for.
 /// ´claim:budgets:the-corpora-carry-what-the-guards-read-them-for´
 #[test]
 fn the_corpora_carry_the_operations_they_are_read_for() {
