@@ -17,6 +17,7 @@ import com.cogra.domain.testing.TestKindHooks
 import com.cogra.domain.testing.stagedWrite
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DidntSignRetryingTest {
 
     private val store = InMemoryDidntSignStore()
@@ -51,7 +53,7 @@ class DidntSignRetryingTest {
         staged = server,
         feeders = setOf(feeder, kept),
         kinds = setOf(profileKind),
-        scope = scope.backgroundScope,
+        scope = scope,
     )
 
     private suspend fun add(
