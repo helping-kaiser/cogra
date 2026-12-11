@@ -536,8 +536,8 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expect(await screen.findByTestId("post-pending")).toHaveTextContent("Still settling");
-    expect(screen.getByTestId("comment-pending-c1")).toHaveTextContent("Still settling");
-    expect(screen.queryByTestId("comment-pending-c2")).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c1"))).toHaveTextContent("Still settling");
+    expect(screen.queryByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c2"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.card.body"))).toHaveTextContent("The body");
     expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Just signed");
   });
@@ -556,7 +556,7 @@ describe("PostView", () => {
     );
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
-    const pending = await screen.findByTestId("comment-pending-c1");
+    const pending = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c1"));
     expect(pending).toHaveTextContent(/^Still settling$/);
     const edited = screen.getByTestId("comment-edited-c1");
     const tags = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine", "c1"));
@@ -869,7 +869,7 @@ describe("PostView", () => {
 
   // ReportConfirm.md:15: the day's reports spent keeps the sheet up with the
   // too-many line in it, Report keeping its word, never the snackbar.
-  it("a_rate_limited_report_says_too_many_tries_in_the_sheet_and_keeps_report", async () => {
+  it("a_rate_limited_report_says_the_not_a_retry_line_in_the_sheet_and_keeps_report", async () => {
     server.use(
       ...thread("someone-else", []),
       gqlLink.mutation("SendReport", () =>
@@ -888,7 +888,7 @@ describe("PostView", () => {
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
     const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^Too many tries\. Wait a little, then try again\.$/,
+      /^You've reached the limit for now\. Try again in a little while\.$/,
     );
     expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(sheet.open).toBe(true);
@@ -3195,7 +3195,7 @@ describe("PostView", () => {
       // a fresh write wears — a refetch alone would have left the thread
       // looking unchanged.
       expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("Mine, settling");
-      expect(screen.getByTestId("comment-pending-r1")).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.pending"))).toBeInTheDocument();
       expect(screen.getByTestId("postDetail.threadSheet")).toBeVisible();
       expect(screen.getByTestId("postDetail.snackbar")).toHaveTextContent("still settling");
       expect(screen.getByTestId("postDetail.snackbar.message")).toHaveTextContent("still settling");

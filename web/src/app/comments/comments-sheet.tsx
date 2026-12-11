@@ -1117,7 +1117,9 @@ export function CommentsSheet({
               Edited
             </p>
           )}
-          {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
+          {isPending(comment) && (
+            <PendingMarker testId={`comment-pending-${comment.id}`} node={part(card, "pending")} />
+          )}
           {/* ONE ACTION ROW (the thread's CommentCard, CommentRemoved): the
               comment's own stance control (design.md §6) leads and Reply stands
               at the row's far end — one spread row, as the feed's comment card
