@@ -8,6 +8,7 @@ import type { ApolloClient } from "@apollo/client";
 import {
   ApproveActsDocument,
   HostPublicKeyDocument,
+  PendingStagedWritesPageDocument,
   PrepareSeveranceDocument,
   PrepareStanceDocument,
   StagedWriteDocument,
@@ -15,7 +16,7 @@ import {
   type RecordFamily,
   type StagedWriteState,
 } from "@/__generated__/graphql";
-import { failed, fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
+import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 
 /** The one staged-write shape the signer consumes, across operations. */
 export type StagedWriteView = {
@@ -185,4 +186,35 @@ export async function fetchStagedWrite(
   );
   if (fetched.kind !== "success") return fetched;
   return success(fetched.value.stagedWrite === null ? null : toView(fetched.value.stagedWrite));
+}
+
+/** How many pages the pending set may take before the read gives up (50 apiece). */
+const PENDING_MAX_PAGES = 20;
+
+/**
+ * Every act of the viewer's still mid-handshake, across devices
+ * (`User.stagedWrites`), read to its last page. A set longer than the read
+ * takes is no answer: a caller deciding that nothing is staged must never
+ * decide it from part of the set.
+ */
+export async function fetchPendingStagedWrites(client: ApolloClient): Promise<Outcome<StagedWriteView[]>> {
+  const writes: StagedWriteView[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < PENDING_MAX_PAGES; page += 1) {
+    const fetched = await viewerField(
+      () =>
+        client.query({
+          query: PendingStagedWritesPageDocument,
+          variables: { after },
+          fetchPolicy: "network-only",
+        }),
+      (data) => data.me?.stagedWrites,
+    );
+    if (fetched.kind !== "success") return fetched;
+    writes.push(...fetched.value.edges.map((edge) => toView(edge.node)));
+    if (!fetched.value.pageInfo.hasNextPage) return success(writes);
+    after = fetched.value.pageInfo.endCursor ?? null;
+    if (after === null) break;
+  }
+  return failed(new Error("the pending staged writes were not read to their end"));
 }
