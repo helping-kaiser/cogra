@@ -78,15 +78,15 @@ class DidntSignStoreImpl @Inject constructor(
             // THE ORDER THEY WERE WRITTEN IN, strictly: the tie-break of two
             // presses in one millisecond (DidntSign.md:5).
             val order = (held.maxOfOrNull { it.order } ?: 0L) + 1
-            val stored = StoredRow(
+            val stored = RowRecord(
                 id = id,
                 kind = row.kind.name,
                 name = row.name,
-                mark = StoredMark.of(row.mark),
+                mark = RowMark.of(row.mark),
                 pressedAt = row.pressedAt,
                 order = order,
                 state = state.name,
-                retry = StoredRetry.of(row.retry),
+                retry = RowRetry.of(row.retry),
                 rev = 0,
                 process = process,
             )
@@ -115,7 +115,7 @@ class DidntSignStoreImpl @Inject constructor(
                         } else {
                             stored.copy(
                                 state = state?.name ?: stored.state,
-                                retry = retry?.let(StoredRetry::of) ?: stored.retry,
+                                retry = retry?.let(RowRetry::of) ?: stored.retry,
                                 process = if (settled) null else stored.process,
                                 rev = stored.rev + 1,
                             )
@@ -147,7 +147,7 @@ class DidntSignStoreImpl @Inject constructor(
 internal fun didntSignKey(account: String): String = "didnt_sign:$account"
 
 @Serializable
-private data class StoredMark(val kind: String, val url: String? = null, val handle: String? = null) {
+private data class RowMark(val kind: String, val url: String? = null, val handle: String? = null) {
     fun toDomain(): DidntSignMark? = when (kind) {
         COVER -> DidntSignMark.Cover(url)
         PERSON -> handle?.let { DidntSignMark.Person(it, url) }
@@ -158,16 +158,16 @@ private data class StoredMark(val kind: String, val url: String? = null, val han
 
     companion object {
         fun of(mark: DidntSignMark) = when (mark) {
-            is DidntSignMark.Cover -> StoredMark(COVER, url = mark.url)
-            is DidntSignMark.Person -> StoredMark(PERSON, url = mark.avatarUrl, handle = mark.handle)
-            DidntSignMark.Comment -> StoredMark(COMMENT)
-            DidntSignMark.KeptBatch -> StoredMark(KEPT)
+            is DidntSignMark.Cover -> RowMark(COVER, url = mark.url)
+            is DidntSignMark.Person -> RowMark(PERSON, url = mark.avatarUrl, handle = mark.handle)
+            DidntSignMark.Comment -> RowMark(COMMENT)
+            DidntSignMark.KeptBatch -> RowMark(KEPT)
         }
     }
 }
 
 @Serializable
-private data class StoredRetry(
+private data class RowRetry(
     val kind: String,
     val writeIds: List<String> = emptyList(),
     val feeder: String? = null,
@@ -190,13 +190,13 @@ private data class StoredRetry(
 
     companion object {
         fun of(retry: DidntSignRetry) = when (retry) {
-            is DidntSignRetry.Staged -> StoredRetry(STAGED, retry.writeIds).with(retry.content)
-            is DidntSignRetry.Kept -> StoredRetry(KEPT, retry.writeIds)
-            is DidntSignRetry.Unstaged -> StoredRetry(UNSTAGED).with(retry.content)
-            DidntSignRetry.None -> StoredRetry(NONE)
+            is DidntSignRetry.Staged -> RowRetry(STAGED, retry.writeIds).with(retry.content)
+            is DidntSignRetry.Kept -> RowRetry(KEPT, retry.writeIds)
+            is DidntSignRetry.Unstaged -> RowRetry(UNSTAGED).with(retry.content)
+            DidntSignRetry.None -> RowRetry(NONE)
         }
 
-        private fun StoredRetry.with(content: FeederContent) = copy(
+        private fun RowRetry.with(content: FeederContent) = copy(
             feeder = content.feeder,
             version = content.version,
             data = Base64.getEncoder().encodeToString(content.data),
@@ -205,16 +205,16 @@ private data class StoredRetry(
 }
 
 @Serializable
-private data class StoredRow(
+private data class RowRecord(
     val id: String,
     val kind: String,
     val name: String,
-    val mark: StoredMark,
+    val mark: RowMark,
     val pressedAt: Long,
     /** Written strictly after every row before it. */
     val order: Long,
     val state: String,
-    val retry: StoredRetry,
+    val retry: RowRetry,
     /** Bumped by every change: a sweep removes only the row it read. */
     val rev: Long,
     /** The process that wrote an in-flight entry; null on rows. */
@@ -222,16 +222,16 @@ private data class StoredRow(
 )
 
 /** A stored row read back whole, with the order it sorts by. */
-private class Decoded(val entry: DidntSignEntry, val order: Long)
+private class DecodedRow(val entry: DidntSignEntry, val order: Long)
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private fun encode(rows: List<StoredRow>): ByteArray = json.encodeToString(rows).encodeToByteArray()
+private fun encode(rows: List<RowRecord>): ByteArray = json.encodeToString(rows).encodeToByteArray()
 
-private fun decodeStored(bytes: ByteArray?): List<StoredRow> {
+private fun decodeStored(bytes: ByteArray?): List<RowRecord> {
     if (bytes == null) return emptyList()
     return try {
-        json.decodeFromString<List<StoredRow>>(bytes.decodeToString())
+        json.decodeFromString<List<RowRecord>>(bytes.decodeToString())
     } catch (_: SerializationException) {
         emptyList()
     } catch (_: IllegalArgumentException) {
@@ -240,12 +240,12 @@ private fun decodeStored(bytes: ByteArray?): List<StoredRow> {
 }
 
 /** Newest first (DidntSign.md:5): the later press, and of two in one millisecond the later written. */
-private fun decode(bytes: ByteArray?): List<Decoded> = decodeStored(bytes)
+private fun decode(bytes: ByteArray?): List<DecodedRow> = decodeStored(bytes)
     .mapNotNull { it.toDomain() }
-    .sortedWith(compareByDescending<Decoded> { it.entry.row.pressedAt }.thenByDescending { it.order })
+    .sortedWith(compareByDescending<DecodedRow> { it.entry.row.pressedAt }.thenByDescending { it.order })
 
 /** A row this build cannot name — an unknown kind, state, mark or retry — is no row. */
-private fun StoredRow.toDomain(): Decoded? {
+private fun RowRecord.toDomain(): DecodedRow? {
     val kind = DidntSignKind.entries.firstOrNull { it.name == kind } ?: return null
     val state = DidntSignState.entries.firstOrNull { it.name == state } ?: return null
     val row = DidntSignRow(
@@ -257,7 +257,7 @@ private fun StoredRow.toDomain(): Decoded? {
         state = state,
         retry = retry.toDomain() ?: return null,
     )
-    return Decoded(DidntSignEntry(row, rev, process), order)
+    return DecodedRow(DidntSignEntry(row, rev, process), order)
 }
 
 private const val COVER = "cover"
