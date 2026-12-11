@@ -67,7 +67,7 @@ breaking the loop or the bound it sets.
 | `POSTGRES_PORT` | `5432` | Exposed host port |
 | `API_HOST` | `0.0.0.0` | API bind address |
 | `API_PORT` | `8080` | API bind port |
-| `API_MAX_IN_FLIGHT` | `256` | Requests `/graphql` and the upload part route serve at once, together ([api-spec.md "The HTTP stack bounds the work in flight"](api-spec.md#the-http-stack-bounds-the-work-in-flight)); a request past it is refused at once with 503 and `Retry-After`. Ten times the most honest use holds open — a feed opened, about twelve requests, plus the ranker's eight slice reads. `/health` is outside it |
+| `API_MAX_IN_FLIGHT` | `256` | Requests `/graphql` and the upload part route serve at once, together ([api-spec.md "The HTTP stack bounds the work in flight"](api-spec.md#the-http-stack-bounds-the-work-in-flight)); a request past it is refused at once with 503 and `Retry-After`. Ten times the most honest use holds open — a feed opened, about ten requests, plus the ranker's eight slice reads. `/health` is outside it |
 | `API_REQUEST_TIMEOUT_SECS` | `120` | The longest a request that is not an upload may take, body included; past it the answer is 503. Above every wait a client keeps (30 s without progress, 90 s for an operation that sends mail) |
 | `API_BODY_IDLE_TIMEOUT_SECS` | `60` | The longest any request body, uploads included, may go without a frame. Twice the clients' own idle bound, so a slow link that keeps moving never meets it |
 | `L1_INGEST_INTERVAL_SECS` | `2` | Mirror-ingestion poll interval of the API server |

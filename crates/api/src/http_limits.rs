@@ -47,7 +47,7 @@ pub struct HttpLimits {
 
 impl HttpLimits {
     /// Ten times the most requests honest use holds open at once: a feed
-    /// opened (about twelve requests, the clients' reads in parallel) plus
+    /// opened (about ten requests, the clients' reads in parallel) plus
     /// the ranker container's slice reads (at most eight, the api's own
     /// cap on calls to it, `RANKER_MAX_IN_FLIGHT`), rounded up to a power
     /// of two.
@@ -217,7 +217,7 @@ mod tests {
         let limits = HttpLimits::default();
         assert!(limits.request_timeout > Duration::from_secs(90));
         assert!(limits.body_idle_timeout >= Duration::from_secs(2 * 30));
-        assert!(limits.max_in_flight >= 10 * (12 + 8));
+        assert!(limits.max_in_flight >= 10 * (10 + 8));
     }
 
     /// The overload answer names when to retry; the timeout answer does
