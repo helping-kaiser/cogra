@@ -24,7 +24,7 @@ WHEN press Change email GIVEN no answer reaches the device -> the fields keep wh
 
 WHEN press Change email GIVEN the server answers INTERNAL -> the fields keep what was typed AND the line That didn't go through. Try again. stands above Change email AND Change email stays, the retry AND NEVER a message is sent
 
-WHEN press Change email GIVEN the account's mail limit is reached -> the line Too many tries. Wait a little, then try again. stands above Change email AND Change email stays AND NEVER a message is sent
+WHEN press Change email GIVEN the account's mail limit is reached -> the line You've reached the limit for now. Try again in a little while. stands above Change email AND Change email stays AND NEVER a message is sent
 
 WHEN press the header back arrow GIVEN Change email has not been pressed -> settings returns AND NEVER a message is sent
 

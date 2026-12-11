@@ -27,7 +27,7 @@
 
    THE `lock` CHIP'S `refused` IS A DEVICE LOCK THE SERVER WOULD NOT ISSUE
    (jakob 2026-12-03, question 38): the box ticked, the code kept as typed,
-   and `Too many tries. Wait a little, then try again.` above `Restore the
+   and `You've reached the limit for now. Try again in a little while.` above `Restore the
    key` in `SignInLimited`'s voice, no `Retry`. */
 export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
 export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "contents", refusedShown: this.props.lock === "refused" ? "contents" : "none"`;

@@ -12,7 +12,7 @@
 /* THE `answer` CHIP (round 51 act 2, jakob 2026-11-17, B6): as on
    `ReportConfirm` — a failed report keeps the sheet up, its line above the
    pair, `Report` reading `Retry`, never the snackbar; `limited` the
-   day's reports spent, its too-many line, `Report` keeping its word. */
+   day's reports spent, its limit line, `Report` keeping its word. */
 export const NODE = "feed";
 export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "limited"], default: "asking" } };
 export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none"`;

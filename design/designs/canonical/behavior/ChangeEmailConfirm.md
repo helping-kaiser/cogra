@@ -45,7 +45,7 @@ WHEN press Confirm the code GIVEN the code was disabled after too many wrong tri
 
 WHEN typing in Confirmation code GIVEN the field reads Too many tries — for safety we have disabled your current code. Resend sends a fresh one. -> the line stands until a fresh code is sent
 
-WHEN tap Resend GIVEN the account's mail limit is reached -> the line Too many tries. Wait a little, then try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
+WHEN tap Resend GIVEN the account's mail limit is reached -> the line You've reached the limit for now. Try again in a little while. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
 
 WHEN tap Resend GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
 

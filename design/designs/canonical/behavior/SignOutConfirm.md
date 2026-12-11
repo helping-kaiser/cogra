@@ -28,7 +28,7 @@ WHEN tap Sign out, keep them locked GIVEN no answer reaches the device -> the di
 
 WHEN tap Sign out, keep them locked GIVEN the server answers with a refusal -> the dialog stays up with its three answers AND the line That didn't go through. Try again. stands in it AND the pressed answer reads Retry AND NEVER the session ends
 
-WHEN tap Sign out, keep them locked GIVEN the server will not issue the device lock, ten an hour or the account's live locks at their cap -> the dialog stays up with its three answers AND the line Too many tries. Wait a little, then try again. stands in it AND Sign out, keep them locked keeps its word AND NEVER the session ends AND NEVER anything is erased
+WHEN tap Sign out, keep them locked GIVEN the server will not issue the device lock, ten an hour or the account's live locks at their cap -> the dialog stays up with its three answers AND the line You've reached the limit for now. Try again in a little while. stands in it AND Sign out, keep them locked keeps its word AND NEVER the session ends AND NEVER anything is erased
 
 WHEN tap the scrim -> the dialog closes onto settings AND the reader is still signed in AND NEVER anything is erased AND focus returns to the Sign out row
 

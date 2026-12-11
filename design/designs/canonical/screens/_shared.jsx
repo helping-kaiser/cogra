@@ -1030,11 +1030,11 @@ function LicenseSheet({ license, stacked = false, node }) {
    answer, `That didn't send. Try again.`; `refused`, an answered refusal
    (the thing gone), `That didn't go through. Try again.` — and `Report`
    itself reads `Retry`. `Cancel` keeps its place. `limited`, the day's
-   reports spent (jakob 2026-12-03, question 37), reads `Too many tries. Wait
-   a little, then try again.` in the same place, and `Report` keeps its
+   reports spent (jakob 2026-12-03, question 37), reads `You've reached the
+   limit for now. Try again in a little while.` (jakob 2026-12-11) in the same place, and `Report` keeps its
    word: asking again at once meets the same answer, so no `Retry`. The
    failed copies are drawn unnamed beside the named sheet, so no path moves. */
-const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "Too many tries. Wait a little, then try again." };
+const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "You've reached the limit for now. Try again in a little while." };
 function ReportPostSheet({ answer } = {}) {
   const line = REPORT_FAULT_LINES[answer];
   const n = (segment) => (line ? undefined : segment);
@@ -5075,14 +5075,14 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
               question 38; the place blessed by jakob 2026-12-03): turning the switch
               on asks for a lock, and a refusal reads as a comfort's failed
               switch does: the switch goes back and the row's second line
-              reads the general too-many line, in the failure voice, with no
+              reads the limit line, in the failure voice, with no
               `Retry`, since trying again cannot help within the hour. A drawn
               copy, so no path moves. */}
           {answersChip && (
             <div style={{ display: "{{lockRefusedShown}}" }}>
               <SettingsRow
                 label="Don't remember this account on this device"
-                status={<span role="alert" style={{ color: "var(--text-failure)" }}>Too many tries. Wait a little, then try again.</span>}
+                status={<span role="alert" style={{ color: "var(--text-failure)" }}>You've reached the limit for now. Try again in a little while.</span>}
                 inert
                 trailing={<Switch checked={false} decorative />}
               />
@@ -5146,7 +5146,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    The heading stands alone over the field (jakob 2026-11-12). `value` seeds the field for a state
    whose line answers something typed; `error` is the field's M3 error line;
    `lockRefused` a device lock the server would not issue (round 82, jakob
-   2026-12-03, question 38): the box ticked, the general too-many line above
+   2026-12-03, question 38): the box ticked, the limit line above
    the commit in `SignInLimited`'s voice. */
 function RestoreBody({ value = "", error, lockRefused = false }) {
   return (
@@ -5174,7 +5174,7 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
 
         {lockRefused && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            Too many tries. Wait a little, then try again.
+            You've reached the limit for now. Try again in a little while.
           </p>
         )}
 

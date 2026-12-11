@@ -180,7 +180,7 @@ WHEN uninstalling CoGra on android -> the phone's own uninstall dialog offers to
 
 WHEN tap Don't remember this account on this device -> the switch flips AND NEVER a dialog asks AND NEVER the reader is signed out
 
-WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads Too many tries. Wait a little, then try again. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
+WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads You've reached the limit for now. Try again in a little while. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
 
 ALWAYS the login form carries the same Don't remember this account on this device
 

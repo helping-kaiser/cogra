@@ -22,7 +22,7 @@ WHEN press Send the confirmation link GIVEN no answer reaches the device -> the 
 
 WHEN press Send the confirmation link GIVEN the server answers INTERNAL -> the content-sweep choice stays as it was AND the line That didn't go through. Try again. stands above Send the confirmation link AND Send the confirmation link stays, the retry AND NEVER a link is mailed
 
-WHEN press Send the confirmation link GIVEN the deletion's mail limit is reached -> the line Too many tries. Wait a little, then try again. stands above Send the confirmation link AND Send the confirmation link stays AND NEVER a link is mailed
+WHEN press Send the confirmation link GIVEN the deletion's mail limit is reached -> the line You've reached the limit for now. Try again in a little while. stands above Send the confirmation link AND Send the confirmation link stays AND NEVER a link is mailed
 
 WHEN press the header back arrow -> settings returns AND NEVER a link is mailed AND NEVER anything is deleted
 

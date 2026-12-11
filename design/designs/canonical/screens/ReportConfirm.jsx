@@ -33,8 +33,8 @@
    report that got no answer, `refused` one the server answered no — the
    sheet stays up with its line above the pair and `Report` reading `Retry`
    (`ReportPostSheet`), never the snackbar. `limited` is the eleventh report
-   of a day (jakob 2026-12-03, question 37): `Too many tries. Wait a little,
-   then try again.` in the same place, `Report` keeping its word, no
+   of a day (jakob 2026-12-03, question 37; the words jakob 2026-12-11): `You've reached
+   the limit for now. Try again in a little while.` in the same place, `Report` keeping its word, no
    `Retry`. */
 export const NODE = "postDetail";
 export const PROPS = { answer: { editor: "enum", options: ["asking", "failed", "refused", "limited"], default: "asking" } };
