@@ -515,6 +515,8 @@ let store: DidntSignStore = createDidntSignStore({ idb: () => idbFactory() });
 let loadId = LOAD_ID;
 const cache = new Map<string, readonly DidntSignRow[]>();
 const inFlight = new Map<string, Promise<void>>();
+/** Bumped whenever the custody under the cache is replaced (a test's reset or reload). */
+let generation = 0;
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 
@@ -535,16 +537,19 @@ function broadcast(account: string): void {
 export function refreshDidntSignRows(account: string): Promise<void> {
   const running = inFlight.get(account);
   if (running !== undefined) return running;
+  const begun = generation;
   const run = (async () => {
     try {
       const records = await store.records(account);
+      // A read begun against a custody since replaced answers for nobody.
+      if (begun !== generation) return;
       cache.set(
         account,
         records.filter((record) => record.state !== "inFlight").map(rowOf),
       );
     } catch {
       // custody unreachable: nothing is known to stand
-      cache.set(account, cache.get(account) ?? []);
+      if (begun === generation) cache.set(account, cache.get(account) ?? []);
     } finally {
       inFlight.delete(account);
     }
@@ -764,6 +769,7 @@ export function resetDidntSignForTests(factory: () => IDBFactory, newId?: () => 
   idbFactory = factory;
   store = createDidntSignStore({ idb: () => idbFactory(), newId });
   loadId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random());
+  generation += 1;
   cache.clear();
   inFlight.clear();
   channel?.close();
@@ -773,6 +779,7 @@ export function resetDidntSignForTests(factory: () => IDBFactory, newId?: () => 
 /** A fresh page load over the same custody: what a reload looks like to the store. */
 export function reloadDidntSignForTests(): void {
   loadId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random());
+  generation += 1;
   cache.clear();
   inFlight.clear();
 }
