@@ -89,7 +89,7 @@ describe("a Didn't sign row", () => {
     );
     const [stored] = await listDidntSignRows(A);
     expect(stored!.retry.kind).toBe("unstaged");
-    const data = (stored!.retry as { payload: { data: { words: string; picture: ArrayBuffer } } }).payload.data;
+    const data = (stored!.retry as unknown as { payload: { data: { words: string; picture: ArrayBuffer } } }).payload.data;
     expect(data.words).toBe("hi");
     expect([...new Uint8Array(data.picture)]).toEqual([1, 2, 3]);
   });
