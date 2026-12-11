@@ -4,6 +4,7 @@
 
 package com.cogra.domain.didntsign
 
+import com.cogra.crypto.Family
 import com.cogra.domain.Outcome
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
@@ -226,8 +227,7 @@ class DidntSignRowsTest {
         assertThat(DidntSignKind.KEPT_BATCH.word).isNull()
     }
 
-    private suspend fun scripted(state: WriteState) =
-        ScriptedStagedWrites().apply { states["x"] = state }.stagedWrite("x").let { (it as Outcome.Success).value!! }
+    private fun scripted(state: WriteState) = StagedWriteView("x", state, Family.OPINION, ByteArray(0), null, null)
 
     private companion object {
         const val A = "11111111-1111-4111-8111-111111111111"
