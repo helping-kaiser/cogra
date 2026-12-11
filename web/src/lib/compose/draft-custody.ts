@@ -11,11 +11,14 @@
 // "locked or purged with the draft"), so it rides the same reads. So do the
 // kept picks (`stance/kept-picks.ts`; auth.md "Sign-out": a backed account's
 // "draft and kept picks are locked, since they are the only copies of
-// unpublished content").
+// unpublished content"). So do the `Didn't sign` rows
+// (`didnt-sign/rows.ts`; DidntSign.md:45: "sealed with the key under Sign
+// out, keep them locked").
 //
 // Every call names its account: a lock runs after the tokens were cleared,
 // an unlock before the fresh session is committed.
 
+import { didntSignRange } from "@/lib/didnt-sign/rows";
 import { carriedRange } from "@/lib/signing/carried";
 import { keptRange } from "@/lib/stance/kept-picks";
 import { accountRange } from "./sealed-draft";
@@ -23,6 +26,11 @@ import { open, STORE } from "./draft-store";
 
 /** One raw row: its key in the store and its stored value, untouched. */
 export type DraftRow = { readonly key: string; readonly value: unknown };
+
+/** Every range of the account's custody beside its draft row, one list for all three reads. */
+function custodyRanges(account: string): IDBKeyRange[] {
+  return [accountRange(account), carriedRange(account), keptRange(account), didntSignRange(account)];
+}
 
 function transact<T>(
   idb: IDBFactory,
@@ -59,7 +67,7 @@ export function readDraftCustody(idb: IDBFactory, account: string): Promise<Draf
     draft.onsuccess = () => {
       if (draft.result !== undefined) rows.unshift({ key: account, value: draft.result });
     };
-    for (const range of [accountRange(account), carriedRange(account), keptRange(account)]) {
+    for (const range of custodyRanges(account)) {
       const cursor = store.openCursor(range);
       cursor.onsuccess = () => {
         const at = cursor.result;
@@ -81,9 +89,7 @@ export async function hasDraftCustody(idb: IDBFactory, account: string): Promise
 export function removeDraftCustody(idb: IDBFactory, account: string): Promise<void> {
   return transact(idb, "readwrite", (store) => {
     store.delete(account);
-    store.delete(accountRange(account));
-    store.delete(carriedRange(account));
-    store.delete(keptRange(account));
+    for (const range of custodyRanges(account)) store.delete(range);
     return () => undefined;
   });
 }
@@ -99,7 +105,7 @@ export function restoreDraftCustody(
   account: string,
   rows: readonly DraftRow[],
 ): Promise<void> {
-  const ranges = [accountRange(account), carriedRange(account), keptRange(account)];
+  const ranges = custodyRanges(account);
   return transact(idb, "readwrite", (store) => {
     for (const row of rows) {
       const owned = row.key === account || ranges.some((range) => range.includes(row.key));
