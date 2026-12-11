@@ -369,6 +369,44 @@ internal fun EditWriteRuleNotice(onHelp: (HelpTopic) -> Unit, onNotNow: () -> Un
     )
 }
 
+/**
+ * The key-absent seal at an edit (`ComposeKeyAbsent`'s notice; CommentEdit.md:147,
+ * CommentEditVideo.md:93, EditCompose.md:135): the key notice with its own "?"
+ * and `Restore the key`, then `Not now` back to the edit with the changes as
+ * they were. Nothing is staged or signed, and never `Keep the draft, restore
+ * later`: an edit keeps no draft.
+ */
+@Composable
+internal fun EditKeyAbsentNotice(
+    onHelp: (HelpTopic) -> Unit,
+    onRestoreKey: () -> Unit,
+    onNotNow: () -> Unit,
+    testTagPrefix: String,
+) {
+    NoticePanel(
+        title = "Your key isn't in this app",
+        helpLabel = HelpTopic.Key.title,
+        onHelp = { onHelp(HelpTopic.Key) },
+        helpTestTag = "${testTagPrefix}_key_help",
+        testTag = "${testTagPrefix}_key_absent",
+    ) {
+        CograButton(
+            text = "Restore the key",
+            onClick = onRestoreKey,
+            kind = ButtonKind.Inverse,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "${testTagPrefix}_restore_key",
+        )
+    }
+    CograButton(
+        text = "Not now",
+        onClick = onNotNow,
+        kind = ButtonKind.Text,
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "${testTagPrefix}_key_not_now",
+    )
+}
+
 /** What the crop stage asks of its edit. */
 internal data class EditCropActions(
     val onBack: () -> Unit,

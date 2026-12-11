@@ -357,7 +357,11 @@ class CommentEditViewModel @Inject constructor(
     fun onDiscardAsked() = _state.update { it.copy(confirmingDiscard = true) }
 
     /** `Not now` under the write rule's notice: the notice goes, the edit stands with the changes as they were. */
-    fun onNotNow() = _state.update { it.copy(fault = null) }
+    /**
+     * `Not now` under the write rule's notice or the key-absent seal: back to
+     * the edit with the changes as they were (CommentEdit.md:147).
+     */
+    fun onNotNow() = _state.update { it.copy(fault = null, keyAbsent = false) }
 
     fun onOpenHelp(topic: HelpTopic) = _state.update { it.copy(help = topic) }
 

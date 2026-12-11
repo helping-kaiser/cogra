@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -409,6 +410,30 @@ class CommentEditTest {
         compose.onNodeWithText("Retry").assertDoesNotExist()
         compose.onNodeWithTag("commentEdit.sign").assertDoesNotExist()
         compose.onNodeWithTag("comment_edit_not_now").performClick()
+        assertThat(notNow).isEqualTo(1)
+    }
+
+    // CommentEdit.md:147 (round 87): the key-absent seal, its way out Not now,
+    // never the composer's Keep the draft, restore later.
+    @Test
+    fun theKeyAbsentSealOffersRestoreAndNotNowAndNoDraft() {
+        var notNow = 0
+        var restore = 0
+        compose.setContent {
+            CommentEditScreen(
+                state = edited().copy(keyAbsent = true),
+                actions = CommentEditActions(onNotNow = { notNow++ }, onRestoreKey = { restore++ }),
+            )
+        }
+
+        compose.onNodeWithTag("comment_edit_key_absent").assertExists()
+        compose.onNodeWithText("Your key isn't in this app").assertExists()
+        compose.onNodeWithText("Keep the draft, restore later").assertDoesNotExist()
+        compose.onNodeWithTag("commentEdit.sign").assertDoesNotExist()
+        compose.onNodeWithTag("comment_edit_problem").assertDoesNotExist()
+        compose.onNodeWithTag("comment_edit_restore_key").performClick()
+        assertThat(restore).isEqualTo(1)
+        compose.onNodeWithTag("comment_edit_key_not_now").assertTextEquals("Not now").performClick()
         assertThat(notNow).isEqualTo(1)
     }
 
