@@ -138,9 +138,12 @@ describe("the commit", () => {
     expect(handlers.onClosed).toHaveBeenCalledTimes(1);
     expect(handlers.onBack).not.toHaveBeenCalled();
     expect(screen.getByTestId("head")).toHaveTextContent("signing");
-    // Its answer, after Close, is the head's: a failure stands there.
+    // Its answer, after Close, is no longer the seal's: the head's wait goes
+    // and a failure is a row on `Didn't sign`, never a line on the head
+    // (ProfileEditSeal.md:81; `profile-change-rows.test.ts`).
     await act(async () => pending.answer({ kind: "offline" }));
-    expect(screen.getByTestId("head")).toHaveTextContent("failed");
+    expect(screen.getByTestId("head")).not.toHaveTextContent("signing");
+    expect(screen.getByTestId("head")).not.toHaveTextContent("failed");
     expect(handlers.onTaken).not.toHaveBeenCalled();
   });
 });
