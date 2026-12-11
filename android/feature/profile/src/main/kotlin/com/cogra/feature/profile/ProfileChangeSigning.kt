@@ -35,7 +35,8 @@ internal fun changeOf(s: ProfileEditUiState, preparedFor: String?): ProfileChang
     )
     val avatar = s.avatar as? ProfileImageState.Uploaded
     val ledger = avatar?.known?.let { mapOf(avatar.mediaId to it) }.orEmpty()
-    return ProfileChangeSigning(s.profileId, sent, ledger, sent.signedFields(s.avatar), preparedFor)
+    val asset = avatar?.let { KeptAsset(it.mediaId, it.url, it.known) }
+    return ProfileChangeSigning(s.profileId, sent, ledger, sent.signedFields(s.avatar), preparedFor, asset)
 }
 
 /** What a profile change signs with: the repositories, the device's key store and the active account. */
@@ -50,15 +51,16 @@ internal class ProfileChangeDeps(
 /**
  * One profile change: the fields it sends, the media it names, what the head
  * wears once taken, and the batch its one preparation staged. It holds values
- * only, never the ViewModel: it may outlive it, and it is what the head's Retry
- * signs again (ProfileEditSeal.md:45, :79).
+ * only, never the ViewModel: it may outlive it, and a closed change's
+ * `Didn't sign` row keeps it ([kept]) — the profile change feeder signs it
+ * afresh through this same class (ProfileChangeFeeder).
  *
  * ONE PREPARATION PER CHANGE. Every preparation that passes spends one unit of
  * the server's rate limit, kept also when nothing is signed
  * (`docs/implementation/api-spec.md`, "Only prepare spends"). Save prepares
  * ([prepare]); the commit signs that batch, and every later press of the
- * commit — a Retry, `Try again`, the head's Retry — asks the same signing
- * again ([WriteSigner.signAgain]) and prepares nothing. Only a change whose
+ * commit — a Retry, `Try again` — asks the same signing again
+ * ([WriteSigner.signAgain]) and prepares nothing. Only a change whose
  * preparation never passed prepares at its commit, once.
  */
 internal class ProfileChangeSigning(
@@ -68,7 +70,13 @@ internal class ProfileChangeSigning(
     val fields: SignedProfileFields,
     /** The account Save prepared for: the commit never signs under another. */
     val preparedFor: String?,
+    /** The new picture this change names, as its row keeps it; null where it names none. */
+    val asset: KeptAsset? = null,
 ) {
+    /** This change as a `Didn't sign` row keeps it (ProfileChangeKept). */
+    val kept: ProfileChangeKept
+        get() = ProfileChangeKept(pictureOnly = false, profileId = profileId, sent = sent, picture = null, asset = asset)
+
     @Volatile private var batch: List<PreparedWriteView>? = null
 
     /** The batch went to [WriteSigner.sign] once: from then on it is asked again, never signed anew. */
@@ -91,10 +99,15 @@ internal class ProfileChangeSigning(
         is Outcome.Failed -> ProfileChangeOutcome.Offline
     }
 
-    suspend fun sign(pressing: StillPressing, deps: ProfileChangeDeps): ProfileChangeOutcome = with(deps) {
+    suspend fun sign(
+        pressing: StillPressing,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome = with(deps) {
         // Prepared for one account, signed only by it (auth.md "Multi-account
         // device custody"; the device would refuse it anyway, IntentCheck.kt).
         if (!pressing.holds() || active() != preparedFor) return ProfileChangeOutcome.Foreign
+        progress.kept(kept)
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // signed (ProfileEditSeal.md:65; the post edit's twin check).
         if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
@@ -104,6 +117,9 @@ internal class ProfileChangeSigning(
             if (!pressing.holds()) return ProfileChangeOutcome.Foreign
             batch ?: return ProfileChangeOutcome.Offline
         }
+        // What the server staged is the row's BEFORE the first signature: a
+        // closed change's Retry asks this same signing again, never a fresh one.
+        progress.staged(prepared.map { it.id }, kept)
         // One profile update on this device's own profile, its payload held
         // to the fields this form sent and the avatar this device uploaded
         // (PayloadExpectation.kt).
