@@ -1482,25 +1482,31 @@ private fun PadCommitRow(
         horizontalArrangement = Arrangement.spacedBy(Space.x2),
         modifier = Modifier.fillMaxWidth(),
     ) {
+        // ITS LABELS NEVER WRAP (StanceControl.jsx's commit row, `whiteSpace:
+        // nowrap`; jakob 2026-12-08): `Walk it back`, `Close` and `Setting…` need
+        // a little more than the row's 272 at their natural widths, so the text
+        // buttons spend some of their transparent side padding instead.
         if (severable) {
-            Box(Modifier.weight(1f)) {
-                CograButton(
-                    text = stringResource(zeroWords.open),
-                    onClick = onOpenSeverance,
-                    kind = ButtonKind.Text,
-                    size = ButtonSize.Compact,
-                    testTag = padNode?.div("sever")?.tag ?: "${testTagPrefix}_stance_sever",
-                )
-            }
-        } else {
-            Spacer(Modifier.weight(1f))
+            CograButton(
+                text = stringResource(zeroWords.open),
+                onClick = onOpenSeverance,
+                kind = ButtonKind.Text,
+                size = ButtonSize.Compact,
+                testTag = padNode?.div("sever")?.tag ?: "${testTagPrefix}_stance_sever",
+                singleLine = true,
+                sidePaddingOverride = Space.x2,
+            )
         }
+        Spacer(Modifier.weight(1f))
         CograButton(
-            text = stringResource(R.string.stance_cancel),
+            // Cancel reads Close in its place from Set's press (PadFailed.md:37).
+            text = stringResource(if (state.busy) R.string.stance_close else R.string.stance_cancel),
             onClick = onCancel,
             kind = ButtonKind.Text,
             size = ButtonSize.Compact,
             testTag = padNode?.div("cancel")?.tag ?: "${testTagPrefix}_stance_cancel",
+            singleLine = true,
+            sidePaddingOverride = Space.x2,
         )
         SetButton(state, explaining, onCommit, padNode?.div("set")?.tag ?: "${testTagPrefix}_stance_set")
     }
@@ -1529,6 +1535,7 @@ private fun SetButton(state: StanceControlState, explaining: Boolean, onCommit: 
         size = ButtonSize.Compact,
         enabled = !explaining,
         testTag = tag,
+        singleLine = true,
     )
 }
 

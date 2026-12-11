@@ -260,6 +260,8 @@
 
     <string name="stance_set">Set</string>
     <string name="stance_cancel">Cancel</string>
+    <!-- Cancel reads Close in its place from Set's press while the signing waits (PadFailed.md:37). -->
+    <string name="stance_close">Close</string>
     <!-- The pad's fault line above its commit row (PadFailed.md; the
          failure pack): the network error's words, announced as an alert. -->
     <string name="stance_pad_failed">That didn\'t send. Try again.</string>

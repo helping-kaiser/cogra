@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.Layout
@@ -86,21 +87,34 @@ fun CograButton(
     size: ButtonSize = ButtonSize.Default,
     enabled: Boolean = true,
     testTag: String? = null,
+    /**
+     * The label never wraps (a row whose labels must stay one line, the pad's
+     * commit row: StanceControl.jsx's `whiteSpace: nowrap`).
+     */
+    singleLine: Boolean = false,
+    /** A narrower side padding than the size's own, for a row that spends some of it; never wider. */
+    sidePaddingOverride: Dp? = null,
 ) {
     val height = when (size) {
         ButtonSize.Default -> Layout.ButtonHeight
         ButtonSize.Compact -> Layout.ButtonHeightCompact
     }
-    val sidePadding = when (size) {
+    val sizePadding = when (size) {
         ButtonSize.Default -> Layout.ButtonPadding
         ButtonSize.Compact -> Layout.ButtonPaddingCompact
     }
+    val sidePadding = sidePaddingOverride?.coerceAtMost(sizePadding) ?: sizePadding
     val shared = modifier
         .defaultMinSize(minWidth = Layout.ButtonMinWidth, minHeight = height)
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     val padding = PaddingValues(horizontal = sidePadding, vertical = 0.dp)
     val label: @Composable () -> Unit = {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            softWrap = !singleLine,
+        )
     }
 
     // The text button's ink: `primary` on the page, the panel's own on a tonal panel.

@@ -974,6 +974,19 @@ class StancePadTest {
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Set")
     }
 
+    // PadFailed.md:37, :39; StanceControl.jsx's commit row (round 87, item 18):
+    // from Set's press Cancel reads Close in its place, and the row stays one line.
+    @Test
+    fun fromSetsPressCancelReadsCloseAndTheRowStaysOneLine() {
+        show(open.copy(standing = heldStanding, busy = true))
+        compose.onNodeWithTag("${TAG}_stance_cancel").assertTextEquals("Close").performClick()
+        assertThat(dismissed).isEqualTo(1)
+        val sever = compose.onNodeWithTag("${TAG}_stance_sever").fetchSemanticsNode().boundsInRoot
+        val set = compose.onNodeWithTag("${TAG}_stance_set").fetchSemanticsNode().boundsInRoot
+        assertThat(sever.center.y).isWithin(2f).of(set.center.y)
+        compose.onNodeWithTag("${TAG}_stance_sever").assertTextEquals("Walk it back")
+    }
+
     @Test
     fun withNothingSignedThereIsNoWalkItBack() {
         show(open.copy(standing = null))
