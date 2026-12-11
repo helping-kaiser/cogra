@@ -1371,7 +1371,8 @@ describe("ProfileScreen", () => {
     it("keeps the head as it was for a change that did not go through, or is still signing", async () => {
       const cache = new InMemoryCache();
       const held = await visitThenHold(cache);
-      // Closed while it signed, then not through: the failure line, the old head.
+      // Closed while it signed, then not through: no line, the old head (the
+      // change is a row on `Didn't sign`, SigningAfterClose.md:43).
       let answer!: (outcome: ProfileChangeOutcome) => void;
       act(() => {
         void signProfileChange(() => new Promise((resolve) => (answer = resolve)), { signed: edited });
@@ -1381,7 +1382,7 @@ describe("ProfileScreen", () => {
       expect(screen.getByTestId(byNode("profile.identity.bio"))).toHaveTextContent("Before the edit.");
       await act(async () => answer({ kind: "offline" }));
       expect(screen.getByTestId(byNode("profile.identity.bio"))).toHaveTextContent("Before the edit.");
-      expect(screen.getByTestId("profile-change-line")).toHaveTextContent("That didn't sign.");
+      expect(screen.queryByTestId("profile-change-line")).not.toBeInTheDocument();
       held.open();
       await waitFor(() => expect(held.asked()).toBe(2));
       expect(screen.getByTestId(byNode("profile.identity.bio"))).toHaveTextContent("Before the edit.");
