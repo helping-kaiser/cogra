@@ -497,13 +497,16 @@ noun):
   minutes.`, the figure `in about 3 hours` for a daily limit, its first
   clause true per surface as above (jakob 2026-12-11); copy-only, waiting
   for a waiting time on the wire.)*
-- **Why signing costs** (the Layer 1 budget's notice; copy-only, drawn
-  nowhere, jakob 2026-12-11): Every signed action is saved to the public
-  record, and saving it is paid for from your budget. Right now your
-  budget doesn't hold enough for this one. Nothing was signed or spent,
-  and your draft is kept. *(The sentence on how to get more waits for
-  jakob. It applies only once the server names "cannot cover" as its own
-  answer; *The Layer 1 budget* under *Faults by code*.)*
+
+*Copy-only, drawn nowhere and so in no canvas's "? contents" note* (jakob
+2026-12-11): **Why signing costs** (the Layer 1 budget's notice): Every
+signed action is saved to the public record, and saving it is paid for
+from your budget. Right now your budget doesn't hold enough for this one.
+Nothing was signed or spent, and your draft is kept. The sentence on how
+to get more waits for jakob. It applies only once the server names
+"cannot cover" as its own answer (*The Layer 1 budget*, under *Faults by
+code*).
+
 - **Your backing on your post** (the one-axis pad on your own post —
   the seal's and a post edit's): Publishing also signs your backing of
   your own post — for or against, from a gentle 🙂 *(+0.10)* by
