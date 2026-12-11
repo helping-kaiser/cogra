@@ -579,25 +579,26 @@ export function SettingsView({
     if (accountId === null) return;
     setSigningOut(true);
     setSignOutPressed("lock");
-    // A BACKED KEY LEAVES THIS DEVICE at its own sign-out, by the lock's own
-    // test (`device-lock.ts` `sealAndCommit`: a key here whose seed is gone
-    // was uploaded), and only the draft is sealed. The `Didn't sign` rows
-    // leave with the key rather than come back with no key to retry them
-    // (jakob 2026-12-11, seam 650 point 5) — taken here, before the lock
-    // seals the draft's tier, and put back if the reader stays.
-    const backedHere = await Promise.all([store.actorKey(), store.actorSeed()]).then(
-      ([key, seed]) => key !== null && seed === null,
-      () => false,
-    );
-    const taken = backedHere ? await didntSign.take(accountId).catch(() => null) : null;
     const outcome = await signOutKeepingLocked({
       account: accountId,
       lock,
       revoke: () => guard.run(() => revokeSession(client, null)),
       clearTokens: () => tokens.clear(),
+      // A BACKED KEY LEAVES THIS DEVICE at its own sign-out, by the lock's
+      // own test (`device-lock.ts` `sealAndCommit`: a key here whose seed is
+      // gone was uploaded), and only the draft is sealed. The `Didn't sign`
+      // rows leave with the key rather than come back with no key to retry
+      // them (jakob 2026-12-11, seam 650 point 5): taken once the lock is
+      // held, right before it seals the draft's tier, and put back if the
+      // seal fails before the tokens go.
+      beforeSeal: async () => {
+        const [key, seed] = await Promise.all([store.actorKey(), store.actorSeed()]);
+        if (key === null || seed !== null) return null;
+        const taken = await didntSign.take(accountId);
+        return () => didntSign.restore(taken);
+      },
     });
     if (outcome.kind === "stayed") {
-      if (taken !== null) await didntSign.restore(taken).catch(() => {});
       setSigningOut(false);
       setSignOutPressed(null);
       setLockFault(outcome.fault);

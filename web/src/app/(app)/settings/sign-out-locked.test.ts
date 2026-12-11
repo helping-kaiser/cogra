@@ -174,3 +174,61 @@ describe("Sign out, keep them locked — over the real engine", () => {
     expect(await w.identity.lockedSet(A)).not.toBeNull();
   });
 });
+
+// What leaves instead of being sealed (`beforeSeal`; the backed key's
+// `Didn't sign` rows, seam 650 point 5) leaves only once the lock is held and
+// the session revoked, right before LOCK, and comes back if LOCK fails while
+// the reader is still here.
+describe("beforeSeal", () => {
+  function stub(held: "held" | "failed", lockFails: "no" | "beforeTokens" | "afterTokens" = "no") {
+    const steps: string[] = [];
+    const lock = {
+      ensureHeld: async () => {
+        steps.push("ensureHeld");
+        return held;
+      },
+      lock: async (_account: string, clear: () => void) => {
+        steps.push("lock");
+        if (lockFails === "beforeTokens") throw new Error("storage blocked");
+        clear();
+        if (lockFails === "afterTokens") throw new Error("storage blocked");
+        return true;
+      },
+    };
+    const run = () =>
+      signOutKeepingLocked({
+        account: A,
+        lock,
+        revoke: async () => steps.push("revoke"),
+        clearTokens: () => steps.push("clear"),
+        beforeSeal: async () => {
+          steps.push("take");
+          return async () => {
+            steps.push("putBack");
+          };
+        },
+      });
+    return { steps, run };
+  }
+
+  it("runs after the lock is held and the session revoked, right before LOCK", async () => {
+    const s = stub("held");
+    expect(await s.run()).toEqual({ kind: "signedOut" });
+    expect(s.steps).toEqual(["ensureHeld", "revoke", "take", "lock", "clear"]);
+  });
+
+  it("never runs when no lock is had", async () => {
+    const s = stub("failed");
+    expect(await s.run()).toEqual({ kind: "stayed", fault: "noAnswer" });
+    expect(s.steps).toEqual(["ensureHeld"]);
+  });
+
+  it("is put back when LOCK fails before the tokens go, and not after", async () => {
+    const before = stub("held", "beforeTokens");
+    expect(await before.run()).toEqual({ kind: "stayed", fault: "refused" });
+    expect(before.steps).toEqual(["ensureHeld", "revoke", "take", "lock", "putBack"]);
+    const after = stub("held", "afterTokens");
+    expect(await after.run()).toEqual({ kind: "signedOut" });
+    expect(after.steps).not.toContain("putBack");
+  });
+});
