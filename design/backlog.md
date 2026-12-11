@@ -8064,13 +8064,16 @@ bar in both themes, the dark theme's ground, ink, action colour and error glyph 
 `Snackbar` master, readme §11). The boards drew it so before the ruling: the stage is a dark scope and
 the boards' shell re-declares every alias inside it, so no token, alias or picture changed (round 87).
 
-### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09**
+### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 The inspection round, item 23. `CommentEdit.md` and `CommentEditVideo.md` end with the dead-lock sentence
 `EditCompose.md:193` writes for a post (`the key notice says the standing card's own title and sentences,
 This account can't sign anymore over …`), but neither law has a WHEN for a comment edit signed with no key
 on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
 edit behaves without its key is unwritten. Nothing changed. For design.
+Closed 2026-12-11, the post edit's mirror: a comment edit signed with no key on the device raises the
+key-absent seal, its way out `Not now`, back to the edit with the changes as they were, nothing staged
+or signed and no `Keep the draft, restore later` (`CommentEdit.md`, `CommentEditVideo.md`; round 87).
 
 ### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
