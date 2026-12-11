@@ -72,6 +72,7 @@ impl Rig {
             },
             ranker: api::ranker_pod::RankerClient::new(&Default::default()).expect("ranker client"),
             slice_reads: Default::default(),
+            attempts: api::attempts::AttemptLimiter::new(api::attempts::AttemptLimits::default()),
         };
         let uploads = rig::upload_routing(&ctx);
         let schema = api::schema::build(ctx);

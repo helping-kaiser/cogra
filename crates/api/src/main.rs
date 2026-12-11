@@ -248,10 +248,17 @@ async fn main() -> anyhow::Result<()> {
 
     let mailer = api::mailer::build(MailerConfig::from_env()?)
         .context("building the SMTP transport from SMTP_URL")?;
+    let attempts = api::attempts::AttemptLimiter::new(api::attempts::AttemptLimits::from_env()?);
+    tracing::info!(limits = ?attempts, "attempt rate limit");
+    api::boot::spawn_supervised(
+        "attempt-cell sweep",
+        api::attempts::gc_loop(attempts.clone(), 60),
+    );
     let uploads = api::UploadRouting {
         pool: pool.clone(),
         blobs,
         media: media.clone(),
+        attempts: attempts.clone(),
     };
     let schema = api::schema::build(ApiContext {
         pool,
@@ -269,6 +276,7 @@ async fn main() -> anyhow::Result<()> {
         areas,
         ranker,
         slice_reads: Default::default(),
+        attempts,
     });
     let addr = format!(
         "{}:{}",
