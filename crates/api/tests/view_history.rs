@@ -708,13 +708,13 @@ async fn marking_seen_writes_no_staged_write_and_no_record(pool: PgPool) {
     assert_eq!(count(&rig.pool, "user_view_log").await, 2);
 }
 
-/// The account's markSeen budget: past it the call is RATE_LIMITED at the
+/// The account's markSeen rate limit: past it the call is RATE_LIMITED at the
 /// transport and writes nothing; a refusal spends nothing.
 ///
-/// markSeen trips the account budget.
-/// ´claim:history:mark-seen-account-budget´
+/// markSeen trips the account rate limit.
+/// ´claim:history:mark-seen-account-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn mark_seen_trips_the_account_budget(pool: PgPool) {
+async fn mark_seen_trips_the_account_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.mark_seen_account = Window {
         limit: 2,

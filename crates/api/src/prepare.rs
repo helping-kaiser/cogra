@@ -16,7 +16,7 @@ use postgres_store::{PgPool, hashtag as hashtag_store, mirror};
 use uuid::Uuid;
 
 use crate::l1::{BoundaryError, L1Boundary};
-use crate::ratelimit::{self, SigningBudget, SigningClass};
+use crate::ratelimit::{self, SigningClass, SigningRateLimit};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PrepareError {
@@ -39,12 +39,12 @@ pub enum PrepareError {
         theta: Micro,
         acts: usize,
     },
-    /// The account's signing budget cannot carry the batch — the third
+    /// The account's signing rate limit cannot carry the batch — the third
     /// write-rule refusal, the same surface as solvency (api-spec.md
-    /// "Conventions" — the signing budget). The author acts on it by
+    /// "Conventions" — the signing rate limit). The author acts on it by
     /// waiting.
-    #[error("write rule: the signing budget cannot carry this batch right now")]
-    SigningBudget,
+    #[error("write rule: the signing rate limit cannot carry this batch right now")]
+    SigningRateLimit,
     /// A chained edit met another of its author's toward the same node
     /// still in flight on the staging transaction ([`prepare_chained`]).
     /// Each caller answers it with the refusal its own early guard gives.
@@ -102,7 +102,7 @@ pub struct Gesture {
 /// joins — so the write rule's balance read answers "no constraint" here
 /// and only here: the largest amount the ledger can hold, which only a
 /// price the integers cannot represent exceeds. Every other read, the
-/// per-act formation checks, and the signing budget the staging spends
+/// per-act formation checks, and the signing rate limit the staging spends
 /// are the real ones.
 pub(crate) struct Carrying<'a, B>(pub &'a B);
 
@@ -186,42 +186,42 @@ pub struct Prepared {
 }
 
 /// What every member-facing prepare entry point stages under: the GC
-/// bound its staged writes report, and the signing budget its batch
+/// bound its staged writes report, and the signing rate limit its batch
 /// spends from.
 #[derive(Debug, Clone, Copy)]
 pub struct Staging {
     /// The staged-write GC bound (api-spec.md
     /// `PreparedWrite.gcAfterEpochs`).
     pub gc_after_epochs: i64,
-    pub budget: SigningBudget,
+    pub rate_limit: SigningRateLimit,
 }
 
 impl Staging {
-    /// Staging with a budget no test can trip by accident — for rigs
+    /// Staging with a rate limit no test can trip by accident — for rigs
     /// exercising other surfaces.
-    pub const fn unbudgeted(gc_after_epochs: i64) -> Self {
+    pub const fn unlimited(gc_after_epochs: i64) -> Self {
         Self {
             gc_after_epochs,
-            budget: SigningBudget::UNLIMITED,
+            rate_limit: SigningRateLimit::UNLIMITED,
         }
     }
 }
 
 /// The write-rule pre-check of a whole gesture, before a single act of it
 /// is staged: the batch's solvency (D19), then the account's signing
-/// budget (api-spec.md "Conventions" — the signing budget).
+/// rate limit (api-spec.md "Conventions" — the signing rate limit).
 ///
-/// The budget is asked the way solvency is: of the whole batch, up front,
-/// so a batch the budget would cut is refused entire and the author never
+/// The rate limit is asked the way solvency is: of the whole batch, up front,
+/// so a batch the rate limit would cut is refused entire and the author never
 /// holds half a gesture. Callers run this last, after the gesture's own
 /// validation, so a gesture refused for anything else spends nothing — and
-/// a batch the budget refuses spends nothing either.
+/// a batch the rate limit refuses spends nothing either.
 ///
 /// `acts` lists the gesture's staged acts per signing class; their sum is
 /// the count solvency prices.
 ///
 /// Only prepare spends. The handshake legs (`submitProposals`,
-/// `approveActs`) never consult the budget: they run after the pre-sign,
+/// `approveActs`) never consult the rate limit: they run after the pre-sign,
 /// and a transient limit there would drop an act the author already
 /// signed.
 pub async fn check_write_rule<B: L1Boundary>(
@@ -233,10 +233,10 @@ pub async fn check_write_rule<B: L1Boundary>(
     acts: &[(SigningClass, usize)],
 ) -> Result<(), PrepareError> {
     check_batch_solvency(boundary, author, acts.iter().map(|(_, n)| n).sum()).await?;
-    if ratelimit::spend_signing(pool, &staging.budget, account, acts).await? {
+    if ratelimit::spend_signing(pool, &staging.rate_limit, account, acts).await? {
         Ok(())
     } else {
-        Err(PrepareError::SigningBudget)
+        Err(PrepareError::SigningRateLimit)
     }
 }
 

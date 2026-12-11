@@ -1,8 +1,8 @@
 //! Device locks through the real HTTP surface (api-spec.md "Auth and
 //! accounts"; auth.md "Device lock"): the server half of a signed-out
-//! device's locked custody — issued per account under a budget and a live
+//! device's locked custody — issued per account under a rate limit and a live
 //! cap, released only behind the account's current password through the
-//! shared re-authentication budget, discarded silently, and never touched
+//! shared re-authentication rate limit, discarded silently, and never touched
 //! by any session revocation. Requires a live Postgres (`make up`).
 
 use api::ratelimit::RateLimitConfig;
@@ -197,13 +197,13 @@ async fn device_lock_verbs_need_a_session(pool: PgPool) {
     assert_eq!(rows, 0);
 }
 
-/// The issue budget is per account and visible: past it the next issue is
+/// The issue rate limit is per account and visible: past it the next issue is
 /// RATE_LIMITED and stores nothing, while another account still issues.
 ///
-/// Device-lock issues past the account's budget answer RATE_LIMITED and store nothing, and the budget is per account.
-/// ´claim:custody:issues-trip-the-account-budget´
+/// Device-lock issues past the account's rate limit answer RATE_LIMITED and store nothing, and the rate limit is per account.
+/// ´claim:custody:issues-trip-the-account-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn device_lock_issues_trip_the_account_budget(pool: PgPool) {
+async fn device_lock_issues_trip_the_account_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.device_lock_issue_account.limit = 2;
     limits.device_lock_issue_account.window_secs = 3600.0;
@@ -247,14 +247,14 @@ async fn the_live_lock_cap_answers_rate_limited(pool: PgPool) {
     assert_eq!(lock_rows(&rig.pool, alice).await, 2);
 }
 
-/// A refusal at the cap stores nothing, its budget unit included: with a
+/// A refusal at the cap stores nothing, its rate limit unit included: with a
 /// window of two and a cap of one, an issue, a refusal at the cap and a
 /// discard leave the second issue still to spend.
 ///
-/// A refusal at the live-lock cap spends none of the account's issue budget.
-/// ´claim:custody:a-cap-refusal-spends-no-budget´
+/// A refusal at the live-lock cap spends none of the account's issue rate limit.
+/// ´claim:custody:a-cap-refusal-spends-no-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_refusal_at_the_cap_spends_no_issue_budget(pool: PgPool) {
+async fn a_refusal_at_the_cap_spends_no_issue_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.device_lock_issue_account.limit = 2;
     limits.device_lock_issue_account.window_secs = 3600.0;
@@ -503,9 +503,9 @@ async fn release_is_idempotent_and_never_spends_the_lock(pool: PgPool) {
 /// a visible RATE_LIMITED, answered before the lock is reached.
 ///
 /// Consecutive wrong release passwords trip the account's re-authentication backoff, visibly.
-/// ´claim:custody:wrong-release-passwords-spend-the-reauth-budget´
+/// ´claim:custody:wrong-release-passwords-spend-the-reauth-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn wrong_release_passwords_spend_the_reauth_budget(pool: PgPool) {
+async fn wrong_release_passwords_spend_the_reauth_rate_limit(pool: PgPool) {
     let rig = reauth_rig(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
@@ -526,10 +526,10 @@ async fn wrong_release_passwords_spend_the_reauth_budget(pool: PgPool) {
 /// count toward the same threshold, so neither verb is a fresh supply of
 /// guesses for the other — whichever comes last is the one refused.
 ///
-/// The re-authentication budget is one per account, shared by releaseDeviceLock and changePassword.
-/// ´claim:custody:the-reauth-budget-is-shared-with-change-password´
+/// The re-authentication rate limit is one per account, shared by releaseDeviceLock and changePassword.
+/// ´claim:custody:the-reauth-rate-limit-is-shared-with-change-password´
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_reauth_budget_is_shared_by_release_and_change_password(pool: PgPool) {
+async fn the_reauth_rate_limit_is_shared_by_release_and_change_password(pool: PgPool) {
     let rig = reauth_rig(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;

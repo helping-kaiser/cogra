@@ -26,7 +26,7 @@ use crate::auth::{self, AuthConfig, IssuedSession};
 use crate::l1::L1Boundary;
 use crate::mailer::{Mail, Mailer};
 use crate::prepare::{self, Gesture, PrepareError, Target};
-use crate::ratelimit::{SigningBudget, SigningClass};
+use crate::ratelimit::{SigningClass, SigningRateLimit};
 use crate::relay::RelayError;
 
 /// A never-verified account expires this long after registration
@@ -108,18 +108,18 @@ pub enum OnboardingError {
         theta: Micro,
         acts: usize,
     },
-    /// The account's signing budget cannot carry the gesture right now —
+    /// The account's signing rate limit cannot carry the gesture right now —
     /// a write-rule refusal the author waits out.
-    #[error("write rule: the signing budget cannot carry this batch right now")]
-    SigningBudget,
+    #[error("write rule: the signing rate limit cannot carry this batch right now")]
+    SigningRateLimit,
     /// An approval batch that would fund fresh addresses did not fit the
-    /// voucher's budgets — the signing budget and the admission funding
-    /// budget are charged as one, so either may be the one that is full.
+    /// voucher's rate limits — the signing rate limit and the admission funding
+    /// rate limit are charged as one, so either may be the one that is full.
     /// The same write-rule refusal, waited out the same way.
     #[error(
-        "write rule: the signing budget or the admission funding budget cannot carry this batch right now"
+        "write rule: the signing rate limit or the admission funding rate limit cannot carry this batch right now"
     )]
-    FundingBudget,
+    FundingRateLimit,
     #[error("signature invalid: {0}")]
     SignatureInvalid(String),
     #[error("staged write expired; the flow re-stages on next poll")]
@@ -147,7 +147,7 @@ impl From<PrepareError> for OnboardingError {
                 theta,
                 acts,
             },
-            PrepareError::SigningBudget => OnboardingError::SigningBudget,
+            PrepareError::SigningRateLimit => OnboardingError::SigningRateLimit,
             PrepareError::Formation(m) => OnboardingError::BadInput {
                 field: "input",
                 message: m,
@@ -423,8 +423,8 @@ pub struct Approval {
 /// `approveApplicants`).
 ///
 /// Every entry is validated before any is executed, and the whole batch
-/// is put to the write rule — the inviter's balance, signing budget, and
-/// admission funding budget — before any of it is staged or burned (D19):
+/// is put to the write rule — the inviter's balance, signing rate limit, and
+/// admission funding rate limit — before any of it is staged or burned (D19):
 /// an inviter who cannot afford five vouches is refused five rather than
 /// discovering it on the third. Failures after that pass are per-entry:
 /// the approvals that already executed stand, and their repair path is
@@ -438,7 +438,7 @@ pub async fn approve_applicants<B: L1Boundary>(
     pool: &PgPool,
     boundary: &B,
     cfg: &OnboardingConfig,
-    budget: &SigningBudget,
+    limits: &SigningRateLimit,
     inviter: Uuid,
     approvals: &[Approval],
 ) -> Result<Vec<prepare::Prepared>, Vec<ApprovalFault>> {
@@ -477,7 +477,7 @@ pub async fn approve_applicants<B: L1Boundary>(
         return Err(errors);
     }
 
-    if let Err(e) = price_batch(pool, boundary, budget, inviter, &applications).await {
+    if let Err(e) = price_batch(pool, boundary, limits, inviter, &applications).await {
         return Err(vec![(None, e)]);
     }
 
@@ -786,18 +786,18 @@ async fn vouch<B: L1Boundary>(
     Ok(opinion)
 }
 /// The inviter's own vouches, put to the write rule as one gesture (D19):
-/// the batch's solvency, then its signing budget and its admission
-/// funding budget, charged as one.
+/// the batch's solvency, then its signing rate limit and its admission
+/// funding rate limit, charged as one.
 ///
-/// The funding budget counts only the entries that would claim a fresh
+/// The funding rate limit counts only the entries that would claim a fresh
 /// funding row — an applicant whose address is already funded costs the
 /// fund nothing. The count is read before the claims, so a concurrent
 /// approval that funds one of these addresses first can only make it an
-/// overcharge, never an outflow nobody paid budget for.
+/// overcharge, never an outflow the rate limit did not count.
 async fn price_batch<B: L1Boundary>(
     pool: &PgPool,
     boundary: &B,
-    budget: &SigningBudget,
+    limits: &SigningRateLimit,
     inviter: Uuid,
     applications: &[store::Application],
 ) -> Result<(), OnboardingError> {
@@ -816,7 +816,7 @@ async fn price_batch<B: L1Boundary>(
 
     let fits = crate::ratelimit::spend_signing_and_funding(
         pool,
-        budget,
+        limits,
         inviter,
         &[(SigningClass::Approval, applications.len())],
         fresh,
@@ -824,8 +824,8 @@ async fn price_batch<B: L1Boundary>(
     .await?;
     match (fits, fresh) {
         (true, _) => Ok(()),
-        (false, 0) => Err(OnboardingError::SigningBudget),
-        (false, _) => Err(OnboardingError::FundingBudget),
+        (false, 0) => Err(OnboardingError::SigningRateLimit),
+        (false, _) => Err(OnboardingError::FundingRateLimit),
     }
 }
 
