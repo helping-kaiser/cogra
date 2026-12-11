@@ -406,7 +406,7 @@ The mutation surface therefore has three legs:
   editions, the content commitment over the content pre-digest it
   recomputes from its own payload and content nonce, the dependency
   commitment over the dependency list — and sign the approval
-  witness over, together with its seal.
+  witness over the act alone, not its seal.
 - **`approveActs`** relays the approval witnesses — only an
   approved act is orderable — and drives retries across epoch
   boundaries. Confirmation is asynchronous: the act is final when
