@@ -38,7 +38,11 @@ WHEN the app opens again GIVEN it was closed while a signing was in flight -> th
 
 WHEN the server answers that the signing was taken GIVEN the app asked it on opening again -> nothing shows but the act where it lands
 
-WHEN the server answers anything else GIVEN the app asked it on opening again -> the act stands as a row on DidntSign AND the feed's head carries the door card
+WHEN the server answers that the act expired unlanded GIVEN the app asked it on opening again and the act is a post or a profile change -> the act stands as its did-not-land card on the feed (ComposeExpired)
+
+WHEN the server's answer is that the approval left with no word back, or the server cannot be reached, GIVEN the app asked it on opening again -> the act stands as a row on DidntSign reading Can't reach the server — this may or may not have gone through. AND the feed's head carries the door card
+
+WHEN the server answers anything else, an act that never reached the server included, GIVEN the app asked it on opening again -> the act stands as a row on DidntSign as any failure does AND the feed's head carries the door card
 
 WHEN a profile or picture change's signing has not answered GIVEN its seal was closed -> the reader's own profile stands as it was AND the line under its head reads Signing… in the pending marker's quiet register
 

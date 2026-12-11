@@ -8107,11 +8107,13 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · A did-not-land title for a vouch, a walk-back and the kept picks' batch · *design* · **filed 2026-12-11**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11**
 
-Round 87, item 16 (G3). A `Didn't sign` row expires about an hour from the press of its act, and a
-post's, a comment's, an edit's, an opinion's or a profile change's row turns into its act's did-not-land
-card (`DidntSign.md`, jakob 2026-12-11 through impl, seam 650). `ComposeExpired.md:13` titles no card for
-a vouch (`Vouch`), a walk-back (`Walk-back`) or the kept picks' batch (`4 kept picks`), so those rows
-leave with no card named. Nothing is drawn or worded for them. Waiting for the implementation loop's
-list of the kinds it meets, then jakob's words. For jakob.
+Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
+press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
+through impl, seam 650). Those are the two cards the boards draw. No card is drawn for a comment, an
+edit, an opinion, a vouch, a walk-back or the kept picks' batch (`ComposeExpired.md:13` words a title
+for an opinion, a comment and an edit, but no board draws them; it words none for a vouch, a walk-back or
+the batch), so the law says nothing of what their expired row becomes. Options: (a) their expired row
+simply leaves the page, as the build does today (seam 653); (b) a did-not-land card is drawn for each of
+those six kinds, with titles for the three that have none. For jakob.
