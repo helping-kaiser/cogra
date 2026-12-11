@@ -34,12 +34,20 @@ export async function signOutKeepingLocked({
   lock,
   revoke,
   clearTokens,
+  beforeSeal,
 }: {
   account: string;
   lock: Pick<DeviceLockEngine, "ensureHeld" | "lock">;
   /** The session's own revocation; its failure never stops the sign-out. */
   revoke: () => Promise<unknown>;
   clearTokens: () => void;
+  /**
+   * What leaves the device instead of being sealed, run once the lock is
+   * held and the session revoked, right before LOCK — never earlier, so a
+   * sign-out that stays has touched nothing. It answers how to put it back
+   * if LOCK fails before the tokens go; its own failure never stops the seal.
+   */
+  beforeSeal?: () => Promise<(() => Promise<void>) | null>;
 }): Promise<LockedSignOut> {
   let held: "held" | "failed";
   try {
@@ -53,6 +61,12 @@ export async function signOutKeepingLocked({
   } catch {
     // best effort, as every sign-out
   }
+  let undo: (() => Promise<void>) | null = null;
+  try {
+    undo = (await beforeSeal?.()) ?? null;
+  } catch {
+    // nothing left the device; the seal takes it all
+  }
   let cleared = false;
   try {
     await lock.lock(account, () => {
@@ -63,8 +77,14 @@ export async function signOutKeepingLocked({
     // Past the tokens the reader is signed out, and the slot's pending mark
     // lets the next start finish the lock (`recover`); before them, nothing
     // was sealed or cleared and the reader is still here — a refusal the
-    // device made itself.
-    return cleared ? { kind: "signedOut" } : { kind: "stayed", fault: "refused" };
+    // device made itself, and what left beforehand comes back.
+    if (cleared) return { kind: "signedOut" };
+    try {
+      await undo?.();
+    } catch {
+      // the reader stays regardless
+    }
+    return { kind: "stayed", fault: "refused" };
   }
   return { kind: "signedOut" };
 }
