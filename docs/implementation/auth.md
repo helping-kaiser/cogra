@@ -1108,9 +1108,6 @@ the server's view log is untouched) and device-local flags — is
 purged at sign-out. Without one, the device holds the only copy of the key,
 so the material is never destroyed silently: explicit sign-out
 asks first — make a recovery code, lock it, or erase it.
-Locking at the person's own sign-out never keeps a backed key,
-which leaves the device: its `Didn't sign` rows leave with it,
-since a row's Retry signs with that key.
 A session ended from anywhere else — `Sign out everywhere else`,
 a session revoked from another device, a password changed or
 reset, a reused refresh token, an expired session — never erases
