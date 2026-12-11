@@ -8082,12 +8082,15 @@ inventory sentence names the exception. Nothing changed. For the orchestrator.
 Closed 2026-12-10, (a), the set's own rule: `assets/icons/error.svg` holds `Icon.jsx`'s path verbatim, in
 the house form (the inspection round).
 
-### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10**
+### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 The inspection round, item 3. Under a picture row the line `That picture is too big — a picture can be
 up to 10 MB.` wraps between `10` and `MB.` at 390px (`ComposeUploading`'s and `ReplyPictures`' `upload`
 = `too-big`, both themes). Options: (a) a size's number and unit never part (a no-break space in the
 message); (b) as drawn. Nothing changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, c5): a no-break space stands between a size's number and its
+unit on every surface, the rule in copy-voice's *Screens say MB* and drawn in the two video lines,
+`up to 100 MB.` and `up to 50 MB.`; the picture's line left with its state (round 87).
 
 ### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10**
 

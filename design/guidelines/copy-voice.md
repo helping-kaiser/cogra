@@ -664,7 +664,9 @@ absence of one, and the words path is silent the same way
 never MiB (jakob 2026-10-02). The limit enforced is the binary
 one — 50 MiB is 52.4 MB — so the number on screen under-promises and
 can never turn a file the product would have accepted into a refusal.
-The reverse, writing MiB, would be exact and unreadable.
+The reverse, writing MiB, would be exact and unreadable. A size's
+number and its unit never part across lines: a no-break space stands
+between them, `100 MB`, on every surface (jakob 2026-12-11).
 
 **A file is judged on its own before it is judged against the body.**
 Size and format answer first, the grammar second — so a video too big

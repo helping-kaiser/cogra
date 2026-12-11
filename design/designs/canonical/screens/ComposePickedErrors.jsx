@@ -52,7 +52,7 @@ export function Screen() {
         <RefusedFile
           src="post-photo.jpg"
           video
-          message="That video is too big — a post's video can be up to 100 MB."
+          message="That video is too big — a post's video can be up to 100&nbsp;MB."
         />
         <RefusedFile
           src="gallery-grapes.jpg"
