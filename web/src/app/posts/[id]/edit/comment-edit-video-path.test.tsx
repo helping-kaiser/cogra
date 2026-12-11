@@ -19,6 +19,7 @@ import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { captureFrameZero } from "@/lib/ui2/media/video";
 import { echoedMedia } from "@/test/media-echo";
+import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -193,6 +194,7 @@ function draw(target: CommentView) {
   const onSigned = vi.fn();
   renderWithProviders(
     <CommentEditor
+      store={fakeIdentityStore({ keyOnDevice: true })}
       comment={target}
       parentId={null}
       postId="p1"

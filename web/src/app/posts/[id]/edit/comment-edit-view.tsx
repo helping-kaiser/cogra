@@ -60,7 +60,7 @@ import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { ActsFooter, ActsSheet, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
-import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
+import { EditBugNotice, EditKeyAbsentNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { CoverCrop } from "@/lib/ui2/compose/cover-crop";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import type { Crop } from "@/lib/ui2/media/crop";
@@ -242,6 +242,9 @@ export function CommentEditView({
   onHelp,
   onWriteRuleHelp = () => {},
   onNotNow = () => {},
+  keyAbsent = false,
+  onKeyHelp = () => {},
+  onKeyNotNow = () => {},
   onTryAgain = () => {},
   onReport = () => {},
   onDiscard = () => {},
@@ -332,6 +335,12 @@ export function CommentEditView({
   onWriteRuleHelp?: () => void;
   /** `Not now` under the write rule's notice: the edit stands again as it was. */
   onNotNow?: () => void;
+  /** Sign was pressed with the key not on this browser: the key-absent seal (CommentEdit.md:147). */
+  keyAbsent?: boolean;
+  /** Opens `Your key` from the key-absent seal. */
+  onKeyHelp?: () => void;
+  /** `Not now` under the key-absent seal: the edit stands again as it was. */
+  onKeyNotNow?: () => void;
   onTryAgain?: () => void;
   onReport?: () => void;
   /** `Discard the edit` under the bug's notice: asks first. */
@@ -387,6 +396,8 @@ export function CommentEditView({
         Sign the edit
       </PillButton>
     );
+  } else if (keyAbsent) {
+    commit = <EditKeyAbsentNotice onHelp={onKeyHelp} onNotNow={onKeyNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "writeRule") {
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {

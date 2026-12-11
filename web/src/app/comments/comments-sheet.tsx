@@ -1513,6 +1513,7 @@ export function CommentsSheet({
       {editing !== null && (
         <CommentEditor
           key={editing.comment.id}
+          store={store}
           comment={editing.comment}
           parentId={editing.parentId}
           postId={post.id}

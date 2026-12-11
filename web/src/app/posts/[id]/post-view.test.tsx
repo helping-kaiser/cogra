@@ -2429,7 +2429,7 @@ describe("PostView", () => {
       }),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, { store: storeFor("acct-1"), writeSigner: signer });
     await openComments();
     await editFromMenu("c1");
     const input = screen.getByTestId("commentEdit.words.input");
@@ -2490,7 +2490,7 @@ describe("PostView", () => {
       ),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, { store: storeFor("acct-1"), writeSigner: signer });
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
@@ -3245,7 +3245,7 @@ describe("PostView", () => {
           }),
         ),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3469,7 +3469,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3497,7 +3497,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3545,7 +3545,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3629,7 +3629,7 @@ describe("PostView", () => {
         }),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3665,7 +3665,7 @@ describe("PostView", () => {
         gqlLink.mutation("PrepareTag", () => HttpResponse.json({ data: tagPayload("w-tag-1") })),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3688,7 +3688,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: tagPayload("w-tag-1") });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3735,7 +3735,7 @@ describe("PostView", () => {
         ),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3798,7 +3798,7 @@ describe("PostView", () => {
         gqlLink.mutation("PrepareTag", () => HttpResponse.json({ data: tagPayload("w-tag-1") })),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -4279,7 +4279,7 @@ describe("PostView — references", () => {
       }),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, {
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
       store: storeFor("u1"),
       writeSigner: signer,
     });

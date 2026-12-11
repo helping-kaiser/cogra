@@ -33,6 +33,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
@@ -246,6 +247,10 @@ function LoadedCommentEditor({
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
+  // THE KEY-ABSENT SEAL (CommentEdit.md:147): Sign pressed with the key not
+  // on this browser stages and signs nothing.
+  const keyOnDevice = useKeyOnDevice(store);
+  const [keyAbsent, setKeyAbsent] = useState(false);
 
   const [editing, setEditing] = useState<Editing>(() => editingOf(comment));
   const [describing, setDescribing] = useState<string | null>(null);
@@ -775,9 +780,17 @@ function LoadedCommentEditor({
     setTagErrors({});
     setReferenceErrors({});
     // Sign is the confirmation: the count is said on the foot and in the acts
-    // sheet, and no dialog asks again (CommentEditActs).
-    if (uploadsPending(editing.gallery) > 0 || editClaims(editing.gallery) === null) setHeld(true);
-    else void submit();
+    // sheet, and no dialog asks again (CommentEditActs). With the key not on
+    // this browser nothing is staged or signed: the key-absent seal stands,
+    // the changes as they were (CommentEdit.md:147).
+    void (async () => {
+      if (keyOnDevice === false || (await store.actorKey()) === null) {
+        setKeyAbsent(true);
+        return;
+      }
+      if (uploadsPending(editing.gallery) > 0 || editClaims(editing.gallery) === null) setHeld(true);
+      else void submit();
+    })();
   };
 
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
@@ -967,6 +980,9 @@ function LoadedCommentEditor({
         onHelp={() => setHelp(HELP_TOPICS.editing)}
         onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtEdit)}
         onNotNow={() => setFault(null)}
+        keyAbsent={keyAbsent}
+        onKeyHelp={() => setHelp(HELP_TOPICS.yourKey)}
+        onKeyNotNow={() => setKeyAbsent(false)}
         onTryAgain={() => {
           setFault(null);
           void submit();
