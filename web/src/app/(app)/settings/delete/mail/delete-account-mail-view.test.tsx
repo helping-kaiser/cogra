@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -118,7 +119,7 @@ describe("DeleteAccountMail", () => {
     fireEvent.click(screen.getByTestId("deleteAccount.resend"));
     // DeleteAccountMail.md:15 — the line above Resend, which stays; never the Sent-again snackbar.
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "You've reached the limit for now. Try again in a little while.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("deleteAccount.resend")).toHaveTextContent("Resend the link");
     expect(screen.queryByText(/Sent again/)).not.toBeInTheDocument();

@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { setsPageVisibility } from "@/test/media-env";
@@ -321,7 +322,7 @@ describe("ChangeEmailConfirm", () => {
     typeCode("123456");
     fireEvent.click(screen.getByTestId("changeEmail.pair.resend"));
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "You've reached the limit for now. Try again in a little while.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
   });

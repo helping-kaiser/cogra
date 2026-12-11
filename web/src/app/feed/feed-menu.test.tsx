@@ -7,6 +7,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -536,7 +537,7 @@ describe("the feed's post menu", () => {
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^You've reached the limit for now\. Try again in a little while\.$/,
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(within(sheet).queryByText("Retry")).toBeNull();

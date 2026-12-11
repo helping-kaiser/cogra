@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { gql, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -888,7 +889,7 @@ describe("PostView", () => {
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
     const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^You've reached the limit for now\. Try again in a little while\.$/,
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(sheet.open).toBe(true);

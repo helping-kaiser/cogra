@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -139,7 +140,7 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "member")));
     // DeleteAccount.md:23 — the line above, the commitment staying.
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "You've reached the limit for now. Try again in a little while.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId(byNode("deleteAccount.commit", "member"))).toHaveTextContent("Send the confirmation link");
     expect(push).not.toHaveBeenCalled();

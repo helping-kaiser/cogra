@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -158,7 +159,7 @@ describe("ChangeEmail", () => {
     fill("sol@ferreira.studio", "pw");
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "You've reached the limit for now. Try again in a little while.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
   });
 
@@ -242,7 +243,7 @@ describe("ApplicantEmail", () => {
     fill("noor@fieldnotes.org", "pw");
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "You've reached the limit for now. Try again in a little while.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
   });
 
