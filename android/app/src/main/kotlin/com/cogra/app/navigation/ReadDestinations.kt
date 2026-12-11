@@ -170,6 +170,7 @@ private fun ShellScope.IntroOverFeed(entry: NavBackStackEntry) {
     }
 }
 
+@Suppress("LongMethod") // the destination is the feed route's wiring, one line per forwarded slot (as FeedRoute)
 @Composable
 private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
     val (signedResult, consumeSigned) = entry.navResult(contentSignedKey)
