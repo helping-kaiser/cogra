@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are the scheme, a freeze by the login, a Collective creator's key and the change's form. |
+| 1. L1-author discussion | 1 | **Q30** | L1 key model — the L1 team's design signs BIP-340 and changes an Actor's keys by moving its author token. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are where the recovery secret sits, the freeze, a Collective's keys and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
 | 2b. Erasure slice | 1 | **Q53** | What a redaction marks — the usage or the asset row. The direction is ruled; what stays open is the carrier for a per-usage mark, the junction tables having no redaction columns today, and what the bytes-are-the-problem case does to an asset's other parents. |
@@ -102,8 +102,9 @@ questions are closed.
 (client-signed authoring),
 [auth.md "Key recovery"](implementation/auth.md#key-recovery),
 [l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
-**Status:** open (the signature scheme and the points below; the key
-change's direction is ruled — jakob, 2026-12-04)
+**Status:** open (the points below; the key change's direction is
+ruled — jakob, 2026-12-04; the scheme is BIP-340 in the L1 team's
+design)
 
 ### Context
 
@@ -112,33 +113,33 @@ model that our docs nowhere pin down:
 
 - **Which signature scheme does L1 verify?** The Collective
   custody model signs by per-member 2-of-2 co-signing
-  ([collectives.md §2](instances/collectives.md#2-custody)).
-  Under a Schnorr-family scheme (Ed25519 ideally) that is a
-  standard, audited threshold-signing configuration producing an
-  ordinary signature — the verifier cannot tell a split key
-  signed, and needs no changes. Under ECDSA the two-party
-  protocols exist in production but carry a materially worse
-  implementation-attack history.
-- **Can an actor rotate to a new key while keeping its identity,
-  address, and standing?** Without rotation, a leaked or
-  compromised key — above all a Collective creator's full key —
-  is unfixable forever, and any future custody migration is
-  impossible.
+  ([collectives.md §2](instances/collectives.md#2-custody)); under a
+  Schnorr-family scheme that is a standard threshold-signing
+  configuration producing an ordinary signature.
+- **Can an actor change its key while keeping its identity and
+  standing?** Without it, a leaked key — above all a Collective
+  creator's full key — is unfixable forever.
 
-Neither blocks documenting the resolved design; both gate its
-implementation.
-
-**What Layer 1 states.** The closure states properties of act
-authentication — each recorded proposal and approval signature
-verifies under the public key the record maps to it — and relates no
-key to the Actor. Signature schemes, key management and algorithm
-migration are deployment concerns, and so, unless an author-authority
-case is declared, is which keys may speak for an Actor
-(``post:graph:act-authentication-requirements``,
-``rem:graph:authentication-realization-out-of-scope``;
-[layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-The scheme question stays open, aimed at that postulate's
-realization.
+**What the planned network does**
+([l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)).
+The signature is BIP-340 on secp256k1 over BLAKE3 of the complete
+act, under a key derived from a key document by a tweak
+(`peer-network-rs` `adr/023-cryptographic-base.md`
+``dec:crypto:base-library``; `adr/006-identity-adjudication.md`
+``rule:identity:common-act-approval``, ``rule:identity:key-document-tweak``).
+An Actor is its author token, named in acts by the hash of its Actor
+document, so no signing key determines the identity. The keys that
+count are the words of the token's latest counted window, any one of
+them signing alone (`elements-oracle`
+`docs/concepts/oracle/law/contract.md` ``def:oraclelaw:keys``;
+`docs/concepts/oracle/law/reading.md` ``inv:oracleread:authority``).
+Whoever can spend the token's output changes that list, effective
+once a marker counts it; the law fixes no form for that control, a
+movement can name a successor control, and "No recovery of control
+is promised" (`docs/concepts/oracle/law/boundary.md`
+``rem:oraclebridge:control``; `docs/concepts/oracle/mutations.md`
+``sig:oraclemutate:author-continue``). The network's host admits by
+the counted list and nothing else.
 
 **Key change is CoGra's own rule.** The L1 team answered
 (2026-12-04) that which key speaks for an Actor is the deployment's
@@ -155,22 +156,31 @@ a freeze by the key itself, soon after the launch.
 **Interim realization (stand-in only).** The L1 stand-in's
 handshake runs on Ed25519 signatures, SHA-256 salted hash
 commitments, and canonical CBOR serialization
-(`common::l1::crypto`) — the Schnorr-family lean this question
-already records, chosen so slice work can sign records today.
-A stand-in-scoped deployment choice, not a Q30 resolution: the
-real substrate's schemes replace it at the swap.
+(`common::l1::crypto`), chosen so slice work can sign records today.
+The network's BIP-340 replaces it at the swap.
 
 ### The question
 
-- Which signature scheme the network verifies (above).
-- Whether a freeze may also be triggered by the login. It helps a
-  person who no longer holds the key, and gives CoGra's operator the
-  power to silence an account.
-- Whether a Collective creator's key follows a person's rule or needs
-  its own.
-- The form of a key change: its messages, where the key history is
-  published, how the recovery secret relates to the recovery code,
-  and its screens.
+- **Where decision 23's recovery secret sits.** Their design has
+  nothing above control of the token. The secret either is, or
+  guards, that control (then who holds control is Q68), or it stays
+  CoGra-side with no effect on the network.
+- **The freeze of a stolen key.** The network's host reads only the
+  counted list, so a stolen key signs until a marker counts a list
+  without it. Options: a refusal at CoGra's relay only, which stops
+  only what CoGra relays; a new list by whoever controls the token;
+  or both. And whether a freeze may also be triggered by the login —
+  it helps a person who no longer holds the key, and gives CoGra's
+  operator the power to silence an account.
+- **A Collective's keys.** One declared key whose secret is split
+  2-of-2 per member, as collectives.md designs — their text does not
+  say whether a threshold-produced key can carry the key-document
+  tweak — or each member's own key declared, which any listed key
+  then uses alone, without the backend's contract check. And whether
+  a Collective creator's control follows a person's rule.
+- **The form of a key change:** the token movements and their
+  screens, how the recovery secret relates to the recovery code, and
+  what a person sees while a change waits for a marker.
 
 ---
 
@@ -1078,10 +1088,8 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; answered in part by the L1 team 2026-11-23 and 2026-11-25;
-their answer of 2026-12-04 leaves which key speaks for an Actor to
-the deployment, and which rule and address format the network
-declares is unanswered, asked again 2026-12-04)
+swap; the L1 team's repositories state the network's rule and name,
+see the context)
 
 ### Context
 
@@ -1091,65 +1099,50 @@ first 20 bytes of SHA-256 of the public key, a stand-in convention
 key therefore coincide, and the stand-in refuses to seal a proposal
 whose key does not give the stated author.
 
-The Layer 1 closure checks only that each recorded signature is
-well-formed under the key the record maps to it; no closure check
-relates a key to the Actor, and without a declared author-authority
-case an act is eligible whichever keys signed it, its debit and
-standing following the recorded author
-(``post:graph:act-authentication-requirements``,
-[layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-Key authority is the deployment's concern, or a declared oracle case
-with a second party, a rules edition and per-act proof objects
-(``def:deployment:declared-author-authority-case``, §13.3). An
-Actor's address is the frame binding into the burn map, permanent for
-the life of the graph and not a signing key
-(``def:comparator:frame-binding``).
+On the planned network
+([l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)),
+an Actor is its author token, a single-unit asset on the network's
+chain, and acts name it by the hash of its Actor document
+(`peer-network-rs` `adr/006-identity-adjudication.md`
+``def:identity:author-token``, ``dec:identity:actor-document-name``).
+The keys that count are the words of the token's latest counted
+window (`elements-oracle` `docs/concepts/oracle/law/contract.md`
+``def:oraclelaw:keys``); converting the authority check into a paper
+author-authority case "is withdrawn" (`adr/019-development-network.md`
+``dec:devnet:author-authority-convertibility``). Burns target the
+token's asset identifier, and "no new arbitrary or direct-key target
+can be assigned" (``amend:identity:author-token-binding``). So
+CoGra's address has no counterpart: the key-to-address rule leaves,
+and the Actor name outlives every signing key, as jakob's requirement
+asks (2026-12-04).
 
-The network has no deployment of record yet (the L1 team,
-2026-11-23, 2026-11-25): which rule it declares and what an Actor's
-address is on it are undecided. They said they will write when that
-decision has a text; whether that still holds was asked again on
-2026-12-04, answer awaited.
+Control of a person's token sits with whoever can spend its output.
+The oracle law tests no signature template for it
+(``rule:oraclelaw:token``; `docs/designs/author-token/signing.md`
+``arg:csigning:profile``), a movement can name a successor control
+(`docs/concepts/oracle/mutations.md` ``sig:oraclemutate:author-continue``),
+and "No recovery of control is promised"
+(`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:control``).
+Their development network's wallet holds the token-control keys of
+its own operation (`adr/019-development-network.md`
+``rule:devnet:custody``); nothing in their text assigns control of an
+application's people.
 
 ### The question
 
-Where does CoGra's key ↔ address rule live, what is an actor's
-address on the network, and what happens to existing accounts?
-
-- **The rule.**
-  - **Deployment convention, no case.** The host or CoGra's relay
-    keeps refusing a key that does not give the author; replay does
-    not check it; the package binds the empty case set. The text
-    permits a refusal at sealing without a case
-    (``rem:graph:authentication-realization-out-of-scope``).
-  - **A declared author-authority case.** The rule becomes replayable
-    by third parties, at the cost of a case declaration and a
-    withdrawal path when the rule changes. In the L1 team's later
-    text a published rule that computes the Actor from the key is
-    itself a complete public authority history, needing no outside
-    data and no proof object in the epoch record (the L1 team's
-    answer, 2026-11-25).
-  - **No rule.** The closure alone decides; any well-formed key could
-    act for any author, and that author pays.
-- **The address.** A function of the signing key as today, or the
-  realization's address, which the key does not determine — then the
-  ceremony, the uniqueness pair and every identifier carrying an
-  address change.
-- **Existing accounts.**
-  - **Keep the keys.** Valid only if the network accepts CoGra's
-    address form, or binds the existing keys to new addresses.
-  - **Re-key every account.** A new key and address per account,
-    with its backup blob and device custody renewed.
+- **Who holds control of a person's token, and in what form.** The
+  person's device; CoGra's server; a party outside both; or a form
+  with more than one spend condition. Whoever holds it can replace the
+  person's keys. CoGra promises that no user-owned secret is in its
+  hands and that an exported key acts "even if CoGra disappears"
+  ([auth.md](implementation/auth.md)); decision 23's recovery secret
+  may sit here (Q30). Who issues the token and pays its chain fees
+  follows.
+- **Existing accounts.** No CoGra address or Ed25519 key carries over.
+  - **Re-key every account.** A new key, token and Actor document per
+    account, with its backup blob and device custody renewed.
   - **Start over.** Accounts re-run the ceremony on the new network
     (Q72).
-
-A requirement narrows it (jakob, 2026-12-04;
-[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)):
-the Actor identifier outlives the key, so through a change of key a
-person keeps it with the burned amount, standing and history. The
-address therefore cannot be a function of the current signing key,
-and the rule cannot refuse every key that does not give the author's
-address.
 
 ### Related
 
