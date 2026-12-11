@@ -524,6 +524,7 @@ label.
 | `test:integration:an-applicants-staged-opinion-does-not-end-the-borrowing`                                     | an_applicants_staged_opinion_does_not_end_the_borrowing                                     |
 | `test:integration:an-application-becoming-approvable-notifies-its-approver`                                    | an_application_becoming_approvable_notifies_its_approver                                    |
 | `test:integration:an-application-names-its-approver-to-the-applicant`                                          | an_application_names_its_approver_to_the_applicant                                          |
+| `test:integration:an-approval-in-doubt-is-resent-after-the-execution`                                          | an_approval_in_doubt_is_resent_after_the_execution                                          |
 | `test:integration:an-approval-racing-an-immediate-deletion-reads-unknown`                                      | an_approval_racing_an_immediate_deletion_reads_unknown                                      |
 | `test:integration:an-approval-racing-the-deletion-leaves-nothing-in-flight`                                    | an_approval_racing_the_deletion_leaves_nothing_in_flight                                    |
 | `test:integration:an-approval-refusal-names-its-approvals-entry`                                               | an_approval_refusal_names_its_approvals_entry                                               |

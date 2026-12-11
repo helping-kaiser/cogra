@@ -1539,7 +1539,11 @@ async fn an_approval_in_doubt_is_resent_after_the_execution(pool: PgPool) {
         .as_array()
         .expect("writes")
         .iter()
-        .chain(prepared["preparePost"]["writes"].as_array().expect("writes"))
+        .chain(
+            prepared["preparePost"]["writes"]
+                .as_array()
+                .expect("writes"),
+        )
         .map(|w| Uuid::parse_str(w["id"].as_str().expect("id")).expect("uuid"))
         .collect();
     for id in &ids {

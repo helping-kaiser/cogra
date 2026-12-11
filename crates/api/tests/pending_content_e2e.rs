@@ -3351,6 +3351,13 @@ async fn the_bytes_are_deleted_at_every_recorded_stop(pool: PgPool) {
     );
     assert_eq!(rig.resend_row(expired).await.bytes, None);
     assert_eq!(pass.accepted, vec![reaped], "a reaped write is re-sent");
-    assert!(rig.resend_row(reaped).await.bytes.is_none(), "and stops on its answer");
-    assert_eq!(host.calls(), 2, "the first write's own relay, and the reaped one's re-send");
+    assert!(
+        rig.resend_row(reaped).await.bytes.is_none(),
+        "and stops on its answer"
+    );
+    assert_eq!(
+        host.calls(),
+        2,
+        "the first write's own relay, and the reaped one's re-send"
+    );
 }
