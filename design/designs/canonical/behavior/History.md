@@ -64,6 +64,8 @@ WHEN history.commentCard.actionRow.reply is tapped GIVEN the reader is an applic
 
 ALWAYS the comments sheet a History card raises is postDetail.threadSheet, the thread drawn once, one path wherever it is raised
 
+ALWAYS the tags-and-references sheet a History card raises is postDetail.refsSheet, the sheet drawn once, one path wherever it is raised
+
 WHEN tap a portrait or square clip on history.card -> the stream opens on that clip, History's rows narrowed to their portrait and square clips in History's order, AND its back arrow reads Back to History
 
 WHEN tap history.card.media GIVEN it is not a portrait or square clip -> the post opens as it does from the feed AND its back arrow reads Back to History

@@ -34,6 +34,8 @@ ALWAYS tagPage.commentCard carries tagPage.commentCard.tagsLine, its tags as tag
 
 WHEN tap tagPage.commentCard.tagsLine.counts -> the comment's tags-and-references sheet rises over the tag page, as a feed card's count opens it
 
+ALWAYS the tags-and-references sheet a tag page's card raises is postDetail.refsSheet, the sheet drawn once, one path wherever it is raised
+
 WHEN tap tagPage.commentCard.tagsLine.tag GIVEN it names another tag -> that tag's page opens
 
 WHEN tap tagPage.card.tagsLine.tag GIVEN it names another tag -> that tag's page opens
