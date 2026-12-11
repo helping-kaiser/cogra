@@ -251,9 +251,9 @@ What their design offers for it:
 - *What a person sees.* Admission waits for a marker. A new device
   either restores the same key, with nothing on the chain, or adds a
   new key by a token movement and signs once a marker counts it. A
-  stolen key signs until a marker counts a list without it. A lost
-  control of the token keeps name, money and history, and the key
-  list stays as last counted.
+  stolen key signs until a marker counts a list without it. A person
+  whose token can no longer be spent keeps name, money and history,
+  and the key list stays as last counted.
 
 **Open.** Who holds control of a person's token and in what form, and
 how existing accounts move: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
