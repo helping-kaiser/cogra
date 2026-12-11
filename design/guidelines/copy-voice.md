@@ -4147,8 +4147,9 @@ path's step rows a step another person gave reads without that person's
 handle, since the faces above the steps say who gave it (jakob
 2026-11-30). A thing with no title is named by its kind, `your comment`,
 `@genesis's comment`, and an untitled post `your post`, `@genesis's
-post`; a comment citing the reached post reads with its writing as one
-step (jakob 2026-12-09, hand test H8). Each family's words: an opinion
+post`; a comment citing the reached post is one step, the comment's one
+citation record walked whole, from its author through the comment to the
+cited post (jakob 2026-12-09, hand test H8; jakob 2026-12-11). Each family's words: an opinion
 `Your opinion of @ada` / `Opinion of @tobias`; a
 publish `Published it`, a comment reached through its writing `Wrote
 it`; a comment passed through to what it answers `Replied to it`; a
