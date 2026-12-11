@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.compose.ComposeDraftStore
+import com.cogra.domain.didntsign.DidntSignStore
 import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.feed.CommittedFilterStore
@@ -96,6 +97,7 @@ import com.cogra.network.repo.FeedRepositoryImpl
 import com.cogra.network.repo.TraceRepositoryImpl
 import com.cogra.network.store.CommittedFilterStoreImpl
 import com.cogra.network.store.KeptPickStoreImpl
+import com.cogra.network.store.DidntSignStoreImpl
 import com.cogra.network.store.ReaderDefaultStoreImpl
 import com.cogra.network.store.ExploreDeviceStoreImpl
 import com.cogra.network.store.SeenRecordStoreImpl
@@ -320,6 +322,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun keptPickStore(impl: KeptPickStoreImpl): KeptPickStore
+
+    @Binds
+    abstract fun didntSignStore(impl: DidntSignStoreImpl): DidntSignStore
 
     @Binds
     abstract fun keptPreviewRepository(impl: KeptPreviewRepositoryImpl): KeptPreviewRepository

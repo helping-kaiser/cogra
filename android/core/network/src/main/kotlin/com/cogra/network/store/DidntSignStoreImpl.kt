@@ -1,0 +1,269 @@
+// The `Didn't sign` rows at rest (DidntSign.md:47): one sealed value per
+// account, `didnt_sign:<account>`, over the store every device value rides.
+//
+// THE DRAFT'S CUSTODY TIER, as the kept picks are kept (`KeptPickStoreImpl`):
+// the name joins the account's custody set beside the compose draft, so a
+// device lock seals the rows with the draft and an unlock puts them back
+// (`LockCustodyStoreImpl`; SignOutConfirm.md:19, :37), the explicit
+// sign-out's purge clears them with the key (`IdentityStoreImpl.
+// purgeCustodySet`; SignOutClear.md:15, seam 650 point 5), a remembered
+// sign-out never touches them, and Settings' erase takes them with
+// everything else (EraseConfirm.md:21).
+//
+// EVERY CHANGE IS ONE `DataStore.edit`: the list is read and written in the
+// same transaction, so two writes never take the same place and a process
+// death leaves the list before or after a change, never between. A value
+// this build cannot read back is no row at all, never a fault — the same rule
+// the draft and the kept picks follow.
+
+package com.cogra.network.store
+
+import com.cogra.domain.didntsign.DidntSignEntry
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignMark
+import com.cogra.domain.didntsign.DidntSignRemoval
+import com.cogra.domain.didntsign.DidntSignRetry
+import com.cogra.domain.didntsign.DidntSignRow
+import com.cogra.domain.didntsign.DidntSignState
+import com.cogra.domain.didntsign.DidntSignStore
+import com.cogra.domain.didntsign.FeederContent
+import com.cogra.domain.didntsign.NewDidntSignRow
+import com.cogra.domain.store.TokenStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import java.util.Base64
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DidntSignStoreImpl @Inject constructor(
+    private val store: EncryptedStore,
+    private val tokens: TokenStore,
+) : DidntSignStore {
+
+    /** Names a new row; a test pins it. */
+    internal var newId: () -> String = { UUID.randomUUID().toString() }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun watch(): Flow<List<DidntSignRow>> = tokens.tokens
+        .map { it?.accountId }
+        .distinctUntilChanged()
+        .flatMapLatest { account ->
+            if (account == null) {
+                flowOf(emptyList())
+            } else {
+                store.watch(didntSignKey(account)).map { bytes ->
+                    decode(bytes).map { it.entry.row }.filter { it.state != DidntSignState.IN_FLIGHT }
+                }
+            }
+        }
+        .distinctUntilChanged()
+
+    override suspend fun entries(account: String): List<DidntSignEntry> =
+        decode(store.get(didntSignKey(account))).map { it.entry }
+
+    override suspend fun add(account: String, row: NewDidntSignRow, state: DidntSignState, process: String?): String {
+        val id = newId()
+        val name = didntSignKey(account)
+        store.edit {
+            val held = decodeStored(get(name))
+            // THE ORDER THEY WERE WRITTEN IN, strictly: the tie-break of two
+            // presses in one millisecond (DidntSign.md:5).
+            val order = (held.maxOfOrNull { it.order } ?: 0L) + 1
+            val stored = StoredRow(
+                id = id,
+                kind = row.kind.name,
+                name = row.name,
+                mark = StoredMark.of(row.mark),
+                pressedAt = row.pressedAt,
+                order = order,
+                state = state.name,
+                retry = StoredRetry.of(row.retry),
+                rev = 0,
+                process = process,
+            )
+            put(name, encode(held + stored))
+        }
+        return id
+    }
+
+    override suspend fun update(
+        account: String,
+        id: String,
+        state: DidntSignState?,
+        retry: DidntSignRetry?,
+        settled: Boolean,
+    ) {
+        val name = didntSignKey(account)
+        store.edit {
+            val held = decodeStored(get(name))
+            if (held.none { it.id == id }) return@edit
+            put(
+                name,
+                encode(
+                    held.map { stored ->
+                        if (stored.id != id) {
+                            stored
+                        } else {
+                            stored.copy(
+                                state = state?.name ?: stored.state,
+                                retry = retry?.let(StoredRetry::of) ?: stored.retry,
+                                process = if (settled) null else stored.process,
+                                rev = stored.rev + 1,
+                            )
+                        }
+                    },
+                ),
+            )
+        }
+    }
+
+    override suspend fun remove(account: String, removals: List<DidntSignRemoval>) {
+        val name = didntSignKey(account)
+        store.edit {
+            val held = decodeStored(get(name))
+            val left = held.filterNot { stored ->
+                removals.any { it.id == stored.id && (it.rev == null || it.rev == stored.rev) }
+            }
+            if (left.size == held.size) return@edit
+            if (left.isEmpty()) remove(name) else put(name, encode(left))
+        }
+    }
+}
+
+/**
+ * Where an account's rows live. Named once, because the custody set
+ * (`LockCustodyStoreImpl`, `IdentityStoreImpl.purgeCustodySet`) has to find
+ * the same record this store writes.
+ */
+internal fun didntSignKey(account: String): String = "didnt_sign:$account"
+
+@Serializable
+private data class StoredMark(val kind: String, val url: String? = null, val handle: String? = null) {
+    fun toDomain(): DidntSignMark? = when (kind) {
+        COVER -> DidntSignMark.Cover(url)
+        PERSON -> handle?.let { DidntSignMark.Person(it, url) }
+        COMMENT -> DidntSignMark.Comment
+        KEPT -> DidntSignMark.KeptBatch
+        else -> null
+    }
+
+    companion object {
+        fun of(mark: DidntSignMark) = when (mark) {
+            is DidntSignMark.Cover -> StoredMark(COVER, url = mark.url)
+            is DidntSignMark.Person -> StoredMark(PERSON, url = mark.avatarUrl, handle = mark.handle)
+            DidntSignMark.Comment -> StoredMark(COMMENT)
+            DidntSignMark.KeptBatch -> StoredMark(KEPT)
+        }
+    }
+}
+
+@Serializable
+private data class StoredRetry(
+    val kind: String,
+    val writeIds: List<String> = emptyList(),
+    val feeder: String? = null,
+    val version: Int? = null,
+    /** The feeder's bytes, base64 (RFC 4648 §4). */
+    val data: String? = null,
+) {
+    fun toDomain(): DidntSignRetry? = when (kind) {
+        STAGED -> content()?.let { DidntSignRetry.Staged(writeIds, it) }
+        KEPT -> DidntSignRetry.Kept(writeIds)
+        UNSTAGED -> content()?.let { DidntSignRetry.Unstaged(it) }
+        NONE -> DidntSignRetry.None
+        else -> null
+    }
+
+    private fun content(): FeederContent? {
+        val bytes = data?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() } ?: return null
+        return FeederContent(feeder ?: return null, version ?: return null, bytes)
+    }
+
+    companion object {
+        fun of(retry: DidntSignRetry) = when (retry) {
+            is DidntSignRetry.Staged -> StoredRetry(STAGED, retry.writeIds).with(retry.content)
+            is DidntSignRetry.Kept -> StoredRetry(KEPT, retry.writeIds)
+            is DidntSignRetry.Unstaged -> StoredRetry(UNSTAGED).with(retry.content)
+            DidntSignRetry.None -> StoredRetry(NONE)
+        }
+
+        private fun StoredRetry.with(content: FeederContent) = copy(
+            feeder = content.feeder,
+            version = content.version,
+            data = Base64.getEncoder().encodeToString(content.data),
+        )
+    }
+}
+
+@Serializable
+private data class StoredRow(
+    val id: String,
+    val kind: String,
+    val name: String,
+    val mark: StoredMark,
+    val pressedAt: Long,
+    /** Written strictly after every row before it. */
+    val order: Long,
+    val state: String,
+    val retry: StoredRetry,
+    /** Bumped by every change: a sweep removes only the row it read. */
+    val rev: Long,
+    /** The process that wrote an in-flight entry; null on rows. */
+    val process: String? = null,
+)
+
+/** A stored row read back whole, with the order it sorts by. */
+private class Decoded(val entry: DidntSignEntry, val order: Long)
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun encode(rows: List<StoredRow>): ByteArray = json.encodeToString(rows).encodeToByteArray()
+
+private fun decodeStored(bytes: ByteArray?): List<StoredRow> {
+    if (bytes == null) return emptyList()
+    return try {
+        json.decodeFromString<List<StoredRow>>(bytes.decodeToString())
+    } catch (_: SerializationException) {
+        emptyList()
+    } catch (_: IllegalArgumentException) {
+        emptyList()
+    }
+}
+
+/** Newest first (DidntSign.md:5): the later press, and of two in one millisecond the later written. */
+private fun decode(bytes: ByteArray?): List<Decoded> = decodeStored(bytes)
+    .mapNotNull { it.toDomain() }
+    .sortedWith(compareByDescending<Decoded> { it.entry.row.pressedAt }.thenByDescending { it.order })
+
+/** A row this build cannot name — an unknown kind, state, mark or retry — is no row. */
+private fun StoredRow.toDomain(): Decoded? {
+    val kind = DidntSignKind.entries.firstOrNull { it.name == kind } ?: return null
+    val state = DidntSignState.entries.firstOrNull { it.name == state } ?: return null
+    val row = DidntSignRow(
+        id = id,
+        kind = kind,
+        name = name,
+        mark = mark.toDomain() ?: return null,
+        pressedAt = pressedAt,
+        state = state,
+        retry = retry.toDomain() ?: return null,
+    )
+    return Decoded(DidntSignEntry(row, rev, process), order)
+}
+
+private const val COVER = "cover"
+private const val PERSON = "person"
+private const val COMMENT = "comment"
+private const val KEPT = "kept"
+private const val STAGED = "staged"
+private const val UNSTAGED = "unstaged"
+private const val NONE = "none"
