@@ -8065,7 +8065,7 @@ This account can't sign anymore over …`), but neither law has a WHEN for a com
 on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
 edit behaves without its key is unwritten. Nothing changed. For design.
 
-### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10**
+### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 Ruled (jakob 2026-12-10, the inspection round's question 3): EVERY record behind a trace's step names
 exactly what it is, for every step, not only the citing comment's. Two records never read the same words:
@@ -8076,6 +8076,12 @@ combined `Cited it in your comment` step of `RankPath.md:17`, `:29`) for jakob. 
 includes the feeling's records line drawn this round, where both records read `How you feel about
 #saltmaps` (`RankRecords`), and `RankRecords.md:17` ("a record says what it is in its step's own title").
 `RankRecords`' law and board are unchanged until the words are ruled. For jakob.
+Closed 2026-12-11 (jakob 2026-12-10, records 1 to 3; 2026-12-11, B3, c2, records 4 and small point 5):
+one row per record, oldest first, each naming the act it was; the only record reads the step's title; the
+words per family are copy-voice's *The records' own words*; a tag's records read alike, `Tagged it
+#saltmaps`; a citation's step lists only the citation that reaches the thing, never another citation of
+the same comment (`RankRecords.md`, `RankRecords` drawn for the opinion and the feeling; round 87). The
+families no step title names are item 399.
 
 ### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10** · **closed 2026-12-10**
 
@@ -8124,3 +8130,11 @@ for an opinion, a comment and an edit, but no board draws them; it words none fo
 the batch), so the law says nothing of what their expired row becomes. Options: (a) their expired row
 simply leaves the page, as the build does today (seam 653); (b) a did-not-land card is drawn for each of
 those six kinds, with titles for the three that have none. For jakob.
+
+### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
+
+Round 87, item 10 (the records lane's row 9). A path can cross an Owner, Join Request, Accept, Ratify,
+Send, Bid, Invitation or Participant record (`docs/primitive/feed-ranking.md:172-175`), but neither
+`RankPath.md` nor copy-voice's *The records' own words* names a step or a record of those families, and
+both clients read every one of them as an opinion (`Opinion of …`). The records lane leaned to a small
+later round in the chronicle's verbs. Nothing changed. For jakob, in a later round.

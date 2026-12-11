@@ -4020,14 +4020,48 @@ hold for a reader who has never turned the digits on.
 
 **The floor's two lines**: `The two records behind your opinion of @ada.`
 (an opinion's and a feeling about a topic's alone: a publish, comment,
-citation or tag step has one record and no line over it, its row saying
-what it is; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
+citation or tag step has no line over its records, each row saying the
+act it was; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
 records behind how you feel about #saltmaps.`, *jakob 2026-12-09,
 question 10*) and `These records are public. Anyone can run the same sum and land on
 the same number.` The second is the sentence the whole drill-down exists
 for, and it is a fact rather than a boast — the spec binds every
 implementation to compute the sum exactly rather than sample it, which is
 what makes it true.
+
+**The records' own words** (*jakob 2026-12-10, records 1 to 3; 2026-12-11,
+B3, c2, records 4 and small point 5*). Under a step the floor lists one row
+per record, oldest first, and each row names the act it was. The only
+record behind a step reads the step's own title. Where two or more stand,
+each reads its place among them, in the step's voice and for its giver:
+the second person for the reader's own step in their own feed, the other
+form for another's step and under a borrowed view. A later record holds
+the change it added, not the new value, so it reads `added to`, never
+`changed`.
+
+| Step | The first of several | A later record | A walk-back, an edit, an un-tag, a withdrawal | The vouch |
+|---|---|---|---|---|
+| Opinion | `Your first opinion of @ada` · `First opinion of @tobias` | `You added to your opinion of @ada` · `Added to the opinion of @tobias` | `You walked back your opinion of @ada` · `Walked back the opinion of @tobias` | `You vouched for @ada` · `Vouched for @tobias` |
+| Feeling about a topic | `How you first felt about #saltmaps` · `How they first felt about #saltmaps` | `You added to how you feel about #saltmaps` · `Added to how they feel about #saltmaps` | `You walked back how you feel about #saltmaps` · `Walked back how they feel about #saltmaps` | |
+| `Published it` | `Published it` | | an edit: `Edited it` | |
+| `Wrote it` | `Wrote it` | | an edit: `Edited it` | |
+| `Replied to it` | `Replied to it` | | an edit: `Edited the reply to it` | |
+| A citation | the step's title, as `Cited it in "The long way home"` | `Added to the citation in "The long way home"` | a withdrawal: `Withdrew the citation in "The long way home"` | |
+| A tag | `Tagged it #saltmaps` | `Tagged it #saltmaps` | an un-tag: `Un-tagged it #saltmaps` | |
+
+A tag's records read alike, the first and a later one both `Tagged it
+#saltmaps` ("just "Tagged it #saltmaps" is fine"): `again` would read as
+if the tag had been taken off and put back, and two such rows are told
+apart by their ages and their pairs. A citation's step lists the records
+of the one citation that reaches the thing it leads to, `Cited it in your
+comment` · `Cited it in @genesis's comment`; another citation the same
+comment or post makes is never listed under it, since a path follows one
+act whole, never the legs of two. The publish, writing and reply rows
+read the same in both voices, as their step titles do. The chronicle
+keeps its own rule: there a revision reads the same (*The chronicle's
+verbs, one per family it lists*).
+Families this table does not name (owner, join request, accept, ratify,
+send, bid, invitation, participant) are not worded yet (backlog 399).
 
 **Carried over — blessed by use (jakob 2026-10-06)**, the trace's
 furniture: level one's list is labelled `Strongest first` (`FeedEntry`),
