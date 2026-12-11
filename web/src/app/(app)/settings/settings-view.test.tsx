@@ -7,6 +7,7 @@ import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import type { Outcome } from "@/lib/api/outcome";
 import { closeKeptBatchSeal, resetKeptBatchForTests, signKeptBatch } from "@/lib/stance/kept-batch";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
+import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -40,6 +41,14 @@ const server = startMswServer();
 const DAY_MS = 86_400_000;
 /** A profile change watched and its did-not-land notice standing (`profile-change-fate.ts`). */
 const PROFILE_FATE = JSON.stringify({ watching: [["w-1"]], expired: true });
+/** One `Didn't sign` row, nothing staged (`didnt-sign/rows.ts`). */
+const DIDNT_SIGN_ROW: NewDidntSignRow = {
+  kind: "profileChange",
+  name: "sol",
+  mark: { kind: "person", handle: "sol", avatarUrl: null },
+  pressedAt: Date.now(),
+  retry: { kind: "none" },
+};
 
 type Session = {
   id: string;
@@ -1013,10 +1022,13 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.reportWords.acct-1", "a half-written report");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
     expect(await identity.actorKey()).not.toBeNull();
+    // The `Didn't sign` rows wait for the account's return (SignOutConfirm.md:41).
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
     // The account's device choices wait for its return (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBe("entry");
     expect(window.localStorage.getItem("cogra.confirmMultiActionSubmits.acct-1")).toBe("false");
@@ -1043,9 +1055,14 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
+    // The `Didn't sign` rows go with the key (DidntSign.md:45), and no other account's.
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    expect(await listDidntSignRows("acct-2")).toHaveLength(1);
     // The account's device choices go with its other device material, and no
     // other account's (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBeNull();
@@ -1350,7 +1367,7 @@ describe("signing out", () => {
 
 describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
   /** The dialog open for the only copy of an unbacked key; `steps` records the calls in order. */
-  async function openDialog(revoke: "ok" | "offline" = "ok") {
+  async function openDialog(revoke: "ok" | "offline" = "ok", seed: Uint8Array | null = null) {
     const steps: string[] = [];
     server.use(
       accountHandler({ keyBackupCreatedAt: null }),
@@ -1369,7 +1386,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
             });
       }),
     );
-    const rendered = renderSettings({ ephemeral: true });
+    const rendered = renderSettings({ ephemeral: true, seed });
     const { deviceLock } = rendered;
     const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
     deviceLock.ensureHeld.mockImplementation(async (account) => {
@@ -1409,6 +1426,46 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await nothingErased(r);
     // The seen record is never locked; it goes, as on the remote path (PR-69).
     await waitFor(() => expect(r.forgetSeenRecord).toHaveBeenCalledWith("acct-1"));
+  });
+
+  // DidntSign.md:45 — a row is sealed with the key under this answer, and
+  // leaves with the key (jakob 2026-12-11, seam 650 point 5): a key whose
+  // seed is still here is sealed with its rows; a backed key, whose seed is
+  // gone, leaves the device by the lock's own test, and its rows go first.
+  it("seals the Didn't sign rows with a key that stays: none is dropped", async () => {
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    const r = await openDialog("ok", new Uint8Array(32));
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("drops the Didn't sign rows of a backed key, which leaves this device, and no other account's", async () => {
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
+    let atLock: number | null = null;
+    const r = await openDialog();
+    const lock = r.deviceLock.lock.getMockImplementation()!;
+    r.deviceLock.lock.mockImplementation(async (account, clear) => {
+      atLock = (await listDidntSignRows("acct-1")).length;
+      return lock(account, clear);
+    });
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    // Gone BEFORE the lock seals the draft's tier, so they are not sealed either.
+    expect(atLock).toBe(0);
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(await listDidntSignRows("acct-2")).toHaveLength(1);
+  });
+
+  it("puts a backed key's rows back when the reader stays", async () => {
+    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
+    const r = await openDialog();
+    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
+    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
+    await screen.findByTestId("settings.dialog.line");
+    expect(r.tokens.accessToken()).toBe("access-1");
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
   });
 
   it("an unreachable server never stops it: the lock still seals and the session ends here", async () => {

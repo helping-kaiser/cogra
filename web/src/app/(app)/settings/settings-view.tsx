@@ -51,6 +51,12 @@ import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default"
 import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
+import {
+  forgetDidntSignRows,
+  restoreDidntSignRows,
+  takeDidntSignRows,
+  type TakenDidntSignRows,
+} from "@/lib/didnt-sign/rows";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { forgetKeptWords } from "@/lib/report/report-problem";
@@ -161,6 +167,21 @@ const CLEARING_FOOTNOTE_MADE =
 const CLEARING_FOOTNOTE_NONE =
   "Your key lives only in this browser, and it has no recovery code yet. Clear CoGra's data here and the key is erased with it — your account is gone for good. Your draft, any kept picks and the choices kept on this device go too, and you're signed out. What you've seen comes back when you sign in.";
 
+/** What Settings' sign-outs do to one account's `Didn't sign` rows. */
+export type DidntSignCustody = {
+  /** The don't-remember purge. */
+  forget: (account: string) => Promise<void>;
+  /** A backed key's own sign-out: the rows leave with the key, put back if it does not complete. */
+  take: (account: string) => Promise<TakenDidntSignRows>;
+  restore: (taken: TakenDidntSignRows) => Promise<void>;
+};
+
+const DIDNT_SIGN_ROWS: DidntSignCustody = {
+  forget: forgetDidntSignRows,
+  take: takeDidntSignRows,
+  restore: restoreDidntSignRows,
+};
+
 /** A full load of the sign-in, so nothing this tab held in memory outlives the erase. */
 function hardNavigate(url: string) {
   window.location.replace(url);
@@ -172,6 +193,7 @@ export function SettingsView({
   seals = sealedDraftStore,
   carried = carriedExpectationStore,
   forgetKept = forgetKeptPicks,
+  didntSign = DIDNT_SIGN_ROWS,
   forgetSeenRecord = (account: string) => forgetSeen(seenRecord, account),
   erase = eraseEverything,
   leave = hardNavigate,
@@ -184,6 +206,8 @@ export function SettingsView({
   carried?: Pick<CarriedExpectationStore, "forget">;
   /** Drops one account's kept picks from this browser (`stance/kept-picks.ts`). */
   forgetKept?: (account: string) => Promise<void>;
+  /** One account's `Didn't sign` rows on this browser (`didnt-sign/rows.ts`). */
+  didntSign?: DidntSignCustody;
   /** Drops one account's seen record and watermark from this browser. */
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
@@ -457,6 +481,15 @@ export function SettingsView({
         // sign-out proceeds regardless
       }
     }
+    // The `Didn't sign` rows are the draft's tier too, and go with the key
+    // (DidntSign.md:45; `didnt-sign/rows.ts`).
+    if (accountId !== null) {
+      try {
+        await didntSign.forget(accountId);
+      } catch {
+        // sign-out proceeds regardless
+      }
+    }
     // What this account has seen on this browser — the ids and the sync
     // watermark — is dropped with it and no other account's; the server's
     // view log survives and a later sign-in re-seeds from it.
@@ -546,6 +579,17 @@ export function SettingsView({
     if (accountId === null) return;
     setSigningOut(true);
     setSignOutPressed("lock");
+    // A BACKED KEY LEAVES THIS DEVICE at its own sign-out, by the lock's own
+    // test (`device-lock.ts` `sealAndCommit`: a key here whose seed is gone
+    // was uploaded), and only the draft is sealed. The `Didn't sign` rows
+    // leave with the key rather than come back with no key to retry them
+    // (jakob 2026-12-11, seam 650 point 5) — taken here, before the lock
+    // seals the draft's tier, and put back if the reader stays.
+    const backedHere = await Promise.all([store.actorKey(), store.actorSeed()]).then(
+      ([key, seed]) => key !== null && seed === null,
+      () => false,
+    );
+    const taken = backedHere ? await didntSign.take(accountId).catch(() => null) : null;
     const outcome = await signOutKeepingLocked({
       account: accountId,
       lock,
@@ -553,6 +597,7 @@ export function SettingsView({
       clearTokens: () => tokens.clear(),
     });
     if (outcome.kind === "stayed") {
+      if (taken !== null) await didntSign.restore(taken).catch(() => {});
       setSigningOut(false);
       setSignOutPressed(null);
       setLockFault(outcome.fault);
