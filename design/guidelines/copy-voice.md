@@ -625,10 +625,6 @@ out (*Remove it*; never *Retry* — retrying cannot change the answer):
 
 - `That video is too big — a comment's video can be up to 50 MB.`
 - `That video is too big — a post's video can be up to 100 MB.`
-- `That picture is too big — a picture can be up to 10 MB.` — said at the
-  upload, the picture weighed as CoGra encodes it: on the post's details
-  step and on the comment's pictures, with `Remove it` alone (jakob
-  2026-12-09; `ComposeUploading`'s and `ReplyPictures`' `too-big`).
 - `That file isn't a picture or a video CoGra can read.`
 - `That file isn't a picture CoGra can read.` — the profile picture's
   crop, where a video is no answer either (*blessed (jakob

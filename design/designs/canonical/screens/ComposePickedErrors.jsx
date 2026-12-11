@@ -20,10 +20,9 @@
    the oversized clip is refused by its cap and the good clip by the
    mixed-kind line — one file, one line, the nearest reason.
 
-   A PICTURE'S SIZE IS NOT JUDGED HERE (jakob 2026-12-09): a picture is
-   weighed as CoGra encodes it, so the picture over its cap is refused at
-   its upload, on the details step, with its reason and `Remove it`
-   (`ComposeUploading`'s `too-big`), never in this list.
+   A PICTURE'S SIZE IS NOT JUDGED HERE (jakob 2026-12-09, 2026-12-11): a
+   picture is weighed as CoGra encodes it, so it is never refused for its
+   size in this list.
 
    THE GRID STAYS UNDER THE REFUSALS (seam 245, ask 13 I, under the autonomy
    order of 2026-10-28). The step still takes picks — a removed refusal or a
