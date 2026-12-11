@@ -113,8 +113,8 @@ pub fn reach_read_cost(child_complexity: usize) -> usize {
 /// posture stops admitting one, and re-measures the corpus by bisection
 /// so a document growing into the headroom fails before it grows past
 /// the ceiling. The heaviest operation either client sends is the
-/// Android post-detail read at **49 671** complexity and **9** levels
-/// — 329 under the guard's 1.4×-headroom limit of 50 000; the standard
+/// Android history page at **29 603** complexity and **9** levels,
+/// under the guard's 1.4×-headroom limit of 50 000; the standard
 /// introspection query is cheap (181) but deep (13).
 #[derive(Debug, Clone, Copy)]
 pub struct QueryBudgets {
@@ -127,9 +127,9 @@ impl QueryBudgets {
     /// The production posture: introspection off — the schema is
     /// already public as the checked-in `schema.graphql`.
     ///
-    /// 70 000 clears the heaviest client operation (49 671) as the
-    /// smallest round ten-thousand above the required 1.4× (69 540) —
-    /// and 15 levels clear the deepest content read (9)
+    /// 70 000 clears the heaviest client operation (29 603) above the
+    /// required 1.4× (41 445), and its third is the price of a reach read
+    /// ([`REACH_READ_COST`]) — and 15 levels clear the deepest content read (9)
     /// with six to spare.
     pub fn release() -> Self {
         Self {
