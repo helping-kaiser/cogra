@@ -1284,7 +1284,9 @@ a quick answer never flashes a word.
   `closedFailed`. On the stream a removal after `Close` shows no wait word,
   and its failure rides the error snackbar, `That didn't go through.` with
   `Retry`, never a row on `Didn't sign` (`ReelMenu`'s `own-remove-failed`;
-  jakob 2026-12-09).
+  jakob 2026-12-09), and only for a removal that failed while the stream
+  was open: one that failed elsewhere keeps its line on the card where it
+  failed (jakob 2026-12-10).
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1743,9 +1745,11 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   `You can't sign right now.`, no action, gone after 10 seconds; a hold
   that got no word back, `Can't reach the server — this may or may not
   have gone through.` with `Retry`, which asks the server first; a removal
-  after `Close` that did not go through, `That didn't go through.` with
-  `Retry`. With `Retry` it stays until answered or dismissed; a hold's
-  snackbar that leaves unanswered becomes its row on `Didn't sign`.
+  after `Close` that did not go through while the stream was open, `That
+  didn't go through.` with `Retry`. With `Retry` it stays until answered
+  or dismissed; a hold's snackbar that leaves unanswered becomes its row on
+  `Didn't sign`, and moving to another clip takes it with its clip, the
+  hold becoming its row the same way (jakob 2026-12-10).
   **Drawn** on `Reel`'s `unsigned`, `refused` and `no-word-back` and
   `ReelMenu`'s `own-remove-failed`; the close control where there is no
   swipe on their `device` = `desktop`.

@@ -156,7 +156,9 @@ ALWAYS reel.snackbar in its error form carries no reel.snackbar.close GIVEN a sw
 
 WHEN tap reel.snackbar.close or press Escape GIVEN reel.snackbar stands in its error form -> it leaves as a swipe takes it away
 
-WHEN a hold's error snackbar leaves unanswered, swiped away, closed, replaced by a newer snackbar or left by closing the stream, GIVEN it carried reel.snackbar.action -> the hold stands as a row on DidntSign in the same words, its Retry signing the hold again, or asking the server first after no word back AND the feed's head carries its door card (jakob 2026-12-09)
+WHEN swipe to another clip GIVEN a hold's error snackbar stands -> reel.snackbar leaves with the clip it came from AND NEVER it stands over the next clip (jakob 2026-12-10)
+
+WHEN a hold's error snackbar leaves unanswered, swiped away, closed, replaced by a newer snackbar, taken away with its clip when the reader moves to another clip or left by closing the stream, GIVEN it carried reel.snackbar.action -> the hold stands as a row on DidntSign in the same words, its Retry signing the hold again, or asking the server first after no word back AND the feed's head carries its door card (jakob 2026-12-09; jakob 2026-12-10)
 
 WHEN the write rule's refusal leaves -> NEVER the hold stands as a row on DidntSign
 
