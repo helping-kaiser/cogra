@@ -59,6 +59,7 @@ import {
   refusalOutcomeOf,
   useProfileChange,
   type ProfileChangeOutcome,
+  type SigningProgress,
 } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -142,6 +143,9 @@ export function AvatarFlowScreen({
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   const [name, setName] = useState("");
+  // The reader's own circle, the mark of the change's row on `Didn't sign`.
+  const [handle, setHandle] = useState("");
+  const [currentAvatar, setCurrentAvatar] = useState<string | null>(null);
   const [encoding, setEncoding] = useState(false);
   // A picture the device itself refused, on the crop that framed it.
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -174,6 +178,8 @@ export function AvatarFlowScreen({
         if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
         setProfileNode(outcome.value.id);
         setName(outcome.value.displayName.value ?? outcome.value.handle);
+        setHandle(outcome.value.handle);
+        setCurrentAvatar(outcome.value.avatar?.url ?? null);
       });
     return () => {
       cancelled = true;
@@ -225,7 +231,7 @@ export function AvatarFlowScreen({
     const held = upload.current;
     // The change, signed: the picture once it is up, prepared and signed for
     // the account that pressed — checked again before every leg.
-    const run = async (): Promise<ProfileChangeOutcome> => {
+    const run = async (progress: SigningProgress): Promise<ProfileChangeOutcome> => {
       // `signProfileChange` runs this only while the pressing account — the
       // change's owner, a Retry's included — is the active one.
       const owner = tokenStore.activeAccountId();
@@ -233,8 +239,14 @@ export function AvatarFlowScreen({
       const current = held;
       if (current === null) return { kind: "dropped" };
       const answer = await current.answer;
-      // AvatarSeal.md:21: an upload failing under a held press drops it.
-      if (answer.kind !== "uploaded") return { kind: "dropped" };
+      // AvatarSeal.md:21: an upload failing under a held press drops it; a
+      // refusal by the server is the closed change's `One picture didn't
+      // upload.` row (AvatarSeal.md:77).
+      if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused };
+      const known = answer.ledger.get(answer.selection.mediaId);
+      if (known !== undefined) {
+        progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
+      }
       if (current.by !== owner || !ownersStill()) return { kind: "offline" };
       const prepared = await guard.run(() => prepareAvatarChange(client, answer.selection));
       if (prepared.kind === "refused") return refusalOutcomeOf(prepared.errors);
@@ -251,6 +263,11 @@ export function AvatarFlowScreen({
       // refused rather than signed.
       const expected = expectation([profileUpdate(avatarExpectation(profileNode ?? "", answer.selection, answer.ledger))]);
       signedRef.current = { profileId: profileNode, fields: { avatar: answer.picture } };
+      // Staged: a closed change's row asks this same signing again, never a fresh one.
+      progress.staged(
+        prepared.value.map((write) => write.id),
+        expected,
+      );
       return outcomeOf(await signer.sign(prepared.value, expected));
     };
     return (
@@ -266,6 +283,18 @@ export function AvatarFlowScreen({
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
         sign={run}
         signed={() => signedRef.current}
+        row={{
+          name,
+          mark: { kind: "person", handle, avatarUrl: currentAvatar },
+          // Nothing of the change is staged before the press: what a fresh
+          // signing needs is the framed picture itself (seam 650 point 2).
+          kept: async () => ({
+            profileNode,
+            bytes: await encoded.blob.arrayBuffer(),
+            mime: encoded.blob.type,
+            uploadDigest: encoded.uploadDigest,
+          }),
+        }}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);
           leave();

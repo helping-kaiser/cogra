@@ -105,7 +105,7 @@ import {
   ProfileChangeNotice,
 } from "./compose-notice";
 import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
-import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
 import {
@@ -453,7 +453,15 @@ export function FeedView({
   const didntSign = useDidntSignRows(reader);
   useEffect(() => {
     if (reader === null) return;
-    void sweepDidntSignRows(reader, async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))))
+    // A due row with nothing staged asks its feeder about the account's staged
+    // writes first (read once), so a first try alive or landed is never
+    // turned into a did-not-land card on the clock alone.
+    void sweepDidntSignRows(
+      reader,
+      async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+      Date.now(),
+      () => guard.run(() => fetchViewerStagedWrites(client)),
+    )
       .then((expired) => {
         for (const row of expired) {
           if (row.kind === "profileChange") profileChangeFates.raise(reader);
