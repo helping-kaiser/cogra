@@ -461,15 +461,17 @@ capacity: the operator's `l1-dev burn` raises one account's budget,
 and the admission burn is sized so that an account does not run out
 while the stand-in runs
 ([architecture.md "Write eligibility"](architecture.md#write-eligibility-and-account-states)).
-The per-account signing budget is the third such refusal and rides
-the same `WRITE_RULE_FAILED`: there is only so much to sign at a
-time, and the person acts on it by waiting (see "The signing
-budget" under the mutation conventions). W1 and W2a share the one
-code, and W2a passes trivially until the real substrate's stamps
-arrive at the swap
+The per-account signing rate limit is the third such refusal and
+rides the same `WRITE_RULE_FAILED`: there is only so much to sign at
+a time, and the person acts on it by waiting (see "The signing rate
+limit" under the mutation conventions). A rate limit is CoGra's own
+bound and the budget is the act's cost on Layer 1: two things, each
+with its own name and its own words, though one code carries both
+until the swap. W1 and W2a share the one code, and W2a passes
+trivially until the real substrate's stamps arrive at the swap
 ([roadmap.md "The stand-in and the swap"](roadmap.md#the-stand-in-and-the-swap)),
 so until then every write-rule refusal reads the solvency words;
-telling the two gates apart on the surface is Q58 in
+how the refusals reach the surface apart is Q58 in
 [open-questions.md](../open-questions.md).
 
 A single `ErrorCode` enum is the one vocabulary across both tiers — the
@@ -610,7 +612,7 @@ enum ErrorCode {
   RESET_TOKEN_INVALID          # password-reset token invalid, expired, or used
   DELETION_TOKEN_INVALID       # the account-deletion link is unknown, superseded, cancelled, expired, or spent
   REFRESH_TOKEN_INVALID        # refresh token invalid, expired, or reuse-detected
-  WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency, W2 stamps, or the signing budget (with an approval's admission funding budget)
+  WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency (the act's budget), W2 stamps, or the signing rate limit (with an approval's admission funding rate limit) — today one code; a rate-limit refusal and a budget refusal are two things (Q58)
   STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
