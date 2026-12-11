@@ -57,39 +57,24 @@ internal class AvatarChangeSigning(
 ) {
     suspend fun sign(pressing: StillPressing, progress: ProfileChangeProgress): ProfileChangeOutcome = with(deps) {
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
-        var kept = ProfileChangeKept(pictureOnly = true, profileId = null, sent = null, picture = framed(), asset = null)
-        progress.kept(kept)
+        progress.kept(keptNow(asset = null))
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // prepared or signed (:53).
         if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
         // The press waits on the seal's own upload, and a failed one drops the
         // press with nothing signed (AvatarSeal.md:21); a refused one is never
         // sent again (:77).
-        val held = upload()
-        kept = kept.copy(picture = framed())
-        val picture = when (held) {
+        val picture = when (val held = upload()) {
             is AvatarUpload.Done -> held
-            is AvatarUpload.Refused -> return ProfileChangeOutcome.PictureRefused.also { progress.kept(kept) }
-            else -> return ProfileChangeOutcome.UploadFailed.also { progress.kept(kept) }
+            is AvatarUpload.Refused -> return ProfileChangeOutcome.PictureRefused.also { progress.kept(keptNow(null)) }
+            else -> return ProfileChangeOutcome.UploadFailed.also { progress.kept(keptNow(null)) }
         }
-        kept = kept.copy(asset = KeptAsset(picture.mediaId, picture.url, picture.known))
+        var kept = keptNow(KeptAsset(picture.mediaId, picture.url, picture.known))
         progress.kept(kept)
-        // `prepareProfileUpdate` takes the FULL intended field set — a null bio
-        // or website clears it — so a picture-only change re-states the rest
-        // as it stands now. A bare picture would silently wipe the bio.
-        val profile = when (val read = profiles.myProfile()) {
-            is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
-            is Outcome.Refused, is Outcome.Failed -> return ProfileChangeOutcome.Offline
-        }
-        val sent = SentProfile(
-            displayName = profile.displayName.value.orEmpty(),
-            bio = profile.bio.value,
-            websiteUrl = profile.websiteUrl.value,
-            avatar = MediaFieldUpdate.Set(picture.mediaId),
-        )
+        val (profileId, sent) = restated(picture) ?: return ProfileChangeOutcome.Offline
         // What is sent to prepare is the row's before it is sent: a prepare
         // whose answer is lost can still be recognised on the server.
-        kept = kept.copy(profileId = profile.id, sent = sent)
+        kept = kept.copy(profileId = profileId, sent = sent)
         progress.kept(kept)
         val prepared = when (
             val outcome = profiles.prepareProfileUpdate(sent.displayName, sent.bio, sent.websiteUrl, sent.avatar)
@@ -103,7 +88,27 @@ internal class AvatarChangeSigning(
         // Staged BEFORE the first signature: a closed change's Retry asks this
         // same signing again, never a fresh one.
         progress.staged(prepared.map { it.id }, kept)
-        signPrepared(prepared, sent, picture, profile.id)
+        signPrepared(prepared, sent, picture, profileId)
+    }
+
+    /** What a row keeps of this change so far: the framed bytes, and the asset once up. */
+    private fun keptNow(asset: KeptAsset?) =
+        ProfileChangeKept(pictureOnly = true, profileId = null, sent = null, picture = framed(), asset = asset)
+
+    /**
+     * `prepareProfileUpdate` takes the FULL intended field set — a null bio or
+     * website clears it — so a picture-only change re-states the rest as it
+     * stands now. A bare picture would silently wipe the bio. Null when the
+     * profile cannot be read.
+     */
+    private suspend fun restated(picture: AvatarUpload.Done): Pair<String, SentProfile>? {
+        val profile = (deps.profiles.myProfile() as? Outcome.Success)?.value ?: return null
+        return profile.id to SentProfile(
+            displayName = profile.displayName.value.orEmpty(),
+            bio = profile.bio.value,
+            websiteUrl = profile.websiteUrl.value,
+            avatar = MediaFieldUpdate.Set(picture.mediaId),
+        )
     }
 
     /** The prepared change, signed and — taken — laid over the head. */

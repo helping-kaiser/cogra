@@ -75,7 +75,7 @@ internal class ProfileChangeSigning(
 ) {
     /** This change as a `Didn't sign` row keeps it (ProfileChangeKept). */
     val kept: ProfileChangeKept
-        get() = ProfileChangeKept(pictureOnly = false, profileId = profileId, sent = sent, picture = null, asset = asset)
+        get() = ProfileChangeKept(pictureOnly = false, profileId = profileId, sent = sent, picture = null, asset)
 
     @Volatile private var batch: List<PreparedWriteView>? = null
 

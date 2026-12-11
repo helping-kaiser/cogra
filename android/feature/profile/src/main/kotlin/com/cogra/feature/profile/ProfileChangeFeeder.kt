@@ -94,7 +94,11 @@ class ProfileChangeFeeder @Inject constructor(
         if (tokens.current()?.accountId != account) return RetryAnswer.FAILED_AGAIN
         val pressing = StillPressing { tokens.current()?.accountId == account }
         val progress = RowProgress(account, row.id, kept, signing)
-        val outcome = if (kept.pictureOnly) signPicture(kept, pressing, progress) else signEdit(kept, account, pressing, progress)
+        val outcome = if (kept.pictureOnly) {
+            signPicture(kept, pressing, progress)
+        } else {
+            signEdit(kept, account, pressing, progress)
+        }
         return when (outcome) {
             ProfileChangeOutcome.Taken -> RetryAnswer.TAKEN
             // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't

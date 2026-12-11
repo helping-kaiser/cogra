@@ -180,7 +180,11 @@ data class ProfileChangeKept(
             val asset = if (input.readBoolean()) {
                 val mediaId = input.readUTF()
                 val url = input.readNullable()
-                val known = if (input.readBoolean()) KnownMedia(input.readUTF(), input.readUTF(), input.readUTF()) else null
+                val known = if (input.readBoolean()) {
+                    KnownMedia(input.readUTF(), input.readUTF(), input.readUTF())
+                } else {
+                    null
+                }
                 KeptAsset(mediaId, url, known)
             } else {
                 null
