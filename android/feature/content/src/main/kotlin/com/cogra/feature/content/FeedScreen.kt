@@ -118,6 +118,8 @@ import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
+import com.cogra.feature.content.didntsign.DidntSignCard
+import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.feedfilter.FeedFilterSheet
@@ -238,9 +240,16 @@ fun FeedRoute(
     reselectSignal: Int = 0,
     /** The doors the other kinds' cards and the filter sheet open (FeedKinds.md, FeedSheet.md). */
     kindDoors: FeedKindDoors = FeedKindDoors(),
+    /** `feed.didntSign.review`: Didn't sign opens (Feed.md:9, ApplicantFeed.md:7). */
+    onOpenDidntSign: () -> Unit = {},
     viewModel: FeedViewModel = hiltViewModel(),
+    didntSign: DidntSignDoorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val didntSignCount by didntSign.count.collectAsStateWithLifecycle()
+    // A post the sweep found expired wears the wizard's own card (`ComposeExpired`)
+    // when the wizard has not handed one over itself.
+    val sweptPost by didntSign.expiredPost.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
@@ -277,9 +286,10 @@ fun FeedRoute(
             reselectSignal = reselectSignal,
             onShare = { postId -> context.sharePost(viewModel.shares.post(postId)) },
             state = state,
-            expiredLabel = expiredLabel,
-            onExpiredDismissed = onExpiredDismissed,
-            onOpenDraft = onOpenDraft,
+            expiredLabel = expiredLabel ?: sweptPost,
+            onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
+            onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
+            didntSignCard = { DidntSignCard(count = didntSignCount, onReview = onOpenDidntSign) },
             applicant = applicant,
             onRefresh = then(onPulled, viewModel::refresh),
             onLoadMore = viewModel::loadMore,
@@ -493,6 +503,8 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
+    /** The door to Didn't sign, the last of the head cards (Feed.md:5). */
+    didntSignCard: @Composable () -> Unit = {},
     /** The reader is an applicant, who cannot post: the empty line never asks for one (Feed.md:31). */
     applicant: Boolean = false,
     /** The viewer's account id; picks the card ⋮'s own-post rows. */
@@ -715,7 +727,7 @@ fun FeedScreen(
                     // lines stand under them, in the posts' place (Feed.md:13): an
                     // applicant with an empty feed still sees their application cards.
                     val head: @Composable () -> Unit = {
-                        FeedHead(banners, vouchCard, expiredLabel, onExpiredDismissed, onOpenDraft)
+                        FeedHead(banners, vouchCard, expiredLabel, onExpiredDismissed, onOpenDraft, didntSignCard)
                     }
                     when {
                         faultWithoutCards(state, drawn) -> FeedLines(head) { FeedFault(onRefresh) }
@@ -965,7 +977,8 @@ private val EMPTY = FEED / "empty"
 /**
  * THE FEED'S HEAD CARDS, the list's first row in every branch (Feed.md:13;
  * `Feed.jsx`, `ApplicantFeed.jsx`): the status banners — the security notice
- * and the applicant's cards — then the vouch card, then the did-not-land card.
+ * and the applicant's cards — then the vouch card, then the did-not-land card,
+ * then the door to Didn't sign, the last of them (Feed.md:5).
  * Each is a card of the list, full width, its 8dp seam spent only when it
  * draws something (`_shared.jsx` `FeedList`).
  */
@@ -976,6 +989,7 @@ private fun FeedHead(
     expiredLabel: String?,
     onExpiredDismissed: () -> Unit,
     onOpenDraft: () -> Unit,
+    didntSignCard: @Composable () -> Unit,
 ) {
     Column {
         // The applicant's task cards are cards of the list, full width
@@ -992,6 +1006,7 @@ private fun FeedHead(
                 ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
             }
         }
+        SeamedSlot { didntSignCard() }
     }
 }
 
