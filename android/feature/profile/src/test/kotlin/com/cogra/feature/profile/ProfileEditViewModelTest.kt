@@ -6,6 +6,10 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignMark
+import com.cogra.domain.didntsign.DidntSignRetry
+import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.PICTURE_MAX_BYTES
@@ -455,7 +459,8 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         writes.submitOutcome = Outcome.Failed(IOException("offline"))
         writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
+        assertThat(line()).isNull()
+        assertThat(rowsOf().map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
     }
 
     /** Airplane mode at the commit: the fault line, the old head, nothing laid; Retry signs the same preparation. */
@@ -484,9 +489,13 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         assertThat(writes.submits).containsExactly("w1", "w1").inOrder()
     }
 
-    /** Airplane mode after Close: `That didn't sign.` with Retry, the old head, nothing laid. */
+    /**
+     * Airplane mode after Close (ProfileEditSeal.md:81; Profile.md:127): the
+     * line under the head goes, the old head stands, nothing is laid, and the
+     * change is a `Profile change` row whose Retry asks the batch Save staged.
+     */
     @Test
-    fun aClosedChangeThatDidNotSignStandsUnderTheHeadUntilRetry() = runTest(dispatcher) {
+    fun aClosedChangeThatDidNotSignIsAProfileChangeRowAndNoLineStandsUnderTheHead() = runTest(dispatcher) {
         writes.submitGate = CompletableDeferred()
         writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
@@ -499,20 +508,17 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
 
-        val failed = line() as ProfileChangeLine.Failed
-        assertThat(signedProfile.laid.value).isNull()
-
-        writes.submitGate = CompletableDeferred()
-        writes.submitOutcome = null
-        failed.retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
-        writes.submitGate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isNull()
-        assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
-        // The head's Retry asked the same signing again: still one preparation.
-        assertThat(profiles.prepareCalls).isEqualTo(1)
+        assertThat(signedProfile.laid.value).isNull()
+        val row = rowsOf().single()
+        assertThat(row.kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
+        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
+        // The reader's own name and circle, read when the edit opened (DidntSign.md:7).
+        assertThat(row.name).isEqualTo("Jakob")
+        assertThat(row.mark).isEqualTo(DidntSignMark.Person("jakob", null))
+        val staged = row.retry as DidntSignRetry.Staged
+        assertThat(staged.writeIds).containsExactly("w1")
+        assertThat(keptOf(row)?.sent?.bio).isEqualTo("Hello")
     }
 
     /** The write rule at the commit, after a Save that passed, stays the seal's notice (ProfileEditSeal.md:49). */
@@ -585,8 +591,9 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
         store.clear()
         writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
-        // Never lost silently (ProfileEditSeal.md:77): the head carries it.
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
+        // Never lost silently (ProfileEditSeal.md:77, :81): it is a row on Didn't sign.
+        assertThat(line()).isNull()
+        assertThat(rowsOf().map { it.state }).containsExactly(DidntSignState.FAILED)
     }
 
     @Test

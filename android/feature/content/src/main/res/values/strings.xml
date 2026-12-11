@@ -314,6 +314,8 @@
     <string name="content_expired_body">"%1$s" couldn\'t finish settling. Nothing was spent — your draft is saved.</string>
     <string name="content_expired_dismiss">Dismiss</string>
     <string name="content_expired_open">Open the draft</string>
+    <string name="content_profile_change_didnt_land_title">Your profile change didn\'t land</string>
+    <string name="content_profile_change_didnt_land_body">Your profile change couldn\'t finish settling. Nothing was spent.</string>
     <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
     <plurals name="content_didnt_sign_title">
         <item quantity="one">%d thing didn\'t sign.</item>

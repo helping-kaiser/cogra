@@ -52,6 +52,7 @@ import androidx.navigation.toRoute
 import com.cogra.app.R
 import com.cogra.app.ui.CograBottomBar
 import com.cogra.app.ui.DeviceLockKeeper
+import com.cogra.app.ui.DidntSignKeeper
 import com.cogra.app.ui.SecurityNoticeHost
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
@@ -299,6 +300,8 @@ private fun CograNavGraphContent(
     SecurityNoticeHost()
     // The device lock's start-time duties (sign-out-custody §3.4-§3.5).
     DeviceLockKeeper()
+    // The acts an earlier process left signing, asked after once (seam 650 point 1).
+    DidntSignKeeper()
 
     // The guest prompt behind an account-needing slot (design.md §6):
     // ask, never bounce — the reader picks the auth flow or stays put.

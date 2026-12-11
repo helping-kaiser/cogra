@@ -120,6 +120,7 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.feature.content.R
 import com.cogra.feature.content.didntsign.DidntSignCard
 import com.cogra.feature.content.didntsign.DidntSignDoorViewModel
+import com.cogra.feature.content.didntsign.ProfileChangeDidntLandCard
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import com.cogra.feature.content.reply.ReplyTarget
 import com.cogra.feature.feedfilter.FeedFilterSheet
@@ -250,6 +251,7 @@ fun FeedRoute(
     // A post the sweep found expired wears the wizard's own card (`ComposeExpired`)
     // when the wizard has not handed one over itself.
     val sweptPost by didntSign.expiredPost.collectAsStateWithLifecycle()
+    val profileChangeExpired by didntSign.profileChangeExpired.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val returns = HostReturn(commentsReturn, onCommentsReturnConsumed, rememberCommentReread())
     FeedRouteEffects(viewModel, refreshSignal, onRefreshSignalConsumed)
@@ -289,6 +291,9 @@ fun FeedRoute(
             expiredLabel = expiredLabel ?: sweptPost,
             onExpiredDismissed = then(onExpiredDismissed, didntSign::dismissExpired),
             onOpenDraft = then(didntSign::dismissExpired, onOpenDraft),
+            didntLandCard = {
+                if (profileChangeExpired) ProfileChangeDidntLandCard(onDismiss = didntSign::dismissProfileChange)
+            },
             didntSignCard = { DidntSignCard(count = didntSignCount, onReview = onOpenDidntSign) },
             applicant = applicant,
             onRefresh = then(onPulled, viewModel::refresh),
@@ -503,6 +508,8 @@ fun FeedScreen(
     expiredLabel: String? = null,
     onExpiredDismissed: () -> Unit = {},
     onOpenDraft: () -> Unit = {},
+    /** The did-not-land cards of the acts that are not posts (ComposeExpired.md:13). */
+    didntLandCard: @Composable () -> Unit = {},
     /** The door to Didn't sign, the last of the head cards (Feed.md:5). */
     didntSignCard: @Composable () -> Unit = {},
     /** The reader is an applicant, who cannot post: the empty line never asks for one (Feed.md:31). */
@@ -727,7 +734,15 @@ fun FeedScreen(
                     // lines stand under them, in the posts' place (Feed.md:13): an
                     // applicant with an empty feed still sees their application cards.
                     val head: @Composable () -> Unit = {
-                        FeedHead(banners, vouchCard, expiredLabel, onExpiredDismissed, onOpenDraft, didntSignCard)
+                        FeedHead(
+                            banners,
+                            vouchCard,
+                            expiredLabel,
+                            onExpiredDismissed,
+                            onOpenDraft,
+                            didntLandCard,
+                            didntSignCard,
+                        )
                     }
                     when {
                         faultWithoutCards(state, drawn) -> FeedLines(head) { FeedFault(onRefresh) }
@@ -989,6 +1004,7 @@ private fun FeedHead(
     expiredLabel: String?,
     onExpiredDismissed: () -> Unit,
     onOpenDraft: () -> Unit,
+    didntLandCard: @Composable () -> Unit,
     didntSignCard: @Composable () -> Unit,
 ) {
     Column {
@@ -1006,6 +1022,7 @@ private fun FeedHead(
                 ExpiredCard(label = label, onDismiss = onExpiredDismissed, onOpenDraft = onOpenDraft)
             }
         }
+        SeamedSlot { didntLandCard() }
         SeamedSlot { didntSignCard() }
     }
 }

@@ -1715,8 +1715,8 @@ class CograNavGraphTest {
 
     @Test
     fun feed9_theDidntSignDoorStandsOverARowAndReviewOpensThePage() {
-        // Feed.md:3, :9; DidntSign.md:51. No feeder writes a row yet (A-DS3):
-        // the row is seeded, as a closed profile change that did not sign.
+        // Feed.md:3, :9; DidntSign.md:51. The row is seeded as a closed profile
+        // change that did not sign, its content the profile change feeder's own.
         runBlocking {
             didntSign.add(
                 "u1",
@@ -1726,7 +1726,13 @@ class CograNavGraphTest {
                     com.cogra.domain.didntsign.DidntSignMark.Person("jakob", null),
                     pressedAt = System.currentTimeMillis(),
                     retry = com.cogra.domain.didntsign.DidntSignRetry.Unstaged(
-                        com.cogra.domain.didntsign.FeederContent("profile", 1, byteArrayOf(1)),
+                        com.cogra.feature.profile.ProfileChangeKept(
+                            pictureOnly = false,
+                            profileId = "u1",
+                            sent = com.cogra.domain.signing.SentProfile("Jakob", "Hello", null),
+                            picture = null,
+                            asset = null,
+                        ).content(),
                     ),
                 ),
                 com.cogra.domain.didntsign.DidntSignState.FAILED,
@@ -1742,13 +1748,13 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<DidntSign>()).isTrue()
         waitForTag("didntSign.header")
-        // The page shows the row the door counted. This build registers no
-        // feeder, so the row carries no Retry yet (A-DS3 brings the profile's).
+        // The page shows the row the door counted, with its Retry: the profile
+        // change feeder is registered in the app's seam (A-DS3).
         waitForTag("didntSign.unsigned:1")
         compose.onNodeWithTag("didntSign.unsigned.name", useUnmergedTree = true).assertTextEquals("Jakob")
         compose.onNodeWithTag("didntSign.unsigned.kind", useUnmergedTree = true)
             .assertTextEquals("Profile change · now")
-        compose.onNodeWithTag("didntSign.unsigned.retry", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("didntSign.unsigned.retry", useUnmergedTree = true).assertExists()
 
         // The header back closes the page onto the feed, and no row is dropped.
         compose.onNodeWithTag("didntSign.header.back").performClick()

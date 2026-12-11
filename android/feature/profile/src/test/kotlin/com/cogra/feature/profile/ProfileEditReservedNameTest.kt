@@ -85,7 +85,7 @@ class ProfileEditReservedNameTest {
         ThrowingMediaProcessor(),
         WriteSigner(sealer, identity),
         SignedProfile(session, TestScope(dispatcher)),
-        ProfileChanges(session, TestScope(dispatcher)),
+        testProfileChanges(session, TestScope(dispatcher)),
         identity,
     )
 

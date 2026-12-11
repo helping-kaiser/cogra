@@ -12,9 +12,14 @@ import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
+import com.cogra.domain.didntsign.ProfileChangeNotLanded
+import com.cogra.domain.didntsign.UNSTAGED_ROW_WINDOW_MS
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
 import com.cogra.domain.testing.ScriptedStagedWrites
+import com.cogra.domain.testing.ScriptedViewerStagedWrites
+import com.cogra.domain.testing.TestDidntSignFeeder
+import com.cogra.domain.testing.stagedWrite
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +42,11 @@ class DidntSignDoorViewModelTest {
     private val writes = ScriptedStagedWrites()
     private val tokens = FakeTokenStore()
     private val rows = DidntSignRows(store, writes)
+    private val viewer = ScriptedViewerStagedWrites()
+    private val feeder = TestDidntSignFeeder()
+    private val notLanded = ProfileChangeNotLanded(tokens)
+
+    private fun door() = DidntSignDoorViewModel(rows, tokens, setOf(feeder), viewer, notLanded)
 
     @Before
     fun setUp() {
@@ -69,7 +79,7 @@ class DidntSignDoorViewModelTest {
         rows.add(B, staged("theirs"))
         writes.states["w-one"] = WriteState.AWAITING_APPROVAL
         writes.states["w-two"] = WriteState.AWAITING_APPROVAL
-        val door = DidntSignDoorViewModel(rows, tokens)
+        val door = door()
         backgroundScope.launch { door.count.collect {} }
         assertThat(door.count.value).isEqualTo(2)
 
@@ -87,7 +97,7 @@ class DidntSignDoorViewModelTest {
         rows.add(A, staged("waiting"))
         writes.states["w-taken"] = WriteState.LANDED
         writes.states["w-waiting"] = WriteState.AWAITING_APPROVAL
-        val door = DidntSignDoorViewModel(rows, tokens)
+        val door = door()
         advanceUntilIdle()
         assertThat(rows.rows(A).map { it.name }).containsExactly("waiting")
         assertThat(writes.reads).containsExactly("w-taken", "w-waiting")
@@ -99,7 +109,7 @@ class DidntSignDoorViewModelTest {
         signIn(A)
         rows.add(A, staged("Salt maps of the coast road"))
         writes.states["w-Salt maps of the coast road"] = WriteState.EXPIRED
-        val door = DidntSignDoorViewModel(rows, tokens)
+        val door = door()
         advanceUntilIdle()
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.expiredPost.first()).isEqualTo("Salt maps of the coast road")
@@ -112,7 +122,7 @@ class DidntSignDoorViewModelTest {
         signIn(A)
         rows.add(A, staged("@rafa", DidntSignKind.VOUCH))
         writes.states["w-@rafa"] = null
-        val door = DidntSignDoorViewModel(rows, tokens)
+        val door = door()
         advanceUntilIdle()
         assertThat(rows.rows(A)).isEmpty()
         assertThat(door.expiredPost.value).isNull()
@@ -122,10 +132,68 @@ class DidntSignDoorViewModelTest {
     fun nobodySignedInSweepsNothing() = runTest(dispatcher) {
         rows.add(A, staged("mine"))
         writes.states["w-mine"] = WriteState.LANDED
-        val door = DidntSignDoorViewModel(rows, tokens)
+        val door = door()
         advanceUntilIdle()
         assertThat(writes.reads).isEmpty()
         assertThat(door.count.value).isEqualTo(0)
+    }
+
+    private fun unstagedProfileChange(name: String, data: ByteArray) = NewDidntSignRow(
+        DidntSignKind.PROFILE_CHANGE,
+        name,
+        DidntSignMark.Person("jakob", null),
+        pressedAt = System.currentTimeMillis() - UNSTAGED_ROW_WINDOW_MS - 1,
+        retry = DidntSignRetry.Unstaged(FeederContent("test", 1, data)),
+    )
+
+    /** ComposeExpired.md:13: an expired profile change row turns into its card, which Dismiss takes away. */
+    @Test
+    fun anExpiredProfileChangeRowTurnsIntoYourProfileChangeDidntLandUntilDismissed() = runTest(dispatcher) {
+        signIn(A)
+        rows.add(A, staged("Jakob", DidntSignKind.PROFILE_CHANGE))
+        writes.states["w-Jakob"] = WriteState.EXPIRED
+        val door = door()
+        backgroundScope.launch { door.profileChangeExpired.collect {} }
+        advanceUntilIdle()
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(door.profileChangeExpired.value).isTrue()
+        // Never the post's card for it.
+        assertThat(door.expiredPost.value).isNull()
+
+        door.dismissProfileChange()
+        advanceUntilIdle()
+        assertThat(door.profileChangeExpired.value).isFalse()
+    }
+
+    /** Seam 650 point 2: the sweep asks the server and the feeder before an unstaged row's hour ends it. */
+    @Test
+    fun theSweepAsksTheServerAndTheFeederBeforeAnUnstagedRowExpires() = runTest(dispatcher) {
+        signIn(A)
+        val kept = byteArrayOf(5, 5)
+        rows.add(A, unstagedProfileChange("alive", kept))
+        viewer.answer = listOf(stagedWrite("w1", WriteState.AWAITING_PRE_SIGN, kept))
+        val door = door()
+        backgroundScope.launch { door.profileChangeExpired.collect {} }
+        advanceUntilIdle()
+
+        assertThat(viewer.reads).isEqualTo(1)
+        // Its first try is alive on the server: it stays, adopted, nothing signed, no card.
+        assertThat((rows.rows(A).single().retry as DidntSignRetry.Staged).writeIds).containsExactly("w1")
+        assertThat(feeder.freshRows).isEmpty()
+        assertThat(door.profileChangeExpired.value).isFalse()
+    }
+
+    @Test
+    fun anUnstagedRowWhoseFirstTryNeverArrivedExpiresIntoItsCard() = runTest(dispatcher) {
+        signIn(A)
+        rows.add(A, unstagedProfileChange("lost", byteArrayOf(5, 5)))
+        viewer.answer = emptyList()
+        val door = door()
+        backgroundScope.launch { door.profileChangeExpired.collect {} }
+        advanceUntilIdle()
+
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(door.profileChangeExpired.value).isTrue()
     }
 
     private companion object {

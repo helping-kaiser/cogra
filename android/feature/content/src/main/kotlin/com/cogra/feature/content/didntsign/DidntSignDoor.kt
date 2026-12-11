@@ -23,12 +23,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.TaskCard
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.domain.didntsign.DidntSignFeeder
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.didntsign.ProfileChangeNotLanded
+import com.cogra.domain.didntsign.SweepReads
+import com.cogra.domain.didntsign.ViewerStagedWritesRepository
 import com.cogra.domain.store.TokenStore
 import com.cogra.feature.content.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,6 +54,9 @@ internal val FEED_DIDNT_SIGN = DataNode("feed") / "didntSign"
 class DidntSignDoorViewModel @Inject constructor(
     private val rows: DidntSignRows,
     private val tokens: TokenStore,
+    private val feeders: Set<@JvmSuppressWildcards DidntSignFeeder>,
+    private val staged: ViewerStagedWritesRepository,
+    private val profileChange: ProfileChangeNotLanded,
 ) : ViewModel() {
 
     /** How many rows the signed-in account has; the card stands while it is above zero. */
@@ -61,17 +69,26 @@ class DidntSignDoorViewModel @Inject constructor(
     /** The post a swept row found expired: its `Your post didn't land` card's label, until dismissed. */
     val expiredPost: StateFlow<String?> = expired.asStateFlow()
 
+    /** Whether the active account's `Your profile change didn't land` stands (ComposeExpired.md:13). */
+    val profileChangeExpired: StateFlow<Boolean> = profileChange.standing
+        .map { it != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
     init {
         viewModelScope.launch {
             val account = tokens.current()?.accountId ?: return@launch
+            // A row with nothing staged is asked after before it expires: its
+            // first try may have reached the server after all (seam 650 point 2).
+            val reads = SweepReads(feeders) { staged.viewerStagedWrites() }
             val gone = try {
-                rows.sweep(account)
+                rows.sweep(account, reads = reads)
             } catch (_: IOException) {
                 // The device's own store did not answer: nothing is known to have left.
                 return@launch
             }
-            // The newest stands first (ComposeExpired.md:17); Android draws the post's card alone.
+            // The newest stands first (ComposeExpired.md:17).
             gone.filter { it.kind == DidntSignKind.POST }.maxByOrNull { it.at }?.let { expired.value = it.name }
+            profileChange.raiseFor(account, gone)
         }
     }
 
@@ -79,8 +96,45 @@ class DidntSignDoorViewModel @Inject constructor(
         expired.value = null
     }
 
+    /** `feed.didntLand.dismiss` on the profile change's card: it leaves the feed (ComposeExpired.md:11). */
+    fun dismissProfileChange() {
+        viewModelScope.launch { profileChange.dismiss() }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+/** `feed.didntLand`, registered on `ComposeExpired` (nodes.json). */
+internal val FEED_DIDNT_LAND = DataNode("feed") / "didntLand"
+
+/**
+ * `Your profile change didn't land` (ComposeExpired.md:13, :15; copy-voice
+ * *A post that didn't land*): the post's notice, named for its family, its
+ * body naming what the act was about, with `Dismiss` alone — no draft is
+ * promised. The feed card's ground, not the olive (`TaskCard`).
+ */
+@Composable
+fun ProfileChangeDidntLandCard(onDismiss: () -> Unit) {
+    TaskCard(
+        title = stringResource(R.string.content_profile_change_didnt_land_title),
+        body = stringResource(R.string.content_profile_change_didnt_land_body),
+        node = FEED_DIDNT_LAND,
+        notice = false,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.x2, Alignment.End),
+        ) {
+            CograButton(
+                text = stringResource(R.string.content_expired_dismiss),
+                onClick = onDismiss,
+                kind = ButtonKind.Text,
+                size = ButtonSize.Compact,
+                testTag = (FEED_DIDNT_LAND / "dismiss").tag,
+            )
+        }
     }
 }
 

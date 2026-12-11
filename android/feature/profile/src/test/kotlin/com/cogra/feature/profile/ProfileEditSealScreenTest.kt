@@ -219,7 +219,7 @@ class ProfileEditSealScreenTest {
         compose.onNodeWithTag("profile_edit_seal_key_dialog").assertExists()
     }
 
-    // -- The line under the profile's head (Profile.md:99-101) --
+    // -- The line under the profile's head (Profile.md:117, :127) --
 
     @Test
     fun theHeadReadsSigningOnceTwoHundredMillisecondsPass() {
@@ -229,15 +229,8 @@ class ProfileEditSealScreenTest {
         compose.onNodeWithTag(PROFILE_CHANGE_LINE).assertDoesNotExist()
         compose.mainClock.advanceTimeBy(PAST_PARTICIPLE)
         compose.onNodeWithTag(PROFILE_CHANGE_LINE).assertTextEquals("Signing…")
-    }
-
-    @Test
-    fun theHeadReadsThatDidntSignWithRetry() {
-        var retries = 0
-        compose.setContent { ProfileChangeHeadLine(ProfileChangeLine.Failed { retries += 1 }) }
-        compose.onNodeWithText("That didn't sign.").assertExists()
-        compose.onNodeWithTag("${PROFILE_CHANGE_LINE}_retry").performClick()
-        assertThat(retries).isEqualTo(1)
+        // The head's failed form is retired: no Retry ever stands under the head.
+        compose.onNodeWithTag("${PROFILE_CHANGE_LINE}_retry").assertDoesNotExist()
     }
 
     @Test

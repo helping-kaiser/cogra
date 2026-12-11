@@ -143,6 +143,8 @@ data class ProfileEditUiState(
     val preparing: Boolean = false,
     /** One-shot: the change was taken while the seal stood; the caller pops back and confirms. */
     val saved: Boolean = false,
+    /** The profile as it stands, read at the edit's opening: what a closed change's row is named by. */
+    val standing: ProfileChangeSeed? = null,
 ) {
     /** A picture is still on its way; saving would name nothing. */
     val imagesPending: Boolean
@@ -242,6 +244,7 @@ class ProfileEditViewModel @Inject constructor(
                                 // would otherwise discard an upload still
                                 // in flight.
                                 avatar = it.avatar.orHeld(profile.avatar?.url),
+                                standing = profile.seed(),
                             )
                         }
                     }
@@ -388,8 +391,10 @@ class ProfileEditViewModel @Inject constructor(
             val change = prepared ?: return
             _state.update { it.copy(signing = true, fault = null) }
             val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
+            val standing = s.standing
+            val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             viewModelScope.launch {
-                val outcome = changes.sign { pressing -> change.sign(pressing, deps) }
+                val outcome = changes.sign(seed) { pressing, progress -> change.sign(pressing, deps, progress) }
                 _state.update { it.answered(outcome) }
             }
         }
@@ -506,13 +511,15 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
-    ProfileChangeOutcome.Bug -> copy(signing = false, fault = ProfileSealFault.Bug)
+    // An expiry on the open seal keeps today's reading, the bug notice: the
+    // seal's own expiry state (ProfileEditSeal.md:85) is not built here.
+    ProfileChangeOutcome.Bug, ProfileChangeOutcome.Expired -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // The key-absent notice takes the commit's place (ProfileEditSeal.md:61).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
-    ProfileChangeOutcome.UploadFailed -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
 }
 
 /**
@@ -537,8 +544,15 @@ internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
 internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome {
     val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
     return when {
+        // EVERY WRITE COLLECTED UNLANDED is the whole change's answer
+        // (ProfileEditSeal.md:85-87); beside a write still undecided it reads
+        // as that write.
+        results.isNotEmpty() && results.all { it.expired() } -> ProfileChangeOutcome.Expired
         refused != null -> refusalOf(refused.errors)
         results.any { it is WriteResult.RejectedByDevice } -> ProfileChangeOutcome.NotThrough
         else -> ProfileChangeOutcome.Offline
     }
 }
+
+private fun WriteResult.expired(): Boolean =
+    this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }
