@@ -128,14 +128,14 @@ data class ProfileEditUiState(
     val nameReserved: Boolean = false,
     /**
      * Save's preparation refused the name as reserved: Save stays dimmed until
-     * the display name is changed (ProfileEdit.md:83, :85). The field's line
+     * the Display name field is edited, any edit (ProfileEdit.md:85, :87). The field's line
      * ([nameReserved]) outlives it, until the next press of Save.
      */
     val nameRefused: Boolean = false,
     /**
-     * The server refused Save's preparation by the write rule: `You can't sign
-     * right now.` stands on Save and Save dims, until the next staged change or
-     * the next opening of the edit (ProfileEdit.md:55, :61).
+     * The server refused Save's preparation by the write rule: `Signing limit
+     * reached for now.` stands on Save and Save dims, until a newly staged change or
+     * the next opening of the edit; an undone one never lifts it (ProfileEdit.md:55, :61, :63).
      */
     val writeRuleRefused: Boolean = false,
     /** Save asked the server to prepare the change and has no answer yet (ProfileEdit.md:53). */
