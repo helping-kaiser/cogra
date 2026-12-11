@@ -42,12 +42,18 @@
    card carries the marker — so there is no second board owed for it.
 
    THE THREAD AND THE DETAIL ARE `_shared.jsx`'s, EXTENDED AND NOT FORKED. The
-   sheet learned `scrolledBy` and `landed`; nothing here re-draws a comment. */
+   sheet learned `scrolledBy` and `landed`; nothing here re-draws a comment.
+
+   REGISTERED under the `postDetail` prefix (round 87), as `ReplyEntry` and
+   `CommentRemoved` name the same thread: the sheet `threadSheet`, each comment
+   `commentCard` keyed by its id, and the new reply's marker
+   `threadSheet.commentCard.pending`, the name `CommentCard` gives it. */
+export const NODE = "postDetail";
 export function Screen() {
   return (
     <>
       <ThreadDetail />
-      <CommentsThreadSheet landed scrolledBy={12} />
+      <CommentsThreadSheet landed scrolledBy={12} node="threadSheet" />
     </>
   );
 }

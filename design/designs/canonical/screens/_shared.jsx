@@ -232,6 +232,8 @@ const MATEO = { id: "4919da08-40fc-47f5-8f62-bff07dd183f3", handle: "mateo", dis
    the feed draw the same comment, so it keys by the same id there. */
 const TOBIAS_COMMENT = "That stretch after the second bend is the reason I keep a camera in the glovebox.";
 const TOBIAS_COMMENT_ID = "8c7296e7-8e4b-45b1-9889-279e7a713f9c";
+/* @sol's reply just signed under @tobias's comment (`ReplySettled`). */
+const SETTLED_REPLY_ID = "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28";
 /* @ada's comment on @sol's salt maps, tagged #saltmaps — the tag page's third
    row and `ProfileComments`' second card, one comment, so one id. */
 const ADA_TAGGED_COMMENT_ID = "c4d2e6f8-1a3b-4d5c-8e9f-6a7b8c9d0e1f";
@@ -3858,9 +3860,15 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
     </div>
   );
   const readerCopy = (value) => (node ? { "data-node-chip": "reader", "data-node-key": value } : null);
+  /* The settled reply is named as every thread comment is (`ReplySettled`,
+     round 87): `commentCard` keyed by its id, its marker `pending`. It stands
+     in its parent's `children`, outside the parent's card, so its path is the
+     thread's own `threadSheet.commentCard`, never nested under the parent's. */
   const settledReply = (
     <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", margin: 0, padding: 0 }}>
       <CommentCard
+        node={card}
+        id={SETTLED_REPLY_ID}
         depth={1}
         pending
         author={SOL}
