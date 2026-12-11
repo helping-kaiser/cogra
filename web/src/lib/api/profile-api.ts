@@ -69,8 +69,9 @@ export type RecordRow = {
   mentioned: { readonly handle: string; readonly avatar: string | null } | null;
   /**
    * The comment the act's door lands the thread on: a tag or a citation of a
-   * comment opens the comment in its thread, landed on (Profile.md:85,
-   * ProfileOther.md:93); null for every other act.
+   * comment opens the comment in its thread, landed on (Profile.md:89,
+   * ProfileOther.md:95), as are `Commented` and `Edited a comment` (Profile.md:91,
+   * :95); null for every other act.
    */
   commentId: string | null;
 };
@@ -397,13 +398,15 @@ function toRow(node: RecordNode, own: boolean): RecordRow {
     cited: family === "citation" ? (mentioned !== null ? "person" : node.terminal?.__typename === "Comment" ? "comment" : "post") : null,
     mentioned,
     // A TAG OR A CITATION OF A COMMENT OPENS THE COMMENT IN ITS THREAD, LANDED
-    // ON (Profile.md:85, ProfileOther.md:93), as a comment's reference row
+    // ON (Profile.md:89, ProfileOther.md:95), as a comment's reference row
     // opens it: the tagged comment is the record's target, the cited one its
-    // terminal. A removed one lands the same way, standing as its mark (:87).
+    // terminal. A removed one lands the same way, standing as its mark (:97).
+    // `Commented` and `Edited a comment` land on the comment the review minted
+    // or edited, its terminal (Profile.md:91, :95; ProfileOther.md:97, :101).
     commentId:
       family === "tag"
         ? (targetComment?.id ?? null)
-        : family === "citation"
+        : family === "citation" || family === "comment"
           ? (terminalComment?.id ?? null)
           : null,
   };

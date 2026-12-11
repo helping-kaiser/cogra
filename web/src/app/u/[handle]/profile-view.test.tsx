@@ -220,11 +220,11 @@ describe("ProfileScreen", () => {
     expect(row.querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
   });
 
-  // ProfileOther.md:93 (Profile.md:85 on the reader's own): "WHEN tap a
+  // ProfileOther.md:95 (Profile.md:89 on the reader's own): "WHEN tap a
   // chronicle card for a tag or a citation of a comment -> the comment opens in
-  // its thread, landed on". A landed `Commented` row is ruled by no line and
-  // keeps opening its post.
-  it("lands a tag's or a citation's card of a comment on the comment in its thread", async () => {
+  // its thread, landed on"; a landed `Commented` row opens the post with its
+  // comments sheet landed on that comment (ProfileOther.md:97, round 87).
+  it("lands a tag's, a citation's or a review's card of a comment on the comment in its thread", async () => {
     const words = (value: string) => ({ __typename: "ModeratedText", value });
     const onPost = { __typename: "Post", id: "p1" };
     const comment = (id: string) => ({ __typename: "Comment", id, content: words("Words"), removal: null, target: onPost });
@@ -268,7 +268,7 @@ describe("ProfileScreen", () => {
       (await screen.findByTestId(byNode("profile.chronicle.act", position))).querySelector("a");
     expect(await act("1")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
     expect(await act("2")).toHaveAttribute("href", "/posts/p1?comment=c2&from=u%3Aada");
-    expect(await act("3")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+    expect(await act("3")).toHaveAttribute("href", "/posts/p1?comment=c3&from=u%3Aada");
   });
 
   // THE CHRONICLE'S ROWS (copy-voice.md, the profile's carried-over words):
@@ -2224,7 +2224,7 @@ describe("the chronicle's still-settling posts and comments", () => {
     const second = screen.getByTestId(byNode("profile.chronicle.act.second", "1"));
     expect(second).toHaveTextContent("Removed by its author");
     expect(second).not.toHaveTextContent("Hello world");
-    expect(row(1).querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+    expect(row(1).querySelector("a")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
     // The live act beside it reads its own words, as ever.
     expect(screen.getByTestId(byNode("profile.chronicle.act.second", "2"))).toHaveTextContent("Hello world");
   });
