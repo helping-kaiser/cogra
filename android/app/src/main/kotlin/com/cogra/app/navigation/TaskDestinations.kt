@@ -13,7 +13,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.cogra.feature.content.didntsign.DidntSignScreen
+import com.cogra.feature.content.didntsign.DidntSignRoute
 import com.cogra.feature.content.edit.PostEditRoute
 import com.cogra.feature.content.reply.CommentEditRoute
 import com.cogra.feature.content.reply.ReplyTarget
@@ -65,7 +65,15 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
-        composable<DidntSign> { DidntSignScreen(onBack = { navController.navigateUp() }) }
+        // The refused picture's row opens Edit profile (DidntSign.md:39); a taken
+        // row's landing words ride the shell's snackbar (:29).
+        composable<DidntSign> {
+            DidntSignRoute(
+                onBack = { navController.navigateUp() },
+                onOpenEditProfile = { navController.navigate(ProfileEdit) },
+                onAnnounce = ::announce,
+            )
+        }
     }
 }
 
