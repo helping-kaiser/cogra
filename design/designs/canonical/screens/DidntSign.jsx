@@ -24,7 +24,8 @@
    second, in the house's ladder (copy-voice, *Ages*), and its own `Retry` in
    the trailing slot, where the review's × stands — the Settings row's
    failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
-   never a fresh one. The kinds are the retired lines' own nouns: a post, a
+   and a fresh one only when nothing of the first try is alive on the server
+   (jakob 2026-12-11). The kinds are the retired lines' own nouns: a post, a
    comment, an edit, an opinion, a vouch, a profile change, and the kept
    picks. A
    removal signs nothing, so it is no row here: its failure after `Close`

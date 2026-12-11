@@ -22,7 +22,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 
-WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again, by the same signing or a fresh one AND NEVER anything else is signed
+WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again by the same signing, and by a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
 WHEN the row's signing has not answered 200ms after didntSign.unsigned.retry -> didntSign.unsigned.state reads Signing… in the pending marker's quiet register AND didntSign.unsigned.retry goes until it answers
 

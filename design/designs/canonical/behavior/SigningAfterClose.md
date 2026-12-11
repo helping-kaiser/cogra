@@ -24,7 +24,7 @@ WHEN the edit's signing is taken GIVEN the edit was closed -> the card shows the
 
 WHEN the edit's signing does not go through GIVEN the edit was closed -> the line goes AND the card stands as it was AND the edit stands as a row on DidntSign AND the feed's head carries the door card AND NEVER the snackbar carries the failure
 
-WHEN tap Retry on the act's row on DidntSign -> the same signing is asked again AND NEVER anything else is signed
+WHEN tap Retry on the act's row on DidntSign -> the same signing is asked again, or a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
 WHEN the act's signing is taken GIVEN Retry on its row on DidntSign asked it -> the row leaves AND the act wears its ordinary wait where it lands
 
