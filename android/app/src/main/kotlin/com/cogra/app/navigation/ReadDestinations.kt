@@ -210,6 +210,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
         kindDoors = feedKindDoors(),
+        onOpenDidntSign = { navController.navigate(DidntSign) },
         onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_FEED)) },
         // The card's ⋮ reaches the same two destinations the
         // detail's menu does: a feed card's rows are the post's
