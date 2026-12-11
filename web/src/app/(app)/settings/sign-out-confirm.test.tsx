@@ -19,7 +19,7 @@ describe("the sign-out dialog's lock fault", () => {
   it.each([
     ["noAnswer", "That didn't send. Try again.", "Retry"],
     ["refused", "That didn't go through. Try again.", "Retry"],
-    ["limited", "Too many tries. Wait a little, then try again.", "Sign out, keep them locked"],
+    ["limited", "You've reached the limit for now. Try again in a little while.", "Sign out, keep them locked"],
   ] as const)("%s: the line %s in the dialog, the answer reading %s", (fault, line, word) => {
     renderDialog(fault);
     const faultLine = screen.getByTestId("settings.dialog.line");

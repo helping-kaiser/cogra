@@ -24,7 +24,7 @@ describe("ReportConfirm", () => {
   it.each([
     ["failed", "That didn't send. Try again.", "Retry"],
     ["refused", "That didn't go through. Try again.", "Retry"],
-    ["limited", "Too many tries. Wait a little, then try again.", "Report"],
+    ["limited", "You've reached the limit for now. Try again in a little while.", "Report"],
   ] as const)("a %s report reads its line above the pair and the commit %s", (fault, line, commit) => {
     sheet(fault);
     const alert = screen.getByTestId("report-line");
@@ -63,7 +63,7 @@ describe("reportFaultOf", () => {
     expect(REPORT_FAULT_LINES).toEqual({
       failed: "That didn't send. Try again.",
       refused: "That didn't go through. Try again.",
-      limited: "Too many tries. Wait a little, then try again.",
+      limited: "You've reached the limit for now. Try again in a little while.",
     });
   });
 });

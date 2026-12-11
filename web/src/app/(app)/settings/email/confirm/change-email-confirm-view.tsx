@@ -38,7 +38,7 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
@@ -170,11 +170,15 @@ export function ChangeEmailConfirmView() {
       setSnackbar(message);
       return;
     }
+    // ChangeEmailConfirm.md:48, :50 — the mail limit and the offline answer
+    // each stand as the line above Confirm the code, never a snackbar.
     if (hasCode(outcome, "RATE_LIMITED")) {
-      setFault(RATE_LIMITED_LINE);
+      setFault(NOT_A_RETRY_LIMIT_LINE);
     } else if (hasCode(outcome, "NOT_FOUND")) {
       // The change ended elsewhere; the settings row says how.
       router.replace("/settings");
+    } else if (outcome.kind === "failed") {
+      setFault(NO_ANSWER);
     } else {
       setSnackbar(NO_ANSWER);
     }
@@ -259,7 +263,15 @@ export function ChangeEmailConfirmView() {
                   node={node("code")}
                 />
               </div>
-              <div className="mt-6">
+              <div className="mt-6 flex flex-col gap-2">
+                {/* A Resend's line stands above Confirm the code even while the
+                    commit waits for a code (ChangeEmailConfirm.md:48, :50);
+                    the waiting commit itself speaks no fault. */}
+                {code === "" && fault !== null && (
+                  <p role="alert" className="m-0 text-body-medium text-error" data-testid="commit-fault">
+                    {fault}
+                  </p>
+                )}
                 <WaitingCommit
                   label="Confirm the code"
                   busyLabel="Confirming the code…"

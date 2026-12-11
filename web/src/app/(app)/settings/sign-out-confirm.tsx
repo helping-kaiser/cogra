@@ -25,17 +25,17 @@ import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
-import { RATE_LIMITED_LINE } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import type { LockFault } from "./sign-out-locked";
 
 const DIALOG: DataNode = { path: "settings.dialog" };
 
-/** Each fault's line (NetworkError.md:67, :69; copy-voice *Faults by code*, `RATE_LIMITED`). */
+/** Each fault's line (NetworkError.md:67, :69; SignOutConfirm.md:31; copy-voice *Faults by code*, `RATE_LIMITED`). */
 const FAULT_LINE: Record<LockFault, string> = {
   noAnswer: NO_ANSWER_LINE,
   refused: NOT_THROUGH_LINE,
-  limited: RATE_LIMITED_LINE,
+  limited: NOT_A_RETRY_LIMIT_LINE,
 };
 
 /** Each fault's key: the board's `answer` chip value (nodes.json SignOutConfirm). */

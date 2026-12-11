@@ -36,7 +36,7 @@ export type ReportFault = "failed" | "refused" | "limited";
 export const REPORT_FAULT_LINES: Record<ReportFault, string> = {
   failed: NO_ANSWER_LINE,
   refused: NOT_THROUGH_LINE,
-  limited: "Too many tries. Wait a little, then try again.",
+  limited: "You've reached the limit for now. Try again in a little while.",
 };
 
 /** The fault a report's non-success outcome reads as. */

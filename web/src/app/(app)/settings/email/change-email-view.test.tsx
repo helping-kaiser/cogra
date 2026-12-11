@@ -158,7 +158,7 @@ describe("ChangeEmail", () => {
     fill("sol@ferreira.studio", "pw");
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
+      "You've reached the limit for now. Try again in a little while.",
     );
   });
 
@@ -242,7 +242,7 @@ describe("ApplicantEmail", () => {
     fill("noor@fieldnotes.org", "pw");
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
+      "You've reached the limit for now. Try again in a little while.",
     );
   });
 
