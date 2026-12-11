@@ -445,7 +445,7 @@ private fun ShellScope.ProfileDestination(entry: NavBackStackEntry) {
     ProfileRoute(
         handle = route.handle,
         // The reader's own profile opened by handle, from any door, hands
-        // over to the Profile tab's root (Profile.md:27; Reel.md:163).
+        // over to the Profile tab's root (Profile.md:27; Reel.md:187).
         likelyOwn = route.handle != null && route.handle == ownHandle,
         onOwnProfile = { navController.handOverToOwnProfile(entry) }.takeIf { route.handle != null },
         // The bar's Profile slot re-tapped over this root (Profile.md:61-63).
