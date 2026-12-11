@@ -563,6 +563,11 @@ CoGra compute?
   person's token asset, or inferred from the frames of later epochs.
 - **Fallback.** What the seam reports while a value cannot be
   established (Unavailable).
+- **Burns beyond the admission burn.** CoGra has no member-facing
+  top-up; the network lets anyone burn for a person's target
+  (`elements-oracle` `docs/concepts/burn/README.md`
+  ``def:burnmake:scope``). Whether CoGra offers a surface for further
+  burns, and tops up existing accounts, is open.
 
 ### Related
 
@@ -1096,7 +1101,7 @@ table:
 With it:
 
 - **An act left out for lack of money.** CoGra hands the same act in
-  again after a top-up counts; or the GC ends it and a new prepare
+  again once a further burn for its author counts; or the GC ends it and a new prepare
   signs a new act, as now.
 - **The stand-in's slot reservation.** The stand-in stops reserving
   the slot at sealing before the swap, so a second act at a slot
@@ -1134,8 +1139,9 @@ chain, and acts name it by the hash of its Actor document
 ``def:identity:author-token``, ``dec:identity:actor-document-name``).
 The keys that count are the words of the token's latest counted
 window (`elements-oracle` `docs/concepts/oracle/law/contract.md`
-``def:oraclelaw:keys``); converting the authority check into a paper
-author-authority case "is withdrawn" (`adr/019-development-network.md`
+``def:oraclelaw:keys``); their development-network record withdraws
+converting its authority check into a paper author-authority case
+(`adr/019-development-network.md`
 ``dec:devnet:author-authority-convertibility``). Burns target the
 token's asset identifier, and "no new arbitrary or direct-key target
 can be assigned" (``amend:identity:author-token-binding``). So

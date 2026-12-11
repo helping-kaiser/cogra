@@ -494,8 +494,8 @@ and a new receipt (``rule:actepoch:act-resubmission``).
 **What changes in CoGra.** The relay reads Refusal 3 as the solvency
 refusal it is and shows it to the author. A deferral after a
 Considered receipt stays visible only as an act that does not land.
-What CoGra does with such an act after a top-up — hand it in again or
-let the GC end it — is Q67.
+What CoGra does with such an act once a further burn for its author
+counts — hand it in again or let the GC end it — is Q67.
 
 **Open.** [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author).
 Whether a stamp-wall refusal reads apart from solvency:
@@ -555,11 +555,10 @@ member-facing top-up: the admission fund pays
   A burn by anyone else for a person's target counts the same; CoGra
   sees it only as a higher frame amount.
 
-**Open.** What the seam exposes and what CoGra computes:
+**Open.** What the seam exposes and what CoGra computes, and a surface
+for burns beyond the admission burn:
 [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities).
-A surface for burns beyond the admission burn, and a top-up of
-existing accounts: [Q55](../open-questions.md#q55--community-pool-splitting)
-for pools, otherwise jakob's. When a counted burn is final for CoGra:
+Community pools: [Q55](../open-questions.md#q55--community-pool-splitting). When a counted burn is final for CoGra:
 [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
 Their design leaves open which oracle entry a frame reads
 (``open:actepoch:source-selection``), production construction and
@@ -839,8 +838,8 @@ Nothing here builds Layer 1 into the stand-in.
 | A carriage receipt; an act CoGra does not carry | §3.4 | [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt), [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry) |
 | A deferral after a Considered receipt | §3.5 | [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author) |
 | W2a on the surface | §3.5, §3.7 | [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface) |
-| What the seam exposes and what CoGra computes of money | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
-| A surface for burns beyond the admission burn; a top-up of existing accounts | §3.6 | jakob's; [Q55](../open-questions.md#q55--community-pool-splitting) for pools |
+| What the seam exposes and what CoGra computes of money; a surface for burns beyond the admission burn | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
+| Community pools | §3.6 | [Q55](../open-questions.md#q55--community-pool-splitting) |
 | Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle | §3.6 | their design leaves this open |
 | Who the deployment is; which claims CoGra ingests; when a carried epoch is final for CoGra; the breach response | §3.6, §3.8, §3.10 | [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response) |
 | Epoch numbers; the landing time; where a mirror rebuild starts | §3.8, §3.9 | [Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild) |
