@@ -8013,7 +8013,7 @@ retired (item 138). No board or guideline reads it. Options: (a) the stripe take
 Closed by jakob 2026-12-09 (18:08), (b): the tile draws three stripes, `#FEAA81`, `#B7AF26`, `#A5004A`, in
 three rows (the inspection round).
 
-### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09**
+### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 Round 84. `components/core/settings.card.html` draws its first group as `Writing` with the switch row
 `Show exact values` above `Default license` and the footnote `Every signed action is paid for
@@ -8024,6 +8024,9 @@ is one of them. Options: (a) the example's first group becomes two, `Reading` wi
 `Writing` with the license row and the footnote; (b) the switch row moves under a group that is its
 own on the page; (c) the example stays a specimen whose labels need not match the page. Nothing
 changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, a6): the example draws the page's two groups in the page's
+order, `Writing` with `Default license` and the page's footnote, `Reading` with its `?` and
+`Show exact values` with its status line (`settings.card.html`, `SettingsRow.prompt.md`; round 87).
 
 ### 388 · A no-change edit greys `Save` again · *design* · **filed 2026-12-09**
 
