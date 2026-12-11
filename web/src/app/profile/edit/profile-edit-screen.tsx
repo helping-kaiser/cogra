@@ -33,10 +33,10 @@
 //
 // TWO REFUSALS AT THAT PREPARATION DIM SAVE (jakob 2026-12-10). The write
 // rule — CoGra's rate limit on signing — puts `Signing limit reached for now.` on
-// Save until the next staged change or the next opening of the edit
-// (ProfileEdit.md:55, :61); a reserved display name puts `That name isn't
-// available.` on its field and holds Save until the display name is changed
-// (ProfileEdit.md:83, :85). Both are the server's answer to THIS press: no
+// Save until a newly staged change or the next opening of the edit, an undone
+// change never lifting it (ProfileEdit.md:55, :61, :63); a reserved display name puts `That name isn't
+// available.` on its field and holds Save until the Display name field is edited
+// (ProfileEdit.md:85, :87). Both are the server's answer to THIS press: no
 // earlier refusal is remembered to decide what Save does.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -95,8 +95,8 @@ import {
   type ProfileMediaChoice,
 } from "./profile-media-field";
 
-// The Display name field's own line for a reserved name (ProfileEdit.md:83);
-// it stands until the next press of Save (ProfileEdit.md:89), never on typing.
+// The Display name field's own line for a reserved name (ProfileEdit.md:85);
+// it stands until the next press of Save (ProfileEdit.md:91), never on typing.
 const NAME_RESERVED_LINE = "That name isn't available.";
 
 /** The registered screen (nodes.json `profileEdit`, ProfileEdit.jsx). */
@@ -123,7 +123,7 @@ export function ProfileEditScreen({
 }) {
   const phase = useAuthPhase();
   const router = useRouter();
-  // EVERY WAY BACK IS A RETURN (Profile.md:105): the profile puts its list and
+  // EVERY WAY BACK IS A RETURN (Profile.md:109): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
   // off (`use-router.md`, "Disabling scroll to top") or it lands over the
   // restore.
@@ -132,7 +132,7 @@ export function ProfileEditScreen({
   const guard = useAuthGuard();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
-  // THE HOLD (ProfileEdit.md:99-105): one profile or picture change is in
+  // THE HOLD (ProfileEdit.md:101-107): one profile or picture change is in
   // flight at a time. The profile reads PENDING while the last change is
   // unlanded (`User.landing`); a change this tab is still signing holds it
   // too. An applicant's profile reads PENDING until their Registration lands,
@@ -156,12 +156,12 @@ export function ProfileEditScreen({
   const [submitting, setSubmitting] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string | null>(null);
   const [nameReserved, setNameReserved] = useState<string | null>(null);
-  // Save held after the reserved-name refusal until the display name changes
-  // (ProfileEdit.md:83, :85) — apart from the field's line, which stands
-  // through typing until the next press of Save (:89).
+  // Save held after the reserved-name refusal until the Display name field is edited, any edit
+  // (ProfileEdit.md:85, :87) — apart from the field's line, which stands
+  // through typing until the next press of Save (:91).
   const [nameHeld, setNameHeld] = useState(false);
   // The write rule refused this press's preparation (ProfileEdit.md:55): the
-  // line on Save and Save dimmed until the next staged change (:61).
+  // line on Save and Save dimmed until a newly staged change (:61, :63).
   const [writeRule, setWriteRule] = useState(false);
   const [writeRuleHelp, setWriteRuleHelp] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -262,7 +262,7 @@ export function ProfileEditScreen({
     event.preventDefault();
     // ProfileEdit.md:45: nothing staged -> NEVER the seal opens AND NEVER
     // anything is signed (Save is inert; an Enter in a field lands here too).
-    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :83).
+    // A dimmed Save answers no Enter either (ProfileEdit.md:55, :85).
     if (settlingHeld || submitting || writeRule || nameHeld || !anythingStaged(staged, avatar)) return;
     setSubmitting(true);
     setRefusedMessage(null);
@@ -288,7 +288,7 @@ export function ProfileEditScreen({
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
-      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:85, Profile.md:105): a
+      // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:85, Profile.md:109): a
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
@@ -431,7 +431,7 @@ export function ProfileEditScreen({
           if (cropping.kind === "fine") setCropping({ ...cropping, crop });
         }}
         onNext={() => {
-          // AvatarCrop.md:61: a refused pick moves nothing on.
+          // AvatarCrop.md:59: a refused pick moves nothing on.
           if (cropping.kind !== "fine") return;
           // AvatarCrop.md:31: the edit comes back holding the new picture, and
           // NEVER the picture's own seal opens.
@@ -499,8 +499,8 @@ export function ProfileEditScreen({
               onChange={(value) => {
                 setDisplayName(value);
                 stage("displayName");
-                // The changed name answers Save again (ProfileEdit.md:85); the
-                // field's line itself waits for the next press (:89).
+                // The changed name answers Save again (ProfileEdit.md:87); the
+                // field's line itself waits for the next press (:91).
                 setNameHeld(false);
               }}
               testId="profile-edit-display-name"
@@ -533,7 +533,7 @@ export function ProfileEditScreen({
               cap={WEBSITE_URL_MAX_CHARS}
               error={websiteUrlTooLong ?? undefined}
             />
-            {/* An upload refused or too big before signing keeps today's line
+            {/* An upload refused before signing keeps today's line
                 on the edit (seam 325, G-A4: no board draws where it stands). */}
             {refusedMessage !== null && (
               <p role="alert" data-testid="profile-edit-refused" className="m-0 text-body-small text-error">
@@ -542,7 +542,7 @@ export function ProfileEditScreen({
             )}
             {transportFailed && displayName !== "" && <TransportError testId="profile-edit-submit-transport" />}
           </div>
-          {/* THE HOLD (ProfileEdit.md:99-105; the board's `state: settling`):
+          {/* THE HOLD (ProfileEdit.md:101-107; the board's `state: settling`):
               the line on Save, where Nothing to sign yet stands, and Save
               visible and inert until the last change lands. The write rule's
               line takes the same place (the board's `state: refused`). */}

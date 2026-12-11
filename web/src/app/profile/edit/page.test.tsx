@@ -590,7 +590,7 @@ describe("ProfileEditPage", () => {
     expect(readSignedProfile("u1")).toEqual({ displayName: "Ada", bio: null, websiteUrl: "https://ada.example" });
   });
 
-  // ProfileEdit.md:83,89: a reserved display name is refused on the field, the
+  // ProfileEdit.md:85,89: a reserved display name is refused on the field, the
   // name stays typed, the line stands through typing and goes at the next Save.
   it("says a reserved display name on its field and clears the line at the next Save", async () => {
     let calls = 0;
@@ -651,11 +651,11 @@ describe("ProfileEditPage", () => {
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-    // ProfileEdit.md:83: Save dims and NEVER answers until the name is changed.
+    // ProfileEdit.md:85: Save dims and NEVER answers until the Display name field is edited.
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
     // Typing never takes the line away; only the next press of Save does
-    // (:89). The changed name answers Save again (:85).
+    // (:91). The changed name answers Save again (:87).
     fireEvent.change(name, { target: { value: "CoGra Two" } });
     expect(screen.getByText("That name isn't available.")).toBeInTheDocument();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
@@ -666,7 +666,7 @@ describe("ProfileEditPage", () => {
     expect(calls).toBe(2);
   });
 
-  // ProfileEdit.md:83, :85: after the reserved-name refusal Save holds until
+  // ProfileEdit.md:85, :87: after the reserved-name refusal Save holds until
   // the DISPLAY NAME is changed — another field staged, or an Enter in a
   // field, never asks the server again.
   it("holds Save after a reserved name until the display name changes, whatever else is typed", async () => {
@@ -688,6 +688,25 @@ describe("ProfileEditPage", () => {
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
 
     fireEvent.change(name, { target: { value: "Ada Lovelace" } });
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
+
+  // ProfileEdit.md:87 (round 87, jakob 2026-12-11): any edit of the Display
+  // name field answers Save again, the name typed back to the refused one
+  // included.
+  it("answers Save again for any edit of the name, back to the refused one included", async () => {
+    const prepare = preparing([reservedName]);
+    server.use(myProfileHandler(), prepare.handler);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const name = await screen.findByTestId("profile-edit-display-name");
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByText("That name isn't available.");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "CoGr" } });
+    fireEvent.change(name, { target: { value: "CoGra" } });
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
   });
 
@@ -1038,7 +1057,7 @@ describe("ProfileEditPage", () => {
     // over ten mebibytes goes to the server, whose own answer is what speaks.
     it("never refuses the avatar for its size, an encode over ten mebibytes uploading", async () => {
       installEncoder();
-      // An encode that lands over the cap — the case the check exists for.
+      // An encode over the server's still cap, which the device never weighs.
       class Fat {
         constructor(
           public width: number,
@@ -1079,9 +1098,9 @@ describe("ProfileEditPage", () => {
 });
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
-// while the last one has not landed the edit holds (ProfileEdit.md:99-105,
+// while the last one has not landed the edit holds (ProfileEdit.md:101-107,
 // ProfileEditSeal.md:85).
-describe("the profile edit holds while the last change settles (ProfileEdit.md:99-105)", () => {
+describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
       HttpResponse.json({
