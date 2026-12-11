@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -157,7 +158,7 @@ class DidntSignScreenTest {
         for (index in 1..2) {
             part(index, "name").performClick()
             compose.onNode(
-                hasTestTag("didntSign.unsigned:$index") and SemanticsMatcher.keyIsDefined(SemanticsProperties.OnClick),
+                hasTestTag("didntSign.unsigned:$index") and hasClickAction(),
                 useUnmergedTree = true,
             ).assertDoesNotExist()
         }

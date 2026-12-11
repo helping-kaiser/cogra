@@ -36,7 +36,7 @@ enum class DidntSignDoor {
 }
 
 /** `didntSign.unsigned.state`'s words; a row with nothing to say has none. */
-enum class DidntSignLine(@StringRes val words: Int) {
+enum class DidntSignLine(@param:StringRes val words: Int) {
     /** The row's own wait, past 200ms (DidntSign.md:27). */
     SIGNING(DesignR.string.row_line_signing),
 
