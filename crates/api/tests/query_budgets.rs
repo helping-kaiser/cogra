@@ -621,8 +621,8 @@ async fn reach_reads_up_to_the_cap_and_newest_searches_pass(pool: PgPool) {
 /// (´claim:budgets:a-request-carries-at-most-two-reach-reads´)
 #[test]
 fn the_reach_price_admits_exactly_the_cap() {
-    assert!(REACH_READ_COST * REACH_READS_PER_REQUEST < COMPLEXITY_CEILING);
-    assert!(REACH_READ_COST * (REACH_READS_PER_REQUEST + 1) > COMPLEXITY_CEILING);
+    const { assert!(REACH_READ_COST * REACH_READS_PER_REQUEST < COMPLEXITY_CEILING) };
+    const { assert!(REACH_READ_COST * (REACH_READS_PER_REQUEST + 1) > COMPLEXITY_CEILING) };
     assert_eq!(reach_read_cost(7), REACH_READ_COST + 7);
     assert_eq!(QueryBudgets::release().complexity, COMPLEXITY_CEILING);
     assert_eq!(QueryBudgets::dev().complexity, COMPLEXITY_CEILING);
