@@ -14,6 +14,7 @@ pub mod deletion;
 pub mod dotenv;
 pub mod hidden;
 pub mod history;
+pub mod http_limits;
 pub mod ingest;
 pub mod l1;
 pub mod loaders;
@@ -45,6 +46,7 @@ use async_graphql::futures_util::TryStreamExt;
 use async_graphql_axum::GraphQLResponse;
 use async_graphql_axum::rejection::GraphQLRejection;
 use axum::body::Bytes;
+use axum::error_handling::HandleErrorLayer;
 use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::{Extensions, HeaderMap, StatusCode, Version};
 use axum::middleware::{self, Next};
@@ -56,12 +58,15 @@ use postgres_store::PgPool;
 use serde_json::{Value, json};
 use tokio_util::compat::TokioAsyncReadCompatExt;
 use tokio_util::io::StreamReader;
+use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, Predicate};
 use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::timeout::RequestBodyTimeoutLayer;
 use uuid::Uuid;
 
 use crate::auth::{AuthConfig, Viewer};
+use crate::http_limits::HttpLimits;
 use crate::media::resumable::{self, SessionError};
 use crate::media::{BlobStore, MediaConfig};
 use crate::ratelimit::RequestIp;
@@ -108,6 +113,10 @@ struct AppState {
     anonymous_upload_absorb_bytes: usize,
     /// How much of a refused part's body [`part_door`] absorbs: one part.
     part_absorb_bytes: usize,
+    /// The longest a refusal waits for the body it absorbs: the request
+    /// timeout, so a refused upload trickled slowly holds no slot longer
+    /// than any other request.
+    absorb_deadline: std::time::Duration,
     uploads: UploadRouting,
 }
 
@@ -179,6 +188,7 @@ async fn graphql_handler(
                 &parts.headers,
                 body,
                 state.anonymous_upload_absorb_bytes,
+                state.absorb_deadline,
             )
             .await;
         }
@@ -431,12 +441,21 @@ async fn refuse_anonymous_upload(
     headers: &HeaderMap,
     body: axum::body::Body,
     absorb_bytes: usize,
+    deadline: std::time::Duration,
 ) -> axum::response::Response {
-    refuse_unread(unauthenticated_upload(), headers, body, absorb_bytes).await
+    refuse_unread(
+        unauthenticated_upload(),
+        headers,
+        body,
+        absorb_bytes,
+        deadline,
+    )
+    .await
 }
 
 /// Sends `response`, the refusal of a request decided from its headers
-/// alone, once its body has been absorbed up to `absorb_bytes` — or at
+/// alone, once its body has been absorbed up to `absorb_bytes` within
+/// `deadline` — or at
 /// once with `Connection: close` when the body declares or carries more
 /// (see [`refuse_anonymous_upload`] for why a refusal still absorbs).
 async fn refuse_unread(
@@ -444,9 +463,13 @@ async fn refuse_unread(
     headers: &HeaderMap,
     body: axum::body::Body,
     absorb_bytes: usize,
+    deadline: std::time::Duration,
 ) -> axum::response::Response {
     let fits = declared_length(headers).is_none_or(|declared| declared <= absorb_bytes);
-    let absorbed = fits && absorb(body, absorb_bytes).await;
+    let absorbed = fits
+        && tokio::time::timeout(deadline, absorb(body, absorb_bytes))
+            .await
+            .unwrap_or(false);
     if !absorbed {
         response.headers_mut().insert(
             axum::http::header::CONNECTION,
@@ -638,7 +661,14 @@ async fn part_door(
             }
         }
     };
-    refuse_unread(refusal, &parts.headers, body, state.part_absorb_bytes).await
+    refuse_unread(
+        refusal,
+        &parts.headers,
+        body,
+        state.part_absorb_bytes,
+        state.absorb_deadline,
+    )
+    .await
 }
 
 /// The refusal the part route answers a verified viewer with, or none when
@@ -746,11 +776,33 @@ fn part_refusal(error: SessionError) -> axum::response::Response {
 /// any client that accepts it, so the feed's wire obligation holds in
 /// every deployment, dev included, and an edge proxy in front adds no
 /// second encoding. Which answers may compress is [`not_marked_never`]'s.
+///
+/// Every route but `/health` and the playground answers to the stack's
+/// own bounds ([`http_limits`]), here at their defaults; the server reads
+/// them from the environment through [`app_with_limits`].
 pub fn app(
     schema: ApiSchema,
     auth: AuthConfig,
     ip_source: ClientIpSource,
     uploads: UploadRouting,
+) -> Router {
+    app_with_limits(schema, auth, ip_source, uploads, HttpLimits::default())
+}
+
+/// [`app`] under explicit HTTP bounds. Outermost first: the in-flight cap,
+/// which sheds a request past it with `503` at once (tower's `load_shed`
+/// over `GlobalConcurrencyLimitLayer`, one semaphore for every capped
+/// route); then the total time of a request that is not an upload; then
+/// the idle bound on every request body (tower-http's
+/// `RequestBodyTimeoutLayer`, which restarts at each frame). `/health`
+/// sits outside all three, so a liveness probe answers while the cap is
+/// full.
+pub fn app_with_limits(
+    schema: ApiSchema,
+    auth: AuthConfig,
+    ip_source: ClientIpSource,
+    uploads: UploadRouting,
+    limits: HttpLimits,
 ) -> Router {
     let media = &uploads.media;
     let multipart = multipart::MultipartLimits {
@@ -768,8 +820,15 @@ pub fn app(
         multipart,
         anonymous_upload_absorb_bytes: anonymous_upload_absorb_bytes(media),
         part_absorb_bytes: media.upload_part_size_bytes,
+        absorb_deadline: limits.request_timeout,
         uploads,
     };
+    let shed = tower::ServiceBuilder::new()
+        .layer(HandleErrorLayer::new(|_: tower::BoxError| async {
+            http_limits::overloaded()
+        }))
+        .load_shed()
+        .layer(GlobalConcurrencyLimitLayer::new(limits.max_in_flight));
     let mut router = Router::new()
         .route(
             "/graphql",
@@ -786,6 +845,12 @@ pub fn app(
                 .route_layer(middleware::from_fn_with_state(state.clone(), part_door))
                 .layer(DefaultBodyLimit::max(part_limit)),
         )
+        .layer(RequestBodyTimeoutLayer::new(limits.body_idle_timeout))
+        .layer(middleware::from_fn_with_state(
+            limits,
+            http_limits::bound_request_time,
+        ))
+        .layer(shed)
         .route("/health", get(health));
     if cfg!(debug_assertions) {
         router = router.route("/playground", get(playground));
