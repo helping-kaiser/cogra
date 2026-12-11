@@ -22,7 +22,7 @@ use uuid::Uuid;
 use api::auth::Viewer;
 use api::l1::StandInBoundary;
 use api::onboarding::{self, Approval, OnboardingConfig};
-use api::ratelimit::SigningBudget;
+use api::ratelimit::SigningRateLimit;
 use api::schema::{ApiSchema, QueryBudgets, build_with};
 
 mod rig;
@@ -843,7 +843,7 @@ async fn an_opinion_carried_from_the_application_ends_the_borrowing_at_landing(p
         &pool,
         &boundary,
         &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
+        &SigningRateLimit::UNLIMITED,
         inviter,
         &[Approval {
             application: path,

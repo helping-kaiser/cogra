@@ -9,7 +9,7 @@
 // `Resend the link` re-calls the request with the choice the request screen
 // recorded (`?content=`, client memory of its checkbox — the erasure packet's
 // reading); the new request supersedes the earlier one, and the snackbar names
-// the address it went to (`:13`). A spent mail budget says the drawn line above
+// the address it went to (`:13`). A spent mail rate limit says the drawn line above
 // the Resend instead, which stays and sends nothing (`:15`). No band stands
 // here: nothing is confirmed. Back and closing change nothing.
 
@@ -74,7 +74,7 @@ export function DeleteAccountMailView() {
       if (email !== null) setSnackbar(resentTo(email));
       return;
     }
-    // The spent budget's line stands above the Resend, which stays (DeleteAccountMail.md:15).
+    // The spent rate limit's line stands above the Resend, which stays (DeleteAccountMail.md:15).
     if (hasCode(outcome, "RATE_LIMITED")) {
       setFault(RATE_LIMITED_LINE);
       return;

@@ -1,6 +1,6 @@
 // The content report, lifted into an outcome (api-spec.md `sendReport`).
-// Needs a session; a spent daily budget is a transport-tier RATE_LIMITED,
-// which the outcome lifts into a refusal like every other budget.
+// Needs a session; a spent daily rate limit is a transport-tier RATE_LIMITED,
+// which the outcome lifts into a refusal like every other rate limit.
 
 import type { ApolloClient } from "@apollo/client";
 

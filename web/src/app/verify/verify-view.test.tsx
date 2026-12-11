@@ -230,7 +230,7 @@ describe("the link's check (Verified · link chip)", () => {
     expect(screen.queryByText("Email verified")).not.toBeInTheDocument();
   }
 
-  it("a_check_refused_by_its_budget_reads_the_budget_line_over_retry_and_never_the_mark", async () => {
+  it("a_check_refused_by_its_rate_limit_reads_the_rate_limit_line_over_retry_and_never_the_mark", async () => {
     answers(limited);
     renderWithProviders(<VerifyView />);
     await expectFault("limited", LIMITED);

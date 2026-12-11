@@ -1,5 +1,5 @@
 //! The Settings surface's account verbs and reads through the real HTTP
-//! surface: the password change and its re-authentication budget, the
+//! surface: the password change and its re-authentication rate limit, the
 //! handle change's two refusals, session revocation, the password's age,
 //! and the cross-device preferences (api-spec.md "Auth and accounts",
 //! "Private viewer state"; auth.md "Password change", "Rate limiting").
@@ -290,9 +290,9 @@ async fn change_password_revokes_other_sessions_and_keeps_this_one(pool: PgPool)
 /// visible transport-tier RATE_LIMITED, and nothing changes.
 ///
 /// Consecutive wrong current passwords trip the account's re-authentication backoff, visibly.
-/// ´claim:auth:wrong-current-passwords-trip-the-reauth-budget´
+/// ´claim:auth:wrong-current-passwords-trip-the-reauth-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn repeated_wrong_current_passwords_trip_the_reauth_budget(pool: PgPool) {
+async fn repeated_wrong_current_passwords_trip_the_reauth_rate_limit(pool: PgPool) {
     let rig = reauth_rig(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
@@ -311,7 +311,7 @@ async fn repeated_wrong_current_passwords_trip_the_reauth_budget(pool: PgPool) {
 
 /// A right current password ends the run: wrong tries below the
 /// threshold, then a right one, then the threshold's worth of wrong
-/// ones again still answer the password field, not the budget.
+/// ones again still answer the password field, not the rate limit.
 ///
 /// A right current password ends the consecutive-failure run.
 /// ´claim:auth:a-right-current-password-ends-the-reauth-run´
@@ -340,10 +340,10 @@ async fn a_right_current_password_ends_the_reauth_run(pool: PgPool) {
 /// The two verbs that re-prove the password inside a session spend one
 /// run: wrong passwords split between them trip it for both.
 ///
-/// Every verb that re-proves the password in a live session spends the one re-authentication budget.
-/// ´claim:auth:the-reauth-budget-is-one-per-account´
+/// Every verb that re-proves the password in a live session spends the one re-authentication rate limit.
+/// ´claim:auth:the-reauth-rate-limit-is-one-per-account´
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_reauth_budget_is_shared_by_change_password_and_request_email_change(pool: PgPool) {
+async fn the_reauth_rate_limit_is_shared_by_change_password_and_request_email_change(pool: PgPool) {
     let rig = reauth_rig(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
@@ -374,13 +374,13 @@ async fn the_reauth_budget_is_shared_by_change_password_and_request_email_change
     assert_eq!(rig.mailer.count(), 0);
 }
 
-/// Another account's run is its own: one account's tripped budget
+/// Another account's run is its own: one account's tripped rate limit
 /// leaves another's change untouched.
 ///
-/// The re-authentication budget is keyed by the account, so one account's run never reaches another.
-/// ´claim:auth:the-reauth-budget-is-per-account´
+/// The re-authentication rate limit is keyed by the account, so one account's run never reaches another.
+/// ´claim:auth:the-reauth-rate-limit-is-per-account´
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_reauth_budget_is_per_account(pool: PgPool) {
+async fn the_reauth_rate_limit_is_per_account(pool: PgPool) {
     let rig = reauth_rig(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;

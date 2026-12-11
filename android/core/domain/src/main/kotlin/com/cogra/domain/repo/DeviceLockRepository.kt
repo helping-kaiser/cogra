@@ -12,7 +12,7 @@ class IssuedLock(val id: String, val secret: ByteArray)
  * replayed like any other guarded call.
  */
 interface DeviceLockRepository {
-    /** Mints a lock for the signed-in account; RATE_LIMITED past the account's budget or cap. */
+    /** Mints a lock for the signed-in account; RATE_LIMITED past the account's rate limit or cap. */
     suspend fun issue(accessToken: String? = null): Outcome<IssuedLock>
 
     /**

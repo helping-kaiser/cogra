@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 1. L1-author discussion | 1 | **Q30** | L1 key model — the signature scheme L1 verifies and same-actor key rotation. Q29's custody resolution leans on both: a Schnorr-family scheme makes the Collective 2-of-2 split an off-the-shelf threshold configuration, and without rotation a compromised creator key is unfixable. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are the scheme, a freeze by the login, a Collective creator's key and the change's form. |
+| 1. L1-author discussion | 1 | **Q30** | L1 key model — the L1 team's design signs BIP-340 and changes an Actor's keys by moving its author token. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are where the recovery secret sits, the freeze, a Collective's keys and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
 | 2b. Erasure slice | 1 | **Q53** | What a redaction marks — the usage or the asset row. The direction is ruled; what stays open is the carrier for a per-usage mark, the junction tables having no redaction columns today, and what the bytes-are-the-problem case does to an asset's other parents. |
@@ -33,7 +33,7 @@ within a phase, order is flexible.
 | 4. Federation phase | 1 | **Q15** | Federation between independently-bootstrapped L1 networks — same-person claims, cross-network references, two-Charter reconciliation. Within one network, identity is shared by construction. Deferred until federation becomes concrete. |
 | 5. When a community wants its own pot | 1 | **Q55** | Community pool splitting — how a community leaves the global admission fund, where the `admission_fund` carve routes once pools multiply, and who governs each pool. One network splitting, not federation (Q15). |
 | 6. If Layer 1 cannot land a batch whole | 1 | **Q57** | Batch atomicity — how the seals' land-together guarantee holds if Layer 1 never backs it, without breaking the mirror. Deferred: the product builds to the guarantee. |
-| 7. At the L1 swap | 8 | **Q56, Q58, Q61, Q68, Q69, Q70, Q71, Q72** | What the seam exposes of the burn realization (its computational inputs and audit evidence); the write rule's second gate on the surface — whether a W2a stamp-wall refusal needs its own reading once real stamps exist (on the stand-in W2a cannot fire, so one `WRITE_RULE_FAILED` reads the solvency words); and who in CoGra is the deployment that publishes the marker policy, with which finality-breach response. Where the key ↔ address rule lives and what an address is; whether the record carries the pre-digests; whether CoGra claims the courtesy handshake; what ingestion verifies; and what of a stand-in world moves to the network ([l1-swap.md](implementation/l1-swap.md)). Deferred to the swap. |
+| 7. At the L1 swap | 9 | **Q56, Q58, Q61, Q68, Q69, Q70, Q71, Q72, Q74** | What the seam exposes of money and what CoGra computes; the write rule's second gate on the surface — whether a W2a stamp-wall refusal needs its own reading once real stamps exist (on the stand-in W2a cannot fire, so one `WRITE_RULE_FAILED` reads the solvency words); who the deployment is, which epoch claims CoGra ingests and when a carried epoch is final for it. Who holds control of a person's author token and how accounts move; the pre-digests the network's record no longer needs; whether CoGra claims the courtesy handshake; what ingestion verifies; what of a stand-in world moves to the network; and epoch numbers, landing times and the rebuild on a network that publishes none ([l1-swap.md](implementation/l1-swap.md)). Deferred to the swap. |
 | 8. When everyone can tag anything | 1 | **Q59** | Semi-passable Types — whether a path may cross a Type along tag edges whose author the viewer reaches, at viewer-to-tagger strength. The sinks invariant stands until open tagging makes a topic's crowd worth routing through; stored so the option is not lost. |
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
 | 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
@@ -102,8 +102,9 @@ questions are closed.
 (client-signed authoring),
 [auth.md "Key recovery"](implementation/auth.md#key-recovery),
 [l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)
-**Status:** open (the signature scheme and the points below; the key
-change's direction is ruled — jakob, 2026-12-04)
+**Status:** open (the points below; the key change's direction is
+ruled — jakob, 2026-12-04; the scheme is BIP-340 in the L1 team's
+design)
 
 ### Context
 
@@ -112,33 +113,33 @@ model that our docs nowhere pin down:
 
 - **Which signature scheme does L1 verify?** The Collective
   custody model signs by per-member 2-of-2 co-signing
-  ([collectives.md §2](instances/collectives.md#2-custody)).
-  Under a Schnorr-family scheme (Ed25519 ideally) that is a
-  standard, audited threshold-signing configuration producing an
-  ordinary signature — the verifier cannot tell a split key
-  signed, and needs no changes. Under ECDSA the two-party
-  protocols exist in production but carry a materially worse
-  implementation-attack history.
-- **Can an actor rotate to a new key while keeping its identity,
-  address, and standing?** Without rotation, a leaked or
-  compromised key — above all a Collective creator's full key —
-  is unfixable forever, and any future custody migration is
-  impossible.
+  ([collectives.md §2](instances/collectives.md#2-custody)); under a
+  Schnorr-family scheme that is a standard threshold-signing
+  configuration producing an ordinary signature.
+- **Can an actor change its key while keeping its identity and
+  standing?** Without it, a leaked key — above all a Collective
+  creator's full key — is unfixable forever.
 
-Neither blocks documenting the resolved design; both gate its
-implementation.
-
-**What Layer 1 states.** The closure states properties of act
-authentication — each recorded proposal and approval signature
-verifies under the public key the record maps to it — and relates no
-key to the Actor. Signature schemes, key management and algorithm
-migration are deployment concerns, and so, unless an author-authority
-case is declared, is which keys may speak for an Actor
-(``post:graph:act-authentication-requirements``,
-``rem:graph:authentication-realization-out-of-scope``;
-[layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-The scheme question stays open, aimed at that postulate's
-realization.
+**What the planned network does**
+([l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)).
+The signature is BIP-340 on secp256k1 over BLAKE3 of the complete
+act, under a key derived from a key document by a tweak
+(`peer-network-rs` `adr/023-cryptographic-base.md`
+``dec:crypto:base-library``; `adr/006-identity-adjudication.md`
+``rule:identity:common-act-approval``, ``rule:identity:key-document-tweak``).
+An Actor is its author token, named in acts by the hash of its Actor
+document, so no signing key determines the identity. The keys that
+count are the words of the token's latest counted window, any one of
+them signing alone (`elements-oracle`
+`docs/concepts/oracle/law/contract.md` ``def:oraclelaw:keys``;
+`docs/concepts/oracle/law/reading.md` ``inv:oracleread:authority``).
+Whoever can spend the token's output changes that list, effective
+once a marker counts it; the law fixes no form for that control, a
+movement can name a successor control, and "No recovery of control
+is promised" (`docs/concepts/oracle/law/boundary.md`
+``rem:oraclebridge:control``; `docs/concepts/oracle/mutations.md`
+``sig:oraclemutate:author-continue``). The network's host admits by
+the counted list and nothing else.
 
 **Key change is CoGra's own rule.** The L1 team answered
 (2026-12-04) that which key speaks for an Actor is the deployment's
@@ -155,22 +156,31 @@ a freeze by the key itself, soon after the launch.
 **Interim realization (stand-in only).** The L1 stand-in's
 handshake runs on Ed25519 signatures, SHA-256 salted hash
 commitments, and canonical CBOR serialization
-(`common::l1::crypto`) — the Schnorr-family lean this question
-already records, chosen so slice work can sign records today.
-A stand-in-scoped deployment choice, not a Q30 resolution: the
-real substrate's schemes replace it at the swap.
+(`common::l1::crypto`), chosen so slice work can sign records today.
+The network's BIP-340 replaces it at the swap.
 
 ### The question
 
-- Which signature scheme the network verifies (above).
-- Whether a freeze may also be triggered by the login. It helps a
-  person who no longer holds the key, and gives CoGra's operator the
-  power to silence an account.
-- Whether a Collective creator's key follows a person's rule or needs
-  its own.
-- The form of a key change: its messages, where the key history is
-  published, how the recovery secret relates to the recovery code,
-  and its screens.
+- **Where decision 23's recovery secret sits.** Their design has
+  nothing above control of the token. The secret either is, or
+  guards, that control (then who holds control is Q68), or it stays
+  CoGra-side with no effect on the network.
+- **The freeze of a stolen key.** The network's host reads only the
+  counted list, so a stolen key signs until a marker counts a list
+  without it. Options: a refusal at CoGra's relay only, which stops
+  only what CoGra relays; a new list by whoever controls the token;
+  or both. And whether a freeze may also be triggered by the login —
+  it helps a person who no longer holds the key, and gives CoGra's
+  operator the power to silence an account.
+- **A Collective's keys.** One declared key whose secret is split
+  2-of-2 per member, as collectives.md designs — their text does not
+  say whether a threshold-produced key can carry the key-document
+  tweak — or each member's own key declared, which any listed key
+  then uses alone, without the backend's contract check. And whether
+  a Collective creator's control follows a person's rule.
+- **The form of a key change:** the token movements and their
+  screens, how the recovery secret relates to the recovery code, and
+  what a person sees while a change waits for a marker.
 
 ---
 
@@ -520,52 +530,48 @@ together; a separate concept from one network's pools splitting).
 
 ### Context
 
-What the real Layer 1 reads of a burn realization falls into three
-classes (``def:comparator:burn-interface``,
-``post:comparator:burn-primitive``,
-``post:comparator:marker-bound-settlement``; see
-[layer1-interface.md §1.1](primitive/layer1-interface.md#11-the-burn-interface-and-requirements-r1r11)):
-
-- **Computational inputs.** The burn map — at epoch $k$ the marker
-  burn snapshot $B^{(k)}$ (``def:comparator:marker-burn-snapshot``)
-  — and two published constants: the capacity bound $B_{\max}$
-  (R9; zero, with its reason, when external acquisition is open
-  from the start) and the unit-cost projection $c_{\mathrm{u}}$
-  (R10; positive, with its external denomination and terms).
-- **Public audit evidence**, never a computational input: the
-  settlement depth with the finality assumptions under which it
-  holds (R4(e)), the R7 provenance quantities, recording-event
-  costs published separately from $c_{\mathrm{u}}$ (R10), and the
-  R11 operator bound with its proof — or a statement that no role
-  accrues burn amount from operating the realization.
-- **Deployment-published:** the marker policy, with its identity
-  and edition, the epoch-marker placement rule and cadence —
-  published before genesis and fixed for its marker sequence (Q61).
-
-The `L1Boundary` trait surfaces none of these beyond the burn
-amounts and addresses CoGra already reads; the stand-in has no
-burn realization behind it
+The `L1Boundary` trait reads a balance and θ from the stand-in and
+asks it to burn (`balance`, `current_theta`,
+`request_admission_burn`, `burn_settlement`); the stand-in has no
+chain behind them
 ([roadmap.md "The stand-in and the swap"](implementation/roadmap.md#the-stand-in-and-the-swap)).
+
+On the planned network
+([l1-swap.md §3.6](implementation/l1-swap.md#36-money)) each epoch
+carries a frame of Actor names to cumulative burned amounts, and its
+entering state carries the earlier debits and the in-force charge
+(`peer-network-rs` `docs/design/act-epoch-concept.md`
+``def:actepoch:frame``, ``tab:actepoch:state-checks``). Residuals are
+exact and possibly fractional (``rule:actepoch:frame-checking``). No
+read returns a balance or θ: closing values are computed, and a
+published copy is a courtesy with no name assigned
+(``rule:actepoch:computed-publication``,
+``open:actepoch:accountability-occurrences``). A burn is counted by the
+oracle when a marker reaches it, and a later frame reads it
+(`elements-oracle` `docs/concepts/oracle/law/contract.md`
+``def:oraclelaw:included-total``).
 
 ### The question
 
-At swap time, does `L1Boundary` expose the computational inputs and
-the audit evidence, and in what form?
+At swap time, what does `L1Boundary` expose of money, and what does
+CoGra compute?
 
-- **Consumers.** The burn-snapshot buffer $\delta_{\text{pos}}$ must
-  exceed the published settlement depth; bootstrap UX and economics
-  displays could consume $B_{\max}$ and $c_{\mathrm{u}}$ instead of
-  configuration.
-- **Shape.** Interface constants read once, per-epoch reads, or
-  change events — the docs treat them as published values a
-  realization may revise.
-- **Fallback.** What the seam reports while a realization publishes
-  no value (the stand-in today publishes none).
+- **Balances, counts and θ.** Computed by CoGra from the epoch
+  documents, for prepare's pre-check and any display; or read from a
+  courtesy copy where the network's host serves one.
+- **A burn's state.** Read from the oracle's publications for the
+  person's token asset, or inferred from the frames of later epochs.
+- **Fallback.** What the seam reports while a value cannot be
+  established (Unavailable).
+- **Burns beyond the admission burn.** CoGra has no member-facing
+  top-up; the network lets anyone burn for a person's target
+  (`elements-oracle` `docs/concepts/burn/README.md`
+  ``def:burnmake:scope``). Whether CoGra offers a surface for further
+  burns, and tops up existing accounts, is open.
 
 ### Related
 
-Q55 (community pools consume admission economics that
-$c_{\mathrm{u}}$ prices); Q61 (who publishes the marker policy).
+Q55 (community pools); Q61 (when a counted burn is final for CoGra).
 
 ## Q57 — Batch atomicity if Layer 1 cannot back it
 
@@ -575,7 +581,7 @@ may stage a batch),
 [design/guidelines/copy-voice.md](../design/guidelines/copy-voice.md)
 (the seals' `They land together, or none does.`)
 **Status:** open (deferred — until Layer 1 shows it cannot land a
-batch whole)
+batch whole; the L1 team's design lands none whole, see the context)
 
 ### Context
 
@@ -587,6 +593,13 @@ expectation that the L1 team crafts batching of its own. The
 contract today lands each act on its own ("no cross-record
 atomicity"), and the Q43 pre-check prices a batch whole without
 reserving anything, so the substrate does not yet back the promise.
+The L1 team's design does not back it either: a mutation selects one
+top-level field, "so a transport batch never implies an atomic domain
+transaction" (`peer-network-rs` `adr/018-public-api.md`
+``model:api:request``); a dependent act never lands without what it
+depends on, and the act it depends on can land alone (the L1 team's
+answer, 2026-12-02;
+[l1-swap.md §3.11](implementation/l1-swap.md#311-batches)).
 
 One constraint holds whatever the answer: **the mirror mirrors
 every L1 record**. "We shouldnt break the guarantee that we mirror
@@ -618,33 +631,44 @@ a pre-check, never a reservation).
 **Where it shows up:**
 [api-spec.md "Errors are tiered"](implementation/api-spec.md#errors-are-tiered--transport-faults-vs-expected-outcomes)
 (one `WRITE_RULE_FAILED` for the W1 solvency gate, the W2a stamp
-wall, and the signing budget)
+wall, and the signing rate limit)
 **Status:** open (deferred — until the real Layer 1 swap)
 
 ### Context
 
 The write-rule pre-check refuses on W1 (solvency) or W2a (the wall
-under which an actor's standing cannot write), and the signing
-budget rides the same refusal. All three surface as the one
-`WRITE_RULE_FAILED` code with one copy family. On the stand-in every
-act's stamp is taken as 1, so W2a passes trivially
+under which an actor's standing cannot write), and the signing rate
+limit rides the same refusal. All three surface as the one
+`WRITE_RULE_FAILED` code. On the stand-in every act's stamp is taken
+as 1, so W2a passes trivially
 ([roadmap.md "The stand-in and the swap"](implementation/roadmap.md#the-stand-in-and-the-swap),
 `crates/api/src/prepare.rs`): no MVP surface can show a W2a refusal,
-and no test can provoke one. Every write-rule refusal reads the
-solvency words (or the budget's wait).
+and no test can provoke one.
+
+**Rate limit and budget are two things.** A rate limit is CoGra's own
+bound on how often something may be done — per hour, per day, per
+IP, per account — and reads, checks and writes can all meet one. The
+budget is what getting an act saved and approved on Layer 1 takes,
+so only a write that carries an act meets it (a password change is
+a write and no act). A rate-limit refusal and a budget refusal keep
+their own names and their own words on the surface, and neither is
+ever named as the other. Nothing of the split is built before the
+swap.
 
 ### The question
 
 When real stamps arrive at the swap, does a W2a refusal need its own
-reading on the surface — and if so, by what carrier?
+reading beside the budget's — and by what carrier do the refusals
+reach the surface apart?
 
-- **Split the code.** A separate error code for the stamp wall —
-  against "one code, one surface".
+- **Split the code.** A separate error code per refusal — against
+  "one code, one surface".
 - **A gate field.** A typed value on the refusal naming which gate
-  fired (solvency, stamps, budget), read by the product surface to
-  pick its copy.
-- **Keep one reading.** The wall's words are close enough to the
-  solvency words that one copy family stays honest.
+  fired (solvency, stamps, rate limit), read by the product surface
+  to pick its copy.
+- **Keep one reading for the wall.** The wall's words are close
+  enough to the solvency words that one copy family stays honest;
+  the rate limit still reads apart.
 
 Whichever carrier is chosen lands with its first provoking test,
 which the real substrate makes possible.
@@ -764,51 +788,52 @@ swap; jakob, 2026-11-10)
 
 ### Context
 
-The real Layer 1 closes every epoch against an epoch marker that a
-**marker policy** recognizes among the burn accumulators, one per
-epoch index; the policy also decides which burn records each marker
-accepts, and no epoch closes without its recognized marker (M5). The
-deployment publishes the policy before genesis — its identity and
-edition, the epoch-marker placement rule and cadence — fixed for its
-marker sequence (``post:comparator:marker-bound-settlement``). A
-marker's form may be producible by the host alone.
-
-A history replacement beyond the realization's published settlement
-depth is a finality breach: Layer 1 halts at the last closed epoch,
-rewrites nothing, and closes no further epoch under that marker
-policy. Where the marker form is host-only, the host's continued
-marker production is a liveness dependency of the epoch sequence
-(``rem:comparator:finality-breach-halts``). Which response a
-deployment takes is its published policy, not a Layer 1 rule. The
-stand-in has no burn realization behind it
+The stand-in closes epochs on its own clock and every ingested epoch
+is final at once
 ([roadmap.md "The stand-in and the swap"](implementation/roadmap.md#the-stand-in-and-the-swap)).
-The network has no deployment of record yet (the L1 team,
-2026-11-23): which author-authority case it declares and whether its
-host claims the courtesy handshake and issuance standards are
-undecided.
+
+On the planned network
+([l1-swap.md §3.8](implementation/l1-swap.md#38-epochs)) a marker on
+the network's chain carries an epoch's root; "The marker after an
+epoch commits to that epoch", so "The newest epoch can therefore have
+several claims before the next marker exists" (`peer-network-rs`
+`docs/design/store-truth-concept.md`
+``assum:storetruth:commitment-boundary``). Frontier claims receive
+"internal-consistency replay only"; once a later marker carries one,
+carriage can be established for that exact epoch, and each later
+reliance renews the history evidence (``rule:storetruth:frontier-claims``).
+A dangling epoch is checked again "if and when the chain confirms
+them again" (``dec:storetruth:side-branch-truth-basis``). "The oracle
+layer supplies no finality depth"; "No such premise is selected here"
+(``assum:storetruth:no-finality``). "Finality, intervention and
+recovery are deployment subjects" (`elements-oracle`
+`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:branches``);
+"the deployment owns its halt" (`docs/design/lineage.md`
+``conv:lineage:paper-17``). Marker placement and cadence are open in
+their development network (`adr/019-development-network.md`
+``amend:devnet:marker-settlement``).
+
+The paper v0.40.0 asks the realization to publish a finalization
+depth (``cond:comparator:burn-finalization-depth``). A replacement
+beyond it is a finality breach, and the paper "imposes no mandatory
+network halt" (``rem:comparator:finality-breach-continuity``); a
+deployment may re-anchor future entries
+(``case:deployment:realization-observations-finality-breach-reanchor``)
+or follow the changed history
+(``case:deployment:realization-observations-finality-breach-follow``).
 
 ### The question
 
-- **Who is the deployment.** Which party in CoGra's setup publishes
-  the marker policy and the breach response, and where.
-- **Which breach response CoGra publishes.** The two the spec
-  states:
-  - **Re-anchor**
-    (``case:deployment:realization-obligations-finality-breach-reanchor``).
-    Every closed epoch stays as published; the deployment resumes by a
-    published marker-policy edition change naming a fresh initial
-    epoch marker in the surviving history, with a published
-    ledger-continuity decision stating which settled amounts carry
-    over. Closed epochs are not reissued. It is also the spec's
-    remedy when a host stops producing host-only markers.
-  - **Follow**
-    (``case:deployment:realization-obligations-finality-breach-follow``).
-    The host follows the replaced history, re-deriving the epochs
-    whose markers were lost from the new lineage under a published
-    marker-policy edition change; the deployment names the
-    superseded certificates, publishes the point of divergence and
-    its ledger-continuity decision. This lies outside Layer 1's
-    irreversibility guarantee and is stated as such.
+- **Who is the deployment.** Which party publishes the marker
+  cadence, a finalization depth and the breach response, and where.
+- **Which claims CoGra ingests.** Only epochs a marker carries; claims
+  beyond them shown as pending; or claims ingested and rolled back
+  when another is carried.
+- **When a carried epoch is final for CoGra.** At once; after a
+  number of later markers; or at a depth the deployment publishes.
+- **Which breach response applies:** re-anchor or follow, and what
+  the mirror does with epochs that leave the selected history — it
+  "must never diverge".
 
 ### Related
 
@@ -1003,9 +1028,15 @@ its verdict reach the author — what the certificate names, and by
 which channel? The L1 team answered (2026-11-23): where a host
 claims the standard, an own-balance rejection reaches the author it
 measures as a certificate, while a wait on an unsatisfied dependency
-is no computed comparison and gets nothing. Whether the network's
-host claims the standard is undecided, and the channel is unanswered
-([l1-swap.md §3.5](implementation/l1-swap.md#35-issuance)).
+is no computed comparison and gets nothing. In the L1 team's design the answer to every hand-in is a receipt,
+and Refusal 3 states "The applicable charge is not covered" at the
+judgement's marker (`peer-network-rs`
+`adr/006-identity-adjudication.md` ``tab:identity:act-receipt-cases``);
+an act considered and then left out of an epoch gets no further
+statement, and the same request handed in again gets a fresh receipt
+(`docs/design/act-epoch-concept.md` ``rule:actepoch:act-resubmission``;
+[l1-swap.md §3.5](implementation/l1-swap.md#35-issuance)). What stays
+open is a deferral after a Considered receipt.
 
 ### Related
 
@@ -1051,6 +1082,19 @@ which the first no longer can; forming it does not revoke the first,
 and nothing promises which of the two is selected (the L1 team's
 answer, 2026-12-03).
 
+In the L1 team's design
+([l1-swap.md §3.2](implementation/l1-swap.md#32-the-handshake-the-clients-speak))
+"Pending receipt alone does not reserve or spend the slot", and a
+changed act at the same (author, sequence) slot "is a competing
+realization"; "An act is spent only when it is included", and an act
+left out — for lack of money among other reasons — is reconsidered
+when the same request is handed in again, with "No new act nonce or
+signed request needed" (`peer-network-rs`
+`docs/design/act-epoch-concept.md` ``def:actepoch:act-submission``,
+``rule:actepoch:act-resubmission``). The stand-in reserves the slot
+at sealing (`crates/l1-standin/src/seal.rs`, the persistence rule), so
+a second act at a slot cannot happen on it today.
+
 ### The question
 
 How long does the GC keep such a row? Four options are on the
@@ -1065,6 +1109,15 @@ table:
 - **(d)** The author ends it, through a kept write shown to its author
   and a removal or forget.
 
+With it:
+
+- **An act left out for lack of money.** CoGra hands the same act in
+  again once a further burn for its author counts; or the GC ends it and a new prepare
+  signs a new act, as now.
+- **The stand-in's slot reservation.** The stand-in stops reserving
+  the slot at sealing before the swap, so a second act at a slot
+  behaves as on the network; or it stays until the swap.
+
 ### Related
 
 Q65 (known gaps in the seal leg).
@@ -1078,10 +1131,8 @@ key and address 1:1),
 [auth.md "Application"](implementation/auth.md#application-the-applicant-state)
 (the key ceremony)
 **Status:** open (deferred — to the preparation of the real Layer 1
-swap; answered in part by the L1 team 2026-11-23 and 2026-11-25;
-their answer of 2026-12-04 leaves which key speaks for an Actor to
-the deployment, and which rule and address format the network
-declares is unanswered, asked again 2026-12-04)
+swap; the L1 team's repositories state the network's rule and name,
+see the context)
 
 ### Context
 
@@ -1091,65 +1142,51 @@ first 20 bytes of SHA-256 of the public key, a stand-in convention
 key therefore coincide, and the stand-in refuses to seal a proposal
 whose key does not give the stated author.
 
-The Layer 1 closure checks only that each recorded signature is
-well-formed under the key the record maps to it; no closure check
-relates a key to the Actor, and without a declared author-authority
-case an act is eligible whichever keys signed it, its debit and
-standing following the recorded author
-(``post:graph:act-authentication-requirements``,
-[layer1-interface.md §8.2](primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-Key authority is the deployment's concern, or a declared oracle case
-with a second party, a rules edition and per-act proof objects
-(``def:deployment:declared-author-authority-case``, §13.3). An
-Actor's address is the frame binding into the burn map, permanent for
-the life of the graph and not a signing key
-(``def:comparator:frame-binding``).
+On the planned network
+([l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)),
+an Actor is its author token, a single-unit asset on the network's
+chain, and acts name it by the hash of its Actor document
+(`peer-network-rs` `adr/006-identity-adjudication.md`
+``def:identity:author-token``, ``dec:identity:actor-document-name``).
+The keys that count are the words of the token's latest counted
+window (`elements-oracle` `docs/concepts/oracle/law/contract.md`
+``def:oraclelaw:keys``); their development-network record withdraws
+converting its authority check into a paper author-authority case
+(`adr/019-development-network.md`
+``dec:devnet:author-authority-convertibility``). Burns target the
+token's asset identifier, and "no new arbitrary or direct-key target
+can be assigned" (``amend:identity:author-token-binding``). So
+CoGra's address has no counterpart: the key-to-address rule leaves,
+and the Actor name outlives every signing key, as jakob's requirement
+asks (2026-12-04).
 
-The network has no deployment of record yet (the L1 team,
-2026-11-23, 2026-11-25): which rule it declares and what an Actor's
-address is on it are undecided. They said they will write when that
-decision has a text; whether that still holds was asked again on
-2026-12-04, answer awaited.
+Control of a person's token sits with whoever can spend its output.
+The oracle law tests no signature template for it
+(``rule:oraclelaw:token``; `docs/designs/author-token/signing.md`
+``arg:csigning:profile``), a movement can name a successor control
+(`docs/concepts/oracle/mutations.md` ``sig:oraclemutate:author-continue``),
+and "No recovery of control is promised"
+(`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:control``).
+Their development network's wallet holds the token-control keys of
+its own operation (`adr/019-development-network.md`
+``rule:devnet:custody``); nothing in their text assigns control of an
+application's people.
 
 ### The question
 
-Where does CoGra's key ↔ address rule live, what is an actor's
-address on the network, and what happens to existing accounts?
-
-- **The rule.**
-  - **Deployment convention, no case.** The host or CoGra's relay
-    keeps refusing a key that does not give the author; replay does
-    not check it; the package binds the empty case set. The text
-    permits a refusal at sealing without a case
-    (``rem:graph:authentication-realization-out-of-scope``).
-  - **A declared author-authority case.** The rule becomes replayable
-    by third parties, at the cost of a case declaration and a
-    withdrawal path when the rule changes. In the L1 team's later
-    text a published rule that computes the Actor from the key is
-    itself a complete public authority history, needing no outside
-    data and no proof object in the epoch record (the L1 team's
-    answer, 2026-11-25).
-  - **No rule.** The closure alone decides; any well-formed key could
-    act for any author, and that author pays.
-- **The address.** A function of the signing key as today, or the
-  realization's address, which the key does not determine — then the
-  ceremony, the uniqueness pair and every identifier carrying an
-  address change.
-- **Existing accounts.**
-  - **Keep the keys.** Valid only if the network accepts CoGra's
-    address form, or binds the existing keys to new addresses.
-  - **Re-key every account.** A new key and address per account,
-    with its backup blob and device custody renewed.
+- **Who holds control of a person's token, and in what form.** The
+  person's device; CoGra's server; a party outside both; or a form
+  with more than one spend condition. Whoever holds it can replace the
+  person's keys. CoGra promises that no user-owned secret is in its
+  hands and that an exported key acts "even if CoGra disappears"
+  ([auth.md](implementation/auth.md)); decision 23's recovery secret
+  may sit here (Q30). Who issues the token and pays its chain fees
+  follows.
+- **Existing accounts.** No CoGra address or Ed25519 key carries over.
+  - **Re-key every account.** A new key, token and Actor document per
+    account, with its backup blob and device custody renewed.
   - **Start over.** Accounts re-run the ceremony on the new network
     (Q72).
-
-A requirement narrows it (jakob, 2026-12-04;
-[l1-swap.md §3.1](implementation/l1-swap.md#31-identity-and-who-may-sign-for-an-actor)):
-the Actor identifier outlives the key, so through a change of key a
-person keeps it with the burned amount, standing and history. The
-address therefore cannot be a function of the current signing key,
-and the rule cannot refuse every key that does not give the author's
-address.
 
 ### Related
 
@@ -1199,6 +1236,15 @@ the author's signature over it are outside the specified
 construction, extra data to which the text assigns no role in
 closure, read by whoever relies on it (the L1 team's answers,
 2026-11-25 and 2026-12-02).
+
+The L1 team's design has one signature over the complete act and no
+pre-commitment, pre-signature or seal; host construction and seal
+have "no successor floor branch" (`peer-network-rs`
+`docs/design/act-epoch-concept.md` ``def:actepoch:witnessed-act``,
+``tab:actepoch:evidence-reasons``;
+[l1-swap.md §3.2](implementation/l1-swap.md#32-the-handshake-the-clients-speak)).
+On the network the question has no object; on the stand-in it stands
+until the swap.
 
 ### The question
 
@@ -1251,9 +1297,22 @@ deliberately empty
 ([erasure.md §1](instances/erasure.md#1-per-content-removal),
 [substrate.md §9](primitive/substrate.md#9-node-values-and-updates)).
 
+The L1 team's design claims neither standard: the courtesy handshake
+"supplies no closure conformance claim", and for its own payload
+wishes "No conformance to ``def:graph:requested-publication-intent`` is
+claimed" (`peer-network-rs` `docs/design/act-epoch-concept.md`
+``rule:actepoch:host-conformance``, ``rule:actepoch:wish-nonce``). Its
+body has no extension member (``inv:actepoch:no-extension``). A signed
+payload wish asks the host to make a content opening readable (open)
+or to remove its copies (close), with no carriage undertaking
+(``rule:actepoch:payload-opening``); "Bare submission is still valid"
+(``dec:actepoch:first-instance-handshake``;
+[l1-swap.md §3.4](implementation/l1-swap.md#34-content-custody-and-removal)).
+
 ### The question
 
-Does CoGra claim the courtesy handshake standard at the swap?
+Does CoGra claim the courtesy handshake standard at the swap, and
+does it use the network's payload wishes?
 
 - **No.** CoGra realizes the closure properties with its own
   transcript, claims no courtesy edition, and documents its removal
@@ -1299,21 +1358,30 @@ published record, and in the centralized phase verification is audit:
 results apply before verification
 ([layer1-interface.md §5](primitive/layer1-interface.md#5-substrate-guarantees-what-layer-1s-infrastructure-postulates)).
 
+The L1 team's design offers three checks, none a premise of another
+([l1-swap.md §3.3](implementation/l1-swap.md#33-the-published-record-and-the-epoch-package)):
+a static check of one epoch's own documents, which "A holder can
+check ... without fetching its past or relying on a host service";
+a comparison of a declared run of epochs, seam by seam; and the
+oracle's comparisons of Order, Frame, Authority and Naming at a
+marker (`peer-network-rs` `docs/design/act-epoch-concept.md`
+``formul:actepoch:purpose``, ``rule:actepoch:parent-connection``;
+`docs/design/oracle.md` ``inv:oracle:order``). Signatures under their
+recorded keys are a separate check, outside closure
+(``rule:actepoch:checking``).
+
 ### The question
 
-Once the host is the network's, what does ingestion check before a
-package enters the mirror, and what does it do on a failure?
+Once the host is the network's, what does ingestion check before an
+epoch enters the mirror, and what does it do on a failure?
 
 - **The order of record only, as today.** The mirror trusts the host;
-  anyone can audit it from the public record.
-- **The record checks.** Signatures under their recorded keys, seals,
-  commitment formation, the case set — refusing or flagging a package
-  that fails. Without a declared case, these checks relate no key to
-  the stated Actor (``def:deployment:published-epoch-replay-floor``),
-  so none refuses an act whose key does not give its author's
-  address.
-- **A full replay.** CoGra replays the package, standing included,
-  before mirroring it.
+  anyone can audit it from the published documents.
+- **Signatures.** Each witnessed act under its recorded key.
+- **The one-epoch static check, or a declared run.** CoGra recomputes
+  an epoch, standing included, before mirroring it, or compares
+  consecutive epochs.
+- **The oracle comparisons**, besides any of the above.
 
 A refusal leaves the mirror behind the network; a flag mirrors what
 the network published and marks it.
@@ -1342,6 +1410,15 @@ bound and the governed recency half-life
 ([feed-ranking.md §5.3](primitive/feed-ranking.md#53-recency)). Layer 1
 records are permanent and the network's genesis is its own first
 package. The tests run against the stand-in.
+
+In the L1 team's design no CoGra address or key carries over (Q68),
+and an Actor made in their test namespace has a different name from
+one made for production: "Nothing beyond the Actor document binds the
+successor name or approval to a network or run" (`peer-network-rs`
+`adr/006-identity-adjudication.md` ``rule:identity:actor-document-context``).
+Their development chain gives test coins to anyone, "not
+availability, finality or production assurance" (`elements-oracle`
+`docs/concepts/devchain/README.md` ``cav:devchain:offer``).
 
 A body the network takes over without an intent vocabulary
 establishes no intent under a courtesy edition until its controller
@@ -1398,3 +1475,53 @@ an under-pricing bug is a hole in the budget.
 When does CoGra replace the library's complexity calculator with
 its own, pricing a mixed row at its dearest kind? Until then a
 mixed list carries its rows light and whole cards are read by id.
+
+## Q74 — Epoch numbers, landing times and the mirror rebuild
+
+**Where it shows up:**
+[l1-swap.md §3.8, §3.9](implementation/l1-swap.md#38-epochs),
+[data-model.md "The record mirror"](implementation/data-model.md#the-record-mirror)
+(the key of record),
+[feed-ranking.md §5.3](primitive/feed-ranking.md#53-recency) (epoch age)
+**Status:** open (deferred — to the preparation of the real Layer 1
+swap)
+
+### Context
+
+CoGra keys the mirror on (epoch, position), advances its cursor by
+one epoch, counts the staged-write GC and the feed's recency in
+epochs, shows `Record.landedAt` from the stand-in's asserted instant,
+and rebuilds the mirror by reading every epoch from the first.
+
+The L1 team's design publishes none of these. The epoch document has
+no counter or ordinal, and "Nothing that the static set is known to
+carry determines the completed epoch ordinal" (`peer-network-rs`
+`docs/design/act-epoch-concept.md` ``def:actepoch:epoch``,
+``open:actepoch:state-provenance``). The boundary timestamp is
+recorded only by a realization claiming the boundary conduct
+standard, outside the static set, and logical time is an optional
+summary outside it (``tab:actepoch:evidence-reasons``,
+``def:actepoch:logical-time``). Reads promise no retention: "A scope
+or manifest adds no guarantee of reachability or retention"
+(`adr/018-public-api.md` ``rule:api:read-scope``). An epoch's entering
+state covers only "the subjects this epoch touches", "without a
+predecessor identity or an epoch number"
+(``def:actepoch:carried-state``), so a rebuild from one recent epoch
+is not a full rebuild.
+
+### The question
+
+- **Epoch numbers.** The position of the marker that carries the
+  epoch; CoGra's own count of the epochs it ingests; or none, with the
+  key of record, the GC bound and recency re-founded on something
+  else.
+- **A "landed at" time.** The host's recorded timestamp, where it
+  keeps one; CoGra's own time of ingestion; or none.
+- **The mirror rebuild.** From the first epoch, while the network
+  keeps old epochs readable; or from a recent epoch's entering state,
+  accepting that per-record history before it is lost.
+
+### Related
+
+Q61 (which claims CoGra ingests); Q72 (epoch-counted values at the
+network's cadence).

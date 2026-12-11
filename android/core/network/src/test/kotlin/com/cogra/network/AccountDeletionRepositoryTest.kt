@@ -99,7 +99,7 @@ class AccountDeletionRepositoryTest {
     }
 
     @Test
-    fun aSpentDeletionBudgetIsRateLimited() = runTest {
+    fun aSpentDeletionMailRateLimitIsRateLimited() = runTest {
         tokenStore.save(AuthTokens("a", "r", "u1"))
         enqueue("""{"data":null,"errors":[{"message":"slow down","extensions":{"code":"RATE_LIMITED"}}]}""")
         val refused = repo().request(includeContent = false) as Outcome.Refused

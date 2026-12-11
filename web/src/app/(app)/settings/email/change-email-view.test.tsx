@@ -152,7 +152,7 @@ describe("ChangeEmail", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/settings/email/confirm"));
   });
 
-  it("mail_budget_line_stands_above_change_email", async () => {
+  it("mail_rate_limit_line_stands_above_change_email", async () => {
     server.use(answer("rateLimited"));
     renderWithProviders(<ChangeEmailView />, { store: signedIn() });
     fill("sol@ferreira.studio", "pw");
@@ -236,7 +236,7 @@ describe("ApplicantEmail", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=applicantSent"));
   });
 
-  it("budget_line", async () => {
+  it("rate_limit_line", async () => {
     server.use(answer("rateLimited"));
     renderWithProviders(<ApplicantEmailView />, { store: signedIn() });
     fill("noor@fieldnotes.org", "pw");

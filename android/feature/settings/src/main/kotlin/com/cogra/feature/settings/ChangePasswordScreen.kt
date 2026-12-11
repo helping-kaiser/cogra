@@ -52,7 +52,7 @@ data class ChangePasswordUiState(
     @StringRes val confirmError: Int? = null,
     /** Whether a press has happened — from then the length lines re-check as the reader types. */
     val pressed: Boolean = false,
-    /** A form-level fault above the commit: no answer, or a tripped re-auth budget (B7). */
+    /** A form-level fault above the commit: no answer, or a tripped re-auth rate limit (B7). */
     @StringRes val fault: Int? = null,
     val inFlight: Boolean = false,
     val done: Boolean = false,

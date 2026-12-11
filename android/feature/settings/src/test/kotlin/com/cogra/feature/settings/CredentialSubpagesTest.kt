@@ -144,7 +144,7 @@ class CredentialSubpagesTest {
     }
 
     @Test
-    fun aTrippedReauthBudgetReadsB7sLineAboveTheCommit() = runTest(dispatcher) {
+    fun aTrippedReauthRateLimitReadsB7sLineAboveTheCommit() = runTest(dispatcher) {
         account.password = refused(ErrorCode.RATE_LIMITED)
         val vm = password()
         vm.onCurrent("saltmarsh-tide")
@@ -368,7 +368,7 @@ class CredentialSubpagesTest {
     }
 
     @Test
-    fun `mail_budget_line_stands_above_change_email`() = runTest(dispatcher) {
+    fun `mail_rate_limit_line_stands_above_change_email`() = runTest(dispatcher) {
         settings.request = refused(ErrorCode.RATE_LIMITED)
         val vm = email()
         vm.onNewEmail("sol@ferreira.studio")
@@ -596,7 +596,7 @@ class CredentialSubpagesTest {
     }
 
     @Test
-    fun `resend_budget_spent_line_and_no_snackbar`() = runTest(dispatcher) {
+    fun `resend_rate_limit_spent_line_and_no_snackbar`() = runTest(dispatcher) {
         settings.resend = refused(ErrorCode.RATE_LIMITED)
         settings.read = Outcome.Success(account(pendingEmailChange = pending()))
         val vm = confirm()

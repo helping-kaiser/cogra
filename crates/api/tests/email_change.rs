@@ -2,7 +2,7 @@
 //! "Email change"): the two-sided proof end to end, the 6-digit code and
 //! its wrong-try cap, resend of the owed sides, cancel, the answers a
 //! link gives once its change ended, the unverified carve-out, the
-//! account mail budget, the viewer-only reads, and the anonymous link
+//! account mail rate limit, the viewer-only reads, and the anonymous link
 //! check a signed-out landing reads. Requires a live Postgres
 //! (`make up`).
 
@@ -721,13 +721,13 @@ async fn reopening_an_applied_changes_link_is_already_applied_and_applies_nothin
     assert_eq!(rig.stored_email(user).await, "c@example.com");
 }
 
-/// Requests spend the account's mail budget; once it is spent the next
+/// Requests spend the account's mail rate limit; once it is spent the next
 /// request refuses visibly, mails nothing and opens nothing.
 ///
-/// Once the account's request budget is spent a request is rate limited and mails nothing.
-/// ´claim:auth:email-change-requests-spend-the-account-budget´
+/// Once the account's request rate limit is spent a request is rate limited and mails nothing.
+/// ´claim:auth:email-change-requests-spend-the-account-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn email_change_requests_trip_the_account_budget(pool: PgPool) {
+async fn email_change_requests_trip_the_account_rate_limit(pool: PgPool) {
     let mut limits = api::ratelimit::RateLimitConfig::unlimited();
     limits.email_change_request_account = api::ratelimit::Window {
         limit: 2,
@@ -755,13 +755,13 @@ async fn email_change_requests_trip_the_account_budget(pool: PgPool) {
     );
 }
 
-/// Resends spend the account's other mail budget; once it is spent the
+/// Resends spend the account's other mail rate limit; once it is spent the
 /// next resend refuses visibly and mails nothing.
 ///
-/// Once the account's resend budget is spent a resend is rate limited and mails nothing.
-/// ´claim:auth:email-change-resends-spend-the-account-budget´
+/// Once the account's resend rate limit is spent a resend is rate limited and mails nothing.
+/// ´claim:auth:email-change-resends-spend-the-account-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn email_change_resends_trip_the_account_budget(pool: PgPool) {
+async fn email_change_resends_trip_the_account_rate_limit(pool: PgPool) {
     let mut limits = api::ratelimit::RateLimitConfig::unlimited();
     limits.email_change_resend_account = api::ratelimit::Window {
         limit: 1,
