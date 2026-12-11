@@ -60,7 +60,7 @@ enum class ProfileChangeOutcome {
      */
     NotThrough,
 
-    /** `You can't sign right now` — the write rule's refusal. */
+    /** `You've reached the signing limit` — the write rule's refusal. */
     WriteRule,
 
     /** `This shouldn't have happened` — any other refusal. */

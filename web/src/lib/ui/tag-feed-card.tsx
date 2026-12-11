@@ -24,6 +24,14 @@
 //
 // AN EMPTY TAG keeps its card, and its glimpse gives way to one quiet line,
 // `Nothing carries this tag right now.`, with no age, since nothing is newest.
+//
+// A REMOVED THING IS NEVER NAMED (FeedTagShapes.md:21, :29; jakob
+// 2026-12-11). The glimpse names the newest thing that still stands, stepping
+// past a removed newer one, and its how-many-more still counts the removed
+// beside it (:19). With every thing removed the glimpse gives way to the tag
+// page's own quiet line, `{n} removed things aren't shown.`, and no age. The
+// count is of what the card read (`taggedContent(limit: 3)`): no field carries
+// how many things a tag holds (a deviation candidate, reported).
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,6 +61,10 @@ export const TAG_ACT = "Tag a new post with it";
 
 /** An empty tag's glimpse: `TagPageEmpty`'s own first sentence. */
 export const TAG_NOTHING_RECENT = "Nothing carries this tag right now.";
+
+/** Every thing the card read was removed: the tag page's own words (TagPage.md:61). */
+export const tagCardLeftOut = (count: number): string =>
+  count === 1 ? "1 removed thing isn't shown." : `${count} removed things aren't shown.`;
 
 /** How many tagged things the glimpse reads — the board's three marks. */
 export const TAG_GLIMPSE_LIMIT = 3;
@@ -191,7 +203,14 @@ export function TagFeedCard({
     .map(({ node: thing }) => glimpsed(thing))
     .filter((thing): thing is Glimpsed => thing !== null)
     .slice(0, TAG_GLIMPSE_LIMIT);
-  const newest = things[0];
+  // The named thing: the newest that still stands (FeedTagShapes.md:21).
+  // With every thing removed the feed's card reads `feed.tagCard.leftOut`
+  // (:29); no History board draws that card yet (`history.tagCard.leftOut` is
+  // unregistered, with jakob), so there the glimpse stays as it was, the
+  // newest thing standing as its removal mark.
+  const standing = things.find((thing) => !thing.removed);
+  const leftOut = things.length > 0 && standing === undefined && node?.path === "feed.tagCard";
+  const newest = leftOut ? undefined : (standing ?? things[0]);
   const stamp = newest === undefined ? "" : shortTimestamp(newest.createdAt);
 
   return (
@@ -233,12 +252,19 @@ export function TagFeedCard({
         )}
       </div>
       <Link href={href} tabIndex={-1} aria-hidden="true" className="cg-door block">
-        {newest === undefined ? (
+        {things.length === 0 ? (
           <span
             {...testAttributes(part(node, "nothing"), `${testId}-nothing`)}
             className="text-body-small text-on-surface-variant"
           >
             {TAG_NOTHING_RECENT}
+          </span>
+        ) : leftOut || newest === undefined ? (
+          <span
+            {...testAttributes(part(node, "leftOut"), `${testId}-leftOut`)}
+            className="text-body-small text-on-surface-variant"
+          >
+            {tagCardLeftOut(things.length)}
           </span>
         ) : (
           <span
@@ -308,7 +334,7 @@ export function TagFeedCard({
         <button
           type="button"
           aria-label={TAG_ACT}
-          // A guest is asked over the read, never bounced (FeedTagShapes.md:29,
+          // A guest is asked over the read, never bounced (FeedTagShapes.md:31,
           // GuestGate.md:3); an applicant is told on the shell's snackbar,
           // never the wizard (`reader-state.ts`; the bar's New post, the same door).
           onClick={() => {

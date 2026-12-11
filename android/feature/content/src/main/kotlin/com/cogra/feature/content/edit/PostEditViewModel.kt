@@ -152,7 +152,7 @@ data class PostEditUiState(
     val slow: Boolean = false,
     /** The prepared batch was not the one the foot read — the held press dropped. */
     val countChanged: Boolean = false,
-    /** The write rule refused: `You can't sign right now` takes the commit's place. */
+    /** The write rule refused: `You've reached the signing limit` takes the commit's place. */
     val writeRuleRefused: Boolean = false,
     /**
      * `This shouldn't have happened` takes the commit's place: the edit's act

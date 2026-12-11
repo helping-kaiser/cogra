@@ -25,7 +25,7 @@ import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH } from "@/lib/ui2/task-page";
 
 const MALFORMED = "That doesn't look like an email address.";
 const WRONG_PASSWORD = "That password isn't right.";
@@ -81,7 +81,7 @@ export function EmailRequestForm({
     }
     if (hasCode(outcome, "INVALID_CREDENTIALS")) setFault("password");
     else if (hasCode(outcome, "BAD_INPUT")) setFault("malformed");
-    else if (hasCode(outcome, "RATE_LIMITED")) setActLine(RATE_LIMITED_LINE);
+    else if (hasCode(outcome, "RATE_LIMITED")) setActLine(NOT_A_RETRY_LIMIT_LINE);
     // ChangeEmail.md:23 / :25, ApplicantEmail.md:17 / :19 — an INTERNAL on the
     // errors array was answered.
     else setActLine(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);

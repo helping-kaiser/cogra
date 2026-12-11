@@ -19,3 +19,5 @@ ALWAYS a kept pick signs only from the review's own seal, together with every ot
 WHEN the key leaves this device again GIVEN kept picks wait unsigned -> the line reads Waiting for your key AND the face's tap opens the key notice again
 
 WHEN the kept picks are signed from the review's seal -> each target's anchor wears Still settling until its record is ordered AND NEVER Waiting for your review stands under it
+
+ALWAYS a target's card wears one Still settling, the card's own, its anchor's never standing as a second GIVEN the card's own thing is itself still settling (jakob 2026-12-11, A2 (b))

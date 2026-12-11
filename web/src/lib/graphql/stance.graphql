@@ -86,7 +86,7 @@ query HashtagStance($name: String!, $pick: StancePickInput, $includePending: Boo
 }
 
 # A GUEST'S FACES WEAR THE BORROWED VIEW'S OWN STANCE (FeedBare.md:7,
-# TagPage.md:73, GuestGate.md:11): `borrowedStance`, read-only, null where
+# TagPage.md:75, GuestGate.md:11): `borrowedStance`, read-only, null where
 # that view holds none and for any session. Its own four reads rather than a
 # field on the four above: a guest's request never asks `viewerStance` or a
 # `targetGraphId`, so nothing an act could be signed toward rides it, and a

@@ -61,7 +61,7 @@
    didn't send. Try again.`; `refused`, an answered refusal, `That didn't go
    through. Try again.` — each with the pressed answer reading `Retry`,
    drawn on `Sign out, keep them locked`, the one answer they belong to; `limited`, the device lock not
-   issued, `Too many tries. Wait a little, then try again.`, the lock
+   issued, `You've reached the limit for now. Try again in a little while.`, the lock
    answer keeping its word. `asking`, the default, is the dialog as it
    always stood and keeps its names unkeyed; each failure is a chip copy,
    its line `dialog.line`. `signing` (round 83, part g; jakob 2026-12-04,
@@ -115,7 +115,7 @@ export function Screen() {
         <SignOutDialog line="That didn't go through. Try again." lockLabel="Retry" />
       </div>
       <div style={{ display: "{{limitedShown}}" }} data-node-chip="answer" data-node-key="limited">
-        <SignOutDialog line="Too many tries. Wait a little, then try again." />
+        <SignOutDialog line="You've reached the limit for now. Try again in a little while." />
       </div>
     </>
   );

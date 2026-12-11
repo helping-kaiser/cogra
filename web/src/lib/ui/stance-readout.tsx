@@ -100,12 +100,12 @@ export { EMPTY_PICK_LABEL, unreachableHead };
  * the walk-back's and the empty sign's dialogs, where the fault line would be.
  */
 export const WRITE_RULE_WORDS = {
-  title: "You can't sign right now",
+  title: "You've reached the signing limit",
   padFact:
-    "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+    "Only so much can be signed in a short time. Nothing was signed or spent.",
   help: "Why signing waits",
-  row: "You can't sign right now.",
-  dialog: "You can't sign right now. Nothing was signed or spent.",
+  row: "Signing limit reached for now.",
+  dialog: "Signing limit reached for now. Nothing was signed or spent.",
 } as const;
 
 /** What an empty landing says beside its 🤷 (`EMPTY_LANDING_WORDS`): `Says nothing.` */

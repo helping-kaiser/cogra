@@ -1025,7 +1025,6 @@
         "avatarCrop.header.title": [],
         "avatarCrop.next": [],
         "avatarCrop.refusal": [
-          "too-big",
           "gif",
           "unreadable"
         ],
@@ -9286,6 +9285,53 @@
           "coastroad",
           "fieldnotes",
           "tidetables"
+        ]
+      }
+    },
+    "FeedTagShapes": {
+      "prefix": "feed",
+      "keys": {
+        "feed.tagCard": "the tag's id, the lowercase UUID the wire carries (the tag feed card)"
+      },
+      "nodes": {
+        "feed.tagCard": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.compose": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.score": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.score.value": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.share": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance.anchor": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance.anchor.face": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.leftOut": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.mark": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.name": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.through": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
         ]
       }
     },
@@ -17557,32 +17603,32 @@
         "feedEntry.origin.quote.snippet": [],
         "feedEntry.origin.quote.title": [],
         "feedEntry.record": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.key": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.pair": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.pair.exact": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.pair.face": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.what": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ],
         "feedEntry.record.when": [
-          "3f9c2a41b77e0d58",
-          "a0417be2c9d3f16b"
+          "a0417be2c9d3f16b",
+          "3f9c2a41b77e0d58"
         ]
       }
     },
@@ -19763,6 +19809,184 @@
         "replySeal.header.title": [],
         "replySeal.note": [],
         "replySeal.summary": []
+      }
+    },
+    "ReplySettled": {
+      "prefix": "postDetail",
+      "keys": {
+        "postDetail.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
+        "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
+        "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "postDetail.threadSheet.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
+        "postDetail.threadSheet.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+      },
+      "nodes": {
+        "postDetail.bottomBar": [],
+        "postDetail.bottomBar.composeSlot": [],
+        "postDetail.bottomBar.feedSlot": [],
+        "postDetail.bottomBar.profileSlot": [],
+        "postDetail.bottomBar.searchSlot": [],
+        "postDetail.bottomBar.walletSlot": [],
+        "postDetail.card": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.comments": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.comments.count": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.score": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.score.value": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.share": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.stance": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.stance.anchor": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.actionRow.stance.anchor.face": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.authorChip": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.authorChip.avatar": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.authorChip.handle": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.authorChip.name": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.description": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.media": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.media.frame": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/1"
+        ],
+        "postDetail.card.opinions": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.tagsLine": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.tagsLine.counts": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.tagsLine.tag": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/photography",
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c/coastroad"
+        ],
+        "postDetail.card.timestamp": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.card.title": [
+          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
+        ],
+        "postDetail.header": [],
+        "postDetail.header.back": [],
+        "postDetail.header.menu": [],
+        "postDetail.threadSheet": [],
+        "postDetail.threadSheet.commentCard": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow.reply": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow.stance": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow.stance.anchor": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow.stance.anchor.exact": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c"
+        ],
+        "postDetail.threadSheet.commentCard.actionRow.stance.anchor.face": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.authorChip": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.authorChip.avatar": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.authorChip.handle": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.authorChip.name": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.menu": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c",
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28",
+          "ffa1b4f3-1efd-4363-9237-3ad8e739b8f5",
+          "f2df0aa4-ae4c-4ec0-9e27-00cf6f55e220"
+        ],
+        "postDetail.threadSheet.commentCard.pending": [
+          "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28"
+        ],
+        "postDetail.threadSheet.commentCard.tagsLine": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c"
+        ],
+        "postDetail.threadSheet.commentCard.tagsLine.counts": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c"
+        ],
+        "postDetail.threadSheet.commentCard.tagsLine.tag": [
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c/glovebox",
+          "8c7296e7-8e4b-45b1-9889-279e7a713f9c/coastroad"
+        ],
+        "postDetail.threadSheet.dragHandle": [],
+        "postDetail.threadSheet.foot": [],
+        "postDetail.threadSheet.foot.addComment": [],
+        "postDetail.threadSheet.title": []
       }
     },
     "ReportConfirm": {

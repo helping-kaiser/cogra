@@ -3,8 +3,8 @@
 // THE `Didn't sign` PAGE (DidntSign.md; DidntSign.jsx; nodes.json
 // `DidntSign`). Every signed act whose surface was closed while it signed,
 // and that did not go through, stands here as one row, and nowhere else.
-// Its only door is the feed head's card (DidntSign.md:53), so its back arrow
-// returns to the feed (DidntSign.md:51).
+// Its only door is the feed head's card (DidntSign.md:67), so its back arrow
+// returns to the feed (DidntSign.md:65).
 //
 // - THE TWIN OF `KeptPicksReview`: its header, its row's anatomy and its
 //   spacing (DidntSign.jsx). A row is the staged row's shape: the mark of what
@@ -13,15 +13,15 @@
 // - NEWEST FIRST, PER ACCOUNT (DidntSign.md:5; SignOutConfirm.md:41, :43):
 //   the rows are the signed-in account's alone (`useDidntSignRows`), and
 //   another account never presses the first account's Retry.
-// - RETRY (DidntSign.md:25-31, :45; `retry.ts`): the same signing asked
+// - RETRY (DidntSign.md:33-39, :59; `retry.ts`): the same signing asked
 //   again, or a fresh one only when nothing of the first try is alive on the
 //   server. Past 200ms with no answer the row reads `Signing…` and its Retry
 //   goes until it answers. Taken, the row leaves and the act's own landing
 //   snackbar shows; not through again, `That didn't sign.` and Retry stands
 //   again, never a snackbar. ONE RETRY AT A TIME: a press while one runs is
 //   refused, on this page and, through a Web Lock, in another tab.
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:47): Back signs nothing and drops
-//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:49).
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): Back signs nothing and drops
+//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:63).
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
@@ -60,15 +60,15 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 const PAGE: DataNode = { path: "didntSign" };
 
 export const DIDNT_SIGN_TITLE = "Didn't sign";
-/** DidntSign.md:49. */
+/** DidntSign.md:63. */
 export const DIDNT_SIGN_EMPTY = "Nothing here yet.";
-/** DidntSign.md:43, the act closed on after its approval got no word back. */
+/** DidntSign.md:57, the act closed on after its approval got no word back. */
 export const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
-/** DidntSign.md:37, the profile change whose picture the server refused. */
+/** DidntSign.md:51, the profile change whose picture the server refused. */
 export const PICTURE_REFUSED_ROW = "One picture didn't upload.";
-/** DidntSign.md:39: the refused picture's row opens Edit profile. */
+/** DidntSign.md:53: the refused picture's row opens Edit profile. */
 export const EDIT_PROFILE_ROUTE = "/profile/edit";
-/** The page's one door is the feed head's card (DidntSign.md:53); Back returns there (:51). */
+/** The page's one door is the feed head's card (DidntSign.md:67); Back returns there (:65). */
 const BACK_HREF = "/feed";
 
 /** `{Kind} · {age}` in the house's ladder (DidntSign.md:7; copy-voice *Ages*). */
@@ -96,7 +96,7 @@ function stateLineOf(row: DidntSignRow, waiting: boolean): StateLine | null {
   }
 }
 
-/** Where a tap on the row's body leads, or null when the body opens nothing (DidntSign.md:33-39). */
+/** Where a tap on the row's body leads, or null when the body opens nothing (DidntSign.md:41-53). */
 function doorOf(row: DidntSignRow): string | null {
   if (row.state === "pictureRefused") return EDIT_PROFILE_ROUTE;
   return didntSignKindHooks(row.kind)?.opens?.(row) ?? null;
@@ -255,7 +255,7 @@ export function DidntSignView() {
         const hooks = didntSignKindHooks(row.kind);
         hooks?.landed?.(row);
         // The act's own landing snackbar, never one of the page's own
-        // (DidntSign.md:29): a kind with none registered shows none.
+        // (DidntSign.md:37): a kind with none registered shows none.
         if (hooks !== undefined) carrySnackbar(hooks.snackbar);
       } else if (answer === "failedAgain") {
         await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });

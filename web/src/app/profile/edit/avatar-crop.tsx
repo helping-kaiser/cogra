@@ -143,7 +143,7 @@ export function AvatarCrop({
         <div className="flex-1" />
         {problem}
         {settling && <SettlingLine node={SETTLING} />}
-        {/* AvatarCrop.md:61: Next stays and dims on a refused pick, and moves
+        {/* AvatarCrop.md:59: Next stays and dims on a refused pick, and moves
             nothing on — the board dims it for either hold. */}
         <PillButton testId="avatar-crop-next" node={NEXT} full disabled={settling || picked.kind === "refused"} onClick={onNext}>
           Next

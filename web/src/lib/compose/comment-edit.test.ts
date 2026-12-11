@@ -333,10 +333,10 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
     expect(editBlocked(failedClip, "Words")).toBe(VIDEO_UPLOAD_FAILED);
     const tooBig = withUpload(withClip([], pickedClip()), "clip", {
       kind: "failed",
-      message: "That video is too big — a comment's video can be up to 50 MB.",
+      message: "That video is too big — a comment's video can be up to 50\u00A0MB.",
       retryable: false,
     });
-    expect(failedLineOf(tooBig)).toBe("That video is too big — a comment's video can be up to 50 MB.");
+    expect(failedLineOf(tooBig)).toBe("That video is too big — a comment's video can be up to 50\u00A0MB.");
     expect(failureRetryable(tooBig)).toBe(false);
     const failedFace = withNewCover(
       withUpload(withClip([], pickedClip()), "clip", { kind: "done", mediaId: "v9" }),
@@ -359,7 +359,7 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
     expect(failedLineOf(failedClip)).toBe("The video didn't upload.");
   });
 
-  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // CommentEditVideo.md:71, :103, :105 — a clip whose re-encode failed reads as
   // a file the server refused, never the server's reason and never Retry.
   it("reads a failed re-encode as the server's refusal, row and gate", () => {
     const reencode = withUpload(withClip([], pickedClip()), "clip", {

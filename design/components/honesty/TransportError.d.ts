@@ -21,7 +21,7 @@ export interface SigningPendingProps {
    */
   row?: boolean;
   /** The row line's words, where the code says something else — the write
-   *  rule's "You can't sign right now." Defaults to "That didn't sign." */
+   *  rule's "Signing limit reached for now." Defaults to "That didn't sign." */
   message?: string;
   /**
    * The write rule's row line: a notice, not a fault — `--text-secondary`,

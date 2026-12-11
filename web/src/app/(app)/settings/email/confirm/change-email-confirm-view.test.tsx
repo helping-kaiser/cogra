@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { setsPageVisibility } from "@/test/media-env";
@@ -321,16 +322,20 @@ describe("ChangeEmailConfirm", () => {
     typeCode("123456");
     fireEvent.click(screen.getByTestId("changeEmail.pair.resend"));
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
   });
 
-  it("resend_offline_opens_network_error", async () => {
+  // ChangeEmailConfirm.md:50 (round 87) — offline, the line stands above
+  // Confirm the code; never a snackbar, never Sent again.
+  it("resend_offline_stands_the_line_above_confirm", async () => {
     server.use(gqlLink.mutation("ResendEmailChange", () => HttpResponse.error()));
     rendered();
-    fireEvent.click(await screen.findByTestId("changeEmail.pair.resend"));
-    expect(await screen.findByTestId("change-email-snackbar")).toHaveTextContent("That didn't send. Try again.");
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.pair.resend"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't send. Try again.");
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
   });
 
   it("a resend with nothing pending reroutes by the settings row", async () => {

@@ -660,8 +660,8 @@ export function CommentsSheet({
   // ---- the doors out, and the way back -----------------------------------
 
   /**
-   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:89: `Back to
-   * the comments` from a comment's chips in the thread; ProfileOther.md:105:
+   * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:91: `Back to
+   * the comments` from a comment's chips in the thread; ProfileOther.md:109:
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
@@ -975,7 +975,7 @@ export function CommentsSheet({
                 testId={`comment-author-${comment.id}`}
                 node={part(card, "authorChip")}
                 // A door out of the thread: the profile reads `Back to the
-                // comments` (ProfileOther.md:105).
+                // comments` (ProfileOther.md:109).
                 from={doorFrom(comment.id)}
               />
             )}
@@ -1096,7 +1096,7 @@ export function CommentsSheet({
               testIdPrefix={`comment-${comment.id}`}
               node={part(card, "tagsLine")}
               // Each chip a door out of the thread: the tag's page reads
-              // `Back to the comments` (TagPage.md:89).
+              // `Back to the comments` (TagPage.md:91).
               from={doorFrom(comment.id)}
               onOpenReferences={() => {
                 setRefsFor(comment);
@@ -1117,7 +1117,9 @@ export function CommentsSheet({
               Edited
             </p>
           )}
-          {isPending(comment) && <PendingMarker testId={`comment-pending-${comment.id}`} />}
+          {isPending(comment) && (
+            <PendingMarker testId={`comment-pending-${comment.id}`} node={part(card, "pending")} />
+          )}
           {/* ONE ACTION ROW (the thread's CommentCard, CommentRemoved): the
               comment's own stance control (design.md §6) leads and Reply stands
               at the row's far end — one spread row, as the feed's comment card
@@ -1129,7 +1131,8 @@ export function CommentsSheet({
                 {(rowSlot, setRowSlot) => (
                   <>
                     {/* The opinion's own `Still settling`, over the row
-                        (`CommentCard.jsx:460`), placed here by the control. */}
+                        (`CommentCard.jsx:460`), placed here by the control —
+                        never a second under the card's own (PadPendingReview.md:23). */}
                     <SettlingSlot slotRef={setSettlingSlot} testId={`comment-${comment.id}`} />
                     <div
                       className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
@@ -1140,7 +1143,7 @@ export function CommentsSheet({
                         testIdPrefix={`comment-stance-${comment.id}`}
                         node={part(card, "actionRow.stance")}
                         rowSlot={rowSlot}
-                        settlingSlot={settlingSlot}
+                        settlingSlot={isPending(comment) ? null : settlingSlot}
                       />
                       {phase !== "resolving" && (
                         // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
@@ -1405,6 +1408,7 @@ export function CommentsSheet({
           onRetry={refsCited.retry}
           // Its rows are doors out of the thread as the chips are.
           from={doorFrom(refsFor.id)}
+          citedPostFrom={doorFrom(refsFor.id)}
           node={node === undefined ? undefined : COMMENT_REFS_SHEET}
           stacked
           testId="comment-refs-sheet"
@@ -1416,6 +1420,7 @@ export function CommentsSheet({
           open
           onClose={() => setCitedBy(null)}
           artifacts={citedBy.artifacts}
+          from={doorFrom(citedBy.node)}
           stacked
           testId="cited-by-sheet"
         />
@@ -1426,7 +1431,7 @@ export function CommentsSheet({
           onClose={() => setOpinionsOn(null)}
           on="comment"
           opinions={opinionsOn.opinions}
-          // A holder's profile reads `Back to the comments` (ProfileOther.md:105).
+          // A holder's profile reads `Back to the comments` (ProfileOther.md:109).
           from={doorFrom(opinionsOn.node)}
           stacked
           testId="opinions-sheet"
@@ -1510,12 +1515,13 @@ export function CommentsSheet({
       {editing !== null && (
         <CommentEditor
           key={editing.comment.id}
+          store={store}
           comment={editing.comment}
           parentId={editing.parentId}
           postId={post.id}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
-          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): the edit
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
           // when the thread stands on that page; otherwise the page opens.
           onRemoved={(removal) => {

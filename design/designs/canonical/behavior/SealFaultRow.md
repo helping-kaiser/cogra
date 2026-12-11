@@ -28,7 +28,7 @@ WHEN press Sign and publish GIVEN the refused citation was removed and the signi
 
 WHEN press Sign and publish GIVEN the refused citation was removed and no answer reaches the seal -> the fault line and Retry take the commit's place
 
-WHEN press Sign and publish GIVEN the refused citation was removed and the write rule refuses -> the notice You can't sign right now takes the commit's place AND the draft is kept
+WHEN press Sign and publish GIVEN the refused citation was removed and the write rule refuses -> the notice You've reached the signing limit takes the commit's place AND the draft is kept
 
 WHEN press Sign and publish GIVEN any other staged act is refused -> the notice This shouldn't have happened takes the commit's place with Try again, Report a problem and Discard the post
 

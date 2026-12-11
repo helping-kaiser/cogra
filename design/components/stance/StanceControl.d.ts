@@ -126,8 +126,8 @@ export interface StanceControlProps {
    * `"held"` again. Pad open, it
    * is Set's: `Setting…`, inert; then the fault line above the commit row and
    * an outlined `Retry` in Set's slot. `"writeRule"` is the write rule's
-   * refusal, a notice and not a fault: on the row, the quiet line `You can't
-   * sign right now.` with no Retry; in the pad, `NoticePanel` (with its own
+   * refusal, a notice and not a fault: on the row, the quiet line `Signing limit
+   * reached for now.` with no Retry; in the pad, `NoticePanel` (with its own
    * "?") where the landing line and the commit row stood, and `Not now`.
    * `"keyAbsent"` is the signing key not on this device, in the pad and in
    * the alternates (which carry it as their own, seam 248), in the same

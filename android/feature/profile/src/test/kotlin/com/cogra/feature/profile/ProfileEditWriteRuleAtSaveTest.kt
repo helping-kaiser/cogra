@@ -57,7 +57,7 @@ class ProfileEditWriteRuleAtSaveTest {
     fun theLineStandsOnADimmedSaveAsAPoliteStatus() {
         render(refused)
         compose.onNodeWithTag("profileEdit.refused.line").performScrollTo()
-            .assertTextEquals("You can't sign right now.")
+            .assertTextEquals("Signing limit reached for now.")
         compose.onNodeWithTag("profileEdit.refused")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         compose.onNodeWithTag("profile_edit_save").performScrollTo().assertIsNotEnabled()

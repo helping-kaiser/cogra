@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +26,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +54,7 @@ import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
@@ -128,6 +131,8 @@ fun PostDetailRoute(
      * point 2). Null routes it through [onOpenTopic], the post's own door.
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,
+    /** A post opened from inside the comments sheet (`Back to the comments`, PostDetail.md:75); null: [onOpenPost]. */
+    onOpenCommentPost: ((String) -> Unit)? = null,
     /** A post cited from the tags-and-references sheet. */
     onOpenPost: (String) -> Unit,
     onOpenTopic: (String) -> Unit,
@@ -210,7 +215,7 @@ fun PostDetailRoute(
                     onEditComment = onEditComment,
                     onOpenActor = onOpenCommentActor ?: onOpenActor,
                     onOpenTopic = onOpenCommentTopic ?: onOpenTopic,
-                    onOpenPost = onOpenPost,
+                    onOpenPost = onOpenCommentPost ?: onOpenPost,
                     onReference = onReference,
                     onSignInOrJoin = onSignInOrJoin,
                     onDepart = onCommentsDepart,
@@ -239,6 +244,9 @@ fun PostDetailRoute(
 /** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
 const val POST_FROM_STREAM = "stream"
 
+/** The `from` a post opened inside the comments sheet carries (`Back to the comments`, PostDetail.md:75). */
+const val POST_FROM_COMMENTS = "comments"
+
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
 
@@ -258,6 +266,7 @@ private fun originBack(from: String?): String? = when {
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
     from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
+    from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }
@@ -1002,6 +1011,23 @@ private fun TurnToLandscapeOpensTheViewer(landscapeClip: Boolean, onTurn: () -> 
     }
 }
 
+/**
+ * The post's title on its own page, never clamped, and selectable: it is
+ * content (design/readme.md §4). Nothing stands for an untitled post.
+ */
+@Composable
+private fun DetailTitle(title: String?, card: DataNode) {
+    title?.takeIf { it.isNotEmpty() }?.let {
+        SelectionContainer {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.dataNode(card / "title"),
+            )
+        }
+    }
+}
+
 /** The post itself, as the card it wears on every surface. */
 @Composable
 private fun DetailCard(
@@ -1053,15 +1079,7 @@ private fun DetailCard(
             // than in the bar: below the picture it would read as a caption,
             // and the caption as a second one. The detail is the read surface,
             // so it never clamps.
-            val title: @Composable () -> Unit = {
-                post.title.value?.takeIf { it.isNotEmpty() }?.let { title ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.dataNode(card / "title"),
-                    )
-                }
-            }
+            val title: @Composable () -> Unit = { DetailTitle(post.title.value, card) }
             // Media, words and description are one region because the veil
             // covers them as one state (D12); the title stays outside it.
             TitledBody(post, title) {
@@ -1080,6 +1098,7 @@ private fun DetailCard(
                     onOpenMedia = onOpenMedia,
                     revealed = revealed,
                     onReveal = onReveal,
+                    selectable = true,
                 )
             }
             DetailCardFoot(
@@ -1189,7 +1208,10 @@ private fun DetailCardFoot(
                     )
                 },
             ) {
-                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+                // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+                CompositionLocalProvider(LocalCardSettling provides post.landing.isPending) {
+                    stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+                }
             }
         }
         RowLineSlotLines(slot, hostLine = rowLine)

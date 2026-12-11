@@ -21,7 +21,7 @@
 import Link from "next/link";
 
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
-import { pillClassName } from "@/lib/ui2/pill-button";
+import { pillClassName, PillButton } from "@/lib/ui2/pill-button";
 import { buttonClassName } from "./button";
 
 export const KEY_ABSENT_TITLE = "Your key isn't on this browser";
@@ -73,6 +73,44 @@ export function KeyAbsentNotice({
       >
         {KEEP_PENDING}
       </button>
+    </>
+  );
+}
+
+/**
+ * THE KEY-ABSENT SEAL AT AN EDIT (CommentEdit.md:147, CommentEditVideo.md:93;
+ * round 87, jakob 2026-12-11): pressing `Sign the edit` with the key not on
+ * this browser stages and signs nothing; the key's notice stands in the
+ * commit's place, `Restore the key` inside it, and `Not now` its way out back
+ * to the edit with the changes as they were. An edit keeps no draft, so never
+ * `Keep the draft, restore later`. The profile seal's own notice
+ * (`change-seal.tsx`), at edit scale.
+ */
+export function EditKeyAbsentNotice({
+  onHelp,
+  onNotNow,
+  testIdPrefix,
+}: {
+  /** Opens `Your key`. */
+  onHelp: () => void;
+  /** The notice goes and the edit stands again with the changes as they were. */
+  onNotNow: () => void;
+  testIdPrefix: string;
+}) {
+  return (
+    <>
+      <NoticePanel
+        title={KEY_ABSENT_TITLE}
+        help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
+        testId={`${testIdPrefix}-key-absent`}
+      >
+        <Link href="/restore" data-testid={`${testIdPrefix}-restore`} className={pillClassName({ variant: "inverse", full: true })}>
+          Restore the key
+        </Link>
+      </NoticePanel>
+      <PillButton testId={`${testIdPrefix}-not-now`} variant="text" full onClick={onNotNow}>
+        Not now
+      </PillButton>
     </>
   );
 }

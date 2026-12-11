@@ -253,7 +253,7 @@ describe("ChangeHandle", () => {
   });
 });
 
-// A CHANGED HANDLE SHOWS ON THE PROFILE'S RETURN (Profile.md:97): what the
+// A CHANGED HANDLE SHOWS ON THE PROFILE'S RETURN (Profile.md:101): what the
 // server took is laid over the own head, for the account that pressed only.
 describe("the handle laid over the profile's head", () => {
   beforeEach(() => resetSignedProfileForTests());

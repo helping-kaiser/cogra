@@ -372,9 +372,9 @@ describe("the kept picks' seal", () => {
       fireEvent.click(screen.getByTestId("keptPicksSeal.foot.sign"));
     });
     const notice = await screen.findByTestId("keptPicksSeal.writeRule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your picks are still kept.",
+      "Only so much can be signed in a short time. Nothing was signed or spent — your picks are still kept.",
     );
     fireEvent.click(screen.getByTestId("keptPicksSeal.notNow"));
     expect(await screen.findByText("Kept picks")).toBeInTheDocument();
@@ -383,7 +383,7 @@ describe("the kept picks' seal", () => {
   });
 
   it("answers any other refusal with the bug notice: Try again in it, Report a problem and Not now under it", async () => {
-    // KeptPicksSeal.md:33-35.
+    // KeptPicksSeal.md:33-37.
     await keepTheBoardsPicks();
     mount({ refuse: "NOT_FOUND" });
     await openSeal();
@@ -407,7 +407,7 @@ describe("the kept picks' seal", () => {
   });
 
   it("steps back to the review on the arrow and on Back, every pick still in it", async () => {
-    // KeptPicksSeal.md:43-45.
+    // KeptPicksSeal.md:45-47.
     await keepTheBoardsPicks();
     mount();
     await openSeal();
@@ -420,7 +420,7 @@ describe("the kept picks' seal", () => {
   });
 
   it("leaves the flow on the X, signing nothing and keeping every pick", async () => {
-    // KeptPicksSeal.md:47.
+    // KeptPicksSeal.md:49.
     await keepTheBoardsPicks();
     const data = mount();
     await openSeal();
@@ -498,7 +498,7 @@ describe("the seal while the signing waits", () => {
   });
 });
 
-// KeptPicksSeal.md:57-61: from the press every way out reads Close and only
+// KeptPicksSeal.md:59-63: from the press every way out reads Close and only
 // closes the seal; the batch goes on as a whole.
 describe("the seal closed while its batch signs", () => {
   /** The seal pressed, its batch answering only when the test says. */

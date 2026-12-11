@@ -232,6 +232,8 @@ const MATEO = { id: "4919da08-40fc-47f5-8f62-bff07dd183f3", handle: "mateo", dis
    the feed draw the same comment, so it keys by the same id there. */
 const TOBIAS_COMMENT = "That stretch after the second bend is the reason I keep a camera in the glovebox.";
 const TOBIAS_COMMENT_ID = "8c7296e7-8e4b-45b1-9889-279e7a713f9c";
+/* @sol's reply just signed under @tobias's comment (`ReplySettled`). */
+const SETTLED_REPLY_ID = "3f6b2c1e-9a47-4d2b-8e51-7c0a9d4e6b28";
 /* @ada's comment on @sol's salt maps, tagged #saltmaps — the tag page's third
    row and `ProfileComments`' second card, one comment, so one id. */
 const ADA_TAGGED_COMMENT_ID = "c4d2e6f8-1a3b-4d5c-8e9f-6a7b8c9d0e1f";
@@ -1028,11 +1030,11 @@ function LicenseSheet({ license, stacked = false, node }) {
    answer, `That didn't send. Try again.`; `refused`, an answered refusal
    (the thing gone), `That didn't go through. Try again.` — and `Report`
    itself reads `Retry`. `Cancel` keeps its place. `limited`, the day's
-   reports spent (jakob 2026-12-03, question 37), reads `Too many tries. Wait
-   a little, then try again.` in the same place, and `Report` keeps its
+   reports spent (jakob 2026-12-03, question 37), reads `You've reached the
+   limit for now. Try again in a little while.` (jakob 2026-12-11) in the same place, and `Report` keeps its
    word: asking again at once meets the same answer, so no `Retry`. The
    failed copies are drawn unnamed beside the named sheet, so no path moves. */
-const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "Too many tries. Wait a little, then try again." };
+const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "You've reached the limit for now. Try again in a little while." };
 function ReportPostSheet({ answer } = {}) {
   const line = REPORT_FAULT_LINES[answer];
   const n = (segment) => (line ? undefined : segment);
@@ -2236,9 +2238,9 @@ const REPLY_CITATION = "Tide tables and the third headland";
 const SEAL_UNLANDED_CITATION = "This post didn't land, so it can't be cited.";
 const SEAL_BUG_TITLE = "This shouldn't have happened";
 const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
-const WRITE_RULE_TITLE = "You can't sign right now";
+const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your draft is kept.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept.";
 /* The write rule's own "?" — the stopper exception (jakob 2026-10-01). The
    header's "?" explains signing; this one explains how the stop resolves, so
    it rides the notice panel and is named by its dialog (copy-voice, *The "?"
@@ -3858,9 +3860,15 @@ function CommentsThreadSheet({ landed = false, afterClose, scrolledBy = 0, remov
     </div>
   );
   const readerCopy = (value) => (node ? { "data-node-chip": "reader", "data-node-key": value } : null);
+  /* The settled reply is named as every thread comment is (`ReplySettled`,
+     round 87): `commentCard` keyed by its id, its marker `pending`. It stands
+     in its parent's `children`, outside the parent's card, so its path is the
+     thread's own `threadSheet.commentCard`, never nested under the parent's. */
   const settledReply = (
     <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", margin: 0, padding: 0 }}>
       <CommentCard
+        node={card}
+        id={SETTLED_REPLY_ID}
         depth={1}
         pending
         author={SOL}
@@ -5067,14 +5075,14 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
               question 38; the place blessed by jakob 2026-12-03): turning the switch
               on asks for a lock, and a refusal reads as a comfort's failed
               switch does: the switch goes back and the row's second line
-              reads the general too-many line, in the failure voice, with no
+              reads the limit line, in the failure voice, with no
               `Retry`, since trying again cannot help within the hour. A drawn
               copy, so no path moves. */}
           {answersChip && (
             <div style={{ display: "{{lockRefusedShown}}" }}>
               <SettingsRow
                 label="Don't remember this account on this device"
-                status={<span role="alert" style={{ color: "var(--text-failure)" }}>Too many tries. Wait a little, then try again.</span>}
+                status={<span role="alert" style={{ color: "var(--text-failure)" }}>You've reached the limit for now. Try again in a little while.</span>}
                 inert
                 trailing={<Switch checked={false} decorative />}
               />
@@ -5138,7 +5146,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
    The heading stands alone over the field (jakob 2026-11-12). `value` seeds the field for a state
    whose line answers something typed; `error` is the field's M3 error line;
    `lockRefused` a device lock the server would not issue (round 82, jakob
-   2026-12-03, question 38): the box ticked, the general too-many line above
+   2026-12-03, question 38): the box ticked, the limit line above
    the commit in `SignInLimited`'s voice. */
 function RestoreBody({ value = "", error, lockRefused = false }) {
   return (
@@ -5166,7 +5174,7 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
 
         {lockRefused && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            Too many tries. Wait a little, then try again.
+            You've reached the limit for now. Try again in a little while.
           </p>
         )}
 
@@ -6640,6 +6648,13 @@ function CardMenuSheet({ items, ariaLabel = "Post actions" }) {
    glimpse gives way to one quiet line, `Nothing carries this tag right now.`,
    `TagPageEmpty`'s own first sentence, with no age, since nothing is newest.
 
+   A TAG WHOSE EVERY THING WAS REMOVED (jakob 2026-12-11, A4 (b) and small
+   point 2) keeps its why-line too, and its glimpse gives way to the tag
+   page's own quiet line, `2 removed things aren't shown.`, one left out
+   reading `1 removed thing isn't shown.`: the number in it is the count, and
+   there is no age, since nothing standing is newest. It names no removed
+   thing (copy-voice, *Naming a removed or deleted thing*).
+
    A GUEST meets the card as every card: the face opens `GuestGate`, and so
    does the compose glyph, as the guest feed's `New post` does (`Main`). No
    guest board draws one. */
@@ -6662,11 +6677,16 @@ const SALTMAPS_TAG_ID = "fc7d18fe-c334-4c2a-82b3-eed28f2eaa26";
    `tagCard`, keyed by the tag's id (round 33), the card's own parts named as `PostCard`
    names them; the lead's are `mark`, `name` and the why-line `through`, the
    glimpse is `glimpse` with its newest thing's `newest` and `by` (or the
-   empty tag's one line as `nothing`), and the kind's own act is `compose`. */
+   empty tag's one line as `nothing`, or the all-removed tag's as `leftOut`,
+   after the tag page's `tagPage.leftOut`), and the kind's own act is
+   `compose`. */
 /* `composeOpacity` is the applicant lock on the compose button (copy-voice,
    *The applicant lock, one rule*; jakob 2026-11-13, N1): its only destination
    is an act, so an applicant meets it dimmed, still tappable. */
-function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity, node }) {
+/* `leftOut` is how many removed things carry the tag when none of them still
+   stands (`tagged` empty); it draws the all-removed tag's line. */
+const tagLeftOutLine = (n) => (n === 1 ? "1 removed thing isn't shown." : `${n} removed things aren't shown.`);
+function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity, node, leftOut = 0 }) {
   const [newest, ...rest] = tagged;
   const glimpse = newest ? (
     <span style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", minWidth: 0 }} data-node={node && "glimpse"}>
@@ -6687,6 +6707,10 @@ function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity,
           {rest.length > 0 && ` · and ${rest.length} more`}
         </span>
       </span>
+    </span>
+  ) : leftOut > 0 ? (
+    <span style={FEED_LEAD_SMALL} data-node={node && "leftOut"}>
+      {tagLeftOutLine(leftOut)}
     </span>
   ) : (
     <span style={FEED_LEAD_SMALL} data-node={node && "nothing"}>

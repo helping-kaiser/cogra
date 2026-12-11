@@ -1,7 +1,7 @@
 // A REPLY'S PICTURE THAT DID NOT UPLOAD SAYS SO UNDER THE ROW (ReplyPictures.md):
 // a fault reads `One picture didn't upload.` with Retry and Remove it; a picture
-// over its cap as CoGra encodes it is refused at its upload with its reason and
-// Remove it alone, never Retry (jakob 2026-12-09); the footer goes with it.
+// the server refused reads its line with Remove it alone, never Retry
+// (ReplyPictures.md:21); the footer goes with it.
 
 package com.cogra.feature.content.reply
 
@@ -60,11 +60,11 @@ class ReplyPictureFailuresTest {
     }
 
     @Test
-    fun aFaultAndATooBigPictureEachSayTheirLineTheTooBigOneWithoutRetry() {
+    fun aFaultAndARefusedPictureEachSayTheirLineTheRefusedOneWithoutRetry() {
         render(
             AssetUpload.Done("m0"),
             AssetUpload.Failed(UploadFailure.TRANSPORT),
-            AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG, retryable = false),
+            AssetUpload.Failed(UploadFailure.REFUSED_PICTURE, retryable = false),
         )
 
         compose.onNodeWithTag("reply_upload_failed")
@@ -72,7 +72,7 @@ class ReplyPictureFailuresTest {
             .assertTextContains("Retry", substring = true)
             .assertTextContains("Remove it", substring = true)
         compose.onNodeWithTag("reply_upload_failed_2")
-            .assertTextContains("That picture is too big — a picture can be up to 10 MB.", substring = true)
+            .assertTextContains("One picture didn't upload.", substring = true)
             .assertTextContains("Remove it", substring = true)
             .assert(!hasText("Retry", substring = true))
         // The line is the state: the footer's upload promise goes with it.

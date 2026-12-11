@@ -7709,7 +7709,7 @@ rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 dra
 line unchanged.
 Closed by round 82: `Notifications`' `piece` = `answers-removed`, the comment row's line `Removed by its author`, the reply row's `Removed under the platform's rules`.
 
-### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-11**
 
 Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest thing that still stands
 (`FeedTagShapes.md`, copy-voice, round 81). Round 82 draws one state of `Feed · the tag card's shapes`
@@ -7718,6 +7718,7 @@ drawing round to propose: whether the how-many-more count leaves the removed thi
 reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-04, questions 2 (a) and 3 (a): the quiet line and the "?" blessed as drawn, the singular `1 removed thing isn't shown.` (`TagPage.md`, copy-voice, round 83 part f). Still open: the card with nothing standing.
+Closed 2026-12-11 (jakob 2026-12-11, a4 and small point 2): a tag card whose every thing was removed keeps its why-line and reads `2 removed things aren't shown.` (`1 removed thing isn't shown.` for one) in the glimpse's place, the number the count, no age (`FeedTagShapes.md`, the `TagFeedCard` master's `leftOut` form, copy-voice, drawn on `Feed · the tag card's shapes`; round 87).
 
 ### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03** · **closed 2026-12-09**
 
@@ -7747,10 +7748,15 @@ Waits for: round 83's drawing (two lines under a face), then his look. Not law y
 Closed by jakob 2026-12-04, question 4: on a card the sentence stands, wrapping in the card's one row-line slot under the action row, the face level with the other actions (`RowSigning.md`); on the stream the hold becomes a row on `Didn't sign`, its `Retry` asking first (`Reel.md`, `DidntSign`'s `stream-hold`); `Reel`'s `no-word-back` left (round 83 part f). Whether every failure line leaves the stream's rail (his "4b") is open.
 Answered by jakob 2026-12-07 (4b): only the no-word-back line leaves the stream's rail; `That didn't sign.` with `Retry` and `You can't sign right now.` stay on the plate. He may think again after testing on the phone.
 
-### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
+### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03** · **closed 2026-12-11**
 
 jakob 2026-12-03, question 44 (a): a text that covers both causes (a limit, an account that cannot pay).
 Waits for: new words drafted for him to bless.
+Closed 2026-12-11 (jakob 2026-12-11, C3, C4 and the limits' points 1-6): the two causes get two texts.
+`Why signing waits` stays the signing limit's, its first paragraph word for word, its second taking a
+known waiting time once the wire carries one; `Why signing costs` is the Layer 1 budget's, copy-only
+(copy-voice, *The "?" dialogs*). Every refusal by the write rule reads the limit's words until the server
+names its cause; the notice reads `You've reached the signing limit` (round 87).
 
 ### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
@@ -7778,7 +7784,7 @@ the husk's shape); an applicant deleted before funding keeps no time. Waits for:
 applicant's case is his legal call.
 Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 writes don't need anything stored (legally)" (`DeleteAccount.md`, round 83). The item is the member's deletion time alone, after the MVP.
 
-### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03**
+### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-11**
 
 jakob 2026-12-03, his side question to 13: how the device was signed out and its key destroyed, and
 whether `Sign out everywhere else` could require the key. Impl's facts (seam 552, C2) and the design
@@ -7788,6 +7794,8 @@ account was signed out from another device" (dropped, jakob 2026-12-09). Waits f
 Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
 a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
 reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
+Closed 2026-12-11 (jakob 2026-12-11, b4): `Sign out everywhere else` works on sessions alone, with no
+key and no dialog, as `Settings.md` already rules and both clients build; nothing changed (round 87).
 
 ### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
@@ -7798,16 +7806,26 @@ of landing, words already blessed]; (b) words of its own. For jakob.
 Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
 Closed by jakob 2026-12-03 (~17:17), round 82's proposal 3 "as rec": the drawn `fault` stands.
 
-### 367 · An account whose balance can't cover an act · *design + contract* · **filed 2026-12-03**
+### 367 · An account whose Layer 1 budget can't cover an act · *design + contract* · **filed 2026-12-03** · **narrowed 2026-12-11**
 
 jakob 2026-12-03 (~17:52), question 11: "you can draw it already (as we will need it for when we swap
 our stand-in for the real L1 where top ups exist) but it is low prio as we do not need it right now."
-Impl's facts (seam 558): both clients read `You can't sign right now` for one refusal code that covers
-the budgets (waiting cures them) and the balance (never cured in the stand-in; a top-up on the real L1).
-Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
-its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
-then his pick and the words. Beside 361.
-jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed, drawn in a later round; it still waits for the server's distinct refusal above.
+jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed.
+Ruled 2026-12-11 (jakob 2026-12-11, the limits' points 3, 4 and 6): the budget is worded, not drawn, in
+copy-voice as copy-only (*The Layer 1 budget*, *Why signing costs*): the notice `Your budget can't cover
+this` over `Each signed action is paid for, and your budget doesn't hold enough for this one. Nothing was
+signed or spent — your draft is kept.`, the one-line `Your budget can't cover this.`, the band's
+headline `Your budget can't cover signing right now`, and the "?" text. Until the server names "cannot
+cover" as its own answer, every refusal by the write rule reads the signing limit's words.
+The L1 loop's facts (2026-12-11): on the real Layer 1 "cannot cover" is a state only a new burn ends;
+waiting never ends it, and standing never pays it. Today the only payer is CoGra's admission fund (the
+operator's burn on the stand-in); no member-facing top-up exists, and who may pay for a person is open. No
+time can be promised: a burn counts from the network's next accepted marker, with no fixed cadence. A
+person's standing being too low is a second cause, for which the network gives no answer of its own;
+CoGra would have to compute it.
+Waits for: the server's separate answer for "cannot cover" (a code or a field); jakob's words for the
+band's second line and its action and for the "?" text's sentence on how to get more; then the band
+drawn.
 
 ### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7871,7 +7889,7 @@ removal still out (lean: as built). Waits for: jakob's picks.
 Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
 Closed in round 83 part g on jakob's answers of 2026-12-04, questions 18, 20 and 21 (a): the stream's closed road stands on the rail's row line (`ReelMenu`'s `whose` = `own-removing`, `own-remove-failed`); the post's page draws it in the card's slot (`RemoveConfirm`'s `closedRemoving`, `closedFailed`); a dialog closed after a failure removes nothing and leaves no line; a dialog raised again over a removal still out shows `Removing…` and `Close`. The thread waits on a comment card's slot (item 382).
 
-### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
+### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03** · **narrowed 2026-12-11** · **closed 2026-12-11**
 
 Round 83 part c, seam 564 (5). `DeleteAccountConfirmed`'s link check is listed with the reads in
 copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTERNAL` the no-answer line,
@@ -7879,6 +7897,20 @@ copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTER
 `NetworkError.md:35` says an `INTERNAL` line never says the server can't be reached. Left without a
 pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
 network error answers", which names no shape. Waits for: jakob's reading.
+Narrowed 2026-12-11 (round 87): the landing's `INTERNAL` reads as written in `DeleteAccountConfirmed.md`
+(jakob 2026-12-04, question 22). The offline answer names `That didn't send. Try again.`, the One rule's
+words for a form, where the host is a form: `ChangeEmailConfirm`'s `Resend` and `Cancel the change`,
+`DeleteAccountMail`'s `Resend the link` and `DeleteAccountPending`'s `Cancel`. Left: the four hosts that
+are a card, a card's row or a band, where the One rule's card clause reads `That didn't go through.`
+with `Retry` at its end: `ApplicantFeed`'s `Resend the link` on the verification card, `Settings`'
+`Sign out everywhere else`, and `Cancel` on `FeedDeleting`'s and `SettingsDeleting`'s deletion band.
+Options: (a) the card's words and shape, the line last on its card or band with `Retry`; (b) the
+form's `That didn't send. Try again.` there too. For jakob.
+Closed on jakob's answer of 2026-12-11 (round 87's review, choice 3 (a)): offline, the four read the One
+rule's card clause, `That didn't go through.` last on the card, row or band with `Retry` at its end
+(`ApplicantFeed.md:63` on `feed.verifyCard`, in the card's own ink; `Settings.md:113` on
+`settings.sessions.elsewhere`; `FeedDeleting.md:21` and `SettingsDeleting.md:17` on the deletion band),
+and copy-voice's *One rule* names them, copy-only. No board draws them.
 
 ### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -7894,7 +7926,7 @@ signed out from another device` is untrue when the reader's own `Sign out, keep 
 lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
 Closed by jakob 2026-12-04, questions 27 (a) and 28 (b): in a browser a dead lock is told by `What you kept here is gone` alone, no key card under it (`FeedLockLost`'s `code` = `made`, `wording` = `browser`); the no-code body drops its cause clause; `FeedLockLost.md:3` names auth.md's three ways a lock dies (round 83 part f). auth.md's "told so once" sentence is the docs loop's to widen.
 
-### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-11**
 
 Round 83 part d. `Your key, your draft, any kept picks and what you've seen are cleared from this
 browser when you sign out.` (`Settings.md:153`, `:155`) is still true of the reader's own sign-out and
@@ -7903,6 +7935,8 @@ refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a s
 end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
 refused, with no way to drop it. Waits for: jakob's word.
 Narrowed by jakob 2026-12-04, chat question 29 (a): the line stays as it is. Left: the kept backed key of an account that never signs in here again (w-keepkey).
+Closed 2026-12-11, (a) (jakob 2026-12-11, a7): a kept backed key of an account that never signs in here
+again stays, refused and sealed, with no way to drop it; nothing changed (round 87).
 
 ### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -8012,7 +8046,7 @@ retired (item 138). No board or guideline reads it. Options: (a) the stripe take
 Closed by jakob 2026-12-09 (18:08), (b): the tile draws three stripes, `#FEAA81`, `#B7AF26`, `#A5004A`, in
 three rows (the inspection round).
 
-### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09**
+### 387 · The settings example card shows a Reading row under Writing · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 Round 84. `components/core/settings.card.html` draws its first group as `Writing` with the switch row
 `Show exact values` above `Default license` and the footnote `Every signed action is paid for
@@ -8023,6 +8057,9 @@ is one of them. Options: (a) the example's first group becomes two, `Reading` wi
 `Writing` with the license row and the footnote; (b) the switch row moves under a group that is its
 own on the page; (c) the example stays a specimen whose labels need not match the page. Nothing
 changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, a6): the example draws the page's two groups in the page's
+order, `Writing` with `Default license` and the page's footnote, `Reading` with its `?` and
+`Show exact values` with its status line (`settings.card.html`, `SettingsRow.prompt.md`; round 87).
 
 ### 388 · A no-change edit greys `Save` again · *design* · **filed 2026-12-09**
 
@@ -8044,23 +8081,30 @@ The inspection round, hand test H11 (his line 30). The web is drawn and built fo
 desktop browser it stands as a narrow column. Parked by jakob: after the MVP. The caret showing on text
 that is no input is a client defect and impl's, not this item. Waits for: after the MVP.
 
-### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09**
+### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 The inspection round, the error snackbar's thread (jakob 2026-12-09, 15:51). On the stream the light
 theme's snackbar bar stands over a dark clip, and the bar and the video beneath meet at low contrast.
 The error form's icon colour is set for the inverse ground, not for the video beneath. Options: (a) a
 ring or shadow on the bar over media; (b) the bar takes the dark theme's ground over a clip; (c) as
 today. Nothing changed. For jakob.
+Closed 2026-12-11, (b) (jakob 2026-12-11, b5): over a clip every snackbar the stream raises is the light
+bar in both themes, the dark theme's ground, ink, action colour and error glyph (`Reel.md`, the
+`Snackbar` master, readme §11). The boards drew it so before the ruling: the stage is a dark scope and
+the boards' shell re-declares every alias inside it, so no token, alias or picture changed (round 87).
 
-### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09**
+### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 The inspection round, item 23. `CommentEdit.md` and `CommentEditVideo.md` end with the dead-lock sentence
 `EditCompose.md:193` writes for a post (`the key notice says the standing card's own title and sentences,
 This account can't sign anymore over …`), but neither law has a WHEN for a comment edit signed with no key
 on the device that opens the key notice, as `EditCompose.md:135` has for a post's edit. How a comment
 edit behaves without its key is unwritten. Nothing changed. For design.
+Closed 2026-12-11, the post edit's mirror: a comment edit signed with no key on the device raises the
+key-absent seal, its way out `Not now`, back to the edit with the changes as they were, nothing staged
+or signed and no `Keep the draft, restore later` (`CommentEdit.md`, `CommentEditVideo.md`; round 87).
 
-### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10**
+### 393 · Every record behind a step names exactly what it is · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 Ruled (jakob 2026-12-10, the inspection round's question 3): EVERY record behind a trace's step names
 exactly what it is, for every step, not only the citing comment's. Two records never read the same words:
@@ -8071,6 +8115,12 @@ combined `Cited it in your comment` step of `RankPath.md:17`, `:29`) for jakob. 
 includes the feeling's records line drawn this round, where both records read `How you feel about
 #saltmaps` (`RankRecords`), and `RankRecords.md:17` ("a record says what it is in its step's own title").
 `RankRecords`' law and board are unchanged until the words are ruled. For jakob.
+Closed 2026-12-11 (jakob 2026-12-10, records 1 to 3; 2026-12-11, B3, c2, records 4 and small point 5):
+one row per record, oldest first, each naming the act it was; the only record reads the step's title; the
+words per family are copy-voice's *The records' own words*; a tag's records read alike, `Tagged it
+#saltmaps`; a citation's step lists only the citation that reaches the thing, never another citation of
+the same comment (`RankRecords.md`, `RankRecords` drawn for the opinion and the feeling; round 87). The
+families no step title names are item 399.
 
 ### 394 · The `error` glyph has no reference copy in `assets/icons/` · *design* · **filed 2026-12-10** · **closed 2026-12-10**
 
@@ -8082,20 +8132,25 @@ inventory sentence names the exception. Nothing changed. For the orchestrator.
 Closed 2026-12-10, (a), the set's own rule: `assets/icons/error.svg` holds `Icon.jsx`'s path verbatim, in
 the house form (the inspection round).
 
-### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10**
+### 395 · A size's number and its unit split across lines · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 The inspection round, item 3. Under a picture row the line `That picture is too big — a picture can be
 up to 10 MB.` wraps between `10` and `MB.` at 390px (`ComposeUploading`'s and `ReplyPictures`' `upload`
 = `too-big`, both themes). Options: (a) a size's number and unit never part (a no-break space in the
 message); (b) as drawn. Nothing changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, c5): a no-break space stands between a size's number and its
+unit on every surface, the rule in copy-voice's *Screens say MB* and drawn in the two video lines,
+`up to 100 MB.` and `up to 50 MB.`; the picture's line left with its state (round 87).
 
-### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10**
+### 396 · The error snackbar's two-line message covers the caption's `More` · *design* · **filed 2026-12-10** · **closed 2026-12-11**
 
 The inspection round, item 18. At the house snackbar's place on the stream (80px off the screen's foot)
 the two-line `Can't reach the server — this may or may not have gone through.` rises over the caption's
 last line and its `More` opener (`Reel`'s `no-word-back`, 390px); the one-line messages clear it. Options:
 (a) as drawn, the snackbar standing over the caption while it shows; (b) the caption rises above the
 snackbar while it shows; (c) the stream's snackbar sits lower. Nothing changed. For jakob.
+Closed 2026-12-11, (a) (jakob 2026-12-11, a5): the two-line error snackbar stands over the caption's
+`More` as drawn, the caption back as soon as the bar goes; nothing drawn or written changes (round 87).
 
 ### 397 · Elements that carry two flow numbers · *design* · **filed 2026-12-10**
 
@@ -8103,3 +8158,38 @@ The inspection round's marker census. `DidntSign`'s `didntSign.unsigned.retry` c
 each of its 12 drawn rows (unchanged since before the round); lane F counted one such element on
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
+
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11**
+
+Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
+press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
+through impl, seam 650). Those are the two cards the boards draw. No card is drawn for a comment, an
+edit, an opinion, a vouch, a walk-back or the kept picks' batch (`ComposeExpired.md:13` words a title
+for an opinion, a comment and an edit, but no board draws them; it words none for a vouch, a walk-back or
+the batch), so the law says nothing of what their expired row becomes. Options: (a) their expired row
+simply leaves the page, as the build does today (seam 653); (b) a did-not-land card is drawn for each of
+those six kinds, with titles for the three that have none. For jakob.
+Ruled by jakob 2026-12-11 (round 87's review, choice 1 (b)): an expired row of each of those six kinds
+turns into a did-not-land card of its own kind, as a post's and a profile change's row do; the cards are
+drawn in the next round. Still to do there: the six cards (comment, edit, opinion, vouch, walk-back, the
+kept picks' batch) drawn and written into `DidntSign.md` and `ComposeExpired.md`; the titles of the
+vouch's, the walk-back's and the batch's card, which `ComposeExpired.md:13` words none for, are jakob's
+words to pick and are open. Until the drawing, no law line or board changes: the expired row of those
+kinds leaves, as built. Waits for: the next round, and jakob's three titles.
+
+### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
+
+Round 87, item 10 (the records lane's row 9). A path can cross an Owner, Join Request, Accept, Ratify,
+Send, Bid, Invitation or Participant record (`docs/primitive/feed-ranking.md:172-175`), but neither
+`RankPath.md` nor copy-voice's *The records' own words* names a step or a record of those families, and
+both clients read every one of them as an opinion (`Opinion of …`). The records lane leaned to a small
+later round in the chronicle's verbs. Nothing changed. For jakob, in a later round.
+
+### 400 · The registration's rate limit: a retry or not · *design* · **filed 2026-12-11**
+
+Round 87, the limits' point 5. `Too many tries…` stands only where a person tried again (sign-in, codes,
+links, the password and the reset), and what is not a retry reads `You've reached the limit for now. Try
+again in a little while.` (jakob 2026-12-11). The registration, refused by its limit per IP or per invite
+link (`Join.md:87`, `JoinErrors.md:59`, `Join`'s `answer` = `limited`), is in neither list, so it
+still reads `Too many tries. Wait a little, then try again.` Options: (a) a retry, as a sign-in is (the
+line stays); (b) not a retry, as the mails are (the limit's line). Nothing changed. For jakob.

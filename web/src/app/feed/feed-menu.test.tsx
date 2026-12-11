@@ -7,6 +7,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -529,14 +530,14 @@ describe("the feed's post menu", () => {
   });
 
   // FeedReportConfirm.md:15 — the day's reports spent: Report keeps its word.
-  it("a_rate_limited_report_says_too_many_tries_and_keeps_report_never_retry", async () => {
+  it("a_rate_limited_report_says_the_not_a_retry_line_and_keeps_report_never_retry", async () => {
     const report = reportHandler("rate-limited");
     server.use(...rankedFeed([post("p1")]), report.handler);
     renderWithProviders(<FeedView />, { store: signedInStore() });
     const sheet = await openReport();
     fireEvent.click(screen.getByTestId("feed.reportSheet.report"));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^Too many tries\. Wait a little, then try again\.$/,
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("feed.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(within(sheet).queryByText("Retry")).toBeNull();

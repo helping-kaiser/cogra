@@ -19,6 +19,7 @@ import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { captureFrameZero } from "@/lib/ui2/media/video";
 import { echoedMedia } from "@/test/media-echo";
+import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -193,6 +194,7 @@ function draw(target: CommentView) {
   const onSigned = vi.fn();
   renderWithProviders(
     <CommentEditor
+      store={fakeIdentityStore({ keyOnDevice: true })}
       comment={target}
       parentId={null}
       postId="p1"
@@ -358,7 +360,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     expect(screen.getByTestId("commentEdit.pictures.add")).toHaveTextContent("+ Add pictures or a video");
   });
 
-  // CommentEditVideo.md:71, :101, :103 — a clip whose re-encode failed reads as
+  // CommentEditVideo.md:71, :103, :105 — a clip whose re-encode failed reads as
   // a file the server refused: That video didn't upload. with Remove it alone
   // under the clip, The video didn't upload. alone on the gate, never Retry,
   // and never the server's own reason.

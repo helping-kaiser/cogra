@@ -129,6 +129,17 @@ enum class HelpTopic(val title: String, val paragraphs: List<String>) {
         ),
     ),
 
+    /** The write rule's notice on a reply's seal, which keeps no draft (WriteRuleFailed.md:27). */
+    WhySigningWaitsAtReply(
+        title = "Why signing waits",
+        paragraphs = listOf(
+            "There's a limit to how many signed actions can go through in a short " +
+                "time — it keeps the network safe from flooding. You've hit it for now.",
+            "Nothing was signed or spent, and your reply is still here. Try again in a " +
+                "little while.",
+        ),
+    ),
+
     /**
      * The write rule's notice on an edit, the post's or a comment's — the
      * same dialog, its draft clause true of a surface that keeps no draft:

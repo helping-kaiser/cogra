@@ -13,7 +13,6 @@ import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
-import com.cogra.domain.media.overPictureCap
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.signing.KnownMedia
@@ -129,14 +128,14 @@ data class ProfileEditUiState(
     val nameReserved: Boolean = false,
     /**
      * Save's preparation refused the name as reserved: Save stays dimmed until
-     * the display name is changed (ProfileEdit.md:83, :85). The field's line
+     * the Display name field is edited, any edit (ProfileEdit.md:85, :87). The field's line
      * ([nameReserved]) outlives it, until the next press of Save.
      */
     val nameRefused: Boolean = false,
     /**
-     * The server refused Save's preparation by the write rule: `You can't sign
-     * right now.` stands on Save and Save dims, until the next staged change or
-     * the next opening of the edit (ProfileEdit.md:55, :61).
+     * The server refused Save's preparation by the write rule: `Signing limit
+     * reached for now.` stands on Save and Save dims, until a newly staged change or
+     * the next opening of the edit; an undone one never lifts it (ProfileEdit.md:55, :61, :63).
      */
     val writeRuleRefused: Boolean = false,
     /** Save asked the server to prepare the change and has no answer yet (ProfileEdit.md:53). */
@@ -308,13 +307,6 @@ class ProfileEditViewModel @Inject constructor(
             val processed = processor.process(uri, crop)
             val next = if (processed == null) {
                 ProfileImageState.Failed(uri, UNREADABLE)
-            } else if (processed.overPictureCap()) {
-                // A profile picture takes the same cap a post's media
-                // does (HT-19, jakob's ruling): it is the same asset kind
-                // through the same `uploadMedia`, so a limit it did not
-                // enforce was a hole rather than a difference. Weighed on
-                // the encode's output, which is what the server measures.
-                ProfileImageState.Failed(uri, TOO_BIG)
             } else {
                 when (val outcome = media.uploadMedia(processed)) {
                     is Outcome.Success ->
@@ -449,9 +441,6 @@ class ProfileEditViewModel @Inject constructor(
         const val AVATAR_RATIO = 1f
 
         const val UNREADABLE = "That file could not be read as a picture."
-
-        /** The sentence the composers say, word for word. */
-        const val TOO_BIG = "That picture is too big — a picture can be up to 10 MB."
 
         const val REFUSED = "The server would not take that picture."
         const val TRANSPORT = "The upload could not reach the server."

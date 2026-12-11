@@ -786,7 +786,7 @@ describe("SealStep", () => {
       const { onKeepDraft, onWriteRuleHelp } = renderStep({}, "none", true, 0.1, false, {
         fault: { kind: "writeRule" },
       });
-      expect(screen.getByTestId("wizard-write-rule")).toHaveTextContent("You can't sign right now");
+      expect(screen.getByTestId("wizard-write-rule")).toHaveTextContent("You've reached the signing limit");
       fireEvent.click(screen.getByRole("button", { name: "Why signing waits" }));
       expect(onWriteRuleHelp).toHaveBeenCalledOnce();
       fireEvent.click(screen.getByTestId("wizard-sign-later"));

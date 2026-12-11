@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { gql, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -536,8 +537,8 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expect(await screen.findByTestId("post-pending")).toHaveTextContent("Still settling");
-    expect(screen.getByTestId("comment-pending-c1")).toHaveTextContent("Still settling");
-    expect(screen.queryByTestId("comment-pending-c2")).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c1"))).toHaveTextContent("Still settling");
+    expect(screen.queryByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c2"))).not.toBeInTheDocument();
     expect(screen.getByTestId(byNode("postDetail.card.body"))).toHaveTextContent("The body");
     expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("Just signed");
   });
@@ -556,7 +557,7 @@ describe("PostView", () => {
     );
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
-    const pending = await screen.findByTestId("comment-pending-c1");
+    const pending = await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.pending", "c1"));
     expect(pending).toHaveTextContent(/^Still settling$/);
     const edited = screen.getByTestId("comment-edited-c1");
     const tags = screen.getByTestId(byNode("postDetail.threadSheet.commentCard.tagsLine", "c1"));
@@ -869,7 +870,7 @@ describe("PostView", () => {
 
   // ReportConfirm.md:15: the day's reports spent keeps the sheet up with the
   // too-many line in it, Report keeping its word, never the snackbar.
-  it("a_rate_limited_report_says_too_many_tries_in_the_sheet_and_keeps_report", async () => {
+  it("a_rate_limited_report_says_the_not_a_retry_line_in_the_sheet_and_keeps_report", async () => {
     server.use(
       ...thread("someone-else", []),
       gqlLink.mutation("SendReport", () =>
@@ -888,7 +889,7 @@ describe("PostView", () => {
     fireEvent.click(screen.getByTestId("postDetail.reportSheet.report"));
     const sheet = screen.getByTestId("postDetail.reportSheet") as HTMLDialogElement;
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
-      /^Too many tries\. Wait a little, then try again\.$/,
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId("postDetail.reportSheet.report")).toHaveTextContent(/^Report$/);
     expect(sheet.open).toBe(true);
@@ -2429,7 +2430,7 @@ describe("PostView", () => {
       }),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, { store: storeFor("acct-1"), writeSigner: signer });
     await openComments();
     await editFromMenu("c1");
     const input = screen.getByTestId("commentEdit.words.input");
@@ -2455,7 +2456,7 @@ describe("PostView", () => {
     expect(screen.getByTestId("postDetail.snackbar")).toBeInTheDocument();
   });
 
-  // CommentEdit.md:169 — the comment removed while the edit stood open: the
+  // CommentEdit.md:171 — the comment removed while the edit stood open: the
   // edit closes onto the post's page, the comment wearing its mark, and
   // nothing is signed.
   it("closes a comment edit onto the thread with the comment's mark when it was removed meanwhile", async () => {
@@ -2490,7 +2491,7 @@ describe("PostView", () => {
       ),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: signer });
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, { store: storeFor("acct-1"), writeSigner: signer });
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
@@ -3195,7 +3196,7 @@ describe("PostView", () => {
       // a fresh write wears — a refetch alone would have left the thread
       // looking unchanged.
       expect(await screen.findByTestId("post-comment-r1")).toHaveTextContent("Mine, settling");
-      expect(screen.getByTestId("comment-pending-r1")).toBeInTheDocument();
+      expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.pending"))).toBeInTheDocument();
       expect(screen.getByTestId("postDetail.threadSheet")).toBeVisible();
       expect(screen.getByTestId("postDetail.snackbar")).toHaveTextContent("still settling");
       expect(screen.getByTestId("postDetail.snackbar.message")).toHaveTextContent("still settling");
@@ -3245,7 +3246,7 @@ describe("PostView", () => {
           }),
         ),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3326,7 +3327,7 @@ describe("PostView", () => {
     await openComments();
     expect(await screen.findByTestId(byNode("postDetail.card.authorChip"))).toHaveAttribute("href", "/u/alice?from=post%3Ap1");
     // A comment's author is a door out of the thread: the profile reads
-    // `Back to the comments` (ProfileOther.md:105).
+    // `Back to the comments` (ProfileOther.md:109).
     expect(screen.getByTestId(byNode("postDetail.threadSheet.commentCard.authorChip", "c1"))).toHaveAttribute(
       "href",
       "/u/bob?from=comments%3Ap1%3Ac1",
@@ -3469,7 +3470,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3497,7 +3498,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3545,7 +3546,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: editPayload() });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3629,7 +3630,7 @@ describe("PostView", () => {
         }),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3665,7 +3666,7 @@ describe("PostView", () => {
         gqlLink.mutation("PrepareTag", () => HttpResponse.json({ data: tagPayload("w-tag-1") })),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3688,7 +3689,7 @@ describe("PostView", () => {
           return HttpResponse.json({ data: tagPayload("w-tag-1") });
         }),
       );
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3735,7 +3736,7 @@ describe("PostView", () => {
         ),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3798,7 +3799,7 @@ describe("PostView", () => {
         gqlLink.mutation("PrepareTag", () => HttpResponse.json({ data: tagPayload("w-tag-1") })),
       );
       const signer = fakeWriteSigner();
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: signer,
       });
@@ -3817,7 +3818,7 @@ describe("PostView", () => {
     });
   });
 
-  // TagPage.md:89, ProfileOther.md:105: every door out of the thread reads
+  // TagPage.md:91, ProfileOther.md:109: every door out of the thread reads
   // `Back to the comments` on what it opens; design/readme.md (the back
   // rule): "back from wherever it led returns the screen with its sheet up,
   // at the sheet's offset, its expanded branches still expanded".
@@ -4279,7 +4280,7 @@ describe("PostView — references", () => {
       }),
     );
     const signer = fakeWriteSigner();
-    renderWithProviders(<PostView postId="p1" />, {
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
       store: storeFor("u1"),
       writeSigner: signer,
     });

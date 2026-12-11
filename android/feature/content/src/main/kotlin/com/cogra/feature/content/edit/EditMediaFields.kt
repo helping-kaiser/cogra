@@ -75,7 +75,7 @@ import com.cogra.feature.content.wizard.uploadsRefused
  * comment edit and 2026-10-16 for the post edit).
  */
 const val EDIT_WRITE_RULE_FACT =
-    "Each signing is paid for, and there's only so much to go around at a time. " +
+    "Only so much can be signed in a short time. " +
         "Nothing was signed or spent — your edit is still here."
 
 /** The clip's quiet line where an add control would stand (copy-voice, *Staging a video*: the edit's trim). */
@@ -346,7 +346,7 @@ internal fun RefusedFileRows(refused: List<RefusedPick>, onDismiss: (Int) -> Uni
 
 /**
  * The write rule's notice in the commit's place (copy-voice, *Faults by
- * code*): `You can't sign right now`, its fact ending on what is true of an
+ * code*): `You've reached the signing limit`, its fact ending on what is true of an
  * edit, its "?" — `Why signing waits`, the edit's clause — and `Not now` back
  * to the edit with the changes as they were. NEVER Retry, and never a kept
  * draft (EditCompose.md, CommentEdit.md).
@@ -366,6 +366,44 @@ internal fun EditWriteRuleNotice(onHelp: (HelpTopic) -> Unit, onNotNow: () -> Un
         kind = ButtonKind.Text,
         modifier = Modifier.fillMaxWidth(),
         testTag = "${testTagPrefix}_not_now",
+    )
+}
+
+/**
+ * The key-absent seal at an edit (`ComposeKeyAbsent`'s notice; CommentEdit.md:147,
+ * CommentEditVideo.md:93, EditCompose.md:135): the key notice with its own "?"
+ * and `Restore the key`, then `Not now` back to the edit with the changes as
+ * they were. Nothing is staged or signed, and never `Keep the draft, restore
+ * later`: an edit keeps no draft.
+ */
+@Composable
+internal fun EditKeyAbsentNotice(
+    onHelp: (HelpTopic) -> Unit,
+    onRestoreKey: () -> Unit,
+    onNotNow: () -> Unit,
+    testTagPrefix: String,
+) {
+    NoticePanel(
+        title = "Your key isn't in this app",
+        helpLabel = HelpTopic.Key.title,
+        onHelp = { onHelp(HelpTopic.Key) },
+        helpTestTag = "${testTagPrefix}_key_help",
+        testTag = "${testTagPrefix}_key_absent",
+    ) {
+        CograButton(
+            text = "Restore the key",
+            onClick = onRestoreKey,
+            kind = ButtonKind.Inverse,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "${testTagPrefix}_restore_key",
+        )
+    }
+    CograButton(
+        text = "Not now",
+        onClick = onNotNow,
+        kind = ButtonKind.Text,
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "${testTagPrefix}_key_not_now",
     )
 }
 

@@ -1,4 +1,4 @@
-// The `Didn't sign` rows' custody (DidntSign.md:5, :45; SignOutConfirm.md:41;
+// The `Didn't sign` rows' custody (DidntSign.md:5, :61; SignOutConfirm.md:41;
 // jakob's answers of 2026-12-11, seam 650): per account, newest first,
 // surviving a reload, locked and restored with the draft, purged with it,
 // swept on feed open, and an act closed while it signed asked after once.
@@ -120,7 +120,7 @@ describe("a Didn't sign row", () => {
 });
 
 describe("custody: the rows are the draft's tier", () => {
-  it("are read, removed and restored by the device lock's custody calls (DidntSign.md:45)", async () => {
+  it("are read, removed and restored by the device lock's custody calls (DidntSign.md:61)", async () => {
     await addDidntSignRow(A, row({ name: "kept" }));
     await addDidntSignRow(B, row({ name: "other" }));
     const custody = await readDraftCustody(idb, A);
@@ -155,7 +155,7 @@ describe("custody: the rows are the draft's tier", () => {
 
 });
 
-describe("the sweep on feed open (DidntSign.md:45; seam 650 point 3)", () => {
+describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
   it("drops a taken row, drops an expired one for its card, and keeps one waiting or unanswered", async () => {
     await addDidntSignRow(A, row({ name: "taken", retry: { kind: "staged", writeIds: ["w-taken"], expectation: EXPECTATION } }));
     await addDidntSignRow(A, row({ kind: "profileChange", name: "expired", retry: { kind: "staged", writeIds: ["w-gone"], expectation: EXPECTATION } }));

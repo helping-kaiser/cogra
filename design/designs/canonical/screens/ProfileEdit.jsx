@@ -42,7 +42,8 @@
      carries no name, so no path moves.
    - `refused` is the write rule refusing the change's preparation at Save
      (Save asks the server, jakob 2026-12-10): the line
-     `You can't sign right now.` stands on Save in the row's quiet register
+     `Signing limit reached for now.` (jakob 2026-12-11) stands on Save in the
+     row's quiet register
      (`RowWriteRule`), its "?" opening `Why signing waits`, and Save dims —
      nobody is sent to the seal.
    - `name-reserved` is the change refused because the display name typed is
@@ -51,15 +52,16 @@
      the Display name field reads `That name isn't available.` in M3's error
      state, the house field refusal as Join draws `That handle is taken.`
      (`JoinErrors`). The refusal comes at Save, and Save dims and does not
-     answer until the name is changed (jakob 2026-12-10); the name stays
+     answer until the field is edited, any edit (jakob 2026-12-10,
+     2026-12-11); the name stays
      typed. The errored field is a
      drawn copy beside the named one and carries no name, as `upload-refused`'s
      line is, so no path moves.
    - `settling` is the edit opened while the last profile or picture change
      has not landed (jakob 2026-11-30, 21: one change in flight at a time):
      Save stays visible and inert and `Your last change is still settling.`
-     stands in the place `Nothing to sign yet` and `You can't sign right
-     now.` take, in the same quiet register, announced as a status — never
+     stands in the place `Nothing to sign yet` and `Signing limit reached
+     for now.` take, in the same quiet register, announced as a status — never
      the bug notice. Named `settling` and its `line`. */
 export const NODE = "profileEdit";
 export const PROPS = { state: { editor: "enum", options: ["rest", "picture", "changed", "removed", "upload-failed", "upload-refused", "refused", "name-reserved", "settling"], default: "rest" } };
@@ -113,7 +115,7 @@ export function Screen() {
           <ActsFooter count={0} node="acts" />
         </div>
         <div role="status" style={{ display: "{{refusedShown}}", alignItems: "center", justifyContent: "center", gap: 4 }} data-node="refused">
-          <p style={QUIET_LINE} data-node="line">You can&apos;t sign right now.</p>
+          <p style={QUIET_LINE} data-node="line">Signing limit reached for now.</p>
           <HelpDot ariaLabel="Why signing waits" onOpen={() => {}} node="help" />
         </div>
         <div role="status" style={{ display: "{{settlingShown}}", alignItems: "center", justifyContent: "center" }} data-node="settling">

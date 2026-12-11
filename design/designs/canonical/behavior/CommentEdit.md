@@ -144,6 +144,8 @@ WHEN the write rule refuses the edit -> nothing is staged or spent AND the notic
 
 WHEN press Not now on the write rule's notice -> the notice goes AND the comment edit stands again with the changes as they were
 
+WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the changes as they were AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
+
 WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND NEVER Retry appears
 
 WHEN the signing is refused for one staged tag GIVEN the tag never landed -> the line This tag didn't land. stands under the tags in the failure voice followed by Remove it AND Sign the edit stays AND NEVER Retry appears AND NEVER a reason is given AND NEVER the tag picker's name lines stand on the edit

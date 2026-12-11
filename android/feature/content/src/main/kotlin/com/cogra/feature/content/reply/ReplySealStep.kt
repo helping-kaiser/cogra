@@ -47,6 +47,8 @@ import com.cogra.core.designsystem.v2.atom.CograSheetSurface
 import com.cogra.core.designsystem.v2.atom.Hairline
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.InlineAction
+import com.cogra.core.designsystem.v2.atom.NoticeLine
+import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
@@ -63,6 +65,7 @@ import com.cogra.feature.content.referenceLabel
 import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
+import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.actsCountReading
 import com.cogra.feature.content.wizard.sealLabel
 
@@ -158,9 +161,15 @@ internal fun ColumnScope.ReplySealActions(
     onReport: () -> Unit = {},
     /** The bug notice's `Discard the reply`: asks first. */
     onDiscardAsked: () -> Unit = {},
+    /** The write rule's notice's `?`. */
+    onHelp: (HelpTopic) -> Unit = {},
+    /** The write rule's notice's `Not now`. */
+    onWriteRuleNotNow: () -> Unit = {},
 ) {
     if (state.keyAbsent) {
         ReplyKeyAbsentCard(onRestoreKey = onRestoreKey, onLeave = onLeave)
+    } else if (state.writeRuleRefused) {
+        ReplyWriteRuleNotice(onHelp = onHelp, onNotNow = onWriteRuleNotNow)
     } else if (state.bugNotice) {
         // `ReplySealBugFoot`: the post seal's notice at reply scale, in Sign
         // comment's place and Back's (ReplySeal.md:25).
@@ -207,6 +216,35 @@ internal fun ColumnScope.ReplySealActions(
         )
     }
 }
+
+/**
+ * The write rule's notice in Sign comment's place (ReplySeal.md:29,
+ * WriteRuleFailed.md:25-31): the signing limit's words, the fact ending on
+ * what is true of a reply, which keeps no draft; its "?" the reply's
+ * `Why signing waits`; `Not now` back to the seal with the words kept.
+ * NEVER Retry, and never a kept draft.
+ */
+@Composable
+private fun ReplyWriteRuleNotice(onHelp: (HelpTopic) -> Unit, onNotNow: () -> Unit) {
+    NoticePanel(
+        title = WRITE_RULE_TITLE,
+        helpLabel = HelpTopic.WhySigningWaitsAtReply.title,
+        onHelp = { onHelp(HelpTopic.WhySigningWaitsAtReply) },
+        helpTestTag = "reply_seal_write_rule_help",
+        testTag = "reply_seal_write_rule",
+    ) { NoticeLine(REPLY_WRITE_RULE_FACT) }
+    CograButton(
+        text = "Not now",
+        onClick = onNotNow,
+        kind = ButtonKind.Text,
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "reply_seal_not_now",
+    )
+}
+
+/** The write rule's fact at a reply's seal (WriteRuleFailed.md:25). */
+internal const val REPLY_WRITE_RULE_FACT =
+    "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here."
 
 /**
  * The act block: the comment, its tags, its citations, and the total.

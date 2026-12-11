@@ -64,6 +64,8 @@ WHEN history.commentCard.actionRow.reply is tapped GIVEN the reader is an applic
 
 ALWAYS the comments sheet a History card raises is postDetail.threadSheet, the thread drawn once, one path wherever it is raised
 
+ALWAYS the tags-and-references sheet a History card raises is postDetail.refsSheet, the sheet drawn once, one path wherever it is raised
+
 WHEN tap a portrait or square clip on history.card -> the stream opens on that clip, History's rows narrowed to their portrait and square clips in History's order, AND its back arrow reads Back to History
 
 WHEN tap history.card.media GIVEN it is not a portrait or square clip -> the post opens as it does from the feed AND its back arrow reads Back to History
@@ -92,7 +94,7 @@ WHEN the hold's signing is taken -> the face moves to the new opinion AND the sn
 
 WHEN the hold's signing does not go through -> the face stays where it was AND the line under it reads That didn't sign. followed by Retry AND NEVER the snackbar carries the failure
 
-WHEN the hold's signing is refused by the write rule -> the face stays where it was AND the line under it reads You can't sign right now. AND NEVER Retry appears AND NEVER the line takes the failure voice
+WHEN the hold's signing is refused by the write rule -> the face stays where it was AND the line under it reads Signing limit reached for now. AND NEVER Retry appears AND NEVER the line takes the failure voice
 
 ALWAYS at most one clip plays in History, by the feed's stage law
 

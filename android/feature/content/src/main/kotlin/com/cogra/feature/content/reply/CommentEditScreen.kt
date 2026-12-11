@@ -74,6 +74,7 @@ import com.cogra.feature.content.edit.EDIT_SLOW_LINE
 import com.cogra.feature.content.edit.EditCropActions
 import com.cogra.feature.content.edit.EditCropStage
 import com.cogra.feature.content.edit.EditFieldGroup
+import com.cogra.feature.content.edit.EditKeyAbsentNotice
 import com.cogra.feature.content.edit.EditPicture
 import com.cogra.feature.content.edit.EditUploadErrorLine
 import com.cogra.feature.content.edit.EditUploadGate
@@ -124,6 +125,8 @@ fun CommentEditRoute(
      */
     onRemoved: (RemovedWhileOpen) -> Unit,
     modifier: Modifier = Modifier,
+    /** The key-absent seal's `Restore the key`: the key's restore opens. */
+    onRestoreKey: () -> Unit = {},
     /** The bug notice's `Report a problem`: the report opens over the edit, which waits as it was. */
     onReportProblem: () -> Unit = {},
     viewModel: CommentEditViewModel = hiltViewModel(),
@@ -165,7 +168,14 @@ fun CommentEditRoute(
                 coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
         )
-        .copy(onReport = onReportProblem)
+        // The restore leaves the seal behind: back from it, the edit stands with Sign the edit.
+        .copy(
+            onReport = onReportProblem,
+            onRestoreKey = {
+                viewModel.onNotNow()
+                onRestoreKey()
+            },
+        )
     CommentEditScreen(state = state, actions = actions, modifier = modifier)
 }
 
@@ -263,8 +273,10 @@ data class CommentEditActions(
     val onDiscard: () -> Unit = {},
     /** `Discard the edit` under the bug notice: asks first. */
     val onDiscardAsked: () -> Unit = {},
-    /** `Not now` under the write rule's notice. */
+    /** `Not now` under the write rule's notice or the key-absent seal. */
     val onNotNow: () -> Unit = {},
+    /** `Restore the key` on the key-absent seal. */
+    val onRestoreKey: () -> Unit = {},
     /** `Report a problem` under the bug notice: the report page Settings opens too. */
     val onReport: () -> Unit = {},
     val onTagInputChange: (String) -> Unit = {},
@@ -672,13 +684,21 @@ private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswe
             else -> null
         },
     )
-    when (state.fault) {
-        SealFault.WriteRule -> EditWriteRuleNotice(
+    when {
+        // The key-absent seal, its way out `Not now`, never a kept draft
+        // (CommentEdit.md:147, CommentEditVideo.md:93).
+        state.keyAbsent -> EditKeyAbsentNotice(
+            onHelp = actions.onOpenHelp,
+            onRestoreKey = actions.onRestoreKey,
+            onNotNow = actions.onNotNow,
+            testTagPrefix = "comment_edit",
+        )
+        state.fault == SealFault.WriteRule -> EditWriteRuleNotice(
             onHelp = actions.onOpenHelp,
             onNotNow = actions.onNotNow,
             testTagPrefix = "comment_edit",
         )
-        SealFault.Bug -> BugNotice(actions)
+        state.fault == SealFault.Bug -> BugNotice(actions)
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading; a
         // press while the signing is out is refused without the button
@@ -766,6 +786,5 @@ internal fun CommentEditState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
     signingFailed -> "That could not be signed. Try again."
-    keyAbsent -> "Your key isn't in this app, so nothing was signed."
     else -> null
 }

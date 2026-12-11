@@ -76,7 +76,7 @@ internal fun NavController.selectTab(tab: TopLevelTab, onReselect: () -> Unit) {
 
 /**
  * ONE'S OWN PROFILE IS THE PROFILE TAB'S ROOT, whatever door opened it
- * (Profile.md:27; Reel.md:163): [drillIn], the reader's own profile opened by
+ * (Profile.md:27; Reel.md:187): [drillIn], the reader's own profile opened by
  * handle in some stack, leaves, and the Profile tab opens at its root — the
  * Profile slot lit, the band, no back arrow — never a drill-in in another
  * tab's stack. The tab's root comes back at the scroll it was left, as the

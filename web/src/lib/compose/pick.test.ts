@@ -20,7 +20,6 @@ beforeEach(() => {
 
 import {
   COMMENT_VIDEO_MAX_BYTES,
-  PICTURE_MAX_BYTES,
   POST_VIDEO_MAX_BYTES,
   megabytes,
 } from "@/lib/ui2/media/caps";
@@ -31,7 +30,6 @@ import {
   ONE_VIDEO,
   POST_SCALE,
   screenPick,
-  TOO_BIG_PICTURE,
   TOO_BIG_VIDEO_COMMENT,
   TOO_BIG_VIDEO_POST,
   TOO_MANY_POST,
@@ -83,22 +81,20 @@ function gifFile(frames: number): File {
 }
 
 describe("the board's own words", () => {
-  // The picture sentence is the upload's (ComposeUploading.md, ReplyPictures.md);
-  // the pick's list never says it ("takes a picture far over the upload cap").
+  // A picture has no size sentence (ComposePickedErrors.md:15, round 87); a
+  // size and its unit never part: a no-break space between them (copy-voice).
   it("states the caps in MB while the checks stay MiB", () => {
     // Item 31 round 2: the readable number under-promises, so it can never
     // refuse a file the product would have taken.
-    expect(TOO_BIG_PICTURE).toBe("That picture is too big — a picture can be up to 10 MB.");
     expect(UNREADABLE).toBe("That file isn't a picture or a video CoGra can read.");
     // CW-10: the post's own video, not the bare "a video" ComposePickedErrors
     // used to say before the conformance round.
     expect(TOO_BIG_VIDEO_POST).toBe(
-      "That video is too big — a post's video can be up to 100 MB.",
+      "That video is too big — a post's video can be up to 100\u00A0MB.",
     );
-    expect(megabytes(POST_VIDEO_MAX_BYTES)).toBe("100 MB");
+    expect(megabytes(POST_VIDEO_MAX_BYTES)).toBe("100\u00A0MB");
     // …and the enforced figure is the larger, mebibyte one.
     expect(POST_VIDEO_MAX_BYTES).toBe(100 * 1024 * 1024);
-    expect(PICTURE_MAX_BYTES).toBe(10 * 1024 * 1024);
   });
 });
 
@@ -148,7 +144,7 @@ describe("screenPick", () => {
   // than it once encoded, so screening the SOURCE refused the ordinary case.
   // The encode is the answer; the cap belongs to the bytes that are sent.
   it("takes a picture far over the upload cap, because the encode is still to come", async () => {
-    const outcome = await screenPick([picture("camera.jpg", PICTURE_MAX_BYTES * 3)], EMPTY);
+    const outcome = await screenPick([picture("camera.jpg", 30 * 1024 * 1024)], EMPTY);
     expect(outcome.accepted.map((f) => f.name)).toEqual(["camera.jpg"]);
     expect(outcome.refusals).toHaveLength(0);
   });
@@ -240,7 +236,7 @@ describe("screenPick", () => {
   it("refuses a video over the cap where nothing here will make it smaller", async () => {
     const outcome = await screenPick([mp4(POST_VIDEO_MAX_BYTES + 1)], EMPTY);
     expect(outcome.refusals[0]!.reason).toBe(TOO_BIG_VIDEO_POST);
-    expect(TOO_BIG_VIDEO_POST).toContain("100 MB");
+    expect(TOO_BIG_VIDEO_POST).toContain("100\u00A0MB");
   });
 
   // jakob 2026-09-23: "a video with 300mb that compresses to less than 100mb
@@ -317,7 +313,7 @@ describe("screenPick at comment scale", () => {
   it("speaks ReplyMediaErrors' own sentence about a comment's cap", () => {
     // Drawn verbatim on the board, cap and all.
     expect(TOO_BIG_VIDEO_COMMENT).toBe(
-      "That video is too big — a comment's video can be up to 50 MB.",
+      "That video is too big — a comment's video can be up to 50\u00A0MB.",
     );
     expect(COMMENT_VIDEO_MAX_BYTES).toBe(50 * 1024 * 1024);
   });
@@ -361,7 +357,7 @@ describe("screenPick at comment scale", () => {
 
   it("lets a big picture through here too, and keeps the unreadable line", async () => {
     const outcome = await screenPick(
-      [picture("big.jpg", PICTURE_MAX_BYTES + 1), file("x.txt", "text/plain", new Uint8Array(new ArrayBuffer(2)))],
+      [picture("big.jpg", 11 * 1024 * 1024), file("x.txt", "text/plain", new Uint8Array(new ArrayBuffer(2)))],
       EMPTY,
       COMMENT_SCALE,
     );

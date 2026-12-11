@@ -12,13 +12,11 @@ import com.cogra.domain.UserError
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
-import com.cogra.domain.media.PICTURE_MAX_BYTES
 import com.cogra.domain.media.ProcessedVideo
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.VideoInfo
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.media.awaitReady
-import com.cogra.domain.media.overPictureCap
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
@@ -38,6 +36,7 @@ import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.wireReason
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -483,12 +482,6 @@ class ReplyWizardViewModel @Inject constructor(
             _state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.UNREADABLE_COVER)) }
             return null
         }
-        // A cover is an ordinary still and rides the still cap, on the
-        // encoded bytes exactly as a picture does.
-        if (picture.overPictureCap()) {
-            _state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG)) }
-            return null
-        }
         // READY answers here at once — no extra request. `awaitReady`
         // only starts polling for the backstop case, a PROCESSING cover.
         return when (val outcome = media.awaitReady(media.uploadMedia(picture))) {
@@ -546,7 +539,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     // A stage back, or a changed fact, returns the plain commit: the bug's
     // notice never stands again before the next press (SealFaultBug.md:17).
-    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose, bugNotice = false) }
+    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose, bugNotice = false, writeRuleRefused = false) }
+
+    /** The notice's `Not now`: it goes, and the seal stands again with the words kept (WriteRuleFailed.md). */
+    fun onWriteRuleNotNow() = _state.update { it.copy(writeRuleRefused = false) }
 
     // -- The seal --
 
@@ -706,6 +702,7 @@ class ReplyWizardViewModel @Inject constructor(
                 submitting = true,
                 refusal = null,
                 bugNotice = false,
+                writeRuleRefused = false,
                 signingFailed = false,
                 keyAbsent = false,
                 transportFailed = false,
@@ -829,7 +826,15 @@ class ReplyWizardViewModel @Inject constructor(
             val bug = refused != null &&
                 !refusesTheWholeAct(refused.errors) &&
                 sealFaultOf(refused.errors, _state.value.referenceSection.references) == SealFault.Bug
-            _state.update { it.copy(submitting = false, signingFailed = !bug, bugNotice = bug) }
+            val writeRule = refused != null && isWriteRule(refused.errors)
+            _state.update {
+                it.copy(
+                    submitting = false,
+                    signingFailed = !bug && !writeRule,
+                    bugNotice = bug,
+                    writeRuleRefused = writeRule,
+                )
+            }
         }
     }
 
@@ -888,6 +893,8 @@ class ReplyWizardViewModel @Inject constructor(
      * its piece once.
      */
     private fun refuse(errors: List<UserError>) = _state.update { st ->
+        // The write rule is a notice, never the server's words (ReplySeal.md:29).
+        if (isWriteRule(errors)) return@update st.copy(submitting = false, writeRuleRefused = true)
         var tags = st.tagSection
         var refs = st.referenceSection
         var picks = st.picked
@@ -942,10 +949,9 @@ class ReplyWizardViewModel @Inject constructor(
     // caps themselves instead of re-typing them.
     internal companion object {
 
-        // The caps this surface screens against, named here for the
-        // suite. Both forward to the shared screening (`PickScale.kt`),
+        // The clip cap this surface screens against, named here for the
+        // suite. It forwards to the shared screening (`PickScale.kt`),
         // where each number is written once for both composers.
-        const val MAX_PICTURE_BYTES = PICTURE_MAX_BYTES
         const val MAX_VIDEO_BYTES = COMMENT_VIDEO_MAX_BYTES
 
         /** How many frames the inline cover row offers — the board draws four. */

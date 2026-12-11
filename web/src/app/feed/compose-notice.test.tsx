@@ -59,7 +59,7 @@ describe("ComposeNotice", () => {
   });
 });
 
-// ComposeExpired.md:13, :15; ProfileEdit.md:101: the profile family keeps the
+// ComposeExpired.md:13, :15; ProfileEdit.md:103: the profile family keeps the
 // post's shape, names itself, and carries Dismiss alone.
 describe("ProfileChangeNotice", () => {
   it("is the same task card in the profile family's words, Dismiss alone", () => {

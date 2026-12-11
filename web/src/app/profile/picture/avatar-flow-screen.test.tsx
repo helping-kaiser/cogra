@@ -11,9 +11,7 @@ import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { readSignedProfile } from "@/lib/profile/signed-profile";
 import { createTokenStore } from "@/lib/session/token-store";
-import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
-import { PICTURE_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -309,22 +307,25 @@ describe("the avatar-only prepare", () => {
     await waitFor(() => expect(seen.input).toEqual({ avatarMediaId: "m-9" }));
   });
 
-  it("refuses a picture over the cap on the crop, uploading nothing (AvatarCrop.md:43, :55)", async () => {
-    installEncoder(PICTURE_MAX_BYTES + 1);
+  // Round 87: `avatarCrop.refusal` keeps `gif` and `unreadable` alone; a
+  // picture is never refused for its size on the device (jakob 2026-12-11).
+  it("never refuses a picture for its size on the crop, an encode over ten mebibytes uploading", async () => {
+    installEncoder(11 * 1024 * 1024);
     holdPicture(face());
     const upload = vi.fn();
     server.use(
       myProfileHandler(),
       gqlLink.mutation("UploadMedia", () => {
         upload();
-        return HttpResponse.json({ data: { uploadMedia: null } });
+        // No answer: the press only has to reach the server, never a size refusal.
+        return HttpResponse.error();
       }),
     );
     draw();
     fireEvent.click(await screen.findByTestId("avatarCrop.next"));
-    expect(await screen.findByTestId("avatarCrop.refusal")).toHaveTextContent(TOO_BIG_PICTURE);
-    expect(upload).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("avatar-seal")).toBeNull();
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("avatarCrop.refusal")).toBeNull();
+    expect(screen.queryByText(/too big/)).toBeNull();
   });
 });
 

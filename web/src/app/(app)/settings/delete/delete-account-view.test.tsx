@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -129,7 +130,7 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("a_spent_mail_rate_limit_says_too_many_tries_above_the_commit_and_mails_nothing", async () => {
+  it("a_spent_mail_rate_limit_says_the_not_a_retry_line_above_the_commit_and_mails_nothing", async () => {
     server.use(
       gqlLink.mutation("RequestAccountDeletion", () =>
         HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] }),
@@ -139,7 +140,7 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     fireEvent.click(await screen.findByTestId(byNode("deleteAccount.commit", "member")));
     // DeleteAccount.md:23 — the line above, the commitment staying.
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
+      NOT_A_RETRY_LIMIT_LINE,
     );
     expect(screen.getByTestId(byNode("deleteAccount.commit", "member"))).toHaveTextContent("Send the confirmation link");
     expect(push).not.toHaveBeenCalled();

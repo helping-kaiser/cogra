@@ -8,6 +8,7 @@ package com.cogra.core.designsystem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -37,25 +38,27 @@ class StanceKeptTest {
     private var committed = 0
     private var dismissed = 0
 
-    private fun show(state: StanceControlState, node: DataNode? = null) {
+    private fun show(state: StanceControlState, node: DataNode? = null, cardSettling: Boolean = false) {
         compose.setContent {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                StanceControl(
-                    state = state,
-                    onHoldDefault = {},
-                    onOpenPad = {},
-                    onPick = {},
-                    onCommit = { committed++ },
-                    onDismissPad = { dismissed++ },
-                    onOpenAlternates = {},
-                    onOpenSeverance = {},
-                    onConfirmSeverance = {},
-                    onDismissSeverance = {},
-                    onConfirmationShown = {},
-                    testTagPrefix = TAG,
-                    node = node,
-                    onKeepPending = { kept++ },
-                )
+            CompositionLocalProvider(LocalCardSettling provides cardSettling) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    StanceControl(
+                        state = state,
+                        onHoldDefault = {},
+                        onOpenPad = {},
+                        onPick = {},
+                        onCommit = { committed++ },
+                        onDismissPad = { dismissed++ },
+                        onOpenAlternates = {},
+                        onOpenSeverance = {},
+                        onConfirmSeverance = {},
+                        onDismissSeverance = {},
+                        onConfirmationShown = {},
+                        testTagPrefix = TAG,
+                        node = node,
+                        onKeepPending = { kept++ },
+                    )
+                }
             }
         }
     }
@@ -121,6 +124,14 @@ class StanceKeptTest {
     fun padPendingReview21_aSignedKeptPickSettlesUnderItsFace() {
         show(StanceControlState(standing = StancePoint(0.1, 0.1), settling = true), feedStance)
         compose.onNodeWithTag("feed.card.actionRow.stance.pending").assertTextEquals("Still settling")
+    }
+
+    // PadPendingReview.md:23, KeptPicksSeal.md:35 (jakob 2026-12-11, A2 (b)):
+    // a card whose own thing settles wears its own marker, never the anchor's second.
+    @Test
+    fun padPendingReview23_aSettlingCardWearsOneStillSettlingItsOwn() {
+        show(StanceControlState(standing = StancePoint(0.1, 0.1), settling = true), feedStance, cardSettling = true)
+        compose.onNodeWithTag("feed.card.actionRow.stance.pending").assertDoesNotExist()
     }
 
     @Test

@@ -36,14 +36,13 @@ private fun JsonObject.long(key: String): Long = getValue(key).jsonPrimitive.con
 
 class ClientConstantsTest {
 
-    // One still cap for both surfaces, and one clip cap each. The post
-    // and comment caps differ; that they differ is the contract's
-    // business, and this is where the two composers prove they read it.
+    // One clip cap each; a still is never weighed on the device
+    // (ComposePickedErrors.md:15). The post and comment caps differ; that
+    // they differ is the contract's business, and this is where the two
+    // composers prove they read it.
     @Test
     fun `the byte caps the composers screen against are the contract's`() {
         val media = group("media")
-        assertThat(ComposeWizardViewModel.MAX_PICTURE_BYTES).isEqualTo(media.long("stillBytes"))
-        assertThat(ReplyWizardViewModel.MAX_PICTURE_BYTES).isEqualTo(media.long("stillBytes"))
         assertThat(ComposeWizardViewModel.MAX_VIDEO_BYTES).isEqualTo(media.long("postVideoBytes"))
         assertThat(ReplyWizardViewModel.MAX_VIDEO_BYTES).isEqualTo(media.long("commentVideoBytes"))
     }

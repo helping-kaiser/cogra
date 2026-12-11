@@ -953,7 +953,7 @@ class ContentScreensTest {
     }
 
     /**
-     * EditCompose.md: the notice You can't sign right now takes the commit's
+     * EditCompose.md: the notice You've reached the signing limit takes the commit's
      * place AND the notice's fact ends Nothing was signed or spent — your edit
      * is still here. AND the way out reads Not now AND NEVER the notice says a
      * draft is kept AND NEVER Retry appears.
@@ -962,7 +962,7 @@ class ContentScreensTest {
     fun theWriteRuleNoticeTakesTheCommitsPlace() {
         renderComposer(PostEditUiState(postId = "p1", body = "b", recordStaged = true, writeRuleRefused = true))
         compose.onNodeWithTag("post_edit_write_rule").assertExists()
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(EDIT_WRITE_RULE_FACT).assertExists()
         assertThat(EDIT_WRITE_RULE_FACT).endsWith("Nothing was signed or spent — your edit is still here.")
         compose.onNodeWithTag("post_edit_not_now").assertTextContains("Not now")
@@ -1498,9 +1498,11 @@ class ContentScreensTest {
         )
         openComments()
         compose.onNodeWithTag("detail_pending").assertDoesNotExist()
-        compose.onNodeWithTag("comment_pending_c1").assertExists()
+        compose.onNodeIn(threadCard("c1"), "postDetail.threadSheet.commentCard.pending", useUnmergedTree = true)
+            .assertExists()
         compose.onNodeWithTag(threadCard("c1")).assertExists()
-        compose.onNodeWithTag("comment_pending_c2").assertDoesNotExist()
+        compose.onNodeIn(threadCard("c2"), "postDetail.threadSheet.commentCard.pending", useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test
@@ -2862,13 +2864,13 @@ class ContentScreensTest {
                 ),
             ),
         )
-        compose.onNodeWithTag("feed_post_p1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("feed_post_p1_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
         // The thirteen objects' glyph stands; the pair is heard with the anchor's word.
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography")
+        compose.onNodeWithTag("postDetail.refsSheet.tag:photography")
             .heardAs("definitely linked, +0.40 / 0.90")
-        compose.onNode(inRow("feed_post_p1_refs_topic_photography", "🔗"), useUnmergedTree = true).assertExists()
+        compose.onNode(inRow("postDetail.refsSheet.tag:photography", "🔗"), useUnmergedTree = true).assertExists()
     }
 
     /**
@@ -2892,9 +2894,9 @@ class ContentScreensTest {
             ),
         )
         compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("feed_post_p1_refs_sheet").assertExists()
-        compose.onNodeWithTag("feed_post_p1_refs_topic_photography").performClick()
-        compose.onNodeWithTag("feed_post_p1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.tag:photography").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
     }
 
     /**
@@ -3031,7 +3033,7 @@ class ContentScreensTest {
         )
         openComments()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
     }
 
     // -- A card carries the count; its sheet reads the rows by id (api-spec.md "Query budgets") --
@@ -3064,9 +3066,9 @@ class ContentScreensTest {
         )
         renderFeed(FeedUiState(loading = false, posts = listOf(countedCard(3))), references = reads.reads)
         compose.onNodeIn(feedCard("p1"), "feed.card.tagsLine.counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-user-mira").assertExists()
-        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-p2").assertExists()
-        compose.onNodeWithTag("feed_post_p1_refs_reference_l1-untypeable").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:2").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:3").assertExists()
         assertThat(reads.asked).containsExactly(com.cogra.domain.ReferenceContentKind.POST to "p1")
     }
 

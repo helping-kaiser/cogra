@@ -132,15 +132,15 @@ class DeletionViewModelsTest {
     }
 
     @Test
-    fun `a_spent_mail_rate_limit_says_too_many_tries_above_the_commit`() = runTest(dispatcher) {
-        // ER-G2, DeleteAccount.md:23: the line above, the commitment staying.
+    fun `a_spent_mail_limit_says_the_limit_line_above_the_commit`() = runTest(dispatcher) {
+        // DeleteAccount.md:25: the line above, the commitment staying.
         path(AccountDeletionPath.BY_LINK)
         deletions.request = rateLimited
         val vm = request()
         idle()
         vm.onSend()
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.rate_limited)
+        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
         assertThat(vm.state.value.case).isEqualTo(DeleteAccountCase.MEMBER)
     }
 
@@ -250,7 +250,7 @@ class DeletionViewModelsTest {
     }
 
     @Test
-    fun `a_spent_mail_rate_limit_says_too_many_tries_above_resend_and_never_sent_again`() = runTest(dispatcher) {
+    fun `a_spent_mail_limit_says_the_limit_line_above_resend_and_never_sent_again`() = runTest(dispatcher) {
         // ER-G2, DeleteAccountMail.md:15.
         deletions.request = rateLimited
         val vm = DeleteAccountMailViewModel(deletions, settings)
@@ -260,7 +260,7 @@ class DeletionViewModelsTest {
         idle()
         vm.onResend(includeContent = false)
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.rate_limited)
+        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
         assertThat(sent).isEmpty()
         collecting.cancel()
     }

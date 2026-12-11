@@ -1,7 +1,7 @@
 // @vitest-environment node
 // EVERY HOST OF THE COMMENT CARD KEEPS THE POINTER'S DOOR (jakob 2026-11-23,
 // design seams 405 / 417; FeedKinds.md:27, History.md:51, Saved.md:29,
-// ProfileComments.md:45, ProfileCommentsOwn.md:15, TagPage.md:23): the line
+// ProfileComments.md:47, ProfileCommentsOwn.md:15, TagPage.md:23): the line
 // naming a post opens the post itself, the line naming a comment opens the
 // thread at that comment, the rest of the card opens the thread at the card's
 // own comment — "on every surface that draws the card".

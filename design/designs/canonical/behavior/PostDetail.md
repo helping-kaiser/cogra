@@ -54,7 +54,7 @@ WHEN the hold's signing is taken -> postDetail.card.actionRow.stance.anchor.face
 
 WHEN the hold's signing does not go through -> postDetail.card.actionRow.stance.anchor.face stays where it was AND the line under it reads That didn't sign. followed by Retry AND NEVER the snackbar carries the failure
 
-WHEN the hold's signing is refused by the write rule -> postDetail.card.actionRow.stance.anchor.face stays where it was AND the line under it reads You can't sign right now. AND NEVER Retry appears AND NEVER the line takes the failure voice
+WHEN the hold's signing is refused by the write rule -> postDetail.card.actionRow.stance.anchor.face stays where it was AND the line under it reads Signing limit reached for now. AND NEVER Retry appears AND NEVER the line takes the failure voice
 
 WHEN press Enter or Space on postDetail.card.media.frame GIVEN it has focus -> the fullscreen viewer opens on that frame
 
@@ -72,4 +72,4 @@ ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your key in th
 
 ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your review in the card's row-line slot under postDetail.card.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
-ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, and Back to your profile from a card on the reader's own
+ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, Back to your profile from a card on the reader's own, and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment

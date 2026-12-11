@@ -93,7 +93,7 @@ export const SAVED_SEARCH_DEBOUNCE_MS = 250;
 
 /** Where a card's doors say the reader came from: `Back to Saved`. */
 const FROM = "saved";
-/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:47). */
+/** A card's score opens its trace, whose back arrow reads `Back to Saved` (Saved.md:49). */
 const SAVED_ORIGIN: TraceOrigin = { kind: "saved" };
 
 type Entry = SavedEntry & { readonly id: string };

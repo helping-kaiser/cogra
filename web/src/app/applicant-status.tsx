@@ -34,7 +34,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { ApplicationCard, type ApplicationSurface } from "./application-card";
 import { useAttachActorKey, useRegistrationFlow } from "@/lib/signing/provider";
 import { attachFaultOf, type AttachFault, type RegistrationProgress } from "@/lib/signing/registration-signer";
-import { RowLine } from "@/lib/ui/row-line";
+import { DIDNT_GO_THROUGH_ROW, RowLine } from "@/lib/ui/row-line";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -43,7 +43,7 @@ import { Icon } from "@/lib/ui/icons";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { TaskCard } from "@/lib/ui2/task-card";
-import { NO_ANSWER } from "@/lib/ui2/task-page";
+import { InlineAction } from "@/lib/ui2/inline-action";
 import { useOptionalStanceData } from "@/lib/stance/provider";
 
 const VERIFY: DataNode = { path: "feed.verifyCard" };
@@ -167,6 +167,7 @@ function VerifyCard() {
   const guard = useAuthGuard();
   const [address, setAddress] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const [resendFailed, setResendFailed] = useState(false);
   const [snack, setSnack] = useState<{ message: string; token: number } | null>(null);
 
   useEffect(() => {
@@ -186,7 +187,14 @@ function VerifyCard() {
     setResending(true);
     const outcome = await resendVerificationEmail(client, address);
     setResending(false);
-    say(outcome.kind === "failed" ? NO_ANSWER : `Sent — the link is on its way to ${address}.`);
+    // Offline, the card keeps the line `That didn't go through.` last, with
+    // Retry, in its own ink, never the snackbar (ApplicantFeed.md:63; round 87).
+    if (outcome.kind === "failed") {
+      setResendFailed(true);
+      return;
+    }
+    setResendFailed(false);
+    say(`Sent — the link is on its way to ${address}.`);
   };
 
   return (
@@ -220,6 +228,14 @@ function VerifyCard() {
       >
         Resend the link
       </button>
+      {resendFailed && (
+        <p role="alert" className="m-0 text-label-small" data-testid="verify_resend_failed">
+          {DIDNT_GO_THROUGH_ROW}{" "}
+          <InlineAction size="sm" onClick={() => void onResend()} testId="verify_resend_retry">
+            Retry
+          </InlineAction>
+        </p>
+      )}
       <Snackbar
         testId="verify-card-snackbar"
         message={snack?.message ?? null}

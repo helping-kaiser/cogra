@@ -458,7 +458,7 @@ describe("the stance control at rest", () => {
   });
 
   // THE VANTAGE LAW (stance-control.md, *A guest's view*, jakob 2026-10-13/14;
-  // readme §13; TagPage.md:55-57, ProfileOther.md:51-53).
+  // readme §13; TagPage.md:57-59, ProfileOther.md:51-53).
   describe("a guest's wide anchor names the borrowed view", () => {
     const words = () => screen.getByTestId(`${PREFIX}-words`);
     const guestWide = async (options: StubStanceOptions = {}) => {
@@ -811,7 +811,7 @@ describe("the hold", () => {
     expect(screen.getByTestId(`${PREFIX}-resting-exact`)).toHaveTextContent("+0.55 / +0.20");
   });
 
-  // KeptPicksSeal.md:61: the kept picks' seal closed while its batch signs —
+  // KeptPicksSeal.md:63: the kept picks' seal closed while its batch signs —
   // "each target's wait is carried by the closed ring around its face,
   // Signing… spoken from a visually hidden status and never drawn … AND NEVER
   // a line stands under a face for the wait".
@@ -1014,7 +1014,7 @@ describe("the hold", () => {
     await settle();
     await hold();
     const line = screen.getByTestId(`${PREFIX}-row-line`);
-    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(line).toHaveTextContent("Signing limit reached for now.");
     expect(line).toHaveAttribute("role", "status");
     expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
     expect(screen.getByTestId(`${PREFIX}-resting-face`)).toHaveTextContent("🫥");
@@ -1609,7 +1609,7 @@ describe("a dialog closed while its act signs", () => {
     await closeWalkBack();
     await act(async () => gate.answer("writeRule"));
     await settle();
-    expect(line()).toHaveTextContent("You can't sign right now.");
+    expect(line()).toHaveTextContent("Signing limit reached for now.");
     expect(line()).toHaveAttribute("role", "status");
     expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
   });
@@ -2061,6 +2061,10 @@ describe("the release that never commits", () => {
     });
     const explanation = screen.getByTestId(`${PREFIX}-explanation`);
     expect(explanation.querySelectorAll("p")).toHaveLength(4);
+    // Every text a `?` shows in place in a pad is content (design/readme.md:611,
+    // round 87): each of its lines selectable, the pad's controls not.
+    for (const line of explanation.querySelectorAll("p")) expect(line).toHaveClass("cg-selectable");
+    expect(screen.getByTestId(`${PREFIX}-explain`).className).not.toContain("cg-selectable");
     expect(explanation).toHaveTextContent("Letting go changes nothing. Set signs it, Cancel leaves without signing.");
     expect(explanation).toHaveTextContent("that's why the two faces can differ.");
     expect(explanation).toHaveTextContent("Walk it back takes everything you've said to nothing.");
@@ -2415,9 +2419,9 @@ describe("the pad as its masters draw it", () => {
     await pressSet();
     await settle();
     const notice = screen.getByTestId(`${PREFIX}-write-rule`);
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+      "Only so much can be signed in a short time. Nothing was signed or spent.",
     );
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.queryByTestId(`${PREFIX}-set`)).toBeNull();
@@ -4087,6 +4091,8 @@ describe("the alternate inputs", () => {
     });
     const lines = screen.getByTestId("stance-alt-explanation");
     expect(lines.querySelectorAll("p")).toHaveLength(4);
+    // Its help is content, as every `?` text is (design/readme.md:611, round 87).
+    for (const line of lines.querySelectorAll("p")) expect(line).toHaveClass("cg-selectable");
     expect(lines).toHaveTextContent("Two values, not one.");
     expect(lines).toHaveTextContent("Nothing is signed until you press Sign it.");
   });
@@ -4454,7 +4460,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     const notice = screen.getByTestId("stance-alt-write-rule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent("Nothing was signed or spent.");
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.getByTestId("stance-alt-write-rule-help")).toHaveAccessibleName("Why signing waits");
@@ -4530,7 +4536,7 @@ describe("round 21's waits, write rule and typed input", () => {
   });
 
   // SeveranceConfirm.md: "WHEN the write rule refuses the walk-back -> the
-  // dialog stays up with its pair AND the line You can't sign right now.
+  // dialog stays up with its pair AND the line Signing limit reached for now.
   // Nothing was signed or spent. stands where the fault line would AND Walk
   // it back dims AND NEVER a Retry stands".
   it("answers the write rule inside the walk-back in the quiet register, the act dimmed", async () => {
@@ -4548,7 +4554,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     const line = screen.getByTestId("severance-write-rule");
-    expect(line).toHaveTextContent("You can't sign right now. Nothing was signed or spent.");
+    expect(line).toHaveTextContent("Signing limit reached for now. Nothing was signed or spent.");
     expect(line).toHaveAttribute("role", "status");
     expect(line.className).toContain("text-on-surface-variant");
     expect(line.className).not.toContain("text-error");
@@ -4564,7 +4570,7 @@ describe("round 21's waits, write rule and typed input", () => {
   });
 
   // EmptySignConfirm.md: "WHEN the write rule refuses the empty sign -> the
-  // dialog stays up AND the line You can't sign right now. Nothing was signed
+  // dialog stays up AND the line Signing limit reached for now. Nothing was signed
   // or spent. stands where the fault line would ... AND Set it anyway dims
   // AND NEVER a Retry stands".
   it("answers the write rule inside the empty sign the same way", async () => {
@@ -4577,7 +4583,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     expect(screen.getByTestId("empty-sign-write-rule")).toHaveTextContent(
-      "You can't sign right now. Nothing was signed or spent.",
+      "Signing limit reached for now. Nothing was signed or spent.",
     );
     const proceed = screen.getByTestId("empty-sign-proceed");
     expect(proceed).toBeDisabled();
@@ -4636,7 +4642,7 @@ describe("the stance control over media (the stream's rail)", () => {
     await hold();
     expect(lines.at(-1)).toEqual({ kind: "writeRule" });
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
-    expect(screen.queryByText("You can't sign right now.")).toBeNull();
+    expect(screen.queryByText("Signing limit reached for now.")).toBeNull();
   });
 
   it("a_control_that_goes_takes_its_line_with_it", async () => {
@@ -4731,7 +4737,7 @@ describe("an applicant's stance face", () => {
 });
 
 // A GUEST'S FACES WEAR THE BORROWED VIEW'S OWN STANCE (FeedBare.md:7-9,
-// TagPage.md:73-81, GuestGate.md:11; the master's `anchorName`), read-only:
+// TagPage.md:75-83, GuestGate.md:11; the master's `anchorName`), read-only:
 // display, never a bundle, a projection, a severance, a kept pick or a write.
 describe("a guest's face wears the borrowed view's stance", () => {
   const HELD = { current: { pDirected: 0.55, pInterest: 0.2 }, records: 2, inert: false, severed: false };

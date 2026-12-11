@@ -30,10 +30,12 @@ function record(
   pair: [number, number],
   landedAt: string,
   to: string,
+  act: TraceRecord["act"] = "ORDINARY",
 ): TraceRecord {
   return {
     id,
     family,
+    act,
     author,
     landedAt,
     legs: [
@@ -68,7 +70,7 @@ function publish(author: TracePerson): TraceHop {
   return {
     pDirected: 0.1,
     pInterest: 0.1,
-    records: [record(`act:${author.id}:1:publish`, author, "PUBLISH", [0.1, 0.1], POST_CREATED, target.graphId)],
+    records: [record(`act:${author.id}:1:publish`, author, "PUBLISH", [0.1, 0.1], POST_CREATED, target.graphId, "GENESIS")],
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 // What became of a profile change after it was taken — the feed's source for
-// `Your profile change didn't land` (ProfileEdit.md:101: "WHEN a change that
+// `Your profile change didn't land` (ProfileEdit.md:103: "WHEN a change that
 // was taken never lands -> the did-not-land card Your profile change didn't
 // land arrives in the feed, ComposeExpired's family"; ComposeExpired.md:13).
 //

@@ -88,9 +88,9 @@ export const KEPT_PICKS_INVITES = "/invites?from=kept-picks";
 
 export const KEPT_APPROVAL_LINE = "An approval waits in your invites.";
 export const NOTHING_LEFT = "Nothing left to sign.";
-const WRITE_RULE_TITLE = "You can't sign right now";
+const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your picks are still kept.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your picks are still kept.";
 const BUG_TITLE = "This shouldn't have happened";
 const BUG_FACT =
   "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
@@ -163,7 +163,7 @@ export function KeptPicksView() {
   /** The account the batch was pressed as: the one whose batch a Close closes. */
   const pressedAs = useRef<string | null>(null);
   // The system's Back leaves the route mid-signing: the seal is closed, the
-  // batch goes on (KeptPicksSeal.md:59). A seal not signing closes nothing.
+  // batch goes on (KeptPicksSeal.md:61). A seal not signing closes nothing.
   useEffect(() => {
     closedRef.current = false;
     return () => {
@@ -279,7 +279,7 @@ export function KeptPicksView() {
   };
 
   /**
-   * From the press, every way out only closes the seal (KeptPicksSeal.md:57,
+   * From the press, every way out only closes the seal (KeptPicksSeal.md:59,
    * :59): it leaves for where the review was opened from, and the batch goes on.
    */
   const close = () => {
@@ -394,7 +394,7 @@ export function KeptPicksView() {
   });
   const note = slow ? SLOW_SIGNING_LINE : null;
   // From the press, Back reads Close and the X is named Close, never dimmed;
-  // every way out only closes the seal (KeptPicksSeal.md:57, :59).
+  // every way out only closes the seal (KeptPicksSeal.md:59, :61).
   const back = signing ? close : backToReview;
 
   return (

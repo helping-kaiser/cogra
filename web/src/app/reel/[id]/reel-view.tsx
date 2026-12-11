@@ -321,19 +321,24 @@ function Stream({ session }: { session: StreamSession }) {
   // closed (ReelMenu.md): each failed attempt raised once; Retry asks the
   // same removal again, and while it is out the stream shows no wait word.
   const raisedRemoval = useRef<RemovalEntry | null>(null);
+  // ONLY A FAILURE MADE WHILE THE STREAM IS OPEN rides its snackbar
+  // (ReelMenu.md:57): a removal that had already failed elsewhere keeps its
+  // line on the card where it failed when its clip comes on screen.
+  const removalStore = useRemovals();
+  const [failedBeforeOpen] = useState(() => removalStore.failedNow());
   const onRemovalFailed = useCallback(
     (entry: RemovalEntry, retry: () => void) => {
-      if (entry === raisedRemoval.current) return;
+      if (entry === raisedRemoval.current || failedBeforeOpen.has(entry)) return;
       raisedRemoval.current = entry;
       raise({ kind: "own-remove-failed", source: "removal", onRetry: retry });
     },
-    [raise],
+    [failedBeforeOpen, raise],
   );
   // A FAILURE'S SNACKBAR LEFT UNANSWERED — swiped, closed, Escape, or replaced
   // — simply goes. The law makes a hold's unanswered snackbar its row on
-  // `Didn't sign` (Reel.md, DidntSign.md), and that is not done here: the web
-  // has no `Didn't sign` page or store to keep the row in, so the hold is
-  // neither kept nor signed. A refusal and a removal never become a row.
+  // `Didn't sign` (Reel.md:163, DidntSign.md), and that is not done here: the
+  // pad's feeder into the `Didn't sign` store (`didnt-sign/rows.ts`) is not
+  // built yet, so the hold is neither kept nor signed. A refusal and a removal never become a row.
   const leaveFault = useCallback(() => {
     holdOwner.current = null;
     setFault(null);
@@ -531,6 +536,7 @@ function Stream({ session }: { session: StreamSession }) {
               onOpenComments={() => setCommentsOpen(true)}
               comments={comments}
               onCopied={() => notifyOver(LINK_COPIED)}
+              onLocked={(message) => notifyOver(message)}
               onOpenMenu={() => setMenuOpen(true)}
               onHoldLine={onHoldLine}
               onRemovalFailed={onRemovalFailed}
@@ -583,6 +589,7 @@ function Clip({
   onOpenComments,
   comments,
   onCopied,
+  onLocked,
   onOpenMenu,
   onHoldLine,
   onRemovalFailed,
@@ -594,6 +601,8 @@ function Clip({
   onOpenComments: () => void;
   comments: number;
   onCopied: () => void;
+  /** An applicant's face, told on the stream's own snackbar (Reel.md:181). */
+  onLocked: (message: string) => void;
   onOpenMenu: () => void;
   onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
@@ -775,6 +784,7 @@ function Clip({
             // No line beside the face: the stream's error snackbar says a
             // hold that did not sign or was refused (Reel.md).
             onLine={(line) => onHoldLine(post.id, line)}
+            onLocked={onLocked}
           />
         }
         comments={comments}

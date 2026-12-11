@@ -75,3 +75,74 @@ private fun actWords(family: TraceFamily, thing: String, carrier: String?, wrote
 
 /** A note's subject inside its sentence: `a deleted account` is capitalised only at the head. */
 private fun midSentence(who: String): String = if (who == noteSubject(null)) noteSubject(null, head = false) else who
+
+/**
+ * THE RECORDS' OWN WORDS (RankRecords.md:21-25; copy-voice *The records' own
+ * words*), one per [memberPairs] row, oldest first. The only record behind a
+ * step reads the step's own title; where two or more stand, each names the act
+ * it was — the first, a later one, a walk-back, the vouch, an edit or a
+ * withdrawal — in the step's voice: the second person for the reader's own step
+ * in their own view, the other form for another's and under a borrowed view.
+ * Every tag record reads the step's `Tagged it #saltmaps`; an un-tag carries no
+ * act of its own on the wire, so none reads `Un-tagged it` yet.
+ */
+fun recordTitles(path: TracePath, step: TraceStep, context: TraceContext): List<String> {
+    val records = memberPairs(path, step).map { it.record }
+    val title = stepTitle(path, step, context)
+    if (records.size < 2) return records.map { title }
+    val own = context.isOwn(giverOf(step, path))
+    val thing = thingName(path, step.to, context)
+    val carrier = step.through.firstOrNull()?.let { thingName(path, it, context) }
+    return records.mapIndexed { index, record ->
+        val place = when {
+            record.act == TraceAct.VOUCH -> RecordPlace.VOUCH
+            record.act == TraceAct.WALK_BACK -> RecordPlace.WALK_BACK
+            record.act == TraceAct.WITHDRAWAL -> RecordPlace.WITHDRAWAL
+            index == 0 -> RecordPlace.FIRST
+            else -> RecordPlace.LATER
+        }
+        recordWords(step.family(), place, own, thing, carrier) ?: title
+    }
+}
+
+/** A record's place among its step's records. */
+private enum class RecordPlace { FIRST, LATER, WALK_BACK, WITHDRAWAL, VOUCH }
+
+/** The word table's cell for [place], or null where the step's own title stands. */
+private fun recordWords(
+    family: TraceFamily?,
+    place: RecordPlace,
+    own: Boolean,
+    thing: String,
+    carrier: String?,
+): String? =
+    when (family) {
+        TraceFamily.AFFINITY -> feelingRecord(place, own, thing)
+        // `Published it` / `Wrote it` and `Replied to it` keep their title for the first record.
+        TraceFamily.PUBLISH -> if (place == RecordPlace.FIRST) null else "Edited it"
+        TraceFamily.REVIEW -> if (place == RecordPlace.FIRST) null else "Edited the reply to $thing"
+        TraceFamily.REFERENCE -> {
+            val where = carrier?.let { " in $it" }.orEmpty()
+            when (place) {
+                RecordPlace.WITHDRAWAL -> "Withdrew the citation$where"
+                RecordPlace.FIRST -> null
+                else -> "Added to the citation$where"
+            }
+        }
+        TraceFamily.TAG -> null
+        else -> opinionRecord(place, own, thing)
+    }
+
+private fun opinionRecord(place: RecordPlace, own: Boolean, thing: String): String = when (place) {
+    RecordPlace.VOUCH -> if (own) "You vouched for $thing" else "Vouched for $thing"
+    RecordPlace.WALK_BACK -> if (own) "You walked back your opinion of $thing" else "Walked back the opinion of $thing"
+    RecordPlace.FIRST -> if (own) "Your first opinion of $thing" else "First opinion of $thing"
+    else -> if (own) "You added to your opinion of $thing" else "Added to the opinion of $thing"
+}
+
+private fun feelingRecord(place: RecordPlace, own: Boolean, thing: String): String = when (place) {
+    RecordPlace.WALK_BACK ->
+        if (own) "You walked back how you feel about $thing" else "Walked back how they feel about $thing"
+    RecordPlace.FIRST -> if (own) "How you first felt about $thing" else "How they first felt about $thing"
+    else -> if (own) "You added to how you feel about $thing" else "Added to how they feel about $thing"
+}

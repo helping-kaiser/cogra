@@ -261,6 +261,75 @@ class TraceWordsTest {
         assertThat(recordsLineStands(ada.family(0, TraceFamily.AFFINITY).steps()[0])).isTrue()
     }
 
+    // RankRecords.md:9, :21-25; copy-voice *The records' own words*.
+    @Test
+    fun `the records stand oldest first, each naming the act it was`() {
+        val ada = ownAnswer().paths[0]
+        val step = ada.steps()[0]
+        assertThat(memberPairs(ada, step).map { it.record.id })
+            .containsExactly("act:u-sol:1:opinion:u-ada", "act:u-sol:0:opinion:u-ada").inOrder()
+        assertThat(recordTitles(ada, step, own))
+            .containsExactly("Your first opinion of @ada", "You added to your opinion of @ada").inOrder()
+        val lent = borrowedAnswer().paths[0]
+        assertThat(recordTitles(lent, lent.steps()[0], borrowed))
+            .containsExactly("First opinion of @ada", "Added to the opinion of @ada").inOrder()
+    }
+
+    @Test
+    fun `the only record behind a step reads the step's own title`() {
+        val ada = ownAnswer().paths[0]
+        assertThat(recordTitles(ada, ada.steps()[1], own)).containsExactly("Published it")
+    }
+
+    @Test
+    fun `a walk-back and the vouch name themselves`() {
+        val ada = ownAnswer().paths[0]
+        val acted = ada.records(0) { r ->
+            if (r.id.contains(":0:")) r.copy(act = TraceAct.WALK_BACK) else r.copy(act = TraceAct.VOUCH)
+        }
+        assertThat(recordTitles(acted, acted.steps()[0], own))
+            .containsExactly("You vouched for @ada", "You walked back your opinion of @ada").inOrder()
+        val lent = borrowedAnswer().paths[0].records(0) { r ->
+            if (r.id.contains(":0:")) r.copy(act = TraceAct.WALK_BACK) else r.copy(act = TraceAct.VOUCH)
+        }
+        assertThat(recordTitles(lent, lent.steps()[0], borrowed))
+            .containsExactly("Vouched for @ada", "Walked back the opinion of @ada").inOrder()
+    }
+
+    @Test
+    fun `a feeling's records read the pad's register`() {
+        val feeling = ownAnswer().paths[0].family(0, TraceFamily.AFFINITY)
+        val words = recordTitles(feeling, feeling.steps()[0], own)
+        assertThat(words[0]).startsWith("How you first felt about ")
+        assertThat(words[1]).startsWith("You added to how you feel about ")
+        val theirs = borrowedAnswer().paths[0].family(0, TraceFamily.AFFINITY)
+        val other = recordTitles(theirs, theirs.steps()[0], borrowed)
+        assertThat(other[0]).startsWith("How they first felt about ")
+        assertThat(other[1]).startsWith("Added to how they feel about ")
+    }
+
+    @Test
+    fun `an edit reads Edited it and every tag record reads alike`() {
+        val ada = ownAnswer().paths[0]
+        val edited = ada.withSecondRecord(1)
+        assertThat(recordTitles(edited, edited.steps()[1], own)).containsExactly("Published it", "Edited it").inOrder()
+        val tagged = edited.family(1, TraceFamily.TAG)
+        val tags = recordTitles(tagged, tagged.steps()[1], own)
+        assertThat(tags).hasSize(2)
+        assertThat(tags[0]).isEqualTo(tags[1])
+        assertThat(tags[0]).isEqualTo(stepTitle(tagged, tagged.steps()[1], own))
+    }
+
+    @Test
+    fun `a citation's later record adds to it and its withdrawal withdraws it`() {
+        val cited = ownAnswer().paths[0].withSecondRecord(1).family(1, TraceFamily.REFERENCE)
+        val words = recordTitles(cited, cited.steps()[1], own)
+        assertThat(words[0]).isEqualTo(stepTitle(cited, cited.steps()[1], own))
+        assertThat(words[1]).startsWith("Added to the citation")
+        val withdrawn = cited.records(1) { r -> if (r.id.endsWith(":edit")) r.copy(act = TraceAct.WITHDRAWAL) else r }
+        assertThat(recordTitles(withdrawn, withdrawn.steps()[1], own)[1]).startsWith("Withdrew the citation")
+    }
+
     @Test
     fun `the records' pairs add up to the step's pair`() {
         val ada = ownAnswer().paths[0]
@@ -290,6 +359,16 @@ class TraceWordsTest {
 
     /** The path with hop [hop]'s records of [family]. */
     private fun TracePath.family(hop: Int, family: TraceFamily): TracePath = records(hop) { it.copy(family = family) }
+
+    /** The path with a later record added to hop [hop], landed an hour after its first. */
+    private fun TracePath.withSecondRecord(hop: Int): TracePath = copy(
+        hops = hops.mapIndexed { i, h ->
+            if (i != hop) return@mapIndexed h
+            val first = h.records.first()
+            val later = first.copy(id = "${first.id}:edit", landedAt = first.landedAt.plusSeconds(3600))
+            h.copy(records = h.records + later)
+        },
+    )
 
     private fun TracePath.records(hop: Int, change: (TraceRecord) -> TraceRecord): TracePath =
         copy(hops = hops.mapIndexed { i, h -> if (i == hop) h.copy(records = h.records.map(change)) else h })

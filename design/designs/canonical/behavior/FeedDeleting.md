@@ -18,6 +18,6 @@ ALWAYS nothing is redacted and nothing is withdrawn GIVEN the account's confirme
 
 WHEN tap Cancel on feed.deletionBand -> the request is abandoned AND feed.deletionBand goes AND the snackbar reads Canceled — your account stays. AND NEVER the snackbar offers Undo AND NEVER a confirmation screen opens
 
-WHEN tap Cancel on feed.deletionBand GIVEN the reader is offline -> the network error answers
+WHEN tap Cancel on feed.deletionBand GIVEN the reader is offline -> feed.deletionBand stays AND the deletion still stands AND the line That didn't go through. stands last on feed.deletionBand, in the failure voice, with Retry at its end AND NEVER the snackbar carries the failure (jakob 2026-12-11)
 
 WHEN the deletion runs at its deadline GIVEN a session is on this device -> the reader lands signed out on the bare view AND the snackbar reads Your account is deleted. AND NEVER the sign-in screen opens

@@ -474,8 +474,8 @@ noun):
   browser until then, and you review every kept pick before it's
   signed.` — in the app, `…waits in this app until then…` (seam 245, ask
   17; new 2026-10-28, blessed (jakob 2026-11-10)).)*
-- **Why signing waits** (the write rule's notice — the seal
-  and the stance pad): There's a limit to how many signed actions can
+- **Why signing waits** (the signing limit's notice — the seal, the
+  stance pad and Edit profile's Save): There's a limit to how many signed actions can
   go through in a short time — it keeps the network safe from flooding.
   You've hit it for now. / Nothing was signed or spent, and your draft
   is kept. Try again in a little while. *(Blessed, jakob 2026-10-01 —
@@ -489,7 +489,24 @@ noun):
   jakob 2026-10-05); from a comment edit, `Nothing was signed or spent,
   and your edit is still here. Try again in a little while.` (the edit's
   blessed ending in the reply's sentence, jakob 2026-10-05).
-  Payer-neutral by the v1.0.0 scope cut.)*
+  Payer-neutral by the v1.0.0 scope cut. The title and the first
+  paragraph are the signing limit's, and every refusal by the write rule
+  opens them until the server names its cause (jakob 2026-12-11). With a
+  known waiting time the second paragraph reads `Nothing was signed or
+  spent, and your draft is kept. You can sign again in about 20
+  minutes.`, the figure `in about 3 hours` for a daily limit, its first
+  clause true per surface as above (jakob 2026-12-11); copy-only, waiting
+  for a waiting time on the wire.)*
+
+*Copy-only, drawn nowhere and so in no canvas's "? contents" note* (jakob
+2026-12-11): **Why signing costs** (the Layer 1 budget's notice): Every
+signed action is saved to the public record, and saving it is paid for
+from your budget. Right now your budget doesn't hold enough for this one.
+Nothing was signed or spent, and your draft is kept. The sentence on how
+to get more waits for jakob. It applies only once the server names
+"cannot cover" as its own answer (*The Layer 1 budget*, under *Faults by
+code*).
+
 - **Your backing on your post** (the one-axis pad on your own post —
   the seal's and a post edit's): Publishing also signs your backing of
   your own post — for or against, from a gentle 🙂 *(+0.10)* by
@@ -625,19 +642,12 @@ out (*Remove it*; never *Retry* — retrying cannot change the answer):
 
 - `That video is too big — a comment's video can be up to 50 MB.`
 - `That video is too big — a post's video can be up to 100 MB.`
-- `That picture is too big — a picture can be up to 10 MB.` — said at the
-  upload, the picture weighed as CoGra encodes it: on the post's details
-  step and on the comment's pictures, with `Remove it` alone (jakob
-  2026-12-09; `ComposeUploading`'s and `ReplyPictures`' `too-big`).
 - `That file isn't a picture or a video CoGra can read.`
 - `That file isn't a picture CoGra can read.` — the profile picture's
   crop, where a video is no answer either (*blessed (jakob
   2026-11-17)*). The picture's refusals stand on the crop, under the
   circle, with `Next` dimmed (`AvatarCrop`; the placement *blessed
-  (jakob 2026-11-17)*); the too-big one at `Next`, weighed as CoGra
-  encodes the picture, the picture and the zoom slider kept (jakob
-  2026-12-09), `Next` dimmed until the picture or its zoom changes
-  (jakob 2026-12-10).
+  (jakob 2026-11-17)*).
 - `A post carries pictures or one video, not both.`
 - `A comment carries pictures or one video, not both.`
 - `That GIF moves, and CoGra can't take a moving GIF here. A still one
@@ -671,7 +681,9 @@ absence of one, and the words path is silent the same way
 never MiB (jakob 2026-10-02). The limit enforced is the binary
 one — 50 MiB is 52.4 MB — so the number on screen under-promises and
 can never turn a file the product would have accepted into a refusal.
-The reverse, writing MiB, would be exact and unreadable.
+The reverse, writing MiB, would be exact and unreadable. A size's
+number and its unit never part across lines: a no-break space stands
+between them, `100 MB`, on every surface (jakob 2026-12-11).
 
 **A file is judged on its own before it is judged against the body.**
 Size and format answer first, the grammar second — so a video too big
@@ -1244,15 +1256,28 @@ a quick answer never flashes a word.
   16b + 22): a post, a reply, an edit, a profile or picture change, an
   opinion from a closed pad or dialog and the kept picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Vouch`, `Profile change` — with its own `Retry`, which
-  asks the same signing again; its wait reads `Signing…` on the row, and a
+  `Post`, `Comment`, `Edit`, `Opinion`, `Walk-back`, `Vouch`, `Profile
+  change` — the age counted from the press of the act, so a Retry that
+  fails again never moves it (`Walk-back · 5m`, jakob 2026-12-11, C1),
+  with its own `Retry`, which
+  asks the same signing again, and a fresh one only when nothing of the
+  first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
-  one row, `4 kept picks`. A vouch left behind a taken approval is a row
+  one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
+  `3h`, the name saying what it is. An opinion signed with no side reads
+  `Opinion`, and the rest of a batch that landed in part reads the kind of
+  what the batch was about (jakob 2026-12-11). A walk-back's `Retry` signs the walk-back. A pick whose dialog was never
+  asked: its `Retry` opens the pad where that thing lives, the post's
+  page, the profile, the tag's page or the comment in its thread (jakob
+  2026-12-11). A vouch left behind a taken approval is a row
   of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
   refused after `Close` reads `One picture didn't upload.` on the profile
-  change's row, with no `Retry`. The page empty reads `Nothing here yet.`
+  change's row, with no `Retry`; a post refused for a citation or tag
+  after `Close` reads `A citation or tag was refused. Open it to see.` on
+  its row, with no `Retry`, the row opening its draft at its seal where
+  the refusal stands (jakob 2026-12-11, A3). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger
@@ -1276,7 +1301,9 @@ a quick answer never flashes a word.
   `closedFailed`. On the stream a removal after `Close` shows no wait word,
   and its failure rides the error snackbar, `That didn't go through.` with
   `Retry`, never a row on `Didn't sign` (`ReelMenu`'s `own-remove-failed`;
-  jakob 2026-12-09).
+  jakob 2026-12-09), and only for a removal that failed while the stream
+  was open: one that failed elsewhere keeps its line on the card where it
+  failed (jakob 2026-12-10).
 - `Closing it…` · `Closing them…` and `That didn't go through.` with
   `Retry` — closing an application, or a link's applications, after
   `Close`: closing signs nothing either (`api-spec.md`,
@@ -1678,13 +1705,18 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   and a session's `Revoke` in Settings, last on the session's row; jakob
   2026-12-03, question 60 (a),
   **drawn** on `Settings`' `session` = `failed`): `That didn't go
-  through.` with `Retry`.
+  through.` with `Retry`. A card's row and a band take the card's shape,
+  the line last on the row or band: offline, the verify card's `Resend
+  the link` (`ApplicantFeed`), `Sign out everywhere else` on its row in
+  Settings, and `Cancel` on the deletion band (`FeedDeleting`,
+  `SettingsDeleting`) read `That didn't go through.` with `Retry` (jakob
+  2026-12-11; *copy-only*).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
   the line never says "try again" twice.
-- What is not a fault keeps its own vehicle: the write rule's and the
-  budget's notices, a refused staged act's row, a field's own line, a
+- What is not a fault keeps its own vehicle: the signing limit's notice
+  (and the Layer 1 budget's, copy-only), a refused staged act's row, a field's own line, a
   refused file's line with `Remove it` alone.
 - Three states, on every signing surface — seal, edit screen, pad, dialog
   (jakob 2026-11-30, 18a + 20). **It did not work**: an answered refusal, or
@@ -1699,7 +1731,8 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   locked exactly as while it signs: the way out reads `Close`, the fact rows
   and fields do not open, a pad's field does not move. `Close` leaves, and
   the act stands as a row on `DidntSign` in the same words, its `Retry`
-  asking first. **Drawn** on `NetworkError`'s, `PadFailed`'s,
+  asking first; an act whose no word back arrives only after `Close`
+  reads the same on its row (jakob 2026-12-11). **Drawn** on `NetworkError`'s, `PadFailed`'s,
   `SeveranceConfirm`'s and `EditCompose`'s `no-word-back` (*blessed (jakob
   2026-12-03, questions 9 and 10)*). A removal signs nothing and asking it
   again answers the same, so its dialog has the first state alone (round
@@ -1731,12 +1764,14 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   the error snackbar, the house bar with the error glyph before the
   message, the message in the bar's own ink (jakob 2026-12-09). A hold that
   did not sign, `That didn't sign.` with `Retry`; the write rule's refusal,
-  `You can't sign right now.`, no action, gone after 10 seconds; a hold
+  `Signing limit reached for now.`, no action, gone after 10 seconds; a hold
   that got no word back, `Can't reach the server — this may or may not
   have gone through.` with `Retry`, which asks the server first; a removal
-  after `Close` that did not go through, `That didn't go through.` with
-  `Retry`. With `Retry` it stays until answered or dismissed; a hold's
-  snackbar that leaves unanswered becomes its row on `Didn't sign`.
+  after `Close` that did not go through while the stream was open, `That
+  didn't go through.` with `Retry`. With `Retry` it stays until answered
+  or dismissed; a hold's snackbar that leaves unanswered becomes its row on
+  `Didn't sign`, and moving to another clip takes it with its clip, the
+  hold becoming its row the same way (jakob 2026-12-10).
   **Drawn** on `Reel`'s `unsigned`, `refused` and `no-word-back` and
   `ReelMenu`'s `own-remove-failed`; the close control where there is no
   swipe on their `device` = `desktop`.
@@ -1827,29 +1862,36 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   limits, the per-connection window and the login backoff, send one
   answer the device cannot tell apart, and both say the drawn line, `Too
   many tries in a row. Wait a moment, then try again.` (`SignInLimited`;
-  jakob 2026-12-03, question 58 (a)); every other visible one — the
-  registration, the reset and its link's check, the token confirms (the
-  verification link's landing among them, in the reset link check's shape,
-  the line over an outlined `Retry` in the screen's place, no mark and no
-  heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
-  `link` = `limited`, and with no answer the reset link's own line,
-  `link` = `fault`, *blessed (jakob 2026-12-03)*), and the email change's
-  request and resend once the account's mail budget is spent (jakob
-  2026-10-06) — says `Too many tries. Wait a little, then try again.`
-  (jakob 2026-10-05). The submit stays. A device lock the server will not
-  issue (ten an hour, or the account's live ones at their cap) answers a
-  sign-in or a restore that sets this device not to remember the account
-  (the box ticked) with the same
-  general line in the form's slot, never `That didn't send. Try again.`,
-  since trying again cannot help within the hour (question 38; **drawn** on
-  `SignIn`'s and `Restore`'s `lock` = `refused`). The Settings switch
-  that asks for one goes back and its row's second line reads the same
-  line in its sentence's place, no `Retry` (`Settings`' `lock` =
-  `refused`; the place *blessed (jakob 2026-12-03)*).
-  The eleventh report of a day reads the same general line in the
-  report's sheet, `Report` keeping its word and no `Retry` (question 37;
-  **drawn** on `ReportConfirm`'s and `FeedReportConfirm`'s `limited`). An
-  upload's is on the row, the
+  jakob 2026-12-03, question 58 (a)). `Too many tries` stands only where
+  a person tried again: sign-in, codes, links, the password and the reset
+  (jakob 2026-12-11). There the line is `Too many tries. Wait a little,
+  then try again.` (jakob 2026-10-05): the reset and its link's check,
+  the token confirms (the verification link's landing among them, in the
+  reset link check's shape, the line over an outlined `Retry` in the
+  screen's place, no mark and no heading; question 59; **drawn** on
+  `Verified`'s and `VerifiedApp`'s `link` = `limited`, and with no answer
+  the reset link's own line, `link` = `fault`, *blessed (jakob
+  2026-12-03)*), the deletion link's confirm and the password's check
+  before a change. The registration says the same line; whether it is a
+  retry waits for jakob (backlog 400). What is not a retry reads `You've
+  reached the limit for now. Try again in a little while.` (jakob
+  2026-12-11): the email change's request and resend once the account's
+  mail limit is reached, the deletion's mail and its resend, a device
+  lock, a report, and, *copy-only*, the display name's check at Save and
+  a limit on a read once either has one. The submit stays. A device lock
+  the server will not issue (ten an hour, or the account's live ones at
+  their cap) answers a sign-in or a restore that sets this device not to
+  remember the account (the box ticked) with that line in the form's
+  slot, never `That didn't send. Try again.`, since trying again cannot
+  help within the hour (question 38; **drawn** on `SignIn`'s and
+  `Restore`'s `lock` = `refused`). The Settings switch that asks for one
+  goes back and its row's second line reads the same line in its
+  sentence's place, no `Retry` (`Settings`' `lock` = `refused`; the place
+  *blessed (jakob 2026-12-03)*); the sign-out that keeps the key locked
+  says it in its dialog (`SignOutConfirm`). The eleventh report of a day
+  reads it in the report's sheet, `Report` keeping its word and no
+  `Retry` (question 37; **drawn** on `ReportConfirm`'s and
+  `FeedReportConfirm`'s `limited`). An upload's is on the row, the
   upload's own fault: `One picture didn't upload.` or a clip's `That
   video didn't upload.`, with `Retry` (*A clip that didn't upload*).
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
@@ -1903,53 +1945,73 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   Retry signs again. *Copy-only.*
 - `STAGED_WRITE_EXPIRED` — the did-not-land notice in the shell: `Your
   post didn't land` (`ComposeExpired`).
-- `SIGNING_BUDGET` — the budget refusal's own code and sentence (jakob
-  2026-10-16, PR-97; it names the hourly budget and its reset, never a
-  balance): `That's this hour's signing budget used. Try again in
-  about {n} minutes — nothing was signed or spent, and your draft is
-  kept.` — the `{n}` from the wire's retry-after; while the wire
-  carries none, the timeless fallback `That's this hour's signing
-  budget used. Try again in a little while — nothing was signed or
-  spent, and your draft is kept.` The last clause swaps per surface
-  exactly as `WRITE_RULE_FAILED`'s does (a reply's, an edit's and a
-  pad's truths). Same vehicle as `WRITE_RULE_FAILED`: a notice, never
-  the failure voice, no Retry. *(Both sentences blessed jakob
-  2026-10-16.)*
-- `WRITE_RULE_FAILED` — a notice. On a seal it is `You can't sign
-  right now` over `Each signing is paid for, and there's only so much
-  to go around at a time. Nothing was signed or spent — your draft is
-  kept.`, with `Keep the draft, sign later` under it, and the panel's
-  own "?" opening `Why signing waits` (*The "?" dialogs*). **Drawn** on
-  `WriteRuleFailed`. Reached from a reply's seal, which keeps no draft
-  (readme §13, *The reply pack*), the fact's last clause swaps to what is true
-  there: `Nothing was signed or spent — your reply is still here.`,
-  and the way out under the panel reads `Not now`, back to the reply's
-  seal with the words still there (jakob 2026-10-01). Reached from the
-  kept picks' seal, the same mirror: `Nothing was signed or spent — your
-  picks are still kept.` and `Not now`, back to the review (jakob
-  2026-10-02; *blessed (jakob 2026-10-02)*). Reached from a comment edit,
-  which keeps no draft either, the reply's mirror: `Nothing was signed or
-  spent — your edit is still here.` and `Not now`, back to the edit with
-  the changes as they were (jakob 2026-10-05; the ending *blessed (jakob
-  2026-10-05)*). Reached from a post edit — which keeps no draft since
-  the discard round — the same mirror: `Nothing was signed or spent —
-  your edit is still here.` and `Not now`, back to the edit with the
-  batch as it was (*blessed (jakob 2026-10-16)*). The words name no payer (the v1.0.0 scope cut). On a pad the same panel stands where the
-  landing line and Set were, in `PadKeyAbsent`'s shape: `You can't sign
-  right now` over `Each signing is paid for, and there's only so much
-  to go around at a time. Nothing was signed or spent.` — a pad has no
-  draft — with the same "?" and `Not now` under it; the pick is not
-  kept. **Drawn** on `PadWriteRule`; the alternates' dialog carries the
-  same panel and `Not now` where its landing line and action row were (the
-  alternates card). On a hold's row the quiet line
-  reads `You can't sign right now.` in the pending marker's register,
-  never the failure voice, with no Retry. **Drawn** on `RowWriteRule`. In
-  a dialog raised over the pad — the walk-back, the empty sign — the row's
-  words take the fault line's place with the fact the cost line above
-  raises, `You can't sign right now. Nothing was signed or spent.`, in the
+- `WRITE_RULE_FAILED` — a notice, the signing limit's. One code carries
+  every refusal by the write rule, and until the server names its cause
+  every one of them reads the limit's words; the Layer 1 budget's wait for
+  the server's separate answer (*The Layer 1 budget*, below; jakob
+  2026-12-11). A voucher's limit of 20 funded admissions a day is a rate
+  limit too, so the approval pad reads the same words (jakob 2026-12-11).
+  On a seal it is `You've reached the signing limit` over
+  `Only so much can be signed in a short time. Nothing was signed or
+  spent — your draft is kept.`, with `Keep the draft, sign later` under
+  it, and the panel's own "?" opening `Why signing waits` (*The "?"
+  dialogs*). **Drawn** on `WriteRuleFailed`. Reached from a reply's seal,
+  which keeps no draft (readme §13, *The reply pack*), the fact's last
+  clause swaps to what is true there: `Nothing was signed or spent — your
+  reply is still here.`, and the way out under the panel reads `Not now`,
+  back to the reply's seal with the words still there (jakob 2026-10-01).
+  Reached from the kept picks' seal, the same mirror: `Nothing was signed
+  or spent — your picks are still kept.` and `Not now`, back to the
+  review (jakob 2026-10-02; *blessed (jakob 2026-10-02)*). Reached from a
+  comment edit, which keeps no draft either, the reply's mirror:
+  `Nothing was signed or spent — your edit is still here.` and `Not now`,
+  back to the edit with the changes as they were (jakob 2026-10-05; the
+  ending *blessed (jakob 2026-10-05)*). Reached from a post edit — which
+  keeps no draft since the discard round — the same mirror: `Nothing was
+  signed or spent — your edit is still here.` and `Not now`, back to the
+  edit with the batch as it was (*blessed (jakob 2026-10-16)*). The
+  profile and picture seals keep no draft: their fact ends `Nothing was
+  signed or spent.` The words name no payer (the v1.0.0 scope cut). On a
+  pad the same panel stands where the landing line and Set were, in
+  `PadKeyAbsent`'s shape: `You've reached the signing limit` over `Only
+  so much can be signed in a short time. Nothing was signed or spent.` —
+  a pad has no draft — with the same "?" and `Not now` under it; the pick
+  is not kept. **Drawn** on `PadWriteRule`; the alternates' dialog carries
+  the same panel and `Not now` where its landing line and action row were
+  (the alternates card). On a hold's row the quiet line reads `Signing
+  limit reached for now.` in the pending marker's register, never the
+  failure voice, with no Retry. **Drawn** on `RowWriteRule`. In a dialog
+  raised over the pad — the walk-back, the empty sign — the row's words
+  take the fault line's place with the fact the cost line above raises,
+  `Signing limit reached for now. Nothing was signed or spent.`, in the
   same quiet register; the act dims and no Retry is offered (seam 245, ask
-  15). **Drawn** on `SeveranceConfirm`'s `answer` chip. *(New 2026-10-28,
-  blessed (jakob 2026-11-10).)*
+  15). **Drawn** on `SeveranceConfirm`'s `answer` chip. Edit profile's
+  Save and the stream say the row's words (*Edit profile*, and the stream
+  under *No answer at all*). The one-line places never carry a waiting
+  time (jakob 2026-12-11). *(The layout new 2026-10-28, blessed (jakob
+  2026-11-10); the words jakob 2026-12-11.)*
+- **The signing limit's waiting time** — *copy-only*, waiting for a
+  waiting time on the wire: the signing limit answers `WRITE_RULE_FAILED`
+  and carries none today. With a known time the notice's fact reads
+  `Only so much can be signed in a short time. You can sign again in
+  about 20 minutes. Nothing was signed or spent — your draft is kept.`,
+  the figure `in about 3 hours` for a daily limit, the last clause
+  swapping per surface as above, and the "?"'s second paragraph takes the
+  time (*The "?" dialogs*). The one-line places stay without it (jakob
+  2026-12-11).
+- **The Layer 1 budget** — *copy-only*, drawn nowhere, no law line (jakob
+  2026-12-11). These words apply only once the server names "cannot
+  cover" as its own answer; until then every refusal by the write rule
+  reads the signing limit's. "Budget" names the Layer 1 side alone, and
+  "limit" CoGra's (jakob 2026-12-11).
+  - A notice: `Your budget can't cover this` over `Each signed action is
+    paid for, and your budget doesn't hold enough for this one. Nothing
+    was signed or spent — your draft is kept.`
+  - A one-line place: `Your budget can't cover this.`
+  - The standing band on the feed (jakob 2026-12-04, question 25): `Your
+    budget can't cover signing right now`. Its second line and its action
+    wait for jakob (backlog 367).
+  - Its "?": `Why signing costs` (*The "?" dialogs*).
 - **One staged act refused** (the field-level refusal on
   `references.<index>.target`; jakob 2026-10-01). A target that landed
   never stops answering, so two cases exist, and they read nothing
@@ -2583,7 +2645,7 @@ your account keeps the address it has, and a reset still goes there.`
   wrong-code line's place until a fresh one is sent: `Too many tries —
   for safety we have disabled your current code. Resend sends a fresh
   one.` (*new 2026-10-06, blessed (jakob 2026-10-06)*).
-- A spent mail budget answers the request and `Resend` with
+- A reached mail limit answers the request and `Resend` with
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
 - With the code confirmed and the link still owed, one quiet line under
@@ -2964,12 +3026,12 @@ words, recorded so the registry is whole:
   prepare the change and opens the seal once that passes; nothing is
   signed before the seal's own commit (jakob 2026-12-09, 2026-12-10). A
   reserved display name is refused there, on the Display name field, as
-  `That name isn't available.`, and Save dims until the name is changed
-  (jakob 2026-12-10). The write rule's refusal there stands on Save as
-  `You can't sign right now.` in the row's quiet register, with a "?"
+  `That name isn't available.`, and Save dims until the field is edited,
+  any edit (jakob 2026-12-10, 2026-12-11). The write rule's refusal there stands on Save as
+  `Signing limit reached for now.` in the row's quiet register, with a "?"
   opening `Why signing waits`, and Save dims, nobody sent to the seal
-  (jakob 2026-11-17), until the next staged change or the next opening of
-  the edit (C1), which gets one fresh try (jakob 2026-12-09). A refusal
+  (jakob 2026-11-17), until a newly staged change, never an undone one, or the next opening of
+  the edit (C1), which gets one fresh try (jakob 2026-12-09, 2026-12-11). A refusal
   at the seal's own commit is the seal's to say (`ProfileEditSeal`).
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives
@@ -4007,14 +4069,48 @@ hold for a reader who has never turned the digits on.
 
 **The floor's two lines**: `The two records behind your opinion of @ada.`
 (an opinion's and a feeling about a topic's alone: a publish, comment,
-citation or tag step has one record and no line over it, its row saying
-what it is; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
+citation or tag step has no line over its records, each row saying the
+act it was; *jakob 2026-12-07, point 7 (a)*; the feeling's reads `The two
 records behind how you feel about #saltmaps.`, *jakob 2026-12-09,
 question 10*) and `These records are public. Anyone can run the same sum and land on
 the same number.` The second is the sentence the whole drill-down exists
 for, and it is a fact rather than a boast — the spec binds every
 implementation to compute the sum exactly rather than sample it, which is
 what makes it true.
+
+**The records' own words** (*jakob 2026-12-10, records 1 to 3; 2026-12-11,
+B3, c2, records 4 and small point 5*). Under a step the floor lists one row
+per record, oldest first, and each row names the act it was. The only
+record behind a step reads the step's own title. Where two or more stand,
+each reads its place among them, in the step's voice and for its giver:
+the second person for the reader's own step in their own feed, the other
+form for another's step and under a borrowed view. A later record holds
+the change it added, not the new value, so it reads `added to`, never
+`changed`.
+
+| Step | The first of several | A later record | A walk-back, an edit, an un-tag, a withdrawal | The vouch |
+|---|---|---|---|---|
+| Opinion | `Your first opinion of @ada` · `First opinion of @tobias` | `You added to your opinion of @ada` · `Added to the opinion of @tobias` | `You walked back your opinion of @ada` · `Walked back the opinion of @tobias` | `You vouched for @ada` · `Vouched for @tobias` |
+| Feeling about a topic | `How you first felt about #saltmaps` · `How they first felt about #saltmaps` | `You added to how you feel about #saltmaps` · `Added to how they feel about #saltmaps` | `You walked back how you feel about #saltmaps` · `Walked back how they feel about #saltmaps` | |
+| `Published it` | `Published it` | | an edit: `Edited it` | |
+| `Wrote it` | `Wrote it` | | an edit: `Edited it` | |
+| `Replied to it` | `Replied to it` | | an edit: `Edited the reply to it` | |
+| A citation | the step's title, as `Cited it in "The long way home"` | `Added to the citation in "The long way home"` | a withdrawal: `Withdrew the citation in "The long way home"` | |
+| A tag | `Tagged it #saltmaps` | `Tagged it #saltmaps` | an un-tag: `Un-tagged it #saltmaps` | |
+
+A tag's records read alike, the first and a later one both `Tagged it
+#saltmaps` ("just "Tagged it #saltmaps" is fine"): `again` would read as
+if the tag had been taken off and put back, and two such rows are told
+apart by their ages and their pairs. A citation's step lists the records
+of the one citation that reaches the thing it leads to, `Cited it in your
+comment` · `Cited it in @genesis's comment`; another citation the same
+comment or post makes is never listed under it, since a path follows one
+act whole, never the legs of two. The publish, writing and reply rows
+read the same in both voices, as their step titles do. The chronicle
+keeps its own rule: there a revision reads the same (*The chronicle's
+verbs, one per family it lists*).
+Families this table does not name (owner, join request, accept, ratify,
+send, bid, invitation, participant) are not worded yet (backlog 399).
 
 **Carried over — blessed by use (jakob 2026-10-06)**, the trace's
 furniture: level one's list is labelled `Strongest first` (`FeedEntry`),
@@ -4051,8 +4147,9 @@ path's step rows a step another person gave reads without that person's
 handle, since the faces above the steps say who gave it (jakob
 2026-11-30). A thing with no title is named by its kind, `your comment`,
 `@genesis's comment`, and an untitled post `your post`, `@genesis's
-post`; a comment citing the reached post reads with its writing as one
-step (jakob 2026-12-09, hand test H8). Each family's words: an opinion
+post`; a comment citing the reached post is one step, the comment's one
+citation record walked whole, from its author through the comment to the
+cited post (jakob 2026-12-09, hand test H8; jakob 2026-12-11). Each family's words: an opinion
 `Your opinion of @ada` / `Opinion of @tobias`; a
 publish `Published it`, a comment reached through its writing `Wrote
 it`; a comment passed through to what it answers `Replied to it`; a
@@ -4203,7 +4300,12 @@ singular, the numeral kept, as `1 kept pick waiting`), with a "?" at its end,
 content is gone, but the thing is still there, so the tag counts it.` and
 `This list follows your feed's filter: while Removed is off there, removed
 things are left out here.` *Blessed (jakob 2026-12-04, questions 2 (a) and
-3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip.
+3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip. A tag card whose every
+thing was removed keeps its why-line and reads the same quiet line in the
+glimpse's place, `2 removed things aren't shown.`, `1 removed thing isn't
+shown.` for one: the number in it is the count, with no age beside it,
+and no removed thing named (jakob 2026-12-11, A4 (b) and small point 2).
+**Drawn** on `FeedTagShapes`.
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.

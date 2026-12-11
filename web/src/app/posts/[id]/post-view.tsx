@@ -570,7 +570,7 @@ export function PostView({
         aimReply={aimReply}
         node={{ path: "postDetail.threadSheet" }}
         // Its doors return here, opened with this detail's own origin, the
-        // thread up as the reader left it (TagPage.md:89, ProfileOther.md:105).
+        // thread up as the reader left it (TagPage.md:91, ProfileOther.md:109).
         from={from}
         overDetail
         resume={resumed}

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -435,13 +436,19 @@ internal fun HelpInPlace(
             .fillMaxWidth()
             .testTag(testTag),
     ) {
-        lines.forEach { line ->
-            // A pad's help line wraps; the tag or handle it names is one unit (round 63).
-            NameInText(
-                text = line,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // Help shown in place is selectable, as every text a `?` shows; the
+        // pad's controls stay chrome (design/readme.md §4, jakob 2026-12-11, b2).
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
+                lines.forEach { line ->
+                    // A pad's help line wraps; the tag or handle it names is one unit (round 63).
+                    NameInText(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         CograButton(
             text = back,

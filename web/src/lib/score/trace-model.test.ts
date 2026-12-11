@@ -31,6 +31,7 @@ import {
   pathValue,
   placeNote,
   recordAge,
+  recordWhat,
   recordsLineStands,
   recordsNote,
   spokenTrace,
@@ -206,6 +207,7 @@ describe("a two-legged record reads as one step (RankPath.md:13; SR-G4)", () => 
           {
             id: "act:u-ada:4:review",
             family: "REVIEW" as const,
+            act: "GENESIS" as const,
             author: ADA,
             landedAt: new Date(NOW - 3_600_000).toISOString(),
             legs: [
@@ -292,6 +294,40 @@ describe("level four (RankRecords.md)", () => {
     );
   });
 
+  // RankRecords.md:7, :9 — one row per record, oldest first.
+  it("the_records_under_a_step_stand_oldest_first", () => {
+    const pairs = memberPairs(ada, first);
+    expect(pairs).toHaveLength(2);
+    expect(recordAge(pairs[0]!.record, NOW)).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+    expect(recordAge(pairs[1]!.record, NOW)).toBe("8d");
+    expect([pairs[0]!.pDirected, pairs[1]!.pDirected]).toEqual([0.1, 0.45]);
+  });
+
+  // RankRecords.md:21, :23 — two records name their acts, in the step's voice
+  // and for its giver; the board's own pair (`Your first opinion of @ada`,
+  // `You added to your opinion of @ada`).
+  it("each_record_names_the_act_it_was_in_the_steps_voice", () => {
+    const pairs = memberPairs(ada, first);
+    expect(pairs.map((_, i) => recordWhat(ada, first, own, pairs, i))).toEqual([
+      "Your first opinion of @ada",
+      "You added to your opinion of @ada",
+    ]);
+    const lent = borrowedAnswer().paths[0]!;
+    const lentStep = stepsOf(lent)[0]!;
+    const lentPairs = memberPairs(lent, lentStep);
+    expect(lentPairs.map((_, i) => recordWhat(lent, lentStep, borrowed, lentPairs, i))).toEqual([
+      "First opinion of @ada",
+      "Added to the opinion of @ada",
+    ]);
+  });
+
+  it("a_single_record_reads_its_steps_title (RankRecords.md:21)", () => {
+    const publish = stepsOf(ada)[1]!;
+    const pairs = memberPairs(ada, publish);
+    expect(pairs).toHaveLength(1);
+    expect(recordWhat(ada, publish, own, pairs, 0)).toBe("Published it");
+  });
+
   it("the clipped floor's line is the drawn one", () => {
     expect(CLIPPED_RECORDS).toBe(
       "Added up, these go past the limit an opinion can reach, so the step carries the limit.",
@@ -318,7 +354,7 @@ describe("the step row's words against the note's (RankPath.md:21-37; RankHop.md
     return {
       pDirected: 0.4,
       pInterest: 0.2,
-      records: [{ id, family, author, landedAt: POST_CREATED, legs: [] }],
+      records: [{ id, family, act: "ORDINARY", author, landedAt: POST_CREATED, legs: [] }],
     };
   }
   /** `start → giver`, then the giver's one- or two-legged record of `family` into the post. */
@@ -498,12 +534,13 @@ describe("the step row's words against the note's (RankPath.md:21-37; RankHop.md
     });
   });
 
-  // RankRecords.md:5 ALWAYS no line stands over the record … GIVEN the step is
-  // a publish, a comment, a citation or a tag (jakob 2026-12-07, point 7 (a)).
+  // RankRecords.md:5 ALWAYS no line stands over the records … GIVEN the step
+  // is a publish, a comment, a citation or a tag (jakob 2026-12-07, point 7
+  // (a); jakob 2026-12-10, records 3).
   it("the records' line is an opinion's alone (RankRecords.md:3-5)", () => {
     const law = readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", "RankRecords.md"), "utf8");
     expect(law).toContain(
-      "ALWAYS no line stands over the record, its row saying what it is GIVEN the step is a publish, a comment, a citation or a tag, one record behind it",
+      "ALWAYS no line stands over the records, each row naming the act it was GIVEN the step is a publish, a comment, a citation or a tag",
     );
     const ada = ownAnswer().paths[0]!;
     expect(recordsLineStands(stepsOf(ada)[0]!)).toBe(true);
@@ -511,5 +548,173 @@ describe("the step row's words against the note's (RankPath.md:21-37; RankHop.md
     for (const family of ["REVIEW", "REFERENCE", "TAG"] as const) {
       expect(recordsLineStands(stepsOf(into(SOL, ADA, family))[1]!)).toBe(false);
     }
+  });
+
+  // RankRecords.md:23-25, copy-voice *The records' own words*: each family's
+  // records, two or more behind the step, in both voices.
+  describe("the records' own words (RankRecords.md:23-25)", () => {
+    const DAY = 86_400_000;
+    /** `giver`'s records of `family` into the post, oldest first by `ages` in days. */
+    function many(
+      giver: TracePerson,
+      family: TraceRecord["family"],
+      acts: { act: TraceRecord["act"]; pair?: [number, number]; age: number }[],
+      through?: TraceNode,
+    ): { path: TracePath; words: (c: TraceContext) => string[] } {
+      // Delivered newest first, so the order the rows take is the model's own.
+      const records: TraceRecord[] = acts
+        .map(({ act, pair = [0.2, 0.1], age }, i) => ({
+          id: `act:${giver.id}:${i}:${family}`,
+          family,
+          act,
+          author: giver,
+          landedAt: new Date(NOW - age * DAY).toISOString(),
+          legs: [
+            {
+              role: "A" as const,
+              sourceId: `addr:${giver.id}`,
+              targetId: through?.graphId ?? TARGET.graphId,
+              pDirected: pair[0],
+              pInterest: pair[1],
+              censusUnknown: false,
+            },
+            ...(through
+              ? [
+                  {
+                    role: "T" as const,
+                    sourceId: through.graphId,
+                    targetId: TARGET.graphId,
+                    pDirected: pair[0],
+                    pInterest: pair[1],
+                    censusUnknown: false,
+                  },
+                ]
+              : []),
+          ],
+        }))
+        .reverse();
+      const hopOf: TraceHop = { pDirected: 0.4, pInterest: 0.2, records };
+      const opening = hop(`act:${SOL.id}:1:opinion`, SOL, "OPINION");
+      const path: TracePath = {
+        nodes: through ? [at(SOL), at(giver), through, TARGET] : [at(SOL), at(giver), TARGET],
+        sign: 1,
+        contribution: 1,
+        hops: [opening, ...(through ? [hopOf, hopOf] : [hopOf])],
+      };
+      const step = last(path);
+      return {
+        path,
+        words: (c) => {
+          const pairs = memberPairs(path, step);
+          return pairs.map((_, i) => recordWhat(path, step, c, pairs, i));
+        },
+      };
+    }
+
+    it("an opinion: the first, a later one, a walk-back and the vouch, both voices", () => {
+      const { words } = many(ADA, "OPINION", [
+        { act: "VOUCH", age: 9 },
+        { act: "ORDINARY", age: 5 },
+        { act: "ORDINARY", age: 3 },
+        { act: "WALK_BACK", pair: [0, 0], age: 1 },
+      ]);
+      const mine = many(SOL, "OPINION", [
+        { act: "ORDINARY", age: 9 },
+        { act: "ORDINARY", age: 5 },
+        { act: "WALK_BACK", pair: [0, 0], age: 1 },
+      ]);
+      expect(words(ctx)).toEqual([
+        "Vouched for it",
+        "Added to the opinion of it",
+        "Added to the opinion of it",
+        "Walked back the opinion of it",
+      ]);
+      expect(mine.words(ctx)).toEqual([
+        "Your first opinion of it",
+        "You added to your opinion of it",
+        "You walked back your opinion of it",
+      ]);
+      expect(many(SOL, "OPINION", [{ act: "VOUCH", age: 9 }, { act: "ORDINARY", age: 2 }]).words(ctx)[0]).toBe(
+        "You vouched for it",
+      );
+    });
+
+    it("a feeling about a topic: how they first felt, added to, walked back", () => {
+      const { words } = many(ADA, "AFFINITY", [
+        { act: "ORDINARY", age: 9 },
+        { act: "ORDINARY", age: 5 },
+        { act: "WALK_BACK", pair: [0, 0], age: 1 },
+      ]);
+      expect(words(ctx)).toEqual([
+        "How they first felt about it",
+        "Added to how they feel about it",
+        "Walked back how they feel about it",
+      ]);
+      expect(many(SOL, "AFFINITY", [{ act: "ORDINARY", age: 9 }, { act: "ORDINARY", age: 2 }]).words(ctx)).toEqual([
+        "How you first felt about it",
+        "You added to how you feel about it",
+      ]);
+      // Under a borrowed view even the lender's own step takes the other form.
+      expect(many(SOL, "AFFINITY", [{ act: "ORDINARY", age: 9 }, { act: "ORDINARY", age: 2 }]).words(lent)[0]).toBe(
+        "How they first felt about it",
+      );
+    });
+
+    it("a publish and a reply: the first reads the step's title, an edit its own words", () => {
+      expect(
+        many(ADA, "PUBLISH", [{ act: "GENESIS", age: 9 }, { act: "ORDINARY", age: 2 }]).words(ctx),
+      ).toEqual(["Published it", "Edited it"]);
+      expect(
+        many(ADA, "PUBLISH", [{ act: "GENESIS", age: 9 }, { act: "ORDINARY", age: 2 }]).words({
+          ...ctx,
+          targetKind: "comment",
+        }),
+      ).toEqual(["Wrote it", "Edited it"]);
+      expect(many(ADA, "REVIEW", [{ act: "GENESIS", age: 9 }, { act: "ORDINARY", age: 2 }]).words(ctx)).toEqual([
+        "Replied to it",
+        "Edited the reply to it",
+      ]);
+    });
+
+    it("a citation: the step's title, added to, withdrew", () => {
+      const { words } = many(
+        ADA,
+        "REFERENCE",
+        [
+          { act: "ORDINARY", age: 9 },
+          { act: "ORDINARY", age: 5 },
+          { act: "WITHDRAWAL", pair: [0, 0], age: 1 },
+        ],
+        CITING,
+      );
+      expect(words(ctx)).toEqual([
+        'Cited it in "The long way home"',
+        'Added to the citation in "The long way home"',
+        'Withdrew the citation in "The long way home"',
+      ]);
+    });
+
+    // :25 — every tag record reads Tagged it #…, first and later alike; a tag
+    // record at (0, 0) is the un-tag (hashtag.md §4), one parameter at zero is
+    // still a claim and reads as the tag.
+    it("a tag: Tagged it #saltmaps every time, and the un-tag at (0, 0)", () => {
+      const { words } = many(
+        ADA,
+        "TAG",
+        [
+          { act: "ORDINARY", age: 9 },
+          { act: "ORDINARY", age: 5 },
+          { act: "ORDINARY", pair: [0, 0.4], age: 3 },
+          { act: "ORDINARY", pair: [0, 0], age: 1 },
+        ],
+        TOPIC,
+      );
+      expect(words(ctx)).toEqual([
+        "Tagged it #saltmaps",
+        "Tagged it #saltmaps",
+        "Tagged it #saltmaps",
+        "Un-tagged it #saltmaps",
+      ]);
+    });
   });
 });

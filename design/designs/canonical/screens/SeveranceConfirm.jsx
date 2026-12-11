@@ -54,7 +54,7 @@
    is the dialog as the pick raises it. `writeRule` is the same dialog after
    its own `Walk it back` met the write rule: the pre-check staged nothing and spent
    nothing, so this is a notice, not a fault, and it answers in the register
-   the row already speaks — `You can't sign right now.`, quiet, in the
+   the row already speaks — `Signing limit reached for now.`, quiet, in the
    pending marker's ink, with the one fact the cost line above it makes a
    reader ask: `Nothing was signed or spent.` It stands where the fault line
    would. NO RETRY: asking again at once meets the same answer, so `Walk it

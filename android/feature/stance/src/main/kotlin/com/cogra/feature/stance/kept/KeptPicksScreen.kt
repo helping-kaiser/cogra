@@ -536,7 +536,7 @@ private fun SealPair(point: StancePoint, axes: StanceAxes) {
  * The seal's foot in its states: the write rule's notice with `Not now`, the
  * bug notice with `Try again`, `Report a problem` and `Not now`, or the commit
  * — `Sign the picks` over `Back`, with the fault line and `Retry` where no
- * answer reached the seal (KeptPicksSeal.md:27-:39).
+ * answer reached the seal (KeptPicksSeal.md:27-:41).
  */
 @Composable
 private fun SealFoot(

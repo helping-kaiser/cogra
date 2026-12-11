@@ -62,6 +62,7 @@ import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.CollapsingTopBanner
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
@@ -171,6 +172,8 @@ fun FeedRoute(
      * Null routes it through [onOpenTopic].
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,
+    /** A post opened from inside the comments sheet (`Back to the comments`, PostDetail.md:75); null: [onOpenPost]. */
+    onOpenCommentPost: ((String) -> Unit)? = null,
     /**
      * The band's chats affordance. Null draws no control: the signed-in
      * reader's chat surface is an explicit gap on the canvas
@@ -264,6 +267,7 @@ fun FeedRoute(
                         onOpenTopic = onOpenTopic,
                         onOpenCommentActor = onOpenCommentActor,
                         onOpenCommentTopic = onOpenCommentTopic,
+                        onOpenCommentPost = onOpenCommentPost,
                     ),
                     onCitePost = onCitePost,
                     onReply = onReply,
@@ -1674,7 +1678,10 @@ private fun CardRow(
                     )
                 },
             ) {
-                stanceControl(post.id, tag, card / "actionRow" / "stance")
+                // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+                CompositionLocalProvider(LocalCardSettling provides post.landing.isPending) {
+                    stanceControl(post.id, tag, card / "actionRow" / "stance")
+                }
             }
         }
         // The card's own line: a save or unsave of this post that did not go
@@ -1831,6 +1838,8 @@ private fun CardTopicsLine(
             onOpenActor = onOpenActor,
             onOpenPost = onOpenPost,
             testTagPrefix = testTagPrefix,
+            // One sheet wherever a card raises it (FeedKinds.md:41, History.md:67, Saved.md:41, TagPage.md:37).
+            registered = POST_DETAIL / "refsSheet",
         )
     }
 }

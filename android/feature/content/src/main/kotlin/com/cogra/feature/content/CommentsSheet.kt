@@ -53,6 +53,7 @@ import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.CommentStanceTarget
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
@@ -494,6 +495,8 @@ private fun ThreadRefs(
         onOpenActor = { handle -> depart { onOpenActor(handle) } },
         onOpenPost = { id -> depart { onOpenPost(id) } },
         testTagPrefix = "comment_${comment.id}",
+        // The thread's sheet is the one `postDetail.refsSheet` (Saved.md:39).
+        registered = POST_DETAIL / "refsSheet",
         stacked = true,
     )
 }
@@ -1115,14 +1118,17 @@ private fun CommentRowAndSlot(
 ) {
     val slot = rememberRowLineSlot()
     Column {
-        ProvideRowLineSlot(slot) {
-            CommentAffordances(
-                comment = comment,
-                node = card / "actionRow",
-                signedIn = signedIn,
-                onReplyTo = onReplyTo,
-                stanceControl = stanceControl,
-            )
+        // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+        CompositionLocalProvider(LocalCardSettling provides comment.landing.isPending) {
+            ProvideRowLineSlot(slot) {
+                CommentAffordances(
+                    comment = comment,
+                    node = card / "actionRow",
+                    signedIn = signedIn,
+                    onReplyTo = onReplyTo,
+                    stanceControl = stanceControl,
+                )
+            }
         }
         val removal = rememberRemovalLine(comment.id)
         val own = LocalSavedHost.current?.comfortLine(comment.id) ?: removal
@@ -1167,6 +1173,8 @@ private fun CommentCardBody(
             SensitiveSource.Platform
         },
         sensitiveReason = comment.sensitiveReason,
+        // A comment's words in its own thread are content: selectable (design/readme.md §4).
+        selectable = true,
     )
     // The same one line a post wears (`CommentCard.jsx`).
     TopicsLine(
@@ -1190,7 +1198,8 @@ private fun CommentCardBody(
         )
     }
     if (comment.landing.isPending) {
-        PendingMarker(testTag = "comment_pending_${comment.id}")
+        // Registered on the thread (ReplySettled, round 87): `postDetail.threadSheet.commentCard.pending`.
+        PendingMarker(testTag = (node / "pending").tag)
     }
 }
 

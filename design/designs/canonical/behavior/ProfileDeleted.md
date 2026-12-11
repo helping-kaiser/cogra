@@ -48,7 +48,7 @@ WHEN the hold's signing is taken -> a modest positive opinion lands on the accou
 
 WHEN the hold's signing does not go through -> the anchor's face stays where it was AND the line under it reads That didn't sign. followed by Retry AND NEVER the snackbar carries the failure
 
-WHEN the hold's signing is refused by the write rule -> the anchor's face stays where it was AND the line under it reads You can't sign right now. AND NEVER Retry appears AND NEVER the line takes the failure voice
+WHEN the hold's signing is refused by the write rule -> the anchor's face stays where it was AND the line under it reads Signing limit reached for now. AND NEVER Retry appears AND NEVER the line takes the failure voice
 
 WHEN a guest taps the wide anchor -> the guest gate opens
 
@@ -73,6 +73,10 @@ WHEN tap a chronicle card for a tag or a citation of a post -> the tagged or cit
 WHEN tap a chronicle card for a tag or a citation of a comment -> the comment opens in its thread, landed on, as a comment's reference row opens it
 
 WHEN tap a chronicle card for a comment, Commented -> the post's detail opens with its comments sheet landed on that comment, as a comment's reference row opens it (jakob 2026-12-09)
+
+WHEN tap a chronicle card for an edit of a post, Edited a post -> it opens as the card for the published post: the post's detail opens AND its back arrow reads Back to the profile (jakob 2026-12-11)
+
+WHEN tap a chronicle card for an edit of a comment, Edited a comment -> it opens as Commented: the post's detail opens with its comments sheet landed on that comment (jakob 2026-12-11)
 
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 

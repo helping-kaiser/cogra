@@ -243,7 +243,7 @@
     <!-- The fault lines in the sheet above the pair (ReportConfirm.md:11-15; `_shared.jsx` `REPORT_FAULT_LINES`). -->
     <string name="content_report_not_sent">That didn\'t send. Try again.</string>
     <string name="content_report_not_through">That didn\'t go through. Try again.</string>
-    <string name="content_report_limited">Too many tries. Wait a little, then try again.</string>
+    <string name="content_report_limited">You\'ve reached the limit for now. Try again in a little while.</string>
     <!-- Remove — the think-twice dialog (RemoveConfirm.jsx). The SAFE action is the filled one. -->
     <string name="content_remove_title">Remove this post?</string>
     <string name="content_remove_body">The words and pictures leave every reader\'s view, along with every earlier version\'s. A visible mark stays in their place — \"Removed by its author\" — and the post\'s spot in threads stays with it.</string>
@@ -333,9 +333,8 @@
     <string name="content_upload_refused_picture">One picture didn\'t upload.</string>
     <string name="content_upload_refused_video">That video didn\'t upload.</string>
     <string name="content_upload_refused_cover">One picture didn\'t upload.</string>
-    <string name="content_upload_picture_too_big">That picture is too big — a picture can be up to 10 MB.</string>
-    <string name="content_upload_post_video_too_big">That video is too big — a post\'s video can be up to 100 MB.</string>
-    <string name="content_upload_comment_video_too_big">That video is too big — a comment\'s video can be up to 50 MB.</string>
+    <string name="content_upload_post_video_too_big">That video is too big — a post\'s video can be up to 100&#160;MB.</string>
+    <string name="content_upload_comment_video_too_big">That video is too big — a comment\'s video can be up to 50&#160;MB.</string>
     <string name="content_upload_transport">The upload could not reach the server.</string>
     <string name="content_upload_post_picture_count">That\'s more than a post carries — up to ten pictures.</string>
     <string name="content_upload_post_mixed_body">A post carries pictures or one video, not both.</string>
@@ -371,6 +370,12 @@
     <!-- The tag feed card (`_shared.jsx` TagFeedCard; FeedTagShapes.md). -->
     <string name="content_tag_act">Tag a new post with it</string>
     <string name="content_tag_nothing">Nothing carries this tag right now.</string>
+    <!-- Every thing carrying the tag was removed (FeedTagShapes.md:29): the tag
+         page's own words (TagPage.md:61), in the glimpse's place. -->
+    <plurals name="content_tag_left_out">
+        <item quantity="one">%d removed thing isn\'t shown.</item>
+        <item quantity="other">%d removed things aren\'t shown.</item>
+    </plurals>
     <plurals name="content_tag_glimpse_more">
         <item quantity="one">%1$s · and %2$d more</item>
         <item quantity="other">%1$s · and %2$d more</item>
@@ -443,4 +448,6 @@
     <string name="content_reel_retry">Retry</string>
     <string name="content_reel_retry_more">Retry loading more</string>
     <string name="content_back_stream">Back to the stream</string>
+    <!-- A post opened from a comment's references or Cited by sheet in the thread (PostDetail.md:75; readme origin table). -->
+    <string name="content_back_comments">Back to the comments</string>
 </resources>

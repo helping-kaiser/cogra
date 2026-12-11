@@ -306,7 +306,7 @@ export function editBlocked(gallery: EditGallery, words: string): string | null 
   return uploadsFailed(gallery) > 0 ? failedLineOf(gallery) : null;
 }
 
-/** The gate's words for a clip that did not upload (CommentEditVideo.md:19, :101). */
+/** The gate's words for a clip that did not upload (CommentEditVideo.md:19, :103). */
 export const VIDEO_UPLOAD_FAILED = "The video didn't upload.";
 
 /** The row's words for a clip whose upload failed and may be retried (CommentEditVideo.md:19). */
@@ -338,7 +338,7 @@ export function failedLineOf(gallery: EditGallery): string {
 
 /**
  * The line under the clip when its upload failed: `That video didn't
- * upload.` (CommentEditVideo.md:19, :103 and :71 for a failed re-encode), or
+ * upload.` (CommentEditVideo.md:19, :105 and :71 for a failed re-encode), or
  * the device's refusal in its own words.
  */
 export function failedClipRowLineOf(gallery: EditGallery): string | null {
@@ -350,7 +350,7 @@ export function failedClipRowLineOf(gallery: EditGallery): string | null {
 /**
  * Whether nothing that failed can be retried — a refusal, or a clip whose
  * re-encode failed — so the gate keeps the fact alone, no wait and no Retry
- * (CommentEditVideo.md:101, :71; CommentEdit.md:103).
+ * (CommentEditVideo.md:103, :71; CommentEdit.md:103).
  */
 export function failureRefused(gallery: EditGallery): boolean {
   const failed = editUploads(gallery).filter((asset) => asset.upload.kind === "failed");

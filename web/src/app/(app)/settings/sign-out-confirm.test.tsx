@@ -4,6 +4,7 @@
 
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { renderWithProviders } from "@/test/providers";
 import { SignOutConfirm } from "./sign-out-confirm";
@@ -19,7 +20,7 @@ describe("the sign-out dialog's lock fault", () => {
   it.each([
     ["noAnswer", "That didn't send. Try again.", "Retry"],
     ["refused", "That didn't go through. Try again.", "Retry"],
-    ["limited", "Too many tries. Wait a little, then try again.", "Sign out, keep them locked"],
+    ["limited", NOT_A_RETRY_LIMIT_LINE, "Sign out, keep them locked"],
   ] as const)("%s: the line %s in the dialog, the answer reading %s", (fault, line, word) => {
     renderDialog(fault);
     const faultLine = screen.getByTestId("settings.dialog.line");

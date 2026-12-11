@@ -14,7 +14,7 @@ ALWAYS every age on the path reads on the ages ladder
 
 ALWAYS a publish by the post's author counts as a step, its age the post's own
 
-ALWAYS a step is one record, a record with two legs reading as one step that names the thing it passed through, save one: a comment citing the post the path reached reads with its writing as one step, as Cited it in your comment (jakob 2026-12-09, hand test H8), and the trace above the steps shows the people and the reached thing's mark, never a thing passed through
+ALWAYS a step is one record, a record with two legs reading as one step that names the thing it passed through, and a comment citing the post the path reached is one step, the comment's one citation record walked whole, from its author through the comment to the cited post, as Cited it in your comment (jakob 2026-12-09, hand test H8; jakob 2026-12-11), and the trace above the steps shows the people and the reached thing's mark, never a thing passed through
 
 ALWAYS a step names the thing the path reached as it, any other post by its title, an untitled post by its kind as your post or @genesis's post, a comment by its kind as your comment or @genesis's comment, a person by their handle and a topic by its #name (jakob 2026-12-09, hand test H8)
 

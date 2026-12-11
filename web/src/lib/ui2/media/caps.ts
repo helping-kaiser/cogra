@@ -11,28 +11,14 @@
 // Every check in the codebase compares against the MiB constant. Only display
 // goes through `megabytes`.
 //
-// The four byte figures are the SERVER'S, not this app's: `client-constants.json`
+// The three byte figures are the SERVER'S, not this app's: `client-constants.json`
 // exports them and `lib/client-constants.test.ts` pins every one of them to it,
 // so a cap that moves on the backend fails here rather than reaching a reader as
 // an upload the composer accepted and the server refused.
-
-/** One still, matching the server's `DEFAULT_MAX_UPLOAD_BYTES`. */
-export const PICTURE_MAX_BYTES = 10 * 1024 * 1024;
-
-/**
- * Whether an ENCODED still is over the cap — the only form of the question
- * worth asking.
- *
- * The cap governs the bytes that are SENT, and every still is downscaled to
- * 1080 and re-encoded to WebP first (`encode-image.ts`), so a phone camera's
- * 12 MB original arrives at a few hundred kilobytes. Weighing the picked file
- * instead refused the ordinary photo the product would have taken — so every
- * path that uploads a still asks this about the encode's output, and the
- * refusal is unreachable in practice rather than merely rare.
- */
-export function pictureTooBig(encoded: Blob): boolean {
-  return encoded.size > PICTURE_MAX_BYTES;
-}
+//
+// A still has no cap here: a picture is weighed as CoGra encodes it and never
+// refused for its size on the device (ComposePickedErrors.md:15; jakob
+// 2026-12-09, 2026-12-11). The server's own refusal still answers at upload.
 
 /**
  * One video in a post, matching the server's `DEFAULT_MAX_VIDEO_UPLOAD_BYTES`.
@@ -86,8 +72,9 @@ export function altTextProblem(text: string): string | null {
  *
  * The mebibyte count is rendered with an MB label rather than converted — that
  * IS the under-promise: 100 MiB prints as "100 MB", which is less than the
- * 104.9 MB actually allowed.
+ * 104.9 MB actually allowed. The number and its unit never part across lines:
+ * a no-break space stands between them (copy-voice, *Screens say MB*; round 87).
  */
 export function megabytes(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`;
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
 }

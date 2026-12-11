@@ -43,7 +43,6 @@ import {
 import {
   ALT_TEXT_MAX_CHARS,
   COMMENT_VIDEO_MAX_BYTES,
-  PICTURE_MAX_BYTES,
   POST_VIDEO_MAX_BYTES,
   RESUMABLE_THRESHOLD_BYTES,
 } from "@/lib/ui2/media/caps";
@@ -104,7 +103,6 @@ describe("the contract file", () => {
 
 describe("media caps", () => {
   it("match the contract", () => {
-    expect(PICTURE_MAX_BYTES).toBe(constants.media.stillBytes);
     expect(POST_VIDEO_MAX_BYTES).toBe(constants.media.postVideoBytes);
     expect(COMMENT_VIDEO_MAX_BYTES).toBe(constants.media.commentVideoBytes);
     expect(RESUMABLE_THRESHOLD_BYTES).toBe(constants.media.resumableThresholdBytes);

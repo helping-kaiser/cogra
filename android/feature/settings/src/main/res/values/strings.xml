@@ -9,7 +9,14 @@
     <string name="back">Back</string>
     <string name="back_to_settings">Back to settings</string>
     <string name="network_error">That didn\'t send. Try again.</string>
+    <!-- Too many tries stays where a person really tried again: the password
+         re-auth and the deletion link (ChangePassword.md:41,
+         DeleteAccountConfirmed.md:15). -->
     <string name="rate_limited">Too many tries. Wait a little, then try again.</string>
+    <!-- A limit that is not a retry: the mails of email change and of account
+         deletion (ChangeEmail.md:27, ChangeEmailConfirm.md:48,
+         DeleteAccount.md:25, DeleteAccountMail.md:15; round 87). -->
+    <string name="limit_reached">You\'ve reached the limit for now. Try again in a little while.</string>
     <string name="done">Done</string>
     <string name="retry">Retry</string>
 

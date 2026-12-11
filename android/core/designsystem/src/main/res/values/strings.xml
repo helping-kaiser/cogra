@@ -260,6 +260,8 @@
 
     <string name="stance_set">Set</string>
     <string name="stance_cancel">Cancel</string>
+    <!-- Cancel reads Close in its place from Set's press while the signing waits (PadFailed.md:37). -->
+    <string name="stance_close">Close</string>
     <!-- The pad's fault line above its commit row (PadFailed.md; the
          failure pack): the network error's words, announced as an alert. -->
     <string name="stance_pad_failed">That didn\'t send. Try again.</string>
@@ -268,15 +270,15 @@
     <string name="stance_failed_no_key">This device can\'t sign yet. Restore your key first.</string>
     <!-- The write rule's refusal — a notice, not a fault (StanceControl.jsx
          WRITE_RULE_*; PadWriteRule.md; copy-voice *Faults by code*). -->
-    <string name="stance_write_rule_title">You can\'t sign right now</string>
-    <string name="stance_write_rule_fact">Each signing is paid for, and there\'s only so much to go around at a time. Nothing was signed or spent.</string>
+    <string name="stance_write_rule_title">You\'ve reached the signing limit</string>
+    <string name="stance_write_rule_fact">Only so much can be signed in a short time. Nothing was signed or spent.</string>
     <string name="stance_write_rule_help">Why signing waits</string>
     <string name="stance_write_rule_help_limit">There\'s a limit to how many signed actions can go through in a short time — it keeps the network safe from flooding. You\'ve hit it for now.</string>
     <string name="stance_write_rule_help_later">Nothing was signed or spent. Try again in a little while.</string>
-    <string name="stance_write_rule_row">You can\'t sign right now.</string>
+    <string name="stance_write_rule_row">Signing limit reached for now.</string>
     <!-- In a dialog raised over the pad — the walk-back, the empty sign — where
          the fault line would stand (round 21, seam 245 ask 15; WRITE_RULE_WORDS.dialog). -->
-    <string name="stance_write_rule_dialog">You can\'t sign right now. Nothing was signed or spent.</string>
+    <string name="stance_write_rule_dialog">Signing limit reached for now. Nothing was signed or spent.</string>
     <string name="stance_write_rule_not_now">Not now</string>
     <!-- The key elsewhere, on the pad (PadKeyAbsent; copy-voice *Platform
          nouns*: "this app" on Android, never a bare "device"). -->

@@ -45,6 +45,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onLeave = { navController.navigateUp() },
                 onRemoved = { removed -> navController.closeCommentOntoPostPage(route.commentId, removed.postId) },
                 onReportProblem = { navController.navigate(ReportProblem) },
+                onRestoreKey = { navController.navigate(Restore) },
             )
         }
     }

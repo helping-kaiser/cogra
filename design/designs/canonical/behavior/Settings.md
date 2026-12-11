@@ -110,7 +110,7 @@ WHEN tap Retry on the session's row -> the same revoke is asked again AND Revoke
 
 WHEN tap Sign out everywhere else -> every session row but this one goes AND the snackbar reads Signed out everywhere else. AND this device stays signed in AND NEVER a dialog asks
 
-WHEN tap Sign out everywhere else GIVEN the reader is offline -> the network error answers AND every session row stays
+WHEN tap Sign out everywhere else GIVEN the reader is offline -> every session row stays AND That didn't go through. stands last on settings.sessions.elsewhere, in the failure voice, with Retry at its end, as a session's Revoke reads AND NEVER the snackbar carries the failure (jakob 2026-12-11)
 
 ALWAYS the Password row reads Changed and the age of the last change
 
@@ -180,7 +180,7 @@ WHEN uninstalling CoGra on android -> the phone's own uninstall dialog offers to
 
 WHEN tap Don't remember this account on this device -> the switch flips AND NEVER a dialog asks AND NEVER the reader is signed out
 
-WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads Too many tries. Wait a little, then try again. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
+WHEN the device lock the switch asks for is refused GIVEN tap Don't remember this account on this device turned it on -> the switch goes back AND its row's second line reads You've reached the limit for now. Try again in a little while. in the failure voice, in its line's place while the refusal stands AND NEVER Retry appears AND NEVER the snackbar carries the refusal
 
 ALWAYS the login form carries the same Don't remember this account on this device
 

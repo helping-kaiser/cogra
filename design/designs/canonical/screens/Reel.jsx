@@ -90,7 +90,7 @@
    (jakob 2026-12-09: "it just feels off to have that floating message in the
    middle of the screen over the video"): the bar, the `error` glyph before
    the message, `Retry` on the two that can be retried. With `Retry` it stays
-   until answered or dismissed, `You can't sign right now.` leaves after 10
+   until answered or dismissed, `Signing limit reached for now.` leaves after 10
    seconds, and a hold whose snackbar left unanswered stands as its row on
    `Didn't sign` (`DidntSign`'s `stream-hold`). Every other line stands on
    the stream's plate. `copied`
@@ -276,7 +276,7 @@ export function Screen() {
         <Snackbar tone="error" message="That didn't sign." action="Retry" closable="{{closeShown}}" offset={80} node="snackbar" />
       </span>
       <span style={{ display: "{{errorRefused}}" }} {...stateCopy("refused")}>
-        <Snackbar tone="error" message="You can't sign right now." closable="{{closeShown}}" offset={80} node="snackbar" />
+        <Snackbar tone="error" message="Signing limit reached for now." closable="{{closeShown}}" offset={80} node="snackbar" />
       </span>
       <span style={{ display: "{{errorNoWordBack}}" }} {...stateCopy("no-word-back")}>
         <Snackbar tone="error" message="Can't reach the server — this may or may not have gone through." action="Retry" closable="{{closeShown}}" offset={80} node="snackbar" />

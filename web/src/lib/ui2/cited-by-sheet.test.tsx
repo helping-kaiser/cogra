@@ -175,3 +175,21 @@ describe("CitedBySheet", () => {
     expect(screen.getByTestId("flat").className).toContain("bg-surface-container-highest");
   });
 });
+
+// PostDetail.md:75 (round 87, jakob 2026-12-11): raised over a comment, a
+// citing post's door carries the comments origin, so its back arrow reads
+// `Back to the comments`; raised over a post, the door stays plain.
+describe("CitedBySheet over a comment", () => {
+  it("carries the comments origin on its rows' doors", () => {
+    const from = "comments:p-host:c-1";
+    render(<CitedBySheet open onClose={() => {}} artifacts={ARTIFACTS} node={NODE} from={from} />);
+    const [first] = screen.getAllByTestId(byNode("postDetail.citedBySheet.citation"));
+    expect(first!.closest("a") ?? first).toHaveAttribute("href", `/posts/p-salt?from=${encodeURIComponent(from)}`);
+  });
+
+  it("leaves a door plain when raised over a post", () => {
+    render(<CitedBySheet open onClose={() => {}} artifacts={ARTIFACTS} node={NODE} />);
+    const [first] = screen.getAllByTestId(byNode("postDetail.citedBySheet.citation"));
+    expect(first!.closest("a") ?? first).toHaveAttribute("href", "/posts/p-salt");
+  });
+});

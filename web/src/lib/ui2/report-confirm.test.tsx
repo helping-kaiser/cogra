@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { failed, refused } from "@/lib/api/outcome";
 import { REPORT_FAULT_LINES, ReportConfirm, reportFaultOf, type ReportFault } from "./report-confirm";
@@ -24,7 +25,7 @@ describe("ReportConfirm", () => {
   it.each([
     ["failed", "That didn't send. Try again.", "Retry"],
     ["refused", "That didn't go through. Try again.", "Retry"],
-    ["limited", "Too many tries. Wait a little, then try again.", "Report"],
+    ["limited", NOT_A_RETRY_LIMIT_LINE, "Report"],
   ] as const)("a %s report reads its line above the pair and the commit %s", (fault, line, commit) => {
     sheet(fault);
     const alert = screen.getByTestId("report-line");
@@ -63,7 +64,7 @@ describe("reportFaultOf", () => {
     expect(REPORT_FAULT_LINES).toEqual({
       failed: "That didn't send. Try again.",
       refused: "That didn't go through. Try again.",
-      limited: "Too many tries. Wait a little, then try again.",
+      limited: NOT_A_RETRY_LIMIT_LINE,
     });
   });
 });

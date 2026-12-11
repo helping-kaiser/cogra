@@ -4,7 +4,7 @@
  * staged, nothing signed, nothing spent. A notice, never `error`.
  */
 export interface NoticePanelProps {
-  /** What is true, in the reader's words — "You can't sign right now". */
+  /** What is true, in the reader's words — "You've reached the signing limit". */
   title: React.ReactNode;
   /** The panel's one "?", named for what it opens. Omit when the panel's own
    *  words already say everything a dialog would. */

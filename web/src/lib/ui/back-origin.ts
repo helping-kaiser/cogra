@@ -30,7 +30,7 @@ const ORIGINS: Record<string, BackTarget> = {
   // back is to it — the query and the scroll as they were (Explore.md:19;
   // ProfileOther.md:73, PostDetail's origin-noun table).
   search: { href: "/explore", label: "Back to the search" },
-  // Your tags, Explore's subpage (TagPage.md:39: `Back to Your tags` from
+  // Your tags, Explore's subpage (TagPage.md:41: `Back to Your tags` from
   // Your tags) — its rows open the tag's page.
   [FROM_YOUR_TOPICS]: { href: YOUR_TOPICS_HREF, label: "Back to Your tags" },
 };
@@ -140,8 +140,8 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
 
 /**
  * A post's comments sheet as an origin — the doors out of the thread: a
- * comment's chips (TagPage.md:89), its author, the rows of the sheets it
- * raises (ProfileOther.md:105, "Back to the comments from the comments
+ * comment's chips (TagPage.md:91), its author, the rows of the sheets it
+ * raises (ProfileOther.md:109, "Back to the comments from the comments
  * sheet"): `comments:<post id>:<comment id>`, then `:<via>`, the origin the
  * thread's host was opened with. The comment is the one whose door was
  * followed, so a way back with nothing held still lands on it.
@@ -183,7 +183,7 @@ const FEED: BackTarget = { href: "/feed", label: "Back to feed" };
 
 /**
  * The cold entry of a tag's page — no origin behind it, a shared URL: `Back to
- * Explore` (TagPage.md:37; design readme §4, "a cold entry wears its root's
+ * Explore` (TagPage.md:39; design readme §4, "a cold entry wears its root's
  * label: … `Back to Explore` on a tag page").
  */
 export const EXPLORE_COLD: BackTarget = { href: "/explore", label: "Back to Explore" };
@@ -236,7 +236,7 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
     return { href: `/posts/${encodeURIComponent(post.postId)}${via}`, label: "Back to the post" };
   }
   // A door out of a post's comments sheet reads `Back to the comments`
-  // (TagPage.md:89, ProfileOther.md:105) and returns to the post with its
+  // (TagPage.md:91, ProfileOther.md:109) and returns to the post with its
   // thread up, landed on the comment the door was taken from: as the reader
   // left it where the thread is held (`thread-memory.ts`), at the comment
   // otherwise (design/readme.md, the back rule and its cold fallbacks).

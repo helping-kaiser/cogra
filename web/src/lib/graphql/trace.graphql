@@ -7,7 +7,7 @@
 # spot-checks: `weight`, `magnitude` and `recency` are never rendered
 # (RankPath.md: no step carries a number), so they are not asked for. A
 # path's people are named by their slice nodes; the records carry their
-# own family, giver, legs and landing instant — what a step's title, its
+# own family, act, giver, legs and landing instant — what a step's title, its
 # fold and the floor's rows read.
 query FeedTrace($viewer: UUID!, $target: UUID!) {
   feedTrace(viewer: $viewer, target: $target) {
@@ -26,6 +26,7 @@ query FeedTrace($viewer: UUID!, $target: UUID!) {
         records {
           id
           family
+          act
           authorId
           author {
             id

@@ -178,7 +178,7 @@ beforeEach(() => {
   window.localStorage.clear();
   push.mockReset();
   forgetAllProfileViews();
-  // Every profile lands on its posts view (ProfilePosts.md:5) and reads it.
+  // Every profile lands on its posts view (ProfilePosts.md:7) and reads it.
   servePostsTab();
 });
 
@@ -243,7 +243,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("the_header_stays_as_it_was_and_the_tabs_read_their_own_views", async () => {
-    // ProfileComments.md:9, :15, :17, :19.
+    // ProfileComments.md:9, :17, :19, :21.
     serveAda();
     const chronicle = serveChronicle();
     servePostsTab();
@@ -269,7 +269,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("the_author_chip_on_the_persons_own_comment_changes_nothing", async () => {
-    // ProfileComments.md:21.
+    // ProfileComments.md:23.
     serveAda();
     serveChronicle();
     serveComments({ "": { comments: [profileComment("c1")], next: null } });
@@ -284,7 +284,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("the_pointer_opens_what_it_names_and_reply_opens_the_thread", async () => {
-    // THE POINTER DOOR (ProfileComments.md:45; jakob 2026-11-23, seams 405 and
+    // THE POINTER DOOR (ProfileComments.md:47; jakob 2026-11-23, seams 405 and
     // 417): a pointer naming a post opens the post itself, no comment section
     // opened; a reply's pointer opens the thread at the comment it names. Each
     // back arrow names the profile; Reply aims the thread's composer at the
@@ -313,7 +313,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
     expect(href("profile.comments.commentCard.actionRow.reply", "c2")).toBe("/posts/p1?comment=c2&from=u%3Aada&reply=1");
   });
 
-  // ProfileComments.md:47, ProfileCommentsOwn.md:15 — a profile.comments.commentCard
+  // ProfileComments.md:49, ProfileCommentsOwn.md:15 — a profile.comments.commentCard
   // carries no view-replies line, on another's profile and on the reader's own,
   // however many replies the comment has.
   it("a_profile_comments_comment_card_carries_no_view_replies_line", async () => {
@@ -356,7 +356,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("an_applicants_reply_answers_in_the_snackbar_and_never_opens_the_composer", async () => {
-    // ProfileComments.md:29 — locked, not gone (staged-surfaces.md).
+    // ProfileComments.md:31 — locked, not gone (staged-surfaces.md).
     server.use(meAs("u1", "pixel", "APPLICANT"));
     serveAda();
     serveChronicle();
@@ -386,7 +386,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("the_menu_of_your_own_comment_carries_remove_and_anothers_does_not", async () => {
-    // ProfileComments.md:31 (the reader's own), :33 (someone else's).
+    // ProfileComments.md:33 (the reader's own), :33 (someone else's).
     serveOwn();
     serveChronicle();
     serveComments({ "": { comments: [profileComment("c1")], next: null } });
@@ -414,7 +414,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
     });
 
   it("a_removed_comment_keeps_its_place_as_its_mark_on_first_load_with_the_readers_menu", async () => {
-    // ProfileComments.md:7, :9, :21; FeedRemoved.md:19 — on another's
+    // ProfileComments.md:7, :9, :23; FeedRemoved.md:19 — on another's
     // profile, from the tab's first read: the mark in the words' place, dated
     // by the removal, the chip, the time and the pointer kept, and the ⋮ the
     // reader's comment menu (ProfileCommentsRemovedMenu.md:5).
@@ -493,7 +493,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("the_way_back_returns_to_the_comments_view_in_the_state_it_was_left", async () => {
-    // ProfileComments.md:45 — a thread's back arrow names the profile by its
+    // ProfileComments.md:47 — a thread's back arrow names the profile by its
     // route alone (`backFor("u:ada")`); the return lands on the comments view,
     // its cards and its paging, never read again, and the profile's own back
     // arrow still names where it was opened from.
@@ -515,7 +515,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("a_cold_entry_reads_back_to_feed_and_leads_to_the_feed", async () => {
-    // ProfileComments.md:49.
+    // ProfileComments.md:53.
     serveAda();
     serveChronicle();
     serveComments({ "": { comments: [profileComment("c1")], next: null } });
@@ -569,7 +569,7 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
   });
 
   it("a_pull_at_the_top_refreshes_the_profile_and_keeps_the_comments_view", async () => {
-    // ProfileComments.md:51.
+    // ProfileComments.md:53.
     serveAda();
     const chronicle = serveChronicle();
     const reads = serveComments({ "": { comments: [profileComment("c1")], next: null } });

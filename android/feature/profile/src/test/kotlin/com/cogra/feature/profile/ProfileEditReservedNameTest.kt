@@ -137,7 +137,7 @@ class ProfileEditReservedNameTest {
         assertThat(sealer.staged).isEmpty()
     }
 
-    /** Save dims and does not answer until the display name is changed (ProfileEdit.md:83). */
+    /** Save dims and does not answer until the Display name field is edited (ProfileEdit.md:85). */
     @Test
     fun saveStaysDimmedAndAsksNothingUntilTheNameChanges() = runTest(dispatcher) {
         profiles.prepareOutcome = reserved()
@@ -183,7 +183,7 @@ class ProfileEditReservedNameTest {
     }
 
     /**
-     * The reading both clients take of `:85` "the display name is changed": any
+     * ProfileEdit.md:87 "the Display name field is edited, any edit": any
      * edit of the field, so typing the same reserved name back in also lets Save
      * answer; the server refuses it again at that press.
      */

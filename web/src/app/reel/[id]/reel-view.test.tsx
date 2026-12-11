@@ -15,10 +15,12 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { HeldAnswer } from "@/lib/feed/derive";
 import { forgetStream, heldStream, openStream, type StreamOrigin } from "@/lib/reel/stream-session";
+import { useRemovals } from "@/lib/removal/provider";
 import { STILL_SETTLING } from "@/lib/ui2/media/reel-rail";
 import { SHOW } from "@/lib/ui2/media/reel-caption";
 import { adoptTrace, forgetStandings, holdRanking } from "@/lib/score/standing";
@@ -46,6 +48,7 @@ import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
 import { bookmarkHandlers, bookmarkLog, type BookmarkLog } from "@/test/saved";
 
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView } from "./reel-view";
 
 const push = vi.fn();
@@ -409,7 +412,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
   });
 
   it("no_stream_string_speaks_fetch (PR-41)", () => {
-    for (const line of [STILL_SETTLING, LAST_CLIP_HERE, COULDNT_LOAD_MORE, "That didn't sign.", "You can't sign right now."]) {
+    for (const line of [STILL_SETTLING, LAST_CLIP_HERE, COULDNT_LOAD_MORE, "That didn't sign.", "Signing limit reached for now."]) {
       expect(line).not.toMatch(/fetch/i);
     }
   });
@@ -765,11 +768,11 @@ describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
     expect(bar()).toBeNull();
   });
 
-  it("a_refused_hold_reads_you_cant_sign_right_now_with_no_action_and_leaves_after_10s", async () => {
+  it("a_refused_hold_reads_the_signing_limit_with_no_action_and_leaves_after_10s", async () => {
     mountStream({ signedIn: true, stance: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
     await settle();
     await holdFace();
-    expect(screen.getByTestId(byNode("reel.snackbar.message", "refused"))).toHaveTextContent("You can't sign right now.");
+    expect(screen.getByTestId(byNode("reel.snackbar.message", "refused"))).toHaveTextContent("Signing limit reached for now.");
     expect(screen.getByTestId(byNode("reel.snackbar.icon", "refused"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("reel.snackbar.action"))).toBeNull();
     await settle(9_999);
@@ -1072,7 +1075,7 @@ describe("the lit root is the origin's (BottomNav.prompt.md)", () => {
   });
 
   // W-REEL-TAG-ORIGIN: "a stream opened from a tag page lights that same root"
-  // (readme.md:4147-4148; TagPage.md:71, "the bar keeps the root the tag page
+  // (readme.md:4147-4148; TagPage.md:73, "the bar keeps the root the tag page
   // was opened from") — the root the tag page itself stands in, by the chain.
   it.each([
     ["search", "search"],
@@ -1553,6 +1556,28 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // Reel.md:181, :147 (round 87, jakob 2026-12-11): an applicant's tap on the
+  // face is told on reel.snackbar — the light bar inside the stream's dark
+  // scope in both themes — never on the shell's carried snackbar, whose bar
+  // stands outside that scope and so wore the light theme's dark ground.
+  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:181)", async () => {
+    resetCarriedSnackbarForTests();
+    openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
+    renderWithProviders(
+      <>
+        <ReelView postId="p1" />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), reader: "APPLICANT", stanceData: createStubStanceData() },
+    );
+    fireEvent.click(await screen.findByTestId(byNode("reel.rail.stance.anchor")));
+    expect(await screen.findByTestId(byNode("reel.snackbar"))).toHaveTextContent(
+      "You can give your opinion once you're in.",
+    );
+    expect(snack().closest('[data-theme="dark"]')).toBe(screen.getByTestId("reel-ground"));
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  });
+
   it.each(["save", "cite", "hide", "report"])(
     "a_guests_%s_opens_the_guest_gate_and_sends_nothing (ReelMenu.md:39)",
     async (row) => {
@@ -1811,6 +1836,38 @@ describe("the stream's menu (ReelMenu.md)", () => {
       gate.release("taken");
       expect(await screen.findByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed by its author");
       expect(onScreenId()).toBe("/reel/p1");
+    });
+
+    // ReelMenu.md:57 (round 87, jakob 2026-12-10): reel.snackbar carries a
+    // removal's failure only for one that failed while the stream was open; a
+    // removal that failed elsewhere never rides it when its clip comes on screen.
+    it("a_removal_that_failed_before_the_stream_opened_never_rides_its_snackbar", async () => {
+      server.use(gqlLink.mutation("RemoveContent", () => HttpResponse.error()));
+      function FailedElsewhere() {
+        const store = useRemovals();
+        const [open, setOpen] = useState(false);
+        const entry = store.entry("p1");
+        if (open) return <ReelView postId="p1" />;
+        return (
+          <>
+            <button type="button" data-testid="remove-elsewhere" onClick={() => {
+              store.start({ kind: "post", node: "p1", record: "rec-p1" }, () => {});
+              store.close("p1");
+            }} />
+            {entry?.phase === "failed" && (
+              <button type="button" data-testid="open-stream" onClick={() => setOpen(true)} />
+            )}
+          </>
+        );
+      }
+      openStream({ origin: { kind: "feed" }, rows: [by("p1", OWN), reelPost("p2")], startId: "p1" });
+      renderWithProviders(<FailedElsewhere />, { store: signedInStore(), stanceData: createStubStanceData() });
+      fireEvent.click(screen.getByTestId("remove-elsewhere"));
+      fireEvent.click(await screen.findByTestId("open-stream"));
+      expect(await screen.findByTestId("reel-clip")).toBeInTheDocument();
+      await act(async () => {});
+      expect(screen.queryByTestId(byNode("reel.snackbar", "own-remove-failed"))).toBeNull();
+      expect(screen.queryByText("That didn't go through.")).toBeNull();
     });
 
     it("a_removal_by_someone_else_already_learned_stands_its_mark_at_once", () => {

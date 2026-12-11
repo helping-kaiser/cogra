@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { byNode } from "@/test/data-node";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
@@ -110,23 +111,23 @@ describe("CommentFeedCard's tags-and-references sheet", () => {
     const sheet = openSheet();
     expect(within(sheet).getByText("Tags & references")).toBeInTheDocument();
     for (const name of ["alpha", "beta", "gamma"]) {
-      expect(within(sheet).getByTestId(`card-refs-sheet-topic-${name}`)).toBeInTheDocument();
+      expect(within(sheet).getByTestId(byNode("postDetail.refsSheet.tag", name))).toBeInTheDocument();
     }
     // The rows are the comment's own, read by id as the sheet rose.
-    expect(await within(sheet).findByTestId("card-refs-sheet-reference-l1-u-ada")).toHaveTextContent("@ada");
+    expect(await within(sheet).findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toHaveTextContent("@ada");
     expect(reads).toEqual(["c1"]);
     // The counts are a door of their own: the card's place is not opened.
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  // TagPage.md:43 — over the tag page, the page's own tag row changes nothing;
+  // TagPage.md:45 — over the tag page, the page's own tag row changes nothing;
   // another tag's row opens that tag's page (:45).
   it("leaves the tag page's own tag row inert in the sheet raised over it", async () => {
     mount("tag:alpha", "alpha");
     fireEvent.click(screen.getByTestId("tagPage.commentCard.tagsLine.counts"));
     const sheet = openSheet();
-    expect(within(sheet).getByTestId("card-refs-sheet-topic-alpha").tagName).not.toBe("A");
-    expect(within(sheet).getByTestId("card-refs-sheet-topic-beta")).toHaveAttribute(
+    expect(within(sheet).getByTestId(byNode("postDetail.refsSheet.tag", "alpha")).tagName).not.toBe("A");
+    expect(within(sheet).getByTestId(byNode("postDetail.refsSheet.tag", "beta"))).toHaveAttribute(
       "href",
       expect.stringContaining("/topics/beta"),
     );

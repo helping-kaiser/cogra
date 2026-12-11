@@ -48,6 +48,7 @@ import {
   pathValue,
   placeNote,
   recordAge,
+  recordWhat,
   recordsLineStands,
   recordsNote,
   spokenPeople,
@@ -490,10 +491,9 @@ function StepLevel({
 function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceStep; context: TraceContext }) {
   const hop = carryingHop(step);
   // The opening line keeps the giver (RankRecords.md:3-5), and stands over an
-  // opinion's records alone: a publish, comment, citation or tag step's one
-  // record has no line over it (:5). Each record says what it is in the words
-  // RankPath gives its step (RankRecords.md:15).
-  const title = stepTitle(path, step, context);
+  // opinion's records alone: a publish, comment, citation or tag step's
+  // records have no line over them (:5). One row per record, oldest first
+  // (:7, :9), each naming the act it was (:21-25, `recordWhat`).
   const pairs = memberPairs(path, step);
   const sum = memberSum(path, step);
   return (
@@ -504,12 +504,11 @@ function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceSte
         </QuietNote>
       )}
       <div className="flex flex-col gap-2">
-        {pairs.map(({ record, pDirected, pInterest }) => (
+        {pairs.map(({ record, pDirected, pInterest }, index) => (
           <RecordRow
             key={record.id}
             record={record}
-            // A RECORD SAYS WHAT IT IS IN ITS STEP'S OWN TITLE (RankRecords.md:15).
-            what={title}
+            what={recordWhat(path, step, context, pairs, index)}
             when={recordAge(record, context.now)}
             pair={{ pDirected, pInterest }}
             node={at("record")}
@@ -520,7 +519,7 @@ function RecordsLevel({ path, step, context }: { path: TracePath; step: TraceSte
         <>
           <QuietNote testId="feedEntry-clipped">{CLIPPED_RECORDS}</QuietNote>
           {/* THE UNCLIPPED SUM BESIDE THE STEP'S PAIR, in exact values only
-              (RankRecords.md:9): a `cg-exact` line, spoken in both modes. */}
+              (RankRecords.md:17): a `cg-exact` line, spoken in both modes. */}
           <p className="m-0 text-label-small text-on-surface-variant" data-testid="feedEntry-unclippedSum">
             <span aria-hidden="true" className="cg-exact">
               {formatStancePair({ pDirected: sum.pDirected, pInterest: sum.pInterest })} →{" "}

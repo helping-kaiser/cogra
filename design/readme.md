@@ -608,18 +608,24 @@ across its whole surface while either is pressed (`cg-door-card`); the
 controls inside it keep their own layers. The avatar picture is not a
 door — the badge is.
 
-**Content is selectable; chrome is not** (jakob 2026-12-09). Selectable,
-with the platform's own selection: a post's title and body on the
-post's own page; a comment's body; a bio; a display name and a handle
-where they stand as plain text, not inside a door; a tag's name on its
-own page; quoted words in a trace or a notice; every value a person may
-copy by hand, even with a copy button beside it (the recovery code, an
-invite link, a payout address, the key export, an error's reference id
-where one is shown); and the legal and help texts (Terms, the Privacy
-Policy, the `?` sheets). Everything else is chrome, with no selection
-and no caret: the text on a card (its title, its description, anything
-inside its door), the pad and its dot, every control, icon, spinner and
-label. Inputs and text areas keep the platform's caret.
+**Content is selectable; chrome is not** (jakob 2026-12-09; 2026-12-11,
+b2 and small point 1). Selectable, with the platform's own selection: a
+post's title and body on the post's own page, and the words under a
+picture post's pictures there; a comment's body where it stands in its
+own thread; a bio; a display name and a handle where they stand as plain
+text, not inside a door; a tag's name on its own page; quoted words in a
+trace or a notice; every value a person may copy by hand, even with a
+copy button beside it (the recovery code, an invite link, a payout
+address, the key export, an error's reference id where one is shown, a
+record's identity key on the score's records); and the legal and help
+texts: Terms, the Privacy Policy, the `License terms` sheet, every text
+a `?` shows, in its dialog or in place in a pad, and the explanation
+that replaces the pad's body when an opinion lands at zero. Everything
+else is chrome, with no selection and no caret: the text on a card (its
+title, its description, a comment's words on a list's card, anything
+inside its door), the pad's controls, readouts and dot, the words of a
+snackbar (names and quoted words in it included), every control, icon,
+spinner and label. Inputs and text areas keep the platform's caret.
 
 ### Loading
 
@@ -1494,6 +1500,10 @@ on the surface it happened on (`NetworkError`). With `Retry` it stays
 until answered or dismissed, without an action it leaves after 10
 seconds, and either can be swiped away sooner; where there is no swipe,
 the web on a desktop, it carries a close control and Escape closes it.
+Over the stream the bar is the light one in both themes, the dark
+theme's ground, ink, action colour and error glyph, for every snackbar
+the stream raises (jakob 2026-12-11): the stage is a dark scope, and the
+bar's aliases resolve there to the dark theme's roles.
 
 ### Small fixes
 
@@ -8636,6 +8646,7 @@ the rest as recommended. Both laws stand in §4.
   | another's profile | `Back to the profile` |
   | a tag's page | `Back to #<thattag>` |
   | another post, through its references or Cited by sheet | `Back to the post` |
+  | a comment, through its references or Cited by sheet | `Back to the comments` |
   | the stream, by its score's door | `Back to the stream` |
   | nowhere — a link | `Back to feed` |
 
@@ -14148,6 +14159,82 @@ beside the stream's face.
 - **Registry:** 261 → 263 boards (`KeyDecline`, `SignOutClear`), 10363 →
   10509 board-paths, 2529 → 2535 distinct paths, 663 → 668 rule entries.
   Removed: the break's two paths and one rule entry; no rule entry's text
+  changed.
+
+### Round 87, jakob's answers of 2026-12-10 and 2026-12-11 — 2026-12-11
+
+The round writes what jakob ruled on 2026-12-10 (17:00, point 3; 18:01)
+and 2026-12-11 (12:23, the seventeen points; 13:14, the citing step, the
+two limits' words and five small points; 13:17, the sentence under the
+limit's headline), with the `Didn't sign` and Edit profile answers given
+through the implementation loop (seam 650). Six lanes wrote in series:
+media refusals; `Didn't sign` and signing after `Close`; the stream and
+the pad; feed cards and the trace; profile and settings; the two limits.
+It carries one registry break, ruled by name: the crop's `too-big`.
+
+- **The unreachable too-big states leave** (a1). The crop's `picked`
+  chip loses `too-big` with its law, graph case and copy-voice clause;
+  `ComposeUploading`'s `upload` chip leaves and `ReplyPictures`' loses
+  `too-big`; the pick lists' law says a picture is never judged by its
+  size. A size and its unit never part across lines: a no-break space in
+  `up to 100 MB.` and `up to 50 MB.` (c5).
+- **`Didn't sign`.** A post refused for a citation or tag reads `A
+  citation or tag was refused. Open it to see.`, no `Retry`, and opens
+  the draft at its seal (`rows` = `citation-or-tag`); the `Walk-back`
+  kind (`walk-back`), the kept picks' row keeping `3h` alone, every age
+  counted from the press; `Opinion` for an empty sign, `1 kept pick`, a
+  part-landed batch reading its own kind. `Retry` signs fresh only when
+  nothing of the first try is alive, and a never-asked pick's `Retry`
+  opens the pad where the thing lives. On reopen the server is asked once,
+  four outcomes, and the device never re-sends; a late no word back reads
+  as an early one. A post's or profile change's row turns into its
+  did-not-land card after about an hour (the other kinds, 398); an act's
+  content stays with the key only while its row stands.
+- **The stream.** Its snackbar is the light bar in both themes (b5, as
+  the stage already drew it); a hold's error snackbar leaves with its
+  clip; a removal's failure rides it only for a removal that failed while
+  the stream was open; the two-line snackbar stands over `More` as drawn
+  (a5).
+- **The pad.** `Walk it back` and the commit row stay on one line.
+- **Feed cards and the trace.** A card still settling wears one `Still
+  settling`, its own (a2); a tag card whose every thing was removed reads
+  `{n} removed things aren't shown.` in the glimpse's place
+  (`TagFeedCard`'s `leftOut`; a4); every record behind a step names its
+  act, oldest first, a tag's records reading alike, and a citing step
+  lists only the one citation that reaches the thing (copy-voice, *The
+  records' own words*).
+- **Profile and settings.** The settings example card holds `Writing`
+  then `Reading` (a6); a kept key of an account that never signs in again
+  stays (a7); `Edited a post` and `Edited a comment` open where the
+  thing's first row opens (b1); selectable text covers every "?" text
+  (b2); `Sign out everywhere else` works on sessions alone (b4); Edit
+  profile's Save answers again after any edit of the name, and its write
+  rule's line lifts on a newly staged change, never an undone one. CoGra's
+  limits are named "limit" or "rate limit" in the law, never "budget".
+  One tags-and-references sheet on every list host; `Back to the
+  comments` from a comment's sheets; a comment edit's key-absent seal;
+  `That didn't send. Try again.` on four form hosts (four card hosts wait,
+  374); `ReplySettled` registered.
+- **The two limits** (jakob 2026-12-11). Every refusal by the write rule
+  reads the signing limit's words until the server names its cause:
+  `You've reached the signing limit` over `Only so much can be signed in
+  a short time. Nothing was signed or spent — your draft is kept.`, the
+  last clause true per surface; `Signing limit reached for now.` on a
+  hold's row, Edit profile's Save and the stream, with `Nothing was
+  signed or spent.` in the dialogs over the pad; `Why signing waits`
+  keeps its text. A waiting time is worded, copy-only, for when the wire
+  carries one. The seal board is titled `Seal · you've reached the
+  signing limit`. The Layer 1 budget is worded only, copy-only (*The
+  Layer 1 budget*, `Why signing costs`). `Too many tries…` stands only
+  where a person tried again; a report, a device lock and the mails of
+  email change and deletion read `You've reached the limit for now. Try
+  again in a little while.`; the registration waits (400). A voucher's
+  20 funded admissions a day is a rate limit.
+- **Backlog:** closed 357, 361, 365, 376, 387, 391, 392, 393, 395 and
+  396; narrowed 367 and 374; filed 398, 399 and 400.
+- **Registry:** 263 → 264 boards (`ReplySettled`), 10509 → 10562
+  board-paths, 2535 → 2536 distinct paths, 668 → 673 rule entries.
+  Removed: `avatarCrop.refusal`'s key `too-big`; no rule entry's text
   changed.
 
 

@@ -33,7 +33,7 @@ sealed interface SealFault {
     /** `This shouldn't have happened` — any other refusal of one staged act. */
     data object Bug : SealFault
 
-    /** `You can't sign right now` — the write rule's refusal. */
+    /** `You've reached the signing limit` — the write rule's refusal. */
     data object WriteRule : SealFault
 }
 
@@ -81,9 +81,9 @@ internal const val SEAL_UNLANDED_COMMENT = "This comment didn't land, so it can'
 internal const val SEAL_BUG_TITLE = "This shouldn't have happened"
 internal const val SEAL_BUG_FACT =
     "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it."
-internal const val WRITE_RULE_TITLE = "You can't sign right now"
+internal const val WRITE_RULE_TITLE = "You've reached the signing limit"
 internal const val WRITE_RULE_FACT =
-    "Each signing is paid for, and there's only so much to go around at a time. " +
+    "Only so much can be signed in a short time. " +
         "Nothing was signed or spent — your draft is kept."
 internal const val SEAL_SLOW_LINE = "Still signing — the network is slow right now."
 internal const val SEAL_OFFLINE_LINE = "That didn't send. Try again."

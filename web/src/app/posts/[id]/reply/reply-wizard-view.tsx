@@ -160,7 +160,7 @@ export function ReplyWizard({
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   // The signing this mount started and that did not answer: what Retry asks
-  // again. In memory only — a reply keeps no draft (SigningAfterClose.md:45).
+  // again. In memory only — a reply keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
 
   const previews = usePreviewUrls(state.media);

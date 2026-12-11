@@ -116,7 +116,7 @@ class ChangeEmailViewModel @Inject constructor(
                         it.copy(inFlight = false, wrongPassword = true)
                     outcome.refusedWith(ErrorCode.BAD_INPUT) -> it.copy(inFlight = false, malformed = true)
                     outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
-                        it.copy(inFlight = false, fault = R.string.rate_limited)
+                        it.copy(inFlight = false, fault = R.string.limit_reached)
                     else -> it.copy(inFlight = false, fault = R.string.settings_save_failed)
                 }
             }

@@ -111,8 +111,8 @@ class ChronicleSettlingRepositoryTest {
         assertThat(comment.family).isEqualTo(Family.REVIEW)
         assertThat(comment.genesis).isTrue()
         assertThat(comment.snippet).isEqualTo("A fine reply")
-        // Its door is its thread's post, as the Comments tab's card opens.
-        assertThat(comment.link).isEqualTo(RecordLink.ToPost("p9"))
+        // Its door is its thread, landed on it (Profile.md:91).
+        assertThat(comment.link).isEqualTo(RecordLink.ToComment("p9", "c1"))
         assertThat(comment.pending).isTrue()
     }
 

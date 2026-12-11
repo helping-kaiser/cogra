@@ -384,7 +384,7 @@ describe("Edit on your own comment off the thread", () => {
     expect(routerPush).not.toHaveBeenCalled();
   });
 
-  // CommentEdit.md:169 — the comment removed while the edit stood open: off the
+  // CommentEdit.md:171 — the comment removed while the edit stood open: off the
   // thread, the edit leaves and the post's page opens, its read carrying the mark.
   it("an_edit_of_a_comment_removed_meanwhile_closes_onto_the_posts_page", async () => {
     const notify = vi.fn();

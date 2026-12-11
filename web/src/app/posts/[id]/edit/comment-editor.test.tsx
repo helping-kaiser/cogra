@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { echoedMedia } from "@/test/media-echo";
+import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -183,12 +184,13 @@ function servedCitations(rows: unknown[], answer: "rows" | "fail" = "rows") {
   return log;
 }
 
-function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: number) {
+function draw(target: CommentView, signer = fakeWriteSigner(), settlingPollMs?: number, keyOnDevice = true) {
   const onLeave = vi.fn();
   const onSigned = vi.fn();
   const onRemoved = vi.fn();
   renderWithProviders(
     <CommentEditor
+      store={fakeIdentityStore({ keyOnDevice })}
       comment={target}
       parentId={null}
       postId="p1"
@@ -375,6 +377,33 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.click(screen.getByTestId("comment-edit-not-now"));
     expect(screen.queryByTestId("comment-edit-write-rule")).not.toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+  });
+
+  // CommentEdit.md:147 (round 87, jakob 2026-12-11): Sign the edit with the
+  // key not on this browser -> the key-absent seal, its way out Not now, back
+  // to the edit with the changes as they were; nothing staged or signed;
+  // never Keep the draft, restore later.
+  it("stands the key-absent seal with Restore the key and Not now, staging nothing", async () => {
+    let prepared = 0;
+    server.use(
+      gqlLink.mutation("PrepareCommentEdit", () => {
+        prepared += 1;
+        return HttpResponse.error();
+      }),
+    );
+    const { signer } = draw(comment(), fakeWriteSigner(), undefined, false);
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    const notice = await screen.findByTestId("comment-edit-key-absent");
+    expect(notice).toHaveTextContent("Your key isn't on this browser");
+    expect(screen.getByTestId("comment-edit-restore")).toHaveAttribute("href", "/restore");
+    expect(screen.queryByText(/Keep the draft, restore later/)).toBeNull();
+    expect(prepared).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("comment-edit-not-now"));
+    expect(screen.queryByTestId("comment-edit-key-absent")).not.toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+    expect(save()).toBeInTheDocument();
   });
 
   // NetworkError.md:13 — a FORBIDDEN answer reads the not-through line,
@@ -747,9 +776,9 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
 });
 
 // BN-EDIT-SETTLING: one edit of a comment is in flight at a time, so while the
-// comment or its last edit has not landed the edit holds (CommentEdit.md:155-169,
-// CommentEditVideo.md:113-117).
-describe("CommentEditor — the edit holds while the last change settles (CommentEdit.md:155-169)", () => {
+// comment or its last edit has not landed the edit holds (CommentEdit.md:157-171,
+// CommentEditVideo.md:115-119).
+describe("CommentEditor — the edit holds while the last change settles (CommentEdit.md:157-171)", () => {
   function pending(): CommentView {
     return { ...comment(), landing: { __typename: "Landing", state: "PENDING" } } as unknown as CommentView;
   }
@@ -847,7 +876,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
   });
 
-  // CommentEdit.md:169 — removed while the edit stood open: the edit closes
+  // CommentEdit.md:171 — removed while the edit stood open: the edit closes
   // onto the post's page, the comment wearing its mark; nothing signed, no
   // Retry, no bug notice.
   it("a_refusal_at_id_of_a_removed_comment_closes_onto_the_post_with_its_mark", async () => {

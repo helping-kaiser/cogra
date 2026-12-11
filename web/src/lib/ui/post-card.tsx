@@ -277,7 +277,7 @@ export function PostCard({
   /**
    * The card stands on its author's own profile (the posts view), where the
    * author chip would open the page it is on: the chip is drawn inert
-   * (ProfilePosts.md:25, `ActorChip`'s `here`).
+   * (ProfilePosts.md:27, `ActorChip`'s `here`).
    */
   authorHere?: boolean;
   /**
@@ -402,7 +402,9 @@ export function PostCard({
           <p
             ref={holdDescription}
             {...testAttributes(part(node, "description"), `${testId}-description`)}
-            className={`text-body-medium text-on-surface-variant ${WRITTEN} ${
+            // The words under a picture post's pictures are content on its
+            // own page (design/readme.md:611; jakob 2026-12-11, b2).
+            className={`${detail ? "cg-selectable " : ""}text-body-medium text-on-surface-variant ${WRITTEN} ${
               detail || open ? "" : "line-clamp-2"
             }`}
           >
@@ -454,7 +456,7 @@ export function PostCard({
               {stamp}
             </time>
           )}
-          {/* A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:11,
+          {/* A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:13,
               ProfilePostsOwn.md:13): the reader's menu whole, or the author's
               less Edit, Mark as sensitive and Remove (`postMenuItems`'
               `removed`). The menu itself, and the sheets its rows open, belong
@@ -607,9 +609,10 @@ export function PostCard({
             onRetry={cited.retry}
             from={doorFrom}
             here={tagHere}
-            // Registered over the detail (RefsSheet.jsx `postDetail`); a list's
-            // card raises the same sheet unregistered.
-            node={detail ? REFS_SHEET : undefined}
+            // ONE PATH WHEREVER IT IS RAISED (FeedKinds.md:41, History.md:67,
+            // Saved.md:41, TagPage.md:37, ProfilePosts.md:5; round 87): a list's
+            // card wears the detail's `postDetail.refsSheet`, never a host prefix.
+            node={REFS_SHEET}
             testId={`${testId}-refs-sheet`}
           />
         </>
@@ -665,7 +668,8 @@ export function PostCard({
           content whose place in the order is not yet fixed. */}
       {isPending(post) && <PendingMarker testId={`${testId}-pending`} />}
       {/* The opinion's own `Still settling`, in the marker's place over the
-          row (`PostCard.jsx:552`), placed here by the control. */}
+          row (`PostCard.jsx:552`), placed here by the control — never as a
+          second one under the card's own (PadPendingReview.md:23). */}
       <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       {/* THE AFFORDANCE ROW. Stance leads — it is the gesture the product lives
           on — then the Post Score, then comments, then share. ONE LINE, NEVER
@@ -683,7 +687,7 @@ export function PostCard({
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
-          settlingSlot={settlingSlot}
+          settlingSlot={isPending(post) ? null : settlingSlot}
         />
         {scoreOrigin !== undefined && (
           <ScoreSlot

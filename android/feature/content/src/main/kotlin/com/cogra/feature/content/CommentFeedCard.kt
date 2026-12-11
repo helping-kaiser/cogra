@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.CommentStanceTarget
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
@@ -200,20 +202,40 @@ internal fun CommentFeedCard(
             // :149-151, Saved.md:137-139; jakob 2026-12-07, point 5 (a)): the
             // marker and every row line stand under the comment's action row,
             // the row and its slot one child of the card.
-            val slot = rememberRowLineSlot()
-            Column {
-                ProvideRowLineSlot(slot) {
-                    if (line != null) {
-                        LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, card / "actionRow")
-                    } else {
-                        FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
-                    }
+            CommentRowAndSlot(comment, line, card, testTagPrefix, onReply, onShare, stanceControl)
+        }
+    }
+}
+
+/**
+ * The comment's row and its line slot, one child of the card: the marker and
+ * every row line stand under the row, and the card's own `Still settling` is
+ * its one (PadPendingReview.md:23).
+ */
+@Composable
+private fun CommentRowAndSlot(
+    comment: CommentView,
+    line: CommentCardShape.Line?,
+    card: DataNode,
+    testTagPrefix: String,
+    onReply: () -> Unit,
+    onShare: () -> Unit,
+    stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit,
+) {
+    val slot = rememberRowLineSlot()
+    Column {
+        CompositionLocalProvider(LocalCardSettling provides comment.landing.isPending) {
+            ProvideRowLineSlot(slot) {
+                if (line != null) {
+                    LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, card / "actionRow")
+                } else {
+                    FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
                 }
-                // The card's own line: a save or unsave of this comment that did not go through.
-                val comfort = LocalSavedHost.current?.comfortLine(comment.id)
-                RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "${testTagPrefix}_row_line") } })
             }
         }
+        // The card's own line: a save or unsave of this comment that did not go through.
+        val comfort = LocalSavedHost.current?.comfortLine(comment.id)
+        RowLineSlotLines(slot, hostLine = comfort?.let { { RowLine(it, "${testTagPrefix}_row_line") } })
     }
 }
 
@@ -646,6 +668,8 @@ private fun CommentTopicsLine(
             onOpenActor = onOpenActor,
             onOpenPost = onOpenPost,
             testTagPrefix = testTagPrefix,
+            // One sheet wherever a card raises it (FeedKinds.md:41, History.md:67, Saved.md:41, TagPage.md:37).
+            registered = POST_DETAIL / "refsSheet",
         )
     }
 }

@@ -12,7 +12,7 @@ ALWAYS a cap is enforced in MiB and written on screen in MB
 
 WHEN a picked file is judged -> its size and format answer first AND the body's grammar answers second AND the line names the nearest reason
 
-ALWAYS a picture is weighed as CoGra encodes it, so a picture over 10 MiB is refused at its upload on the details step (ComposeUploading.md) and never in this list (jakob 2026-12-09)
+ALWAYS a picture is weighed as CoGra encodes it, so a picture is never refused for its size in this list (jakob 2026-12-09, 2026-12-11)
 
 WHEN a video over 100 MiB is picked -> it is refused with That video is too big — a post's video can be up to 100 MB.
 

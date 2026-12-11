@@ -1,5 +1,5 @@
-// A closed profile change and its `Didn't sign` row (SigningAfterClose.md:39-47;
-// ProfileEditSeal.md:79-83; AvatarSeal.md:71-77; DidntSign.md:37-39; jakob
+// A closed profile change and its `Didn't sign` row (SigningAfterClose.md:47-55;
+// ProfileEditSeal.md:79-83; AvatarSeal.md:71-77; DidntSign.md:51-53; jakob
 // 2026-12-11, seam 650 points 1-2): written down at Close, kept up to date as
 // the signing goes on, resolved when it ends — never a row while the seal is
 // open, never lost to a reload, never re-sent by itself.
@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe("while the seal stands open", () => {
-  it("a failure is the seal's own, never a row (DidntSign.md:13)", async () => {
+  it("a failure is the seal's own, never a row (DidntSign.md:19)", async () => {
     const change = driven(PICTURE_ROW);
     await change.answer({ kind: "offline" });
     expect(await listDidntSignRows("acct-a")).toEqual([]);
@@ -176,7 +176,7 @@ describe("at Close while the change signs", () => {
     expect(row.retry.kind === "unstaged" && (row.retry.payload.data as { asset: KeptAsset }).asset).toEqual(ASSET);
   });
 
-  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:37)", async () => {
+  it("the server refusing its picture: One picture didn't upload. with no Retry (DidntSign.md:51)", async () => {
     const change = driven(PICTURE_ROW);
     closeProfileChangeSeal();
     await change.answer({ kind: "dropped", refused: true });
@@ -185,7 +185,7 @@ describe("at Close while the change signs", () => {
     expect(row.retry).toEqual({ kind: "none" });
   });
 
-  it("the refused picture's row leaves at the next profile change, and no other row does (DidntSign.md:39)", async () => {
+  it("the refused picture's row leaves at the next profile change, and no other row does (DidntSign.md:53)", async () => {
     await addDidntSignRow("acct-a", {
       kind: "profileChange",
       name: "Ada",

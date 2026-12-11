@@ -54,6 +54,8 @@ WHEN tap reel.snackbar.action GIVEN the removal did not go through -> the same r
 
 WHEN the removal's error snackbar leaves unanswered -> the clip stands as it was AND NEVER the removal stands as a row on DidntSign
 
+ALWAYS reel.snackbar carries a removal's failure only for a removal that failed while the stream was open, a removal that failed elsewhere keeping its line on the card where it failed and never riding reel.snackbar when its clip comes on screen (jakob 2026-12-10)
+
 WHEN the removal is taken GIVEN the dialog was closed while it answered -> reel.stage.removalMark stands in the clip's place, as for a removal taken with the dialog up
 
 WHEN the reader's own clip's removal is taken -> the stream stays on it AND reel.stage.removalMark, Removed by its author at now, stands in the clip's place, centred on the stage clear of reel.rail AND reel.rail and reel.caption's handle stay AND reel.soundDisc and reel.seekLine go AND NEVER the next clip takes the screen by itself
