@@ -8106,3 +8106,12 @@ The inspection round's marker census. `DidntSign`'s `didntSign.unsigned.retry` c
 each of its 12 drawn rows (unchanged since before the round); lane F counted one such element on
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
+
+### 398 · A did-not-land title for a vouch, a walk-back and the kept picks' batch · *design* · **filed 2026-12-11**
+
+Round 87, item 16 (G3). A `Didn't sign` row expires about an hour from the press of its act, and a
+post's, a comment's, an edit's, an opinion's or a profile change's row turns into its act's did-not-land
+card (`DidntSign.md`, jakob 2026-12-11 through impl, seam 650). `ComposeExpired.md:13` titles no card for
+a vouch (`Vouch`), a walk-back (`Walk-back`) or the kept picks' batch (`4 kept picks`), so those rows
+leave with no card named. Nothing is drawn or worded for them. Waiting for the implementation loop's
+list of the kinds it meets, then jakob's words. For jakob.

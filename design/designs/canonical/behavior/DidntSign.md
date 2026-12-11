@@ -20,7 +20,7 @@ ALWAYS the write rule's refusal of a hold on the stream and a removal on the str
 
 WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got no word back -> the server is asked what became of the hold first AND the row leaves once the hold proves taken AND the same hold is signed again once it proves not taken AND NEVER a second hold is signed
 
-ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
+ALWAYS a signed act that expired unlanded stands as its did-not-land card on the feed (ComposeExpired) and never as a row here, so a post's, a comment's, an edit's, an opinion's or a profile change's row that expires turns into its act's card (jakob 2026-12-11)
 
 WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again by the same signing, and by a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
@@ -34,6 +34,8 @@ WHEN tap a post's didntSign.unsigned row outside its Retry -> the post's draft o
 
 ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
 
+ALWAYS a row's act keeps its words and pictures on this device, locked with the key, for as long as the row stands and no longer, GIVEN the act keeps no draft (jakob 2026-12-11)
+
 ALWAYS the profile change's row reads One picture didn't upload. in didntSign.unsigned.state and carries no didntSign.unsigned.retry GIVEN the server refused a picture after its seal was closed
 
 WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
@@ -44,7 +46,7 @@ ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when the server expires it, or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
+ALWAYS no control gives a row up; a row leaves when its act is taken, when it expires about an hour from the press of its act, as a prepared act does, whether or not anything of it reached the server (jakob 2026-12-11), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 
