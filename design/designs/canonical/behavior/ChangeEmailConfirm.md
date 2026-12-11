@@ -47,11 +47,11 @@ WHEN typing in Confirmation code GIVEN the field reads Too many tries — for sa
 
 WHEN tap Resend GIVEN the account's mail limit is reached -> the line Too many tries. Wait a little, then try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
 
-WHEN tap Resend GIVEN the reader is offline -> the network error answers
+WHEN tap Resend GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
 
 WHEN tap Cancel the change -> the change is called off AND settings returns AND the Email row reads the address alone AND the snackbar reads Change canceled — your email stays, then the account's address AND NEVER a dialog asks
 
-WHEN tap Cancel the change GIVEN the reader is offline -> the network error answers AND the change still stands
+WHEN tap Cancel the change GIVEN the reader is offline -> the network error answers, its line reading That didn't send. Try again., AND the change still stands
 
 ALWAYS Cancel the change refuses a press, undimmed and unchanged in face, from the press of Confirm the code until its answer comes — submit is submit (jakob 2026-11-12)
 

@@ -7874,7 +7874,7 @@ removal still out (lean: as built). Waits for: jakob's picks.
 Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
 Closed in round 83 part g on jakob's answers of 2026-12-04, questions 18, 20 and 21 (a): the stream's closed road stands on the rail's row line (`ReelMenu`'s `whose` = `own-removing`, `own-remove-failed`); the post's page draws it in the card's slot (`RemoveConfirm`'s `closedRemoving`, `closedFailed`); a dialog closed after a failure removes nothing and leaves no line; a dialog raised again over a removal still out shows `Removing…` and `Close`. The thread waits on a comment card's slot (item 382).
 
-### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03**
+### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03** · **narrowed 2026-12-11**
 
 Round 83 part c, seam 564 (5). `DeleteAccountConfirmed`'s link check is listed with the reads in
 copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTERNAL` the no-answer line,
@@ -7882,6 +7882,15 @@ copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTER
 `NetworkError.md:35` says an `INTERNAL` line never says the server can't be reached. Left without a
 pointing line. Also: `ChangeEmailConfirm.md:48` and `:52` answer Resend and Cancel offline with "the
 network error answers", which names no shape. Waits for: jakob's reading.
+Narrowed 2026-12-11 (round 87): the landing's `INTERNAL` reads as written in `DeleteAccountConfirmed.md`
+(jakob 2026-12-04, question 22). The offline answer names `That didn't send. Try again.`, the One rule's
+words for a form, where the host is a form: `ChangeEmailConfirm`'s `Resend` and `Cancel the change`,
+`DeleteAccountMail`'s `Resend the link` and `DeleteAccountPending`'s `Cancel`. Left: the four hosts that
+are a card, a card's row or a band, where the One rule's card clause reads `That didn't go through.`
+with `Retry` at its end: `ApplicantFeed`'s `Resend the link` on the verification card, `Settings`'
+`Sign out everywhere else`, and `Cancel` on `FeedDeleting`'s and `SettingsDeleting`'s deletion band.
+Options: (a) the card's words and shape, the line last on its card or band with `Retry`; (b) the
+form's `That didn't send. Try again.` there too. For jakob.
 
 ### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-04**
 
