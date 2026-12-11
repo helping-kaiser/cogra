@@ -1,0 +1,245 @@
+// What a `Didn't sign` row's Retry signs (DidntSign.md:25-31, :43-45; seam
+// 650 point 2): the same signing through `signAgain` and nothing else, or a
+// feeder's fresh signing only when nothing of the first try is alive.
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { failed, success, type Outcome } from "@/lib/api/outcome";
+import type { StagedWriteView } from "@/lib/api/writes-api";
+import type { Expectation } from "@/lib/signing/intent";
+import type { WriteResult } from "@/lib/signing/write-signer";
+
+import {
+  exclusively,
+  feederOf,
+  hasRetry,
+  KEPT_BATCH_FEEDER,
+  registerDidntSignFeeder,
+  registerDidntSignKind,
+  didntSignKindHooks,
+  resetDidntSignRetryForTests,
+  retryDidntSignRow,
+  type DidntSignFeeder,
+  type RetryDeps,
+} from "./retry";
+import type { DidntSignRetry, DidntSignRow } from "./rows";
+
+const EXPECTATION: Expectation = { kind: "expectation", writes: [], netting: [] };
+
+function rowWith(retry: DidntSignRetry): DidntSignRow {
+  return {
+    id: "row-1",
+    kind: "profileChange",
+    name: "Sol Ortega",
+    mark: { kind: "person", handle: "sol", avatarUrl: null },
+    pressedAt: 0,
+    state: "failed",
+    retry,
+  };
+}
+
+const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING" });
+const write = (id: string, state: StagedWriteView["state"]): StagedWriteView => ({
+  id,
+  state,
+  family: "PUBLISH",
+  canonicalProposal: "AA==",
+  verifiedAct: null,
+});
+
+function deps(overrides: Partial<RetryDeps> = {}) {
+  const signAgain = vi.fn(async (ids: readonly string[]) => ids.map(done));
+  const pending = vi.fn(async (): Promise<Outcome<readonly StagedWriteView[]>> => success([]));
+  const restage = vi.fn(async () => {});
+  return {
+    signAgain,
+    pending,
+    restage,
+    value: { account: "acct-1", signer: { signAgain }, pending, restage, ...overrides } satisfies RetryDeps,
+  };
+}
+
+function fakeFeeder(overrides: Partial<DidntSignFeeder> = {}) {
+  const signAfresh = vi.fn<DidntSignFeeder["signAfresh"]>(async () => "taken");
+  const firstTry = vi.fn<DidntSignFeeder["firstTry"]>((w) => w.id.startsWith("first-"));
+  const feeder: DidntSignFeeder = { feeder: "fake", version: 1, firstTry, signAfresh, ...overrides };
+  return { feeder, signAfresh, firstTry };
+}
+
+const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", version: 1, data: { words: "hi" } } };
+
+afterEach(() => resetDidntSignRetryForTests());
+
+describe("a staged row's Retry (DidntSign.md:25, :45)", () => {
+  const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
+
+  it("asks signAgain with the stored ids and expectation and nothing else", async () => {
+    const d = deps();
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("taken");
+    expect(d.signAgain).toHaveBeenCalledTimes(1);
+    expect(d.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+    // Nothing is read or prepared beside it: signAgain asks the server itself.
+    expect(d.pending).not.toHaveBeenCalled();
+    expect(d.restage).not.toHaveBeenCalled();
+  });
+
+  it("is taken only when every write is done — a part that did not go through keeps the row", async () => {
+    const d = deps();
+    d.signAgain.mockResolvedValueOnce([done("w-1"), { kind: "failed", id: "w-2", cause: new Error("offline") }]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    d.signAgain.mockResolvedValueOnce([done("w-1")]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    d.signAgain.mockResolvedValueOnce([
+      { kind: "refused", id: "w-1", errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }] },
+      done("w-2"),
+    ]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+  });
+
+  it("a signer that throws, lacks signAgain, or a row with no ids: not through, nothing else signed", async () => {
+    const d = deps();
+    d.signAgain.mockRejectedValueOnce(new Error("custody unreadable"));
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
+    expect(await retryDidntSignRow(rowWith(staged), { ...d.value, signer: {} })).toBe("failedAgain");
+    const none = deps();
+    expect(
+      await retryDidntSignRow(rowWith({ kind: "staged", writeIds: [], expectation: EXPECTATION }), none.value),
+    ).toBe("failedAgain");
+    expect(none.signAgain).not.toHaveBeenCalled();
+  });
+});
+
+describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)", () => {
+  it("has no Retry without its feeder, or with a shape its feeder no longer reads", async () => {
+    expect(hasRetry(rowWith(UNSTAGED))).toBe(false);
+    const d = deps();
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    expect(d.pending).not.toHaveBeenCalled();
+    registerDidntSignFeeder(fakeFeeder({ version: 2 }).feeder);
+    expect(hasRetry(rowWith(UNSTAGED))).toBe(false);
+  });
+
+  it("reads the server first, and signs afresh when nothing of the first try is alive", async () => {
+    const f = fakeFeeder();
+    registerDidntSignFeeder(f.feeder);
+    expect(hasRetry(rowWith(UNSTAGED))).toBe(true);
+    const d = deps();
+    // Another act of the account, and the first try already collected.
+    d.pending.mockResolvedValueOnce(success([write("other", "AWAITING_APPROVAL"), write("first-1", "EXPIRED")]));
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("taken");
+    expect(d.pending).toHaveBeenCalledTimes(1);
+    expect(f.signAfresh).toHaveBeenCalledTimes(1);
+    expect(f.signAfresh.mock.calls[0]![0]).toEqual(rowWith(UNSTAGED));
+    expect(f.signAfresh.mock.calls[0]![1].account).toBe("acct-1");
+    expect(d.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("never signs afresh while a first try is staged and alive on the server", async () => {
+    const f = fakeFeeder();
+    registerDidntSignFeeder(f.feeder);
+    for (const state of [
+      "AWAITING_PRE_SIGN",
+      "SEALING",
+      "AWAITING_APPROVAL",
+      "APPROVAL_UNCONFIRMED",
+      "RELAYING",
+      "CARRIED",
+    ] as const) {
+      const d = deps();
+      d.pending.mockResolvedValueOnce(success([write("first-1", state)]));
+      expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    }
+    expect(f.signAfresh).not.toHaveBeenCalled();
+  });
+
+  it("decides nothing and signs nothing when the server read does not answer", async () => {
+    const f = fakeFeeder();
+    registerDidntSignFeeder(f.feeder);
+    const d = deps();
+    d.pending.mockResolvedValueOnce(failed(new Error("offline")));
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    d.pending.mockRejectedValueOnce(new Error("thrown"));
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    expect(f.signAfresh).not.toHaveBeenCalled();
+  });
+
+  it("hands the fresh signing a way to stage its writes on the row, and a throw is not through", async () => {
+    const f = fakeFeeder({
+      signAfresh: async (_row, context) => {
+        await context.staged(["new-1"], EXPECTATION);
+        throw new Error("signature failed");
+      },
+    });
+    registerDidntSignFeeder(f.feeder);
+    const d = deps();
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    expect(d.restage).toHaveBeenCalledWith(["new-1"], EXPECTATION);
+  });
+
+  it("a kept batch's own staged writes, alive, hold its fresh signing back too", async () => {
+    const f = fakeFeeder({ feeder: KEPT_BATCH_FEEDER, firstTry: () => false });
+    registerDidntSignFeeder(f.feeder);
+    const kept = rowWith({ kind: "kept", writeIds: ["k-1"] });
+    expect(feederOf(kept)).toBe(f.feeder);
+    const d = deps();
+    d.pending.mockResolvedValueOnce(success([write("k-1", "AWAITING_APPROVAL")]));
+    expect(await retryDidntSignRow(kept, d.value)).toBe("failedAgain");
+    expect(f.signAfresh).not.toHaveBeenCalled();
+    d.pending.mockResolvedValueOnce(success([]));
+    expect(await retryDidntSignRow(kept, d.value)).toBe("taken");
+  });
+
+  it("the refused picture's row has no Retry at all (DidntSign.md:37)", async () => {
+    const d = deps();
+    expect(hasRetry(rowWith({ kind: "none" }))).toBe(false);
+    expect(await retryDidntSignRow(rowWith({ kind: "none" }), d.value)).toBe("failedAgain");
+    expect(d.signAgain).not.toHaveBeenCalled();
+    expect(d.pending).not.toHaveBeenCalled();
+  });
+});
+
+describe("the registries", () => {
+  it("a removal takes out only the registration it made", () => {
+    const first = fakeFeeder();
+    const off = registerDidntSignFeeder(first.feeder);
+    const second = fakeFeeder();
+    registerDidntSignFeeder(second.feeder);
+    off();
+    expect(feederOf(rowWith(UNSTAGED))).toBe(second.feeder);
+    const hooks = { snackbar: "Signed — your profile shows it now, still settling." };
+    const offKind = registerDidntSignKind("profileChange", hooks);
+    expect(didntSignKindHooks("profileChange")).toBe(hooks);
+    offKind();
+    expect(didntSignKindHooks("profileChange")).toBeUndefined();
+  });
+});
+
+describe("exclusively — one Retry of a row across tabs", () => {
+  it("runs the body when the lock is free, and refuses with null when another tab holds it", async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "locks");
+    const held = new Set<string>();
+    const locks = {
+      request: async (name: string, _options: unknown, body: (lock: object | null) => Promise<unknown>) => {
+        if (held.has(name)) return body(null);
+        held.add(name);
+        try {
+          return await body({ name });
+        } finally {
+          held.delete(name);
+        }
+      },
+    };
+    Object.defineProperty(navigator, "locks", { configurable: true, value: locks });
+    try {
+      let release: () => void = () => {};
+      const first = exclusively("row-1", () => new Promise<string>((resolve) => (release = () => resolve("ran"))));
+      expect(await exclusively("row-1", async () => "second")).toBeNull();
+      expect(await exclusively("row-2", async () => "other row")).toBe("other row");
+      release();
+      expect(await first).toBe("ran");
+    } finally {
+      if (original === undefined) Reflect.deleteProperty(navigator, "locks");
+      else Object.defineProperty(navigator, "locks", original);
+    }
+  });
+});
