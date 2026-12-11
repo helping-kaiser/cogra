@@ -211,7 +211,8 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                         it.copy(
                             resending = false,
                             pending = outcome.value,
-                            fault = it.fault.takeIf { f -> f != R.string.rate_limited && f != R.string.limit_reached },
+                            // A fresh send lifts what the last resend said above the commit.
+                            fault = it.fault.takeIf { f -> f !in RESEND_LINES },
                             // A fresh code lifts the disabled-code line.
                             codeError = if (code) null else it.codeError,
                         )
@@ -224,10 +225,10 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                         },
                     )
                 }
-                outcome is Outcome.Failed -> {
-                    _state.update { it.copy(resending = false) }
-                    _events.send(ConfirmEmailEvent.Snackbar(R.string.network_error))
-                }
+                // Offline: the line above Confirm the code, never a snackbar and never
+                // `Sent again` (ChangeEmailConfirm.md:50).
+                outcome is Outcome.Failed ->
+                    _state.update { it.copy(resending = false, fault = R.string.network_error) }
                 // A spent rate limit: B7's line above the commit, and no `Sent again`.
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
                     _state.update { it.copy(resending = false, fault = R.string.limit_reached) }
@@ -264,6 +265,9 @@ class ChangeEmailConfirmViewModel @Inject constructor(
         }
     }
 }
+
+/** The lines a resend stands above Confirm the code, which the next taken resend lifts. */
+private val RESEND_LINES = setOf(R.string.rate_limited, R.string.limit_reached, R.string.network_error)
 
 private val Page = DataNode("changeEmail")
 

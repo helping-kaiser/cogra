@@ -610,10 +610,21 @@ class CredentialSubpagesTest {
         collecting.cancel()
     }
 
+    // ChangeEmailConfirm.md:50 (round 87): offline, the line above Confirm the
+    // code, never a snackbar and never `Sent again`.
     @Test
-    fun `resend_offline_opens_network_error`() = runTest(dispatcher) {
+    fun `resend_offline_stands_the_line_and_no_snackbar`() = runTest(dispatcher) {
         settings.resend = Outcome.Failed(IOException("offline"))
-        assertThat(resendSnackbar(pending())).isEqualTo(ConfirmEmailEvent.Snackbar(R.string.network_error))
+        settings.read = Outcome.Success(account(pendingEmailChange = pending()))
+        val vm = confirm()
+        idle()
+        val events = mutableListOf<ConfirmEmailEvent>()
+        val collecting = launch { vm.events.toList(events) }
+        vm.onResend()
+        idle()
+        assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
+        assertThat(events).isEmpty()
+        collecting.cancel()
     }
 
     @Test
