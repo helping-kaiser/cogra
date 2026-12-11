@@ -1757,9 +1757,9 @@ dependencies = [
 
 [[package]]
 name = "h264-reader"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "131aec76030da5ef1abb6cc2690e6a003d99ab1a4a75abb1c30974c76d900e79"
+checksum = "5751aa7ed9a9246d15660a4d9dfae71963c015b8abebbb3ea92294e23047c19c"
 dependencies = [
  "bitstream-io",
  "hex-slice",
