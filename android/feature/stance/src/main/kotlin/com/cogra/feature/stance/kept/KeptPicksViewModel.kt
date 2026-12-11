@@ -17,7 +17,7 @@
 //   pick n leaves picks 1…n-1 staged unsigned — named in the PR as the web's
 //   own deviation candidate (KeptPicksSeal.md:29 "nothing is staged or spent").
 // - NOTHING DROPS A PICK but the reader's × or the batch landing.
-// - THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :63): the batch
+// - THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :65): the batch
 //   keeps its own slot (`SlottedSigning`), so a press after a signing that did
 //   not answer done asks that batch again rather than staging every pick twice.
 
@@ -304,7 +304,7 @@ class KeptPicksViewModel @Inject constructor(
     /**
      * Signs the batch through the kept picks' own slot (`SlottedSigning`):
      * after a signing that did not answer done, the same batch is asked again
-     * (KeptPicksSeal.md:33, :63) — each pick is a record of its own in a bundle
+     * (KeptPicksSeal.md:33, :65) — each pick is a record of its own in a bundle
      * that sums, so a batch prepared afresh beside one the server took would
      * sum every pick twice. A first press, or one after the first batch was
      * retired, prepares every pick in order and signs the joined batch once.

@@ -6,6 +6,7 @@ package com.cogra.network.repo
 
 import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
+import com.cogra.domain.score.TraceAct
 import com.cogra.domain.score.TraceAnswer
 import com.cogra.domain.score.TraceFamily
 import com.cogra.domain.score.TraceFetch
@@ -25,6 +26,7 @@ import com.cogra.network.fetch
 import com.cogra.network.graphql.FeedTraceQuery
 import com.cogra.network.graphql.TraceNamesQuery
 import com.cogra.network.graphql.type.NodeKind
+import com.cogra.network.graphql.type.RecordAct
 import com.cogra.network.graphql.type.RecordFamily
 import com.cogra.network.graphql.type.RecordLegRole
 import javax.inject.Inject
@@ -85,6 +87,7 @@ private fun FeedTraceQuery.FeedTrace.toAnswer() = TraceAnswer(
                                 TracePerson(author.id, author.handle, author.displayName.value, author.avatar?.url)
                             },
                             landedAt = record.landedAt,
+                            act = record.act.toTraceAct(),
                             legs = record.legs.map { leg ->
                                 val role = leg.role.toTraceRole()
                                 TraceLeg(role, leg.sourceId, leg.targetId, leg.pDirected, leg.pInterest)
@@ -113,6 +116,14 @@ private fun RecordFamily.toTraceFamily(): TraceFamily = when (this) {
     RecordFamily.TAG -> TraceFamily.TAG
     RecordFamily.AFFINITY -> TraceFamily.AFFINITY
     else -> TraceFamily.OTHER
+}
+
+private fun RecordAct.toTraceAct(): TraceAct = when (this) {
+    RecordAct.GENESIS -> TraceAct.GENESIS
+    RecordAct.WALK_BACK -> TraceAct.WALK_BACK
+    RecordAct.WITHDRAWAL -> TraceAct.WITHDRAWAL
+    RecordAct.VOUCH -> TraceAct.VOUCH
+    else -> TraceAct.ORDINARY
 }
 
 private fun RecordLegRole.toTraceRole(): TraceLegRole = when (this) {
