@@ -59,6 +59,9 @@ export type ProfileChangeFeederDeps = {
 };
 
 const isString = (value: unknown): value is string => typeof value === "string";
+/** An ArrayBuffer from any realm: custody's structured clone may hand back another realm's. */
+const isBuffer = (value: unknown): value is ArrayBuffer =>
+  Object.prototype.toString.call(value) === "[object ArrayBuffer]";
 
 /** What the row kept, or null for a shape this build does not read. */
 export function keptOf(row: Pick<DidntSignRow, "retry">): ProfileChangeKept | null {
@@ -67,7 +70,7 @@ export function keptOf(row: Pick<DidntSignRow, "retry">): ProfileChangeKept | nu
   if (payload.feeder !== PROFILE_CHANGE_FEEDER || payload.version !== PROFILE_CHANGE_KEPT_VERSION) return null;
   const data = payload.data as Partial<Record<keyof ProfileChangeKept, unknown>> | null;
   if (data === null || typeof data !== "object") return null;
-  if (!(data.bytes instanceof ArrayBuffer) || !isString(data.mime) || !isString(data.uploadDigest)) return null;
+  if (!isBuffer(data.bytes) || !isString(data.mime) || !isString(data.uploadDigest)) return null;
   if (data.profileNode !== null && !isString(data.profileNode)) return null;
   const asset = data.asset as Partial<Record<keyof KeptAsset, unknown>> | null | undefined;
   const assetOk =
