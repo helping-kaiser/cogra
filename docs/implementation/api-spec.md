@@ -398,6 +398,38 @@ of the ordered result (`feed`). The client holds the result as the
 frozen order; its `asOfEpoch` pins the slice it was computed over, so a
 later call pinned there reproduces it and no cursor ever re-ranks.
 
+### The HTTP stack bounds the work in flight
+
+Before any GraphQL parse, `/graphql` and the upload part route answer to
+three bounds of the HTTP stack itself; `/health` answers to none of
+them, so a liveness probe answers while they bite.
+
+- **At most 256 requests in flight**, across both routes together. A
+  request past the cap is refused at once, never queued: HTTP **503**
+  with `Retry-After: 1`.
+- **A request that is not an upload ends within 120 seconds**, body and
+  execution together, or is stopped with **503**. Both clients stop
+  waiting sooner — after 30 seconds without progress, or 90 seconds for
+  an operation that sends mail — so the bound cuts nothing a client
+  still waits for. An upload — a multipart `uploadMedia` or a part — is
+  exempt: a slow link that keeps moving runs as long as it needs.
+- **No request body stalls longer than 60 seconds** between two frames,
+  twice the clients' own idle bound; a stalled body ends the request.
+
+An upload refused at the door is absorbed (see "Uploads need a session
+at the door") only within the 120 seconds, then answered with the
+connection closed. Both 503 answers carry the transport-fault body with
+`extensions.code` `UNAVAILABLE` — an HTTP-layer code like the 413
+answer's `PAYLOAD_TOO_LARGE`, outside the `ErrorCode` enum because no
+GraphQL response carries it; a non-2xx answer reaches both clients as
+a failed request, not a GraphQL error. The cap is one for every
+caller, so it bounds the process's work, not one caller's share of it;
+that is the per-address rate limit's work. The figures are
+environment-configurable (development.md, `API_MAX_IN_FLIGHT`,
+`API_REQUEST_TIMEOUT_SECS`, `API_BODY_IDLE_TIMEOUT_SECS`). The ranker
+container carries the same pair of bounds for its one caller, the api:
+80 requests in flight and 30 seconds per request.
+
 ### The API prepares and relays; only the device signs
 
 Every graph write is an L1 act signed **twice** by the acting
@@ -456,8 +488,10 @@ never by convenience:
   array with a stable `extensions.code`. The `message` is a
   developer-facing fallback; internal detail stays in the server log
   and never reaches the client, which sees only the `INTERNAL` code.
-  One refusal comes before GraphQL at all: a body past its ceiling
-  (see "Query budgets") answers HTTP 413, never a GraphQL response.
+  Some refusals come before GraphQL at all: a body past its ceiling
+  (see "Query budgets") answers HTTP 413, and a request past the
+  in-flight cap or the request timeout answers HTTP 503 (see "The HTTP
+  stack bounds the work in flight"), never a GraphQL response.
 - **Expected business failures** — a bad value or a rule rejection the
   end user should see and act on — are *data*, not transport errors:
   every mutation payload carries `userErrors: [UserError!]!`, each entry

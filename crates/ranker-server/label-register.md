@@ -9,7 +9,9 @@ label.
 
 | Label                                                                 | Asset                                              |
 | --------------------------------------------------------------------- | -------------------------------------------------- |
+| `test:integration:a-held-request-is-stopped-at-the-timeout`           | a_held_request_is_stopped_at_the_timeout           |
 | `test:integration:a-legacy-tie-breaker-composition-is-refused-loudly` | a_legacy_tie_breaker_composition_is_refused_loudly |
+| `test:integration:a-request-past-the-cap-is-shed-at-once`             | a_request_past_the_cap_is_shed_at_once             |
 | `test:integration:an-unbuilt-reorder-or-unknown-family-is-bad-input`  | an_unbuilt_reorder_or_unknown_family_is_bad_input  |
 | `test:integration:checked-in-ranker-schema-matches-the-pod`           | checked_in_ranker_schema_matches_the_pod           |
 | `test:integration:dust-floor-coarser-than-network-is-bad-input`       | dust_floor_coarser_than_network_is_bad_input       |
