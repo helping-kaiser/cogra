@@ -347,6 +347,15 @@ mod tests {
         }
     }
 
+    /// The counted cases after `a{2,3}` are the nullable and ambiguous
+    /// operands, where an engine that tracks one path through the
+    /// repetition loses counts. `(a?){20}a{20}` is the witness: each of the
+    /// twenty iterations of the nullable `a?` may match nothing, so twenty
+    /// `a` are matched with the whole subject left to `a{20}` (958
+    /// operations, measured 2026-12-11), and nineteen or forty-one are not.
+    /// `{0}` admits only the empty match. Five equal alternatives before a
+    /// suffix still reach the count that leaves the suffix its characters.
+    ///
     /// A bounded quantifier admits the counts between its bounds and no others.
     /// ´claim:regexp:a-bounded-quantifier-binds-both-ends´
     #[test]
@@ -355,6 +364,21 @@ mod tests {
         assert!(!p.is_match("a").expect("within budget"));
         assert!(p.is_match("aa").expect("within budget"));
         assert!(p.is_match("aaa").expect("within budget"));
+
+        let nullable = compile("(a?){20}a{20}");
+        assert!(nullable.is_match(&"a".repeat(20)).expect("within budget"));
+        assert!(!nullable.is_match(&"a".repeat(19)).expect("within budget"));
+        assert!(!nullable.is_match(&"a".repeat(41)).expect("within budget"));
+
+        let none = compile("(a?){0}a{0}");
+        assert!(none.is_match("").expect("within budget"));
+        assert!(!none.is_match("a").expect("within budget"));
+
+        let duplicates = compile("(a|a|a|a|a|aa)+ab");
+        assert!(duplicates.is_match("aab").expect("within budget"));
+        assert!(duplicates.is_match("aaab").expect("within budget"));
+        assert!(duplicates.is_match("aaaaaab").expect("within budget"));
+        assert!(!duplicates.is_match("ab").expect("within budget"));
     }
 
     /// A pattern able to match nothing matches the empty subject.
@@ -426,10 +450,10 @@ mod tests {
 
     /// The guard duty (´req:xchg:regexp-guard´): a backtracking engine
     /// offers no linear-time bound, so the budget bounds the walk instead,
-    /// and this measures that it does. Under anchored matching the
-    /// exponential shapes are real — `(a+)+b` against thirty characters
-    /// ran 761 seconds unbounded when first measured — so every case must
-    /// now finish fast, either with an answer or with the budget refusal,
+    /// and this measures that it does. Under anchored matching nested
+    /// repetitions cost a high power of the subject's length — `(x+x+)+y`
+    /// against thirty characters needs 109 819 operations — so every case
+    /// must finish fast, either with an answer or with the budget refusal,
     /// and a refusal is never disguised as "no match".
     ///
     /// A pattern with no linear-time bound finishes inside the budget, answering or refusing but never running on.
@@ -443,7 +467,6 @@ mod tests {
             ("(a|a)*b", "a".repeat(30)),
             ("(x+x+)+y", "x".repeat(30)),
             ("(a|b|ab)*c", "ab".repeat(20)),
-            ("(a?){20}a{20}", "a".repeat(20)),
             ("([a-z]+)+$", "a".repeat(40)),
         ];
 
