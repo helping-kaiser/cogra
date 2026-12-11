@@ -144,6 +144,8 @@ WHEN the write rule refuses a hold's signing -> reel.rail.stance.anchor.face sta
 
 ALWAYS the error form of reel.snackbar is the house snackbar's bar with reel.snackbar.icon, the error glyph, before reel.snackbar.message in the bar's own ink, at the house snackbar's place above reel.bottomBar, announced as an alert (jakob 2026-12-09)
 
+ALWAYS reel.snackbar is the light bar over the stream in both themes, the dark theme's snackbar ground, ink, action colour and error glyph, whether it says a failure, Link copied, the applicant's line or the hide's Undo (jakob 2026-12-11)
+
 ALWAYS reel.snackbar in its error form stays until it is answered or dismissed and never leaves on a timer GIVEN it carries reel.snackbar.action (jakob 2026-12-09)
 
 ALWAYS reel.snackbar in its error form leaves by itself after 10s GIVEN it carries no reel.snackbar.action (jakob 2026-12-09)

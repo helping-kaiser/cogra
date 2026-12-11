@@ -8044,13 +8044,17 @@ The inspection round, hand test H11 (his line 30). The web is drawn and built fo
 desktop browser it stands as a narrow column. Parked by jakob: after the MVP. The caret showing on text
 that is no input is a client defect and impl's, not this item. Waits for: after the MVP.
 
-### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09**
+### 391 · The ordinary snackbar is weak over a dark video in the light theme · *design* · **filed 2026-12-09** · **closed 2026-12-11**
 
 The inspection round, the error snackbar's thread (jakob 2026-12-09, 15:51). On the stream the light
 theme's snackbar bar stands over a dark clip, and the bar and the video beneath meet at low contrast.
 The error form's icon colour is set for the inverse ground, not for the video beneath. Options: (a) a
 ring or shadow on the bar over media; (b) the bar takes the dark theme's ground over a clip; (c) as
 today. Nothing changed. For jakob.
+Closed 2026-12-11, (b) (jakob 2026-12-11, b5): over a clip every snackbar the stream raises is the light
+bar in both themes, the dark theme's ground, ink, action colour and error glyph (`Reel.md`, the
+`Snackbar` master, readme §11). The boards drew it so before the ruling: the stage is a dark scope and
+the boards' shell re-declares every alias inside it, so no token, alias or picture changed (round 87).
 
 ### 392 · A comment edit has no key-absent WHEN · *design* · **filed 2026-12-09**
 

@@ -1494,6 +1494,10 @@ on the surface it happened on (`NetworkError`). With `Retry` it stays
 until answered or dismissed, without an action it leaves after 10
 seconds, and either can be swiped away sooner; where there is no swipe,
 the web on a desktop, it carries a close control and Escape closes it.
+Over the stream the bar is the light one in both themes, the dark
+theme's ground, ink, action colour and error glyph, for every snackbar
+the stream raises (jakob 2026-12-11): the stage is a dark scope, and the
+bar's aliases resolve there to the dark theme's roles.
 
 ### Small fixes
 
