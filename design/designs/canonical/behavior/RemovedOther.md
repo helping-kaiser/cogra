@@ -10,6 +10,6 @@ ALWAYS the post keeps postDetail.card.authorChip, postDetail.card.actionRow.stan
 
 WHEN tap postDetail.card.actionRow.comments -> the thread opens with every response in it
 
-ALWAYS postDetail.header.back names the screen the post was opened from by the post detail's origin table, as Back to feed from the feed and Back to the profile from a card on another's profile
+ALWAYS postDetail.header.back names the screen the post was opened from by the post detail's origin table, as Back to feed from the feed, Back to the profile from a card on another's profile and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment
 
 WHEN press postDetail.header.back -> the screen the post was opened from comes back, in the state it was left

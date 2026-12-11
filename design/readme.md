@@ -8646,6 +8646,7 @@ the rest as recommended. Both laws stand in §4.
   | another's profile | `Back to the profile` |
   | a tag's page | `Back to #<thattag>` |
   | another post, through its references or Cited by sheet | `Back to the post` |
+  | a comment, through its references or Cited by sheet | `Back to the comments` |
   | the stream, by its score's door | `Back to the stream` |
   | nowhere — a link | `Back to feed` |
 

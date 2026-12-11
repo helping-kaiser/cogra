@@ -72,4 +72,4 @@ ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your key in th
 
 ALWAYS postDetail.card.actionRow.stance.pending reads Waiting for your review in the card's row-line slot under postDetail.card.actionRow GIVEN the key is on this device and the kept picks' review was left unsigned
 
-ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, and Back to your profile from a card on the reader's own
+ALWAYS the back arrow names the screen the post was opened from by the post detail's origin table, Back to the profile GIVEN it was opened from a card on another's profile, Back to your profile from a card on the reader's own, and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment
