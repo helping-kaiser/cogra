@@ -84,7 +84,7 @@ class DidntSignDoorTest {
         assertThat(feedLaw).contains("WHEN tap feed.didntSign.review -> DidntSign opens")
         var opened = 0
         compose.setContent { DidntSignCard(count = 2, onReview = { opened++ }) }
-        compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true).assertTextEquals("Review")
+        compose.onNodeWithTag("feed.didntSign.review").assertTextEquals("Review")
         compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true).performClick()
         assertThat(opened).isEqualTo(1)
     }
