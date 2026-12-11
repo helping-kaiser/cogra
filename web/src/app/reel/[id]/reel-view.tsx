@@ -331,9 +331,9 @@ function Stream({ session }: { session: StreamSession }) {
   );
   // A FAILURE'S SNACKBAR LEFT UNANSWERED — swiped, closed, Escape, or replaced
   // — simply goes. The law makes a hold's unanswered snackbar its row on
-  // `Didn't sign` (Reel.md, DidntSign.md), and that is not done here: the web
-  // has no `Didn't sign` page or store to keep the row in, so the hold is
-  // neither kept nor signed. A refusal and a removal never become a row.
+  // `Didn't sign` (Reel.md:163, DidntSign.md), and that is not done here: the
+  // pad's feeder into the `Didn't sign` store (`didnt-sign/rows.ts`) is not
+  // built yet, so the hold is neither kept nor signed. A refusal and a removal never become a row.
   const leaveFault = useCallback(() => {
     holdOwner.current = null;
     setFault(null);
@@ -531,6 +531,7 @@ function Stream({ session }: { session: StreamSession }) {
               onOpenComments={() => setCommentsOpen(true)}
               comments={comments}
               onCopied={() => notifyOver(LINK_COPIED)}
+              onLocked={(message) => notifyOver(message)}
               onOpenMenu={() => setMenuOpen(true)}
               onHoldLine={onHoldLine}
               onRemovalFailed={onRemovalFailed}
@@ -583,6 +584,7 @@ function Clip({
   onOpenComments,
   comments,
   onCopied,
+  onLocked,
   onOpenMenu,
   onHoldLine,
   onRemovalFailed,
@@ -594,6 +596,8 @@ function Clip({
   onOpenComments: () => void;
   comments: number;
   onCopied: () => void;
+  /** An applicant's face, told on the stream's own snackbar (Reel.md:181). */
+  onLocked: (message: string) => void;
   onOpenMenu: () => void;
   onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
@@ -775,6 +779,7 @@ function Clip({
             // No line beside the face: the stream's error snackbar says a
             // hold that did not sign or was refused (Reel.md).
             onLine={(line) => onHoldLine(post.id, line)}
+            onLocked={onLocked}
           />
         }
         comments={comments}

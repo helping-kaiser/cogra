@@ -46,6 +46,7 @@ import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
 import { bookmarkHandlers, bookmarkLog, type BookmarkLog } from "@/test/saved";
 
+import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView } from "./reel-view";
 
 const push = vi.fn();
@@ -1072,7 +1073,7 @@ describe("the lit root is the origin's (BottomNav.prompt.md)", () => {
   });
 
   // W-REEL-TAG-ORIGIN: "a stream opened from a tag page lights that same root"
-  // (readme.md:4147-4148; TagPage.md:71, "the bar keeps the root the tag page
+  // (readme.md:4147-4148; TagPage.md:73, "the bar keeps the root the tag page
   // was opened from") — the root the tag page itself stands in, by the chain.
   it.each([
     ["search", "search"],
@@ -1551,6 +1552,28 @@ describe("the stream's menu (ReelMenu.md)", () => {
     fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.cite"));
     expect(snack()).toHaveTextContent("You can post once you're in.");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // Reel.md:181, :147 (round 87, jakob 2026-12-11): an applicant's tap on the
+  // face is told on reel.snackbar — the light bar inside the stream's dark
+  // scope in both themes — never on the shell's carried snackbar, whose bar
+  // stands outside that scope and so wore the light theme's dark ground.
+  it("an_applicants_face_is_told_on_the_streams_own_snackbar_inside_its_dark_scope (Reel.md:181)", async () => {
+    resetCarriedSnackbarForTests();
+    openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
+    renderWithProviders(
+      <>
+        <ReelView postId="p1" />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), reader: "APPLICANT", stanceData: createStubStanceData() },
+    );
+    fireEvent.click(await screen.findByTestId(byNode("reel.rail.stance.anchor")));
+    expect(await screen.findByTestId(byNode("reel.snackbar"))).toHaveTextContent(
+      "You can give your opinion once you're in.",
+    );
+    expect(snack().closest('[data-theme="dark"]')).toBe(screen.getByTestId("reel-ground"));
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
   it.each(["save", "cite", "hide", "report"])(
