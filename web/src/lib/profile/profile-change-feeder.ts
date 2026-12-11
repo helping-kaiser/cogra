@@ -1,0 +1,188 @@
+// THE PROFILE CHANGE AS A `Didn't sign` FEEDER (`didnt-sign/retry.ts`): what
+// its rows' Retry does when nothing of the first try is staged on the server
+// — the picture's own change (AvatarSeal.md:73-77), closed while its picture
+// went up, or refused before anything was staged — and how a first try that
+// IS staged is recognised and adopted, so a Retry never signs it twice
+// (jakob 2026-12-11, seam 650 point 2: a fresh signing only when nothing of
+// the first try is alive on the server).
+//
+// WHAT A ROW KEEPS (`ProfileChangeKept`): the framed picture's encoded bytes
+// and their upload digest, the profile's own id, and — once the picture is up
+// — its asset. With an asset kept, a Retry prepares from it and never uploads
+// again; without one it uploads first and keeps the asset on the row before
+// it prepares, so a Retry that dies after the upload does not upload twice.
+//
+// RECOGNISING THE FIRST TRY. `User.stagedWrites` lists every state, landed
+// ones included (w-ds2 finding), so a write is this row's only if its
+// canonical proposal is the change the row kept: decoded and held to the
+// expectation rebuilt from the kept asset, exactly as the signer checks a
+// batch (`checkIntent`) — never by family alone. The asset's rendition and
+// upload digests name these bytes and no other picture. A row with no asset
+// kept has no first try: nothing could be prepared before its picture was up.
+//
+// The list is the viewer's own writes, so the proposal is checked under its
+// own author; the address is never computed from the key here (lane-common,
+// "An identity outlives its key").
+
+import type { Outcome } from "@/lib/api/outcome";
+import type { StagedWriteView } from "@/lib/api/writes-api";
+import { avatarExpectation } from "@/lib/compose/payload-expectation";
+import { fromBase64 } from "@/lib/crypto/bytes";
+import { decodeProposal } from "@/lib/crypto/wire";
+import type { DidntSignFeeder, RetryAnswer } from "@/lib/didnt-sign/retry";
+import type { DidntSignRetry, DidntSignRow } from "@/lib/didnt-sign/rows";
+import { checkIntent, expectation, profileUpdate, type Expectation } from "@/lib/signing/intent";
+import type { WriteResult } from "@/lib/signing/write-signer";
+
+import type { EncodedPicture, PictureUpload } from "./avatar-upload";
+import {
+  outcomeOf,
+  PROFILE_CHANGE_FEEDER,
+  PROFILE_CHANGE_KEPT_VERSION,
+  type KeptAsset,
+  type ProfileChangeKept,
+} from "./profile-change";
+
+export type ProfileChangeFeederDeps = {
+  /** The account active in this tab now; a row of another account is never signed. */
+  activeAccount(): string | null;
+  /** The picture's way up (`uploadEncodedPicture`). */
+  upload(picture: EncodedPicture): Promise<PictureUpload>;
+  /** A picture-only change prepared from an asset already up (`prepareAvatarChange`). */
+  prepare(mediaId: string): Promise<Outcome<readonly StagedWriteView[]>>;
+  /** The signer's whole-batch signing. */
+  sign(writes: readonly StagedWriteView[], expected: Expectation): Promise<WriteResult[]>;
+  /** Rewrites the row (`updateDidntSignRow`). */
+  keep(account: string, rowId: string, patch: { state?: "pictureRefused"; retry: DidntSignRetry }): Promise<void>;
+  /** A change taken: what the profile wears and asks after, as a seal's landing does. */
+  taken(account: string, kept: ProfileChangeKept & { asset: KeptAsset }, unlanded: readonly string[]): void;
+};
+
+const isString = (value: unknown): value is string => typeof value === "string";
+/** An ArrayBuffer from any realm: custody's structured clone may hand back another realm's. */
+const isBuffer = (value: unknown): value is ArrayBuffer =>
+  Object.prototype.toString.call(value) === "[object ArrayBuffer]";
+
+/** What the row kept, or null for a shape this build does not read. */
+export function keptOf(row: Pick<DidntSignRow, "retry">): ProfileChangeKept | null {
+  if (row.retry.kind !== "unstaged") return null;
+  const { payload } = row.retry;
+  if (payload.feeder !== PROFILE_CHANGE_FEEDER || payload.version !== PROFILE_CHANGE_KEPT_VERSION) return null;
+  const data = payload.data as Partial<Record<keyof ProfileChangeKept, unknown>> | null;
+  if (data === null || typeof data !== "object") return null;
+  if (!isBuffer(data.bytes) || !isString(data.mime) || !isString(data.uploadDigest)) return null;
+  if (data.profileNode !== null && !isString(data.profileNode)) return null;
+  const asset = data.asset as Partial<Record<keyof KeptAsset, unknown>> | null | undefined;
+  const assetOk =
+    asset === null ||
+    (typeof asset === "object" &&
+      asset !== undefined &&
+      isString(asset.mediaId) &&
+      isString(asset.url) &&
+      isString(asset.digest) &&
+      isString(asset.mime));
+  if (!assetOk) return null;
+  return {
+    profileNode: (data.profileNode as string | null) ?? null,
+    bytes: data.bytes,
+    mime: data.mime,
+    uploadDigest: data.uploadDigest,
+    asset: (asset as KeptAsset | null) ?? null,
+  };
+}
+
+/** The picture-only change's expectation, rebuilt from what the row kept; null with no asset up. */
+export function keptExpectation(kept: ProfileChangeKept): Expectation | null {
+  if (kept.asset === null) return null;
+  const { mediaId, digest, mime } = kept.asset;
+  const ledger = new Map([[mediaId, { digest, uploadDigest: kept.uploadDigest, mime }]]);
+  return expectation([profileUpdate(avatarExpectation(kept.profileNode ?? "", { mediaId }, ledger))]);
+}
+
+/** Whether a staged write's canonical proposal is exactly the change `expected` describes. */
+function proposes(write: StagedWriteView, expected: Expectation): boolean {
+  try {
+    const proposal = decodeProposal(fromBase64(write.canonicalProposal));
+    checkIntent(expected, proposal.body.author, [proposal]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function unstaged(kept: ProfileChangeKept): DidntSignRetry {
+  return {
+    kind: "unstaged",
+    payload: {
+      feeder: PROFILE_CHANGE_FEEDER,
+      version: PROFILE_CHANGE_KEPT_VERSION,
+      data: { ...kept },
+    },
+  };
+}
+
+export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFeeder {
+  return {
+    feeder: PROFILE_CHANGE_FEEDER,
+    version: PROFILE_CHANGE_KEPT_VERSION,
+
+    firstTry(write, row) {
+      const kept = keptOf(row);
+      const expected = kept === null ? null : keptExpectation(kept);
+      return expected !== null && proposes(write, expected);
+    },
+
+    rebuild(writes, row) {
+      const kept = keptOf(row);
+      const expected = kept === null ? null : keptExpectation(kept);
+      // One picture change is one write: anything else is not the batch kept.
+      return expected !== null && writes.length === 1 && writes.every((write) => proposes(write, expected))
+        ? expected
+        : null;
+    },
+
+    async signAfresh(row, { account, staged }): Promise<RetryAnswer> {
+      const kept = keptOf(row);
+      // The row's own account only, the one active in this tab (SignOutConfirm.md:43).
+      if (kept === null || deps.activeAccount() !== account) return "failedAgain";
+      let ready: ProfileChangeKept & { asset: KeptAsset };
+      if (kept.asset !== null) {
+        ready = { ...kept, asset: kept.asset };
+      } else {
+        const blob = new Blob([kept.bytes], { type: kept.mime });
+        const up = await deps.upload({ kind: "encoded", blob, uploadDigest: kept.uploadDigest });
+        if (up.kind !== "uploaded") {
+          if (!up.refused) return "failedAgain";
+          // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
+          // upload.` with no Retry (DidntSign.md:37), and nothing is signed.
+          await deps.keep(account, row.id, { state: "pictureRefused", retry: { kind: "none" } });
+          return "waiting";
+        }
+        const known = up.ledger.get(up.selection.mediaId);
+        if (known === undefined) return "failedAgain";
+        ready = {
+          ...kept,
+          asset: { mediaId: up.selection.mediaId, url: up.picture.url, digest: known.digest, mime: known.mime },
+        };
+        // The asset is the row's from now on: a Retry never uploads it twice.
+        await deps.keep(account, row.id, { retry: unstaged(ready) });
+      }
+      if (deps.activeAccount() !== account) return "failedAgain";
+      const expected = keptExpectation(ready);
+      if (expected === null) return "failedAgain";
+      const prepared = await deps.prepare(ready.asset.mediaId);
+      if (prepared.kind !== "success") return "failedAgain";
+      // What was staged is the row's BEFORE the first signature: every later
+      // Retry asks this same signing again and never signs afresh.
+      await staged(
+        prepared.value.map((write) => write.id),
+        expected,
+      );
+      if (deps.activeAccount() !== account) return "failedAgain";
+      const outcome = outcomeOf(await deps.sign(prepared.value, expected));
+      if (outcome.kind !== "taken") return "failedAgain";
+      deps.taken(account, ready, outcome.unlanded ?? []);
+      return "taken";
+    },
+  };
+}

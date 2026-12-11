@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { ApolloWrapper } from "@/lib/apollo-wrapper";
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
+import { DidntSignSync } from "@/lib/didnt-sign/didnt-sign-sync";
 import { SeenRecordSync } from "@/lib/history/seen-record-sync";
 import { DeviceLockKeeper } from "@/lib/identity/device-lock-keeper";
 import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
@@ -75,6 +76,8 @@ export default function RootLayout({
               <DeviceLockKeeper />
               <AccountDeletionProvider>
                 <RegistrationProvider>
+                  {/* The `Didn't sign` feeders and the once-per-load ask (needs the signer). */}
+                  <DidntSignSync />
                   <StanceDataProvider>
                     <SavedProvider>
                       <HiddenProvider>

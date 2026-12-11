@@ -68,6 +68,37 @@ pub struct ApiContext {
     pub slice_reads: SliceReadLog,
 }
 
+/// The total complexity one request may carry, under both postures
+/// ([`QueryBudgets`]).
+pub const COMPLEXITY_CEILING: usize = 70_000;
+
+/// How many reach reads one request may carry — one per root field or
+/// alias of `feedSlice`, `feedRanking`, `feedTrace` and
+/// `search(order: RANKED)`.
+///
+/// No client operation carries more than one; two leave room for a
+/// miner pairing reads, and nothing more is ever needed in one request.
+pub const REACH_READS_PER_REQUEST: usize = 2;
+
+/// The complexity a reach read charges on top of its selection
+/// ([`reach_read_cost`]).
+///
+/// Complexity otherwise counts rows and fields, and a reach read's work
+/// is neither: it walks the viewer's whole reach — every leg the walk
+/// can follow at the pinned epoch, before any page is cut — or relays
+/// to the ranker container, which reads that reach back through the
+/// slice. Its cost grows with the network, not with the selection, so
+/// no row count prices it. It is priced instead as a share of the
+/// ceiling: just over a third, so [`REACH_READS_PER_REQUEST`] fit in
+/// one request and one more is refused as too complex, whatever the
+/// aliases.
+pub const REACH_READ_COST: usize = COMPLEXITY_CEILING / (REACH_READS_PER_REQUEST + 1) + 1;
+
+/// What a reach read charges: [`REACH_READ_COST`] plus its selection.
+pub fn reach_read_cost(child_complexity: usize) -> usize {
+    REACH_READ_COST + child_complexity
+}
+
 /// The per-query demand budgets (roadmap.md slice 1.1; api-spec.md
 /// "Query budgets"), enforced in validation before any resolver runs:
 /// depth caps nesting, complexity caps total field count with
@@ -82,8 +113,8 @@ pub struct ApiContext {
 /// posture stops admitting one, and re-measures the corpus by bisection
 /// so a document growing into the headroom fails before it grows past
 /// the ceiling. The heaviest operation either client sends is the
-/// Android post-detail read at **49 671** complexity and **9** levels
-/// — 329 under the guard's 1.4×-headroom limit of 50 000; the standard
+/// Android history page at **29 603** complexity and **9** levels,
+/// under the guard's 1.4×-headroom limit of 50 000; the standard
 /// introspection query is cheap (181) but deep (13).
 #[derive(Debug, Clone, Copy)]
 pub struct QueryBudgets {
@@ -96,14 +127,14 @@ impl QueryBudgets {
     /// The production posture: introspection off — the schema is
     /// already public as the checked-in `schema.graphql`.
     ///
-    /// 70 000 clears the heaviest client operation (49 671) as the
-    /// smallest round ten-thousand above the required 1.4× (69 540) —
-    /// and 15 levels clear the deepest content read (9)
+    /// 70 000 clears the heaviest client operation (29 603) above the
+    /// required 1.4× (41 445), and its third is the price of a reach read
+    /// ([`REACH_READ_COST`]) — and 15 levels clear the deepest content read (9)
     /// with six to spare.
     pub fn release() -> Self {
         Self {
             depth: 15,
-            complexity: 70_000,
+            complexity: COMPLEXITY_CEILING,
             introspection_enabled: false,
         }
     }
@@ -122,7 +153,7 @@ impl QueryBudgets {
     pub fn dev() -> Self {
         Self {
             depth: 15,
-            complexity: 70_000,
+            complexity: COMPLEXITY_CEILING,
             introspection_enabled: true,
         }
     }

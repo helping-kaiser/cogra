@@ -13,7 +13,7 @@
 
 import type { ReactNode } from "react";
 
-import type { ProfileChangeOutcome } from "@/lib/profile/profile-change";
+import type { ProfileChangeOutcome, ProfileChangeRowSeed, SigningProgress } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { ChangeSeal, type ChangeSealReading } from "../change-seal";
 
@@ -49,7 +49,9 @@ export function ProfileEditSeal({
   /** What the change holds, the acts row's value. */
   change: string;
   hasKey: () => Promise<boolean>;
-  sign: () => Promise<ProfileChangeOutcome>;
+  sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
+  /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
+  row?: ProfileChangeRowSeed;
   /** What the change sets, for the profile's head once it is taken. */
   signed?: SignedProfileChange;
   onTaken: () => void;
