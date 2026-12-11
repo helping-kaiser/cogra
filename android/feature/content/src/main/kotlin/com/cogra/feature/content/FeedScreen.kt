@@ -62,6 +62,7 @@ import com.cogra.core.designsystem.CollapsingTopBand
 import com.cogra.core.designsystem.CollapsingTopBanner
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
@@ -1674,7 +1675,10 @@ private fun CardRow(
                     )
                 },
             ) {
-                stanceControl(post.id, tag, card / "actionRow" / "stance")
+                // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+                CompositionLocalProvider(LocalCardSettling provides post.landing.isPending) {
+                    stanceControl(post.id, tag, card / "actionRow" / "stance")
+                }
             }
         }
         // The card's own line: a save or unsave of this post that did not go

@@ -25,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EdgeSighting
 import com.cogra.core.designsystem.ErrorLine
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.NodeSnackbarVisuals
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
@@ -1189,7 +1191,10 @@ private fun DetailCardFoot(
                     )
                 },
             ) {
-                stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+                // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+                CompositionLocalProvider(LocalCardSettling provides post.landing.isPending) {
+                    stanceControl(post.id, "detail_post", node / "actionRow" / "stance")
+                }
             }
         }
         RowLineSlotLines(slot, hostLine = rowLine)

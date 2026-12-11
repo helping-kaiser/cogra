@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.cogra.core.designsystem.CommentStanceTarget
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.LocalCardSettling
 import com.cogra.core.designsystem.PendingMarker
 import com.cogra.core.designsystem.ProvideRowLineSlot
 import com.cogra.core.designsystem.RowLine
@@ -202,11 +204,15 @@ internal fun CommentFeedCard(
             // the row and its slot one child of the card.
             val slot = rememberRowLineSlot()
             Column {
-                ProvideRowLineSlot(slot) {
-                    if (line != null) {
-                        LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, card / "actionRow")
-                    } else {
-                        FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
+                // One `Still settling` per card (PadPendingReview.md:23): the card's own.
+                CompositionLocalProvider(LocalCardSettling provides comment.landing.isPending) {
+                    ProvideRowLineSlot(slot) {
+                        if (line != null) {
+                            val row = card / "actionRow"
+                            LineCommentRow(comment, testTagPrefix, line.reply, onReply, stanceControl, row)
+                        } else {
+                            FeedCommentRow(comment, testTagPrefix, onReply, onShare, stanceControl, card / "actionRow")
+                        }
                     }
                 }
                 // The card's own line: a save or unsave of this comment that did not go through.

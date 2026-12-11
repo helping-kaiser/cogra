@@ -918,8 +918,10 @@ private fun SlotLines(
     holdWait: Boolean,
 ) {
     val slow = rememberSlow(state.busy)
+    // One `Still settling` per card: the card's own, where its thing settles too (PadPendingReview.md:23).
+    val settling = state.settling && !LocalCardSettling.current
     val marker: (@Composable () -> Unit)? =
-        if (state.kept != null || state.settling) ({ KeptLine(state, node, testTagPrefix) }) else null
+        if (state.kept != null || settling) ({ KeptLine(state, node, testTagPrefix, settling) }) else null
     val draws = !holdWait && ((state.busy && slow) || state.writeRule || state.failed)
     val line: (@Composable () -> Unit)? = if (state.pad == StancePadMode.CLOSED && draws) {
         { HoldRowLine(state, onRetry, testTagPrefix, holdWait = false, slow = true) }
@@ -981,7 +983,12 @@ private fun HoldRowLine(
  * face until their records are ordered (PadPendingReview.md:21).
  */
 @Composable
-private fun KeptLine(state: StanceControlState, node: DataNode?, testTagPrefix: String) {
+private fun KeptLine(
+    state: StanceControlState,
+    node: DataNode?,
+    testTagPrefix: String,
+    settling: Boolean = state.settling && !LocalCardSettling.current,
+) {
     val kept = state.kept
     val tag = node?.div("pending")?.tag ?: "${testTagPrefix}_stance_pending"
     when {
@@ -991,7 +998,7 @@ private fun KeptLine(state: StanceControlState, node: DataNode?, testTagPrefix: 
             ),
             testTag = tag,
         )
-        state.settling -> PendingMarker(testTag = tag)
+        settling -> PendingMarker(testTag = tag)
     }
 }
 

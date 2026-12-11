@@ -3,6 +3,7 @@ package com.cogra.core.designsystem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -41,3 +42,11 @@ fun PendingMarker(
         modifier = modifier.testTag(testTag),
     )
 }
+
+/**
+ * ONE `Still settling` PER CARD (PadPendingReview.md:23, KeptPicksSeal.md:35;
+ * jakob 2026-12-11, A2 (b)): true inside a card whose own thing is itself
+ * still settling, which wears its own marker; the opinion anchor's settling
+ * line then never stands as a second. Provided by the card around its row.
+ */
+val LocalCardSettling = compositionLocalOf { false }
