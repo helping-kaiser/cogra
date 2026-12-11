@@ -179,12 +179,15 @@ describe("the first try, recognised by its canonical proposal", () => {
 });
 
 describe("a fresh signing from the row", () => {
-  const signAfresh = (feeder: DidntSignFeeder, row: DidntSignRow, staged = vi.fn(async () => {})) =>
-    feeder.signAfresh(row, { account: "acct-a", staged });
+  const signAfresh = (
+    feeder: DidntSignFeeder,
+    row: DidntSignRow,
+    staged: (writeIds: readonly string[], expectation: Expectation) => Promise<void> = vi.fn(async () => {}),
+  ) => feeder.signAfresh(row, { account: "acct-a", staged });
 
   it("uploads the kept bytes once, keeps the asset on the row, stages BEFORE it signs, and is taken", async () => {
     const { deps: d, calls } = deps();
-    const staged = vi.fn(async (_ids: readonly string[], _e: Expectation) => {
+    const staged = vi.fn<(writeIds: readonly string[], expectation: Expectation) => Promise<void>>(async () => {
       calls.push("staged");
     });
     expect(await signAfresh(profileChangeFeeder(d), rowOf(kept(null)), staged)).toBe("taken");
