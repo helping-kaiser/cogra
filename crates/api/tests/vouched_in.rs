@@ -17,7 +17,7 @@ use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
 use api::prepare::Prepared;
-use api::ratelimit::{RateLimitConfig, SigningBudget};
+use api::ratelimit::{RateLimitConfig, SigningRateLimit};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use postgres_store::staged::{self, PreSignedParts, StagedState};
@@ -144,7 +144,7 @@ async fn vouch(rig: &WireRig, voucher: &Member, path: Uuid) -> Prepared {
         &rig.pool,
         &StandInBoundary(rig.standin.clone()),
         &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
+        &SigningRateLimit::UNLIMITED,
         voucher.id,
         &[Approval {
             application: path,

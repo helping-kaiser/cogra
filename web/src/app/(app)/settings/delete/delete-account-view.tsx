@@ -50,7 +50,7 @@ export function mailRoute(includeContent: boolean): string {
 
 /**
  * The whole-act line a press that did not land says above its commit
- * (copy-voice *Faults by code*). A spent deletion mail budget is its own
+ * (copy-voice *Faults by code*). A spent deletion mail rate limit is its own
  * drawn line, the commit staying and nothing mailed (DeleteAccount.md:23).
  */
 function faultOf(outcome: Outcome<unknown>): string {

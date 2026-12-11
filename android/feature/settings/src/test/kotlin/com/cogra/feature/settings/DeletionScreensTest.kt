@@ -87,7 +87,7 @@ class DeletionScreensTest {
     }
 
     @Test
-    fun `a_spent_mail_budget_stands_too_many_tries_above_the_commit`() {
+    fun `a_spent_mail_rate_limit_stands_too_many_tries_above_the_commit`() {
         // ER-G2, DeleteAccount.md:23.
         request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER, fault = R.string.rate_limited))
         node("deleteAccount.commit_fault").performScrollTo()

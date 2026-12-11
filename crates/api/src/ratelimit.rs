@@ -3,19 +3,23 @@
 //! Rate limiting: the auth endpoints' per-IP and per-key fixed windows
 //! plus the login and re-authentication backoffs (auth.md "Rate
 //! limiting"), the email-change and
-//! account-deletion mail budgets, the media upload budget, and the per-account signing
-//! budget spent at prepare (api-spec.md "Conventions") with the voucher's
-//! admission funding budget priced beside it, the device-lock issue
-//! budget, the seen-list's `markSeen` budget, and the content report's
-//! mail budget.
+//! account-deletion mail rate limits, the media upload rate limit, and the
+//! per-account signing rate limit spent at prepare (api-spec.md
+//! "Conventions") with the voucher's admission funding rate limit priced
+//! beside it, the device-lock issue rate limit, the seen-list's `markSeen`
+//! rate limit, and the content report's mail rate limit.
+//!
+//! Every limit here is CoGra's own bound on how often something may be
+//! done — never the budget, which is what an act costs to land on Layer 1
+//! (open-questions.md Q58).
 //!
 //! The state is Postgres-held (`postgres_store::rate_limit`), so limits
 //! survive restarts and hold across instances. Auth keys that name an
 //! account use the submitted, normalized email string: an unknown email
-//! consumes budget exactly like a known one, so the limiter never becomes
-//! an account-existence oracle (auth.md "Password reset" — success
-//! regardless of existence). The upload and signing budgets are keyed by
-//! the authenticated account itself.
+//! counts against the limit exactly like a known one, so the limiter never
+//! becomes an account-existence oracle (auth.md "Password reset" — success
+//! regardless of existence). The upload and signing rate limits are keyed
+//! by the authenticated account itself.
 
 use std::net::IpAddr;
 
@@ -59,7 +63,7 @@ pub mod scope {
     pub const ADMISSION_FUNDING_ACCOUNT: &str = "admission_funding_account";
 }
 
-/// One fixed-window budget: at most `limit` attempts per `window_secs`.
+/// One fixed-window rate limit: at most `limit` attempts per `window_secs`.
 #[derive(Debug, Clone, Copy)]
 pub struct Window {
     pub limit: i32,
@@ -74,8 +78,8 @@ impl Window {
     };
 }
 
-/// The family class a staged act spends its signing budget from
-/// (api-spec.md "Conventions" — the signing budget). The classes follow
+/// The family class a staged act spends its signing rate limit from
+/// (api-spec.md "Conventions" — the signing rate limit). The classes follow
 /// the gestures a person makes, not the census families: an edit is its
 /// own class whatever it edits, and a counter-record spends from the
 /// class of the record it nets.
@@ -109,12 +113,12 @@ impl SigningClass {
     }
 }
 
-/// The per-account signing budget: one window per class, plus the daily
+/// The per-account signing rate limit: one window per class, plus the daily
 /// backstop every staged act spends from. Thresholds are sized so no one
 /// acting in earnest meets them (seam 045.1); they exist to bound a
 /// runaway client, not to ration a person.
 #[derive(Debug, Clone, Copy)]
-pub struct SigningBudget {
+pub struct SigningRateLimit {
     pub post: Window,
     pub comment: Window,
     pub edit: Window,
@@ -123,7 +127,7 @@ pub struct SigningBudget {
     pub approval: Window,
     /// Every staged act, whatever its class.
     pub any: Window,
-    /// The voucher's admission funding budget — not a signing class: it
+    /// The voucher's admission funding rate limit — not a signing class: it
     /// counts community-fund outflows, spent only by approval entries
     /// whose decision claims a fresh funding row (a vouch on an
     /// already-funded applicant costs the fund nothing and spends none).
@@ -136,8 +140,8 @@ pub struct SigningBudget {
     pub admission_funding: Window,
 }
 
-impl SigningBudget {
-    /// A budget no test can trip by accident.
+impl SigningRateLimit {
+    /// A rate limit no test can trip by accident.
     pub const UNLIMITED: Self = Self {
         post: Window::GENEROUS,
         comment: Window::GENEROUS,
@@ -149,7 +153,7 @@ impl SigningBudget {
         admission_funding: Window::GENEROUS,
     };
 
-    /// The longest batch one prepare can stage under this budget, and so
+    /// The longest batch one prepare can stage under this rate limit, and so
     /// the longest list a relay or approval call can legitimately carry
     /// (api-spec.md "Conventions").
     ///
@@ -187,7 +191,7 @@ impl SigningBudget {
     }
 }
 
-impl Default for SigningBudget {
+impl Default for SigningRateLimit {
     fn default() -> Self {
         const HOUR: f64 = 3600.0;
         const DAY: f64 = 86_400.0;
@@ -264,13 +268,13 @@ pub struct RateLimitConfig {
     pub reauth_backoff_base_secs: f64,
     /// The re-authentication backoff ceiling.
     pub reauth_backoff_cap_secs: f64,
-    /// Email-change requests per account — the mail budget. The caller
+    /// Email-change requests per account — the mail rate limit. The caller
     /// is authenticated, so it answers visibly; each request mails an
     /// address of the caller's choosing, which is the spam vector.
     pub email_change_request_account: Window,
-    /// Email-change resends per account, the same budget's other verb.
+    /// Email-change resends per account, the same rate limit's other verb.
     pub email_change_resend_account: Window,
-    /// Account-deletion requests per account — a mail budget, Resend
+    /// Account-deletion requests per account — a mail rate limit, Resend
     /// included (it is the same verb). The caller is authenticated, so it
     /// answers visibly (auth.md "Rate limiting").
     pub deletion_request_account: Window,
@@ -296,15 +300,15 @@ pub struct RateLimitConfig {
     /// nothing: the client keeps the batch for its next checkpoint. The
     /// default, 600 an hour, is one full flush every 6 s of reading.
     pub mark_seen_account: Window,
-    /// Content reports (`sendReport`) per account — a mail budget. Each
+    /// Content reports (`sendReport`) per account — a mail rate limit. Each
     /// report mails an inbox people read, the same spam surface as the
     /// email change's mail, while someone reporting in earnest files a
     /// handful a day; a daily window binds a bulk reporter an hourly one
     /// would let through 24 times over. The caller is authenticated, so
     /// it answers visibly.
     pub report_account: Window,
-    /// The per-account signing budget, spent at prepare.
-    pub signing: SigningBudget,
+    /// The per-account signing rate limit, spent at prepare.
+    pub signing: SigningRateLimit,
 }
 
 impl Default for RateLimitConfig {
@@ -374,7 +378,7 @@ impl Default for RateLimitConfig {
                 limit: 10,
                 window_secs: 86_400.0,
             },
-            signing: SigningBudget::default(),
+            signing: SigningRateLimit::default(),
         }
     }
 }
@@ -479,12 +483,12 @@ impl RateLimitConfig {
             upload_account: generous,
             mark_seen_account: generous,
             report_account: generous,
-            signing: SigningBudget::UNLIMITED,
+            signing: SigningRateLimit::UNLIMITED,
         }
     }
 }
 
-/// Spends a batch's acts from the account's signing budget — each class's
+/// Spends a batch's acts from the account's signing rate limit — each class's
 /// window and the backstop — whole or not at all. Answers whether the
 /// batch fit; a batch that does not fit spends nothing, so the author who
 /// waits is not charged for having asked.
@@ -492,20 +496,20 @@ impl RateLimitConfig {
 /// `acts` lists the batch's staged acts per class; a class may repeat.
 pub async fn spend_signing(
     pool: &PgPool,
-    budget: &SigningBudget,
+    limits: &SigningRateLimit,
     account: Uuid,
     acts: &[(SigningClass, usize)],
 ) -> Result<bool, sqlx::Error> {
-    spend_signing_and_funding(pool, budget, account, acts, 0).await
+    spend_signing_and_funding(pool, limits, account, acts, 0).await
 }
 
 /// [`spend_signing`] for an approval batch, which also spends
-/// `fresh_fundings` from the voucher's admission funding budget — in the
-/// same all-or-nothing charge, so a batch either fits both budgets or
+/// `fresh_fundings` from the voucher's admission funding rate limit — in the
+/// same all-or-nothing charge, so a batch either fits both rate limits or
 /// spends neither.
 pub async fn spend_signing_and_funding(
     pool: &PgPool,
-    budget: &SigningBudget,
+    limits: &SigningRateLimit,
     account: Uuid,
     acts: &[(SigningClass, usize)],
     fresh_fundings: usize,
@@ -535,26 +539,26 @@ pub async fn spend_signing_and_funding(
     };
     let mut charges: Vec<store::Charge<'_>> = per_class
         .iter()
-        .map(|&(class, n)| charge(class.scope(), budget.window(class), n))
+        .map(|&(class, n)| charge(class.scope(), limits.window(class), n))
         .collect();
     if total > 0 {
-        charges.push(charge(scope::SIGN_ANY, budget.any, total));
+        charges.push(charge(scope::SIGN_ANY, limits.any, total));
     }
     if fresh_fundings > 0 {
         charges.push(charge(
             scope::ADMISSION_FUNDING_ACCOUNT,
-            budget.admission_funding,
+            limits.admission_funding,
             fresh_fundings,
         ));
     }
     store::charge_all_within(pool, &charges).await
 }
 
-/// Spends one unit of an account's mail budget, answering whether it
+/// Spends one unit of an account-keyed rate limit, answering whether it
 /// fit. A refusal spends nothing — the person waits the window out, and
 /// a refused request mails and records nothing, so it is not an attempt
 /// worth counting the way a guessed token is.
-pub async fn spend_mail_budget(
+pub async fn spend_account_window(
     pool: &PgPool,
     scope: &'static str,
     account: Uuid,
@@ -574,15 +578,15 @@ pub async fn spend_mail_budget(
     .await
 }
 
-/// Spends one unit of the account's device-lock issue budget, answering
-/// whether it fit. A refusal spends nothing, as with the mail budget: a
+/// Spends one unit of the account's device-lock issue rate limit, answering
+/// whether it fit. A refusal spends nothing, as with the mail rate limit: a
 /// refused issue stores nothing, so it is not an attempt worth counting.
 pub async fn spend_device_lock_issue(
     pool: &PgPool,
     cfg: &RateLimitConfig,
     account: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    spend_mail_budget(
+    spend_account_window(
         pool,
         scope::DEVICE_LOCK_ACCOUNT,
         account,
@@ -591,7 +595,7 @@ pub async fn spend_device_lock_issue(
     .await
 }
 
-/// Spends one unit of the account's `markSeen` budget, answering whether
+/// Spends one unit of the account's `markSeen` rate limit, answering whether
 /// it fit. A refusal spends nothing: a refused batch writes nothing and
 /// comes back whole at the client's next checkpoint.
 pub async fn spend_mark_seen(
@@ -599,7 +603,7 @@ pub async fn spend_mark_seen(
     cfg: &RateLimitConfig,
     account: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    spend_mail_budget(
+    spend_account_window(
         pool,
         scope::MARK_SEEN_ACCOUNT,
         account,
@@ -608,19 +612,19 @@ pub async fn spend_mark_seen(
     .await
 }
 
-/// Spends one unit of the account's content-report budget, answering
-/// whether it fit. A refusal spends nothing, as with every mail budget: a
+/// Spends one unit of the account's content-report rate limit, answering
+/// whether it fit. A refusal spends nothing, as with every mail rate limit: a
 /// refused report mails nothing.
 pub async fn spend_report(
     pool: &PgPool,
     cfg: &RateLimitConfig,
     account: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    spend_mail_budget(pool, scope::REPORT_ACCOUNT, account, cfg.report_account).await
+    spend_account_window(pool, scope::REPORT_ACCOUNT, account, cfg.report_account).await
 }
 
 /// Counts the attempt and answers whether it is within the window's
-/// budget. Refused attempts count too, so hammering a tripped window
+/// limit. Refused attempts count too, so hammering a tripped window
 /// keeps it tripped.
 pub async fn within(
     pool: &PgPool,

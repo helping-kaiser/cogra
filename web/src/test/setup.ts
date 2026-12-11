@@ -10,6 +10,7 @@ import { resetSeenRecordForTests } from "@/lib/history/seen-record";
 import { safeStorage } from "@/lib/safe-storage";
 import { resetSeenSyncForTests } from "@/lib/history/seen-sync";
 import { resetKeptPicksForTests } from "@/lib/stance/kept-picks";
+import { resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { resetSettlingForTests } from "@/lib/stance/settling";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
@@ -56,6 +57,9 @@ beforeEach(() => {
 beforeEach(() => {
   const custody = new IDBFactory();
   resetKeptPicksForTests(() => custody);
+  // The `Didn't sign` rows ride the same tier: a row one test wrote must not
+  // stand behind the next test's feed card.
+  resetDidntSignForTests(() => custody);
   resetSettlingForTests();
   resetCarriedSnackbarForTests();
   // A profile change one test left signing must not stand under the next head.

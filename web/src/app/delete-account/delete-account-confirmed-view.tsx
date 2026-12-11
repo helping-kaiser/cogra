@@ -55,7 +55,7 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 const NODE: DataNode = { path: "deleteAccount" };
 const node = (tail: string) => part(NODE, tail);
 
-/** copy-voice *Faults by code*: the token confirms' visible budget line, and the server's answered no. */
+/** copy-voice *Faults by code*: the token confirms' visible rate limit line, and the server's answered no. */
 const RATE_LIMITED_LINE = "Too many tries. Wait a little, then try again.";
 const NOT_THROUGH = "That didn't go through. Try again.";
 /**
@@ -105,7 +105,7 @@ export function DeleteAccountConfirmedView() {
   const slow = useSlowAnswer(adding);
   const dismiss = useCallback(() => setSnackbar(null), []);
   // A link is confirmed once per attempt; React's double-invoked dev effects
-  // must not spend the per-IP budget twice.
+  // must not spend the per-IP rate limit twice.
   const fired = useRef<string | null>(null);
 
   useEffect(() => {
@@ -242,7 +242,7 @@ export function DeleteAccountConfirmedView() {
  * A confirm that got no usable answer — the fault family's one shape
  * (DeleteAccountConfirmed.jsx `FAULT`; round 27): the line over an OUTLINED
  * `Try again`, sized to its word and leading the column, 12px under the line.
- * `fault` (no answer) and `limited` (the confirm's budget) are the answer
+ * `fault` (no answer) and `limited` (the confirm's rate limit) are the answer
  * chip's two faces, each its own `deleteAccount.fault` copy keyed by the
  * chip's value (nodes.json DeleteAccountConfirmed).
  */

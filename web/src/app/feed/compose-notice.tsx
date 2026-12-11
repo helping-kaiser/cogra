@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { composeDraftStore, draftSummary, type ComposeDraftStore } from "@/lib/compose/draft-store";
 
@@ -118,10 +119,30 @@ export function ProfileChangeNotice({ onDismiss }: { onDismiss: () => void }) {
 }
 
 /**
- * Every family's card: `TaskCard` (the system speaking, so it wears the task
- * ring and the mark), on the feed card's ground — it says how things stand
- * rather than asking a step the reader owes, so not the notice's olive.
+ * The door to `Didn't sign` (Feed.md:3-11; `_shared.jsx` `DidntSignCard`):
+ * the count as the card's title — `1 thing didn't sign.`, `{n} things didn't
+ * sign.` — and `Review` at its end, small and filled, in `Open the draft`'s
+ * place. No control dismisses it; it goes when the page's last row leaves.
  */
+export function DidntSignCard({ count }: { count: number }) {
+  return (
+    <FeedTaskCard node={DIDNT_SIGN} title={didntSignTitle(count)}>
+      <Link href={DIDNT_SIGN_ROUTE} {...testAttributes(part(DIDNT_SIGN, "review"))} className={buttonClassName({ size: "sm" })}>
+        Review
+      </Link>
+    </FeedTaskCard>
+  );
+}
+
+const DIDNT_SIGN: DataNode = { path: "feed.didntSign" };
+/** The page the card opens (ds-plan 1.3; its route is the next change's). */
+export const DIDNT_SIGN_ROUTE = "/didnt-sign";
+
+/** The card's title (Feed.md:3). */
+export function didntSignTitle(count: number): string {
+  return count === 1 ? "1 thing didn't sign." : `${count} things didn't sign.`;
+}
+
 function DidntLandCard({
   testId,
   title,
@@ -134,14 +155,46 @@ function DidntLandCard({
   children: ReactNode;
 }) {
   return (
-    <section data-testid={testId} className="cg-task-ring flex flex-col gap-3 rounded-medium p-4 text-on-surface">
+    <FeedTaskCard testId={testId} title={title} body={body}>
+      {children}
+    </FeedTaskCard>
+  );
+}
+
+/**
+ * Every head card of the reader's own acts: `TaskCard` (the system speaking,
+ * so it wears the task ring and the mark), on the feed card's ground — it
+ * says how things stand rather than asking a step the reader owes, so not
+ * the notice's olive (Feed.md:7). A card says its title alone where nothing
+ * else is novel.
+ */
+function FeedTaskCard({
+  testId,
+  node,
+  title,
+  body,
+  children,
+}: {
+  testId?: string;
+  node?: DataNode;
+  title: string;
+  body?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      {...testAttributes(node, testId)}
+      className="cg-task-ring flex flex-col gap-3 rounded-medium p-4 text-on-surface"
+    >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="m-0 text-title-medium">{title}</h2>
+        <h2 className="m-0 text-title-medium" {...testAttributes(part(node, "title"))}>
+          {title}
+        </h2>
         <span className="flex-none text-primary">
           <Icon name="mark" size={20} pickColor="var(--primary-container)" />
         </span>
       </div>
-      <p className="m-0 text-body-medium text-on-surface-variant">{body}</p>
+      {body !== undefined && <p className="m-0 text-body-medium text-on-surface-variant">{body}</p>}
       <div className="flex justify-end gap-2">{children}</div>
     </section>
   );

@@ -198,7 +198,7 @@ vendored_trees = [
 #
 # docs/primitive/layer1-interface.md is a DERIVED extraction of a
 # third-party specification (its own provenance note), under a
-# separate licence (LICENSE-DOCS, CC-BY-4.0), whose ~364 label names
+# separate licence (LICENSE-DOCS, CC-BY-4.0), whose pinned names
 # are contractually frozen upstream — renaming a pinned name is a
 # breaking change on the L1 team's side, so this corpus cannot migrate
 # them. It is therefore outside the carrier: outside the label graph
@@ -1192,8 +1192,8 @@ revisit_when = "an inventory profile derives mints for one of these asset classe
 # presentation alone.
 #
 # THE ONE CANDIDATE IS NOT DESIGNATED.
-# docs/primitive/layer1-interface.md pins an anchor set — "364
-# distinct anchor names, anchor_set_hash = sha256 over the sorted
+# docs/primitive/layer1-interface.md pins an anchor set — the count of
+# the pinned names and "anchor_set_hash = sha256 over the sorted
 # distinct anchor names joined by \n, no trailing newline" — which is
 # the anchor-harvest shape almost exactly. It is nevertheless not a
 # citation index of this corpus, on three grounds:

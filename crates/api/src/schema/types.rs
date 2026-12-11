@@ -450,9 +450,9 @@ pub enum ErrorCode {
     NotFound,
     /// Malformed input; `field` names the offender.
     BadInput,
-    /// An auth or upload endpoint's per-IP / per-account budget, a
-    /// private-viewer-state budget (markSeen), or the report mail budget —
-    /// never a signing act. The login backoff serves no retry-after figure.
+    /// An auth or upload endpoint's per-IP / per-account rate limit, a
+    /// private-viewer-state rate limit (markSeen), or the report mail rate
+    /// limit — never a signing act. The login backoff serves no retry-after figure.
     RateLimited,
     /// Collapsed server fault; detail is logged, not surfaced.
     Internal,
@@ -495,8 +495,9 @@ pub enum ErrorCode {
     DeletionTokenInvalid,
     /// Refresh token invalid, expired, or reuse-detected.
     RefreshTokenInvalid,
-    /// The prepare pre-check: W1 solvency, W2 stamps, or the signing
-    /// budget.
+    /// The prepare pre-check: W1 solvency (the act's budget), W2 stamps,
+    /// or the signing rate limit. One code today; a rate-limit refusal and
+    /// a budget refusal are two things (open-questions.md Q58).
     WriteRuleFailed,
     /// The staged write was garbage-collected unlanded.
     StagedWriteExpired,
@@ -623,8 +624,8 @@ impl UserError {
             OnboardingError::Forbidden => UserError::new(ErrorCode::Forbidden, e.to_string()),
             OnboardingError::WriteRule { .. }
             | OnboardingError::BatchWriteRule { .. }
-            | OnboardingError::SigningBudget
-            | OnboardingError::FundingBudget => {
+            | OnboardingError::SigningRateLimit
+            | OnboardingError::FundingRateLimit => {
                 UserError::new(ErrorCode::WriteRuleFailed, e.to_string())
             }
             OnboardingError::SignatureInvalid(_) => {

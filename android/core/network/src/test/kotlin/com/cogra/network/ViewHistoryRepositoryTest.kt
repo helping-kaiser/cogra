@@ -69,7 +69,7 @@ class ViewHistoryRepositoryTest {
     }
 
     @Test
-    fun aTrippedBudgetIsARateLimitedRefusal() = runTest {
+    fun aTrippedRateLimitIsARateLimitedRefusal() = runTest {
         enqueue(
             """{"data":null,"errors":[{"message":"too many requests",
                "extensions":{"code":"RATE_LIMITED"}}]}""",

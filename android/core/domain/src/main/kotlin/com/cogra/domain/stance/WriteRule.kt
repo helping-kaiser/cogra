@@ -1,7 +1,7 @@
 // THE WRITE RULE IS A NOTICE, NOT A FAULT (PadWriteRule.md): which refusal
 // codes a signing surface reads as the rule refusing — the contract's own
 // `WRITE_RULE_FAILED` (the prepare pre-check: W1 solvency, W2 stamps, the
-// signing budget) and the throttle's `RATE_LIMITED`, which the stance pad
+// signing rate limit) and the throttle's `RATE_LIMITED`, which the stance pad
 // already read this way. Nothing is staged, signed or spent under either.
 
 package com.cogra.domain.stance

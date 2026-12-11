@@ -2081,7 +2081,7 @@ CREATE INDEX auth_application_vouches_application_idx
 CREATE TABLE auth_admission_fundings (
     address       TEXT        PRIMARY KEY,
     account_id    UUID        REFERENCES actors(id) ON DELETE SET NULL,
-    -- The voucher whose approval claimed the row (the funding budget's
+    -- The voucher whose approval claimed the row (the funding rate limit's
     -- audit); null for a repair or the genesis cast.
     triggered_by  UUID        REFERENCES actors(id) ON DELETE SET NULL,
     amount_micro  BIGINT      NOT NULL CHECK (amount_micro > 0),
@@ -2133,7 +2133,7 @@ CREATE TABLE auth_key_backup_challenges (
 -- password, never spent by a release, never touched by session
 -- revocation; account deletion deletes the rows (crypto-erasure of
 -- any slot still locked). released_at is diagnostic only (the last
--- release) and decides nothing. Issues are budgeted, and the live
+-- release) and decides nothing. Issues are rate-limited, and the live
 -- rows per account capped, at the API (auth.md "Rate limiting").
 CREATE TABLE auth_device_locks (
     id          UUID        PRIMARY KEY,

@@ -31,7 +31,7 @@ ksp = "2.3.15"
 # supports Kotlin 2.3 at all.
 detekt = "2.0.0-alpha.7"
 ktlint = "1.8.0"
-ktlintGradle = "14.2.0"
+ktlintGradle = "15.0.0"
 
 # SDK levels. minSdk 26 gives a clean Android Keystore story for the
 # encrypted token store; compile/target track the current stable platform.
