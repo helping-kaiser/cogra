@@ -2744,7 +2744,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Show password"', tag: "button", all: true },
     { n: 3, find: ">Set the new password</button>", tag: "button" },
     { n: 4, find: 'data-field="Repeat password"', tag: "div" },
-    // The `link` chip's fault and budget copies (round 48): one Retry.
+    // The `link` chip's fault and rate-limit copies (round 48): one Retry.
     { n: 5, find: ">Retry</button>", tag: "button", all: true },
   ],
   // Round 46 (seam 316, entry 5): the mismatch in place, `JoinErrors`' way —
@@ -2906,7 +2906,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Also remove what I posted</span>", tag: "label" },
     { n: 2, find: ">Add it to the deletion</button>", tag: "button" },
     { n: 3, find: ">Go to the feed</button>", tag: "button" },
-    // The `answer` chip's fault and budget copies (round 27): one Try again.
+    // The `answer` chip's fault and rate-limit copies (round 27): one Try again.
     { n: 4, find: ">Try again</button>", tag: "button", all: true },
   ],
   SettingsDeleting: [

@@ -59,7 +59,7 @@ export const NODE = "join";
    copies; the rest ones alone carry the names.
    `refused` is a registration the server refused naming no field (INTERNAL,
    or a BAD_INPUT with no field): `That didn't go through. Try again.` in the
-   same slot, the retry the same. `limited` is the registration's budget, per
+   same slot, the retry the same. `limited` is the registration's rate limit, per
    IP or per invite link: `Too many tries. Wait a little, then try again.` in
    the same slot, `Create account` staying (copy-voice, *Faults by code*;
    round 78, audit B6 and B7). */

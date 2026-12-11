@@ -1847,7 +1847,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   heading; question 59; **drawn** on `Verified`'s and `VerifiedApp`'s
   `link` = `limited`, and with no answer the reset link's own line,
   `link` = `fault`, *blessed (jakob 2026-12-03)*), and the email change's
-  request and resend once the account's mail budget is spent (jakob
+  request and resend once the account's mail limit is reached (jakob
   2026-10-06) — says `Too many tries. Wait a little, then try again.`
   (jakob 2026-10-05). The submit stays. A device lock the server will not
   issue (ten an hour, or the account's live ones at their cap) answers a
@@ -2596,7 +2596,7 @@ your account keeps the address it has, and a reset still goes there.`
   wrong-code line's place until a fresh one is sent: `Too many tries —
   for safety we have disabled your current code. Resend sends a fresh
   one.` (*new 2026-10-06, blessed (jakob 2026-10-06)*).
-- A spent mail budget answers the request and `Resend` with
+- A reached mail limit answers the request and `Resend` with
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
 - With the code confirmed and the link still owed, one quiet line under

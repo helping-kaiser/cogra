@@ -45,7 +45,7 @@
    over an OUTLINED `Retry`,
    sized to its word and leading the column; the read's word, since checking
    a link signs and confirms nothing. `limited` is the check refused by its
-   budget: the reset's `RATE_LIMITED` line (copy-voice, *Faults by code*),
+   rate limit: the reset's `RATE_LIMITED` line (copy-voice, *Faults by code*),
    `Too many tries. Wait a little, then try again.`, over the same control,
    as `DeleteAccountConfirmed`'s `limited` draws it. Named `loading`, `fault` and
    its `retry`, each fault copy keyed by the chip's value; `live` is the form. */
