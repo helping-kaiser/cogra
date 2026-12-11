@@ -7748,10 +7748,15 @@ Waits for: round 83's drawing (two lines under a face), then his look. Not law y
 Closed by jakob 2026-12-04, question 4: on a card the sentence stands, wrapping in the card's one row-line slot under the action row, the face level with the other actions (`RowSigning.md`); on the stream the hold becomes a row on `Didn't sign`, its `Retry` asking first (`Reel.md`, `DidntSign`'s `stream-hold`); `Reel`'s `no-word-back` left (round 83 part f). Whether every failure line leaves the stream's rail (his "4b") is open.
 Answered by jakob 2026-12-07 (4b): only the no-word-back line leaves the stream's rail; `That didn't sign.` with `Retry` and `You can't sign right now.` stay on the plate. He may think again after testing on the phone.
 
-### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03**
+### 361 · The "?" on `You can't sign right now` covers only the rate limit · *design* · **filed 2026-12-03** · **closed 2026-12-11**
 
 jakob 2026-12-03, question 44 (a): a text that covers both causes (a limit, an account that cannot pay).
 Waits for: new words drafted for him to bless.
+Closed 2026-12-11 (jakob 2026-12-11, C3, C4 and the limits' points 1-6): the two causes get two texts.
+`Why signing waits` stays the signing limit's, its first paragraph word for word, its second taking a
+known waiting time once the wire carries one; `Why signing costs` is the Layer 1 budget's, copy-only
+(copy-voice, *The "?" dialogs*). Every refusal by the write rule reads the limit's words until the server
+names its cause; the notice reads `You've reached the signing limit` (round 87).
 
 ### 362 · An edit opened a second time elsewhere · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
@@ -7801,16 +7806,26 @@ of landing, words already blessed]; (b) words of its own. For jakob.
 Round 82 draws option (a) as a PROPOSAL (`Verified`'s and `VerifiedApp`'s `link` = `fault`).
 Closed by jakob 2026-12-03 (~17:17), round 82's proposal 3 "as rec": the drawn `fault` stands.
 
-### 367 · An account whose balance can't cover an act · *design + contract* · **filed 2026-12-03**
+### 367 · An account whose Layer 1 budget can't cover an act · *design + contract* · **filed 2026-12-03** · **narrowed 2026-12-11**
 
 jakob 2026-12-03 (~17:52), question 11: "you can draw it already (as we will need it for when we swap
 our stand-in for the real L1 where top ups exist) but it is low prio as we do not need it right now."
-Impl's facts (seam 558): both clients read `You can't sign right now` for one refusal code that covers
-the budgets (waiting cures them) and the balance (never cured in the stand-in; a top-up on the real L1).
-Round 83 put the notice's options to him (a standing band on the feed [lean], the dialog with a body of
-its own, or both). Waits for: a distinct refusal from the server for "cannot cover" (a code or a field),
-then his pick and the words. Beside 361.
-jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed, drawn in a later round; it still waits for the server's distinct refusal above.
+jakob 2026-12-04, chat question 25 (as rec): the notice is a standing band on the feed.
+Ruled 2026-12-11 (jakob 2026-12-11, the limits' points 3, 4 and 6): the budget is worded, not drawn, in
+copy-voice as copy-only (*The Layer 1 budget*, *Why signing costs*): the notice `Your budget can't cover
+this` over `Each signed action is paid for, and your budget doesn't hold enough for this one. Nothing was
+signed or spent — your draft is kept.`, the one-line `Your budget can't cover this.`, the band's
+headline `Your budget can't cover signing right now`, and the "?" text. Until the server names "cannot
+cover" as its own answer, every refusal by the write rule reads the signing limit's words.
+The L1 loop's facts (2026-12-11): on the real Layer 1 "cannot cover" is a state only a new burn ends;
+waiting never ends it, and standing never pays it. Today the only payer is CoGra's admission fund (the
+operator's burn on the stand-in); no member-facing top-up exists, and who may pay for a person is open. No
+time can be promised: a burn counts from the network's next accepted marker, with no fixed cadence. A
+person's standing being too low is a second cause, for which the network gives no answer of its own;
+CoGra would have to compute it.
+Waits for: the server's separate answer for "cannot cover" (a code or a field); jakob's words for the
+band's second line and its action and for the "?" text's sentence on how to get more; then the band
+drawn.
 
 ### 368 · A read that fails with content on screen · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -8157,3 +8172,12 @@ Send, Bid, Invitation or Participant record (`docs/primitive/feed-ranking.md:172
 `RankPath.md` nor copy-voice's *The records' own words* names a step or a record of those families, and
 both clients read every one of them as an opinion (`Opinion of …`). The records lane leaned to a small
 later round in the chronicle's verbs. Nothing changed. For jakob, in a later round.
+
+### 400 · The registration's rate limit: a retry or not · *design* · **filed 2026-12-11**
+
+Round 87, the limits' point 5. `Too many tries…` stands only where a person tried again (sign-in, codes,
+links, the password and the reset), and what is not a retry reads `You've reached the limit for now. Try
+again in a little while.` (jakob 2026-12-11). The registration, refused by its limit per IP or per invite
+link (`Join.md:87`, `JoinErrors.md:59`, `Join`'s `answer` = `limited`), is in neither list, so it
+still reads `Too many tries. Wait a little, then try again.` Options: (a) a retry, as a sign-in is (the
+line stays); (b) not a retry, as the mails are (the limit's line). Nothing changed. For jakob.
