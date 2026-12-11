@@ -942,6 +942,47 @@ class ReplyWizardViewModelTest {
         assertThat(vm.state.value.submitting).isFalse()
     }
 
+    /**
+     * ReplySeal.md:29, WriteRuleFailed.md:25-31: the write rule's refusal is
+     * the signing limit's notice, never the server's words and never a fault
+     * with Retry; `Not now` takes it away with the words kept.
+     */
+    @Test
+    fun theWriteRulesRefusalIsTheNoticeAndNotNowLeavesTheWords() = runTest(dispatcher) {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule: spent")))
+        val vm = viewModel()
+        vm.onBodyChange("Words")
+        vm.onNext()
+
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.writeRuleRefused).isTrue()
+        assertThat(vm.state.value.refusal).isNull()
+        assertThat(vm.state.value.signingFailed).isFalse()
+        assertThat(vm.state.value.bugNotice).isFalse()
+        assertThat(vm.state.value.submitting).isFalse()
+
+        vm.onWriteRuleNotNow()
+        assertThat(vm.state.value.writeRuleRefused).isFalse()
+        assertThat(vm.state.value.step).isEqualTo(ReplyStep.Seal)
+        assertThat(vm.state.value.body).isEqualTo("Words")
+    }
+
+    /** A RATE_LIMITED answer is never the signing limit's notice (round 87, limits C). */
+    @Test
+    fun aRateLimitedPrepareIsNotTheWriteRule() = runTest(dispatcher) {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
+        val vm = viewModel()
+        vm.onBodyChange("Words")
+        vm.onNext()
+
+        vm.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.writeRuleRefused).isFalse()
+    }
+
     // -- Leaving --
 
     @Test

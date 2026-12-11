@@ -36,6 +36,7 @@ import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.wireReason
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -538,7 +539,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     // A stage back, or a changed fact, returns the plain commit: the bug's
     // notice never stands again before the next press (SealFaultBug.md:17).
-    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose, bugNotice = false) }
+    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose, bugNotice = false, writeRuleRefused = false) }
+
+    /** The notice's `Not now`: it goes, and the seal stands again with the words kept (WriteRuleFailed.md). */
+    fun onWriteRuleNotNow() = _state.update { it.copy(writeRuleRefused = false) }
 
     // -- The seal --
 
@@ -698,6 +702,7 @@ class ReplyWizardViewModel @Inject constructor(
                 submitting = true,
                 refusal = null,
                 bugNotice = false,
+                writeRuleRefused = false,
                 signingFailed = false,
                 keyAbsent = false,
                 transportFailed = false,
@@ -821,7 +826,15 @@ class ReplyWizardViewModel @Inject constructor(
             val bug = refused != null &&
                 !refusesTheWholeAct(refused.errors) &&
                 sealFaultOf(refused.errors, _state.value.referenceSection.references) == SealFault.Bug
-            _state.update { it.copy(submitting = false, signingFailed = !bug, bugNotice = bug) }
+            val writeRule = refused != null && isWriteRule(refused.errors)
+            _state.update {
+                it.copy(
+                    submitting = false,
+                    signingFailed = !bug && !writeRule,
+                    bugNotice = bug,
+                    writeRuleRefused = writeRule,
+                )
+            }
         }
     }
 
@@ -880,6 +893,8 @@ class ReplyWizardViewModel @Inject constructor(
      * its piece once.
      */
     private fun refuse(errors: List<UserError>) = _state.update { st ->
+        // The write rule is a notice, never the server's words (ReplySeal.md:29).
+        if (isWriteRule(errors)) return@update st.copy(submitting = false, writeRuleRefused = true)
         var tags = st.tagSection
         var refs = st.referenceSection
         var picks = st.picked

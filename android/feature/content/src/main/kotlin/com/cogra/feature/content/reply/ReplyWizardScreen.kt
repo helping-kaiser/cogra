@@ -165,6 +165,7 @@ fun ReplyWizardRoute(
         keyBanner = keyBanner,
         onReportProblem = onReportProblem,
         onDiscardAsked = viewModel::onDiscardAsked,
+        onWriteRuleNotNow = viewModel::onWriteRuleNotNow,
         modifier = modifier,
     )
 }
@@ -221,6 +222,7 @@ internal fun ReplyWizardScreen(
     keyBanner: @Composable () -> Unit = {},
     onReportProblem: () -> Unit = {},
     onDiscardAsked: () -> Unit = {},
+    onWriteRuleNotNow: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Back is the header's arrow and the system gesture alike, and both
@@ -325,6 +327,8 @@ internal fun ReplyWizardScreen(
                                 onLeave = onLeave,
                                 onReport = onReportProblem,
                                 onDiscardAsked = onDiscardAsked,
+                                onHelp = onOpenHelp,
+                                onWriteRuleNotNow = onWriteRuleNotNow,
                             )
                         }
                     }
