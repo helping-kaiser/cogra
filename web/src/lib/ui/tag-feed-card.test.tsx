@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -122,33 +125,33 @@ describe("TagFeedCard's removed things", () => {
     renderWithProviders(
       <TagFeedCard
         topic={{ ...TOPIC, taggedContent }}
-        from="history"
+        from="feed"
         testId="tag"
-        node={{ path: "history.tagCard", key: "t1" }}
+        node={{ path: "feed.tagCard", key: "t1" }}
         onLinkCopied={() => {}}
       />,
     );
 
   it("steps past a removed newest thing to the newest that stands, still counting the removed", () => {
     draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "Low tide at six", false, 3)]);
-    expect(screen.getByTestId("history.tagCard.glimpse.newest")).toHaveTextContent(/^Low tide at six$/);
-    expect(screen.getByTestId("history.tagCard.glimpse.by")).toHaveTextContent("@ada · and 1 more");
+    expect(screen.getByTestId("feed.tagCard.glimpse.newest")).toHaveTextContent(/^Low tide at six$/);
+    expect(screen.getByTestId("feed.tagCard.glimpse.by")).toHaveTextContent("@ada · and 1 more");
     expect(screen.queryByText(/Removed by/)).toBeNull();
-    expect(screen.getByTestId("history.tagCard.timestamp")).toHaveTextContent("3h");
+    expect(screen.getByTestId("feed.tagCard.timestamp")).toHaveTextContent("3h");
   });
 
   it("reads the count in the glimpse's place, and no age, when every thing was removed", () => {
     draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "", true, 3)]);
-    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveTextContent(/^2 removed things aren't shown\.$/);
-    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveClass("text-on-surface-variant");
-    expect(screen.queryByTestId("history.tagCard.glimpse")).toBeNull();
-    expect(screen.queryByTestId("history.tagCard.nothing")).toBeNull();
-    expect(screen.queryByTestId("history.tagCard.timestamp")).toBeNull();
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveClass("text-on-surface-variant");
+    expect(screen.queryByTestId("feed.tagCard.glimpse")).toBeNull();
+    expect(screen.queryByTestId("feed.tagCard.nothing")).toBeNull();
+    expect(screen.queryByTestId("feed.tagCard.timestamp")).toBeNull();
   });
 
   it("reads one removed thing in the singular", () => {
     draw([thing("p1", "mira", "", true, 1)]);
-    expect(screen.getByTestId("history.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
   });
 });
 
@@ -223,5 +226,41 @@ describe("TagFeedCard's Tag a new post with it", () => {
     });
     expect(await screen.findByTestId("join-prompt")).toHaveTextContent("Join the conversation");
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+// Seam (round 87 lane G): `feed.tagCard.leftOut` is registered on FeedTagShapes;
+// `history.tagCard.leftOut` is not (no History board draws an all-removed tag
+// card, with jakob), so the History card draws nothing new for it.
+describe("TagFeedCard's leftOut by host", () => {
+  const removedPost = {
+    node: {
+      __typename: "Post" as const,
+      id: "p9",
+      title: { value: null, status: "REDACTED" },
+      content: { value: null, status: "REDACTED" },
+      attachments: [],
+      author: { id: "u-9", handle: "mira" },
+      createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+    },
+  };
+
+  it("wears the registered feed.tagCard.leftOut on the feed", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    expect(Object.keys(registry.screens.FeedTagShapes!.nodes)).toContain("feed.tagCard.leftOut");
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="feed" testId="tag" node={{ path: "feed.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+  });
+
+  it("draws no leftOut on History, the glimpse standing as it was", () => {
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="history" testId="tag" node={{ path: "history.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.queryByTestId("history.tagCard.leftOut")).toBeNull();
+    expect(screen.getByTestId("history.tagCard.glimpse.newest")).toHaveTextContent("Removed by its author");
   });
 });
