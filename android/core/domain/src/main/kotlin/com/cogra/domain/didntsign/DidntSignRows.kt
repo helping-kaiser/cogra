@@ -5,10 +5,21 @@
 
 package com.cogra.domain.didntsign
 
+import com.cogra.domain.Outcome
+import com.cogra.domain.StagedWriteView
 import com.cogra.domain.repo.WriteRepository
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 import javax.inject.Inject
+
+/**
+ * What the sweep asks before a row with nothing staged expires: the feeders
+ * this build has, and the viewer's staged writes in every state.
+ */
+class SweepReads(
+    val feeders: Collection<DidntSignFeeder>,
+    val pending: suspend () -> Outcome<List<StagedWriteView>>,
+)
 
 /** This process: an in-flight entry it wrote is its own runner's, never an earlier process's. */
 private val PROCESS: String = UUID.randomUUID().toString()
@@ -121,12 +132,24 @@ class DidntSignRows @Inject constructor(
      * and a row changed while the sweep read stays for the next one.
      * In-flight entries are no rows: [resolveInFlight] is theirs.
      */
-    suspend fun sweep(account: String, now: Long = System.currentTimeMillis()): List<ExpiredDidntSignRow> {
+    suspend fun sweep(
+        account: String,
+        now: Long = System.currentTimeMillis(),
+        reads: SweepReads? = null,
+    ): List<ExpiredDidntSignRow> {
         val expired = mutableListOf<ExpiredDidntSignRow>()
         val gone = mutableListOf<DidntSignRemoval>()
+        val pending = reads?.let { OnceRead(it.pending) }
         for (entry in store.entries(account)) {
             if (entry.row.state == DidntSignState.IN_FLIGHT) continue
-            when (sweepVerdict(entry.row, fatesOf(entry.row), now)) {
+            val clock = sweepVerdict(entry.row, fatesOf(entry.row), now)
+            val due = clock == SweepVerdict.EXPIRED && entry.row.retry.writeIds.isEmpty()
+            val verdict = if (due && reads != null && pending != null) {
+                firstTryVerdict(account, entry.row, reads.feeders, pending)
+            } else {
+                clock
+            }
+            when (verdict) {
                 SweepVerdict.STAY -> Unit
                 SweepVerdict.TAKEN -> gone += DidntSignRemoval(entry.row.id, entry.rev)
                 SweepVerdict.EXPIRED -> {
@@ -137,6 +160,43 @@ class DidntSignRows @Inject constructor(
         }
         if (gone.isNotEmpty()) store.remove(account, gone)
         return expired
+    }
+
+    /**
+     * A row with nothing staged whose hour has passed (seam 650 points 2-3; web
+     * `sweepDidntSignRows` with `pending`): before it expires, the viewer's
+     * staged writes are asked whether its first try reached the server after
+     * all. Taken → it leaves with no card; alive → it stays, adopted as its
+     * staged signing where its feeder can rebuild it, nothing signed; none →
+     * expired. A read that does not answer keeps the row. A row whose feeder
+     * this build lacks expires on the clock alone, as it would have.
+     */
+    private suspend fun firstTryVerdict(
+        account: String,
+        row: DidntSignRow,
+        feeders: Collection<DidntSignFeeder>,
+        pending: OnceRead,
+    ): SweepVerdict {
+        val feeder = row.retry.feederIn(feeders) ?: return SweepVerdict.EXPIRED
+        val writes = pending.get() as? Outcome.Success ?: return SweepVerdict.STAY
+        return when (val firstTry = readFirstTry(row, feeder, writes.value)) {
+            FirstTryReading.NoneAlive -> SweepVerdict.EXPIRED
+            FirstTryReading.Taken -> SweepVerdict.TAKEN
+            is FirstTryReading.Alive -> {
+                val content = feeder.adopt(firstTry.writes, row)
+                if (content != null && feeder.expectation(content) != null) {
+                    store.update(account, row.id, retry = DidntSignRetry.Staged(firstTry.writes.map { it.id }, content))
+                }
+                SweepVerdict.STAY
+            }
+        }
+    }
+
+    /** The viewer's staged writes, read at most once per sweep and only when a row needs them. */
+    private class OnceRead(private val read: suspend () -> Outcome<List<StagedWriteView>>) {
+        private var answer: Outcome<List<StagedWriteView>>? = null
+
+        suspend fun get(): Outcome<List<StagedWriteView>> = answer ?: read().also { answer = it }
     }
 
     private suspend fun fatesOf(row: DidntSignRow): List<WriteFate> =
