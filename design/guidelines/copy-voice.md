@@ -1246,8 +1246,10 @@ a quick answer never flashes a word.
   asks the same signing again, and a fresh one only when nothing of the
   first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
-  one row, `4 kept picks`, its second line its age alone, `3h`, the name
-  saying what it is. A walk-back's `Retry` signs the walk-back. A vouch left behind a taken approval is a row
+  one row, `4 kept picks` (`1 kept pick`), its second line its age alone,
+  `3h`, the name saying what it is. An opinion signed with no side reads
+  `Opinion`, and the rest of a batch that landed in part reads the kind of
+  what the batch was about (jakob 2026-12-11). A walk-back's `Retry` signs the walk-back. A vouch left behind a taken approval is a row
   of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server

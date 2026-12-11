@@ -8,11 +8,13 @@ ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kin
 
 ALWAYS a row's age counts from the press of its act, so it never moves when a Retry fails again (jakob 2026-12-11, C1)
 
-ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its second line its age alone, as 3h, its didntSign.unsigned.retry signing the whole batch again
+ALWAYS an opinion signed with no side reads Opinion as its kind (jakob 2026-12-11)
+
+ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, 1 kept pick in the singular (jakob 2026-12-11), its second line its age alone, as 3h, its didntSign.unsigned.retry signing the whole batch again
 
 ALWAYS a walk-back that did not sign stands as a row of its own kind, Walk-back, named for the target of the opinion it walks back, as Walk-back · 5m, its didntSign.unsigned.retry signing the walk-back (jakob 2026-12-11, C1)
 
-ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about, its didntSign.unsigned.retry signing only the rest, and never a part that landed
+ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about and reading its kind (jakob 2026-12-11), its didntSign.unsigned.retry signing only the rest, and never a part that landed
 
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
