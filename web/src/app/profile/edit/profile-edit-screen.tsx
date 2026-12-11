@@ -165,6 +165,10 @@ export function ProfileEditScreen({
   const [writeRule, setWriteRule] = useState(false);
   const [writeRuleHelp, setWriteRuleHelp] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // The reader as the profile stands, the name and mark of the change's row
+  // on `Didn't sign` (DidntSign.jsx: the person's circle and name).
+  const [handle, setHandle] = useState("");
+  const [standingName, setStandingName] = useState("");
   const [avatar, setAvatar] = useState<ProfileMediaChoice>(UNCHANGED);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
@@ -205,6 +209,8 @@ export function ProfileEditScreen({
           setBio(outcome.value.bio.value ?? "");
           setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
           setAvatarUrl(outcome.value.avatar?.url ?? null);
+          setHandle(outcome.value.handle);
+          setStandingName(outcome.value.displayName.value ?? outcome.value.handle);
         } else {
           setTransportFailed(true);
         }
@@ -381,8 +387,20 @@ export function ProfileEditScreen({
         avatar={<PictureDisc name={displayName} currentUrl={avatarUrl} choice={avatar} testId="profile-edit-seal-avatar" />}
         change={sealing.summary}
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
-        sign={async () => outcomeOf(await signer.sign(sealing.writes, sealing.expected))}
+        sign={async (progress) => {
+          // Staged before the seal opened: a closed change's row asks this
+          // same signing again, never a fresh one.
+          progress.staged(
+            sealing.writes.map((write) => write.id),
+            sealing.expected,
+          );
+          return outcomeOf(await signer.sign(sealing.writes, sealing.expected));
+        }}
         signed={sealing.signed}
+        row={{
+          name: standingName,
+          mark: { kind: "person", handle, avatarUrl },
+        }}
         onTaken={() => {
           carrySnackbar(PROFILE_SIGNED);
           backToProfile();

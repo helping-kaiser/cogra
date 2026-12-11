@@ -227,8 +227,10 @@ describe("a profile change still signing is the changing account's", () => {
     await signing;
     expect(readProfileChange()).toBeNull();
 
+    // A closed change that did not go through is a row on `Didn't sign`,
+    // never a line under any head (SigningAfterClose.md:43).
     signInAs("acct-a");
-    expect(readProfileChange()?.kind).toBe("failed");
+    expect(readProfileChange()).toBeNull();
   });
 
   it("never answers A's late outcome into the change B pressed meanwhile", async () => {

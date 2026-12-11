@@ -1143,23 +1143,20 @@ function ChronicleAct({
 
 /**
  * The line under one's own head for a profile change whose seal was closed
- * while it signed (ProfileEditSeal.md; Profile.jsx's `change` chip; backlog
- * 165 closed by (a)): `Signing…` in the pending marker's quiet register once
- * 200ms pass without an answer, then — if it did not sign — `That didn't
- * sign.` in the failure voice with `Retry`, which asks the same change to
- * sign again. Never the snackbar for the failure; nothing stands here
- * otherwise. The board's head line pads 8 / 16 / 12.
+ * while it signs (Profile.md:117; Profile.jsx's `change` chip, `none` /
+ * `signing`): `Signing…` in the pending marker's quiet register once 200ms
+ * pass without an answer, standing until the change answers. A change that
+ * does not go through leaves no line here: the line goes, the head stands as
+ * it was, and the change is a row on `Didn't sign` (ProfileEditSeal.md:81,
+ * AvatarSeal.md:73, `profile-change.ts`). The board's head line pads 8 / 16 / 12.
  */
 export function ProfileChangeLine() {
   const change = useProfileChange();
-  const waited = useSlowAnswer(change?.kind === "signing");
-  if (change === null || (change.kind === "signing" && !waited)) return null;
+  const waited = useSlowAnswer(change !== null);
+  if (change === null || !waited) return null;
   return (
     <div className="pb-3 pt-2">
-      <RowLine
-        state={change.kind === "signing" ? { kind: "signing" } : { kind: "didntSign", onRetry: change.retry }}
-        testId="profile-change-line"
-      />
+      <RowLine state={{ kind: "signing" }} testId="profile-change-line" />
     </div>
   );
 }

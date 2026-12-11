@@ -4,9 +4,9 @@
 // whose surface was closed while it signed, and that did not go through,
 // stands as one row on the `Didn't sign` page and nowhere else. This module
 // is the rows' store; the feed's door card counts them (Feed.md:3) and the
-// page lists them. No surface writes a row yet: each feeder (profile change,
-// pad, kept batch, the seals) arrives in its own change and writes through
-// `addDidntSignRow` or `markDidntSignInFlight` below.
+// page lists them. Each feeder writes through `addDidntSignRow` or
+// `markDidntSignInFlight` below: the profile change (`profile/profile-change.ts`)
+// first; the pad, the kept batch and the seals each in their own change.
 //
 // - PER ACCOUNT (SignOutConfirm.md:41: "an act belongs to the account that
 //   pressed it: its wait, its row on DidntSign … stand under that account
@@ -48,6 +48,8 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { open, STORE } from "@/lib/compose/draft-store";
 import type { Expectation } from "@/lib/signing/intent";
+
+import { feederOf, readFirstTry } from "./retry";
 
 /** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:63). */
 export type DidntSignKind = "post" | "comment" | "edit" | "opinion" | "vouch" | "profileChange" | "keptBatch";
@@ -655,24 +657,58 @@ export async function resolveDidntSignInFlight(
  * staged — and a taken row leaves, an expired one leaves and is answered for
  * its did-not-land card. A read that did not answer decides nothing.
  * In-flight entries are not rows and are left to `resolveDidntSignInFlight`.
+ *
+ * A ROW WITH NOTHING STAGED THAT IS DUE is not expired on the clock alone
+ * when `pending` is given: its first try may be staged on the server all the
+ * same (the app died after Close, before its prepare answered), so the
+ * account's staged writes are read ONCE for the sweep and the row's feeder
+ * says which are its first try (`readFirstTry`, the page's own reading).
+ * Relaying or landed → the row leaves as taken, no card; alive → it stays,
+ * adopted as the page adopts it where its expectation can be rebuilt (its
+ * Retry then asks that same signing again), nothing signed here; nothing
+ * alive → it expires as ruled. A read that does not answer keeps the row.
  */
 export async function sweepDidntSignRows(
   account: string,
   fate: (writeId: string) => Promise<WriteFate>,
   now: number = Date.now(),
+  pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
 ): Promise<ExpiredDidntSignRow[]> {
   const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
   const expired: ExpiredDidntSignRow[] = [];
   const gone: { id: string; rev: number }[] = [];
+  let read: Promise<Outcome<readonly StagedWriteView[]>> | null = null;
+  const readOnce = (ask: () => Promise<Outcome<readonly StagedWriteView[]>>) =>
+    (read ??= ask().catch((cause: unknown): Outcome<readonly StagedWriteView[]> => ({ kind: "failed", cause })));
+  let adopted = false;
   for (const record of rows) {
     const fates: WriteFate[] = [];
     for (const id of writesOf(record.retry)) fates.push(await fate(id));
-    const verdict = sweepVerdict(record, fates, now);
+    let verdict = sweepVerdict(record, fates, now);
+    const feeder = verdict === "expired" && fates.length === 0 ? feederOf(record) : undefined;
+    if (feeder !== undefined && pending !== undefined) {
+      const answer = await readOnce(pending);
+      if (answer.kind !== "success") continue;
+      const firstTry = readFirstTry(rowOf(record), feeder, answer.value);
+      if (firstTry.kind === "taken") verdict = "taken";
+      else if (firstTry.kind === "alive") {
+        if (firstTry.expectation !== null) {
+          await store.update(account, record.id, {
+            retry: { kind: "staged", writeIds: firstTry.writeIds, expectation: firstTry.expectation },
+          });
+          adopted = true;
+        }
+        continue;
+      }
+    }
     if (verdict === "stay") continue;
     gone.push({ id: record.id, rev: record.rev });
     if (verdict === "expired") expired.push({ kind: record.kind, name: record.name, at: now });
   }
-  if (gone.length === 0) return [];
+  if (gone.length === 0) {
+    if (adopted) await changed(account);
+    return [];
+  }
   // Removed only as read: a row a Retry changed meanwhile stays for the next sweep.
   await store.remove(account, gone);
   await changed(account);
