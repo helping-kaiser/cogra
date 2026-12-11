@@ -73,12 +73,13 @@
 //!
 //! A Saxon-derived engine backtracks, so no linear-time bound in the
 //! length of the subject is available by construction, and the guard duty
-//! (´req:xchg:regexp-guard´) is discharged by measurement. Under the
-//! correct anchored matching the classic exponential shapes are real —
-//! `(a+)+b` against thirty characters measured **761 seconds** unbounded
-//! (2026-08-21), where the unanchored search's early-exit optimizations
-//! had masked the blowup at microseconds. The remedy the guard requirement
-//! pre-authorized therefore stands: every match runs under the
+//! (´req:xchg:regexp-guard´) is discharged by measurement. Under anchored
+//! matching nested repetitions cost a high power of the subject's length —
+//! `(a+)+b` needs 25 515 operations against thirty characters, 864 360
+//! against a hundred and 6 788 710 against two hundred, close to the cube
+//! of the length (measured 2026-12-11) — and a pattern may nest deeper.
+//! The remedy the guard requirement pre-authorized therefore stands:
+//! every match runs under the
 //! deterministic operation budget [`OPS_BUDGET`], exhaustion is a loud
 //! refusal and never an answer, and [`tests::pathological_patterns`]
 //! asserts both the speed and the honesty of the refusal. The exposure is
@@ -93,15 +94,14 @@ use crate::error::RegexpError;
 
 /// The operation budget of one [`XsdPattern::is_match`] call.
 ///
-/// Calibrated 2026-08-21 against the pinned engine (debug build): the
-/// conventions' namespace-form pattern costs 253 operations to accept a
-/// 56-character label and 1017 to reject one — rejection is the expensive
-/// direction — while `(a+)+b` against thirty characters exhausts any
-/// budget (761 s unbounded; ×16 more operations per four characters of
-/// subject). 100 000 leaves two orders of magnitude of headroom over the
-/// measured legitimate cases and refuses the exponential shapes in
-/// single-digit milliseconds. Raising it is a recorded decision, not a
-/// tweak: the budget is part of what a verdict means.
+/// Calibrated against the pinned engine (debug build, measured
+/// 2026-12-11): the conventions' namespace-form pattern costs 840
+/// operations to accept a 56-character label and 978 to reject one, while
+/// `(a+)+b` costs 864 360 against a hundred characters and grows close to
+/// the cube of the subject's length. 100 000 leaves two orders of
+/// magnitude of headroom over the measured legitimate cases and refuses
+/// the nested shapes in tens of milliseconds. Raising it is a recorded
+/// decision, not a tweak: the budget is part of what a verdict means.
 pub(crate) const OPS_BUDGET: usize = 100_000;
 
 /// A compiled XSD regular expression, as `.regexp` means it.
