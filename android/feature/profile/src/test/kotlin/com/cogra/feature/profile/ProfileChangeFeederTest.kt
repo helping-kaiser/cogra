@@ -33,6 +33,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
@@ -219,6 +220,22 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(writes.submits).containsExactly("w1", "w1").inOrder()
         assertThat(rows.rows(TEST_PROFILE_ID)).isEmpty()
         assertThat(viewer.reads).isEqualTo(1)
+    }
+
+    /** A process that dies mid-signature leaves a row that asks the same signing again, never a second one. */
+    @Test
+    fun whatAFreshSigningStagesIsTheRowsBeforeItsFirstSignatureLeaves() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
+        writes.submitGate = CompletableDeferred()
+        val retry = backgroundScope.async { retries(backgroundScope).retry(TEST_PROFILE_ID, row.id) }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // The first signature is out and has not answered: the row already asks w1 again.
+        assertThat(writes.submits).containsExactly("w1")
+        assertThat((rows.rows(TEST_PROFILE_ID).single().retry as DidntSignRetry.Staged).writeIds).containsExactly("w1")
+
+        writes.submitGate?.complete(Unit)
+        assertThat(retry.await()).isEqualTo(RetryOutcome.Taken(PROFILE_SIGNED))
     }
 
     @Test
