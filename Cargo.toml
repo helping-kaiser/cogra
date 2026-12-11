@@ -178,7 +178,7 @@ mp4 = { version = "0.14" }
 # an HDR (PQ or HLG) or 10-bit upload is told apart from the 8-bit SDR the
 # readers are served, without decoding a frame. A parser for H.264
 # bitstream syntax, "not a video decoder".
-h264-reader = { version = "0.9" }
+h264-reader = { version = "0.10" }
 
 # The ingest worker's scratch space: ffmpeg reads and writes files, and a
 # `TempDir` removes them however the job ends. Already in the tree through

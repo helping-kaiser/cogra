@@ -1,7 +1,7 @@
 //! The admission burn behind the seam (auth.md "Funding"): the address-
 //! keyed funding guard, the burn requested across the seam and settling
 //! asynchronously, the admission Registration's approval leg held until
-//! it settles, the voucher's funding budget, and the key binding the
+//! it settles, the voucher's funding rate limit, and the key binding the
 //! funding makes.
 //!
 //! Every double-fund case runs against the stand-in's own record of
@@ -36,7 +36,7 @@ use uuid::Uuid;
 use api::auth::AuthConfig;
 use api::l1::{BoundaryError, L1Boundary, StandInBoundary};
 use api::onboarding::{self, Approval, OnboardingConfig, OnboardingError, RegistrationInput};
-use api::ratelimit::{SigningBudget, Window};
+use api::ratelimit::{SigningRateLimit, Window};
 
 #[derive(Default)]
 struct SilentMailer(Mutex<Vec<api::mailer::Mail>>);
@@ -281,7 +281,7 @@ impl Rig {
 
     async fn approve(
         &self,
-        budget: &SigningBudget,
+        limits: &SigningRateLimit,
         inviter: Uuid,
         paths: &[Uuid],
     ) -> Result<Vec<api::prepare::Prepared>, Vec<onboarding::ApprovalFault>> {
@@ -297,7 +297,7 @@ impl Rig {
             &self.pool,
             &self.realization,
             &self.cfg,
-            budget,
+            limits,
             inviter,
             &approvals,
         )
@@ -305,7 +305,7 @@ impl Rig {
     }
 
     async fn approve_one(&self, inviter: Uuid, path: Uuid) -> api::prepare::Prepared {
-        self.approve(&SigningBudget::UNLIMITED, inviter, &[path])
+        self.approve(&SigningRateLimit::UNLIMITED, inviter, &[path])
             .await
             .expect("approves")
             .remove(0)
@@ -478,14 +478,14 @@ impl Rig {
     }
 }
 
-/// A budget with every window generous but the admission funding one.
-fn funding_budget(limit: i32) -> SigningBudget {
-    SigningBudget {
+/// A rate limit with every window generous but the admission funding one.
+fn funding_rate_limit(limit: i32) -> SigningRateLimit {
+    SigningRateLimit {
         admission_funding: Window {
             limit,
             window_secs: 86_400.0,
         },
-        ..SigningBudget::UNLIMITED
+        ..SigningRateLimit::UNLIMITED
     }
 }
 
@@ -512,8 +512,8 @@ async fn two_paths_vouched_at_once_fund_and_stage_once(pool: PgPool) {
 
     let (first, second) = ([first], [second]);
     let (a, b) = tokio::join!(
-        rig.approve(&SigningBudget::UNLIMITED, mira, &first),
-        rig.approve(&SigningBudget::UNLIMITED, kel, &second),
+        rig.approve(&SigningRateLimit::UNLIMITED, mira, &first),
+        rig.approve(&SigningRateLimit::UNLIMITED, kel, &second),
     );
     let (a, b) = (a.expect("mira vouches"), b.expect("kel vouches"));
 
@@ -962,7 +962,7 @@ async fn the_admission_registration_prepares_before_funding_settles(pool: PgPool
 
     let prepared = rig
         .approve(
-            &SigningBudget::UNLIMITED,
+            &SigningRateLimit::UNLIMITED,
             mira,
             &[rig.registration_path(applicant.account).await],
         )
@@ -1126,39 +1126,39 @@ async fn the_key_stays_bound_once_funded(pool: PgPool) {
     );
 }
 
-/// The funding budget counts fresh fundings per voucher: two fit a
-/// budget of two, and the third is a write-rule refusal of its whole
+/// The funding rate limit counts fresh fundings per voucher: two fit a
+/// rate limit of two, and the third is a write-rule refusal of its whole
 /// batch, before anything is marked, staged or burned.
 ///
-/// Fresh fundings spend the voucher's funding budget, and the one past it is refused before anything burns.
-/// ´claim:onboarding:fresh-fundings-trip-the-vouchers-funding-budget´
+/// Fresh fundings spend the voucher's funding rate limit, and the one past it is refused before anything burns.
+/// ´claim:onboarding:fresh-fundings-trip-the-vouchers-funding-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn fresh_fundings_trip_the_vouchers_funding_budget(pool: PgPool) {
+async fn fresh_fundings_trip_the_vouchers_funding_rate_limit(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (mira, _) = rig.inviter("mira").await;
     let link = rig.link(mira).await;
-    let budget = funding_budget(2);
+    let limits = funding_rate_limit(2);
     let mut applicants = Vec::new();
     for handle in ["one", "two", "three"] {
         applicants.push(rig.applicant(link, handle).await);
     }
     for applicant in &applicants[..2] {
         rig.approve(
-            &budget,
+            &limits,
             mira,
             &[rig.registration_path(applicant.account).await],
         )
         .await
-        .expect("within the budget");
+        .expect("within the rate limit");
     }
     let third = &applicants[2];
     let refused = rig
-        .approve(&budget, mira, &[rig.registration_path(third.account).await])
+        .approve(&limits, mira, &[rig.registration_path(third.account).await])
         .await
-        .expect_err("past the budget");
+        .expect_err("past the rate limit");
     assert!(matches!(
         refused.as_slice(),
-        [(None, OnboardingError::FundingBudget)]
+        [(None, OnboardingError::FundingRateLimit)]
     ));
     assert_eq!(rig.burns_on_l1(&third.key.address()).await, 0);
     assert_eq!(rig.funding_rows().await, 2);
@@ -1174,13 +1174,13 @@ async fn fresh_fundings_trip_the_vouchers_funding_budget(pool: PgPool) {
 }
 
 /// A vouch on an applicant whose address is already funded costs the
-/// fund nothing, so it spends no funding budget: a voucher with none left
+/// fund nothing, so it spends no funding rate limit: a voucher with none left
 /// still vouches for them, and is still refused a fresh one.
 ///
-/// A vouch on an already-funded applicant spends no funding budget.
-/// ´claim:onboarding:a-vouch-on-an-already-funded-applicant-spends-no-funding-budget´
+/// A vouch on an already-funded applicant spends no funding rate limit.
+/// ´claim:onboarding:a-vouch-on-an-already-funded-applicant-spends-no-funding-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_vouch_on_an_already_funded_applicant_spends_no_funding_budget(pool: PgPool) {
+async fn a_vouch_on_an_already_funded_applicant_spends_no_funding_rate_limit(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (mira, _) = rig.inviter("mira").await;
     let (kel, _) = rig.inviter("kel").await;
@@ -1189,11 +1189,11 @@ async fn a_vouch_on_an_already_funded_applicant_spends_no_funding_budget(pool: P
     rig.approve_one(mira, rig.registration_path(funded.account).await)
         .await;
 
-    let spent = funding_budget(0);
+    let spent = funding_rate_limit(0);
     let second = rig.second_path(funded.account, kel).await;
     rig.approve(&spent, kel, &[second])
         .await
-        .expect("no fresh funding, no budget spent");
+        .expect("no fresh funding, nothing of the rate limit spent");
     assert_eq!(rig.burns_on_l1(&funded.key.address()).await, 1);
 
     let kel_link = rig.link(kel).await;
@@ -1201,25 +1201,25 @@ async fn a_vouch_on_an_already_funded_applicant_spends_no_funding_budget(pool: P
     let refused = rig
         .approve(&spent, kel, &[rig.registration_path(fresh.account).await])
         .await
-        .expect_err("a fresh funding needs budget");
+        .expect_err("a fresh funding needs room in the rate limit");
     assert!(matches!(
         refused.as_slice(),
-        [(None, OnboardingError::FundingBudget)]
+        [(None, OnboardingError::FundingRateLimit)]
     ));
 }
 
-/// A batch that would fund more fresh addresses than the budget holds is
+/// A batch that would fund more fresh addresses than the rate limit holds is
 /// refused whole: no entry is marked, nothing is staged or burned, and no
-/// budget is spent — the same batch cut to size goes through after.
+/// rate limit is spent — the same batch cut to size goes through after.
 ///
-/// A batch over the funding budget is refused whole and spends nothing.
-/// ´claim:onboarding:a-batch-over-the-funding-budget-is-refused-whole´
+/// A batch over the funding rate limit is refused whole and spends nothing.
+/// ´claim:onboarding:a-batch-over-the-funding-rate-limit-is-refused-whole´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_batch_over_the_funding_budget_is_refused_whole(pool: PgPool) {
+async fn a_batch_over_the_funding_rate_limit_is_refused_whole(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (mira, _) = rig.inviter("mira").await;
     let link = rig.link(mira).await;
-    let budget = funding_budget(2);
+    let limits = funding_rate_limit(2);
     let mut paths = Vec::new();
     for handle in ["one", "two", "three"] {
         let applicant = rig.applicant(link, handle).await;
@@ -1227,12 +1227,12 @@ async fn a_batch_over_the_funding_budget_is_refused_whole(pool: PgPool) {
     }
 
     let refused = rig
-        .approve(&budget, mira, &paths)
+        .approve(&limits, mira, &paths)
         .await
-        .expect_err("three fresh fundings, budget of two");
+        .expect_err("three fresh fundings, rate limit of two");
     assert!(matches!(
         refused.as_slice(),
-        [(None, OnboardingError::FundingBudget)]
+        [(None, OnboardingError::FundingRateLimit)]
     ));
     assert_eq!(rig.funding_rows().await, 0);
     let staged: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM staged_writes")
@@ -1247,7 +1247,7 @@ async fn a_batch_over_the_funding_budget_is_refused_whole(pool: PgPool) {
             .expect("count");
     assert_eq!(approved, 0);
 
-    rig.approve(&budget, mira, &paths[..2])
+    rig.approve(&limits, mira, &paths[..2])
         .await
         .expect("the refusal spent nothing");
 }

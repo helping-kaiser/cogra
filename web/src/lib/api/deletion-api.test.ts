@@ -72,7 +72,7 @@ describe("requestAccountDeletion", () => {
     expect(seen).toEqual([{ includeContent: true }]);
   });
 
-  it("lifts_a_spent_budget_to_rate_limited", async () => {
+  it("lifts_a_spent_rate_limit_to_rate_limited", async () => {
     server.use(
       gqlLink.mutation("RequestAccountDeletion", () =>
         HttpResponse.json({ errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }] }),

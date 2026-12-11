@@ -39,7 +39,7 @@ import javax.inject.Singleton
  *   sends them a page ([MAX_SEEN_BATCH]) per call, oldest first, so the
  *   server writes them in the order they were seen.
  * - **Nothing is lost to a delay, and no session stalls on a dead batch.**
- *   A batch the server cannot take now — the per-account budget's
+ *   A batch the server cannot take now — the per-account rate limit's
  *   RATE_LIMITED, a dead network, any refusal not known to be final —
  *   stays at the head of the queue, in order, and goes again at the next
  *   checkpoint, however often that comes. A batch refused for good

@@ -9,7 +9,7 @@ use api::deletion;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig, OnboardingError};
-use api::ratelimit::{RateLimitConfig, SigningBudget};
+use api::ratelimit::{RateLimitConfig, SigningRateLimit};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
@@ -206,7 +206,7 @@ async fn approve(
         &rig.pool,
         &StandInBoundary(rig.standin.clone()),
         &OnboardingConfig::default(),
-        &SigningBudget::UNLIMITED,
+        &SigningRateLimit::UNLIMITED,
         voucher,
         &[Approval {
             application,

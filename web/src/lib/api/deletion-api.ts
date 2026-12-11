@@ -64,7 +64,7 @@ async function deletionPayload<D>(
  * The member path's first step: records the content-sweep choice and mails
  * the link. Answers null — nothing is confirmed until the link is opened —
  * or, during a confirmed grace, that deletion, unchanged. A spent deletion
- * mail budget is a transport-tier RATE_LIMITED.
+ * mail rate limit is a transport-tier RATE_LIMITED.
  */
 export function requestAccountDeletion(
   client: ApolloClient,

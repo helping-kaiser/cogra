@@ -68,8 +68,8 @@ pub fn env_positive_secs(var: &str, default: u64) -> anyhow::Result<u64> {
 /// development.md sanctions (auth.md "Rate limiting"): the socket peer,
 /// or the rightmost `X-Forwarded-For` hop behind a proxy that is the sole
 /// ingress. Every other source the crate offers reads a header any client
-/// can set, so one would let a caller choose the address its rate-limit
-/// budget is keyed by.
+/// can set, so one would let a caller choose the address its rate limit
+/// is keyed by.
 pub fn client_ip_source(raw: &str) -> anyhow::Result<ClientIpSource> {
     let source: ClientIpSource = raw
         .trim()

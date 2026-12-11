@@ -1,6 +1,6 @@
 // The content report over the real contract (api-spec.md `sendReport`). A
-// spent budget arrives as a RATE_LIMITED refusal (Mapping.kt's transport
-// translation), like every other budget.
+// spent rate limit arrives as a RATE_LIMITED refusal (Mapping.kt's transport
+// translation), like every other rate limit.
 
 package com.cogra.network.repo
 

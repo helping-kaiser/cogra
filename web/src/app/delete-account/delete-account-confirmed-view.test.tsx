@@ -310,7 +310,7 @@ describe("DeleteAccountConfirmed", () => {
     expect(calls).toBe(2);
   });
 
-  it(":13 a confirm refused by its budget says so over the same outlined Try again", async () => {
+  it(":13 a confirm refused by its rate limit says so over the same outlined Try again", async () => {
     let calls = 0;
     server.use(
       gqlLink.mutation("ConfirmAccountDeletion", () => {

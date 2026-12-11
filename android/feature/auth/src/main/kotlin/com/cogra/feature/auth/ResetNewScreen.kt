@@ -108,7 +108,7 @@ private fun differLine(password: String, confirm: String): Int? =
  * THE LINK IS READ BEFORE THE FORM STANDS (ResetNew.md:43, auth.md
  * "Password reset" step 3): [start] asks `passwordResetLinkCheck` once, and
  * a spent link opens ResetExpired without the form ever showing. A check
- * that gets no answer — no network, or the token-confirmation budget
+ * that gets no answer — no network, or the token-confirmation rate limit
  * refusing it — opens the form: the press itself still meets a spent link
  * with RESET_TOKEN_INVALID (:41), and the form has its own no-answer and
  * rate-limit lines.

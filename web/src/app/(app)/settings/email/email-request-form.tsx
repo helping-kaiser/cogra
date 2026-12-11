@@ -4,7 +4,7 @@
 // ApplicantEmail.jsx; their sidecars). Both ask for the new address and the
 // current password, in that order, and refuse the same ways: a malformed
 // address on its field at the press (then re-checked live), a wrong password
-// on its field until the next press, a spent mail budget or a run of wrong
+// on its field until the next press, a spent mail rate limit or a run of wrong
 // passwords in the whole-act slot above the commit, and a press that gets no
 // answer there too, the fields keeping what was typed. An address another
 // account holds is never said.

@@ -1175,7 +1175,7 @@ pub async fn admission_funding(
 }
 
 /// Which of `addresses` already have a funding row — the pricing read of
-/// an approval batch, whose funding budget is spent only by the entries
+/// an approval batch, whose funding rate limit is spent only by the entries
 /// that would claim a fresh one.
 pub async fn funded_addresses(
     pool: &PgPool,
@@ -3374,7 +3374,7 @@ pub enum ApplicantDeletion {
 /// for a dependency that is deleted rather than expired. What stays is
 /// what the account cannot take back: the address's funding row, its
 /// `account_id` cleared by the foreign key, so the address is never
-/// funded again; the burn beneath L1; the voucher's spent budgets.
+/// funded again; the burn beneath L1; the voucher's spent rate limits.
 ///
 /// It answers only on [`DeletionPath::Immediate`], read by
 /// [`deletion_path`] under, in this order: the account lock every
@@ -3608,7 +3608,7 @@ pub enum IssueLockOutcome {
 
 /// How many device locks the account holds — the count the live cap in
 /// [`issue_device_lock`] is held against, read before an issue spends its
-/// budget so a refusal at the cap spends none.
+/// rate limit so a refusal at the cap spends none.
 pub async fn device_locks_held(pool: &PgPool, user_id: Uuid) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "held!" FROM auth_device_locks WHERE user_id = $1"#,

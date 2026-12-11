@@ -1,7 +1,7 @@
 //! The content report over the wire (api-spec.md `sendReport`;
 //! feed-card-rework packet OC-7): the MVP's report is a mail to the
 //! people who run CoGra, carrying the reporter, the reported node and the
-//! time and nothing more, behind a session and a per-account daily budget.
+//! time and nothing more, behind a session and a per-account daily rate limit.
 //! Every refusal mails nothing.
 
 mod rig;
@@ -120,12 +120,12 @@ fn refusal(payload: &Value) -> (String, Value) {
     )
 }
 
-/// The report budget's shipped default is ten a day, and the eleventh
+/// The report rate limit's shipped default is ten a day, and the eleventh
 /// report of the day is a transport-tier RATE_LIMITED that mails nothing —
 /// the ten before it each mailed once.
 ///
 /// The eleventh report in a day is rate limited and mails nothing.
-/// ´claim:report:the-daily-budget-refuses-the-eleventh-and-mails-nothing´
+/// ´claim:report:the-daily-rate-limit-refuses-the-eleventh-and-mails-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_eleventh_report_in_a_day_is_rate_limited_and_mails_nothing(pool: PgPool) {
     let shipped = RateLimitConfig::default().report_account;
@@ -171,7 +171,7 @@ async fn a_report_without_a_session_is_unauthenticated(pool: PgPool) {
 
 /// An id naming no post, comment or profile — nothing at all, or a topic,
 /// which is not a thing a report names — is NOT_FOUND at `["target"]`,
-/// mails nothing and spends no budget.
+/// mails nothing and spends nothing of the rate limit.
 ///
 /// Reporting an unknown node is not found and mails nothing.
 /// ´claim:report:an-unknown-target-is-not-found´
@@ -204,7 +204,7 @@ async fn reporting_an_unknown_node_is_not_found_and_mails_nothing(pool: PgPool) 
     assert_eq!(
         report(&rig, &token, target).await["userErrors"],
         json!([]),
-        "the refusals spent nothing: the one report the budget holds still goes"
+        "the refusals spent nothing: the one report the rate limit holds still goes"
     );
 }
 
