@@ -30,7 +30,13 @@
 
    A REFERENCE BOARD, like `FeedShapes`: wired nowhere, each card one a reader
    would meet on `FeedKinds`, which carries the wiring, drawn whole in a tall
-   `FRAME`. */
+   `FRAME`.
+
+   REGISTERED under the feed's own prefix (round 87, design ⇄ impl seam 655),
+   as `FeedCommentShapes` is: the all-removed tag's card alone is named,
+   `tagCard`, keyed by its tag's id, so its line has its path,
+   `feed.tagCard.leftOut`, beside `FeedKinds`' card at rest. */
+export const NODE = "feed";
 
 export const FRAME = { width: 390, height: 1784 };
 
@@ -48,7 +54,7 @@ export function Screen() {
         <TagFeedCard name="#lowtide" through={["ada", "tobias", "mira", "sol"]} tagged={SALTMAPS_TAGGED} score="5.80" />
         <TagFeedCard name="#harbourlights" through={["harbour_office_night_shift_kel", "ada"]} tagged={[SALTMAPS_TAGGED[2]]} score="4.30" />
         <TagFeedCard name="#estuary" through={["mira", "ada"]} tagged={[]} score="2.10" />
-        <TagFeedCard name="#oldpier" through={["tobias", "sol"]} tagged={[]} leftOut={2} score="1.40" />
+        <TagFeedCard id="87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd" name="#oldpier" through={["tobias", "sol"]} tagged={[]} leftOut={2} score="1.40" node="tagCard" />
         <TagFeedCard name="#wellness" through={["tobias"]} tagged={SALTMAPS_TAGGED} score="−0.80" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />

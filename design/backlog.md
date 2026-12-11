@@ -7889,7 +7889,7 @@ removal still out (lean: as built). Waits for: jakob's picks.
 Narrowed by jakob 2026-12-04, question 19 (a): one row-line slot per card, inside it under the action row; `FeedRemoveConfirm`'s `closedRemoving` and `closedFailed` stand there (round 83 part f). The stream (18), the dialog closed after a failure (20) and raised again (21) were answered the same evening and go to part g; the post's page and the thread are drawable now.
 Closed in round 83 part g on jakob's answers of 2026-12-04, questions 18, 20 and 21 (a): the stream's closed road stands on the rail's row line (`ReelMenu`'s `whose` = `own-removing`, `own-remove-failed`); the post's page draws it in the card's slot (`RemoveConfirm`'s `closedRemoving`, `closedFailed`); a dialog closed after a failure removes nothing and leaves no line; a dialog raised again over a removal still out shows `Removing…` and `Close`. The thread waits on a comment card's slot (item 382).
 
-### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03** · **narrowed 2026-12-11**
+### 374 · The deletion link's landing answered INTERNAL · *design* · **filed 2026-12-03** · **narrowed 2026-12-11** · **closed 2026-12-11**
 
 Round 83 part c, seam 564 (5). `DeleteAccountConfirmed`'s link check is listed with the reads in
 copy-voice (*Faults by code*, the noun form), where question 64 (a) gives `INTERNAL` the no-answer line,
@@ -7906,6 +7906,11 @@ with `Retry` at its end: `ApplicantFeed`'s `Resend the link` on the verification
 `Sign out everywhere else`, and `Cancel` on `FeedDeleting`'s and `SettingsDeleting`'s deletion band.
 Options: (a) the card's words and shape, the line last on its card or band with `Retry`; (b) the
 form's `That didn't send. Try again.` there too. For jakob.
+Closed on jakob's answer of 2026-12-11 (round 87's review, choice 3 (a)): offline, the four read the One
+rule's card clause, `That didn't go through.` last on the card, row or band with `Retry` at its end
+(`ApplicantFeed.md:63` on `feed.verifyCard`, in the card's own ink; `Settings.md:113` on
+`settings.sessions.elsewhere`; `FeedDeleting.md:21` and `SettingsDeleting.md:17` on the deletion band),
+and copy-voice's *One rule* names them, copy-only. No board draws them.
 
 ### 375 · A dead lock's notice once no remote end erases a key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-04**
 
@@ -8154,7 +8159,7 @@ each of its 12 drawn rows (unchanged since before the round); lane F counted one
 `TagPage` and lane P one on `Profile` (`data-flow="9"` twice). The house rule is one number per element.
 Nothing changed. For the orchestrator.
 
-### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11**
+### 398 · What an expired `Didn't sign` row of a kind with no did-not-land card becomes · *design* · **filed 2026-12-11** · **ruled 2026-12-11**
 
 Round 87, item 16 (G3). A post's or a profile change's `Didn't sign` row stands about an hour from the
 press of its act and then turns into its act's did-not-land card (`DidntSign.md`, jakob 2026-12-11
@@ -8164,6 +8169,13 @@ for an opinion, a comment and an edit, but no board draws them; it words none fo
 the batch), so the law says nothing of what their expired row becomes. Options: (a) their expired row
 simply leaves the page, as the build does today (seam 653); (b) a did-not-land card is drawn for each of
 those six kinds, with titles for the three that have none. For jakob.
+Ruled by jakob 2026-12-11 (round 87's review, choice 1 (b)): an expired row of each of those six kinds
+turns into a did-not-land card of its own kind, as a post's and a profile change's row do; the cards are
+drawn in the next round. Still to do there: the six cards (comment, edit, opinion, vouch, walk-back, the
+kept picks' batch) drawn and written into `DidntSign.md` and `ComposeExpired.md`; the titles of the
+vouch's, the walk-back's and the batch's card, which `ComposeExpired.md:13` words none for, are jakob's
+words to pick and are open. Until the drawing, no law line or board changes: the expired row of those
+kinds leaves, as built. Waits for: the next round, and jakob's three titles.
 
 ### 399 · The records and steps of the families the trace does not name · *design* · **filed 2026-12-11**
 
