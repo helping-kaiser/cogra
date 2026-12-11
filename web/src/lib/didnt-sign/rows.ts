@@ -18,9 +18,9 @@
 //   `didntSign:<account>:` keys, beside the kept picks and the carried
 //   expectations, so `draft-custody.ts` locks, restores and removes them with
 //   the draft, a don't-remember sign-out clears them, and a remembered
-//   sign-out keeps them. A backed key's own sign-out drops them (the key
-//   leaves the device, and a row's Retry needs it: jakob 2026-12-11, seam 650
-//   point 5), which Settings' sign-out does through `takeDidntSignRows`.
+//   sign-out keeps them. The don't-remember purge is how a backed key's
+//   sign-out drops them with the key (jakob 2026-12-11, seam 650 point 5);
+//   `Sign out, keep them locked` seals them, never erases (SignOutConfirm.md:19).
 // - NO CONTROL GIVES A ROW UP (DidntSign.md:45): a row leaves when its act is
 //   taken, when the server expires it, or with its key. A row with nothing
 //   staged on the server leaves about an hour after its press, the window of
@@ -315,9 +315,6 @@ function transact<T>(
   );
 }
 
-/** One raw entry, as `takeAll` lifted it and `putBack` writes it. */
-export type TakenDidntSignRows = { readonly account: string; readonly entries: readonly { key: string; value: unknown }[] };
-
 /** The persisted rows; every call names its account. */
 export type DidntSignStore = {
   /** The account's entries, in-flight ones included, newest first. */
@@ -330,10 +327,6 @@ export type DidntSignStore = {
   remove(account: string, entries: readonly { id: string; rev?: number }[]): Promise<void>;
   /** Removes every entry of the account (the don't-remember sign-out). */
   forget(account: string): Promise<void>;
-  /** Removes every entry of the account and answers them raw, so a failed sign-out can put them back. */
-  takeAll(account: string): Promise<TakenDidntSignRows>;
-  /** Puts taken entries back, only the account's own. */
-  putBack(taken: TakenDidntSignRows): Promise<void>;
 };
 
 export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () => string }): DidntSignStore {
@@ -443,32 +436,6 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
       });
     },
 
-    takeAll(account) {
-      return transact(factory(), "readwrite", (store) => {
-        const entries: { key: string; value: unknown }[] = [];
-        const cursor = store.openCursor(didntSignRange(account));
-        cursor.onsuccess = () => {
-          const at = cursor.result;
-          if (at === null) {
-            store.delete(didntSignRange(account));
-            return;
-          }
-          entries.push({ key: String(at.primaryKey), value: at.value });
-          at.continue();
-        };
-        return () => ({ account, entries });
-      });
-    },
-
-    async putBack(taken) {
-      const range = didntSignRange(taken.account);
-      await transact(factory(), "readwrite", (store) => {
-        for (const entry of taken.entries) {
-          if (range.includes(entry.key)) store.put(entry.value, entry.key);
-        }
-        return () => undefined;
-      });
-    },
   };
 }
 
@@ -593,22 +560,6 @@ export async function removeDidntSignRow(account: string, id: string): Promise<v
 export async function forgetDidntSignRows(account: string): Promise<void> {
   await store.forget(account);
   await changed(account);
-}
-
-/**
- * Drops every row of the account and answers them, so a sign-out that does
- * not complete can put them back (`restoreDidntSignRows`): a backed key's own
- * sign-out, where the key leaves the device and the rows go with it.
- */
-export async function takeDidntSignRows(account: string): Promise<TakenDidntSignRows> {
-  const taken = await store.takeAll(account);
-  await changed(account);
-  return taken;
-}
-
-export async function restoreDidntSignRows(taken: TakenDidntSignRows): Promise<void> {
-  await store.putBack(taken);
-  await changed(taken.account);
 }
 
 /** An act closed while it signs, written down at Close: what its runner holds until it answers. */

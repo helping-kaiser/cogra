@@ -18,7 +18,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
-import { SettingsView, type DidntSignCustody } from "./settings-view";
+import { SettingsView } from "./settings-view";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -122,7 +122,6 @@ function renderSettings({
   seed = null as Uint8Array | null,
   ephemeral = false,
   keyCheck = "settled" as KeyCheck,
-  didntSign = undefined as DidntSignCustody | undefined,
 } = {}) {
   const custody = fakeIdentityStore({ keyOnDevice, seed, ephemeral });
   let releaseKeyCheck = () => {};
@@ -171,7 +170,6 @@ function renderSettings({
         erase={erase}
         leave={leave}
         deviceLock={deviceLock}
-        didntSign={didntSign}
       />
     </AccountDeletionProvider>,
     { store: tokens },
@@ -1062,7 +1060,8 @@ describe("signing out", () => {
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
-    // The `Didn't sign` rows go with the key (DidntSign.md:45), and no other account's.
+    // The `Didn't sign` rows go with the backed key (DidntSign.md:45; seam 650
+    // point 5), and no other account's.
     await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
     expect(await listDidntSignRows("acct-2")).toHaveLength(1);
     // The account's device choices go with its other device material, and no
@@ -1369,11 +1368,7 @@ describe("signing out", () => {
 
 describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
   /** The dialog open for the only copy of an unbacked key; `steps` records the calls in order. */
-  async function openDialog(
-    revoke: "ok" | "offline" = "ok",
-    seed: Uint8Array | null = null,
-    didntSign?: DidntSignCustody,
-  ) {
+  async function openDialog(revoke: "ok" | "offline" = "ok") {
     const steps: string[] = [];
     server.use(
       accountHandler({ keyBackupCreatedAt: null }),
@@ -1392,7 +1387,7 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
             });
       }),
     );
-    const rendered = renderSettings({ ephemeral: true, seed, didntSign });
+    const rendered = renderSettings({ ephemeral: true });
     const { deviceLock } = rendered;
     const ensureHeld = deviceLock.ensureHeld.getMockImplementation()!;
     deviceLock.ensureHeld.mockImplementation(async (account) => {
@@ -1434,44 +1429,18 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await waitFor(() => expect(r.forgetSeenRecord).toHaveBeenCalledWith("acct-1"));
   });
 
-  // DidntSign.md:45 — a row is sealed with the key under this answer, and
-  // leaves with the key (jakob 2026-12-11, seam 650 point 5): a key whose
-  // seed is still here is sealed with its rows; a backed key, whose seed is
-  // gone, leaves the device by the lock's own test, and its rows go first.
-  it("seals the Didn't sign rows with a key that stays: none is dropped", async () => {
+  // SignOutConfirm.md:19 — the rows on DidntSign stay on this device, sealed,
+  // AND NEVER anything is erased: the page never touches them, and nothing
+  // stands between the press and the lock (the order above is all there is).
+  it("never erases the Didn't sign rows: the lock seals them with the draft", async () => {
     await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
-    const r = await openDialog("ok", new Uint8Array(32));
+    const r = await openDialog();
     fireEvent.click(screen.getByTestId("settings.dialog.lock"));
     await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
+    expect(r.steps).toEqual(["ensureHeld", "revoke", "lock"]);
+    // The stub lock seals nothing, so the rows still stand in plaintext:
+    // the page itself removed none of them.
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
-  });
-
-  it("drops the Didn't sign rows of a backed key, which leaves this device, and no other account's", async () => {
-    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
-    await addDidntSignRow("acct-2", DIDNT_SIGN_ROW);
-    let atLock: number | null = null;
-    const r = await openDialog();
-    const lock = r.deviceLock.lock.getMockImplementation()!;
-    r.deviceLock.lock.mockImplementation(async (account, clear) => {
-      atLock = (await listDidntSignRows("acct-1")).length;
-      return lock(account, clear);
-    });
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    // Gone BEFORE the lock seals the draft's tier, so they are not sealed either.
-    expect(atLock).toBe(0);
-    expect(await listDidntSignRows("acct-1")).toEqual([]);
-    expect(await listDidntSignRows("acct-2")).toHaveLength(1);
-  });
-
-  it("puts a backed key's rows back when the reader stays", async () => {
-    await addDidntSignRow("acct-1", DIDNT_SIGN_ROW);
-    const r = await openDialog();
-    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    await screen.findByTestId("settings.dialog.line");
-    expect(r.tokens.accessToken()).toBe("access-1");
-    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
   });
 
   it("an unreachable server never stops it: the lock still seals and the session ends here", async () => {
@@ -1648,81 +1617,6 @@ describe("Sign out, keep them locked (SignOutConfirm.md:19)", () => {
     await act(async () => finish("failed"));
     expect(await screen.findByTestId("settings.dialog.line")).toHaveTextContent("That didn't send. Try again.");
     expect(screen.getByTestId("settings.dialog.erase")).not.toHaveAttribute("aria-disabled");
-  });
-
-  // The backed key's rows leave with it (seam 650 point 5), but taking them is
-  // the LAST step before the seal: the lock is asked for first, as ever
-  // (SignOutConfirm.md:19), so a slow custody never delays it, and the
-  // dialog holds through the whole run — no second press, no Escape.
-  it("takes a backed key's rows only after the lock is held and the session revoked, the dialog holding meanwhile", async () => {
-    let releaseTake: () => void = () => {};
-    const custody: DidntSignCustody = {
-      forget: vi.fn(async () => {}),
-      take: vi.fn(
-        (account: string) =>
-          new Promise((resolve) => {
-            releaseTake = () => resolve({ account, entries: [] });
-          }),
-      ),
-      restore: vi.fn(async () => {}),
-    };
-    const r = await openDialog("ok", null, custody);
-    vi.mocked(custody.take).mockImplementationOnce(
-      (account: string) =>
-        new Promise((resolve) => {
-          r.steps.push("take");
-          releaseTake = () => resolve({ account, entries: [] });
-        }),
-    );
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    const dialog = screen.getByTestId("settings.dialog");
-    // The lock is asked for and the session revoked before any row is taken.
-    await waitFor(() => expect(r.steps).toEqual(["ensureHeld", "revoke", "take"]));
-    // Held while the take is slow: a second press, the other answers, the scrim and Escape wait.
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    fireEvent.click(screen.getByTestId("settings.dialog.erase"));
-    fireEvent.click(dialog);
-    act(() => {
-      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-    });
-    expect(screen.getByTestId("settings.dialog")).toBeInTheDocument();
-    expect(r.deviceLock.ensureHeld).toHaveBeenCalledTimes(1);
-    expect(r.deviceLock.discard).not.toHaveBeenCalled();
-    expect(r.tokens.accessToken()).toBe("access-1");
-    await act(async () => releaseTake());
-    await waitFor(() => expect(r.tokens.accessToken()).toBeNull());
-    expect(r.steps).toEqual(["ensureHeld", "revoke", "take", "lock"]);
-    expect(custody.restore).not.toHaveBeenCalled();
-  });
-
-  it("puts the taken rows back when the seal fails before the tokens go", async () => {
-    const custody: DidntSignCustody = {
-      forget: vi.fn(async () => {}),
-      take: vi.fn(async (account: string) => ({ account, entries: [] })),
-      restore: vi.fn(async () => {}),
-    };
-    const r = await openDialog("ok", null, custody);
-    r.deviceLock.lock.mockImplementationOnce(async () => {
-      throw new Error("storage blocked");
-    });
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    await screen.findByTestId("settings.dialog.line");
-    expect(custody.take).toHaveBeenCalledTimes(1);
-    expect(custody.restore).toHaveBeenCalledTimes(1);
-    expect(r.tokens.accessToken()).toBe("access-1");
-  });
-
-  it("never takes the rows when no lock is had", async () => {
-    const custody: DidntSignCustody = {
-      forget: vi.fn(async () => {}),
-      take: vi.fn(async (account: string) => ({ account, entries: [] })),
-      restore: vi.fn(async () => {}),
-    };
-    const r = await openDialog("ok", null, custody);
-    r.deviceLock.ensureHeld.mockImplementationOnce(async () => "failed");
-    fireEvent.click(screen.getByTestId("settings.dialog.lock"));
-    await screen.findByTestId("settings.dialog.line");
-    expect(custody.take).not.toHaveBeenCalled();
   });
 
   it("a fault line is gone when the dialog is raised again", async () => {

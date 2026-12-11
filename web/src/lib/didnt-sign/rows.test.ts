@@ -18,10 +18,8 @@ import {
   reloadDidntSignForTests,
   resetDidntSignForTests,
   resolveDidntSignInFlight,
-  restoreDidntSignRows,
   sweepDidntSignRows,
   sweepVerdict,
-  takeDidntSignRows,
   UNSTAGED_ROW_WINDOW_MS,
   updateDidntSignRow,
   writeFateOf,
@@ -155,15 +153,6 @@ describe("custody: the rows are the draft's tier", () => {
     expect(await listDidntSignRows(B)).toHaveLength(1);
   });
 
-  it("are taken whole for a backed key's sign-out, and put back if it does not complete", async () => {
-    await addDidntSignRow(A, row({ name: "one" }));
-    await addDidntSignRow(B, row({ name: "B's" }));
-    const taken = await takeDidntSignRows(A);
-    expect(await listDidntSignRows(A)).toEqual([]);
-    expect(await listDidntSignRows(B)).toHaveLength(1);
-    await restoreDidntSignRows(taken);
-    expect((await listDidntSignRows(A)).map((r) => r.name)).toEqual(["one"]);
-  });
 });
 
 describe("the sweep on feed open (DidntSign.md:45; seam 650 point 3)", () => {
