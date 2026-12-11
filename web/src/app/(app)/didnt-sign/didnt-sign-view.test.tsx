@@ -124,7 +124,7 @@ describe("the page and its registry (DidntSign.jsx, nodes.json DidntSign)", () =
     const law = lawOf("DidntSign");
     expect(law).toContain(`WHEN the last row leaves -> didntSign.empty reads ${DIDNT_SIGN_EMPTY} AND`);
     expect(law).toContain(`the profile change's row reads ${PICTURE_REFUSED_ROW} in didntSign.unsigned.state and carries no didntSign.unsigned.retry`);
-    expect(law).toContain(`didntSign.unsigned.state reads ${NO_WORD_BACK_ROW} GIVEN the act's surface was closed`);
+    expect(law).toContain(`didntSign.unsigned.state reads ${NO_WORD_BACK_ROW} GIVEN the act's approval got no word back`);
     expect(law).toContain("didntSign.unsigned.state reads Signing… in the pending marker's quiet register");
     expect(law).toContain("didntSign.unsigned.state reads That didn't sign. in the failure voice");
     expect(boardOf("DidntSign")).toContain('<PageHeader title="Didn\'t sign" backHref="#" backLabel="Back" node="header" />');
@@ -151,7 +151,7 @@ describe("the page and its registry (DidntSign.jsx, nodes.json DidntSign)", () =
   });
 });
 
-describe("the rows (DidntSign.md:3-11; the `several` and `one` chips)", () => {
+describe("the rows (DidntSign.md:3-17; the `several` and `one` chips)", () => {
   it("lists the board's rows newest first, keyed by place from 1, each with its name, kind and age", async () => {
     const now = Date.now();
     for (const r of boardRows(now)) await addDidntSignRow("acct-1", r);
@@ -174,7 +174,7 @@ describe("the rows (DidntSign.md:3-11; the `several` and `one` chips)", () => {
     expect(screen.getAllByTestId("didntSign.unsigned.retry").map((element) => element.textContent)).toEqual(
       Array(6).fill("Retry"),
     );
-    // The page's header: the title, its back arrow to the feed (DidntSign.md:51, :53).
+    // The page's header: the title, its back arrow to the feed (DidntSign.md:65, :67).
     expect(screen.getByTestId("didntSign.header.title")).toHaveTextContent("Didn't sign");
     expect(screen.getByTestId("didntSign.header.back")).toHaveAttribute("href", "/feed");
     expect(screen.getByTestId("didntSign.header.back")).toHaveAccessibleName("Back");
@@ -220,7 +220,7 @@ describe("the rows (DidntSign.md:3-11; the `several` and `one` chips)", () => {
   });
 });
 
-describe("the row's states (DidntSign.md:31, :37, :43)", () => {
+describe("the row's states (DidntSign.md:39, :51, :57)", () => {
   it("`no-word-back`: the sentence in the failure voice, Retry beside it", async () => {
     await addDidntSignRow("acct-1", { ...POST_ROW, state: "noWordBack" });
     mount();
@@ -260,7 +260,7 @@ describe("the row's states (DidntSign.md:31, :37, :43)", () => {
     expect(router.push).toHaveBeenCalledWith("/profile/edit");
   });
 
-  it("a reply's or an edit's row opens nothing (DidntSign.md:35)", async () => {
+  it("a reply's or an edit's row opens nothing (DidntSign.md:47)", async () => {
     await addDidntSignRow("acct-1", { ...POST_ROW, kind: "comment", mark: { kind: "comment" } });
     mount();
     await screen.findByTestId("didntSign.unsigned");
@@ -268,7 +268,7 @@ describe("the row's states (DidntSign.md:31, :37, :43)", () => {
   });
 });
 
-describe("Retry on a staged act (DidntSign.md:25-31, :45)", () => {
+describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
   it("calls signAgain with the row's stored ids and expectation and nothing else", async () => {
     await addDidntSignRow("acct-1", POST_ROW);
     const signer = mount();

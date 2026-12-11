@@ -1060,7 +1060,7 @@ describe("signing out", () => {
     await screen.findByTestId("settings.credentials.password.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     await waitFor(() => expect(tokens.accessToken()).toBeNull());
-    // The `Didn't sign` rows go with the backed key (DidntSign.md:45; seam 650
+    // The `Didn't sign` rows go with the backed key (DidntSign.md:61; seam 650
     // point 5), and no other account's.
     await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
     expect(await listDidntSignRows("acct-2")).toHaveLength(1);
@@ -1932,7 +1932,7 @@ describe("the kept picks in settings", () => {
     expect(await screen.findByTestId("settings.backup.kept")).toHaveTextContent("1 kept pick waiting");
   });
 
-  // Settings.md:205-207, KeptPicksSeal.md:61-63: the batch closed on while it
+  // Settings.md:205-207, KeptPicksSeal.md:63-65: the batch closed on while it
   // signed and not through stands on this row, with Retry for the whole batch.
   it("reads That didn't sign. with Retry on the row when the closed seal's batch did not go through", async () => {
     resetKeptBatchForTests();

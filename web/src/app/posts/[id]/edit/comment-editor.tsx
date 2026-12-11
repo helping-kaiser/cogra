@@ -185,7 +185,7 @@ type CommentEditorProps = {
   /** The signing was taken: the host it was opened from shows the edit settling. */
   onSigned: () => void;
   /**
-   * The comment was removed while the edit stood open (CommentEdit.md:169):
+   * The comment was removed while the edit stood open (CommentEdit.md:171):
    * the host closes the edit onto the post's page, the comment wearing its
    * mark.
    */
@@ -234,7 +234,7 @@ function LoadedCommentEditor({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
-  // THE HOLD (CommentEdit.md:159-169): the comment as the edit opens on it
+  // THE HOLD (CommentEdit.md:161-171): the comment as the edit opens on it
   // says whether its last change landed — an unlanded edit, or a comment not
   // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
   const readStanding = () => fetchEditStanding(client, "comment", comment.id);
@@ -244,7 +244,7 @@ function LoadedCommentEditor({
     pollMs: settlingPollMs,
   });
   // The batch this edit prepared and that did not answer: what Retry asks
-  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
+  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
 
   const [editing, setEditing] = useState<Editing>(() => editingOf(comment));
@@ -529,7 +529,7 @@ function LoadedCommentEditor({
       }
       if (asked.kind === "landing") {
         // The FIRST version was approved and is landing; an edit keeps no
-        // draft (SigningAfterClose.md:45), so the edit finishes as taken.
+        // draft (SigningAfterClose.md:57), so the edit finishes as taken.
         end();
         attempt.current = null;
         onSigned();
@@ -554,7 +554,7 @@ function LoadedCommentEditor({
         return;
       }
       if (prepared.kind === "refused" && refusedAt(prepared.errors, "id")) {
-        // ONE EDIT IN FLIGHT (CommentEdit.md:165-167): a refusal at the
+        // ONE EDIT IN FLIGHT (CommentEdit.md:167-169): a refusal at the
         // comment's id holds the edit where the edit's own read finds the
         // comment or its last edit unlanded — never the bug notice, never
         // Retry, everything chosen kept. A removed comment is the same code's
@@ -567,7 +567,7 @@ function LoadedCommentEditor({
           return;
         }
         if (reading === "removed" && read.kind === "success" && read.value?.removal) {
-          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:169): nothing of
+          // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): nothing of
           // the edit can be tried again, so it closes onto the post's page,
           // the comment wearing its mark.
           end();

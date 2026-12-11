@@ -228,7 +228,7 @@ describe("a profile change still signing is the changing account's", () => {
     expect(readProfileChange()).toBeNull();
 
     // A closed change that did not go through is a row on `Didn't sign`,
-    // never a line under any head (SigningAfterClose.md:43).
+    // never a line under any head (SigningAfterClose.md:51).
     signInAs("acct-a");
     expect(readProfileChange()).toBeNull();
   });

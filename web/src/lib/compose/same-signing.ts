@@ -1,8 +1,9 @@
 // What a creation surface's Retry does with the signing it already started.
 //
-// SigningAfterClose.md:27: "WHEN tap Retry on a line of this pattern -> the
-// same signing is asked again … AND NEVER anything else is signed". A fresh
-// prepare is not the same signing: it stages a second act beside the first,
+// SigningAfterClose.md:27: "the same signing is asked again, or a fresh one
+// only when nothing of the first try is alive on the server … AND NEVER
+// anything else is signed". A fresh prepare while the first try lives is not
+// the same signing: it stages a second act beside the first,
 // whose stored material Home's Resume would still approve — two posts, two
 // prices (the retry characterisation in write-signer.retry.test.ts). So a
 // surface remembers the attempt it prepared, and its Retry comes here first.

@@ -466,7 +466,7 @@ export function SettingsView({
       }
     }
     // The `Didn't sign` rows are the draft's tier too, and go with the key
-    // (DidntSign.md:45; `didnt-sign/rows.ts`).
+    // (DidntSign.md:61; `didnt-sign/rows.ts`).
     if (accountId !== null) {
       try {
         await forgetDidntSign(accountId);
