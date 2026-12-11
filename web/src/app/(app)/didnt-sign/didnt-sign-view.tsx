@@ -27,7 +27,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchPendingStagedWrites } from "@/lib/api/writes-api";
+import { fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import {
   exclusively,
   didntSignKindHooks,
@@ -243,7 +243,7 @@ export function DidntSignView() {
         return retryDidntSignRow(current, {
           account: pressedAs,
           signer,
-          pending: () => fetchPendingStagedWrites(client),
+          pending: () => fetchViewerStagedWrites(client),
           restage: (writeIds, expectation) =>
             updateDidntSignRow(pressedAs, row.id, { retry: { kind: "staged", writeIds, expectation } }),
         });
@@ -257,9 +257,11 @@ export function DidntSignView() {
         // The act's own landing snackbar, never one of the page's own
         // (DidntSign.md:29): a kind with none registered shows none.
         if (hooks !== undefined) carrySnackbar(hooks.snackbar);
-      } else {
+      } else if (answer === "failedAgain") {
         await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
       }
+      // `waiting`: its first try is alive and could not be continued; nothing
+      // was signed, and the row stands as it was, with no failure line.
     } finally {
       runningRef.current = false;
       if (mounted.current) setRunning(null);

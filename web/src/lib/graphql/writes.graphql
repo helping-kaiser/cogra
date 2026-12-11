@@ -74,13 +74,15 @@ query StagedWrite($id: UUID!) {
   }
 }
 
-# Every act of the viewer's still mid-handshake, across devices
-# (api-spec.md `User.stagedWrites`), paged to the end. A `Didn't sign` row
-# that kept no write ids reads it before a fresh signing: a first try still
-# staged and alive on the server forbids a second (jakob 2026-12-11, seam
-# 650 point 2). The page size is a literal so the client-operation guard
-# prices the call the device makes.
-query PendingStagedWritesPage($after: String) {
+# The viewer's staged writes, across devices (api-spec.md
+# `User.stagedWrites`), paged to the end. The resolver lists every state,
+# landed and expired included, until a redaction or the collection takes a
+# write's payload (postgres-store `staged::list_for_actor`). A `Didn't sign`
+# row that kept no write ids reads it before a fresh signing: a first try
+# still alive is continued, never signed beside (jakob 2026-12-11, seam 650
+# point 2). The page size is a literal so the client-operation guard prices
+# the call the device makes.
+query ViewerStagedWritesPage($after: String) {
   me {
     id
     stagedWrites(first: 50, after: $after) {

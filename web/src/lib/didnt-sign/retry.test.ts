@@ -134,22 +134,63 @@ describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)"
     expect(d.signAgain).not.toHaveBeenCalled();
   });
 
-  it("never signs afresh while a first try is staged and alive on the server", async () => {
+  it("a first try found landed or relaying: the act was taken, nothing signed", async () => {
     const f = fakeFeeder();
     registerDidntSignFeeder(f.feeder);
-    for (const state of [
-      "AWAITING_PRE_SIGN",
-      "SEALING",
-      "AWAITING_APPROVAL",
-      "APPROVAL_UNCONFIRMED",
-      "RELAYING",
-      "CARRIED",
-    ] as const) {
+    for (const state of ["LANDED", "RELAYING"] as const) {
       const d = deps();
       d.pending.mockResolvedValueOnce(success([write("first-1", state)]));
-      expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+      expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("taken");
+      expect(d.signAgain).not.toHaveBeenCalled();
+      expect(d.restage).not.toHaveBeenCalled();
     }
     expect(f.signAfresh).not.toHaveBeenCalled();
+  });
+
+  it("a first try alive and not taken, its expectation rebuilt: the row adopts it and asks that signing again", async () => {
+    const rebuild = vi.fn<NonNullable<DidntSignFeeder["rebuild"]>>(() => EXPECTATION);
+    const f = fakeFeeder({ rebuild });
+    registerDidntSignFeeder(f.feeder);
+    for (const state of ["AWAITING_PRE_SIGN", "SEALING", "AWAITING_APPROVAL", "APPROVAL_UNCONFIRMED", "CARRIED"] as const) {
+      const d = deps();
+      // Newest first, as the server lists them; one of them already landed,
+      // and another act of the account that is not this row's.
+      d.pending.mockResolvedValueOnce(
+        success([write("first-2", state), write("other", "AWAITING_APPROVAL"), write("first-1", "LANDED")]),
+      );
+      expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("taken");
+      // The batch whole, oldest first, written onto the row BEFORE it is asked again.
+      expect(rebuild).toHaveBeenLastCalledWith(
+        [write("first-1", "LANDED"), write("first-2", state)],
+        rowWith(UNSTAGED),
+      );
+      expect(d.restage).toHaveBeenCalledWith(["first-1", "first-2"], EXPECTATION);
+      expect(d.signAgain).toHaveBeenCalledWith(["first-1", "first-2"], EXPECTATION);
+      expect(d.restage.mock.invocationCallOrder[0]!).toBeLessThan(d.signAgain.mock.invocationCallOrder[0]!);
+    }
+    expect(f.signAfresh).not.toHaveBeenCalled();
+  });
+
+  it("an adopted signing that does not go through again reads as not through", async () => {
+    registerDidntSignFeeder(fakeFeeder({ rebuild: () => EXPECTATION }).feeder);
+    const d = deps();
+    d.pending.mockResolvedValueOnce(success([write("first-1", "AWAITING_APPROVAL")]));
+    d.signAgain.mockResolvedValueOnce([{ kind: "failed", id: "first-1", cause: new Error("offline") }]);
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("failedAgain");
+    expect(d.restage).toHaveBeenCalledWith(["first-1"], EXPECTATION);
+  });
+
+  it("a first try alive whose expectation cannot be rebuilt: waiting — nothing signed, nothing restaged", async () => {
+    for (const feeder of [fakeFeeder(), fakeFeeder({ rebuild: () => null })]) {
+      resetDidntSignRetryForTests();
+      registerDidntSignFeeder(feeder.feeder);
+      const d = deps();
+      d.pending.mockResolvedValueOnce(success([write("first-1", "AWAITING_APPROVAL")]));
+      expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("waiting");
+      expect(d.signAgain).not.toHaveBeenCalled();
+      expect(d.restage).not.toHaveBeenCalled();
+      expect(feeder.signAfresh).not.toHaveBeenCalled();
+    }
   });
 
   it("decides nothing and signs nothing when the server read does not answer", async () => {
@@ -176,17 +217,23 @@ describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)"
     expect(d.restage).toHaveBeenCalledWith(["new-1"], EXPECTATION);
   });
 
-  it("a kept batch's own staged writes, alive, hold its fresh signing back too", async () => {
+  it("a kept batch's own staged writes are its first try: alive, they are continued, never signed beside", async () => {
     const f = fakeFeeder({ feeder: KEPT_BATCH_FEEDER, firstTry: () => false });
     registerDidntSignFeeder(f.feeder);
     const kept = rowWith({ kind: "kept", writeIds: ["k-1"] });
     expect(feederOf(kept)).toBe(f.feeder);
     const d = deps();
     d.pending.mockResolvedValueOnce(success([write("k-1", "AWAITING_APPROVAL")]));
-    expect(await retryDidntSignRow(kept, d.value)).toBe("failedAgain");
+    expect(await retryDidntSignRow(kept, d.value)).toBe("waiting");
+    d.pending.mockResolvedValueOnce(success([write("k-1", "LANDED")]));
+    expect(await retryDidntSignRow(kept, d.value)).toBe("taken");
     expect(f.signAfresh).not.toHaveBeenCalled();
+    // Collected, or gone from the list: nothing of it is alive, so it signs afresh.
+    d.pending.mockResolvedValueOnce(success([write("k-1", "EXPIRED")]));
+    expect(await retryDidntSignRow(kept, d.value)).toBe("taken");
     d.pending.mockResolvedValueOnce(success([]));
     expect(await retryDidntSignRow(kept, d.value)).toBe("taken");
+    expect(f.signAfresh).toHaveBeenCalledTimes(2);
   });
 
   it("the refused picture's row has no Retry at all (DidntSign.md:37)", async () => {

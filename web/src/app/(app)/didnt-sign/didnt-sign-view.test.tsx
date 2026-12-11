@@ -31,7 +31,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 let pendingWrites: { id: string; state: string }[] = [];
 let pendingAsked = 0;
 startMswServer(
-  gqlLink.query("PendingStagedWritesPage", () => {
+  gqlLink.query("ViewerStagedWritesPage", () => {
     pendingAsked += 1;
     return HttpResponse.json({
       data: {
@@ -374,7 +374,7 @@ describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 
     retry: { kind: "unstaged", payload: { feeder: "fake-reply", version: 1, data: { words: "I have a print" } } },
   };
 
-  function feeder() {
+  function feeder(rebuild?: () => Expectation | null) {
     const signAfresh = vi.fn(async (_row: unknown, context: { staged: (ids: readonly string[], e: Expectation) => Promise<void> }) => {
       await context.staged(["fresh-1"], EXPECTATION);
       return "failedAgain" as const;
@@ -383,6 +383,7 @@ describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 
       feeder: "fake-reply",
       version: 1,
       firstTry: (write) => write.id.startsWith("first-"),
+      rebuild,
       signAfresh,
     });
     return signAfresh;
@@ -395,16 +396,51 @@ describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 
     expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
   });
 
-  it("a first try still staged and alive on the server: nothing is signed, That didn't sign.", async () => {
+  it("a first try alive that cannot be continued: nothing is signed, the row stands as it was, no failure line", async () => {
     const signAfresh = feeder();
     pendingWrites = [{ id: "first-1", state: "AWAITING_PRE_SIGN" }];
     await addDidntSignRow("acct-1", UNSTAGED);
     const signer = mount();
     fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
-    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
-    expect(pendingAsked).toBe(1);
+    await waitFor(() => expect(pendingAsked).toBe(1));
+    // The Retry answers and stands again; the row reads as before.
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.retry")).not.toHaveAttribute("aria-busy"));
+    expect(screen.queryByTestId("didntSign.unsigned.state")).toBeNull();
+    const [stored] = await listDidntSignRows("acct-1");
+    expect(stored!.state).toBe("failed");
+    expect(stored!.retry).toEqual(UNSTAGED.retry);
     expect(signAfresh).not.toHaveBeenCalled();
     expect(signer.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("a first try found landed: the row leaves as taken, nothing signed", async () => {
+    const signAfresh = feeder();
+    pendingWrites = [{ id: "first-1", state: "LANDED" }];
+    await addDidntSignRow("acct-1", UNSTAGED);
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await screen.findByTestId("didntSign.empty");
+    expect(signAfresh).not.toHaveBeenCalled();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("a first try alive whose expectation the feeder rebuilds: the row adopts it and asks it again", async () => {
+    const signAfresh = feeder(() => EXPECTATION);
+    pendingWrites = [{ id: "first-1", state: "AWAITING_APPROVAL" }];
+    await addDidntSignRow("acct-1", UNSTAGED);
+    const signer = mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
+    expect(signer.signAgain).toHaveBeenCalledWith(["first-1"], EXPECTATION);
+    const [stored] = await listDidntSignRows("acct-1");
+    expect(stored!.retry).toEqual({ kind: "staged", writeIds: ["first-1"], expectation: EXPECTATION });
+    expect(signAfresh).not.toHaveBeenCalled();
   });
 
   it("nothing of the first try alive: the feeder signs afresh, and its staged writes become the row's Retry", async () => {

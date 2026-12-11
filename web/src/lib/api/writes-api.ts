@@ -8,7 +8,7 @@ import type { ApolloClient } from "@apollo/client";
 import {
   ApproveActsDocument,
   HostPublicKeyDocument,
-  PendingStagedWritesPageDocument,
+  ViewerStagedWritesPageDocument,
   PrepareSeveranceDocument,
   PrepareStanceDocument,
   StagedWriteDocument,
@@ -188,23 +188,23 @@ export async function fetchStagedWrite(
   return success(fetched.value.stagedWrite === null ? null : toView(fetched.value.stagedWrite));
 }
 
-/** How many pages the pending set may take before the read gives up (50 apiece). */
-const PENDING_MAX_PAGES = 20;
+/** How many pages the set may take before the read gives up (50 apiece). */
+const VIEWER_WRITES_MAX_PAGES = 20;
 
 /**
- * Every act of the viewer's still mid-handshake, across devices
+ * The viewer's staged writes in every state, across devices
  * (`User.stagedWrites`), read to its last page. A set longer than the read
  * takes is no answer: a caller deciding that nothing is staged must never
  * decide it from part of the set.
  */
-export async function fetchPendingStagedWrites(client: ApolloClient): Promise<Outcome<StagedWriteView[]>> {
+export async function fetchViewerStagedWrites(client: ApolloClient): Promise<Outcome<StagedWriteView[]>> {
   const writes: StagedWriteView[] = [];
   let after: string | null = null;
-  for (let page = 0; page < PENDING_MAX_PAGES; page += 1) {
+  for (let page = 0; page < VIEWER_WRITES_MAX_PAGES; page += 1) {
     const fetched = await viewerField(
       () =>
         client.query({
-          query: PendingStagedWritesPageDocument,
+          query: ViewerStagedWritesPageDocument,
           variables: { after },
           fetchPolicy: "network-only",
         }),
@@ -216,5 +216,5 @@ export async function fetchPendingStagedWrites(client: ApolloClient): Promise<Ou
     after = fetched.value.pageInfo.endCursor ?? null;
     if (after === null) break;
   }
-  return failed(new Error("the pending staged writes were not read to their end"));
+  return failed(new Error("the viewer's staged writes were not read to their end"));
 }
