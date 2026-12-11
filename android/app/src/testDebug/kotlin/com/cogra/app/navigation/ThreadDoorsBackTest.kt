@@ -52,12 +52,14 @@ import com.cogra.domain.testing.RecordingSavedRepository
 import com.cogra.domain.testing.SavedRead
 import com.cogra.domain.testing.ScriptedHistoryRepository
 import com.cogra.domain.testing.testComment
+import com.cogra.domain.testing.testContentTarget
 import com.cogra.domain.testing.testMentionTarget
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTaggedContent
 import com.cogra.domain.testing.testTopicClaim
+import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.profile.COMMENTS_ORIGIN
 import com.cogra.feature.topics.TOPIC_FROM_COMMENTS
 import com.google.common.truth.Truth.assertThat
@@ -161,6 +163,31 @@ class ThreadDoorsBackTest {
         assertThat(navController.currentBackStackEntry?.toRoute<Profile>()?.from).isEqualTo(COMMENTS_ORIGIN)
         backArrow("profile.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
     }
+
+    /**
+     * PostDetail.md:75 (round 87): a post opened from a comment's references
+     * sheet over the thread reads Back to the comments, and back finds the
+     * thread still up.
+     */
+    @Test
+    fun aCommentsCitedPostReadsBackToTheComments() {
+        member()
+        render()
+        waitForTag("feed.card:p1")
+        compose.onNodeWithTag("feed.card:p1").performClick()
+        waitUntil { onTop<PostDetail>() }
+        raiseThreadFrom("postDetail.card")
+
+        openRefs()
+        tap("comment_c1_refs_reference_$CITED_TARGET")
+        waitUntil { onDetail("p2") }
+        assertThat(navController.currentBackStackEntry?.toRoute<PostDetail>()?.from).isEqualTo(POST_FROM_COMMENTS)
+        backArrow("postDetail.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+        backArrow("postDetail.header.back").performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onDetail("p1") }
+        waitForTag(THREAD_CARD)
+    }
+
 
     // -- Saved --
 
@@ -325,13 +352,16 @@ class ThreadDoorsBackTest {
         profiles.others["ada"] = testProfile(id = "user-ada", handle = "ada")
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
         content.listing = feed
-        (feed + post()).forEach(::detailOf)
+        (feed + post() + testPost("p2")).forEach(::detailOf)
     }
 
     private fun detailOf(post: PostView) {
         val comment = testComment(
             "c1",
-            references = listOf(testReferenceClaim(testMentionTarget("ada"), targetId = ADA_TARGET)),
+            references = listOf(
+                testReferenceClaim(testMentionTarget("ada"), targetId = ADA_TARGET),
+                testReferenceClaim(testContentTarget("p2"), targetId = CITED_TARGET),
+            ),
         ).copy(topics = listOf(testTopicClaim(TAG)))
         content.details[post.id] = PostDetailView(post = post, comments = Page(listOf(comment), null, false))
     }
@@ -402,6 +432,9 @@ class ThreadDoorsBackTest {
         compose.waitForIdle()
     }
 
+    private fun onDetail(postId: String): Boolean =
+        onTop<PostDetail>() && navController.currentBackStackEntry?.toRoute<PostDetail>()?.postId == postId
+
     private fun onProfile(handle: String?): Boolean =
         onTop<Profile>() && navController.currentBackStackEntry?.toRoute<Profile>()?.handle == handle
 
@@ -414,6 +447,7 @@ class ThreadDoorsBackTest {
         /** The comment's own tag, never the tag page's (`rust`), whose chips stand inert there. */
         const val TAG = "maps"
         const val ADA_TARGET = "l1-user-ada"
+        const val CITED_TARGET = "l1-p2"
         const val BACK_TO_THE_COMMENTS = "Back to the comments"
         const val THREAD_CARD = "postDetail.threadSheet.commentCard:c1"
     }

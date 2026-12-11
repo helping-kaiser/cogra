@@ -172,6 +172,8 @@ fun FeedRoute(
      * Null routes it through [onOpenTopic].
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,
+    /** A post opened from inside the comments sheet (`Back to the comments`, PostDetail.md:75); null: [onOpenPost]. */
+    onOpenCommentPost: ((String) -> Unit)? = null,
     /**
      * The band's chats affordance. Null draws no control: the signed-in
      * reader's chat surface is an explicit gap on the canvas
@@ -265,6 +267,7 @@ fun FeedRoute(
                         onOpenTopic = onOpenTopic,
                         onOpenCommentActor = onOpenCommentActor,
                         onOpenCommentTopic = onOpenCommentTopic,
+                        onOpenCommentPost = onOpenCommentPost,
                     ),
                     onCitePost = onCitePost,
                     onReply = onReply,

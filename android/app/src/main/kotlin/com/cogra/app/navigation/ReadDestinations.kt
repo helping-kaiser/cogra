@@ -34,6 +34,7 @@ import com.cogra.feature.content.HistoryDoors
 import com.cogra.feature.content.HistoryRoute
 import com.cogra.feature.content.HostedCardRoutes
 import com.cogra.feature.content.HostedPlacement
+import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.PostDetailRoute
 import com.cogra.feature.content.SavedRoute
@@ -209,6 +210,7 @@ private fun ShellScope.FeedDestination(entry: NavBackStackEntry) {
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = FEED_ORIGIN)) },
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
+        onOpenCommentPost = navController.commentPostDoor(),
         kindDoors = feedKindDoors(),
         onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_FEED)) },
         // The card's ⋮ reaches the same two destinations the
@@ -299,6 +301,7 @@ private fun ShellScope.PostDetailDestination(entry: NavBackStackEntry) {
         onOpenActor = { handle -> navController.navigate(Profile(handle, from = POST_ORIGIN)) },
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
+        onOpenCommentPost = navController.commentPostDoor(),
         // A post cited from the tags-and-references sheet; a cited
         // comment lands on the post carrying it, which has no
         // permalink of its own.
@@ -388,6 +391,7 @@ private fun ShellScope.topicCardsHost(entry: NavBackStackEntry, topic: String): 
         onOpenStream = navController.openStream(StreamOrigin.Tag(topic)),
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
+        onOpenCommentPost = navController.commentPostDoor(),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -524,6 +528,7 @@ private fun ShellScope.profileCardsHost(entry: NavBackStackEntry, postFrom: Stri
         onOpenStream = navController.openStream(StreamOrigin.Profile(own = postFrom == POST_FROM_OWN_PROFILE)),
         onOpenCommentActor = navController.commentActorDoor(),
         onOpenCommentTopic = navController.commentTopicDoor(),
+        onOpenCommentPost = navController.commentPostDoor(),
     )
     val routes = HostedCardRoutes(
         viewerId = accountId,
@@ -598,6 +603,7 @@ private fun ShellScope.SavedDestination(entry: NavBackStackEntry) {
             onOpenStream = navController.openStream(StreamOrigin.Saved),
             onOpenCommentActor = navController.commentActorDoor(),
             onOpenCommentTopic = navController.commentTopicDoor(),
+            onOpenCommentPost = navController.commentPostDoor(),
         ),
         viewerId = accountId,
         signedIn = signedIn,
@@ -633,6 +639,7 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
                 onOpenStream = navController.openStream(StreamOrigin.History),
                 onOpenCommentActor = navController.commentActorDoor(),
                 onOpenCommentTopic = navController.commentTopicDoor(),
+                onOpenCommentPost = navController.commentPostDoor(),
             ),
             // `Tag a new post with it` (History.md:63): the composer at its
             // first stage, the tag riding staged.
@@ -662,6 +669,10 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
  */
 private fun NavController.commentActorDoor(): (String) -> Unit =
     { handle -> navigate(Profile(handle, from = COMMENTS_ORIGIN)) }
+
+/** The post half of [commentActorDoor]: a post from a comment's references or Cited by sheet (PostDetail.md:75). */
+private fun NavController.commentPostDoor(): (String) -> Unit =
+    { id -> navigate(PostDetail(id, from = POST_FROM_COMMENTS)) }
 
 /** The tag half of [commentActorDoor]. */
 private fun NavController.commentTopicDoor(): (String) -> Unit =

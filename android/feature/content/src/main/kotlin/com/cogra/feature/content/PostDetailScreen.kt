@@ -131,6 +131,8 @@ fun PostDetailRoute(
      * point 2). Null routes it through [onOpenTopic], the post's own door.
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,
+    /** A post opened from inside the comments sheet (`Back to the comments`, PostDetail.md:75); null: [onOpenPost]. */
+    onOpenCommentPost: ((String) -> Unit)? = null,
     /** A post cited from the tags-and-references sheet. */
     onOpenPost: (String) -> Unit,
     onOpenTopic: (String) -> Unit,
@@ -213,7 +215,7 @@ fun PostDetailRoute(
                     onEditComment = onEditComment,
                     onOpenActor = onOpenCommentActor ?: onOpenActor,
                     onOpenTopic = onOpenCommentTopic ?: onOpenTopic,
-                    onOpenPost = onOpenPost,
+                    onOpenPost = onOpenCommentPost ?: onOpenPost,
                     onReference = onReference,
                     onSignInOrJoin = onSignInOrJoin,
                     onDepart = onCommentsDepart,
@@ -242,6 +244,9 @@ fun PostDetailRoute(
 /** The `from` the stream's score door opens a post with (`Back to the stream`, PostDetailVideo.md:33). */
 const val POST_FROM_STREAM = "stream"
 
+/** The `from` a post opened inside the comments sheet carries (`Back to the comments`, PostDetail.md:75). */
+const val POST_FROM_COMMENTS = "comments"
+
 /** The `from` a search result opens a post with (`Back to the search`). */
 const val POST_FROM_SEARCH = "search"
 
@@ -261,6 +266,7 @@ private fun originBack(from: String?): String? = when {
     from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
     from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
     from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
+    from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     else -> null
 }

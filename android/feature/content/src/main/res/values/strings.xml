@@ -448,4 +448,6 @@
     <string name="content_reel_retry">Retry</string>
     <string name="content_reel_retry_more">Retry loading more</string>
     <string name="content_back_stream">Back to the stream</string>
+    <!-- A post opened from a comment's references or Cited by sheet in the thread (PostDetail.md:75; readme origin table). -->
+    <string name="content_back_comments">Back to the comments</string>
 </resources>
