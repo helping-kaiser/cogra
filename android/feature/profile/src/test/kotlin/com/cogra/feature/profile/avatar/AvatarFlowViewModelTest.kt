@@ -681,7 +681,7 @@ class AvatarFlowViewModelTest {
         return vm
     }
 
-    // THE HEAD'S RETRY SIGNS THE CHANGE AGAIN (DidntSign.md:23), its picture
+    // THE HEAD'S RETRY SIGNS THE CHANGE AGAIN (DidntSign.md:33), its picture
     // uploaded again first when it never reached CoGra (AvatarSeal.md:23): on
     // main it awaited the same failed upload and answered at once, uploading
     // nothing — a Retry that could never work.

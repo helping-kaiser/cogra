@@ -355,7 +355,7 @@ private class AvatarChangeSigning(
      * upload, and a failed one drops the press with nothing signed
      * (AvatarSeal.md:21). A later run is the change signed again from its
      * Retry: nothing of a failed act can have been taken, so it is signed
-     * again (DidntSign.md:23) — and a picture that never reached CoGra is
+     * again (DidntSign.md:33) — and a picture that never reached CoGra is
      * uploaded again first, as the seal's own Retry does (AvatarSeal.md:23).
      * A picture the server refused is never sent again (AvatarSeal.md:77).
      */
