@@ -46,21 +46,21 @@ use async_graphql::futures_util::TryStreamExt;
 use async_graphql_axum::GraphQLResponse;
 use async_graphql_axum::rejection::GraphQLRejection;
 use axum::body::Bytes;
+use axum::error_handling::HandleErrorLayer;
 use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::{Extensions, HeaderMap, StatusCode, Version};
 use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
-use axum::error_handling::HandleErrorLayer;
 use axum::{Extension, Json, Router, response::Html};
 use axum_client_ip::{ClientIp, ClientIpSource};
 use postgres_store::PgPool;
 use serde_json::{Value, json};
 use tokio_util::compat::TokioAsyncReadCompatExt;
 use tokio_util::io::StreamReader;
+use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, Predicate};
-use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::timeout::RequestBodyTimeoutLayer;
 use uuid::Uuid;
@@ -443,7 +443,14 @@ async fn refuse_anonymous_upload(
     absorb_bytes: usize,
     deadline: std::time::Duration,
 ) -> axum::response::Response {
-    refuse_unread(unauthenticated_upload(), headers, body, absorb_bytes, deadline).await
+    refuse_unread(
+        unauthenticated_upload(),
+        headers,
+        body,
+        absorb_bytes,
+        deadline,
+    )
+    .await
 }
 
 /// Sends `response`, the refusal of a request decided from its headers

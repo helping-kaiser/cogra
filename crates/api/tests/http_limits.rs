@@ -53,7 +53,9 @@ fn app(pool: PgPool, limits: HttpLimits) -> Router {
 fn fed_body() -> (mpsc::Sender<Bytes>, Body) {
     let (tx, rx) = mpsc::channel::<Bytes>(16);
     let stream = async_graphql::futures_util::stream::unfold(rx, |mut rx| async move {
-        rx.recv().await.map(|frame| (Ok::<_, Infallible>(frame), rx))
+        rx.recv()
+            .await
+            .map(|frame| (Ok::<_, Infallible>(frame), rx))
     });
     (tx, Body::from_stream(stream))
 }
@@ -94,14 +96,23 @@ async fn a_request_past_the_cap_is_shed_at_once(pool: PgPool) {
     let shed = app.clone().oneshot(typename()).await.expect("infallible");
     assert_eq!(shed.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(
-        shed.headers().get(header::RETRY_AFTER).map(|v| v.as_bytes()),
+        shed.headers()
+            .get(header::RETRY_AFTER)
+            .map(|v| v.as_bytes()),
         Some(&b"1"[..])
     );
-    assert!(started.elapsed() < Duration::from_secs(2), "shed, not queued");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "shed, not queued"
+    );
 
     let health = app
         .clone()
-        .oneshot(Request::get("/health").body(Body::empty()).expect("request"))
+        .oneshot(
+            Request::get("/health")
+                .body(Body::empty())
+                .expect("request"),
+        )
         .await
         .expect("infallible");
     assert_eq!(health.status(), StatusCode::OK);
@@ -128,7 +139,11 @@ async fn a_stalled_request_is_stopped_at_the_request_timeout(pool: PgPool) {
     feed.send(Bytes::from_static(b"{")).await.expect("send");
 
     let started = Instant::now();
-    let stopped = app.clone().oneshot(post_json(body)).await.expect("infallible");
+    let stopped = app
+        .clone()
+        .oneshot(post_json(body))
+        .await
+        .expect("infallible");
     assert_eq!(stopped.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert!(stopped.headers().get(header::RETRY_AFTER).is_none());
     let took = started.elapsed();
@@ -171,10 +186,16 @@ async fn a_refused_upload_trickled_slowly_is_closed_at_the_bound(pool: PgPool) {
     let took = started.elapsed();
     assert_eq!(refused.status(), StatusCode::OK);
     assert_eq!(
-        refused.headers().get(header::CONNECTION).map(|v| v.as_bytes()),
+        refused
+            .headers()
+            .get(header::CONNECTION)
+            .map(|v| v.as_bytes()),
         Some(&b"close"[..])
     );
-    assert!(took < Duration::from_secs(3), "closed at the bound, took {took:?}");
+    assert!(
+        took < Duration::from_secs(3),
+        "closed at the bound, took {took:?}"
+    );
     trickle.abort();
 
     let after = app.oneshot(typename()).await.expect("infallible");

@@ -20,7 +20,14 @@ async fn main() -> anyhow::Result<()> {
     let stop = CancellationToken::new();
     Signals::install()?.cancel_on_signal(stop.clone());
     tracing::info!(bind = %config.bind, api = %config.api_url, "the ranker pod listens");
-    match shutdown::serve_until(listener, app_with_limits(schema::build(api), config.serve), stop, shutdown::GRACE).await? {
+    match shutdown::serve_until(
+        listener,
+        app_with_limits(schema::build(api), config.serve),
+        stop,
+        shutdown::GRACE,
+    )
+    .await?
+    {
         Drained::Clean => tracing::info!("shutdown: every open request finished"),
         Drained::DeadlinePassed => tracing::warn!(
             grace_secs = shutdown::GRACE.as_secs(),

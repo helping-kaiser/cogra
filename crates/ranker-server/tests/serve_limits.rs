@@ -46,7 +46,7 @@ fn limits(max_in_flight: usize, timeout_ms: u64) -> ServeLimits {
     }
 }
 
-/// The pod sheds a request past its in-flight cap at once with 503 and `Retry-After`, and its liveness probe stays outside the cap.
+/// The pod sheds a request past its in-flight cap at once with 503 and a Retry-After header, and its liveness probe stays outside the cap.
 /// ´claim:pod:a-request-past-the-cap-is-shed´
 #[tokio::test]
 async fn a_request_past_the_cap_is_shed_at_once() {
@@ -67,7 +67,10 @@ async fn a_request_past_the_cap_is_shed_at_once() {
         shed.headers().get("retry-after").map(|v| v.as_bytes()),
         Some(&b"1"[..])
     );
-    assert!(started.elapsed() < Duration::from_secs(2), "shed, not queued");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "shed, not queued"
+    );
 
     let health = reqwest::get(format!("http://{address}/health"))
         .await
