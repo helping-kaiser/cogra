@@ -1025,7 +1025,6 @@
         "avatarCrop.header.title": [],
         "avatarCrop.next": [],
         "avatarCrop.refusal": [
-          "too-big",
           "gif",
           "unreadable"
         ],
