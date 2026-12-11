@@ -11,11 +11,10 @@
    `error`, drawn by `StanceControl`'s own `signing="writeRule"` rather than
    by hand, so the pad above the notice is the real pad.
 
-   THE WORDS ARE THE SEAL'S, AT THE PAD'S SCALE. `You can't sign right now`
-   over the write rule's fact in the frame jakob blessed — each signing is
-   paid for, and there's only so much to go around at a time — which serves
-   the pool running dry and a per-member limit alike, and names no payer. The
-   seal's "your draft is kept" drops: a pad has no draft.
+   THE WORDS ARE THE SEAL'S, AT THE PAD'S SCALE (jakob 2026-12-11). `You've
+   reached the signing limit` over the limit's fact — only so much can be
+   signed in a short time — which names no payer. The seal's "your draft is
+   kept" drops: a pad has no draft.
 
    ITS OWN "?", BY THE STOPPER EXCEPTION (jakob 2026-10-01, ruled again in
    review: the pad's notice carries it). The pad's own "?" in the corner

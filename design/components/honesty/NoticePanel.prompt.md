@@ -1,8 +1,8 @@
 Use `NoticePanel` where the one act a surface exists for cannot happen right now and **nothing failed** — nothing staged, nothing signed, nothing spent. It stands in the place of the act it replaces (a seal's commit, a pad's Set), in `tertiary-container`, never `error`.
 
 ```jsx
-<NoticePanel title="You can't sign right now">
-  <NoticeLine>Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your draft is kept.</NoticeLine>
+<NoticePanel title="You've reached the signing limit">
+  <NoticeLine>Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept.</NoticeLine>
 </NoticePanel>
 
 <NoticePanel title="Your key isn't on this browser" helpLabel="Your key">

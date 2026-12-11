@@ -9,7 +9,7 @@
    row-line slot under the action row, the face level with the other
    actions (jakob 2026-12-04, questions 4 and 19 (a)). The write rule's refusal is a
    notice, not a fault, so the line is `SigningPending`'s `quiet` row form:
-   `You can't sign right now.` in `--text-secondary`, announced politely, and
+   `Signing limit reached for now.` in `--text-secondary`, announced politely, and
    never the failure voice `RowSigning`'s `That didn't sign.` wears.
 
    NO RETRY, AND THE FACE NEVER MOVED. Signed acts wait for their signature,

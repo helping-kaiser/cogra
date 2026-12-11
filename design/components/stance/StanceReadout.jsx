@@ -164,11 +164,11 @@ export const STANCE_SEVERANCE_WORDS = {
      the fact the cost line just above it makes the reader ask (seam 245,
      ask 15). */
 export const WRITE_RULE_WORDS = {
-  title: "You can't sign right now",
-  padFact: "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+  title: "You've reached the signing limit",
+  padFact: "Only so much can be signed in a short time. Nothing was signed or spent.",
   help: "Why signing waits",
-  row: "You can't sign right now.",
-  dialog: "You can't sign right now. Nothing was signed or spent.",
+  row: "Signing limit reached for now.",
+  dialog: "Signing limit reached for now. Nothing was signed or spent.",
 };
 
 /** A family's severance words, or the default family's. */

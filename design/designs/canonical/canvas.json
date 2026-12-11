@@ -2550,7 +2550,7 @@
     },
     {
       "file": "WriteRuleFailed.dc.html",
-      "title": "Seal · you can't sign right now",
+      "title": "Seal · you've reached the signing limit",
       "x": 1440,
       "y": 964,
       "w": 390,

@@ -2238,9 +2238,9 @@ const REPLY_CITATION = "Tide tables and the third headland";
 const SEAL_UNLANDED_CITATION = "This post didn't land, so it can't be cited.";
 const SEAL_BUG_TITLE = "This shouldn't have happened";
 const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";
-const WRITE_RULE_TITLE = "You can't sign right now";
+const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your draft is kept.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept.";
 /* The write rule's own "?" — the stopper exception (jakob 2026-10-01). The
    header's "?" explains signing; this one explains how the stop resolves, so
    it rides the notice panel and is named by its dialog (copy-voice, *The "?"
