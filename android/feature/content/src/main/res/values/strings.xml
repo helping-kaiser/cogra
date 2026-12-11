@@ -314,6 +314,16 @@
     <string name="content_expired_body">"%1$s" couldn\'t finish settling. Nothing was spent — your draft is saved.</string>
     <string name="content_expired_dismiss">Dismiss</string>
     <string name="content_expired_open">Open the draft</string>
+    <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
+    <plurals name="content_didnt_sign_title">
+        <item quantity="one">%d thing didn\'t sign.</item>
+        <item quantity="other">%d things didn\'t sign.</item>
+    </plurals>
+    <string name="content_didnt_sign_review">Review</string>
+    <!-- The Didn't sign page (`DidntSign.jsx`): its header and its empty state (DidntSign.md:49). -->
+    <string name="content_didnt_sign_header">Didn\'t sign</string>
+    <string name="content_didnt_sign_back">Back</string>
+    <string name="content_didnt_sign_empty">Nothing here yet.</string>
 
     <!-- What a failed upload says. Blessed verbatim in
          design/guidelines/copy-voice.md "Refused files": each line names

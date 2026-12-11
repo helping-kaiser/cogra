@@ -115,6 +115,8 @@ class CograNavGraphTest {
 
     @Inject lateinit var keptPicks: com.cogra.domain.testing.InMemoryKeptPickStore
 
+    @Inject lateinit var didntSign: com.cogra.domain.testing.InMemoryDidntSignStore
+
     private lateinit var navController: TestNavHostController
 
     @Before
@@ -1709,6 +1711,43 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
         assertThat(keptPicks.picks.value).hasSize(1)
+    }
+
+    @Test
+    fun feed9_theDidntSignDoorStandsOverARowAndReviewOpensThePage() {
+        // Feed.md:3, :9; DidntSign.md:51. No feeder writes a row yet (A-DS3):
+        // the row is seeded, as a closed profile change that did not sign.
+        runBlocking {
+            didntSign.add(
+                "u1",
+                com.cogra.domain.didntsign.NewDidntSignRow(
+                    com.cogra.domain.didntsign.DidntSignKind.PROFILE_CHANGE,
+                    "Jakob",
+                    com.cogra.domain.didntsign.DidntSignMark.Person("jakob", null),
+                    pressedAt = System.currentTimeMillis(),
+                    retry = com.cogra.domain.didntsign.DidntSignRetry.Unstaged(
+                        com.cogra.domain.didntsign.FeederContent("profile", 1, byteArrayOf(1)),
+                    ),
+                ),
+                com.cogra.domain.didntsign.DidntSignState.FAILED,
+                null,
+            )
+        }
+        didntSign.signedIn.value = "u1"
+        feedWithAPost()
+        waitForTag("feed.didntSign")
+        compose.onNodeWithTag("feed.didntSign.title", useUnmergedTree = true).assertTextEquals("1 thing didn't sign.")
+
+        compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<DidntSign>()).isTrue()
+        waitForTag("didntSign.header")
+
+        // The header back closes the page onto the feed, and no row is dropped.
+        compose.onNodeWithTag("didntSign.header.back").performClick()
+        compose.waitForIdle()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
+        assertThat(runBlocking { didntSign.entries("u1") }).hasSize(1)
     }
 
     @Test
