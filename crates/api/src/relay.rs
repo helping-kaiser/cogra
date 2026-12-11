@@ -526,7 +526,7 @@ impl HostAnswer {
 /// `Conflict`). Unknown: a `Substrate` failure (storage, transport, a
 /// timeout).
 ///
-/// Open point (c), default built: a refusal that could lift later (on the
+/// Ruled 2026-12-11, point (c): a refusal that could lift later (on the
 /// planned network: the charge not covered, a policy refusal) is a
 /// definite refusal like any other — the stand-in gives none at approve,
 /// and nothing new is built for one.
@@ -540,7 +540,7 @@ fn definite_refusal(e: BoundaryError) -> Result<BoundaryError, String> {
 /// What the row records about a write holding approval bytes — the facts
 /// the stop rule decides on.
 ///
-/// Open point (a), default built: the author's account is not among them.
+/// Ruled 2026-12-11, point (a): the author's account is not among them.
 /// A write whose author's account was deleted or frozen meanwhile is
 /// re-sent like any other: the approval is the person's signed will, and
 /// the host knows no accounts. A deletion's execution reduces the
@@ -605,8 +605,9 @@ pub enum ResendStop {
 /// later epochs, so `Accepted` stops nothing and only the landing (or a
 /// refusal that cannot change) ends it (s-R report §4.1, §4.8).
 ///
-/// Open point (b), default built: the rule has no time arm of CoGra's —
-/// the bytes are kept as long as it keeps them, and no longer.
+/// Ruled 2026-12-11, point (b): the rule has no time arm of CoGra's —
+/// the bytes are kept as long as it keeps them, and no longer. A later
+/// cleanup rule may bound it.
 pub fn resend_stop(fate: &ResendFate, answer: Option<&HostAnswer>) -> Option<ResendStop> {
     match answer {
         Some(HostAnswer::Accepted) => return Some(ResendStop::Accepted),
