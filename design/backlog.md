@@ -7779,7 +7779,7 @@ the husk's shape); an applicant deleted before funding keeps no time. Waits for:
 applicant's case is his legal call.
 Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 writes don't need anything stored (legally)" (`DeleteAccount.md`, round 83). The item is the member's deletion time alone, after the MVP.
 
-### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03**
+### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-11**
 
 jakob 2026-12-03, his side question to 13: how the device was signed out and its key destroyed, and
 whether `Sign out everywhere else` could require the key. Impl's facts (seam 552, C2) and the design
@@ -7789,6 +7789,8 @@ account was signed out from another device" (dropped, jakob 2026-12-09). Waits f
 Narrowed by jakob 2026-12-03 (~17:52), the cure's part 1 "as rec.": a session ended elsewhere never erases
 a key, backed or not (auth.md, Sign-out, PR #800; round 83 part d). A key leaves a device only by the
 reader's own act or with a lock that can no longer open; the body's cause clause is item 375.
+Closed 2026-12-11 (jakob 2026-12-11, b4): `Sign out everywhere else` works on sessions alone, with no
+key and no dialog, as `Settings.md` already rules and both clients build; nothing changed (round 87).
 
 ### 366 · The verification link's landing with no answer · *design* · **filed 2026-12-03** · **closed 2026-12-03**
 
@@ -7895,7 +7897,7 @@ signed out from another device` is untrue when the reader's own `Sign out, keep 
 lock (options: (a) keep it; (b) drop the clause [lean]; (c) a body per maker). Waits for: jakob's picks.
 Closed by jakob 2026-12-04, questions 27 (a) and 28 (b): in a browser a dead lock is told by `What you kept here is gone` alone, no key card under it (`FeedLockLost`'s `code` = `made`, `wording` = `browser`); the no-code body drops its cause clause; `FeedLockLost.md:3` names auth.md's three ways a lock dies (round 83 part f). auth.md's "told so once" sentence is the docs loop's to widen.
 
-### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 376 · The forget box's line and a kept key · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-11**
 
 Round 83 part d. `Your key, your draft, any kept picks and what you've seen are cleared from this
 browser when you sign out.` (`Settings.md:153`, `:155`) is still true of the reader's own sign-out and
@@ -7904,6 +7906,8 @@ refused). Options: (a) keep it [lean: it speaks of "when you sign out"]; (b) a s
 end. Also undrawn (w-keepkey): a kept backed key of an account that never signs in here again stays,
 refused, with no way to drop it. Waits for: jakob's word.
 Narrowed by jakob 2026-12-04, chat question 29 (a): the line stays as it is. Left: the kept backed key of an account that never signs in here again (w-keepkey).
+Closed 2026-12-11, (a) (jakob 2026-12-11, a7): a kept backed key of an account that never signs in here
+again stays, refused and sealed, with no way to drop it; nothing changed (round 87).
 
 ### 377 · The close dialog: locked or closable while it answers · *design* · **filed 2026-12-03** · **closed 2026-12-04**
 
