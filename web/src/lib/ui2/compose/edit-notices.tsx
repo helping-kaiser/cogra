@@ -1,17 +1,14 @@
-// The notices an edit's signing can come back with in the commit's place
+// The two notices an edit's signing can come back with in the commit's place
 // (copy-voice, *Faults by code*; EditCompose.md, CommentEdit.md,
-// CommentEditVideo.md). None is the failure voice: the reader did nothing
-// wrong and nothing was spent, so each stands on the tertiary panel.
+// CommentEditVideo.md). Neither is the failure voice: the reader did nothing
+// wrong and nothing was spent, so both stand on the tertiary panel.
 //
 // AN EDIT KEEPS NO DRAFT, so the write rule's fact ends on what IS true here —
 // `your edit is still here.` — and its way out is `Not now`, back to the edit
 // with the batch as it was; never a kept draft, never Retry (blessed, jakob
 // 2026-10-05 for the comment edit, 2026-10-16 for the post edit).
 
-import Link from "next/link";
-
-import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
-import { pillClassName, PillButton } from "@/lib/ui2/pill-button";
+import { PillButton } from "@/lib/ui2/pill-button";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 
 export const EDIT_WRITE_RULE_TITLE = "You've reached the signing limit";
@@ -82,44 +79,6 @@ export function EditBugNotice({
           Discard the edit
         </PillButton>
       </div>
-    </>
-  );
-}
-
-/**
- * THE KEY-ABSENT SEAL AT AN EDIT (CommentEdit.md:147, CommentEditVideo.md:93;
- * round 87, jakob 2026-12-11): pressing `Sign the edit` with the key not on
- * this browser stages and signs nothing; the key's notice stands in the
- * commit's place, `Restore the key` inside it, and `Not now` its way out back
- * to the edit with the changes as they were. An edit keeps no draft, so never
- * `Keep the draft, restore later`. The profile seal's own notice
- * (`change-seal.tsx`), at edit scale.
- */
-export function EditKeyAbsentNotice({
-  onHelp,
-  onNotNow,
-  testIdPrefix,
-}: {
-  /** Opens `Your key`. */
-  onHelp: () => void;
-  /** The notice goes and the edit stands again with the changes as they were. */
-  onNotNow: () => void;
-  testIdPrefix: string;
-}) {
-  return (
-    <>
-      <NoticePanel
-        title={KEY_ABSENT_TITLE}
-        help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
-        testId={`${testIdPrefix}-key-absent`}
-      >
-        <Link href="/restore" data-testid={`${testIdPrefix}-restore`} className={pillClassName({ variant: "inverse", full: true })}>
-          Restore the key
-        </Link>
-      </NoticePanel>
-      <PillButton testId={`${testIdPrefix}-not-now`} variant="text" full onClick={onNotNow}>
-        Not now
-      </PillButton>
     </>
   );
 }
