@@ -803,9 +803,11 @@ pub enum StagedWriteState {
     /// and land. While the device's own approveActs call is still open
     /// this is that call in progress; after a lost answer the act's fate
     /// is unknown. Never retire or re-prepare the write in this state:
-    /// sending the same approval again settles it (RELAYING, or a
-    /// refusal), and so does its landing. The collection expires it only
-    /// when a dependency it declares can never land.
+    /// the server sends the same approval again itself, backing off,
+    /// until the host answers, and the device may send it again too;
+    /// the answer settles it (RELAYING, or a refusal: AWAITING_APPROVAL),
+    /// and so does its landing. The collection expires it only when a
+    /// dependency it declares can never land.
     ApprovalUnconfirmed,
     /// Approved and submitted for ordering; the backend drives retries
     /// across epoch boundaries — including relaying the approval of an

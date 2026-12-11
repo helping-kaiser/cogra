@@ -673,6 +673,27 @@ admission approval is sent, and marked, only when its release calls
 the host; a hold the host refuses for good is released, and its
 write is then collected like any other.
 
+The server sends the same approval again itself. The statement that
+marks a send also stores its approval signature
+(`sent_approval_signature`) — only one that verifies over the act,
+checked as the host checks it — so no crash leaves a send without
+the bytes to repeat it; a held approval leaves its hold for this
+column at its send. Every ingestion pass puts each write holding
+approval bytes to one **stop rule** (`relay::resend_stop`): the host
+accepted (the re-send's answer, or `approved_at`), the host
+definitely refused (the re-send's answer, or no send left open), the
+act landed, the write expired or was kept, or a redaction reaped it.
+A stopped write's bytes are deleted, held or sent. Any other write
+whose back-off has run out is sent the same witness again, and the
+answer is recorded as a device's relay records it. The back-off is
+per write and lives in the row (`approval_resend_at`,
+`approval_resend_delay_secs`): it starts at the pass interval and
+doubles to a five-minute cap, so a restart keeps it and an
+unreachable host is not asked every pass. A pass claims a due
+re-send by committing its next delay under the row version it read,
+so two passes never send one write at once. The rule has no time
+bound of its own: the bytes stay until it stops.
+
 The reap **keeps the row** of an expired write that holds such an
 approval all the same. A kept row (`kept_at`) is the act's structure. A non-empty payload
 it still holds **stays in custody**: in the reap's own transaction
@@ -755,7 +776,8 @@ CREATE TABLE staged_writes (
     -- The approval witness of an admission Registration whose
     -- funding has not settled: held here, with the write in
     -- 'relaying', until the ingestion pass relays it (auth.md
-    -- "Approval and landing"), then cleared.
+    -- "Approval and landing"); its send moves it into
+    -- sent_approval_signature.
     held_approval_signature BYTEA,
     -- When the host accepted the approval witness; kept through
     -- expiry, which overwrites the state, for the reap to read.
@@ -765,6 +787,13 @@ CREATE TABLE staged_writes (
     -- crash or a transport failure. A count, so one send's refusal
     -- never takes back another send still in flight.
     approval_sends_open INTEGER NOT NULL DEFAULT 0,
+    -- The approval signature of the sends whose outcome the server
+    -- has not settled, stored by the statement that marks a send, and
+    -- the re-send's back-off: the next attempt and the delay it
+    -- advances by. Deleted together at the stop rule.
+    sent_approval_signature    BYTEA,
+    approval_resend_at         TIMESTAMPTZ,
+    approval_resend_delay_secs INTEGER,
 
     -- The display rows this write owns while pending: node_id is the
     -- L2 UUID the payload envelope carries, recorded at prepare;
@@ -795,6 +824,11 @@ CREATE TABLE staged_writes (
                    AND (deps_salt IS NULL) = (deps_commitment IS NULL))),
     CONSTRAINT staged_writes_approval_sends_not_negative
         CHECK (approval_sends_open >= 0),
+    CONSTRAINT staged_writes_approval_resend_whole
+        CHECK ((sent_approval_signature IS NULL) = (approval_resend_at IS NULL)
+               AND (approval_resend_at IS NULL) = (approval_resend_delay_secs IS NULL)),
+    CONSTRAINT staged_writes_approval_resend_delay_positive
+        CHECK (approval_resend_delay_secs > 0),
     CONSTRAINT staged_writes_reaped_conceals
         CHECK (payload IS NOT NULL OR (content_nonce IS NULL AND content_salt IS NULL)),
     CONSTRAINT staged_writes_carried_never_reaped
