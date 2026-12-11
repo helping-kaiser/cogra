@@ -132,7 +132,7 @@ class DeletionViewModelsTest {
     }
 
     @Test
-    fun `a_spent_mail_budget_says_too_many_tries_above_the_commit`() = runTest(dispatcher) {
+    fun `a_spent_mail_rate_limit_says_too_many_tries_above_the_commit`() = runTest(dispatcher) {
         // ER-G2, DeleteAccount.md:23: the line above, the commitment staying.
         path(AccountDeletionPath.BY_LINK)
         deletions.request = rateLimited
@@ -250,7 +250,7 @@ class DeletionViewModelsTest {
     }
 
     @Test
-    fun `a_spent_mail_budget_says_too_many_tries_above_resend_and_never_sent_again`() = runTest(dispatcher) {
+    fun `a_spent_mail_rate_limit_says_too_many_tries_above_resend_and_never_sent_again`() = runTest(dispatcher) {
         // ER-G2, DeleteAccountMail.md:15.
         deletions.request = rateLimited
         val vm = DeleteAccountMailViewModel(deletions, settings)
