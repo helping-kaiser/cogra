@@ -15,10 +15,12 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { HeldAnswer } from "@/lib/feed/derive";
 import { forgetStream, heldStream, openStream, type StreamOrigin } from "@/lib/reel/stream-session";
+import { useRemovals } from "@/lib/removal/provider";
 import { STILL_SETTLING } from "@/lib/ui2/media/reel-rail";
 import { SHOW } from "@/lib/ui2/media/reel-caption";
 import { adoptTrace, forgetStandings, holdRanking } from "@/lib/score/standing";
@@ -1834,6 +1836,38 @@ describe("the stream's menu (ReelMenu.md)", () => {
       gate.release("taken");
       expect(await screen.findByTestId(byNode("reel.stage.removalMark"))).toHaveTextContent("Removed by its author");
       expect(onScreenId()).toBe("/reel/p1");
+    });
+
+    // ReelMenu.md:57 (round 87, jakob 2026-12-10): reel.snackbar carries a
+    // removal's failure only for one that failed while the stream was open; a
+    // removal that failed elsewhere never rides it when its clip comes on screen.
+    it("a_removal_that_failed_before_the_stream_opened_never_rides_its_snackbar", async () => {
+      server.use(gqlLink.mutation("RemoveContent", () => HttpResponse.error()));
+      function FailedElsewhere() {
+        const store = useRemovals();
+        const [open, setOpen] = useState(false);
+        const entry = store.entry("p1");
+        if (open) return <ReelView postId="p1" />;
+        return (
+          <>
+            <button type="button" data-testid="remove-elsewhere" onClick={() => {
+              store.start({ kind: "post", node: "p1", record: "rec-p1" }, () => {});
+              store.close("p1");
+            }} />
+            {entry?.phase === "failed" && (
+              <button type="button" data-testid="open-stream" onClick={() => setOpen(true)} />
+            )}
+          </>
+        );
+      }
+      openStream({ origin: { kind: "feed" }, rows: [by("p1", OWN), reelPost("p2")], startId: "p1" });
+      renderWithProviders(<FailedElsewhere />, { store: signedInStore(), stanceData: createStubStanceData() });
+      fireEvent.click(screen.getByTestId("remove-elsewhere"));
+      fireEvent.click(await screen.findByTestId("open-stream"));
+      expect(await screen.findByTestId("reel-clip")).toBeInTheDocument();
+      await act(async () => {});
+      expect(screen.queryByTestId(byNode("reel.snackbar", "own-remove-failed"))).toBeNull();
+      expect(screen.queryByText("That didn't go through.")).toBeNull();
     });
 
     it("a_removal_by_someone_else_already_learned_stands_its_mark_at_once", () => {

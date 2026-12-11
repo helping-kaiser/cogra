@@ -321,13 +321,18 @@ function Stream({ session }: { session: StreamSession }) {
   // closed (ReelMenu.md): each failed attempt raised once; Retry asks the
   // same removal again, and while it is out the stream shows no wait word.
   const raisedRemoval = useRef<RemovalEntry | null>(null);
+  // ONLY A FAILURE MADE WHILE THE STREAM IS OPEN rides its snackbar
+  // (ReelMenu.md:57): a removal that had already failed elsewhere keeps its
+  // line on the card where it failed when its clip comes on screen.
+  const removalStore = useRemovals();
+  const [failedBeforeOpen] = useState(() => removalStore.failedNow());
   const onRemovalFailed = useCallback(
     (entry: RemovalEntry, retry: () => void) => {
-      if (entry === raisedRemoval.current) return;
+      if (entry === raisedRemoval.current || failedBeforeOpen.has(entry)) return;
       raisedRemoval.current = entry;
       raise({ kind: "own-remove-failed", source: "removal", onRetry: retry });
     },
-    [raise],
+    [failedBeforeOpen, raise],
   );
   // A FAILURE'S SNACKBAR LEFT UNANSWERED — swiped, closed, Escape, or replaced
   // — simply goes. The law makes a hold's unanswered snackbar its row on
