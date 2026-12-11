@@ -1,0 +1,425 @@
+// DidntSign.md and DidntSign.jsx, compiled against the page: every state the
+// board's `rows` chip draws, by its registered paths, and the Retry the law
+// allows — the same signing asked again (`signAgain`, nothing else), one
+// Retry at a time, the signed-in account's rows alone, and a fresh signing
+// only past the guard (seam 650 point 2).
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { registerDidntSignFeeder, registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
+import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
+import { createTokenStore } from "@/lib/session/token-store";
+import type { Expectation } from "@/lib/signing/intent";
+import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
+import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { byNode } from "@/test/data-node";
+import { gqlLink, startMswServer } from "@/test/msw";
+import { renderWithProviders } from "@/test/providers";
+import { fakeWriteSigner } from "@/test/registration";
+
+import { DIDNT_SIGN_EMPTY, DidntSignView, kindLine, NO_WORD_BACK_ROW, PICTURE_REFUSED_ROW } from "./didnt-sign-view";
+
+const router = { push: vi.fn(), replace: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+/** Pending staged writes the server answers, and how often it was asked. */
+let pendingWrites: { id: string; state: string }[] = [];
+let pendingAsked = 0;
+startMswServer(
+  gqlLink.query("PendingStagedWritesPage", () => {
+    pendingAsked += 1;
+    return HttpResponse.json({
+      data: {
+        me: {
+          __typename: "User",
+          id: "acct-1",
+          stagedWrites: {
+            __typename: "StagedWriteConnection",
+            edges: pendingWrites.map((write) => ({
+              __typename: "StagedWriteEdge",
+              node: {
+                __typename: "StagedWrite",
+                id: write.id,
+                state: write.state,
+                carried: false,
+                family: "PUBLISH",
+                canonicalProposal: "AA==",
+                verifiedAct: null,
+                record: null,
+              },
+            })),
+            pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+          },
+        },
+      },
+    });
+  }),
+);
+
+const lawOf = (board: string) =>
+  readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "behavior", `${board}.md`), "utf8");
+const boardOf = (board: string) =>
+  readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "screens", `${board}.jsx`), "utf8");
+
+const EXPECTATION: Expectation = { kind: "expectation", writes: [], netting: [] };
+const MINUTE = 60_000;
+
+function signedIn(accountId = "acct-1") {
+  const store = createTokenStore();
+  store.save({ accessToken: "a", refreshToken: "r", accountId });
+  return store;
+}
+
+const staged = (ids: string[] = ["w-1"]) => ({ kind: "staged" as const, writeIds: ids, expectation: EXPECTATION });
+
+/** The board's `several` rows (DidntSign.jsx `DIDNT_SIGN_ROWS`), oldest written first. */
+function boardRows(now: number): NewDidntSignRow[] {
+  return [
+    { kind: "keptBatch", name: "4 kept picks", mark: { kind: "keptBatch" }, pressedAt: now - 3 * 60 * MINUTE, retry: staged(["k-1"]) },
+    { kind: "profileChange", name: "Sol Ortega", mark: { kind: "person", handle: "sol", avatarUrl: null }, pressedAt: now - 35 * MINUTE, retry: staged(["w-5"]) },
+    { kind: "opinion", name: "Ada Lindqvist", mark: { kind: "person", handle: "ada", avatarUrl: null }, pressedAt: now - 12 * MINUTE, retry: staged(["w-4"]) },
+    { kind: "edit", name: "Tide pools after the storm", mark: { kind: "cover", url: null }, pressedAt: now - 5 * MINUTE, retry: staged(["w-3"]) },
+    { kind: "comment", name: "I have a print from 2019 that almost catches it.", mark: { kind: "comment" }, pressedAt: now - 2 * MINUTE, retry: staged(["w-2"]) },
+    { kind: "post", name: "Salt maps of the coast road", mark: { kind: "cover", url: "post-photo.jpg" }, pressedAt: now, retry: staged(["w-1"]) },
+  ];
+}
+
+const POST_ROW: NewDidntSignRow = {
+  kind: "post",
+  name: "Salt maps of the coast road",
+  mark: { kind: "cover", url: null },
+  pressedAt: Date.now(),
+  retry: staged(["w-1", "w-2"]),
+};
+
+function mount(options: { writeSigner?: WriteSigner; account?: string } = {}) {
+  const writeSigner = options.writeSigner ?? fakeWriteSigner({ signAgain: vi.fn(async (ids: readonly string[]) => ids.map(done)) });
+  renderWithProviders(
+    <>
+      <DidntSignView />
+      <CarriedSnackbar />
+    </>,
+    { store: signedIn(options.account), writeSigner },
+  );
+  return writeSigner;
+}
+
+const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING" });
+const row = (key: string) => screen.getByTestId(byNode("didntSign.unsigned", key));
+
+beforeEach(() => {
+  router.push.mockClear();
+  pendingWrites = [];
+  pendingAsked = 0;
+});
+afterEach(() => resetDidntSignRetryForTests());
+
+describe("the page and its registry (DidntSign.jsx, nodes.json DidntSign)", () => {
+  it("the sidecar's words are the page's", () => {
+    const law = lawOf("DidntSign");
+    expect(law).toContain(`WHEN the last row leaves -> didntSign.empty reads ${DIDNT_SIGN_EMPTY} AND`);
+    expect(law).toContain(`the profile change's row reads ${PICTURE_REFUSED_ROW} in didntSign.unsigned.state and carries no didntSign.unsigned.retry`);
+    expect(law).toContain(`didntSign.unsigned.state reads ${NO_WORD_BACK_ROW} GIVEN the act's surface was closed`);
+    expect(law).toContain("didntSign.unsigned.state reads Signing… in the pending marker's quiet register");
+    expect(law).toContain("didntSign.unsigned.state reads That didn't sign. in the failure voice");
+    expect(boardOf("DidntSign")).toContain('<PageHeader title="Didn\'t sign" backHref="#" backLabel="Back" node="header" />');
+  });
+
+  it("wears every registered path the board names, and no other", async () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const registered = Object.keys(registry.screens.DidntSign!.nodes).sort();
+    const now = Date.now();
+    for (const r of boardRows(now)) await addDidntSignRow("acct-1", r);
+    // A stated row and an empty page between them wear the rest.
+    await addDidntSignRow("acct-1", { ...POST_ROW, pressedAt: now + 1, state: "noWordBack" });
+    mount();
+    await screen.findByText(NO_WORD_BACK_ROW);
+    const worn = new Set(
+      [...document.querySelectorAll("[data-testid]")]
+        .map((element) => element.getAttribute("data-testid")!)
+        .filter((id) => id.startsWith("didntSign")),
+    );
+    expect(registered.filter((path) => !path.startsWith("didntSign.empty")).every((path) => worn.has(path))).toBe(true);
+    expect([...worn].every((path) => registered.includes(path))).toBe(true);
+  });
+});
+
+describe("the rows (DidntSign.md:3-11; the `several` and `one` chips)", () => {
+  it("lists the board's rows newest first, keyed by place from 1, each with its name, kind and age", async () => {
+    const now = Date.now();
+    for (const r of boardRows(now)) await addDidntSignRow("acct-1", r);
+    mount();
+    await screen.findByText("Salt maps of the coast road");
+    expect(screen.getAllByTestId("didntSign.unsigned").map((element) => element.getAttribute("data-testid-key"))).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+    ]);
+    const kinds = screen.getAllByTestId("didntSign.unsigned.kind").map((element) => element.textContent);
+    expect(kinds).toEqual(["Post · now", "Comment · 2m", "Edit · 5m", "Opinion · 12m", "Profile change · 35m", "3h"]);
+    expect(within(row("6")).getByTestId("didntSign.unsigned.name")).toHaveTextContent("4 kept picks");
+    // The plain failed rows say nothing more: no state line (the `several` chip).
+    expect(screen.queryAllByTestId("didntSign.unsigned.state")).toHaveLength(0);
+    // Each row's own Retry in the trailing slot.
+    expect(screen.getAllByTestId("didntSign.unsigned.retry").map((element) => element.textContent)).toEqual(
+      Array(6).fill("Retry"),
+    );
+    // The page's header: the title, its back arrow to the feed (DidntSign.md:51, :53).
+    expect(screen.getByTestId("didntSign.header.title")).toHaveTextContent("Didn't sign");
+    expect(screen.getByTestId("didntSign.header.back")).toHaveAttribute("href", "/feed");
+    expect(screen.getByTestId("didntSign.header.back")).toHaveAccessibleName("Back");
+  });
+
+  it("draws each row's mark: a post's cover, a comment's glyph, a person's circle, the kept batch's tile", async () => {
+    const now = Date.now();
+    for (const r of boardRows(now)) await addDidntSignRow("acct-1", r);
+    mount();
+    await screen.findByText("Salt maps of the coast road");
+    expect(within(row("1")).getByTestId("didntSign.unsigned.mark").querySelector("img")).toHaveAttribute(
+      "src",
+      "post-photo.jpg",
+    );
+    expect(within(row("3")).getByTestId("didntSign.unsigned.mark")).toHaveTextContent("T");
+    expect(within(row("6")).getByTestId("didntSign.unsigned.mark")).toHaveAttribute("aria-hidden", "true");
+    for (const key of ["1", "2", "3", "4", "5", "6"]) {
+      expect(within(row(key)).getAllByTestId("didntSign.unsigned.mark")).toHaveLength(1);
+    }
+  });
+
+  it("the age is the house's ladder: a date past 30 days", () => {
+    const now = Date.parse("2026-12-11T12:00:00Z");
+    expect(kindLine({ kind: "vouch", pressedAt: now }, now)).toBe("Vouch · now");
+    expect(kindLine({ kind: "post", pressedAt: now - 2 * 60 * MINUTE }, now)).toBe("Post · 2h");
+    expect(kindLine({ kind: "post", pressedAt: now - 3 * 24 * 60 * MINUTE }, now)).toBe("Post · 3d");
+    expect(kindLine({ kind: "post", pressedAt: Date.parse("2026-10-01T12:00:00Z") }, now)).toBe("Post · 01.10.2026");
+  });
+
+  it("the `empty` chip: Nothing here yet. under the header, the back arrow the way out", async () => {
+    mount();
+    const empty = await screen.findByTestId("didntSign.empty");
+    expect(within(empty).getByTestId("didntSign.empty.title")).toHaveTextContent("Nothing here yet.");
+    expect(screen.queryByTestId("didntSign.unsigned")).toBeNull();
+    expect(screen.getByTestId("didntSign.header.back")).toHaveAttribute("href", "/feed");
+  });
+
+  it("shows the signed-in account's rows alone: another account's row is never shown", async () => {
+    await addDidntSignRow("acct-2", { ...POST_ROW, name: "Someone else's post" });
+    mount({ account: "acct-1" });
+    await screen.findByTestId("didntSign.empty");
+    expect(screen.queryByText("Someone else's post")).toBeNull();
+  });
+});
+
+describe("the row's states (DidntSign.md:31, :37, :43)", () => {
+  it("`no-word-back`: the sentence in the failure voice, Retry beside it", async () => {
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "noWordBack" });
+    mount();
+    const state = await screen.findByTestId("didntSign.unsigned.state");
+    expect(state).toHaveTextContent("Can't reach the server — this may or may not have gone through.");
+    expect(state).toHaveAttribute("role", "alert");
+    expect(state.className).toContain("text-error");
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toHaveTextContent("Retry");
+  });
+
+  it("`failed-again`: That didn't sign. as an alert, Retry standing again", async () => {
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "failedAgain" });
+    mount();
+    const state = await screen.findByTestId("didntSign.unsigned.state");
+    expect(state).toHaveTextContent("That didn't sign.");
+    expect(state).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+  });
+
+  it("`picture`: One picture didn't upload., no Retry, and the body opens Edit profile", async () => {
+    await addDidntSignRow("acct-1", {
+      kind: "profileChange",
+      name: "Sol Ortega",
+      mark: { kind: "person", handle: "sol", avatarUrl: null },
+      pressedAt: Date.now(),
+      state: "pictureRefused",
+      retry: { kind: "none" },
+    });
+    mount();
+    const state = await screen.findByTestId("didntSign.unsigned.state");
+    expect(state).toHaveTextContent("One picture didn't upload.");
+    expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
+    // The body is a button that adds no name of its own: its parts name it.
+    const door = within(row("1")).getByRole("button");
+    expect(door).not.toHaveAttribute("aria-label");
+    fireEvent.click(door);
+    expect(router.push).toHaveBeenCalledWith("/profile/edit");
+  });
+
+  it("a reply's or an edit's row opens nothing (DidntSign.md:35)", async () => {
+    await addDidntSignRow("acct-1", { ...POST_ROW, kind: "comment", mark: { kind: "comment" } });
+    mount();
+    await screen.findByTestId("didntSign.unsigned");
+    expect(within(row("1")).getAllByRole("button")).toEqual([screen.getByTestId("didntSign.unsigned.retry")]);
+  });
+});
+
+describe("Retry on a staged act (DidntSign.md:25-31, :45)", () => {
+  it("calls signAgain with the row's stored ids and expectation and nothing else", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    expect(signer.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(signer.resume).not.toHaveBeenCalled();
+    expect(pendingAsked).toBe(0);
+  });
+
+  it("taken: the row leaves, the kind's own landing snackbar shows, and the last row leaves the empty page", async () => {
+    const landed = vi.fn();
+    registerDidntSignKind("post", { snackbar: "Signed — it's in the thread now, still settling.", landed });
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await screen.findByTestId("didntSign.empty");
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Signed — it's in the thread now, still settling.");
+    expect(landed).toHaveBeenCalledTimes(1);
+  });
+
+  it("taken with no landing registered for its kind: no snackbar of the page's own", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await screen.findByTestId("didntSign.empty");
+    expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
+  });
+
+  it("not through again: That didn't sign., Retry stands again, the row stays, no snackbar", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText("That didn't sign.")).toHaveAttribute("role", "alert");
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failedAgain");
+    expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
+  });
+
+  it("past 200ms with no answer reads Signing… quietly and Retry goes until it answers", async () => {
+    let answer: (results: WriteResult[]) => void = () => {};
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "failedAgain" });
+    mount({
+      writeSigner: fakeWriteSigner({ signAgain: vi.fn(() => new Promise<WriteResult[]>((resolve) => (answer = resolve))) }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    // Within 200ms nothing changes on the row.
+    expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign.");
+    const waiting = await screen.findByText("Signing…");
+    expect(waiting).toHaveAttribute("role", "status");
+    expect(waiting.className).toContain("text-on-surface-variant");
+    expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
+    await act(async () => answer([{ kind: "failed", id: "w-1", cause: null }, { kind: "failed", id: "w-2", cause: null }]));
+    expect(await screen.findByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign.");
+  });
+
+  it("refuses a second press while one Retry runs, on this row and on any other", async () => {
+    let answer: (results: WriteResult[]) => void = () => {};
+    const signAgain = vi.fn(() => new Promise<WriteResult[]>((resolve) => (answer = resolve)));
+    await addDidntSignRow("acct-1", { ...POST_ROW, pressedAt: Date.now() - MINUTE, name: "Older" });
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({ writeSigner: fakeWriteSigner({ signAgain }) });
+    await screen.findByText("Older");
+    const [first, second] = screen.getAllByTestId("didntSign.unsigned.retry");
+    fireEvent.click(first!);
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    await act(async () => answer([done("w-1"), done("w-2")]));
+    await waitFor(() => expect(screen.getAllByTestId("didntSign.unsigned")).toHaveLength(1));
+    // Once it answered, the other row's Retry presses again.
+    fireEvent.click(screen.getByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(2));
+  });
+
+  it("a no-word-back row is asked again the same way: the signer reads first, the row leaves as taken", async () => {
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "noWordBack" });
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await screen.findByTestId("didntSign.empty");
+    expect(signer.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+  });
+});
+
+describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 point 2)", () => {
+  const UNSTAGED: NewDidntSignRow = {
+    kind: "comment",
+    name: "I have a print from 2019 that almost catches it.",
+    mark: { kind: "comment" },
+    pressedAt: Date.now(),
+    retry: { kind: "unstaged", payload: { feeder: "fake-reply", version: 1, data: { words: "I have a print" } } },
+  };
+
+  function feeder() {
+    const signAfresh = vi.fn(async (_row: unknown, context: { staged: (ids: readonly string[], e: Expectation) => Promise<void> }) => {
+      await context.staged(["fresh-1"], EXPECTATION);
+      return "failedAgain" as const;
+    });
+    registerDidntSignFeeder({
+      feeder: "fake-reply",
+      version: 1,
+      firstTry: (write) => write.id.startsWith("first-"),
+      signAfresh,
+    });
+    return signAfresh;
+  }
+
+  it("without its feeder the row carries no Retry", async () => {
+    await addDidntSignRow("acct-1", UNSTAGED);
+    mount();
+    await screen.findByTestId("didntSign.unsigned");
+    expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
+  });
+
+  it("a first try still staged and alive on the server: nothing is signed, That didn't sign.", async () => {
+    const signAfresh = feeder();
+    pendingWrites = [{ id: "first-1", state: "AWAITING_PRE_SIGN" }];
+    await addDidntSignRow("acct-1", UNSTAGED);
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
+    expect(pendingAsked).toBe(1);
+    expect(signAfresh).not.toHaveBeenCalled();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("nothing of the first try alive: the feeder signs afresh, and its staged writes become the row's Retry", async () => {
+    const signAfresh = feeder();
+    pendingWrites = [{ id: "first-1", state: "EXPIRED" }];
+    await addDidntSignRow("acct-1", UNSTAGED);
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
+    expect(signAfresh).toHaveBeenCalledTimes(1);
+    const [stored] = await listDidntSignRows("acct-1");
+    expect(stored!.retry).toEqual({ kind: "staged", writeIds: ["fresh-1"], expectation: EXPECTATION });
+    // The next Retry asks that same signing again, never a second fresh one.
+    fireEvent.click(screen.getByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledWith(["fresh-1"], EXPECTATION));
+    expect(signAfresh).toHaveBeenCalledTimes(1);
+  });
+});
