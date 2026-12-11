@@ -50,7 +50,7 @@ import type { DataNode } from "@/lib/ui/data-node";
 import { DeletionBand } from "@/lib/ui/deletion-band";
 import { Snackbar } from "@/lib/ui/snackbar";
 
-import { bandLine, CANCELED, DELETED, NO_ANSWER } from "./deletion-copy";
+import { bandLine, CANCELED, DELETED } from "./deletion-copy";
 
 /** How often the count re-reads the clock. */
 const TICK_MS = 60_000;
@@ -248,8 +248,9 @@ function useBandDeletion(): AccountDeletion | null {
  * THE BAND'S SLOT, under every header (`PageHeader` on an inner surface,
  * `CograBand`'s children on a root): it stands exactly while a confirmed
  * deletion runs its grace, and its Cancel answers with the canceled snackbar,
- * no Undo, no dialog (FeedDeleting.md:19) — or, with no answer, the network
- * error, and the band stays (`:21`; SettingsDeleting.md:17).
+ * no Undo, no dialog (FeedDeleting.md:19) — or, with no answer, the band
+ * stays with `That didn't go through.` and Retry last on it, never the
+ * snackbar (`:21`; SettingsDeleting.md:17; round 87 lane G).
  *
  * `bleed` is for a header whose host pads by the screen gutter: the band is
  * full-width under the header, never inset like a card (FeedDeleting.md:5).
@@ -258,6 +259,7 @@ export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; ble
   const status = useContext(StatusContext);
   const deletion = useBandDeletion();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (status === null || deletion === null) return null;
 
   const onCancel = async () => {
@@ -265,13 +267,19 @@ export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; ble
     setBusy(true);
     const outcome = await status.cancel();
     setBusy(false);
-    status.announce(outcome.kind === "success" ? CANCELED : NO_ANSWER);
+    if (outcome.kind === "success") {
+      setFailed(false);
+      status.announce(CANCELED);
+    } else {
+      setFailed(true);
+    }
   };
 
   return (
     <DeletionBand
       line={bandLine(deletion, status.now)}
       busy={busy}
+      failed={failed}
       onCancel={() => void onCancel()}
       node={node}
       className={bleed ? "-mx-6" : undefined}

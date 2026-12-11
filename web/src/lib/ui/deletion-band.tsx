@@ -15,11 +15,13 @@
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { DIDNT_GO_THROUGH_ROW } from "./row-line";
 
 export function DeletionBand({
   line,
   onCancel,
   busy = false,
+  failed = false,
   node,
   testId = "deletion-band",
   className,
@@ -27,6 +29,12 @@ export function DeletionBand({
   line: string;
   onCancel: () => void;
   busy?: boolean;
+  /**
+   * The last Cancel got no answer: `That didn't go through.` stands last on
+   * the band, in the failure voice, with Retry at its end (FeedDeleting.md:21,
+   * SettingsDeleting.md:17; round 87 lane G), never the snackbar.
+   */
+  failed?: boolean;
   /** The registered band (`feed.deletionBand`, `settings.deletionBand`); its parts are `line` and `cancel`. */
   node?: DataNode;
   testId?: string;
@@ -36,19 +44,29 @@ export function DeletionBand({
   return (
     <div
       {...testAttributes(node, testId)}
-      className={`flex items-center gap-2 border-b border-outline-variant bg-surface-container px-6 py-2${className === undefined ? "" : ` ${className}`}`}
+      className={`flex flex-col gap-1 border-b border-outline-variant bg-surface-container px-6 py-2${className === undefined ? "" : ` ${className}`}`}
     >
-      <span
-        {...testAttributes(part(node, "line"), `${testId}-line`)}
-        className="flex-1 text-body-small text-on-surface"
-      >
-        {line}
-      </span>
-      <span className="flex flex-none items-center">
-        <InlineAction size="sm" onClick={onCancel} busy={busy} node={part(node, "cancel")} testId={`${testId}-cancel`}>
-          Cancel
-        </InlineAction>
-      </span>
+      <div className="flex items-center gap-2">
+        <span
+          {...testAttributes(part(node, "line"), `${testId}-line`)}
+          className="flex-1 text-body-small text-on-surface"
+        >
+          {line}
+        </span>
+        <span className="flex flex-none items-center">
+          <InlineAction size="sm" onClick={onCancel} busy={busy} node={part(node, "cancel")} testId={`${testId}-cancel`}>
+            Cancel
+          </InlineAction>
+        </span>
+      </div>
+      {failed && (
+        <p role="alert" className="m-0 text-body-small" data-testid={`${testId}-failed`}>
+          <span className="text-error">{DIDNT_GO_THROUGH_ROW}</span>{" "}
+          <InlineAction size="sm" onClick={onCancel} busy={busy} testId={`${testId}-retry`}>
+            Retry
+          </InlineAction>
+        </p>
+      )}
     </div>
   );
 }

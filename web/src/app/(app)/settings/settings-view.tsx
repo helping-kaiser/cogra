@@ -148,10 +148,6 @@ const DELETE_FOOTNOTE_MEMBER =
   "Nothing is deleted here. The next screen says what goes and what stays, and the deletion is confirmed by a link we email you.";
 const DELETE_FOOTNOTE_APPLICANT = "Nothing is deleted here. The next screen says what goes and what stays.";
 
-/** What a row-level act that got no answer says (copy-voice *Faults by code*). */
-const NO_ANSWER = "That didn't send. Try again.";
-
-
 /**
  * The Clearing data group's footnote, by backup state (Settings.md:139, :141):
  * the key first and the account gone for good, then what else goes, and the
@@ -252,6 +248,9 @@ export function SettingsView({
   /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
   const [revokeFailed, setRevokeFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [elsewhereBusy, setElsewhereBusy] = useState(false);
+  // Offline, `That didn't go through.` stands last on the row with Retry
+  // (Settings.md:113, round 87 lane G), never the snackbar.
+  const [elsewhereFailed, setElsewhereFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Why the dialog's last `Sign out, keep them locked` left the reader here. */
@@ -360,9 +359,10 @@ export function SettingsView({
     const outcome = await guard.run(() => revokeOtherSessions(client));
     setElsewhereBusy(false);
     if (outcome.kind !== "success") {
-      setSnackbar(NO_ANSWER);
+      setElsewhereFailed(true);
       return;
     }
+    setElsewhereFailed(false);
     setAccount((current) =>
       current === null
         ? current
@@ -913,13 +913,30 @@ export function SettingsView({
               }}
             />
           ))}
-          <SettingsRow
-            action
-            label="Sign out everywhere else"
-            busy={elsewhereBusy}
-            onOpen={() => void onRevokeElsewhere()}
-            node={node("sessions.elsewhere")}
-          />
+          {elsewhereFailed ? (
+            // While the line stands its Retry is the row's one act, as a
+            // session's failed Revoke reads (Settings.md:113).
+            <SettingsRow
+              label="Sign out everywhere else"
+              status={DIDNT_GO_THROUGH_ROW}
+              statusTone="error"
+              inert
+              trailing={
+                <InlineAction size="sm" busy={elsewhereBusy} onClick={() => void onRevokeElsewhere()} testId="settings-elsewhere-retry">
+                  Retry
+                </InlineAction>
+              }
+              node={node("sessions.elsewhere")}
+            />
+          ) : (
+            <SettingsRow
+              action
+              label="Sign out everywhere else"
+              busy={elsewhereBusy}
+              onOpen={() => void onRevokeElsewhere()}
+              node={node("sessions.elsewhere")}
+            />
+          )}
         </SettingsGroup>
 
         <SettingsGroup

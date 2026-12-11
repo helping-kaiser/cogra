@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,18 +119,32 @@ describe("the deletion band", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
-  it("cancel_with_no_answer_says_the_network_error_and_the_band_stays", async () => {
+  // FeedDeleting.md:21, SettingsDeleting.md:17 (round 87 lane G, backlog 374):
+  // offline, the band stays, the deletion stands, and `That didn't go through.`
+  // stands last on the band in the failure voice with Retry; never the snackbar.
+  it.each([
+    ["feed", () => <CograBand deletionBandNode={{ path: "feed.deletionBand" }} />],
+    ["settings", () => <PageHeader title="Settings" deletionBand={{ path: "settings.deletionBand" }} />],
+  ] as const)("cancel_with_no_answer_stands_the_line_last_on_the_%s_band_with_retry", async (host, draw) => {
+    let calls = 0;
     server.use(
       standing(grace(6)),
       gqlLink.mutation("CancelAccountDeletion", async () => {
+        calls += 1;
         await delay(1);
         return HttpResponse.error();
       }),
     );
-    renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />);
-    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
-    expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("That didn't send. Try again.");
-    expect(screen.getByTestId("feed.deletionBand")).toBeInTheDocument();
+    renderUnder(draw());
+    fireEvent.click(await screen.findByTestId(`${host}.deletionBand.cancel`));
+    const line = await screen.findByTestId("deletion-band-failed");
+    expect(line).toHaveTextContent(/^That didn't go through. Retry$/);
+    expect(line).toHaveAttribute("role", "alert");
+    expect(within(line).getByText("That didn't go through.")).toHaveClass("text-error");
+    expect(screen.getByTestId(`${host}.deletionBand`).lastElementChild).toBe(line);
+    expect(screen.queryByTestId("deletion-snackbar")).toBeNull();
+    fireEvent.click(screen.getByTestId("deletion-band-retry"));
+    await waitFor(() => expect(calls).toBe(2));
   });
 });
 
