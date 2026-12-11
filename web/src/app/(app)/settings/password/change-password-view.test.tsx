@@ -301,7 +301,7 @@ describe("ChangePassword", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("a tripped re-authentication budget says B7's line above the commit", async () => {
+  it("a tripped re-authentication rate limit says B7's line above the commit", async () => {
     server.use(answer("rateLimited"));
     renderPage();
     type("current", "the current one");

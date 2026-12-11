@@ -310,7 +310,7 @@ describe("ChangeEmailConfirm", () => {
     );
   });
 
-  it("resend_budget_spent_line_and_no_snackbar", async () => {
+  it("resend_rate_limit_spent_line_and_no_snackbar", async () => {
     server.use(
       gqlLink.mutation("ResendEmailChange", () =>
         HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] }),

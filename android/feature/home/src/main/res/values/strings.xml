@@ -72,7 +72,7 @@
 
     <string name="error_generic">Something went wrong. Try again.</string>
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
-    <!-- copy-voice RATE_LIMITED: every budget but sign-in's backoff says this line. -->
+    <!-- copy-voice RATE_LIMITED: every rate limit but sign-in's backoff says this line. -->
     <string name="error_rate_limited">Too many tries. Wait a little, then try again.</string>
 
     <!-- The once-per-release snackbar (FeedNewerVersion.md; copy-voice, the settings page). -->

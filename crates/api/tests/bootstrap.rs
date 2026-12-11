@@ -856,7 +856,7 @@ async fn relay_operator_profile_update(host: &StandIn, pool: &PgPool) -> (Uuid, 
     let prepared = api::profile::prepare_profile_update(
         pool,
         &boundary,
-        api::prepare::Staging::unbudgeted(api::ingest::DEFAULT_GC_AFTER_EPOCHS),
+        api::prepare::Staging::unlimited(api::ingest::DEFAULT_GC_AFTER_EPOCHS),
         operator.id,
         ProfileUpdateDraft {
             display_name: Some("The Operator, edited".into()),
@@ -1125,7 +1125,7 @@ async fn the_bootstrap_seeds_the_reserved_names(pool: PgPool) {
         website_url: None,
         avatar_media_id: None,
     };
-    let staging = || api::prepare::Staging::unbudgeted(api::ingest::DEFAULT_GC_AFTER_EPOCHS);
+    let staging = || api::prepare::Staging::unlimited(api::ingest::DEFAULT_GC_AFTER_EPOCHS);
     let genesis_id = genesis_id.expect("genesis seeded");
     api::profile::prepare_profile_update(
         &pool,

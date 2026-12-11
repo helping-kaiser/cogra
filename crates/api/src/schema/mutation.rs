@@ -200,7 +200,7 @@ fn path_refusal(path: store::DeletionPath) -> async_graphql::Error {
 }
 
 /// Re-proves the current password inside a live session, spending the
-/// account's re-authentication budget (auth.md "Rate limiting"): a
+/// account's re-authentication rate limit (auth.md "Rate limiting"): a
 /// serving backoff refuses as a transport-tier RATE_LIMITED before the
 /// password is even checked, a wrong password counts toward the run,
 /// and a right one ends it. Answers whether the password matched.
@@ -242,7 +242,7 @@ fn ended_change(end: store::EmailChangeEnd) -> UserError {
 }
 
 /// Counts the attempt against a per-IP or per-key window and refuses
-/// over budget. Storage faults propagate — a broken limiter store must
+/// over the limit. Storage faults propagate — a broken limiter store must
 /// not silently disable the limits.
 pub(super) async fn guard_window(
     ctx: &Context<'_>,
@@ -271,12 +271,12 @@ pub(super) fn request_ip(ctx: &Context<'_>) -> async_graphql::Result<String> {
 }
 
 /// What a member's prepare stages under: the GC bound its staged writes
-/// report and the signing budget its batch spends (api-spec.md
-/// "Conventions" — the signing budget).
+/// report and the signing rate limit its batch spends (api-spec.md
+/// "Conventions" — the signing rate limit).
 fn staging(ctx: &Context<'_>) -> async_graphql::Result<Staging> {
     Ok(Staging {
         gc_after_epochs: ctx.data::<OnboardingConfig>()?.gc_after_epochs,
-        budget: ctx.data::<RateLimitConfig>()?.signing,
+        rate_limit: ctx.data::<RateLimitConfig>()?.signing,
     })
 }
 
@@ -407,11 +407,11 @@ fn internal(e: impl std::fmt::Display) -> UserError {
 }
 
 /// The refusal of a relay or approval list longer than the longest batch
-/// one prepare can stage ([`SigningBudget::longest_batch`]): refused whole
+/// one prepare can stage ([`SigningRateLimit::longest_batch`]): refused whole
 /// at the list's own field before a single entry is read, because every
 /// entry costs store reads and no prepare could have produced the list.
 ///
-/// [`SigningBudget::longest_batch`]: crate::ratelimit::SigningBudget::longest_batch
+/// [`SigningRateLimit::longest_batch`]: crate::ratelimit::SigningRateLimit::longest_batch
 fn past_the_longest_batch(len: usize, limits: &RateLimitConfig, field: &str) -> Option<UserError> {
     let longest = limits.signing.longest_batch();
     (len > longest).then(|| {
@@ -1847,7 +1847,7 @@ impl Mutation {
     /// Register through an invite link: creates the account — the actor
     /// row (no key yet) and its credentials, in the applicant state —
     /// records the application against the link, sends the verification
-    /// email, and returns an ordinary session. Budgeted per IP and per
+    /// email, and returns an ordinary session. Rate-limited per IP and per
     /// invite link (auth.md "Rate limiting").
     async fn register(
         &self,
@@ -1976,7 +1976,7 @@ impl Mutation {
     }
 
     /// Always succeeds, to avoid revealing whether an application
-    /// exists. The per-account resend budget (auth.md "Rate limiting")
+    /// exists. The per-account resend rate limit (auth.md "Rate limiting")
     /// trips silently for the same reason: a visible refusal would leak
     /// exactly what the verb is built to hide.
     async fn resend_verification_email(
@@ -2183,7 +2183,7 @@ impl Mutation {
     /// INVALID_CREDENTIALS userError when the email / password pair did
     /// not match.
     ///
-    /// Two budgets guard it in order — the per-IP window, then the
+    /// Two rate limits guard it in order — the per-IP window, then the
     /// per-email consecutive-failure backoff (auth.md "Rate limiting").
     /// A missing account still pays for a password hash, so it costs the
     /// same time a wrong password does and the timing tells nothing
@@ -2337,7 +2337,7 @@ impl Mutation {
     /// one does, a single-use reset link goes to its address (auth.md
     /// "Link URLs").
     ///
-    /// The two budgets differ accordingly (auth.md "Rate limiting"): the
+    /// The two rate limits differ accordingly (auth.md "Rate limiting"): the
     /// per-IP window refuses visibly, while the per-email one trips
     /// silently, returning the same `ok: true`.
     async fn request_password_reset(
@@ -2415,7 +2415,7 @@ impl Mutation {
 
     /// Re-verifies the current password, rotates the hash, and revokes
     /// the account's other sessions. The re-proof spends the account's
-    /// re-authentication budget, shared with every verb that re-proves
+    /// re-authentication rate limit, shared with every verb that re-proves
     /// the password in a live session: a run of wrong ones backs off as
     /// a visible RATE_LIMITED, and a right one ends the run.
     async fn change_password(
@@ -2476,8 +2476,8 @@ impl Mutation {
     /// registered to another account reads exactly like success; a wrong
     /// password is INVALID_CREDENTIALS, which leaks nothing to a caller
     /// already signed in. The re-proof spends the account's
-    /// re-authentication budget, the one changePassword shares. Spends
-    /// the account's mail budget: a spent budget answers RATE_LIMITED
+    /// re-authentication rate limit, the one changePassword shares. Spends
+    /// the account's mail rate limit: a spent one answers RATE_LIMITED
     /// and nothing is mailed or recorded.
     async fn request_email_change(
         &self,
@@ -2521,7 +2521,7 @@ impl Mutation {
                 )));
             }
         };
-        if !ratelimit::spend_mail_budget(
+        if !ratelimit::spend_account_window(
             pool,
             scope::EMAIL_CHANGE_REQUEST_ACCOUNT,
             v.user_id,
@@ -2664,7 +2664,7 @@ impl Mutation {
     /// (auth.md "Email change"): both while both wait, only the code once
     /// the link landed, only the link once the code did — a proven side
     /// is never reset. A fresh code re-arms the wrong-try cap. Spends the
-    /// account's mail budget like a request; NOT_FOUND when nothing is
+    /// account's mail rate limit like a request; NOT_FOUND when nothing is
     /// pending. A fully proven change still pending is one waiting out a
     /// collision: nothing is owed, so nothing is sent or charged.
     async fn resend_email_change(
@@ -2687,7 +2687,7 @@ impl Mutation {
             return Ok(not_found());
         };
         if change.code_owed() || change.link_owed() {
-            if !ratelimit::spend_mail_budget(
+            if !ratelimit::spend_account_window(
                 pool,
                 scope::EMAIL_CHANGE_RESEND_ACCOUNT,
                 v.user_id,
@@ -3031,7 +3031,7 @@ impl Mutation {
     /// order they were seen, and a batch keeps that order. Needs a
     /// session (UNAUTHENTICATED otherwise) and no particular account
     /// state — an applicant's seeing counts like a member's; this is
-    /// private viewer state, not acting. A per-account budget bounds the
+    /// private viewer state, not acting. A per-account rate limit bounds the
     /// rate: over it is RATE_LIMITED, and the batch writes nothing.
     async fn mark_seen(
         &self,
@@ -3117,7 +3117,7 @@ impl Mutation {
     /// slice 8's moderation half). Mails the report address the reporter,
     /// the reported node's id and the time; writes nothing to the graph
     /// and keeps no row. Needs a session. Spends a per-account report
-    /// budget: a spent budget answers a transport-tier RATE_LIMITED and
+    /// rate limit: a spent one answers a transport-tier RATE_LIMITED and
     /// nothing is mailed.
     async fn send_report(
         &self,
@@ -3272,7 +3272,7 @@ impl Mutation {
     /// Mints a device lock for the signed-in account (auth.md "Device
     /// lock"): a fresh 32-byte secret the device locks this account's
     /// custody under while it is signed out. Issuing writes a row, so it
-    /// spends the account's issue budget and is held under the account's
+    /// spends the account's issue rate limit and is held under the account's
     /// live-lock cap; either refusal is a visible RATE_LIMITED, since the
     /// caller is authenticated, and stores nothing.
     async fn issue_device_lock(
@@ -3305,10 +3305,10 @@ impl Mutation {
 
     /// Releases one of the viewer's locks behind the account's current
     /// password (auth.md "Device lock"). The order is the login's: the
-    /// re-authentication budget answers first, then the password, and only
+    /// re-authentication rate limit answers first, then the password, and only
     /// a proven password reaches the lock — so without the password, which
     /// locks exist cannot be probed. A wrong password is
-    /// INVALID_CREDENTIALS and spends the budget changePassword shares;
+    /// INVALID_CREDENTIALS and spends the rate limit changePassword shares;
     /// another account's or an unknown lock is NOT_FOUND. Idempotent: a
     /// release never spends the lock, so a lost response costs nothing.
     async fn release_device_lock(
@@ -3447,7 +3447,7 @@ impl Mutation {
     /// nothing — it returns that deletion, mails nothing, spends nothing,
     /// and never moves the deadline: superseding it would silently
     /// un-confirm it. Otherwise each request spends the account's
-    /// deletion mail budget, and a spent one answers
+    /// deletion mail rate limit, and a spent one answers
     /// RATE_LIMITED with nothing recorded, mailed or superseded.
     async fn request_account_deletion(
         &self,
@@ -3470,7 +3470,7 @@ impl Mutation {
         if let Some(standing) = store::confirmed_account_deletion(pool, v.user_id).await? {
             return Ok(AccountDeletionPayload::standing(Some(standing)));
         }
-        if !ratelimit::spend_mail_budget(
+        if !ratelimit::spend_account_window(
             pool,
             scope::DELETION_REQUEST_ACCOUNT,
             v.user_id,
@@ -3511,7 +3511,7 @@ impl Mutation {
     /// never moves the deadline, and can add the content sweep. Every dead
     /// link — unknown, superseded, cancelled, executed, or unopened past
     /// its lifetime — is one DELETION_TOKEN_INVALID at deletionToken.
-    /// Spends the per-IP confirmation budget every token verb shares.
+    /// Spends the per-IP confirmation rate limit every token verb shares.
     async fn confirm_account_deletion(
         &self,
         ctx: &Context<'_>,
@@ -3852,7 +3852,7 @@ impl Mutation {
     ///
     /// The rate limit is consumed here and only here. One session is one
     /// upload, so it costs what one `uploadMedia` costs; charging per
-    /// part instead would price a large file out of an hourly budget
+    /// part instead would price a large file out of an hourly rate limit
     /// sized for whole pictures.
     async fn begin_media_upload(
         &self,
