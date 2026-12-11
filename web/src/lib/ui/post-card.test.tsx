@@ -726,12 +726,12 @@ describe("PostCard's row-line slot", () => {
   });
 
   // RowWriteRule.md:7 — the write rule's quiet line in the same slot.
-  it("stands the write rule's You can't sign right now. in the slot", async () => {
+  it("stands the write rule's Signing limit reached for now. in the slot", async () => {
     mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
     await settle();
     await hold();
     const line = screen.getByTestId("card-stance-row-line");
-    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(line).toHaveTextContent("Signing limit reached for now.");
     expect(slot()).toContainElement(line);
     expect(row()).not.toContainElement(line);
   });

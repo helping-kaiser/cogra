@@ -451,9 +451,9 @@ describe("ReplySealStep — the fault foot", () => {
   it("ReplySeal.md:21 the write rule: the notice says the reply is still here, Not now under it, and never Retry", () => {
     const { onNotNow, onWriteRuleHelp } = renderSeal({}, "none", { fault: { kind: "writeRule" } });
     const notice = screen.getByTestId("reply-write-rule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your reply is still here.",
+      "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here.",
     );
     // WriteRuleFailed.md:25 — never a kept draft, never Retry, no commit.
     expect(screen.getByTestId("reply-seal")).not.toHaveTextContent(/draft/i);

@@ -32,7 +32,7 @@
 // the preparation passes, holds the prepared change, and its commit signs it.
 //
 // TWO REFUSALS AT THAT PREPARATION DIM SAVE (jakob 2026-12-10). The write
-// rule — CoGra's rate limit on signing — puts `You can't sign right now.` on
+// rule — CoGra's rate limit on signing — puts `Signing limit reached for now.` on
 // Save until the next staged change or the next opening of the edit
 // (ProfileEdit.md:55, :61); a reserved display name puts `That name isn't
 // available.` on its field and holds Save until the display name is changed

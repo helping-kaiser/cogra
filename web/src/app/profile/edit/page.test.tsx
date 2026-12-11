@@ -709,11 +709,11 @@ describe("ProfileEditPage", () => {
       return { prepare, signer, view };
     }
 
-    it("says You can't sign right now. on Save at the first refusal, dims Save, and opens no seal", async () => {
+    it("says Signing limit reached for now. on Save at the first refusal, dims Save, and opens no seal", async () => {
       const { signer } = await refusedAtSave();
 
       const line = screen.getByTestId("profileEdit.refused.line");
-      expect(line).toHaveTextContent(/^You can't sign right now\.$/);
+      expect(line).toHaveTextContent(/^Signing limit reached for now\.$/);
       // Announced politely, as a status (:59), never the failure voice (:55).
       expect(screen.getByTestId("profileEdit.refused")).toHaveAttribute("role", "status");
       expect(line).toHaveClass("text-on-surface-variant");

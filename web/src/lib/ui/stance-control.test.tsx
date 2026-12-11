@@ -1014,7 +1014,7 @@ describe("the hold", () => {
     await settle();
     await hold();
     const line = screen.getByTestId(`${PREFIX}-row-line`);
-    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(line).toHaveTextContent("Signing limit reached for now.");
     expect(line).toHaveAttribute("role", "status");
     expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
     expect(screen.getByTestId(`${PREFIX}-resting-face`)).toHaveTextContent("🫥");
@@ -1609,7 +1609,7 @@ describe("a dialog closed while its act signs", () => {
     await closeWalkBack();
     await act(async () => gate.answer("writeRule"));
     await settle();
-    expect(line()).toHaveTextContent("You can't sign right now.");
+    expect(line()).toHaveTextContent("Signing limit reached for now.");
     expect(line()).toHaveAttribute("role", "status");
     expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
   });
@@ -2415,9 +2415,9 @@ describe("the pad as its masters draw it", () => {
     await pressSet();
     await settle();
     const notice = screen.getByTestId(`${PREFIX}-write-rule`);
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+      "Only so much can be signed in a short time. Nothing was signed or spent.",
     );
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.queryByTestId(`${PREFIX}-set`)).toBeNull();
@@ -4454,7 +4454,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     const notice = screen.getByTestId("stance-alt-write-rule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent("Nothing was signed or spent.");
     expect(notice.className).toContain("bg-tertiary-container");
     expect(screen.getByTestId("stance-alt-write-rule-help")).toHaveAccessibleName("Why signing waits");
@@ -4530,7 +4530,7 @@ describe("round 21's waits, write rule and typed input", () => {
   });
 
   // SeveranceConfirm.md: "WHEN the write rule refuses the walk-back -> the
-  // dialog stays up with its pair AND the line You can't sign right now.
+  // dialog stays up with its pair AND the line Signing limit reached for now.
   // Nothing was signed or spent. stands where the fault line would AND Walk
   // it back dims AND NEVER a Retry stands".
   it("answers the write rule inside the walk-back in the quiet register, the act dimmed", async () => {
@@ -4548,7 +4548,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     const line = screen.getByTestId("severance-write-rule");
-    expect(line).toHaveTextContent("You can't sign right now. Nothing was signed or spent.");
+    expect(line).toHaveTextContent("Signing limit reached for now. Nothing was signed or spent.");
     expect(line).toHaveAttribute("role", "status");
     expect(line.className).toContain("text-on-surface-variant");
     expect(line.className).not.toContain("text-error");
@@ -4564,7 +4564,7 @@ describe("round 21's waits, write rule and typed input", () => {
   });
 
   // EmptySignConfirm.md: "WHEN the write rule refuses the empty sign -> the
-  // dialog stays up AND the line You can't sign right now. Nothing was signed
+  // dialog stays up AND the line Signing limit reached for now. Nothing was signed
   // or spent. stands where the fault line would ... AND Set it anyway dims
   // AND NEVER a Retry stands".
   it("answers the write rule inside the empty sign the same way", async () => {
@@ -4577,7 +4577,7 @@ describe("round 21's waits, write rule and typed input", () => {
     });
     await settle();
     expect(screen.getByTestId("empty-sign-write-rule")).toHaveTextContent(
-      "You can't sign right now. Nothing was signed or spent.",
+      "Signing limit reached for now. Nothing was signed or spent.",
     );
     const proceed = screen.getByTestId("empty-sign-proceed");
     expect(proceed).toBeDisabled();
@@ -4636,7 +4636,7 @@ describe("the stance control over media (the stream's rail)", () => {
     await hold();
     expect(lines.at(-1)).toEqual({ kind: "writeRule" });
     expect(screen.queryByTestId(`${PREFIX}-row-line`)).toBeNull();
-    expect(screen.queryByText("You can't sign right now.")).toBeNull();
+    expect(screen.queryByText("Signing limit reached for now.")).toBeNull();
   });
 
   it("a_control_that_goes_takes_its_line_with_it", async () => {

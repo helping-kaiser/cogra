@@ -1183,7 +1183,7 @@ describe("PostEditRoute — signing", () => {
     // your edit is still here. AND the way out under the notice reads Not now
     // AND NEVER the notice says a draft is kept AND NEVER Retry appears".
     const notice = await screen.findByTestId("post-edit-write-rule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(/Nothing was signed or spent — your edit is still here\.$/);
     expect(notice).not.toHaveTextContent(/draft/);
     expect(screen.queryByTestId("postEdit.sign")).not.toBeInTheDocument();

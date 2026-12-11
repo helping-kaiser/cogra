@@ -75,7 +75,7 @@ describe("the line under the profile's head", () => {
 
     expect(screen.queryByTestId("profile-change-line")).not.toBeInTheDocument();
     expect(screen.queryByText("That didn't sign.")).not.toBeInTheDocument();
-    expect(screen.queryByText("You can't sign right now.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Signing limit reached for now.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     const rows = await listDidntSignRows("acct-a");
     expect(rows.map((row) => [row.kind, row.state])).toEqual([["profileChange", "failed"]]);

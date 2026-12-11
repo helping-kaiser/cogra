@@ -88,9 +88,9 @@ export const KEPT_PICKS_INVITES = "/invites?from=kept-picks";
 
 export const KEPT_APPROVAL_LINE = "An approval waits in your invites.";
 export const NOTHING_LEFT = "Nothing left to sign.";
-const WRITE_RULE_TITLE = "You can't sign right now";
+const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your picks are still kept.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your picks are still kept.";
 const BUG_TITLE = "This shouldn't have happened";
 const BUG_FACT =
   "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";

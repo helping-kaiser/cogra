@@ -11,9 +11,9 @@
 import { PillButton } from "@/lib/ui2/pill-button";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 
-export const EDIT_WRITE_RULE_TITLE = "You can't sign right now";
+export const EDIT_WRITE_RULE_TITLE = "You've reached the signing limit";
 export const EDIT_WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your edit is still here.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your edit is still here.";
 export const EDIT_BUG_TITLE = "This shouldn't have happened";
 export const EDIT_BUG_FACT =
   "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";

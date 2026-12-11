@@ -988,7 +988,7 @@ describe("the approval pad (behavior/ApprovePad.md)", () => {
     );
     fireEvent.click(within(pad).getByTestId("invites.application.stance.pad.set"));
     expect(await screen.findByTestId("invites-approve-app-rafa-write-rule")).toHaveTextContent(
-      "You can't sign right now",
+      "You've reached the signing limit",
     );
     expect(screen.getByTestId("invites-approve-app-rafa-not-now")).toBeInTheDocument();
     expect(signer.sign).not.toHaveBeenCalled();

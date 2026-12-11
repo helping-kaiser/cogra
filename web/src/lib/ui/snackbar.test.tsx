@@ -103,8 +103,8 @@ describe("Snackbar", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     rerender(<Snackbar testId="s" errors message={null} onDismiss={() => {}} />);
     expect(screen.getByTestId("s-alert-region")).toBeEmptyDOMElement();
-    rerender(<Snackbar testId="s" errors tone="error" message="You can't sign right now." onDismiss={() => {}} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("You can't sign right now.");
+    rerender(<Snackbar testId="s" errors tone="error" message="Signing limit reached for now." onDismiss={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Signing limit reached for now.");
     expect(screen.getByTestId("s-region")).toBeEmptyDOMElement();
     expect(screen.getByTestId("s-icon").style.color).toBe("var(--error-on-snackbar)");
   });

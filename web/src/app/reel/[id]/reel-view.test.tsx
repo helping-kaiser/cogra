@@ -409,7 +409,7 @@ describe("the rail's score (Reel.md:21-29)", () => {
   });
 
   it("no_stream_string_speaks_fetch (PR-41)", () => {
-    for (const line of [STILL_SETTLING, LAST_CLIP_HERE, COULDNT_LOAD_MORE, "That didn't sign.", "You can't sign right now."]) {
+    for (const line of [STILL_SETTLING, LAST_CLIP_HERE, COULDNT_LOAD_MORE, "That didn't sign.", "Signing limit reached for now."]) {
       expect(line).not.toMatch(/fetch/i);
     }
   });
@@ -765,11 +765,11 @@ describe("the error snackbar (Reel.md, jakob 2026-12-09)", () => {
     expect(bar()).toBeNull();
   });
 
-  it("a_refused_hold_reads_you_cant_sign_right_now_with_no_action_and_leaves_after_10s", async () => {
+  it("a_refused_hold_reads_the_signing_limit_with_no_action_and_leaves_after_10s", async () => {
     mountStream({ signedIn: true, stance: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
     await settle();
     await holdFace();
-    expect(screen.getByTestId(byNode("reel.snackbar.message", "refused"))).toHaveTextContent("You can't sign right now.");
+    expect(screen.getByTestId(byNode("reel.snackbar.message", "refused"))).toHaveTextContent("Signing limit reached for now.");
     expect(screen.getByTestId(byNode("reel.snackbar.icon", "refused"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("reel.snackbar.action"))).toBeNull();
     await settle(9_999);

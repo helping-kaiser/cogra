@@ -372,9 +372,9 @@ describe("the kept picks' seal", () => {
       fireEvent.click(screen.getByTestId("keptPicksSeal.foot.sign"));
     });
     const notice = await screen.findByTestId("keptPicksSeal.writeRule");
-    expect(notice).toHaveTextContent("You can't sign right now");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent(
-      "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your picks are still kept.",
+      "Only so much can be signed in a short time. Nothing was signed or spent — your picks are still kept.",
     );
     fireEvent.click(screen.getByTestId("keptPicksSeal.notNow"));
     expect(await screen.findByText("Kept picks")).toBeInTheDocument();

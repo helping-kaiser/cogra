@@ -40,7 +40,7 @@ export const DIDNT_GO_THROUGH_ROW = "That didn't go through.";
  * The write rule refused the hold (RowWriteRule.md): a notice, not a fault —
  * the quiet register, announced politely, and no word to press.
  */
-export const WRITE_RULE_ROW = "You can't sign right now.";
+export const WRITE_RULE_ROW = "Signing limit reached for now.";
 
 /** An author's removal on its way after its dialog was closed (FeedRemoveConfirm.md:23). */
 export const REMOVING_ROW = "Removing…";
