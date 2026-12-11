@@ -204,11 +204,9 @@ async fn the_charge_comes_before_the_display_name_check(pool: PgPool) {
     let reserved = json!({ "input": { "displayName": "The Treasury" }});
     let checked = rig.gql_raw(Some(&token), update, reserved.clone()).await;
     assert!(!is_rate_limited(&checked), "{checked}");
-    assert!(
-        !checked["data"]["prepareProfileUpdate"]["userErrors"]
-            .as_array()
-            .expect("userErrors")
-            .is_empty(),
+    assert_eq!(
+        checked["data"]["prepareProfileUpdate"]["userErrors"][0]["code"],
+        "DISPLAY_NAME_RESERVED",
         "the first attempt reaches the check: {checked}"
     );
     let refused = rig.gql_raw(Some(&token), update, reserved).await;
@@ -217,8 +215,8 @@ async fn the_charge_comes_before_the_display_name_check(pool: PgPool) {
 }
 
 /// A gesture refused by the attempt limit spends no unit of the per-act
-/// rate limit: two profile updates against a write limit of one leave
-/// one unit spent in the `edit` window, not two.
+/// rate limit: two posts against a write limit of one leave one unit
+/// spent in the `post` window, not two.
 ///
 /// A gesture refused by the attempt limit spends no unit of the per-act signing rate limit.
 /// ´claim:attempts:a-refused-attempt-spends-no-act-unit´
@@ -229,21 +227,25 @@ async fn a_refused_attempt_spends_no_per_act_unit(pool: PgPool) {
         RateLimitConfig::unlimited(),
         attempts(|a| a.write = class(1)),
     );
-    let token = signed_in(&rig, "editor").await;
-    let update = r#"mutation($input: PrepareProfileUpdateInput!) {
-      prepareProfileUpdate(input: $input) { userErrors { code } writes { id } }
+    let token = signed_in(&rig, "poster").await;
+    let prepare = r#"mutation($input: PreparePostInput!) {
+      preparePost(input: $input) { userErrors { code } writes { id } }
     }"#;
-    let bio = json!({ "input": { "bio": "one" }});
-    let staged = rig.gql_raw(Some(&token), update, bio.clone()).await;
+    let post = json!({ "input": {
+        "content": "a post",
+        "license": { "attribution": 0.0, "provenance": 0.0 },
+        "pDirected": 0.1,
+    }});
+    let staged = rig.gql_raw(Some(&token), prepare, post.clone()).await;
     assert_eq!(
-        staged["data"]["prepareProfileUpdate"]["userErrors"],
+        staged["data"]["preparePost"]["userErrors"],
         json!([]),
         "{staged}"
     );
-    let refused = rig.gql_raw(Some(&token), update, bio).await;
+    let refused = rig.gql_raw(Some(&token), prepare, post).await;
     assert!(is_rate_limited(&refused), "{refused}");
     let spent: i32 =
-        sqlx::query_scalar("SELECT count FROM auth_rate_limits WHERE scope = 'sign_edit'")
+        sqlx::query_scalar("SELECT count FROM auth_rate_limits WHERE scope = 'sign_post'")
             .fetch_one(&pool)
             .await
             .expect("the edit window");
@@ -384,6 +386,7 @@ async fn measure_the_refused_display_name_loop(pool: PgPool) {
     ] {
         let rig = rig_with(pool.clone(), RateLimitConfig::unlimited(), limits);
         let token = signed_in(&rig, &format!("loop{}", label.len())).await;
+        tokio::time::sleep(std::time::Duration::from_secs(12)).await;
         let before = stats(&pool).await;
         let started = std::time::Instant::now();
         let mut refused = 0u32;
