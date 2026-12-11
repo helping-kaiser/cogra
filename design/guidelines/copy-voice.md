@@ -2977,12 +2977,12 @@ words, recorded so the registry is whole:
   prepare the change and opens the seal once that passes; nothing is
   signed before the seal's own commit (jakob 2026-12-09, 2026-12-10). A
   reserved display name is refused there, on the Display name field, as
-  `That name isn't available.`, and Save dims until the name is changed
-  (jakob 2026-12-10). The write rule's refusal there stands on Save as
+  `That name isn't available.`, and Save dims until the field is edited,
+  any edit (jakob 2026-12-10, 2026-12-11). The write rule's refusal there stands on Save as
   `You can't sign right now.` in the row's quiet register, with a "?"
   opening `Why signing waits`, and Save dims, nobody sent to the seal
-  (jakob 2026-11-17), until the next staged change or the next opening of
-  the edit (C1), which gets one fresh try (jakob 2026-12-09). A refusal
+  (jakob 2026-11-17), until a newly staged change, never an undone one, or the next opening of
+  the edit (C1), which gets one fresh try (jakob 2026-12-09, 2026-12-11). A refusal
   at the seal's own commit is the seal's to say (`ProfileEditSeal`).
   While the last change settles, a change staged meanwhile is kept and
   the hold stands until it lands or its did-not-land card arrives

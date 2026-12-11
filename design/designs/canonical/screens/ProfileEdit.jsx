@@ -51,7 +51,8 @@
      the Display name field reads `That name isn't available.` in M3's error
      state, the house field refusal as Join draws `That handle is taken.`
      (`JoinErrors`). The refusal comes at Save, and Save dims and does not
-     answer until the name is changed (jakob 2026-12-10); the name stays
+     answer until the field is edited, any edit (jakob 2026-12-10,
+     2026-12-11); the name stays
      typed. The errored field is a
      drawn copy beside the named one and carries no name, as `upload-refused`'s
      line is, so no path moves.
