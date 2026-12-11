@@ -40,6 +40,13 @@
    `Retry` stays its own control. A reply and an edit keep no draft, so
    `Retry` is their way back.
 
+   A POST REFUSED FOR A CITATION OR TAG AFTER ITS SEAL WAS CLOSED (jakob
+   2026-12-11, A3, "as rec"): its row reads `A citation or tag was refused.
+   Open it to see.` and has no `Retry`, which could not change the answer;
+   its body opens the draft at its seal, where the refusal stands as the
+   seal draws it (`SealFaultRow`'s line for a citation, `SealFaultBug`'s
+   notice for anything else).
+
    THE KEPT PICKS' FAILED BATCH IS ONE ROW, `4 kept picks`, its `Retry`
    signing the whole batch again; Settings keeps only the resting `4 kept
    picks waiting` row, which is gone while the batch signs.
@@ -55,7 +62,8 @@
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
    first, the kept picks' batch its oldest row (round 82: it takes the sixth
    place the closed application left, so the sixth row's registered key
-   stays drawn); `one` row; the `kept` batch; the refused `picture`; a row's
+   stays drawn); `one` row; the `kept` batch; the refused `picture`; a post
+   refused for a `citation-or-tag` (round 87); a row's
    `Retry` waiting (`retrying`, the row's own `Signing…`); a row's `Retry`
    that fails again (`failed-again`, `That didn't sign.` with `Retry`); an
    act closed on with `no-word-back`, its `Retry` asking the server first; a
@@ -74,9 +82,9 @@
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -207,6 +215,7 @@ export function Screen() {
         <DidntSignList value="one" hole="oneShown" rows={[DIDNT_SIGN_POST]} />
         <DidntSignList value="kept" hole="keptShown" rows={[DIDNT_SIGN_KEPT]} />
         <DidntSignList value="picture" hole="pictureShown" rows={[{ ...DIDNT_SIGN_PROFILE, opens: true, retry: false, state: { tone: "failure", text: "One picture didn't upload." } }]} />
+        <DidntSignList value="citation-or-tag" hole="citationOrTagShown" rows={[{ ...DIDNT_SIGN_POST, retry: false, state: { tone: "failure", text: "A citation or tag was refused. Open it to see." } }]} />
         <DidntSignList value="retrying" hole="retryingShown" rows={[{ ...DIDNT_SIGN_POST, retry: false, state: { tone: "quiet", text: "Signing…" } }]} />
         <DidntSignList value="failed-again" hole="failedAgainShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "That didn't sign." } }]} />
         <DidntSignList value="no-word-back" hole="noWordBackShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } }]} />

@@ -1252,7 +1252,10 @@ a quick answer never flashes a word.
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
   refused after `Close` reads `One picture didn't upload.` on the profile
-  change's row, with no `Retry`. The page empty reads `Nothing here yet.`
+  change's row, with no `Retry`; a post refused for a citation or tag
+  after `Close` reads `A citation or tag was refused. Open it to see.` on
+  its row, with no `Retry`, the row opening its draft at its seal where
+  the refusal stands (jakob 2026-12-11, A3). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
   keeps that surface's own words (*One rule for a refused or failed act*),
   and a press-and-hold keeps its row line, the row being where the finger

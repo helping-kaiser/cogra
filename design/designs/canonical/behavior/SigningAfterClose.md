@@ -32,7 +32,7 @@ ALWAYS the wait line is announced as a status
 
 ALWAYS a wait line of this pattern stands until its act answers, and never fades on a timer
 
-WHEN the signing is refused for a staged citation or tag GIVEN the surface was closed -> the post stands as a row on DidntSign as any failure does AND the post's draft carries the refusal to its seal at the next press
+WHEN the signing is refused for a staged citation or tag GIVEN the surface was closed -> the post stands as a row on DidntSign with no Retry, reading A citation or tag was refused. Open it to see. AND the post's draft keeps the refusal, shown at its seal when the row opens it (jakob 2026-12-11, A3)
 
 WHEN the app opens again GIVEN it was closed while a signing was in flight -> the server is asked once what became of the signing AND NEVER the device sends it again by itself, the row's Retry on DidntSign being the only re-send (jakob 2026-12-11)
 
