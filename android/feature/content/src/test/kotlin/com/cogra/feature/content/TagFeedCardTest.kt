@@ -105,6 +105,38 @@ class TagFeedCardTest {
         compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
     }
 
+    private fun removed(thing: TaggedGlimpse) = thing.copy(title = "Removed by its author", removed = true)
+
+    // FeedTagShapes.md:29 (jakob 2026-12-11, A4 (b)): every thing removed.
+    @Test
+    fun aTagWhoseEveryThingWasRemovedReadsTheCountAndNoAge() {
+        render(three.take(2).map(::removed))
+        compose.onNodeIn(card, "history.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("2 removed things aren't shown.")
+        compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("history.tagCard.nothing", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun oneRemovedThingReadsTheSingular() {
+        render(listOf(removed(three.first())))
+        compose.onNodeIn(card, "history.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("1 removed thing isn't shown.")
+    }
+
+    // FeedTagShapes.md:19, :21: the glimpse steps past a removed newest thing
+    // and never names it, its count still counting it.
+    @Test
+    fun theGlimpseStepsPastARemovedNewestThing() {
+        render(listOf(removed(three[0]), three[1], three[2]))
+        compose.onNodeIn(card, "history.tagCard.glimpse.newest", useUnmergedTree = true)
+            .assertTextEquals("Salt maps of the coast road")
+        compose.onNodeIn(card, "history.tagCard.glimpse.by", useUnmergedTree = true)
+            .assertTextEquals("@sol · and 2 more")
+        compose.onNodeIn(card, "history.tagCard.timestamp", useUnmergedTree = true).assertTextEquals("3d")
+    }
+
     @Test
     fun theCardOpensTheTagsPageAndTheActComposesWithTheTagStaged() {
         render(three)

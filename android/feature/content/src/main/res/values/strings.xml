@@ -370,6 +370,12 @@
     <!-- The tag feed card (`_shared.jsx` TagFeedCard; FeedTagShapes.md). -->
     <string name="content_tag_act">Tag a new post with it</string>
     <string name="content_tag_nothing">Nothing carries this tag right now.</string>
+    <!-- Every thing carrying the tag was removed (FeedTagShapes.md:29): the tag
+         page's own words (TagPage.md:61), in the glimpse's place. -->
+    <plurals name="content_tag_left_out">
+        <item quantity="one">%d removed thing isn\'t shown.</item>
+        <item quantity="other">%d removed things aren\'t shown.</item>
+    </plurals>
     <plurals name="content_tag_glimpse_more">
         <item quantity="one">%1$s · and %2$d more</item>
         <item quantity="other">%1$s · and %2$d more</item>

@@ -21,6 +21,9 @@
 //
 // AN EMPTY TAG keeps its card, and its glimpse gives way to one quiet line,
 // `Nothing carries this tag right now.`, with no age, since nothing is newest.
+// A TAG WHOSE EVERY THING WAS REMOVED reads the tag page's line in its place,
+// `2 removed things aren't shown.`, the count in it and no age (FeedTagShapes.md:29);
+// the card reads at most three things, so a tag with more reads the three it has.
 
 package com.cogra.feature.content
 
@@ -53,10 +56,10 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.token.Space
-import com.cogra.core.designsystem.v2.token.TypeTokens
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ageLadder
 import com.cogra.domain.history.TagCardTopic
+import com.cogra.domain.history.TaggedGlimpse
 import com.cogra.domain.score.TraceThingKind
 import java.time.Instant
 
@@ -153,8 +156,8 @@ private fun TagLead(name: String, through: List<String>, topic: TagCardTopic, ca
                 }
             }
         }
-        // AN EMPTY TAG SHOWS NO AGE: nothing is newest.
-        topic.tagged.firstOrNull()?.let { newest ->
+        // AN EMPTY OR ALL-REMOVED TAG SHOWS NO AGE: nothing standing is newest (FeedTagShapes.md:27, :29).
+        topic.newestStanding()?.let { newest ->
             Text(
                 text = ageLadder(newest.createdAt, now),
                 style = MaterialTheme.typography.bodySmall,
@@ -184,17 +187,32 @@ private fun TopicMark(node: DataNode) {
     }
 }
 
-/** The newest things tagged: their marks side by side, the newest named over its author — or the empty tag's line. */
+/**
+ * The newest thing carrying the tag that still stands (FeedTagShapes.md:21):
+ * the glimpse steps past a removed one and never names it.
+ */
+internal fun TagCardTopic.newestStanding(): TaggedGlimpse? = tagged.firstOrNull { !it.removed }
+
+/**
+ * The newest things tagged: their marks side by side, the newest standing one
+ * named over its author — or the empty tag's line, or the all-removed tag's.
+ */
 @Composable
 private fun Glimpse(topic: TagCardTopic, card: DataNode) {
-    val newest = topic.tagged.firstOrNull()
+    val newest = topic.newestStanding()
     if (newest == null) {
+        val removed = topic.tagged.size
         Text(
-            text = stringResource(R.string.content_tag_nothing),
+            text = if (removed > 0) {
+                // FeedTagShapes.md:29: the count in the line, no age, no removed thing named.
+                pluralStringResource(R.plurals.content_tag_left_out, removed, removed)
+            } else {
+                stringResource(R.string.content_tag_nothing)
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // Unregistered: no board draws the empty tag's card in History.
-            modifier = Modifier.dataNode(card / "nothing"),
+            // Unregistered: no registered host draws the empty or all-removed tag's card.
+            modifier = Modifier.dataNode(card / if (removed > 0) "leftOut" else "nothing"),
         )
         return
     }
@@ -218,8 +236,6 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
             Text(
                 text = newest.title,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (newest.removed) TypeTokens.SystemVoiceWeight else null,
-                color = quietIf(newest.removed),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().dataNode(glimpse / "newest"),
