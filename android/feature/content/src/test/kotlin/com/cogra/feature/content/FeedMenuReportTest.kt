@@ -173,7 +173,7 @@ class FeedMenuReportTest {
     fun a_rate_limited_report_keeps_the_sheet_and_report_keeps_its_word() {
         pressReportAnswered(Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "rate limited"))))
         compose.onNodeWithTag("feed_report_sheet_line")
-            .assertTextEquals("Too many tries. Wait a little, then try again.")
+            .assertTextEquals("You've reached the limit for now. Try again in a little while.")
         compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Report")
         compose.onAllNodesWithText("Retry").assertCountEquals(0)
     }

@@ -211,7 +211,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                         it.copy(
                             resending = false,
                             pending = outcome.value,
-                            fault = it.fault.takeIf { f -> f != R.string.rate_limited },
+                            fault = it.fault.takeIf { f -> f != R.string.rate_limited && f != R.string.limit_reached },
                             // A fresh code lifts the disabled-code line.
                             codeError = if (code) null else it.codeError,
                         )
@@ -230,7 +230,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                 }
                 // A spent rate limit: B7's line above the commit, and no `Sent again`.
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
-                    _state.update { it.copy(resending = false, fault = R.string.rate_limited) }
+                    _state.update { it.copy(resending = false, fault = R.string.limit_reached) }
                 // The change ended elsewhere: re-read and route by state.
                 outcome.refusedWith(ErrorCode.NOT_FOUND) -> {
                     _state.update { it.copy(resending = false) }

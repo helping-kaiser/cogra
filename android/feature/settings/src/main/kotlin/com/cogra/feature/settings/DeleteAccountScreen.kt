@@ -138,7 +138,7 @@ class DeleteAccountViewModel @Inject constructor(
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
             val outcome = deletions.request(s.includeContent)
-            _state.update { it.copy(inFlight = false, fault = faultOf(outcome)) }
+            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, R.string.limit_reached)) }
             when (outcome) {
                 is Outcome.Success -> _events.send(DeleteAccountEvent.Mailed(s.includeContent))
                 // The server's path is the arbiter: a refusal means it moved
@@ -176,16 +176,17 @@ class DeleteAccountViewModel @Inject constructor(
 
 /**
  * The line above the commitment. No answer is the drawn `That didn't send.
- * Try again.`; a spent deletion mail rate limit is its own drawn line, the
- * commitment staying and nothing mailed (ER-G2; `DeleteAccount.md:23`,
- * `DeleteAccountMail.md:15`); a refusal the boards draw no line for reads
+ * Try again.`; a spent rate limit is [limited]: the deletion mail's own drawn
+ * line, the commitment staying and nothing mailed (`DeleteAccount.md:25`,
+ * `DeleteAccountMail.md:15`), or the link's `Too many tries` (`DeleteAccountConfirmed.md:15`);
+ * a refusal the boards draw no line for reads
  * the house `That didn't go through.`
  */
 @StringRes
-internal fun faultOf(outcome: Outcome<*>): Int? = when {
+internal fun faultOf(outcome: Outcome<*>, @StringRes limited: Int = R.string.rate_limited): Int? = when {
     outcome is Outcome.Success -> null
     outcome is Outcome.Failed -> R.string.network_error
-    outcome.refusedWith(ErrorCode.RATE_LIMITED) -> R.string.rate_limited
+    outcome.refusedWith(ErrorCode.RATE_LIMITED) -> limited
     else -> R.string.settings_save_failed
 }
 

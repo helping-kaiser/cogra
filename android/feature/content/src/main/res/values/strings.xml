@@ -243,7 +243,7 @@
     <!-- The fault lines in the sheet above the pair (ReportConfirm.md:11-15; `_shared.jsx` `REPORT_FAULT_LINES`). -->
     <string name="content_report_not_sent">That didn\'t send. Try again.</string>
     <string name="content_report_not_through">That didn\'t go through. Try again.</string>
-    <string name="content_report_limited">Too many tries. Wait a little, then try again.</string>
+    <string name="content_report_limited">You\'ve reached the limit for now. Try again in a little while.</string>
     <!-- Remove — the think-twice dialog (RemoveConfirm.jsx). The SAFE action is the filled one. -->
     <string name="content_remove_title">Remove this post?</string>
     <string name="content_remove_body">The words and pictures leave every reader\'s view, along with every earlier version\'s. A visible mark stays in their place — \"Removed by its author\" — and the post\'s spot in threads stays with it.</string>

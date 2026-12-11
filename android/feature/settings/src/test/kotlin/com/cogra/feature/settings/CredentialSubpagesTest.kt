@@ -375,7 +375,7 @@ class CredentialSubpagesTest {
         vm.onPassword("saltmarsh-tides")
         vm.onCommit()
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.rate_limited)
+        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
     }
 
     @Test
@@ -605,7 +605,7 @@ class CredentialSubpagesTest {
         val collecting = launch { vm.events.toList(events) }
         vm.onResend()
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.rate_limited)
+        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
         assertThat(events).isEmpty()
         collecting.cancel()
     }

@@ -83,7 +83,7 @@ class DeleteAccountMailViewModel @Inject constructor(
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
             val outcome = deletions.request(includeContent)
-            _state.update { it.copy(inFlight = false, fault = faultOf(outcome)) }
+            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, R.string.limit_reached)) }
             // With no address read, nothing is claimed about where it went.
             val email = _state.value.email
             if (outcome is Outcome.Success && email != null) _resent.send(email)
