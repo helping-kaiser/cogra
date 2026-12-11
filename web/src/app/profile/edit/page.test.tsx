@@ -1079,7 +1079,8 @@ describe("ProfileEditPage", () => {
         myProfileHandler(),
         gqlLink.mutation("UploadMedia", () => {
           upload();
-          return HttpResponse.json({ data: { uploadMedia: null } });
+          // No answer: the press only has to reach the server, never a size refusal.
+          return HttpResponse.error();
         }),
       );
       renderWithProviders(<ProfileEditPage />, {
