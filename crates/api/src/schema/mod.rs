@@ -68,6 +68,37 @@ pub struct ApiContext {
     pub slice_reads: SliceReadLog,
 }
 
+/// The total complexity one request may carry, under both postures
+/// ([`QueryBudgets`]).
+pub const COMPLEXITY_CEILING: usize = 70_000;
+
+/// How many reach reads one request may carry — one per root field or
+/// alias of `feedSlice`, `feedRanking`, `feedTrace` and
+/// `search(order: RANKED)`.
+///
+/// No client operation carries more than one; two leave room for a
+/// miner pairing reads, and nothing more is ever needed in one request.
+pub const REACH_READS_PER_REQUEST: usize = 2;
+
+/// The complexity a reach read charges on top of its selection
+/// ([`reach_read_cost`]).
+///
+/// Complexity otherwise counts rows and fields, and a reach read's work
+/// is neither: it walks the viewer's whole reach — every leg the walk
+/// can follow at the pinned epoch, before any page is cut — or relays
+/// to the ranker container, which reads that reach back through the
+/// slice. Its cost grows with the network, not with the selection, so
+/// no row count prices it. It is priced instead as a share of the
+/// ceiling: just over a third, so [`REACH_READS_PER_REQUEST`] fit in
+/// one request and one more is refused as too complex, whatever the
+/// aliases.
+pub const REACH_READ_COST: usize = COMPLEXITY_CEILING / (REACH_READS_PER_REQUEST + 1) + 1;
+
+/// What a reach read charges: [`REACH_READ_COST`] plus its selection.
+pub fn reach_read_cost(child_complexity: usize) -> usize {
+    REACH_READ_COST + child_complexity
+}
+
 /// The per-query demand budgets (roadmap.md slice 1.1; api-spec.md
 /// "Query budgets"), enforced in validation before any resolver runs:
 /// depth caps nesting, complexity caps total field count with
@@ -103,7 +134,7 @@ impl QueryBudgets {
     pub fn release() -> Self {
         Self {
             depth: 15,
-            complexity: 70_000,
+            complexity: COMPLEXITY_CEILING,
             introspection_enabled: false,
         }
     }
@@ -122,7 +153,7 @@ impl QueryBudgets {
     pub fn dev() -> Self {
         Self {
             depth: 15,
-            complexity: 70_000,
+            complexity: COMPLEXITY_CEILING,
             introspection_enabled: true,
         }
     }

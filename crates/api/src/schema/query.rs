@@ -662,7 +662,7 @@ impl Query {
     /// empty until then. An empty `kinds` list means the same as null (no
     /// narrowing). The reader's seen-list never narrows a search. Full
     /// semantics in the Search section.
-    #[graphql(complexity = "connection_cost(first, last, child_complexity)")]
+    #[graphql(complexity = "search_cost(order, first, last, child_complexity)")]
     #[expect(
         clippy::too_many_arguments,
         reason = "each argument is a GraphQL field argument the schema declares; grouping them into a struct would change the published contract"
@@ -797,6 +797,7 @@ impl Query {
     /// page read at one `asOfEpoch` is the same slice. Null if the id
     /// resolves to no rankable actor. Serving the slice is the backend's
     /// whole part in ranking.
+    #[graphql(complexity = "super::reach_read_cost(child_complexity)")]
     async fn feed_slice(
         &self,
         ctx: &Context<'_>,
@@ -827,6 +828,7 @@ impl Query {
     /// the `asOfEpoch` argument pins the slice to an earlier epoch (null
     /// ranks as of the newest ingested epoch). Null if `viewer` resolves
     /// to no rankable actor.
+    #[graphql(complexity = "super::reach_read_cost(child_complexity)")]
     async fn feed_ranking(
         &self,
         ctx: &Context<'_>,
@@ -846,6 +848,7 @@ impl Query {
     /// never re-orders for it. A target no live path reaches answers with
     /// a null score and no paths. Null if `viewer` resolves to no
     /// rankable actor.
+    #[graphql(complexity = "super::reach_read_cost(child_complexity)")]
     async fn feed_trace(
         &self,
         ctx: &Context<'_>,
@@ -904,6 +907,23 @@ impl Query {
             before,
         )
         .await
+    }
+}
+
+/// What `search` charges: its page like any connection, and a ranked
+/// search a reach read on top, because it walks the viewer's reach and
+/// relays to the ranker container (`super::reach_read_cost`). An order
+/// the request leaves null is the default, newest first.
+fn search_cost(
+    order: Option<ReadOrder>,
+    first: Option<i32>,
+    last: Option<i32>,
+    child_complexity: usize,
+) -> usize {
+    let page = connection_cost(first, last, child_complexity);
+    match order {
+        Some(ReadOrder::Ranked) => super::reach_read_cost(page),
+        Some(ReadOrder::Newest) | None => page,
     }
 }
 

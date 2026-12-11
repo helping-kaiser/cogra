@@ -73,12 +73,17 @@ fn default_page_size() -> usize {
 /// visitor prices every branch of a document whatever its flags say, so
 /// leaving them unset measures the worst case, which is what a ceiling
 /// has to admit.
+///
+/// `order` is bound to `RANKED`, the dearer of the two: a ranked search
+/// is a reach read and carries its price (`schema::REACH_READ_COST`), so
+/// the search documents are measured as the ranked read they can be.
 fn page_variables() -> serde_json::Value {
     let page = default_page_size();
     serde_json::json!({
         "first": page,
         "commentsFirst": page,
         "limit": null,
+        "order": "RANKED",
     })
 }
 
