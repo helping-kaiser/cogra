@@ -20,6 +20,7 @@ import { emptyWizard } from "@/lib/compose/wizard";
 import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/device-lock";
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import { createKeptPickStore, type KeptPickStore } from "@/lib/stance/kept-picks";
+import { createDidntSignStore } from "@/lib/didnt-sign/rows";
 import { signOutKeepingLocked } from "./sign-out-locked";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -172,5 +173,30 @@ describe("Sign out, keep them locked — over the real engine", () => {
     expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
     expect(w.server.issued).toBe(1);
     expect(await w.identity.lockedSet(A)).not.toBeNull();
+  });
+});
+
+// SignOutConfirm.md:19: the rows on DidntSign stay on this device, sealed
+// with the key and the draft, standing again from the next sign-in there.
+describe("the Didn't sign rows under the real lock", () => {
+  const ROW = {
+    kind: "opinion" as const,
+    name: "A post about rivers",
+    mark: { kind: "cover" as const, url: null },
+    pressedAt: 1_800_000_000_000,
+    retry: { kind: "none" as const },
+  };
+
+  it("are sealed by the lock and stand again after the sign-in that opens it", async () => {
+    const rows = createDidntSignStore({ idb: () => w.idb });
+    await onlyCopy(w);
+    await rows.add(A, ROW, "failed", null);
+    expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
+    const locked = (await w.identity.lockedSet(A))!;
+    expect(locked.some((r) => r.kind === "draft" && r.key.startsWith(`didntSign:${A}:`))).toBe(true);
+    // Sealed: nothing of it is left in the clear.
+    expect(await rows.records(A)).toEqual([]);
+    expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
+    expect((await rows.records(A)).map((r) => r.name)).toEqual(["A post about rivers"]);
   });
 });

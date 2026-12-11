@@ -1,6 +1,6 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { UserError } from "@/lib/api/outcome";
 import { tokenStore } from "@/lib/session/token-store";
@@ -25,11 +25,6 @@ function Readout() {
   return (
     <>
       <output data-testid="readout">{`${change?.kind ?? "none"} ${landed}`}</output>
-      {change?.kind === "failed" && (
-        <button type="button" data-testid="retry" onClick={change.retry}>
-          Retry
-        </button>
-      )}
     </>
   );
 }
@@ -68,23 +63,6 @@ describe("a profile change and the seal that started it", () => {
     await act(async () => pending.answer({ kind: "taken" }));
     expect(readout()).toBe("none 1");
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent(PROFILE_SIGNED);
-  });
-
-  it("stands a failure after Close under the head, whose Retry asks the same change again", async () => {
-    render(<Readout />);
-    const first = deferred();
-    const second = deferred();
-    const run = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    act(() => void signProfileChange(run));
-    act(() => closeProfileChangeSeal());
-    await act(async () => first.answer({ kind: "offline" }));
-    expect(readout()).toBe("failed 0");
-
-    act(() => screen.getByTestId("retry").click());
-    expect(readout()).toBe("signing 0");
-    expect(run).toHaveBeenCalledTimes(2);
-    await act(async () => second.answer({ kind: "taken" }));
-    expect(readout()).toBe("none 1");
   });
 
   it("reads a signing that throws as no answer", async () => {
@@ -132,20 +110,6 @@ describe("what a change lays over the head", () => {
       await signProfileChange(async () => ({ kind }) as ProfileChangeOutcome, { signed });
     });
     expect(readSignedProfile("pa")).toBeNull();
-  });
-
-  it("lays what a Retry under the head took", async () => {
-    render(<Readout />);
-    const run = vi
-      .fn<() => Promise<ProfileChangeOutcome>>()
-      .mockResolvedValueOnce({ kind: "offline" })
-      .mockResolvedValueOnce({ kind: "taken" });
-    const first = signProfileChange(run, { signed });
-    act(() => closeProfileChangeSeal());
-    await act(async () => void (await first));
-    expect(readSignedProfile("pa")).toBeNull();
-    await act(async () => screen.getByTestId("retry").click());
-    expect(readSignedProfile("pa")).toEqual({ bio: "New." });
   });
 
   it("lays nothing for a change taken after the tab moved to another account", async () => {
@@ -294,7 +258,6 @@ describe("a change that expires before its signing is taken", () => {
     expect(readout()).toBe("signing 0");
     await act(async () => pending.answer({ kind: "expired" }));
     expect(readout()).toBe("none 0");
-    expect(screen.queryByTestId("retry")).toBeNull();
     expect(typeof notice()).toBe("number");
   });
 });

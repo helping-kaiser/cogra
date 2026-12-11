@@ -12,7 +12,12 @@
 
 import type { ReactNode } from "react";
 
-import type { ProfileChangeOutcome, SignedChange } from "@/lib/profile/profile-change";
+import type {
+  ProfileChangeOutcome,
+  ProfileChangeRowSeed,
+  SignedChange,
+  SigningProgress,
+} from "@/lib/profile/profile-change";
 import { ChangeSeal, type ChangeSealReading, type SealGate } from "../change-seal";
 
 export const AVATAR_SEAL_HEAD = "Your profile picture";
@@ -29,7 +34,9 @@ export function AvatarSeal(props: {
   /** The new picture in its framing, at the head row's 64. */
   avatar: ReactNode;
   hasKey: () => Promise<boolean>;
-  sign: () => Promise<ProfileChangeOutcome>;
+  sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
+  /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
+  row?: ProfileChangeRowSeed;
   /** The new picture, for the profile's head once the change is taken. */
   signed?: SignedChange;
   onTaken: () => void;

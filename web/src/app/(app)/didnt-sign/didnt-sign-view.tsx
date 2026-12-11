@@ -1,0 +1,301 @@
+"use client";
+
+// THE `Didn't sign` PAGE (DidntSign.md; DidntSign.jsx; nodes.json
+// `DidntSign`). Every signed act whose surface was closed while it signed,
+// and that did not go through, stands here as one row, and nowhere else.
+// Its only door is the feed head's card (DidntSign.md:53), so its back arrow
+// returns to the feed (DidntSign.md:51).
+//
+// - THE TWIN OF `KeptPicksReview`: its header, its row's anatomy and its
+//   spacing (DidntSign.jsx). A row is the staged row's shape: the mark of what
+//   the act was about, its name, its kind and age, a state line when there is
+//   something to say, and `Retry` in the trailing slot.
+// - NEWEST FIRST, PER ACCOUNT (DidntSign.md:5; SignOutConfirm.md:41, :43):
+//   the rows are the signed-in account's alone (`useDidntSignRows`), and
+//   another account never presses the first account's Retry.
+// - RETRY (DidntSign.md:25-31, :45; `retry.ts`): the same signing asked
+//   again, or a fresh one only when nothing of the first try is alive on the
+//   server. Past 200ms with no answer the row reads `Signing…` and its Retry
+//   goes until it answers. Taken, the row leaves and the act's own landing
+//   snackbar shows; not through again, `That didn't sign.` and Retry stands
+//   again, never a snackbar. ONE RETRY AT A TIME: a press while one runs is
+//   refused, on this page and, through a Web Lock, in another tab.
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:47): Back signs nothing and drops
+//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:49).
+
+import { useApolloClient } from "@apollo/client/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import {
+  exclusively,
+  didntSignKindHooks,
+  hasRetry,
+  retryDidntSignRow,
+} from "@/lib/didnt-sign/retry";
+import {
+  KIND_WORDS,
+  listDidntSignRows,
+  removeDidntSignRow,
+  updateDidntSignRow,
+  useDidntSignRows,
+  type DidntSignMark,
+  type DidntSignRow,
+} from "@/lib/didnt-sign/rows";
+import { useActiveAccountId } from "@/lib/session/provider";
+import { useWriteSigner } from "@/lib/signing/provider";
+import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { EmptyState } from "@/lib/ui/empty-state";
+import { Icon } from "@/lib/ui/icons";
+import { NodeMark } from "@/lib/ui/node-mark";
+import { PageHeader } from "@/lib/ui/page-header";
+import { DIDNT_SIGN_ROW, SIGNING_ROW } from "@/lib/ui/row-line";
+import { ladderAge } from "@/lib/ui/timestamp";
+import { InlineAction } from "@/lib/ui2/inline-action";
+import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
+
+const PAGE: DataNode = { path: "didntSign" };
+
+export const DIDNT_SIGN_TITLE = "Didn't sign";
+/** DidntSign.md:49. */
+export const DIDNT_SIGN_EMPTY = "Nothing here yet.";
+/** DidntSign.md:43, the act closed on after its approval got no word back. */
+export const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
+/** DidntSign.md:37, the profile change whose picture the server refused. */
+export const PICTURE_REFUSED_ROW = "One picture didn't upload.";
+/** DidntSign.md:39: the refused picture's row opens Edit profile. */
+export const EDIT_PROFILE_ROUTE = "/profile/edit";
+/** The page's one door is the feed head's card (DidntSign.md:53); Back returns there (:51). */
+const BACK_HREF = "/feed";
+
+/** `{Kind} · {age}` in the house's ladder (DidntSign.md:7; copy-voice *Ages*). */
+export function kindLine(row: Pick<DidntSignRow, "kind" | "pressedAt">, now: number = Date.now()): string {
+  const age = ladderAge(new Date(row.pressedAt).toISOString(), now);
+  // The kept batch's second line is drawn as its age alone (DidntSign.jsx
+  // `DIDNT_SIGN_KEPT`, `3h`); the law names no kind word for it (ds-plan G5).
+  return row.kind === "keptBatch" ? age : `${KIND_WORDS[row.kind]} · ${age}`;
+}
+
+type StateLine = { readonly tone: "quiet" | "failure"; readonly text: string };
+
+/** `didntSign.unsigned.state`: present only when there is something to say. */
+function stateLineOf(row: DidntSignRow, waiting: boolean): StateLine | null {
+  if (waiting) return { tone: "quiet", text: SIGNING_ROW };
+  switch (row.state) {
+    case "failedAgain":
+      return { tone: "failure", text: DIDNT_SIGN_ROW };
+    case "noWordBack":
+      return { tone: "failure", text: NO_WORD_BACK_ROW };
+    case "pictureRefused":
+      return { tone: "failure", text: PICTURE_REFUSED_ROW };
+    default:
+      return null;
+  }
+}
+
+/** Where a tap on the row's body leads, or null when the body opens nothing (DidntSign.md:33-39). */
+function doorOf(row: DidntSignRow): string | null {
+  if (row.state === "pictureRefused") return EDIT_PROFILE_ROUTE;
+  return didntSignKindHooks(row.kind)?.opens?.(row) ?? null;
+}
+
+function Mark({ mark, node }: { mark: DidntSignMark; node: DataNode }) {
+  switch (mark.kind) {
+    case "cover":
+      return <NodeMark kind="post" src={mark.url} node={part(node, "mark")} />;
+    case "comment":
+      return <NodeMark kind="comment" node={part(node, "mark")} />;
+    case "person":
+      return (
+        <MonogramAvatar
+          name={mark.handle.replace(/^@/, "")}
+          src={mark.avatarUrl}
+          size={32}
+          tier="md"
+          node={part(node, "mark")}
+        />
+      );
+    case "keptBatch":
+      // The kept batch's tile: the neutral face in a 32px tile on the card
+      // tone (DidntSign.jsx `kind === "opinions"`).
+      return (
+        <span
+          aria-hidden="true"
+          {...testAttributes(part(node, "mark"))}
+          className="grid size-8 flex-none place-items-center rounded-small bg-surface-container-high text-on-surface-variant"
+        >
+          <Icon name="sentiment_neutral" size={18} />
+        </span>
+      );
+  }
+}
+
+function UnsignedRow({
+  row,
+  node,
+  now,
+  busy,
+  onRetry,
+  onOpen,
+}: {
+  row: DidntSignRow;
+  node: DataNode;
+  now: number;
+  /** This row's Retry is the one running: inert, never dimmed. */
+  busy: boolean;
+  /** Refused by the page while another row's Retry runs. */
+  onRetry: () => void;
+  onOpen: (() => void) | null;
+}) {
+  const waiting = useSlowAnswer(busy);
+  const state = stateLineOf(row, waiting);
+  const body: ReactNode = (
+    <>
+      <Mark mark={row.mark} node={node} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body-medium" {...testAttributes(part(node, "name"))}>
+          {row.name}
+        </span>
+        <span className="text-body-small text-on-surface-variant" {...testAttributes(part(node, "kind"))}>
+          {kindLine(row, now)}
+        </span>
+        {state !== null && (
+          <span
+            role={state.tone === "quiet" ? "status" : "alert"}
+            className={`text-body-small ${state.tone === "quiet" ? "text-on-surface-variant" : "text-error"}`}
+            {...testAttributes(part(node, "state"))}
+          >
+            {state.text}
+          </span>
+        )}
+      </span>
+    </>
+  );
+  return (
+    <div
+      {...testAttributes(node)}
+      className="box-border flex min-h-12 items-center gap-2 rounded-small bg-surface-container-highest px-3 py-2"
+    >
+      {onOpen !== null ? (
+        // The row's body is the door, a button that adds no name of its own
+        // (DidntSign.jsx: `StagedReference`'s pressable form).
+        <button
+          type="button"
+          onClick={onOpen}
+          className="cg-state cg-focus cg-hit flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-small border-0 bg-transparent p-0 text-left text-inherit [font:inherit]"
+        >
+          {body}
+        </button>
+      ) : (
+        body
+      )}
+      {hasRetry(row) && !waiting && (
+        // The trailing slot holds the word on the row's centre line; the
+        // small inline word otherwise aligns itself to the top.
+        <span className="flex flex-none items-center">
+          <InlineAction size="sm" busy={busy} onClick={onRetry} node={part(node, "retry")}>
+            Retry
+          </InlineAction>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function DidntSignView() {
+  const router = useRouter();
+  const client = useApolloClient();
+  const signer = useWriteSigner();
+  const account = useActiveAccountId();
+  const rows = useDidntSignRows(account);
+  /** The row whose Retry runs, under the account that pressed it. */
+  const [running, setRunning] = useState<{ account: string; id: string } | null>(null);
+  /** Set at the press itself, so a second press in the same frame is refused too. */
+  const runningRef = useRef(false);
+  /** The moment the page opened: every row's age is read against it. */
+  const [now] = useState(() => Date.now());
+
+  // The page can close while a Retry runs: its answer still writes the row,
+  // and only a mounted page sets its own state.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const onRetry = async (row: DidntSignRow) => {
+    if (account === null || runningRef.current) return;
+    runningRef.current = true;
+    const pressedAs = account;
+    setRunning({ account: pressedAs, id: row.id });
+    try {
+      const answer = await exclusively(row.id, async () => {
+        // The row as custody holds it NOW, under the lock: another tab may
+        // have taken it, or staged a fresh signing that this Retry must ask
+        // again rather than sign afresh beside.
+        const current = (await listDidntSignRows(pressedAs)).find((stored) => stored.id === row.id);
+        if (current === undefined) return null;
+        return retryDidntSignRow(current, {
+          account: pressedAs,
+          signer,
+          pending: () => fetchViewerStagedWrites(client),
+          restage: (writeIds, expectation) =>
+            updateDidntSignRow(pressedAs, row.id, { retry: { kind: "staged", writeIds, expectation } }),
+        });
+      });
+      // Another tab runs this row's Retry, or the row is gone: nothing here to write.
+      if (answer === null) return;
+      if (answer === "taken") {
+        await removeDidntSignRow(pressedAs, row.id);
+        const hooks = didntSignKindHooks(row.kind);
+        hooks?.landed?.(row);
+        // The act's own landing snackbar, never one of the page's own
+        // (DidntSign.md:29): a kind with none registered shows none.
+        if (hooks !== undefined) carrySnackbar(hooks.snackbar);
+      } else if (answer === "failedAgain") {
+        await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
+      }
+      // `waiting`: its first try is alive and could not be continued; nothing
+      // was signed, and the row stands as it was, with no failure line.
+    } finally {
+      runningRef.current = false;
+      if (mounted.current) setRunning(null);
+    }
+  };
+
+  if (rows === null) return <main className="mx-auto flex w-full max-w-2xl flex-col" />;
+
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-col">
+      <PageHeader title={DIDNT_SIGN_TITLE} backHref={BACK_HREF} backLabel="Back" backScroll={false} node={part(PAGE, "header")} />
+      <div className="flex flex-1 flex-col gap-4 px-6 pb-6 pt-2">
+        {rows.length === 0 ? (
+          <EmptyState title={DIDNT_SIGN_EMPTY} testId="didntSign.empty" node={part(PAGE, "empty")} />
+        ) : (
+          <div className="flex flex-col gap-2">
+            {rows.map((row, index) => {
+              const busy = running !== null && running.account === account && running.id === row.id;
+              const door = doorOf(row);
+              return (
+                <UnsignedRow
+                  key={row.id}
+                  row={row}
+                  node={instance(PAGE, "unsigned", String(index + 1))}
+                  now={now}
+                  busy={busy}
+                  onRetry={() => void onRetry(row)}
+                  onOpen={door === null ? null : () => router.push(door)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -1103,7 +1103,7 @@ at login, at restore and in Settings, for a shared or public
 device; default off. An account flagged with it keeps nothing
 usable on the device once its session ends. With a recovery
 backup, its device material — key, pending backup blob, handshake
-material, draft, kept picks, seen record (ids and sync watermark;
+material, draft, kept picks, `Didn't sign` rows, seen record (ids and sync watermark;
 the server's view log is untouched) and device-local flags — is
 purged at sign-out. Without one, the device holds the only copy of the key,
 so the material is never destroyed silently: explicit sign-out
@@ -1112,7 +1112,7 @@ A session ended from anywhere else — `Sign out everywhere else`,
 a session revoked from another device, a password changed or
 reset, a reused refresh token, an expired session — never erases
 key material, backed or not. The device locks what it can
-("Device lock" below), the key, draft and kept picks included; a
+("Device lock" below), the key, draft, kept picks and `Didn't sign` rows included; a
 key it holds in no form it can lock — on the web, a backed key,
 kept only as a non-extractable key
 ([web.md "Key custody — WebCrypto"](web.md#key-custody--webcrypto)) — stays in place,
@@ -1127,7 +1127,7 @@ Several accounts on one device is a supported pattern
 (roadmap.md slice 1.1). The client identity stores bind every
 piece of key material — actor seed (Android) / non-extractable
 key pair (web), pending backup blob, per-write handshake
-material, the unpublished draft, kept picks, the device lock, and
+material, the unpublished draft, kept picks, `Didn't sign` rows, the device lock, and
 device-local UX flags — to the account it belongs to, never to a
 device-global slot; sign-out keeps each account's material in its
 own slot, and locking, purging or unlocking one account's slot

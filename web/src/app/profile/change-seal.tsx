@@ -17,8 +17,9 @@
 //    never dims; past 200 ms it reads `Signing the change…`, past 5 s the
 //    total's subline reads the slow line; no spinner, no progress.
 //  · From the press, Back reads `Close` and the X is named `Close`; either,
-//    and the arrow, close the seal and the change goes on — its wait and its
-//    answer then stand under the profile's head (`profile-change.ts`).
+//    and the arrow, close the seal and the change goes on — its wait under
+//    the profile's head, a failure as its row on `Didn't sign`
+//    (`profile-change.ts`).
 //  · No answer reached the seal: the fault line and `Retry` take the
 //    commit's place, everything above the foot as it was. An answered fault
 //    of the whole act (FORBIDDEN, INTERNAL, SIGNATURE_INVALID, a fieldless
@@ -58,7 +59,9 @@ import {
   closeProfileChangeSeal,
   signProfileChange,
   type ProfileChangeOutcome,
+  type ProfileChangeRowSeed,
   type SignedChange,
+  type SigningProgress,
 } from "@/lib/profile/profile-change";
 
 export const SEAL_TITLE = "What you sign";
@@ -117,6 +120,7 @@ export function ChangeSeal({
   onLeave,
   onClosed,
   gate = null,
+  row,
 }: {
   reading: ChangeSealReading;
   /** The upload gate, while the change's picture is not up yet; null once it is. */
@@ -127,8 +131,10 @@ export function ChangeSeal({
   avatar: ReactNode;
   /** Whether the signing key is on this browser, asked at the press. */
   hasKey: () => Promise<boolean>;
-  /** One signing of the change. */
-  sign: () => Promise<ProfileChangeOutcome>;
+  /** One signing of the change; it tells the store its upload and its prepare as they answer. */
+  sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
+  /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
+  row?: ProfileChangeRowSeed;
   /** The change was taken while the seal was open. */
   onTaken: () => void;
   /** One stage back, to where the change was made, as it was left. */
@@ -158,7 +164,7 @@ export function ChangeSeal({
       return;
     }
     setFoot({ kind: "signing" });
-    const outcome = await signProfileChange(sign, { signed });
+    const outcome = await signProfileChange(sign, { signed, row });
     if (outcome.kind === "taken") onTaken();
     // EXPIRED BEFORE IT WAS TAKEN: the seal closes and the feed's `Your
     // profile change didn't land` stands, never the bug notice
