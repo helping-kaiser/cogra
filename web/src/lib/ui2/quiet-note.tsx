@@ -18,7 +18,7 @@ export function QuietNote({
   children: ReactNode;
   node?: DataNode;
   testId?: string;
-  /** Two lines at most, cut at the end with … (RankHop.md:9, RankRecords.md:5). */
+  /** Two lines at most, cut at the end with … (RankHop.md:9, RankRecords.md:11). */
   lines?: 2;
 }) {
   return (
