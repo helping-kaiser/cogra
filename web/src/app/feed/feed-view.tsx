@@ -96,7 +96,15 @@ import { CommentsSheet } from "@/app/comments/comments-sheet";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
-import { ComposeNotice, composeNoticeAt, composeOutcomeOf, postNoticeLeads, ProfileChangeNotice } from "./compose-notice";
+import {
+  ComposeNotice,
+  composeNoticeAt,
+  composeOutcomeOf,
+  DidntSignCard,
+  postNoticeLeads,
+  ProfileChangeNotice,
+} from "./compose-notice";
+import { sweepDidntSignRows, useDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fateOf } from "@/lib/compose/sealed-draft";
 import { profileChangeFates, useProfileChangeExpired, useProfileChangeExpiredAt } from "@/lib/profile/profile-change-fate";
@@ -435,6 +443,26 @@ export function FeedView({
     void profileChangeFates
       .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
       .catch(() => {});
+  }, [reader, client, guard]);
+  // THE `Didn't sign` ROWS (Feed.md:3; `didnt-sign/rows.ts`): the door card
+  // counts the reader's own, and the feed's open sweeps them — one read per
+  // staged write, none for a row with nothing staged (DidntSign.md:45; jakob
+  // 2026-12-11, seam 650 point 3). A row whose act expired turns into its
+  // kind's did-not-land card where one is drawn (ComposeExpired.md:13): the
+  // post's, carried as the wizard carries it, and the profile change's.
+  const didntSign = useDidntSignRows(reader);
+  useEffect(() => {
+    if (reader === null) return;
+    void sweepDidntSignRows(reader, async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      .then((expired) => {
+        for (const row of expired) {
+          if (row.kind === "profileChange") profileChangeFates.raise(reader);
+          else if (row.kind === "post") router.replace(`/feed?compose=expired&at=${row.at}`, { scroll: false });
+        }
+      })
+      .catch(() => {});
+    // `router` is stable for the page's life; the sweep runs once per reader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reader, client, guard]);
   const host = useScrollHost();
   // Read ONCE, at mount, through a lazy state initializer — the one thing
@@ -1116,6 +1144,16 @@ export function FeedView({
           {outcome !== null && !postLeads && (
             <li key="post">
               <ComposeNotice onDismiss={() => router.replace("/feed", { scroll: false })} />
+            </li>
+          )}
+          {/* THE DOOR TO `Didn't sign` IS THE LAST HEAD CARD (Feed.md:5;
+              ApplicantFeed.md:3): after the security notice, the applicant's
+              cards, the vouch card and the did-not-land cards, directly above
+              the feed's own lines and posts, as long as a row stands
+              (Feed.md:3, :11). */}
+          {phase === "signedIn" && didntSign !== null && didntSign.length > 0 && (
+            <li key="didntSign">
+              <DidntSignCard count={didntSign.length} />
             </li>
           )}
           {/* THE FEED'S OWN LINES STAND IN THE POSTS' PLACE (Feed.md:13, jakob
