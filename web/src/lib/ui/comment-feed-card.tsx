@@ -819,7 +819,8 @@ export function CommentFeedCard({
         ownPart
       )}
       {isPending(comment) && <PendingMarker testId={`${testId}-pending`} />}
-      {/* The opinion's own `Still settling`, over the row (`CommentCard.jsx:460`). */}
+      {/* The opinion's own `Still settling`, over the row (`CommentCard.jsx:460`),
+          never a second under the card's own (PadPendingReview.md:23). */}
       <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       {/* One affordance row, as on the post card: the opinion leads and it
           spreads across the card (`CommentCard.jsx`, jakob's ruling, the geek
@@ -833,7 +834,7 @@ export function CommentFeedCard({
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
-          settlingSlot={settlingSlot}
+          settlingSlot={isPending(comment) ? null : settlingSlot}
         />
         {/* OPINION, THEN THE SCORE, THEN THE REPLY GLYPH (FeedKinds.md:3),
             the row and its controls wearing the card's registered

@@ -665,7 +665,8 @@ export function PostCard({
           content whose place in the order is not yet fixed. */}
       {isPending(post) && <PendingMarker testId={`${testId}-pending`} />}
       {/* The opinion's own `Still settling`, in the marker's place over the
-          row (`PostCard.jsx:552`), placed here by the control. */}
+          row (`PostCard.jsx:552`), placed here by the control — never as a
+          second one under the card's own (PadPendingReview.md:23). */}
       <SettlingSlot slotRef={setSettlingSlot} testId={testId} />
       {/* THE AFFORDANCE ROW. Stance leads — it is the gesture the product lives
           on — then the Post Score, then comments, then share. ONE LINE, NEVER
@@ -683,7 +684,7 @@ export function PostCard({
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}
-          settlingSlot={settlingSlot}
+          settlingSlot={isPending(post) ? null : settlingSlot}
         />
         {scoreOrigin !== undefined && (
           <ScoreSlot

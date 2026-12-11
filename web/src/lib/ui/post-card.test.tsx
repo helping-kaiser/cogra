@@ -818,4 +818,26 @@ describe("PostCard's row-line slot", () => {
     before(marker, row());
     expect(screen.getByTestId("card")).toContainElement(marker);
   });
+
+  // PadPendingReview.md:23, KeptPicksSeal.md:35 (round 87, jakob 2026-12-11):
+  // a card wears one Still settling, its own; the anchor's never stands as a
+  // second while the card's own thing is still settling.
+  it("wears one Still settling, the card's own, while the post itself is still settling", async () => {
+    markSettling([{ kind: "post", id: "p1" }]);
+    mount(
+      post({ landing: { __typename: "Landing", state: "PENDING" } }),
+      {},
+      {
+        store: storeFor("u1"),
+        stanceData: createStubStanceData({
+          seed: { p1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    await settle();
+    expect(screen.getAllByText(/^Still settling$/)).toHaveLength(1);
+    expect(screen.getByTestId("card-pending")).toHaveTextContent(/^Still settling$/);
+    expect(screen.queryByTestId("card-stance-settling")).toBeNull();
+  });
 });

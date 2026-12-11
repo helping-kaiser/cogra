@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
@@ -50,6 +50,33 @@ describe("CommentFeedCard's Still settling", () => {
     const row = screen.getByTestId("card-affordances");
     expect(row).not.toContainElement(marker);
     expect(marker.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // PadPendingReview.md:23 (round 87): one Still settling per card, its own.
+  it("wears one Still settling, the card's own, while the comment itself is still settling", async () => {
+    markSettling([{ kind: "comment", id: "c1" }]);
+    const store = createTokenStore();
+    store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "u1" });
+    const comment = profileComment("c1", {
+      content: moderated("Just signed"),
+      landing: { __typename: "Landing", state: "PENDING" },
+    }) as unknown as CommentFeedView;
+    renderWithProviders(
+      <CommentFeedCard comment={comment} shape="thread" from="feed" testId="card" onNotify={() => {}} onLinkCopied={() => {}} />,
+      {
+        store,
+        stanceData: createStubStanceData({
+          seed: { c1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    expect(await screen.findByTestId("card-pending")).toHaveTextContent(/^Still settling$/);
+    await act(async () => {
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getAllByText(/^Still settling$/)).toHaveLength(1);
+    expect(screen.queryByTestId("card-stance-settling")).toBeNull();
   });
 });
 

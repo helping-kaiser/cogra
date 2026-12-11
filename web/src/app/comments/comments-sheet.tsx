@@ -1129,7 +1129,8 @@ export function CommentsSheet({
                 {(rowSlot, setRowSlot) => (
                   <>
                     {/* The opinion's own `Still settling`, over the row
-                        (`CommentCard.jsx:460`), placed here by the control. */}
+                        (`CommentCard.jsx:460`), placed here by the control —
+                        never a second under the card's own (PadPendingReview.md:23). */}
                     <SettlingSlot slotRef={setSettlingSlot} testId={`comment-${comment.id}`} />
                     <div
                       className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1"
@@ -1140,7 +1141,7 @@ export function CommentsSheet({
                         testIdPrefix={`comment-stance-${comment.id}`}
                         node={part(card, "actionRow.stance")}
                         rowSlot={rowSlot}
-                        settlingSlot={settlingSlot}
+                        settlingSlot={isPending(comment) ? null : settlingSlot}
                       />
                       {phase !== "resolving" && (
                         // ReplyEntry via=5: the composer, PRE-TARGETED at this comment;
