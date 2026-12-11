@@ -149,6 +149,7 @@ fun DidntSignScreen(state: DidntSignUiState, actions: DidntSignActions) {
                     testTag = (DIDNT_SIGN / "empty").tag,
                     title = stringResource(R.string.content_didnt_sign_empty),
                     node = (DIDNT_SIGN / "empty").keyed("empty"),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             rows.forEachIndexed { index, row ->
