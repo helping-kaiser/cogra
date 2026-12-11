@@ -1,6 +1,6 @@
 //! Auth-endpoint rate limiting (auth.md "Rate limiting"): every limited
-//! verb's budget, the login backoff's arm/block/clear cycle, the
-//! enumeration-silence of the email-keyed budgets, and the store-level
+//! verb's rate limit, the login backoff's arm/block/clear cycle, the
+//! enumeration-silence of the email-keyed rate limits, and the store-level
 //! window/backoff/sweep semantics. Requires a live Postgres (`make up`).
 //!
 //! The rig derives the client IP from `X-Real-Ip` so each request names
@@ -158,7 +158,7 @@ async fn login_per_ip_window_trips_and_leaves_other_ips_alone(pool: PgPool) {
                 login_vars("nobody@example.com", "wrong password!"),
             )
             .await;
-        assert_eq!(transport_code(&json), None, "within budget: {json}");
+        assert_eq!(transport_code(&json), None, "within the rate limit: {json}");
         assert_eq!(user_error_code(&json, "logIn"), Some("INVALID_CREDENTIALS"));
     }
     let json = rig
@@ -235,14 +235,14 @@ async fn login_backoff_blocks_after_consecutive_failures(pool: PgPool) {
     assert_eq!(transport_code(&json), None, "{json}");
 }
 
-/// Both upload paths draw on one per-account budget: a resumable session
-/// costs what one whole upload costs, and once the budget is spent either
+/// Both upload paths draw on one per-account rate limit: a resumable session
+/// costs what one whole upload costs, and once the rate limit is spent either
 /// path is refused at the transport, before any byte is read.
 ///
-/// Whole and resumable uploads spend one per-account budget, and past it either path is refused at the transport.
-/// ´claim:ratelimit:both-upload-paths-share-one-budget´
+/// Whole and resumable uploads spend one per-account rate limit, and past it either path is refused at the transport.
+/// ´claim:ratelimit:both-upload-paths-share-one-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn uploads_trip_the_account_budget(pool: PgPool) {
+async fn uploads_trip_the_account_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.upload_account = Window {
         limit: 2,
@@ -378,16 +378,16 @@ fn register_vars(link: Uuid, n: u32) -> Value {
     }})
 }
 
-/// The two budgets are checked in order. Two submits fill the first IP's
-/// budget and the third trips it before the link budget is even
-/// consulted; a second IP passes its own budget, but the link's third
+/// The two rate limits are checked in order. Two submits fill the first IP's
+/// rate limit and the third trips it before the link rate limit is even
+/// consulted; a second IP passes its own rate limit, but the link's third
 /// slot was the last, so the fourth counted submit trips the per-link
-/// budget.
+/// rate limit.
 ///
-/// The registration budgets are consulted in order, the address budget before the link's, so each trips on its own terms.
-/// ´claim:ratelimit:the-register-budgets-check-in-order´
+/// The registration rate limits are consulted in order, the address rate limit before the link's, so each trips on its own terms.
+/// ´claim:ratelimit:the-register-rate-limits-check-in-order´
 #[sqlx::test(migrations = "../../migrations")]
-async fn register_budgets_per_ip_and_per_link(pool: PgPool) {
+async fn register_rate_limits_per_ip_and_per_link(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.register_ip = Window {
         limit: 2,
@@ -414,13 +414,13 @@ async fn register_budgets_per_ip_and_per_link(pool: PgPool) {
     assert_eq!(transport_code(&json), Some("RATE_LIMITED"), "{json}");
 }
 
-/// The tripped per-email budget answers the same `ok: true` and just
+/// The tripped per-email rate limit answers the same `ok: true` and just
 /// stops mailing — no visible difference to enumerate with.
 ///
-/// The per-email budget trips silently, answering exactly as before and simply not mailing, so nothing enumerates from it.
-/// ´claim:ratelimit:the-email-budget-trips-silently´
+/// The per-email rate limit trips silently, answering exactly as before and simply not mailing, so nothing enumerates from it.
+/// ´claim:ratelimit:the-email-rate-limit-trips-silently´
 #[sqlx::test(migrations = "../../migrations")]
-async fn reset_requests_trip_the_email_budget_silently(pool: PgPool) {
+async fn reset_requests_trip_the_email_rate_limit_silently(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.reset_email = Window {
         limit: 2,
@@ -454,10 +454,10 @@ async fn reset_requests_trip_the_email_budget_silently(pool: PgPool) {
     assert_eq!(rig.mailer.count(), 2, "the third request sent nothing");
 }
 
-/// An unknown address spends budget and trips exactly like a known one,
+/// An unknown address counts against the rate limit and trips exactly like a known one,
 /// with the same payload before and after the trip.
 ///
-/// (´claim:ratelimit:the-email-budget-trips-silently´)
+/// (´claim:ratelimit:the-email-rate-limit-trips-silently´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn reset_requests_for_unknown_emails_are_indistinguishable(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
@@ -481,13 +481,13 @@ async fn reset_requests_for_unknown_emails_are_indistinguishable(pool: PgPool) {
     assert_eq!(rig.mailer.count(), 0);
 }
 
-/// The per-IP budget is the visible half of the pair: tripping it refuses
+/// The per-IP rate limit is the visible half of the pair: tripping it refuses
 /// outright rather than answering `ok: true`.
 ///
-/// The per-address budget is the visible half of the pair, refusing outright where its partner stays quiet.
-/// ´claim:ratelimit:the-address-budget-trips-visibly´
+/// The per-address rate limit is the visible half of the pair, refusing outright where its partner stays quiet.
+/// ´claim:ratelimit:the-address-rate-limit-trips-visibly´
 #[sqlx::test(migrations = "../../migrations")]
-async fn reset_requests_trip_the_ip_budget_visibly(pool: PgPool) {
+async fn reset_requests_trip_the_ip_rate_limit_visibly(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.reset_ip = Window {
         limit: 2,
@@ -518,9 +518,9 @@ async fn reset_requests_trip_the_ip_budget_visibly(pool: PgPool) {
 /// Resends trip the same way: same `ok`, no mail, and an unknown email
 /// answers identically.
 ///
-/// (´claim:ratelimit:the-email-budget-trips-silently´)
+/// (´claim:ratelimit:the-email-rate-limit-trips-silently´)
 #[sqlx::test(migrations = "../../migrations")]
-async fn resends_trip_the_email_budget_silently(pool: PgPool) {
+async fn resends_trip_the_email_rate_limit_silently(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.resend_email = Window {
         limit: 1,
@@ -561,14 +561,14 @@ async fn resends_trip_the_email_budget_silently(pool: PgPool) {
     assert_eq!(json["data"]["resendVerificationEmail"]["ok"], true);
 }
 
-/// The confirmation verbs share one per-IP budget, so two guesses through
+/// The confirmation verbs share one per-IP rate limit, so two guesses through
 /// `verifyEmail` and one through `confirmAccountDeletion` spend it and the
 /// next is refused through any of them.
 ///
-/// The confirmation verbs share one per-address budget, so guesses spent through one are refused through any other.
-/// ´claim:ratelimit:the-confirmation-verbs-share-one-budget´
+/// The confirmation verbs share one per-address rate limit, so guesses spent through one are refused through any other.
+/// ´claim:ratelimit:the-confirmation-verbs-share-one-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn token_confirmations_share_one_ip_budget(pool: PgPool) {
+async fn token_confirmations_share_one_ip_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.confirm_ip = Window {
         limit: 3,
@@ -621,12 +621,12 @@ async fn token_confirmations_share_one_ip_budget(pool: PgPool) {
 }
 
 /// The reset link's read-only check spends the confirmation verbs' per-IP
-/// budget: checks alone trip it, the confirm is then refused, and another
+/// rate limit: checks alone trip it, the confirm is then refused, and another
 /// address is untouched — reading a token is no free guess beside them.
 ///
-/// (´claim:ratelimit:the-confirmation-verbs-share-one-budget´)
+/// (´claim:ratelimit:the-confirmation-verbs-share-one-rate-limit´)
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_reset_link_check_spends_the_confirmation_budget(pool: PgPool) {
+async fn the_reset_link_check_spends_the_confirmation_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.confirm_ip = Window {
         limit: 2,
@@ -660,14 +660,14 @@ async fn the_reset_link_check_spends_the_confirmation_budget(pool: PgPool) {
     assert_eq!(json["data"]["passwordResetLinkCheck"], false, "{json}");
 }
 
-/// The email-carrying reset link check spends the same per-IP budget as
-/// the Boolean one: the two together trip it, and a tripped budget
+/// The email-carrying reset link check spends the same per-IP rate limit as
+/// the Boolean one: the two together trip it, and a tripped rate limit
 /// refuses both alike.
 ///
-/// The reset link's two checks spend one confirmation budget.
-/// ´claim:ratelimit:the-reset-link-checks-share-the-confirmation-budget´
+/// The reset link's two checks spend one confirmation rate limit.
+/// ´claim:ratelimit:the-reset-link-checks-share-the-confirmation-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_reset_link_checks_share_the_confirmation_budget(pool: PgPool) {
+async fn the_reset_link_checks_share_the_confirmation_rate_limit(pool: PgPool) {
     let mut limits = RateLimitConfig::unlimited();
     limits.confirm_ip = Window {
         limit: 2,

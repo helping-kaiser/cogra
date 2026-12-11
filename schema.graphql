@@ -946,9 +946,9 @@ enum ErrorCode {
 	"""
 	BAD_INPUT
 	"""
-	An auth or upload endpoint's per-IP / per-account budget, a
-	private-viewer-state budget (markSeen), or the report mail budget —
-	never a signing act. The login backoff serves no retry-after figure.
+	An auth or upload endpoint's per-IP / per-account rate limit, a
+	private-viewer-state rate limit (markSeen), or the report mail rate
+	limit — never a signing act. The login backoff serves no retry-after figure.
 	"""
 	RATE_LIMITED
 	"""
@@ -1029,8 +1029,9 @@ enum ErrorCode {
 	"""
 	REFRESH_TOKEN_INVALID
 	"""
-	The prepare pre-check: W1 solvency, W2 stamps, or the signing
-	budget.
+	The prepare pre-check: W1 solvency (the act's budget), W2 stamps,
+	or the signing rate limit. One code today; a rate-limit refusal and
+	a budget refusal are two things (open-questions.md Q58).
 	"""
 	WRITE_RULE_FAILED
 	"""
@@ -1854,7 +1855,7 @@ type Mutation {
 	Register through an invite link: creates the account — the actor
 	row (no key yet) and its credentials, in the applicant state —
 	records the application against the link, sends the verification
-	email, and returns an ordinary session. Budgeted per IP and per
+	email, and returns an ordinary session. Rate-limited per IP and per
 	invite link (auth.md "Rate limiting").
 	"""
 	register(input: RegisterInput!): RegisterPayload!
@@ -1878,7 +1879,7 @@ type Mutation {
 	attachActorKey(input: AttachActorKeyInput!): AttachActorKeyPayload!
 	"""
 	Always succeeds, to avoid revealing whether an application
-	exists. The per-account resend budget (auth.md "Rate limiting")
+	exists. The per-account resend rate limit (auth.md "Rate limiting")
 	trips silently for the same reason: a visible refusal would leak
 	exactly what the verb is built to hide.
 	"""
@@ -1947,7 +1948,7 @@ type Mutation {
 	INVALID_CREDENTIALS userError when the email / password pair did
 	not match.
 	
-	Two budgets guard it in order — the per-IP window, then the
+	Two rate limits guard it in order — the per-IP window, then the
 	per-email consecutive-failure backoff (auth.md "Rate limiting").
 	A missing account still pays for a password hash, so it costs the
 	same time a wrong password does and the timing tells nothing
@@ -1978,7 +1979,7 @@ type Mutation {
 	one does, a single-use reset link goes to its address (auth.md
 	"Link URLs").
 	
-	The two budgets differ accordingly (auth.md "Rate limiting"): the
+	The two rate limits differ accordingly (auth.md "Rate limiting"): the
 	per-IP window refuses visibly, while the per-email one trips
 	silently, returning the same `ok: true`.
 	"""
@@ -1991,7 +1992,7 @@ type Mutation {
 	"""
 	Re-verifies the current password, rotates the hash, and revokes
 	the account's other sessions. The re-proof spends the account's
-	re-authentication budget, shared with every verb that re-proves
+	re-authentication rate limit, shared with every verb that re-proves
 	the password in a live session: a run of wrong ones backs off as
 	a visible RATE_LIMITED, and a right one ends the run.
 	"""
@@ -2005,8 +2006,8 @@ type Mutation {
 	registered to another account reads exactly like success; a wrong
 	password is INVALID_CREDENTIALS, which leaks nothing to a caller
 	already signed in. The re-proof spends the account's
-	re-authentication budget, the one changePassword shares. Spends
-	the account's mail budget: a spent budget answers RATE_LIMITED
+	re-authentication rate limit, the one changePassword shares. Spends
+	the account's mail rate limit: a spent one answers RATE_LIMITED
 	and nothing is mailed or recorded.
 	"""
 	requestEmailChange(input: RequestEmailChangeInput!): RequestEmailChangePayload!
@@ -2032,7 +2033,7 @@ type Mutation {
 	(auth.md "Email change"): both while both wait, only the code once
 	the link landed, only the link once the code did — a proven side
 	is never reset. A fresh code re-arms the wrong-try cap. Spends the
-	account's mail budget like a request; NOT_FOUND when nothing is
+	account's mail rate limit like a request; NOT_FOUND when nothing is
 	pending. A fully proven change still pending is one waiting out a
 	collision: nothing is owed, so nothing is sent or charged.
 	"""
@@ -2111,7 +2112,7 @@ type Mutation {
 	order they were seen, and a batch keeps that order. Needs a
 	session (UNAUTHENTICATED otherwise) and no particular account
 	state — an applicant's seeing counts like a member's; this is
-	private viewer state, not acting. A per-account budget bounds the
+	private viewer state, not acting. A per-account rate limit bounds the
 	rate: over it is RATE_LIMITED, and the batch writes nothing.
 	"""
 	markSeen(input: MarkSeenInput!): MarkSeenPayload!
@@ -2136,7 +2137,7 @@ type Mutation {
 	slice 8's moderation half). Mails the report address the reporter,
 	the reported node's id and the time; writes nothing to the graph
 	and keeps no row. Needs a session. Spends a per-account report
-	budget: a spent budget answers a transport-tier RATE_LIMITED and
+	rate limit: a spent one answers a transport-tier RATE_LIMITED and
 	nothing is mailed.
 	"""
 	sendReport(input: SendReportInput!): SendReportPayload!
@@ -2171,7 +2172,7 @@ type Mutation {
 	Mints a device lock for the signed-in account (auth.md "Device
 	lock"): a fresh 32-byte secret the device locks this account's
 	custody under while it is signed out. Issuing writes a row, so it
-	spends the account's issue budget and is held under the account's
+	spends the account's issue rate limit and is held under the account's
 	live-lock cap; either refusal is a visible RATE_LIMITED, since the
 	caller is authenticated, and stores nothing.
 	"""
@@ -2179,10 +2180,10 @@ type Mutation {
 	"""
 	Releases one of the viewer's locks behind the account's current
 	password (auth.md "Device lock"). The order is the login's: the
-	re-authentication budget answers first, then the password, and only
+	re-authentication rate limit answers first, then the password, and only
 	a proven password reaches the lock — so without the password, which
 	locks exist cannot be probed. A wrong password is
-	INVALID_CREDENTIALS and spends the budget changePassword shares;
+	INVALID_CREDENTIALS and spends the rate limit changePassword shares;
 	another account's or an unknown lock is NOT_FOUND. Idempotent: a
 	release never spends the lock, so a lost response costs nothing.
 	"""
@@ -2220,7 +2221,7 @@ type Mutation {
 	nothing — it returns that deletion, mails nothing, spends nothing,
 	and never moves the deadline: superseding it would silently
 	un-confirm it. Otherwise each request spends the account's
-	deletion mail budget, and a spent one answers
+	deletion mail rate limit, and a spent one answers
 	RATE_LIMITED with nothing recorded, mailed or superseded.
 	"""
 	requestAccountDeletion(input: RequestAccountDeletionInput!): AccountDeletionPayload!
@@ -2231,7 +2232,7 @@ type Mutation {
 	never moves the deadline, and can add the content sweep. Every dead
 	link — unknown, superseded, cancelled, executed, or unopened past
 	its lifetime — is one DELETION_TOKEN_INVALID at deletionToken.
-	Spends the per-IP confirmation budget every token verb shares.
+	Spends the per-IP confirmation rate limit every token verb shares.
 	"""
 	confirmAccountDeletion(input: ConfirmAccountDeletionInput!): AccountDeletionPayload!
 	"""
@@ -2323,7 +2324,7 @@ type Mutation {
 	
 	The rate limit is consumed here and only here. One session is one
 	upload, so it costs what one `uploadMedia` costs; charging per
-	part instead would price a large file out of an hourly budget
+	part instead would price a large file out of an hourly rate limit
 	sized for whole pictures.
 	"""
 	beginMediaUpload(input: BeginMediaUploadInput!): BeginMediaUploadPayload!
@@ -3380,7 +3381,7 @@ type Query {
 	emailChangeLinkCheck(token: String!): EmailChangeLinkCheck
 	"""
 	The Boolean form of `passwordResetLink`: true exactly where that
-	is non-null, carrying nothing about the account. Same budget.
+	is non-null, carrying nothing about the account. Same rate limit.
 	"""
 	passwordResetLinkCheck(token: String!): Boolean! @deprecated(reason: "Use `passwordResetLink`, null exactly where this answers false.")
 	"""
@@ -3394,7 +3395,7 @@ type Query {
 	alike. Holding the live 256-bit token is the proof: it was mailed
 	to the account and already lets its holder set the password, so
 	the address it reveals is no more than the link grants. Spends the
-	per-IP token-confirmation budget, a tripped one answering
+	per-IP token-confirmation rate limit, a tripped one answering
 	RATE_LIMITED.
 	"""
 	passwordResetLink(token: String!): PasswordResetLinkCheck

@@ -7,7 +7,7 @@
 //! snapshot and no reply address.
 //!
 //! What a report names is read off the registries, never taken from the
-//! client, and a refused target spends no budget and mails nothing. The
+//! client, and a refused target spends no rate limit and mails nothing. The
 //! send is best-effort like every mail (`mailer.rs`): a report is answered
 //! as sent whatever the transport did with it.
 

@@ -8,10 +8,11 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-# Pinned fork exposing the anchored whole-string matcher (Regex::is_full_match);
-# upstream exposure filed as Paligo/regexml#15 — repoint at crates.io when it
-# merges and releases.
-regexml = { git = "https://github.com/helping-kaiser/regexml", rev = "feddb83dfdacceff2e81e86e7618ca31acccf910" }
+# Pinned fork exposing the anchored whole-string matcher (Regex::is_full_match)
+# under an operation budget, with XSD counted repetition corrected; upstream
+# exposure filed as Paligo/regexml#15 — repoint at crates.io when it merges and
+# releases.
+regexml = { git = "https://github.com/helping-kaiser/regexml", rev = "6d4f06da4209896f4c4840071f9f95ee2cce1fec" }
 thiserror = { workspace = true }
 
 [dev-dependencies]

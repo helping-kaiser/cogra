@@ -30,7 +30,7 @@ use api::auth::{AuthConfig, Viewer};
 use api::l1::StandInBoundary;
 use api::onboarding::{self, Approval, OnboardingConfig, OnboardingError, RegistrationInput};
 use api::prepare::Prepared;
-use api::ratelimit::SigningBudget;
+use api::ratelimit::SigningRateLimit;
 use api::schema::{ApiSchema, QueryBudgets, build_with};
 
 mod rig;
@@ -205,7 +205,7 @@ impl Rig {
             &self.pool,
             &self.boundary,
             &self.cfg,
-            &SigningBudget::UNLIMITED,
+            &SigningRateLimit::UNLIMITED,
             voucher.id,
             &[Approval {
                 application: path,
@@ -1808,7 +1808,7 @@ async fn crate_post(rig: &Rig, author: &Member) -> api::content::PreparedContent
     let prepared = api::content::prepare_post(
         &rig.pool,
         &rig.boundary,
-        api::prepare::Staging::unbudgeted(rig.cfg.gc_after_epochs),
+        api::prepare::Staging::unlimited(rig.cfg.gc_after_epochs),
         author.id,
         api::content::PostDraft {
             title: None,
@@ -1934,7 +1934,7 @@ async fn the_record_names_the_landing_vouch_and_the_join(pool: PgPool) {
     let update = api::profile::prepare_profile_update(
         &rig.pool,
         &rig.boundary,
-        api::prepare::Staging::unbudgeted(rig.cfg.gc_after_epochs),
+        api::prepare::Staging::unlimited(rig.cfg.gc_after_epochs),
         noa.account,
         api::profile::ProfileUpdateDraft {
             display_name: Some("Noa".into()),

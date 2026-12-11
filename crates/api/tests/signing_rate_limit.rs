@@ -1,15 +1,15 @@
-//! The per-account signing budget (api-spec.md "Conventions" — the
-//! signing budget), end to end through the real HTTP surface: every
+//! The per-account signing rate limit (api-spec.md "Conventions" — the
+//! signing rate limit), end to end through the real HTTP surface: every
 //! class's window trips as a `WRITE_RULE_FAILED` userError, a batch is
 //! priced whole and a refused one stages and spends nothing, the daily
 //! backstop counts across classes, and the handshake legs that follow a
-//! prepare are never budgeted. Requires a live Postgres (`make up`).
+//! prepare never spend it. Requires a live Postgres (`make up`).
 //!
 //! Each test lowers the window it exercises through the config, leaving
 //! every other window unlimited, except where the shipped threshold is
 //! itself the subject.
 
-use api::ratelimit::{RateLimitConfig, SigningBudget, Window};
+use api::ratelimit::{RateLimitConfig, SigningRateLimit, Window};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use common::l1::client::ActorKey;
@@ -22,7 +22,7 @@ use rig::WireRig;
 const HOUR: f64 = 3600.0;
 
 /// A config whose only finite limits are the signing windows given.
-fn budget(set: impl FnOnce(&mut SigningBudget)) -> RateLimitConfig {
+fn limits(set: impl FnOnce(&mut SigningRateLimit)) -> RateLimitConfig {
     let mut limits = RateLimitConfig::unlimited();
     set(&mut limits.signing);
     limits
@@ -151,11 +151,11 @@ fn accepted<'a>(data: &'a Value, operation: &str) -> &'a Value {
     &data[operation]["writes"]
 }
 
-fn assert_budget_refusal(data: &Value, operation: &str) {
+fn assert_rate_limit_refusal(data: &Value, operation: &str) {
     assert_eq!(
         refusals(data, operation),
         vec!["WRITE_RULE_FAILED".to_string()],
-        "{operation} should be refused by the signing budget: {data}"
+        "{operation} should be refused by the signing rate limit: {data}"
     );
 }
 
@@ -186,16 +186,16 @@ async fn landed_post(rig: &WireRig, author: &Member, content: &str) -> String {
         .to_string()
 }
 
-/// The shipped table is the budget a deployment gets when no
+/// The shipped table is the rate limit a deployment gets when no
 /// `RATE_LIMIT_SIGN_*` knob is set; the whole of it is pinned here so a
 /// recalibration is a conscious edit of this test.
 ///
-/// The shipped signing budget is the pinned table of per-class windows and the daily backstop.
+/// The shipped signing rate limit is the pinned table of per-class windows and the daily backstop.
 /// ´claim:ratelimit:the-shipped-table-is-pinned´
 #[test]
-fn the_shipped_signing_budget_table_is_pinned() {
+fn the_shipped_signing_rate_limit_table_is_pinned() {
     const DAY: f64 = 86_400.0;
-    let shipped = SigningBudget::default();
+    let shipped = SigningRateLimit::default();
     let table = [
         ("post", shipped.post, 200, HOUR),
         ("comment", shipped.comment, 300, HOUR),
@@ -212,15 +212,15 @@ fn the_shipped_signing_budget_table_is_pinned() {
     }
 }
 
-/// The budget tiers as a write-rule refusal: no transport fault, the one
+/// The rate limit tiers as a write-rule refusal: no transport fault, the one
 /// `WRITE_RULE_FAILED` code with no field to pin it to, no writes, and
 /// nothing staged behind it — never the auth endpoints' `RATE_LIMITED`.
 ///
-/// A signing-budget refusal is a whole-operation write-rule userError that stages nothing, never a transport fault.
-/// ´claim:ratelimit:a-budget-refusal-is-a-write-rule-user-error´
+/// A signing-rate-limit refusal is a whole-operation write-rule userError that stages nothing, never a transport fault.
+/// ´claim:ratelimit:a-rate-limit-refusal-is-a-write-rule-user-error´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_signing_budget_refusal_is_a_user_error_never_a_transport_fault(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.post = window(0)));
+async fn a_signing_rate_limit_refusal_is_a_user_error_never_a_transport_fault(pool: PgPool) {
+    let rig = WireRig::new(pool, limits(|b| b.post = window(0)));
     let author = member(&rig, "spent").await;
 
     let json = rig
@@ -239,10 +239,10 @@ async fn a_signing_budget_refusal_is_a_user_error_never_a_transport_fault(pool: 
 /// Comments spend their own window, independent of posts.
 ///
 /// Comments spend a window of their own, and the one past it is refused as a write-rule failure.
-/// ´claim:ratelimit:comments-spend-their-own-budget´
+/// ´claim:ratelimit:comments-spend-their-own-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn comment_budget_trips_as_write_rule_failed(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.comment = window(2)));
+async fn comment_rate_limit_trips_as_write_rule_failed(pool: PgPool) {
+    let rig = WireRig::new(pool, limits(|b| b.comment = window(2)));
     let author = member(&rig, "chatty").await;
     let target = landed_post(&rig, &author, "a thread to talk under").await;
 
@@ -263,16 +263,16 @@ async fn comment_budget_trips_as_write_rule_failed(pool: PgPool) {
             comment(&target, "one reply too many"),
         )
         .await;
-    assert_budget_refusal(&data, "prepareComment");
+    assert_rate_limit_refusal(&data, "prepareComment");
 }
 
 /// Post and Comment edits draw on one shared edit window.
 ///
-/// Every edit, whatever it edits, draws on one shared edit budget.
-/// ´claim:ratelimit:edits-share-one-budget´
+/// Every edit, whatever it edits, draws on one shared edit rate limit.
+/// ´claim:ratelimit:edits-share-one-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn edit_budget_trips_as_write_rule_failed(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.edit = window(1)));
+async fn edit_rate_limit_trips_as_write_rule_failed(pool: PgPool) {
+    let rig = WireRig::new(pool, limits(|b| b.edit = window(1)));
     let author = member(&rig, "reviser").await;
     let post_id = landed_post(&rig, &author, "first draft").await;
     let data = rig
@@ -305,7 +305,7 @@ async fn edit_budget_trips_as_write_rule_failed(pool: PgPool) {
             json!({ "input": { "id": comment_id, "content": "a better aside" }}),
         )
         .await;
-    assert_budget_refusal(&data, "prepareCommentEdit");
+    assert_rate_limit_refusal(&data, "prepareCommentEdit");
 }
 
 /// Severance is priced per counter-record. Two landed `(1, 1)` stances
@@ -313,11 +313,11 @@ async fn edit_budget_trips_as_write_rule_failed(pool: PgPool) {
 /// third slot cannot carry, so the gesture is refused — and refused
 /// whole, since a single further stance still fits.
 ///
-/// Severance spends the stance budget once per counter-record, and a severance the budget cannot carry is refused whole without spending.
+/// Severance spends the stance rate limit once per counter-record, and a severance the rate limit cannot carry is refused whole without spending.
 /// ´claim:ratelimit:severance-spends-per-counter-record´
 #[sqlx::test(migrations = "../../migrations")]
-async fn stance_budget_counts_severance_counter_records(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.stance = window(3)));
+async fn stance_rate_limit_counts_severance_counter_records(pool: PgPool) {
+    let rig = WireRig::new(pool, limits(|b| b.stance = window(3)));
     let author = member(&rig, "opinionated").await;
     let target = landed_post(&rig, &author, "something to hold a view on").await;
 
@@ -337,7 +337,7 @@ async fn stance_budget_counts_severance_counter_records(pool: PgPool) {
             json!({ "input": { "target": target }}),
         )
         .await;
-    assert_budget_refusal(&data, "prepareSeverance");
+    assert_rate_limit_refusal(&data, "prepareSeverance");
 
     let data = rig
         .gql(Some(&author.token), PREPARE_STANCE, stance(&target))
@@ -350,13 +350,15 @@ async fn stance_budget_counts_severance_counter_records(pool: PgPool) {
 /// refuse the whole batch — no post staged, and the post window of one
 /// left untouched, so a three-tag post then fits both.
 ///
-/// A creation batch the claim budget cannot carry is refused entire, staging nothing and spending nothing of any window.
-/// ´claim:ratelimit:a-batch-is-budgeted-whole´
+/// A creation batch the claim rate limit cannot carry is refused entire, staging nothing and spending nothing of any window.
+/// ´claim:ratelimit:a-batch-is-rate-limited-whole´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_creation_batch_over_the_claim_budget_is_refused_whole_and_stages_nothing(pool: PgPool) {
+async fn a_creation_batch_over_the_claim_rate_limit_is_refused_whole_and_stages_nothing(
+    pool: PgPool,
+) {
     let rig = WireRig::new(
         pool,
-        budget(|b| {
+        limits(|b| {
             b.post = window(1);
             b.claim = window(3);
         }),
@@ -370,7 +372,7 @@ async fn a_creation_batch_over_the_claim_budget_is_refused_whole_and_stages_noth
             tagged_post("four topics", &["one", "two", "three", "four"]),
         )
         .await;
-    assert_budget_refusal(&data, "preparePost");
+    assert_rate_limit_refusal(&data, "preparePost");
     let staged = rig.gql(Some(&author.token), STAGED_WRITES, json!({})).await;
     assert_eq!(
         staged["me"]["stagedWrites"]["edges"],
@@ -393,11 +395,11 @@ async fn a_creation_batch_over_the_claim_budget_is_refused_whole_and_stages_noth
 /// window of one, the first tag on a post stages and the second is
 /// refused by the write rule's code, staging nothing.
 ///
-/// A standalone tag the claim budget cannot carry is refused by the write rule.
+/// A standalone tag the claim rate limit cannot carry is refused by the write rule.
 /// ´claim:ratelimit:a-standalone-tag-spends-the-claim-window´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_standalone_tag_over_the_claim_budget_fails_the_write_rule(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.claim = window(1)));
+async fn a_standalone_tag_over_the_claim_rate_limit_fails_the_write_rule(pool: PgPool) {
+    let rig = WireRig::new(pool, limits(|b| b.claim = window(1)));
     let author = member(&rig, "retagger").await;
     let target = landed_post(&rig, &author, "a post to tag").await;
     let tag = |name: &str| json!({ "input": { "target": target, "name": name, "pDirected": 0.1, "pInterest": 1.0 }});
@@ -409,7 +411,7 @@ async fn a_standalone_tag_over_the_claim_budget_fails_the_write_rule(pool: PgPoo
     let data = rig
         .gql(Some(&author.token), PREPARE_TAG, tag("second"))
         .await;
-    assert_budget_refusal(&data, "prepareTag");
+    assert_rate_limit_refusal(&data, "prepareTag");
     assert!(data["prepareTag"]["writes"].is_null(), "{data}");
 }
 
@@ -421,7 +423,7 @@ async fn a_standalone_tag_over_the_claim_budget_fails_the_write_rule(pool: PgPoo
 /// ´claim:ratelimit:the-backstop-counts-across-classes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_daily_backstop_trips_across_families(pool: PgPool) {
-    let rig = WireRig::new(pool, budget(|b| b.any = window(3)));
+    let rig = WireRig::new(pool, limits(|b| b.any = window(3)));
     let author = member(&rig, "busy").await;
     let target = landed_post(&rig, &author, "act one").await;
 
@@ -436,20 +438,20 @@ async fn the_daily_backstop_trips_across_families(pool: PgPool) {
     let data = rig
         .gql(Some(&author.token), PREPARE_STANCE, stance(&target))
         .await;
-    assert_budget_refusal(&data, "prepareStance");
+    assert_rate_limit_refusal(&data, "prepareStance");
 }
 
-/// The handshake legs never consult the budget: a post that spends the
+/// The handshake legs never consult the rate limit: a post that spends the
 /// whole of it still seals, is approved, and lands, while the next
 /// prepare is refused.
 ///
-/// Only prepare spends the signing budget, so a write that spent the last of it still completes both signing legs and lands.
-/// ´claim:ratelimit:the-handshake-is-never-budgeted´
+/// Only prepare spends the signing rate limit, so a write that spent the last of it still completes both signing legs and lands.
+/// ´claim:ratelimit:the-handshake-is-never-rate-limited´
 #[sqlx::test(migrations = "../../migrations")]
-async fn submit_and_approve_are_never_budgeted(pool: PgPool) {
+async fn submit_and_approve_are_never_rate_limited(pool: PgPool) {
     let rig = WireRig::new(
         pool,
-        budget(|b| {
+        limits(|b| {
             b.post = window(1);
             b.any = window(1);
         }),
@@ -464,9 +466,9 @@ async fn submit_and_approve_are_never_budgeted(pool: PgPool) {
     rig.close_and_ingest().await;
 
     let data = rig
-        .gql(Some(&author.token), PREPARE_POST, post("over budget"))
+        .gql(Some(&author.token), PREPARE_POST, post("over rate limit"))
         .await;
-    assert_budget_refusal(&data, "preparePost");
+    assert_rate_limit_refusal(&data, "preparePost");
 }
 
 /// An application ready for approval: registered through a fresh link of
@@ -543,13 +545,13 @@ fn approvals(ids: &[&str]) -> Value {
 /// window of one is refused before either applicant is approved, and one
 /// of them then fits.
 ///
-/// Approvals spend a budget of their own per vouch, and a batch it cannot carry is refused before anyone is approved.
-/// ´claim:ratelimit:approvals-spend-their-own-budget´
+/// Approvals spend a rate limit of their own per vouch, and a batch it cannot carry is refused before anyone is approved.
+/// ´claim:ratelimit:approvals-spend-their-own-rate-limit´
 #[sqlx::test(migrations = "../../migrations")]
-async fn approval_budget_trips_as_write_rule_failed(pool: PgPool) {
+async fn approval_rate_limit_trips_as_write_rule_failed(pool: PgPool) {
     let rig = WireRig::new(
         pool,
-        budget(|b| {
+        limits(|b| {
             b.approval = Window {
                 limit: 1,
                 window_secs: 86_400.0,
@@ -567,7 +569,7 @@ async fn approval_budget_trips_as_write_rule_failed(pool: PgPool) {
             approvals(&[&first, &second]),
         )
         .await;
-    assert_budget_refusal(&data, "approveApplicants");
+    assert_rate_limit_refusal(&data, "approveApplicants");
 
     let data = rig
         .gql(
@@ -583,7 +585,7 @@ async fn approval_budget_trips_as_write_rule_failed(pool: PgPool) {
 /// A relay list that answers to the longest batch: the daily backstop
 /// lowered to three makes three the longest batch any prepare can stage.
 fn backstop_of_three() -> RateLimitConfig {
-    budget(|b| {
+    limits(|b| {
         b.any = Window {
             limit: 3,
             window_secs: 86_400.0,
@@ -600,7 +602,7 @@ fn relay_entries(list: &str, count: usize) -> Value {
 }
 
 /// No relay list may be longer than the longest batch one prepare can
-/// stage under the signing budget: past it the list is refused whole at
+/// stage under the signing rate limit: past it the list is refused whole at
 /// its own field, before a single entry is read; at it, every entry is
 /// read and answered for itself.
 ///
@@ -655,7 +657,7 @@ async fn a_list_past_the_longest_batch_is_bad_input_on_the_list(pool: PgPool) {
 }
 
 /// The same application named twice is one vouch: it is priced, charged
-/// and prepared once, so a budget of one carries it. Named twice with
+/// and prepared once, so a rate limit of one carries it. Named twice with
 /// different stances it is refused at the second naming rather than
 /// either pick being dropped silently.
 ///
@@ -665,7 +667,7 @@ async fn a_list_past_the_longest_batch_is_bad_input_on_the_list(pool: PgPool) {
 async fn a_repeated_application_is_charged_once(pool: PgPool) {
     let rig = WireRig::new(
         pool,
-        budget(|b| {
+        limits(|b| {
             b.approval = Window {
                 limit: 1,
                 window_secs: 86_400.0,
@@ -704,12 +706,12 @@ async fn a_repeated_application_is_charged_once(pool: PgPool) {
 /// The longest batch is the widest netting or approval window, never
 /// below a full creation batch and never above the daily backstop.
 ///
-/// The longest batch one prepare can stage follows the signing budget's windows.
-/// ´claim:ratelimit:the-longest-batch-follows-the-budget´
+/// The longest batch one prepare can stage follows the signing rate limit's windows.
+/// ´claim:ratelimit:the-longest-batch-follows-the-rate-limit´
 #[test]
-fn the_longest_batch_follows_the_budget() {
-    assert_eq!(SigningBudget::default().longest_batch(), 1000);
-    let mut tight = SigningBudget::UNLIMITED;
+fn the_longest_batch_follows_the_rate_limit() {
+    assert_eq!(SigningRateLimit::default().longest_batch(), 1000);
+    let mut tight = SigningRateLimit::UNLIMITED;
     tight.stance = window(2);
     tight.claim = window(2);
     tight.approval = window(2);

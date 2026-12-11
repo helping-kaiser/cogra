@@ -51,6 +51,7 @@ import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default"
 import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
+import { forgetDidntSignRows } from "@/lib/didnt-sign/rows";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { forgetKeptWords } from "@/lib/report/report-problem";
@@ -172,6 +173,7 @@ export function SettingsView({
   seals = sealedDraftStore,
   carried = carriedExpectationStore,
   forgetKept = forgetKeptPicks,
+  forgetDidntSign = forgetDidntSignRows,
   forgetSeenRecord = (account: string) => forgetSeen(seenRecord, account),
   erase = eraseEverything,
   leave = hardNavigate,
@@ -184,6 +186,12 @@ export function SettingsView({
   carried?: Pick<CarriedExpectationStore, "forget">;
   /** Drops one account's kept picks from this browser (`stance/kept-picks.ts`). */
   forgetKept?: (account: string) => Promise<void>;
+  /**
+   * Drops one account's `Didn't sign` rows (`didnt-sign/rows.ts`): the
+   * don't-remember purge only. `Sign out, keep them locked` never touches
+   * them; the lock seals them with the draft (SignOutConfirm.md:19).
+   */
+  forgetDidntSign?: (account: string) => Promise<void>;
   /** Drops one account's seen record and watermark from this browser. */
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
@@ -453,6 +461,15 @@ export function SettingsView({
     if (accountId !== null) {
       try {
         await forgetKept(accountId);
+      } catch {
+        // sign-out proceeds regardless
+      }
+    }
+    // The `Didn't sign` rows are the draft's tier too, and go with the key
+    // (DidntSign.md:45; `didnt-sign/rows.ts`).
+    if (accountId !== null) {
+      try {
+        await forgetDidntSign(accountId);
       } catch {
         // sign-out proceeds regardless
       }

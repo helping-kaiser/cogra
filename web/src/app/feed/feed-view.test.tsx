@@ -9,6 +9,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { securityNotices } from "@/lib/session/security-notices";
 import { settleReaderState } from "@/lib/session/reader-state";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
+import {
+  addDidntSignRow,
+  listDidntSignRows,
+  markDidntSignInFlight,
+  type NewDidntSignRow,
+} from "@/lib/didnt-sign/rows";
+import { buttonClassName } from "@/lib/ui/button";
 import { createTokenStore } from "@/lib/session/token-store";
 import { toBase64 } from "@/lib/crypto/bytes";
 import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
@@ -2588,5 +2595,217 @@ describe("a profile change that did not land", () => {
       const postNotice = screen.getByTestId("compose-expired");
       expect(postNotice.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
+  });
+});
+
+// Feed.md:3-11, ApplicantFeed.md:3: the door to `Didn't sign` — the reader's
+// own rows counted in the title, `Review` opening the page, the last head
+// card, and no control that dismisses it (`didnt-sign/rows.ts`).
+describe("the Didn't sign door card (Feed.md:3)", () => {
+  const ROW: NewDidntSignRow = {
+    kind: "opinion",
+    name: "A post about rivers",
+    mark: { kind: "cover", url: null },
+    pressedAt: Date.now(),
+    retry: { kind: "none" },
+  };
+  const staged = (writeId: string, kind: NewDidntSignRow["kind"] = "opinion"): NewDidntSignRow => ({
+    ...ROW,
+    kind,
+    retry: { kind: "staged", writeIds: [writeId], expectation: { kind: "expectation", writes: [], netting: [] } },
+  });
+  const stagedWrites = (states: Record<string, string | null>, asked: string[] = []) =>
+    gqlLink.query("StagedWrite", ({ variables }) => {
+      asked.push(variables.id as string);
+      const state = states[variables.id as string];
+      return HttpResponse.json({
+        data: {
+          stagedWrite:
+            state === null || state === undefined
+              ? null
+              : {
+                  __typename: "StagedWrite",
+                  id: variables.id,
+                  state,
+                  carried: false,
+                  family: "STANCE",
+                  canonicalProposal: "AA==",
+                  verifiedAct: null,
+                  record: null,
+                },
+        },
+      });
+    });
+
+  beforeEach(() => {
+    searchParams = new URLSearchParams();
+    replace.mockReset();
+    window.localStorage.removeItem("cogra.profileChangeFate.acct-1");
+  });
+
+  it("the sidecars and the registry name it", () => {
+    expect(lawOf("Feed")).toContain(
+      "ALWAYS feed.didntSign stands at the feed's head, titled 1 thing didn't sign. or {n} things didn't sign., GIVEN the Didn't sign page holds at least one row, and no control dismisses it",
+    );
+    expect(lawOf("Feed")).toContain(
+      "ALWAYS feed.didntSign is the last of the head cards, after the security notice, the applicant's cards and the vouch card, directly above the feed's own lines and posts",
+    );
+    expect(lawOf("ApplicantFeed")).toContain(
+      "ALWAYS feed.didntSign stands under the applicant's own cards, the last of the head cards, as on the member's feed",
+    );
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    for (const board of ["Feed", "ApplicantFeed"]) {
+      expect(Object.keys(registry.screens[board]!.nodes)).toEqual(
+        expect.arrayContaining(["feed.didntSign", "feed.didntSign.title", "feed.didntSign.review"]),
+      );
+    }
+  });
+
+  it("stands nothing while no row stands", async () => {
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(screen.queryByTestId(byNode("feed.didntSign"))).toBeNull();
+  });
+
+  it("reads 1 thing didn't sign. with Review opening the page, and no dismiss", async () => {
+    await addDidntSignRow("acct-1", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const card = await screen.findByTestId(byNode("feed.didntSign"));
+    expect(within(card).getByTestId(byNode("feed.didntSign.title"))).toHaveTextContent(/^1 thing didn't sign\.$/);
+    expect(within(card).getByRole("heading", { name: "1 thing didn't sign." })).toBeInTheDocument();
+    const review = within(card).getByTestId(byNode("feed.didntSign.review"));
+    expect(review).toHaveTextContent(/^Review$/);
+    expect(review).toHaveAttribute("href", "/didnt-sign");
+    // Small and filled, `Open the draft`'s place (Feed.md:9).
+    expect(review.className).toBe(buttonClassName({ size: "sm" }));
+    // No control dismisses it: Review is its one control.
+    expect(within(card).getAllByRole("link")).toHaveLength(1);
+    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("counts every row: {n} things didn't sign.", async () => {
+    await addDidntSignRow("acct-1", ROW);
+    await addDidntSignRow("acct-1", ROW);
+    await addDidntSignRow("acct-1", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    expect(await screen.findByTestId(byNode("feed.didntSign.title"))).toHaveTextContent(/^3 things didn't sign\.$/);
+  });
+
+  it("counts the reader's own rows alone: another account's stay hidden (SignOutConfirm.md:41)", async () => {
+    await addDidntSignRow("acct-2", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(screen.queryByTestId(byNode("feed.didntSign"))).toBeNull();
+  });
+
+  it("stands no in-flight act: its wait stands where it lands, not here", async () => {
+    await markDidntSignInFlight("acct-1", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(screen.queryByTestId(byNode("feed.didntSign"))).toBeNull();
+  });
+
+  it("is the last head card: under the security notice, the applicant's cards and the did-not-land card, over the posts", async () => {
+    searchParams = new URLSearchParams("compose=expired");
+    await addDidntSignRow("acct-1", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler());
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    const card = await screen.findByTestId(byNode("feed.didntSign"));
+    const first = await screen.findByTestId(byNode("feed.card", "p1"));
+    for (const head of [
+      screen.getByTestId("feed-security-notice"),
+      screen.getByTestId("feed-applicant-cards"),
+      screen.getByTestId("compose-expired"),
+    ]) {
+      expect(head.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("feed-list")).toContainElement(card);
+  });
+
+  it("goes when the last row leaves (Feed.md:11)", async () => {
+    await addDidntSignRow("acct-1", staged("w-taken"));
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWrites({ "w-taken": "RELAYING" }));
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    // The sweep reads the act taken: the row leaves, and the card with it.
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    await waitFor(() => expect(screen.queryByTestId(byNode("feed.didntSign"))).toBeNull());
+  });
+
+  it("sweeps on open: a waiting row stays, an expired profile change becomes its did-not-land card", async () => {
+    await addDidntSignRow("acct-1", staged("w-open"));
+    await addDidntSignRow("acct-1", staged("w-gone", "profileChange"));
+    const asked: string[] = [];
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      stagedWrites({ "w-open": "AWAITING_APPROVAL", "w-gone": "EXPIRED" }, asked),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId("compose-expired-profile");
+    await waitFor(() => expect(screen.getByTestId(byNode("feed.didntSign.title"))).toHaveTextContent("1 thing didn't sign."));
+    expect(asked.sort()).toEqual(["w-gone", "w-open"]);
+    // The did-not-land card stands above the door card.
+    const profile = screen.getByTestId("compose-expired-profile");
+    const card = screen.getByTestId(byNode("feed.didntSign"));
+    expect(profile.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("carries an expired post's row to the post's did-not-land card, as the wizard does", async () => {
+    await addDidntSignRow("acct-1", staged("w-post", "post"));
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWrites({ "w-post": null }));
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/feed\?compose=expired&at=\d+$/), { scroll: false }),
+    );
+  });
+
+  it("asks the server nothing for a row with nothing staged, and keeps it inside its hour", async () => {
+    const asked = vi.fn();
+    await addDidntSignRow("acct-1", ROW);
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", () => {
+        asked();
+        return HttpResponse.json({ data: { stagedWrite: null } });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.didntSign"));
+    await screen.findByTestId(byNode("feed.card", "p1"));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("stands under the applicant's own cards on the applicant's feed (ApplicantFeed.md:3)", async () => {
+    const applying: RegistrationProgress = {
+      kind: "awaitingApproval",
+      emailVerified: false,
+      keyAttached: true,
+      keyOnDevice: true,
+    };
+    const flow: RegistrationFlow = {
+      progress: () => applying,
+      subscribe: () => () => {},
+      ensureAdvancing: () => {},
+      consumeLanded: () => false,
+      reset: () => {},
+    };
+    await addDidntSignRow("acct-1", ROW);
+    server.use(...rankedFeed([post("p1", "First")]), meHandler("APPLICANT"));
+    renderWithProviders(<FeedView store={fakeIdentityStore()} />, { store: signedInStore(), flow });
+    const verify = await screen.findByTestId("feed.verifyCard");
+    const card = await screen.findByTestId(byNode("feed.didntSign"));
+    expect(screen.getByTestId("feed-applicant-cards")).toContainElement(verify);
+    expect(verify.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card).toHaveTextContent("1 thing didn't sign.");
   });
 });

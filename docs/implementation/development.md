@@ -92,9 +92,9 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_RESET_PER_EMAIL` | `3` | Password-reset requests per submitted email per hour (trips silently) |
 | `RATE_LIMIT_RESEND_PER_EMAIL` | `5` | Verification resends per submitted email per hour (trips silently) |
 | `RATE_LIMIT_CONFIRM_PER_IP` | `30` | Token confirmations per IP per 15 min |
-| `RATE_LIMIT_EMAIL_CHANGE_REQUEST_PER_ACCOUNT` | `5` | Email-change requests per account per hour — the mail budget, refused visibly as `RATE_LIMITED` |
+| `RATE_LIMIT_EMAIL_CHANGE_REQUEST_PER_ACCOUNT` | `5` | Email-change requests per account per hour — the mail rate limit, refused visibly as `RATE_LIMITED` |
 | `RATE_LIMIT_EMAIL_CHANGE_RESEND_PER_ACCOUNT` | `5` | Email-change resends per account per hour, refused the same way |
-| `RATE_LIMIT_DELETION_REQUEST_PER_ACCOUNT` | `5` | Account-deletion requests (Resend included) per account per hour — the mail budget, refused visibly as `RATE_LIMITED` ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
+| `RATE_LIMIT_DELETION_REQUEST_PER_ACCOUNT` | `5` | Account-deletion requests (Resend included) per account per hour — the mail rate limit, refused visibly as `RATE_LIMITED` ([auth.md "Rate limiting"](auth.md#rate-limiting)) |
 | `RATE_LIMIT_EMAIL_CHANGE_CODE_TRIES` | `5` | Wrong codes before an email-change code is disabled until a resend ([auth.md "Email change"](auth.md#email-change)) |
 | `RATE_LIMIT_DEVICE_LOCK_ISSUE_PER_ACCOUNT` | `10` | Device-lock issues per account per hour, refused visibly as `RATE_LIMITED` ([auth.md "Device lock"](auth.md#device-lock)) |
 | `RATE_LIMIT_DEVICE_LOCK_LIVE_CAP` | `32` | Live device locks one account may hold at once, refused the same way |
@@ -102,7 +102,7 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_UPLOAD_PER_ACCOUNT` | `60` | Media uploads per account per hour — uploading is not an act, so this is the only cost control media has |
 | `RATE_LIMIT_MARK_SEEN_PER_ACCOUNT` | `600` | `markSeen` calls per account per hour — the seen-list never compacts, so this bounds how fast a script can grow it; refused as `RATE_LIMITED` ([api-spec.md "Private viewer state"](api-spec.md#private-viewer-state)) |
 | `RATE_LIMIT_REPORT_PER_ACCOUNT` | `10` | Content reports (`sendReport`) per account per day — each one mails an inbox people read; refused as `RATE_LIMITED`, nothing mailed ([api-spec.md "Auth and accounts"](api-spec.md#auth-and-accounts)) |
-| `RATE_LIMIT_SIGN_POST` | `200` | The signing budget ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
+| `RATE_LIMIT_SIGN_POST` | `200` | The signing rate limit ([api-spec.md "Conventions"](api-spec.md#conventions)), refused as `WRITE_RULE_FAILED`: Post genesis acts per account per hour |
 | `RATE_LIMIT_SIGN_COMMENT` | `300` | Comment genesis acts per account per hour |
 | `RATE_LIMIT_SIGN_EDIT` | `200` | Edit records (Post, Comment, profile) per account per hour |
 | `RATE_LIMIT_SIGN_STANCE` | `1000` | Opinion and Affinity acts, severance counter-records included, per account per hour |

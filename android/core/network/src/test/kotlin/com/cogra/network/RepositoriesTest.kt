@@ -260,7 +260,7 @@ class RepositoriesTest {
 
     // ResetNew.md:43, auth.md "Password reset" step 3 — the read-only check
     // decides the landing: live, spent (one answer for used, expired and
-    // unknown), and the token-confirmation budget refusing visibly.
+    // unknown), and the token-confirmation rate limit refusing visibly.
     @Test
     fun theResetLinkCheckAnswersLiveSpentOrRateLimited() = runTest {
         val account = AccountRepositoryImpl(client, guard())

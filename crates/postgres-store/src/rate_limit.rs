@@ -1,10 +1,10 @@
 //! ´mod:module:rate-limit´
 //!
 //! Throttle state — the auth endpoints' limits (auth.md "Rate limiting")
-//! and the signing budget (api-spec.md "Conventions") — the SQL half of
+//! and the signing rate limit (api-spec.md "Conventions") — the SQL half of
 //! the api crate's ratelimit module.
 //!
-//! Counted limits, budget charges, and the login backoff share the
+//! Counted limits, rate-limit charges, and the login backoff share the
 //! `auth_rate_limits` table; every state change is an atomic upsert, so
 //! concurrent attempts never race.
 
@@ -60,7 +60,7 @@ pub struct Charge<'a> {
 /// the whole set back. Returns whether the set was charged.
 ///
 /// Unlike `count_in_window`, a refusal spends nothing — the charge is a
-/// budget the caller waits out, not an attempt being counted against a
+/// limit the caller waits out, not an attempt being counted against a
 /// guesser. Rows are locked in `(scope, key)` order, so two concurrent
 /// sets over the same windows cannot deadlock.
 pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<bool, sqlx::Error> {

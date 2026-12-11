@@ -217,7 +217,7 @@ mutation SetPreferences($input: SetPreferencesInput!) {
 }
 
 # A wrong password and a malformed address refuse as userErrors; a spent
-# account mail budget, and a run of wrong passwords, are a transport-tier
+# account mail rate limit, and a run of wrong passwords, are a transport-tier
 # RATE_LIMITED.
 mutation RequestEmailChange($input: RequestEmailChangeInput!) {
   requestEmailChange(input: $input) {
@@ -287,7 +287,7 @@ query EmailChangeLinkCheck($token: String!) {
 # Account deletion (auth.md "Self-service deletion"). The member path
 # mails a link and schedules nothing; `accountDeletion` is non-null only
 # once a deletion is confirmed — and on a request made while one already
-# is, which changes nothing. A spent deletion mail budget is a
+# is, which changes nothing. A spent deletion mail rate limit is a
 # transport-tier RATE_LIMITED. `deletionPath` is the server's read of which
 # deletion verb answers (IMMEDIATE, BY_LINK or LOCKED); clients never
 # re-derive it from `application.*`.

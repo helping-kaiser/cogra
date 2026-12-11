@@ -253,8 +253,8 @@ async fn graphql_handler(
 ///
 /// The socket peer is never substituted. A deployment that names a
 /// forwarded header has said the peer is the proxy, not the client: a
-/// fallback would key every such request's rate-limit budget by the
-/// proxy's or a sibling container's address, one shared budget an
+/// fallback would key every such request's rate limit by the
+/// proxy's or a sibling container's address, one shared limit an
 /// attacker could exhaust for everyone, and would hide a proxy that
 /// stopped setting the header instead of saying so.
 ///
@@ -372,8 +372,8 @@ fn over_the_body_limit(err: &(dyn std::error::Error + 'static)) -> bool {
 /// scalar values, each at most six bytes once JSON-encoded (a `\u00XX`
 /// escape): about 75 KB with its document, topics and citations. The
 /// widest request of all is a relay carrying the longest batch one
-/// prepare can stage under the shipped signing budget
-/// ([`ratelimit::SigningBudget::longest_batch`], 1 000): about 256 bytes
+/// prepare can stage under the shipped signing rate limit
+/// ([`ratelimit::SigningRateLimit::longest_batch`], 1 000): about 256 bytes
 /// an entry — a staged-write id and a base64 pre-commitment of two 32-byte
 /// nonces and a 64-byte signature — so about 258 KB. 384 KiB is the
 /// smallest multiple of 64 KiB above the 1.5× floor over it, and it

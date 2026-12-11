@@ -3666,7 +3666,7 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 [[package]]
 name = "regexml"
 version = "0.2.2"
-source = "git+https://github.com/helping-kaiser/regexml?rev=feddb83dfdacceff2e81e86e7618ca31acccf910#feddb83dfdacceff2e81e86e7618ca31acccf910"
+source = "git+https://github.com/helping-kaiser/regexml?rev=6d4f06da4209896f4c4840071f9f95ee2cce1fec#6d4f06da4209896f4c4840071f9f95ee2cce1fec"
 dependencies = [
  "ahash",
  "enum_dispatch",
