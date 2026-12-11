@@ -227,9 +227,11 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
     fun whatAFreshSigningStagesIsTheRowsBeforeItsFirstSignatureLeaves() = runTest(dispatcher) {
         val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
         writes.submitGate = CompletableDeferred()
-        val retry = backgroundScope.async { retries(backgroundScope).retry(TEST_PROFILE_ID, row.id) }
+        val retrying = retries(this)
+        val retry = async { retrying.retry(TEST_PROFILE_ID, row.id) }
         dispatcher.scheduler.advanceUntilIdle()
 
+        assertThat(listOf(media.calls, profiles.prepareCalls, viewer.reads)).containsExactly(1, 1, 1).inOrder()
         // The first signature is out and has not answered: the row already asks w1 again.
         assertThat(writes.submits).containsExactly("w1")
         assertThat((rows.rows(TEST_PROFILE_ID).single().retry as DidntSignRetry.Staged).writeIds).containsExactly("w1")
