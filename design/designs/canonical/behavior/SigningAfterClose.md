@@ -34,7 +34,11 @@ ALWAYS a wait line of this pattern stands until its act answers, and never fades
 
 WHEN the signing is refused for a staged citation or tag GIVEN the surface was closed -> the post stands as a row on DidntSign as any failure does AND the post's draft carries the refusal to its seal at the next press
 
-WHEN the app opens again GIVEN it was closed while a signing was in flight -> the signing's wait shows where it lands, and its failure on DidntSign, as this pattern draws it
+WHEN the app opens again GIVEN it was closed while a signing was in flight -> the server is asked once what became of the signing AND NEVER the device sends it again by itself, the row's Retry on DidntSign being the only re-send (jakob 2026-12-11)
+
+WHEN the server answers that the signing was taken GIVEN the app asked it on opening again -> nothing shows but the act where it lands
+
+WHEN the server answers anything else GIVEN the app asked it on opening again -> the act stands as a row on DidntSign AND the feed's head carries the door card
 
 WHEN a profile or picture change's signing has not answered GIVEN its seal was closed -> the reader's own profile stands as it was AND the line under its head reads Signing… in the pending marker's quiet register
 

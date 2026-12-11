@@ -12,7 +12,7 @@ ALWAYS Back reads Close and the X is named Close GIVEN Sign and publish was pres
 
 WHEN the signing has not answered 5s after the press -> the subline under the total reads Still signing — the network is slow right now. AND NEVER a progress indicator appears
 
-WHEN the app opens again GIVEN it was closed while a signing was in flight -> the signing's outcome shows where the act lands, as SigningAfterClose draws it
+WHEN the app opens again GIVEN it was closed while a signing was in flight -> the server is asked once what became of the signing, as SigningAfterClose draws it AND NEVER the seal sends it again by itself
 
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the place of Sign and publish AND everything above the foot stays as it was
 
