@@ -32,7 +32,7 @@
    would meet on `FeedKinds`, which carries the wiring, drawn whole in a tall
    `FRAME`. */
 
-export const FRAME = { width: 390, height: 1600 };
+export const FRAME = { width: 390, height: 1784 };
 
 const NEWEST_PICTURE = [SALTMAPS_TAGGED[1], SALTMAPS_TAGGED[2]];
 
