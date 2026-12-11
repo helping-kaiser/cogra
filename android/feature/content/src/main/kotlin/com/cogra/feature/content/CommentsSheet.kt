@@ -495,6 +495,8 @@ private fun ThreadRefs(
         onOpenActor = { handle -> depart { onOpenActor(handle) } },
         onOpenPost = { id -> depart { onOpenPost(id) } },
         testTagPrefix = "comment_${comment.id}",
+        // The thread's sheet is the one `postDetail.refsSheet` (Saved.md:39).
+        registered = POST_DETAIL / "refsSheet",
         stacked = true,
     )
 }

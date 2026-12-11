@@ -302,11 +302,11 @@ class HostedCardsTest {
             )
         }
         host { it.comment(listed, cards, replies, null) }
-        compose.onNodeWithTag("profile_comment_c1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         compose.onNodeWithTag("profile_comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("profile_comment_c1_refs_sheet").assertExists()
-        compose.onNodeWithTag("profile_comment_c1_refs_reference_l1-user-mira").performClick()
-        compose.onNodeWithTag("profile_comment_c1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         assertThat(opened).containsExactly("actor:mira")
     }
 
@@ -325,8 +325,8 @@ class HostedCardsTest {
             .assertTextEquals("· 2 references")
         assertThat(reads.asked).isEmpty()
         compose.onNodeWithTag("profile_comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("profile_comment_c1_refs_reference_l1-user-mira").assertExists()
-        compose.onNodeWithTag("profile_comment_c1_refs_reference_l1-user-ada").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:2").assertExists()
         assertThat(reads.asked).containsExactly(ReferenceContentKind.COMMENT to "c1")
     }
 
@@ -338,7 +338,7 @@ class HostedCardsTest {
         compose.onNodeIn("profile.posts.card:p1", "profile.posts.card.tagsLine.counts", useUnmergedTree = true)
             .assertTextEquals("· 1 reference")
             .performClick()
-        compose.onNodeWithTag("profile_post_p1_refs_reference_l1-user-mira").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         assertThat(reads.asked).containsExactly(ReferenceContentKind.POST to "p1")
     }
 
@@ -377,12 +377,12 @@ class HostedCardsTest {
             it.comment(listed, DataNode("tagPage") / "commentCard", replies, null)
         }
         compose.onNodeWithTag("tagPage_comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("tagPage_comment_c1_refs_topic_rust", useUnmergedTree = true)
+        compose.onNodeWithTag("postDetail.refsSheet.tag:rust", useUnmergedTree = true)
             .assertHasNoClickAction()
             .performClick()
-        compose.onNodeWithTag("tagPage_comment_c1_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
         assertThat(opened).isEmpty()
-        compose.onNodeWithTag("tagPage_comment_c1_refs_reference_l1-user-mira").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").performClick()
         assertThat(opened).containsExactly("actor:mira")
     }
 

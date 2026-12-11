@@ -149,7 +149,7 @@ class ThreadDoorsBackTest {
         raiseThreadFrom("postDetail.card")
 
         openRefs()
-        tap("comment_c1_refs_topic_$TAG")
+        tap("postDetail.refsSheet.tag:$TAG")
         waitUntil { onTop<Topic>() }
         assertThat(navController.currentBackStackEntry?.toRoute<Topic>()?.from).isEqualTo(TOPIC_FROM_COMMENTS)
         backArrow("tagPage.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
@@ -158,7 +158,7 @@ class ThreadDoorsBackTest {
         waitForTag(THREAD_CARD)
 
         openRefs()
-        tap("comment_c1_refs_reference_$ADA_TARGET")
+        tap("postDetail.refsSheet.reference:1")
         waitUntil { onProfile("ada") }
         assertThat(navController.currentBackStackEntry?.toRoute<Profile>()?.from).isEqualTo(COMMENTS_ORIGIN)
         backArrow("profile.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
@@ -179,7 +179,7 @@ class ThreadDoorsBackTest {
         raiseThreadFrom("postDetail.card")
 
         openRefs()
-        tap("comment_c1_refs_reference_$CITED_TARGET")
+        tap("postDetail.refsSheet.reference:2")
         waitUntil { onDetail("p2") }
         assertThat(navController.currentBackStackEntry?.toRoute<PostDetail>()?.from).isEqualTo(POST_FROM_COMMENTS)
         backArrow("postDetail.header.back").assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
@@ -335,7 +335,7 @@ class ThreadDoorsBackTest {
 
     private fun openRefs() {
         tap("comment_c1_topics_counts")
-        waitForTag("comment_c1_refs_topic_$TAG")
+        waitForTag("postDetail.refsSheet.tag:$TAG")
     }
 
     // -- the world --

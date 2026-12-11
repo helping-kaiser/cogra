@@ -652,6 +652,8 @@ private fun CommentTopicsLine(
             onOpenActor = onOpenActor,
             onOpenPost = onOpenPost,
             testTagPrefix = testTagPrefix,
+            // One sheet wherever a card raises it (FeedKinds.md:41, History.md:67, Saved.md:41, TagPage.md:37).
+            registered = POST_DETAIL / "refsSheet",
         )
     }
 }

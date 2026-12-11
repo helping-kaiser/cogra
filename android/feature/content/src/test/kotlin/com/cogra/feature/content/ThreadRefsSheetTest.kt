@@ -75,9 +75,9 @@ class ThreadRefsSheetTest {
     @Test
     fun theCountRaisesTheSheetOverTheThread() {
         thread()
-        compose.onNodeWithTag("comment_c1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_sheet").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet").assertExists()
         // The thread stands beneath it.
         compose.onNodeWithTag("detail_add_comment").assertExists()
     }
@@ -86,8 +86,8 @@ class ThreadRefsSheetTest {
     fun aCitedPostsRowOpensThePostAndLeavesTheThreadsPlace() {
         thread()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").performClick()
-        compose.onNodeWithTag("comment_c1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         assertThat(opened).containsExactly("post:p7")
         assertThat(departed).isEqualTo(1)
     }
@@ -96,7 +96,7 @@ class ThreadRefsSheetTest {
     fun aTagRowOpensTheTagsPage() {
         thread()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_topic_saltmaps").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet.tag:saltmaps").performClick()
         assertThat(opened).containsExactly("topic:saltmaps")
     }
 
@@ -122,7 +122,7 @@ class ThreadRefsSheetTest {
         reads.answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p7"))))
         thread(counted(1))
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         assertThat(reads.asked).containsExactly(ReferenceContentKind.COMMENT to "c1")
     }
 
@@ -132,10 +132,10 @@ class ThreadRefsSheetTest {
         thread(counted(1))
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         // A row leaves and drops the sheet; the count raises it again.
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").performClick()
-        compose.onNodeWithTag("comment_c1_refs_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").performClick()
+        compose.onNodeWithTag("postDetail.refsSheet").assertDoesNotExist()
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         assertThat(reads.asked).hasSize(2)
     }
 
@@ -148,11 +148,11 @@ class ThreadRefsSheetTest {
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
         compose.onNodeWithTag("comment_c1_refs_loading").assertTextEquals("Loading…")
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertDoesNotExist()
         // The tags are on the card already and never wait.
-        compose.onNodeWithTag("comment_c1_refs_topic_saltmaps").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.tag:saltmaps").assertExists()
         gate.complete(Unit)
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         compose.onNodeWithTag("comment_c1_refs_loading").assertDoesNotExist()
     }
 
@@ -163,10 +163,10 @@ class ThreadRefsSheetTest {
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("comment_c1_refs_error")
             .assertTextEquals("Can't reach the server. Check the connection and retry.")
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertDoesNotExist()
         reads.answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p7"))))
         compose.onNodeWithTag("comment_c1_refs_retry").performClick()
-        compose.onNodeWithTag("comment_c1_refs_reference_l1-p7").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
         compose.onNodeWithTag("comment_c1_refs_error").assertDoesNotExist()
         assertThat(reads.asked).hasSize(2)
     }
@@ -180,7 +180,7 @@ class ThreadRefsSheetTest {
             ),
         )
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("comment_c1_refs_topic_roads").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.tag:roads").assertExists()
         compose.onNodeWithTag("comment_c1_refs_loading").assertDoesNotExist()
         compose.onNodeWithTag("comment_c1_refs_error").assertDoesNotExist()
         assertThat(reads.asked).isEmpty()
