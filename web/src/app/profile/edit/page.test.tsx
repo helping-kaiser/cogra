@@ -7,8 +7,6 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
-import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
-import { PICTURE_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -1035,10 +1033,10 @@ describe("ProfileEditPage", () => {
       expect(seen.input).toBeUndefined();
     });
 
-    // HT-19, ruled: the avatar takes the SAME cap post media takes, in the same
-    // words — and on the encoded bytes, so the downscale keeps it unreachable
-    // for an ordinary photo. The reader hears it before anything is uploaded.
-    it("holds the avatar to the picture cap, in the composer's own words", async () => {
+    // Round 87 (AvatarCrop, avatarCrop.refusal loses too-big; jakob 2026-12-11):
+    // a picture is never refused for its size on the device, so even an encode
+    // over ten mebibytes goes to the server, whose own answer is what speaks.
+    it("never refuses the avatar for its size, an encode over ten mebibytes uploading", async () => {
       installEncoder();
       // An encode that lands over the cap — the case the check exists for.
       class Fat {
@@ -1051,7 +1049,7 @@ describe("ProfileEditPage", () => {
         }
         async convertToBlob({ type }: { type: string }) {
           return new Blob(
-            [new Uint8Array(new ArrayBuffer(PICTURE_MAX_BYTES + 1)) as BlobPart],
+            [new Uint8Array(new ArrayBuffer(11 * 1024 * 1024)) as BlobPart],
             { type },
           );
         }
@@ -1073,10 +1071,8 @@ describe("ProfileEditPage", () => {
       await pickThroughCrop();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      expect(await screen.findByTestId("profile-edit-refused")).toHaveTextContent(
-        TOO_BIG_PICTURE,
-      );
-      expect(upload).not.toHaveBeenCalled();
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(/too big/)).toBeNull();
       expect(push).not.toHaveBeenCalled();
     });
   });

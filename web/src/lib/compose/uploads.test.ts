@@ -7,16 +7,19 @@ import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { HttpResponse } from "msw/http";
 import { CENTERED } from "@/lib/ui2/media/crop";
-import { PICTURE_MAX_BYTES, POST_VIDEO_MAX_BYTES } from "@/lib/ui2/media/caps";
+import { POST_VIDEO_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { createGuard, type AuthGuard } from "@/lib/session/guard";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { Refresher } from "@/lib/session/refresher";
 import { gqlLink, startMswServer } from "@/test/msw";
-import { COMMENT_SCALE, POST_SCALE, TOO_BIG_PICTURE } from "./pick";
+import { COMMENT_SCALE, POST_SCALE } from "./pick";
 import { ECHO_MISMATCH, runUpload, runVideoUpload, waitingAssets } from "./uploads";
 import type { AssetUpload, CoverAsset, PickedAsset } from "./wizard";
 
 const mswServer = startMswServer();
+
+/** Over the server's ten-mebibyte still cap, which the device never weighs. */
+const ELEVEN_MIB = 11 * 1024 * 1024;
 
 // The remux is mocked: it is covered on its own in `strip-video.test.ts`, and
 // Node cannot run a real one. What matters here is that the upload path calls
@@ -369,15 +372,14 @@ describe("runUpload", () => {
     await expect(runUpload(clientAnswering({}), guard, asset, 1, () => {})).resolves.toBeUndefined();
   });
 
-  // HT-17: the cap lives HERE, on the encoded bytes, so a camera original three
-  // times over it is uploaded happily once the encode has shrunk it — and the
-  // board's own sentence still stands for the case that survives oversized.
-  it("weighs the ENCODED bytes against the cap, not the picked file", async () => {
+  // HT-17: a camera original far over ten mebibytes is uploaded happily once
+  // the encode has shrunk it — the picked file is never weighed.
+  it("never weighs the picked file", async () => {
     encodable();
     const client = clientEchoing("m");
     const huge: PickedAsset = {
       ...asset,
-      file: new Blob([new Uint8Array(new ArrayBuffer(PICTURE_MAX_BYTES + 1)) as BlobPart]),
+      file: new Blob([new Uint8Array(new ArrayBuffer(ELEVEN_MIB)) as BlobPart]),
     };
     const { seen, step } = steps();
 
@@ -386,7 +388,11 @@ describe("runUpload", () => {
     expect(seen.at(-1)).toEqual(done("m"));
   });
 
-  it("speaks the board's sentence when the encode itself lands over the cap", async () => {
+  // ComposePickedErrors.md:15, ReplyPictures.md (round 87, jakob 2026-12-11):
+  // a picture is weighed as CoGra encodes it and never refused for its size,
+  // so even an encode over ten mebibytes goes to the server, whose own answer
+  // is the only refusal.
+  it("never refuses a picture for its size, an encode over ten mebibytes included", async () => {
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({ width: 100, height: 100, close: () => {} })),
@@ -400,20 +406,19 @@ describe("runUpload", () => {
         return { drawImage: () => {} };
       }
       async convertToBlob({ type }: { type: string }) {
-        return new Blob([new Uint8Array(new ArrayBuffer(PICTURE_MAX_BYTES + 1)) as BlobPart], {
+        return new Blob([new Uint8Array(new ArrayBuffer(ELEVEN_MIB)) as BlobPart], {
           type,
         });
       }
     }
     vi.stubGlobal("OffscreenCanvas", Fat);
-    const client = clientAnswering({ uploadMedia: { media: { id: "m" }, userErrors: [] } });
+    const client = clientEchoing("m");
     const { seen, step } = steps();
 
     await runUpload(client, guard, asset, 1, step);
 
-    // Not retryable: the same source encodes to the same bytes next time.
-    expect(seen.at(-1)).toEqual({ kind: "failed", message: TOO_BIG_PICTURE, retryable: false });
-    expect((client.mutate as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    expect(seen.at(-1)).toMatchObject({ kind: "done", mediaId: "m" });
+    expect((client.mutate as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
   });
 });
 
@@ -833,8 +838,8 @@ describe("runVideoUpload", () => {
 
   // THE CAP IS WEIGHED ON WHAT IS SENT (jakob 2026-09-23). The pick lets an
   // over-cap clip in wherever this browser can encode it down, so the size
-  // question is answered here, on the stripped bytes — the picture path's
-  // `TOO_BIG_PICTURE`, in the destination's own video sentence.
+  // question is answered here, on the stripped bytes, in the destination's
+  // own video sentence.
   it("refuses in the destination's words when what would be sent is over its cap", async () => {
     encodable();
     const over = { size: CAP + 1, type: "video/mp4" } as Blob;

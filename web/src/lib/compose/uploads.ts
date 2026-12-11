@@ -28,11 +28,10 @@ import {
 import type { Outcome, UserError } from "@/lib/api/outcome";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
-import { pictureTooBig } from "@/lib/ui2/media/caps";
 import { compressVideo } from "@/lib/ui2/media/compress-video";
 import { encodeForUpload } from "@/lib/ui2/media/encode-image";
 import { stripVideoMetadata } from "@/lib/ui2/media/strip-video";
-import { TOO_BIG_PICTURE, type PickScale } from "./pick";
+import type { PickScale } from "./pick";
 import { SERVER_REFUSED, type AssetUpload, type CoverAsset, type PickedAsset } from "./wizard";
 
 export type UploadStep = (next: AssetUpload) => void;
@@ -216,11 +215,6 @@ export async function runUpload(
     });
     return;
   }
-  if (pictureTooBig(encoded.blob)) {
-    // Not retryable: the same source encodes to the same bytes next time.
-    step({ kind: "failed", message: TOO_BIG_PICTURE, retryable: false });
-    return;
-  }
   let uploadDigest: string;
   try {
     uploadDigest = await uploadDigestOf(encoded.blob);
@@ -328,8 +322,6 @@ export async function runVideoUpload(
     // No ratio: a cover is not cropped to the post's shape — it is the clip's
     // own frame, or a picture the author chose, and either keeps its shape.
     encoded = await encodeForUpload(cover.file);
-    // Hashed whether or not it is then over the cap: a still's digest is
-    // cheap, and the cap check below needs no second path for it.
     coverDigest = await uploadDigestOf(encoded.blob);
   } catch {
     // Retryable for the picture's reason (`runUpload`): the cover was read
@@ -338,13 +330,8 @@ export async function runVideoUpload(
     onVideo({ kind: "failed", message: "The cover didn't upload.", retryable: true });
     return;
   }
-  // A cover is an ordinary still and rides the still cap, on the encoded bytes
-  // exactly as a picture does.
-  if (pictureTooBig(encoded.blob)) {
-    onCover({ kind: "failed", message: TOO_BIG_PICTURE, retryable: false });
-    onVideo({ kind: "failed", message: "The cover didn't upload.", retryable: true });
-    return;
-  }
+  // A cover is an ordinary still, weighed as CoGra encodes it, and never
+  // refused for its size here (ComposePickedErrors.md:15; jakob 2026-12-11).
 
   onCover({ kind: "uploading" });
   await guard.prime();

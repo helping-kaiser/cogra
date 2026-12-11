@@ -23,7 +23,6 @@ import { clipOutlook } from "@/lib/ui2/media/compress-video";
 import { isAnimatedGif } from "@/lib/ui2/media/gif";
 import {
   COMMENT_VIDEO_MAX_BYTES,
-  PICTURE_MAX_BYTES,
   POST_VIDEO_MAX_BYTES,
   megabytes,
 } from "@/lib/ui2/media/caps";
@@ -56,11 +55,8 @@ export type PickOutcome = {
 // nowhere else, so a reader is told the limit at the moment it matters instead
 // of being warned in advance about a file they may never pick.
 //
-// The picture sentence is spoken by the UPLOAD (`runUpload`, and the avatar's
-// own resolve), never by this screening: a picture is weighed as CoGra encodes
-// it, refused at its upload and never in the pick's list (ComposeUploading.md,
-// ReplyPictures.md, ComposePickedErrors.md; jakob 2026-12-09).
-export const TOO_BIG_PICTURE = `That picture is too big — a picture can be up to ${megabytes(PICTURE_MAX_BYTES)}.`;
+// A picture has no such sentence: it is weighed as CoGra encodes it and never
+// refused for its size (ComposePickedErrors.md:15; jakob 2026-12-09, 2026-12-11).
 /** The unknown format's line, drawn by ComposePickedErrors. */
 export const UNREADABLE = "That file isn't a picture or a video CoGra can read.";
 

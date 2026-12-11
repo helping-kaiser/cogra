@@ -345,8 +345,10 @@ describe("a comment's video", () => {
     draw();
     await pickFiles([aVideo(60 * 1024 * 1024)]);
 
-    expect(await screen.findByTestId("reply-refusals")).toHaveTextContent(
-      "That video is too big — a comment's video can be up to 50 MB.",
+    // Read raw: jest-dom's toHaveTextContent folds a no-break space into a
+    // plain one, and the size never parting from its unit is the point (C5).
+    expect((await screen.findByTestId("reply-refusals")).textContent).toContain(
+      "That video is too big — a comment's video can be up to 50\u00A0MB.",
     );
     // And the composer is untouched: a refused file never joined it.
     expect(screen.getByTestId("reply-add-media")).toBeInTheDocument();

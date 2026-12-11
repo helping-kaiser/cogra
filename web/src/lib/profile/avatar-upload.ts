@@ -17,12 +17,10 @@ import type { ApolloClient } from "@apollo/client";
 import { echoes, uploadDigestOf, uploadMedia } from "@/lib/api/media-api";
 import type { MediaSelection } from "@/lib/api/profile-api";
 import type { MediaLedger } from "@/lib/compose/payload-expectation";
-import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
 import { ECHO_MISMATCH } from "@/lib/compose/uploads";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
 import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
-import { pictureTooBig } from "@/lib/ui2/media/caps";
 import type { Crop } from "@/lib/ui2/media/crop";
 import { encodeForUpload } from "@/lib/ui2/media/encode-image";
 
@@ -55,7 +53,7 @@ export type PictureUpload =
     }
   | PictureProblem;
 
-/** The device's leg: the picture in the framing its crop gave it, encoded and weighed. */
+/** The device's leg: the picture in the framing its crop gave it, encoded. */
 export async function encodeProfilePicture(picked: {
   readonly file: Blob;
   readonly crop: Crop;
@@ -68,9 +66,8 @@ export async function encodeProfilePicture(picked: {
   } catch {
     return { kind: "problem", message: UNREADABLE_PICTURE, refused: true };
   }
-  // HT-19: an avatar is a picture and takes the picture cap, in the composer's
-  // own words and at the same moment — on the encoded bytes, before they go.
-  if (pictureTooBig(encoded.blob)) return { kind: "problem", message: TOO_BIG_PICTURE, refused: true };
+  // A picture is never refused for its size on the device: the crop draws no
+  // too-big reading (round 87, `avatarCrop.refusal` keys `gif` and `unreadable`).
   return { kind: "encoded", blob: encoded.blob, uploadDigest };
 }
 

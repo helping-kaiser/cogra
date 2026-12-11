@@ -8,11 +8,11 @@
 // edit's Change picture (:63) — rather than at Next.
 //
 // WHAT IS ASKED HERE, AND WHAT IS NOT. A video, or a file this browser cannot
-// decode, is "a file nothing here reads as a picture" (:59); a GIF of more
-// than one frame is the moving GIF (:55); a still GIF passes and is converted
-// by the encode like any picture (:57). The picture cap (:53) is NOT asked
-// here: it governs the ENCODED bytes (`caps.ts`, `pictureTooBig`), which do
-// not exist until the crop's framing is cut, so it is still weighed at Next.
+// decode, is "a file nothing here reads as a picture" (:57); a GIF of more
+// than one frame is the moving GIF (:53); a still GIF passes and is converted
+// by the encode like any picture (:55). A picture is never refused for its
+// size, here or at Next (round 87: `avatarCrop.refusal` keeps `gif` and
+// `unreadable` alone).
 //
 // The picture joins as its own bytes (`holdBytes`): a picker's `File` is a
 // handle that may stop reading before the crop's Next encodes it.
@@ -23,7 +23,7 @@ import { isAnimatedGif } from "@/lib/ui2/media/gif";
 /** The crop's line for a file it cannot read as a picture, a video included (AvatarCrop.jsx, copy-voice). */
 export const UNREADABLE_AVATAR = "That file isn't a picture CoGra can read.";
 
-/** The crop's line for a moving GIF — the composer's own words (AvatarCrop.md:55). */
+/** The crop's line for a moving GIF — the composer's own words (AvatarCrop.md:53). */
 export const MOVING_GIF_AVATAR = ANIMATED_GIF;
 
 /** What a pick became: the picture to frame, or the line the empty crop reads. */
