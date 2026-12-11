@@ -266,10 +266,10 @@ export function DidntSignView() {
     }
   };
 
-  if (rows === null) return <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col" />;
+  if (rows === null) return <main className="mx-auto flex w-full max-w-2xl flex-col" />;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
+    <main className="mx-auto flex w-full max-w-2xl flex-col">
       <PageHeader title={DIDNT_SIGN_TITLE} backHref={BACK_HREF} backLabel="Back" backScroll={false} node={part(PAGE, "header")} />
       <div className="flex flex-1 flex-col gap-4 px-6 pb-6 pt-2">
         {rows.length === 0 ? (
