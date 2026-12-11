@@ -2061,6 +2061,10 @@ describe("the release that never commits", () => {
     });
     const explanation = screen.getByTestId(`${PREFIX}-explanation`);
     expect(explanation.querySelectorAll("p")).toHaveLength(4);
+    // Every text a `?` shows in place in a pad is content (design/readme.md:611,
+    // round 87): each of its lines selectable, the pad's controls not.
+    for (const line of explanation.querySelectorAll("p")) expect(line).toHaveClass("cg-selectable");
+    expect(screen.getByTestId(`${PREFIX}-explain`).className).not.toContain("cg-selectable");
     expect(explanation).toHaveTextContent("Letting go changes nothing. Set signs it, Cancel leaves without signing.");
     expect(explanation).toHaveTextContent("that's why the two faces can differ.");
     expect(explanation).toHaveTextContent("Walk it back takes everything you've said to nothing.");
@@ -4087,6 +4091,8 @@ describe("the alternate inputs", () => {
     });
     const lines = screen.getByTestId("stance-alt-explanation");
     expect(lines.querySelectorAll("p")).toHaveLength(4);
+    // Its help is content, as every `?` text is (design/readme.md:611, round 87).
+    for (const line of lines.querySelectorAll("p")) expect(line).toHaveClass("cg-selectable");
     expect(lines).toHaveTextContent("Two values, not one.");
     expect(lines).toHaveTextContent("Nothing is signed until you press Sign it.");
   });

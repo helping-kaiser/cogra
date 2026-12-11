@@ -402,7 +402,9 @@ export function PostCard({
           <p
             ref={holdDescription}
             {...testAttributes(part(node, "description"), `${testId}-description`)}
-            className={`text-body-medium text-on-surface-variant ${WRITTEN} ${
+            // The words under a picture post's pictures are content on its
+            // own page (design/readme.md:611; jakob 2026-12-11, b2).
+            className={`${detail ? "cg-selectable " : ""}text-body-medium text-on-surface-variant ${WRITTEN} ${
               detail || open ? "" : "line-clamp-2"
             }`}
           >

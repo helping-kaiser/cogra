@@ -1705,7 +1705,7 @@ export function StanceControl({
           <div data-testid={`${testIdPrefix}-explanation`} className="flex flex-col gap-2">
             {helpLines.map((line, index) =>
               typeof line === "string" ? (
-                <p key={index} className="m-0 text-body-small text-on-surface-variant">
+                <p key={index} className="cg-selectable m-0 text-body-small text-on-surface-variant">
                   {line}
                 </p>
               ) : (

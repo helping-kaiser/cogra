@@ -117,9 +117,15 @@ export function LicenseTerms({
   license,
   testId,
   node,
+  selectable = false,
 }: {
   license: License;
   testId: string;
+  /**
+   * Content, not chrome: the `License terms` sheet's terms are a legal text a
+   * reader may copy (design/readme.md:611; jakob 2026-12-11, b2).
+   */
+  selectable?: boolean;
   /**
    * The registered inset (`feed.licenseSheet.terms`, `postDetail.licenseSheet.terms`);
    * it then names the block instead of `testId`, and each row is its keyed `axis`.
@@ -128,7 +134,7 @@ export function LicenseTerms({
 }) {
   return (
     <div
-      className="flex flex-col gap-2 rounded-medium border border-outline-variant p-3"
+      className={`${selectable ? "cg-selectable " : ""}flex flex-col gap-2 rounded-medium border border-outline-variant p-3`}
       {...testAttributes(node, testId)}
     >
       <div className="flex items-baseline justify-between gap-2">
