@@ -850,12 +850,16 @@ fn regexp_reaches_its_pattern_through_a_rule_reference() {
 /// — never a panic, and never a silent `false`
 /// (´dec:xchg:regexp-engine´).
 ///
+/// The witness is `(a+)+b` against two hundred characters, which needs
+/// 6 788 710 operations to answer (measured 2026-12-11), far above the
+/// seam's budget of 100 000.
+///
 /// A pattern exhausting the seam's budget is a located mismatch naming the budget and the pattern, never a panic.
 /// ´claim:satisfaction:an-exhausted-pattern-budget-is-a-mismatch´
 #[test]
 fn an_exhausted_regexp_budget_is_a_located_mismatch() {
     let theory = theory_of(r#"tstr .regexp "(a+)+b""#);
-    let subject = "a".repeat(30);
+    let subject = "a".repeat(200);
     let verdict = satisfies(&document_of(text(&subject)), &theory);
 
     let mismatches = mismatches(verdict);
