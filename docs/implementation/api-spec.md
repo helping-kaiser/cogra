@@ -3745,8 +3745,10 @@ type PreparePayload {
  answer is recorded — the host may hold it and order the act. It
  reads so from the send on: during the device's own open approveActs
  call, and after a lost answer, when the act's fate is unknown. A
- device never retires or re-prepares a write in this state; re-sending
- the same approval settles it (RELAYING, or a refusal), and so does
+ device never retires or re-prepares a write in this state; the
+ server sends the same approval again itself, backing off, until the
+ host answers, and the device may send it again too; the answer
+ settles it (RELAYING, or a refusal: AWAITING_APPROVAL), and so does
  its landing; the collection expires it only when a dependency it
  declares can never land. RELAYING: approved and submitted for
  ordering;

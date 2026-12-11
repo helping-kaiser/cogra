@@ -28,8 +28,8 @@
 //   signs afresh a second time.
 // - `none` — no Retry (DidntSign.md:37).
 //
-// THE FEEDERS PLUG IN HERE. No surface writes such a row yet; each feeder's
-// own change registers how its rows sign afresh (`registerDidntSignFeeder`)
+// THE FEEDERS PLUG IN HERE (`didnt-sign-sync.tsx`, the profile change first):
+// each feeder registers how its rows sign afresh (`registerDidntSignFeeder`)
 // and what its kind's landing shows (`registerDidntSignKind`): the snackbar
 // "as the act's own landing does" (DidntSign.md:29), never one of the page's
 // own, and the door a row's body opens (DidntSign.md:33).
@@ -84,8 +84,14 @@ export type DidntSignFeeder = {
    * Omitted, no first try is ever adopted.
    */
   rebuild?(writes: readonly StagedWriteView[], row: DidntSignRow): Expectation | null;
-  /** Signs the row's act afresh from what it kept; taken when it relays or landed. */
-  signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<Exclude<RetryAnswer, "waiting">>;
+  /**
+   * Signs the row's act afresh from what it kept; taken when it relays or
+   * landed. `waiting` when the feeder found, before signing anything, that
+   * the row must read otherwise and rewrote it itself (the profile change's
+   * picture refused on its way up, DidntSign.md:37): the page then leaves
+   * the row as the feeder wrote it.
+   */
+  signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<RetryAnswer>;
 };
 
 /** The feeder name a `kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:63). */
@@ -180,6 +186,46 @@ async function askAgain(
 }
 
 /**
+ * What the server holds of a row's first try, as its feeder recognises it:
+ * nothing alive; every alive write relaying or landed (the act was taken);
+ * or alive writes still to be signed, with their prepare-time expectation
+ * where the feeder can rebuild it (null where it cannot).
+ */
+export type FirstTryReading =
+  | { readonly kind: "none" }
+  | { readonly kind: "taken" }
+  | {
+      readonly kind: "alive";
+      readonly writeIds: readonly string[];
+      readonly expectation: Expectation | null;
+    };
+
+/**
+ * Reads a row's first try out of the account's staged writes
+ * (`User.stagedWrites`, every state) — the one reading the page's Retry and
+ * the store's sweep share, so both adopt, take or give up the same act.
+ */
+export function readFirstTry(
+  row: DidntSignRow,
+  feeder: DidntSignFeeder,
+  writes: readonly StagedWriteView[],
+): FirstTryReading {
+  const own = new Set(row.retry.kind === "kept" ? row.retry.writeIds : []);
+  // The server lists newest first; a batch is signed in the order it was
+  // prepared, oldest first.
+  const firstTry = writes
+    .filter((write) => alive(write) && (own.has(write.id) || feeder.firstTry(write, row)))
+    .reverse();
+  if (firstTry.length === 0) return { kind: "none" };
+  if (firstTry.every((write) => TAKEN.has(write.state))) return { kind: "taken" };
+  return {
+    kind: "alive",
+    writeIds: firstTry.map((write) => write.id),
+    expectation: feeder.rebuild?.(firstTry, row) ?? null,
+  };
+}
+
+/**
  * Signs the row's act again — the same signing, or a fresh one only when
  * nothing of the first try is alive — and answers whether it was taken.
  */
@@ -190,28 +236,21 @@ export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Pro
 
   const feeder = feederOf(row);
   if (feeder === undefined) return "failedAgain";
-  const own = new Set(retry.kind === "kept" ? retry.writeIds : []);
   const read = await deps.pending().catch((cause: unknown) => ({ kind: "failed" as const, cause }));
   if (read.kind !== "success") return "failedAgain";
-  // The server lists newest first; a batch is signed in the order it was
-  // prepared, oldest first.
-  const firstTry = read.value
-    .filter((write) => alive(write) && (own.has(write.id) || feeder.firstTry(write, row)))
-    .reverse();
-  if (firstTry.length > 0) {
-    // SOMETHING OF THE FIRST TRY IS ALIVE: that same signing is continued,
-    // never a second one beside it (seam 650 point 2). Relaying or landed,
-    // the act was taken.
-    if (firstTry.every((write) => TAKEN.has(write.state))) return "taken";
-    // Otherwise the row adopts it: its writes and their prepare-time
-    // expectation become the row's Retry, then they are asked again.
-    const expectation = feeder.rebuild?.(firstTry, row) ?? null;
+  const firstTry = readFirstTry(row, feeder, read.value);
+  // SOMETHING OF THE FIRST TRY IS ALIVE: that same signing is continued,
+  // never a second one beside it (seam 650 point 2). Relaying or landed,
+  // the act was taken.
+  if (firstTry.kind === "taken") return "taken";
+  if (firstTry.kind === "alive") {
     // A feeder that cannot rebuild the expectation cannot ask the same
     // signing again, and must not start another: the row stands as it was.
-    if (expectation === null) return "waiting";
-    const ids = firstTry.map((write) => write.id);
-    await deps.restage(ids, expectation);
-    return askAgain(ids, expectation, deps);
+    if (firstTry.expectation === null) return "waiting";
+    // Otherwise the row adopts it: its writes and their prepare-time
+    // expectation become the row's Retry, then they are asked again.
+    await deps.restage(firstTry.writeIds, firstTry.expectation);
+    return askAgain(firstTry.writeIds, firstTry.expectation, deps);
   }
   try {
     return await feeder.signAfresh(row, { account: deps.account, staged: deps.restage });

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes\n         SET sent_approval_signature = NULL, approval_resend_at = NULL,\n             approval_resend_delay_secs = NULL, held_approval_signature = NULL,\n             updated_at = NOW()\n         WHERE id = $1 AND ($2::text IS NULL OR xmin::text = $2)\n           AND (sent_approval_signature IS NOT NULL OR held_approval_signature IS NOT NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02d16e5639f08861d254f8f91ae0c18a8b31a9b383833adc6058f2cd7e2a38c6"
+}

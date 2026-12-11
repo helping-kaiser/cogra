@@ -2882,3 +2882,482 @@ async fn a_second_edit_prepare_while_the_first_awaits_approval_is_refused(pool: 
         .await;
     assert_eq!(post["post"]["title"]["value"], "First title");
 }
+
+/// How a [`Scripted`] host answers an approval.
+#[derive(Clone, Copy)]
+enum HostScript {
+    /// As the stand-in answers.
+    Answers,
+    /// A transport failure, the host never seeing the approval.
+    Lost,
+    /// A definite refusal: the act is unknown to the host.
+    Refuses,
+}
+
+/// A host that answers every approval as its script says, after pausing
+/// `pause` — wide enough for two callers to meet — and counting the
+/// approvals that reach it. Everything else is the stand-in's.
+struct Scripted {
+    inner: api::l1::StandInBoundary,
+    script: HostScript,
+    pause: std::time::Duration,
+    calls: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Scripted {
+    fn new(rig: &Rig, script: HostScript) -> Self {
+        Self {
+            inner: api::l1::StandInBoundary(rig.standin.clone()),
+            script,
+            pause: std::time::Duration::ZERO,
+            calls: Arc::default(),
+        }
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl L1Boundary for Scripted {
+    async fn seal(&self, submission: Submission) -> Result<SealedAct, BoundaryError> {
+        self.inner.seal(submission).await
+    }
+
+    async fn approve(&self, witness: ApprovalWitness) -> Result<(), BoundaryError> {
+        tokio::time::sleep(self.pause).await;
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match self.script {
+            HostScript::Answers => self.inner.approve(witness).await,
+            HostScript::Lost => Err(BoundaryError::Substrate("timed out".into())),
+            HostScript::Refuses => Err(BoundaryError::UnknownAct(witness.act_id.to_string())),
+        }
+    }
+
+    async fn epochs_since(&self, after: i64) -> Result<Vec<EpochPackage>, BoundaryError> {
+        self.inner.epochs_since(after).await
+    }
+
+    async fn balance(&self, address: &str) -> Result<AccountBalance, BoundaryError> {
+        self.inner.balance(address).await
+    }
+
+    async fn host_public_key(&self) -> Result<Vec<u8>, BoundaryError> {
+        self.inner.host_public_key().await
+    }
+
+    async fn current_theta(&self) -> Result<Micro, BoundaryError> {
+        self.inner.current_theta().await
+    }
+
+    async fn max_payload_bytes(&self) -> Result<usize, BoundaryError> {
+        self.inner.max_payload_bytes().await
+    }
+
+    async fn request_admission_burn(
+        &self,
+        address: &str,
+        amount_micro: i64,
+        key: Uuid,
+    ) -> Result<BurnTicket, BoundaryError> {
+        self.inner
+            .request_admission_burn(address, amount_micro, key)
+            .await
+    }
+
+    async fn burn_settlement(&self, ticket: &BurnTicket) -> Result<BurnSettlement, BoundaryError> {
+        self.inner.burn_settlement(ticket).await
+    }
+
+    async fn drop_carriage(&self, act_ids: &[String]) -> Result<u64, BoundaryError> {
+        self.inner.drop_carriage(act_ids).await
+    }
+}
+
+/// What a staged row holds for the server's re-send.
+#[derive(Debug, PartialEq, Eq)]
+struct ResendRow {
+    bytes: Option<Vec<u8>>,
+    delay_secs: Option<i32>,
+    sends_open: i32,
+    due: bool,
+}
+
+impl Rig {
+    /// One post pre-signed, its write and its device's approval witness.
+    async fn signed_post(&self, token: &str, key: &ActorKey) -> (Uuid, Vec<u8>, String) {
+        let prepared = self.prepare_post(token, "Sent once", "asked again").await;
+        let signed = self
+            .pre_sign(token, key, &prepared["preparePost"]["writes"])
+            .await;
+        let host_key = self.standin.host_public_key().await.expect("host key");
+        let write = &signed[0];
+        let witness = write
+            .pre
+            .approve(key, &write.act, &host_key)
+            .expect("approves");
+        (
+            Uuid::parse_str(&write.id).expect("staged id"),
+            witness.approval_signature,
+            write.pre.proposal.body.act_id().to_string(),
+        )
+    }
+
+    async fn resend_row(&self, id: Uuid) -> ResendRow {
+        let (bytes, delay_secs, sends_open, due): (Option<Vec<u8>>, Option<i32>, i32, bool) =
+            sqlx::query_as(
+                "SELECT sent_approval_signature, approval_resend_delay_secs,
+                        approval_sends_open, COALESCE(approval_resend_at <= NOW(), FALSE)
+                 FROM staged_writes WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&self.pool)
+            .await
+            .expect("reads");
+        ResendRow {
+            bytes,
+            delay_secs,
+            sends_open,
+            due,
+        }
+    }
+
+    /// Lets every re-send back-off run out now, as the clock would.
+    async fn let_back_off_run_out(&self) {
+        sqlx::query(
+            "UPDATE staged_writes SET approval_resend_at = NOW() - INTERVAL '1 second'
+             WHERE approval_resend_at IS NOT NULL",
+        )
+        .execute(&self.pool)
+        .await
+        .expect("advances");
+    }
+
+    async fn host_status(&self, act_id: &str) -> Option<String> {
+        sqlx::query_scalar("SELECT status FROM l1_acts WHERE act_id = $1")
+            .bind(act_id)
+            .fetch_optional(&self.pool)
+            .await
+            .expect("reads")
+    }
+}
+
+/// The server keeps a relayed approval and asks the host again by itself:
+/// a write whose device's send got no answer settles at the first due
+/// pass, without the device, and its bytes are deleted. The stored bytes
+/// are the device's own, stored with the send's mark.
+///
+/// An unconfirmed write settles by the server's own re-send, without the device.
+/// ´claim:pending:the-server-re-send-settles-an-unconfirmed-write´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_server_resend_settles_an_unconfirmed_write(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, act_id) = rig.signed_post(&token, &key).await;
+    let lost = Scripted::new(&rig, HostScript::Lost);
+    assert!(matches!(
+        api::relay::submit_approval(&lost, &rig.pool, id, signature.clone()).await,
+        Err(api::relay::RelayError::OutcomeUnknown { .. })
+    ));
+    assert_eq!(
+        rig.resend_row(id).await,
+        ResendRow {
+            bytes: Some(signature),
+            delay_secs: Some(api::relay::RESEND_FIRST_DELAY_SECS),
+            sends_open: 1,
+            due: false,
+        }
+    );
+    assert_eq!(
+        rig.staged_state(&token, &id.to_string()).await,
+        "APPROVAL_UNCONFIRMED"
+    );
+
+    let host = api::l1::StandInBoundary(rig.standin.clone());
+    let early = api::relay::resend_approvals(&host, &rig.pool).await;
+    assert!(early.accepted.is_empty(), "nothing is due yet: {early:?}");
+    rig.let_back_off_run_out().await;
+    let pass = api::relay::resend_approvals(&host, &rig.pool).await;
+    assert_eq!(pass.accepted, vec![id], "{pass:?}");
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
+    assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("approved"));
+    assert_eq!(
+        rig.resend_row(id).await.bytes,
+        None,
+        "the bytes are deleted"
+    );
+
+    rig.close_and_ingest().await;
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "LANDED");
+}
+
+/// The crash between the store and the send: the mark and the bytes are
+/// one committed statement, and the server dies before the host is
+/// called. Nothing reached the host, yet the stored bytes let the next
+/// due pass send the approval — no device needed.
+///
+/// A send marked and never made is made by the server's re-send.
+/// ´claim:pending:a-send-marked-and-never-made-is-made-by-the-re-send´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_send_marked_and_never_made_is_made_by_the_resend(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, act_id) = rig.signed_post(&token, &key).await;
+    postgres_store::staged::mark_approval_sent(
+        &rig.pool,
+        id,
+        &signature,
+        api::relay::RESEND_FIRST_DELAY_SECS,
+    )
+    .await
+    .expect("marks");
+    assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("sealed"));
+
+    rig.let_back_off_run_out().await;
+    let pass =
+        api::relay::resend_approvals(&api::l1::StandInBoundary(rig.standin.clone()), &rig.pool)
+            .await;
+    assert_eq!(pass.accepted, vec![id], "{pass:?}");
+    assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("approved"));
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
+}
+
+/// A definite refusal of a re-send is recorded as a device's refused
+/// relay records it: the send's mark is taken back, the write reads
+/// AWAITING_APPROVAL, and the bytes are deleted, so it is never sent again.
+///
+/// A refused re-send takes the mark back and deletes the bytes.
+/// ´claim:pending:a-refused-re-send-takes-the-mark-back-and-deletes-the-bytes´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_resend_takes_the_mark_back_and_deletes_the_bytes(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, _) = rig.signed_post(&token, &key).await;
+    let lost = Scripted::new(&rig, HostScript::Lost);
+    let _ = api::relay::submit_approval(&lost, &rig.pool, id, signature).await;
+
+    rig.let_back_off_run_out().await;
+    let refusing = Scripted::new(&rig, HostScript::Refuses);
+    let pass = api::relay::resend_approvals(&refusing, &rig.pool).await;
+    assert_eq!(pass.refused, vec![id], "{pass:?}");
+    assert_eq!(
+        rig.resend_row(id).await,
+        ResendRow {
+            bytes: None,
+            delay_secs: None,
+            sends_open: 0,
+            due: false,
+        }
+    );
+    assert_eq!(
+        rig.staged_state(&token, &id.to_string()).await,
+        "AWAITING_APPROVAL"
+    );
+    rig.let_back_off_run_out().await;
+    api::relay::resend_approvals(&refusing, &rig.pool).await;
+    assert_eq!(refusing.calls(), 1, "a refused approval is not sent again");
+}
+
+/// An unreachable host is not asked every pass: each unknown outcome
+/// doubles the write's delay from the pass interval up to the five-minute
+/// cap, a pass before the delay runs out sends nothing, and the schedule
+/// lives in the row, so a pass of a freshly started process keeps it.
+///
+/// The re-send backs off from the pass interval to its cap, and the back-off survives a restart.
+/// ´claim:pending:the-re-send-backs-off-to-its-cap-across-restarts´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_resend_backs_off_to_its_cap_across_restarts(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, _) = rig.signed_post(&token, &key).await;
+    let lost = Scripted::new(&rig, HostScript::Lost);
+    let _ = api::relay::submit_approval(&lost, &rig.pool, id, signature).await;
+    assert_eq!(lost.calls(), 1);
+
+    let mut delays = Vec::new();
+    for _ in 0..10 {
+        rig.let_back_off_run_out().await;
+        let pass = api::relay::resend_approvals(&lost, &rig.pool).await;
+        assert_eq!(pass.unknown, vec![id], "{pass:?}");
+        let row = rig.resend_row(id).await;
+        assert!(!row.due, "the next re-send waits its delay");
+        delays.push(row.delay_secs.expect("a delay"));
+    }
+    assert_eq!(delays, vec![4, 8, 16, 32, 64, 128, 256, 300, 300, 300]);
+    assert_eq!(lost.calls(), 11);
+
+    let restarted = Scripted::new(&rig, HostScript::Answers);
+    let pass = api::relay::resend_approvals(&restarted, &rig.pool).await;
+    assert!(pass.accepted.is_empty(), "{pass:?}");
+    assert_eq!(restarted.calls(), 0, "the delay outlives the process");
+    assert_eq!(
+        rig.staged_state(&token, &id.to_string()).await,
+        "APPROVAL_UNCONFIRMED"
+    );
+}
+
+/// Two passes at once — two processes, or the loop and a CLI — never send
+/// the same write twice: the claim commits the next delay under the row
+/// version both read, so the second finds nothing to claim.
+///
+/// Two passes at once re-send a write once.
+/// ´claim:pending:two-passes-at-once-re-send-a-write-once´
+#[sqlx::test(migrations = "../../migrations")]
+async fn two_passes_at_once_resend_a_write_once(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, _) = rig.signed_post(&token, &key).await;
+    let _ = api::relay::submit_approval(
+        &Scripted::new(&rig, HostScript::Lost),
+        &rig.pool,
+        id,
+        signature,
+    )
+    .await;
+    rig.let_back_off_run_out().await;
+
+    let mut host = Scripted::new(&rig, HostScript::Answers);
+    host.pause = std::time::Duration::from_millis(300);
+    let (first, second) = tokio::join!(
+        api::relay::resend_approvals(&host, &rig.pool),
+        api::relay::resend_approvals(&host, &rig.pool),
+    );
+    assert_eq!(host.calls(), 1, "{first:?} {second:?}");
+    assert_eq!(first.accepted.len() + second.accepted.len(), 1);
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
+}
+
+/// The device's own re-send stays valid beside the server's: both send
+/// the same approval at once, the host's approve is idempotent, each
+/// answer is recorded as itself, the write reads RELAYING with no send
+/// left open, the next pass deletes the bytes, and the act lands once.
+///
+/// A device re-send racing the server's settles the write once.
+/// ´claim:pending:a-device-re-send-racing-the-server-s-settles-the-write-once´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_device_resend_racing_the_servers_settles_the_write_once(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let (id, signature, act_id) = rig.signed_post(&token, &key).await;
+    let _ = api::relay::submit_approval(
+        &Scripted::new(&rig, HostScript::Lost),
+        &rig.pool,
+        id,
+        signature.clone(),
+    )
+    .await;
+    rig.let_back_off_run_out().await;
+
+    let mut host = Scripted::new(&rig, HostScript::Answers);
+    host.pause = std::time::Duration::from_millis(300);
+    let (device, server) = tokio::join!(
+        api::relay::submit_approval(&host, &rig.pool, id, signature),
+        api::relay::resend_approvals(&host, &rig.pool),
+    );
+    device.expect("the device's re-send is answered");
+    assert!(server.errors.is_empty(), "{server:?}");
+    assert!(host.calls() >= 1);
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "RELAYING");
+    assert_eq!(rig.host_status(&act_id).await.as_deref(), Some("approved"));
+    assert!(
+        rig.approval_marks(&act_id).await.0,
+        "the acceptance is recorded"
+    );
+
+    let host = api::l1::StandInBoundary(rig.standin.clone());
+    api::relay::resend_approvals(&host, &rig.pool).await;
+    assert_eq!(rig.resend_row(id).await.bytes, None);
+    rig.close_and_ingest().await;
+    assert_eq!(rig.staged_state(&token, &id.to_string()).await, "LANDED");
+    let landed: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM mirror_records WHERE record_id = $1")
+            .bind(&act_id)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("counts");
+    assert_eq!(landed, 1);
+}
+
+/// The bytes go at every stop the row records, without a send: an
+/// acceptance recorded by the device's own relay, the act's landing, the
+/// write's expiry. A redaction's reap is no stop: the reduced act can
+/// still land, and its bytes stay.
+///
+/// The bytes are deleted at every stop the row records, without a re-send.
+/// ´claim:pending:the-bytes-are-deleted-at-every-recorded-stop´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_bytes_are_deleted_at_every_recorded_stop(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let host = Scripted::new(&rig, HostScript::Answers);
+
+    let (accepted, signature, _) = rig.signed_post(&token, &key).await;
+    api::relay::submit_approval(&host, &rig.pool, accepted, signature)
+        .await
+        .expect("relays");
+    assert!(rig.resend_row(accepted).await.bytes.is_some());
+    let pass = api::relay::resend_approvals(&host, &rig.pool).await;
+    assert_eq!(
+        pass.stopped,
+        vec![(accepted, api::relay::ResendStop::Accepted)]
+    );
+    assert_eq!(rig.resend_row(accepted).await.bytes, None);
+
+    let (landed, signature, _) = rig.signed_post(&token, &key).await;
+    let taken = LostAnswer {
+        inner: api::l1::StandInBoundary(rig.standin.clone()),
+        takes: true,
+    };
+    let _ = api::relay::submit_approval(&taken, &rig.pool, landed, signature).await;
+    rig.close_and_ingest().await;
+    assert_eq!(
+        rig.staged_state(&token, &landed.to_string()).await,
+        "LANDED"
+    );
+    assert_eq!(
+        rig.resend_row(landed).await.bytes,
+        None,
+        "the ingestion pass that promoted it deleted them"
+    );
+
+    let (reaped, signature, reaped_act) = rig.signed_post(&token, &key).await;
+    let lost = Scripted::new(&rig, HostScript::Lost);
+    let _ = api::relay::submit_approval(&lost, &rig.pool, reaped, signature).await;
+    let mut conn = rig.pool.acquire().await.expect("conn");
+    postgres_store::staged::reap_payload(&mut conn, &reaped_act)
+        .await
+        .expect("reaps");
+    drop(conn);
+    let (expired, signature, _) = rig.signed_post(&token, &key).await;
+    let _ = api::relay::submit_approval(&lost, &rig.pool, expired, signature).await;
+    sqlx::query("UPDATE staged_writes SET state = 'expired', expired_epoch = 0 WHERE id = $1")
+        .bind(expired)
+        .execute(&rig.pool)
+        .await
+        .expect("expires");
+    rig.let_back_off_run_out().await;
+    let pass = api::relay::resend_approvals(&host, &rig.pool).await;
+    assert_eq!(
+        pass.stopped,
+        vec![(expired, api::relay::ResendStop::Expired)],
+        "{pass:?}"
+    );
+    assert_eq!(rig.resend_row(expired).await.bytes, None);
+    assert_eq!(pass.accepted, vec![reaped], "a reaped write is re-sent");
+    assert!(
+        rig.resend_row(reaped).await.bytes.is_none(),
+        "and stops on its answer"
+    );
+    assert_eq!(
+        host.calls(),
+        2,
+        "the first write's own relay, and the reaped one's re-send"
+    );
+}

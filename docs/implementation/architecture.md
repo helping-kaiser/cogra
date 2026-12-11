@@ -344,9 +344,11 @@ system view of the five steps:
    commitments, not the seal, where the stand-in differs from the
    interface document
    ([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak))
-   — only then is the act orderable. The backend relays the approval and drives
-   retries across epoch boundaries. It records on the staged write
-   that an approval is being sent before it calls the host, and only
+   — only then is the act orderable. The backend checks the approval
+   as the host would, relays it and drives retries across epoch
+   boundaries. It records on the staged write
+   that an approval is being sent, with the approval itself, before
+   it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an
    unknown outcome leaves the write marked as possibly orderable,
    and the write reads `APPROVAL_UNCONFIRMED`, never
@@ -356,6 +358,14 @@ system view of the five steps:
    after the mark that is not a definite refusal is answered as
    `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
    ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
+   The ingestion pass then sends the stored approval again itself,
+   with a per-write back-off from the pass interval to five minutes,
+   until its stop rule ends it — today the host's answer, the
+   landing or the write's expiry, never a redaction's reap — and deletes
+   the stored approval at the stop
+   ([data-model.md "Staged writes"](data-model.md#staged-writes)).
+   The signing device may send the same approval again beside it:
+   the host's approve is idempotent.
    Both signatures cover the
    act, so the relay cannot alter it, and the stand-in refuses to
    seal a proposal whose key does not give the stated author, so
