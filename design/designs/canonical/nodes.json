@@ -9288,6 +9288,53 @@
         ]
       }
     },
+    "FeedTagShapes": {
+      "prefix": "feed",
+      "keys": {
+        "feed.tagCard": "the tag's id, the lowercase UUID the wire carries (the tag feed card)"
+      },
+      "nodes": {
+        "feed.tagCard": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.compose": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.score": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.score.value": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.share": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance.anchor": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.actionRow.stance.anchor.face": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.leftOut": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.mark": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.name": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ],
+        "feed.tagCard.through": [
+          "87d8a8c2-81b0-42ec-b9cc-ff0ab4df86dd"
+        ]
+      }
+    },
     "FeedUnread": {
       "prefix": "feed",
       "keys": {
