@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -166,7 +167,8 @@ internal fun LicenseSheet(
                 .padding(horizontal = Space.x6)
                 .padding(bottom = Space.x6),
         ) {
-            LicenseTerms(license, "${testTag}_terms", node?.div("terms"))
+            // The License terms sheet is a legal text: selectable (design/readme.md §4, jakob 2026-12-11, b2).
+            SelectionContainer { LicenseTerms(license, "${testTag}_terms", node?.div("terms")) }
         }
     }
 }

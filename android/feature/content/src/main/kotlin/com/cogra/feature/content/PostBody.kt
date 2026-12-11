@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -166,6 +167,14 @@ internal fun PostBody(
      * (FeedCommentShapes.md, the caption's precedent).
      */
     wordsClampLines: Int = TEXT_BODY_CLAMP_LINES,
+    /**
+     * The words are content, selectable with the platform's own selection: a
+     * post's on its own page, the words under a picture post's pictures there
+     * included, and a comment's where it stands in its own thread. On a list's
+     * card they are the card's text, chrome (design/readme.md §4; jakob
+     * 2026-12-09, 2026-12-11, b2).
+     */
+    selectable: Boolean = false,
 ) {
     if (removal != null || isRemoved(content, attachments, attachmentsStatus)) {
         RemovedBody(removal, moderation, testTagPrefix, modifier, node)
@@ -186,6 +195,7 @@ internal fun PostBody(
         wordsClampLines = wordsClampLines,
         // The detail reads its words at `body-large` (`PostCard.jsx:235`).
         detailWords = surface == BodySurface.Post && !collapsed,
+        selectable = selectable,
     )
 
     val body: @Composable () -> Unit = {
@@ -296,28 +306,33 @@ private fun Caption(
     // BODY FIRST, DESCRIPTION UNDER IT: two fields, one visible join — the
     // text block's `--space-1` seam (`PostCard.jsx:252-253, 295`).
     if (words != null || shownDescription != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
-            words?.let {
-                ClampedText(
-                    text = it,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = wordsStyle,
-                    maxLines = if (clamping) reading.wordsClampLines else Int.MAX_VALUE,
-                    onClampedLayout = { folds -> if (clamping) wordsFold = folds },
-                    testTag = node.partTag("body", "${testTagPrefix}_words"),
-                )
-            }
-            shownDescription?.let {
-                ClampedText(
-                    text = it,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (clamping) DESCRIPTION_CLAMP_LINES else Int.MAX_VALUE,
-                    onClampedLayout = { folds -> if (clamping) descriptionFold = folds },
-                    testTag = node.partTag("description", "${testTagPrefix}_description"),
-                )
+        val texts: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
+                words?.let {
+                    ClampedText(
+                        text = it,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = wordsStyle,
+                        maxLines = if (clamping) reading.wordsClampLines else Int.MAX_VALUE,
+                        onClampedLayout = { folds -> if (clamping) wordsFold = folds },
+                        testTag = node.partTag("body", "${testTagPrefix}_words"),
+                    )
+                }
+                shownDescription?.let {
+                    ClampedText(
+                        text = it,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = if (clamping) DESCRIPTION_CLAMP_LINES else Int.MAX_VALUE,
+                        onClampedLayout = { folds -> if (clamping) descriptionFold = folds },
+                        testTag = node.partTag("description", "${testTagPrefix}_description"),
+                    )
+                }
             }
         }
+        // Content is selectable where it stands on its own page or thread; the
+        // opener below stays chrome (design/readme.md §4).
+        if (reading.selectable) SelectionContainer { texts() } else texts()
     }
     // Only where there is something folded away (`PostCard.jsx`) — a media
     // post's caption included: the master's "always" under a caption is a
@@ -548,6 +563,8 @@ private fun DataNode?.partTag(part: String, fallback: String): String = this?.di
  * its words at [wordsClampLines]; [detailWords] at the detail's `body-large`.
  */
 private data class CaptionReading(
+    /** The words and description are content a person may select (design/readme.md §4). */
+    val selectable: Boolean = false,
     val collapsed: Boolean,
     val wordsClampLines: Int,
     val detailWords: Boolean,

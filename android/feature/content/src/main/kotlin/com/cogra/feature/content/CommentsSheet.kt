@@ -1171,6 +1171,8 @@ private fun CommentCardBody(
             SensitiveSource.Platform
         },
         sensitiveReason = comment.sensitiveReason,
+        // A comment's words in its own thread are content: selectable (design/readme.md §4).
+        selectable = true,
     )
     // The same one line a post wears (`CommentCard.jsx`).
     TopicsLine(

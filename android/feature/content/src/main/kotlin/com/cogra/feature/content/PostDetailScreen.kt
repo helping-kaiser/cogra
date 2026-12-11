@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1057,11 +1058,14 @@ private fun DetailCard(
             // so it never clamps.
             val title: @Composable () -> Unit = {
                 post.title.value?.takeIf { it.isNotEmpty() }?.let { title ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.dataNode(card / "title"),
-                    )
+                    // The title is content on the post's own page: selectable (design/readme.md §4).
+                    SelectionContainer {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.dataNode(card / "title"),
+                        )
+                    }
                 }
             }
             // Media, words and description are one region because the veil
@@ -1082,6 +1086,7 @@ private fun DetailCard(
                     onOpenMedia = onOpenMedia,
                     revealed = revealed,
                     onReveal = onReveal,
+                    selectable = true,
                 )
             }
             DetailCardFoot(
