@@ -1472,3 +1472,144 @@ async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
         .await
         .expect("relays");
 }
+
+/// Seals a staged write and marks its approval sent with the device's
+/// witness, as the relay does just before it calls the host — and nothing
+/// more: the host never sees it, as after a crash right after the mark.
+async fn seal_and_mark(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
+    let boundary = StandInBoundary(rig.standin.clone());
+    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
+    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
+    let sealed =
+        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
+            .await
+            .expect("seals");
+    let host_key = rig.standin.host_public_key().await.expect("host key");
+    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
+    staged::mark_approval_sent(
+        &rig.pool,
+        staged_id,
+        &witness.approval_signature,
+        api::relay::RESEND_FIRST_DELAY_SECS,
+    )
+    .await
+    .expect("marks");
+}
+
+/// The owner's ruling (a) of 2026-12-11: an approval in doubt is re-sent
+/// after its author's account was deleted. The execution reduces the
+/// in-flight profile revision and post — their words leave the rows —
+/// and keeps the stored approvals; the server's re-send reads only the act
+/// identifier and those bytes, so the host takes both, and both land
+/// reduced: no row shows the late name, the post reads removed by the
+/// account, and every carriage row of theirs holds nothing.
+///
+/// An approval in doubt is re-sent after the author's account is deleted, and its act lands reduced.
+/// ´claim:deletion:an-approval-in-doubt-is-re-sent-after-the-execution´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_approval_in_doubt_is_resent_after_the_execution(pool: PgPool) {
+    let rig = rig(pool);
+    let sol = member(&rig, "sol").await;
+    let profile = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_PROFILE,
+            json!({ "input": { "displayName": "Late Name" } }),
+        )
+        .await;
+    no_errors(&profile["prepareProfileUpdate"]);
+    let prepared = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_POST,
+            json!({ "input": {
+                "title": "A title",
+                "content": "Words in doubt.",
+                "license": { "attribution": 1.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+            }}),
+        )
+        .await;
+    no_errors(&prepared["preparePost"]);
+    let node = prepared["preparePost"]["node"]
+        .as_str()
+        .expect("node")
+        .to_string();
+    let ids: Vec<Uuid> = profile["prepareProfileUpdate"]["writes"]
+        .as_array()
+        .expect("writes")
+        .iter()
+        .chain(prepared["preparePost"]["writes"].as_array().expect("writes"))
+        .map(|w| Uuid::parse_str(w["id"].as_str().expect("id")).expect("uuid"))
+        .collect();
+    for id in &ids {
+        seal_and_mark(&rig, &sol.key, *id).await;
+    }
+
+    confirmed(&rig, &sol.token, &sol.email, true).await;
+    pass_deadline(&rig, sol.id).await;
+    assert_eq!(tick(&rig).await.executed, vec![sol.id]);
+    let in_doubt = |sql: &'static str| {
+        let ids = ids.clone();
+        let pool = rig.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sql)
+                .bind(&ids)
+                .fetch_one(&pool)
+                .await
+                .expect("counts")
+        }
+    };
+    assert_eq!(
+        in_doubt(
+            "SELECT COUNT(*) FROM staged_writes WHERE id = ANY($1)
+               AND payload_reaped_at IS NOT NULL AND sent_approval_signature IS NOT NULL"
+        )
+        .await,
+        ids.len() as i64,
+        "the execution reduced the acts and kept their stored approvals"
+    );
+
+    sqlx::query("UPDATE staged_writes SET approval_resend_at = NOW() WHERE id = ANY($1)")
+        .bind(&ids)
+        .execute(&rig.pool)
+        .await
+        .expect("the back-off runs out");
+    let pass = api::relay::resend_approvals(&StandInBoundary(rig.standin.clone()), &rig.pool).await;
+    assert!(pass.errors.is_empty(), "{pass:?}");
+    assert_eq!(pass.accepted.len(), ids.len(), "{pass:?}");
+    rig.close_and_ingest().await;
+
+    assert_eq!(
+        in_doubt(
+            "SELECT COUNT(*) FROM staged_writes WHERE id = ANY($1)
+               AND state = 'landed' AND sent_approval_signature IS NULL"
+        )
+        .await,
+        ids.len() as i64,
+        "both landed, and the landing pass deleted the bytes"
+    );
+    assert_eq!(
+        in_doubt(
+            "SELECT COUNT(*) FROM act_payloads p JOIN staged_writes s ON s.act_id = p.act_id
+             WHERE s.id = ANY($1) AND p.payload_state <> 'reduced'"
+        )
+        .await,
+        0,
+        "their carriage holds nothing"
+    );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM actor_profile_versions
+             WHERE actor_id = $1 AND display_name = 'Late Name'",
+            sol.id
+        )
+        .await,
+        0,
+        "no row shows the late name"
+    );
+    let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert!(read["content"]["value"].is_null(), "{read}");
+    assert_eq!(read["removal"]["by"], "ACCOUNT", "{read}");
+}

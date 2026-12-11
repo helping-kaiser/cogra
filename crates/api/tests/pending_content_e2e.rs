@@ -3286,7 +3286,8 @@ async fn a_device_resend_racing_the_servers_settles_the_write_once(pool: PgPool)
 
 /// The bytes go at every stop the row records, without a send: an
 /// acceptance recorded by the device's own relay, the act's landing, the
-/// write's expiry, and a redaction's reap.
+/// write's expiry. A redaction's reap is no stop: the reduced act can
+/// still land, and its bytes stay.
 ///
 /// The bytes are deleted at every stop the row records, without a re-send.
 /// ´claim:pending:the-bytes-are-deleted-at-every-recorded-stop´
@@ -3343,17 +3344,13 @@ async fn the_bytes_are_deleted_at_every_recorded_stop(pool: PgPool) {
         .expect("expires");
     rig.let_back_off_run_out().await;
     let pass = api::relay::resend_approvals(&host, &rig.pool).await;
-    assert_eq!(pass.stopped.len(), 2, "{pass:?}");
-    assert!(
-        pass.stopped
-            .contains(&(reaped, api::relay::ResendStop::Reaped))
+    assert_eq!(
+        pass.stopped,
+        vec![(expired, api::relay::ResendStop::Expired)],
+        "{pass:?}"
     );
-    assert!(
-        pass.stopped
-            .contains(&(expired, api::relay::ResendStop::Expired))
-    );
-    assert_eq!(host.calls(), 1, "only the first write's own relay was sent");
-    for id in [reaped, expired] {
-        assert_eq!(rig.resend_row(id).await.bytes, None);
-    }
+    assert_eq!(rig.resend_row(expired).await.bytes, None);
+    assert_eq!(pass.accepted, vec![reaped], "a reaped write is re-sent");
+    assert!(rig.resend_row(reaped).await.bytes.is_none(), "and stops on its answer");
+    assert_eq!(host.calls(), 2, "the first write's own relay, and the reaped one's re-send");
 }

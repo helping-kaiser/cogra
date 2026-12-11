@@ -361,7 +361,7 @@ system view of the five steps:
    The ingestion pass then sends the stored approval again itself,
    with a per-write back-off from the pass interval to five minutes,
    until its stop rule ends it — today the host's answer, the
-   landing, the write's expiry or a redaction's reap — and deletes
+   landing or the write's expiry, never a redaction's reap — and deletes
    the stored approval at the stop
    ([data-model.md "Staged writes"](data-model.md#staged-writes)).
    The signing device may send the same approval again beside it:

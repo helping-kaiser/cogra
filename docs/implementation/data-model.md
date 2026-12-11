@@ -682,8 +682,10 @@ column at its send. Every ingestion pass puts each write holding
 approval bytes to one **stop rule** (`relay::resend_stop`): the host
 accepted (the re-send's answer, or `approved_at`), the host
 definitely refused (the re-send's answer, or no send left open), the
-act landed, the write expired or was kept, or a redaction reaped it.
-A stopped write's bytes are deleted, held or sent. Any other write
+act landed, or the write expired or was kept. A redaction's reap is no
+stop — the one a member's account deletion runs included: the re-send
+reads only the act identifier and the stored bytes, and a reduced act
+lands reduced ("Redacting an act"). A stopped write's bytes are deleted, held or sent. Any other write
 whose back-off has run out is sent the same witness again, and the
 answer is recorded as a device's relay records it. The back-off is
 per write and lives in the row (`approval_resend_at`,

@@ -1194,7 +1194,6 @@ pub struct ResendCandidate {
     pub held: bool,
     pub approved: bool,
     pub sends_open: i32,
-    pub reaped: bool,
     pub kept: bool,
     /// Whether the re-send's back-off has run out.
     pub due: bool,
@@ -1214,7 +1213,6 @@ impl std::fmt::Debug for ResendCandidate {
             .field("held", &self.held)
             .field("approved", &self.approved)
             .field("sends_open", &self.sends_open)
-            .field("reaped", &self.reaped)
             .field("kept", &self.kept)
             .field("due", &self.due)
             .finish()
@@ -1234,7 +1232,6 @@ pub async fn resend_candidates(pool: &PgPool) -> Result<Vec<ResendCandidate>, St
                   held_approval_signature IS NOT NULL AS "held!",
                   approved_at IS NOT NULL AS "approved!",
                   approval_sends_open AS sends_open,
-                  payload_reaped_at IS NOT NULL AS "reaped!",
                   kept_at IS NOT NULL AS "kept!",
                   COALESCE(approval_resend_at <= NOW(), FALSE) AS "due!",
                   xmin::text AS "version!"

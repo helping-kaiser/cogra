@@ -1,6 +1,6 @@
 //! ´mod:module:relay´
 //!
-//! The relay legs of the write path — steps 3 and 5 of substrate.md §6:
+//! The relay legs o the write path — steps 3 and 5 of substrate.md §6:
 //! submit the device's pre-signed proposal to the seal, store the sealed
 //! verified act, relay the approval witness (holding an admission
 //! Registration's until its funding settles), and — driven off the
@@ -543,9 +543,12 @@ fn definite_refusal(e: BoundaryError) -> Result<BoundaryError, String> {
 /// Ruled 2026-12-11, point (a): the author's account is not among them.
 /// A write whose author's account was deleted or frozen meanwhile is
 /// re-sent like any other: the approval is the person's signed will, and
-/// the host knows no accounts. A deletion's execution reduces the
-/// account's in-flight Registration and content acts, which ends their
-/// re-send by the reaped arm.
+/// the host knows no accounts. Nor is a redaction's reap among them —
+/// the reduction a member's deletion runs on every in-flight act: the
+/// re-send reads only the act identifier and the stored bytes, both kept
+/// by the reap, and a reduced act that lands lands reduced, its words
+/// gone, as any redacted act lands (data-model.md "Redacting an act").
+/// No account can be frozen today; nothing is built for one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResendFate {
     pub state: Option<StagedState>,
@@ -553,7 +556,6 @@ pub struct ResendFate {
     pub sent: bool,
     pub approved: bool,
     pub sends_open: i32,
-    pub reaped: bool,
     pub kept: bool,
 }
 
@@ -564,7 +566,6 @@ impl From<&staged::ResendCandidate> for ResendFate {
             sent: c.sent_signature.is_some(),
             approved: c.approved,
             sends_open: c.sends_open,
-            reaped: c.reaped,
             kept: c.kept,
         }
     }
@@ -585,8 +586,6 @@ pub enum ResendStop {
     /// The write expired (its act can no longer be ordered) or the GC
     /// kept its row as the act's structure.
     Expired,
-    /// A redaction reaped the write's payload.
-    Reaped,
 }
 
 /// The stop rule — the one place that decides when the server stops
@@ -598,7 +597,8 @@ pub enum ResendStop {
 /// Today, on the stand-in, the rule is "until the host answers": it
 /// holds an accepted act itself until a close orders it, so an
 /// acceptance or a definite refusal ends the re-send, as do the act
-/// landing, the write expiring and a redaction reaping it.
+/// landing and the write expiring. A redaction's reap stops nothing
+/// (see [`ResendFate`]).
 ///
 /// At the swap the rule becomes "until the act shows up in an epoch": the
 /// planned network's acceptance (a receipt) promises no holding into
@@ -621,8 +621,6 @@ pub fn resend_stop(fate: &ResendFate, answer: Option<&HostAnswer>) -> Option<Res
     }
     if fate.kept {
         Some(ResendStop::Expired)
-    } else if fate.reaped {
-        Some(ResendStop::Reaped)
     } else if fate.approved {
         Some(ResendStop::Accepted)
     } else if fate.sent && fate.sends_open == 0 {
@@ -772,7 +770,6 @@ mod resend_stop_tests {
             sent: true,
             approved: false,
             sends_open: 1,
-            reaped: false,
             kept: false,
         }
     }
@@ -805,8 +802,7 @@ mod resend_stop_tests {
     }
 
     /// What the row records stops the re-send without asking the host: the
-    /// act landed, the write expired or was kept, a redaction reaped it,
-    /// an acceptance is recorded, or refusals took every send back.
+    /// act landed, the write expired or was kept, an acceptance is recorded, or refusals took every send back.
     ///
     /// The row's own record of an end stops the re-send without a send.
     /// ´claim:relay:the-row-s-own-end-stops-the-re-send´
@@ -826,7 +822,6 @@ mod resend_stop_tests {
             Some(ResendStop::Expired)
         );
         assert_eq!(with(|f| f.kept = true), Some(ResendStop::Expired));
-        assert_eq!(with(|f| f.reaped = true), Some(ResendStop::Reaped));
         assert_eq!(with(|f| f.approved = true), Some(ResendStop::Accepted));
         assert_eq!(with(|f| f.sends_open = 0), Some(ResendStop::Refused));
         assert_eq!(
@@ -849,7 +844,6 @@ mod resend_stop_tests {
             sent: false,
             approved: false,
             sends_open: 0,
-            reaped: false,
             kept: false,
         };
         assert_eq!(resend_stop(&hold, None), None);

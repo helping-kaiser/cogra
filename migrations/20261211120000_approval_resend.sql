@@ -5,7 +5,7 @@
 -- send (approval_sends_open), so no crash leaves a mark without the bytes
 -- the server needs to ask the host again. The ingestion pass re-sends
 -- them until the stop rule ends it — today: the host answered, the write
--- landed, expired or was reaped — and the bytes are deleted at the stop.
+-- landed or expired — and the bytes are deleted at the stop.
 --
 -- A column of its own, not the held admission's: a hold is an approval
 -- not yet sent, selected by its author's settled funding, in `relaying`;
