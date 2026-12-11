@@ -18,13 +18,15 @@ ALWAYS a tag card's glimpse line reads the newest thing's author, then how many 
 
 ALWAYS the glimpse's how-many-more counts the things carrying the tag beside the newest one, removed things included, their content redacted but the things still there
 
-ALWAYS a tag card's glimpse names the newest thing carrying the tag that still stands, stepping past a removed one, and never names a removed thing GIVEN the newest thing carrying it was removed
+ALWAYS a tag card's glimpse names the newest thing carrying the tag that still stands, stepping past a removed one, and never names a removed thing GIVEN the newest thing carrying it was removed and a thing carrying it still stands
 
 ALWAYS a tag card's glimpse leads with the newest thing's cover GIVEN the newest is a picture post
 
 ALWAYS a tag card's face is the reader's own Affinity GIVEN the reader holds the topic
 
 ALWAYS a tag card keeps its why-line, reads Nothing carries this tag right now. in the glimpse's place, and shows no age GIVEN nothing carries the tag
+
+ALWAYS a tag card keeps its why-line, reads {n} removed things aren't shown., in the singular 1 removed thing isn't shown., in the glimpse's place in the quiet register, its number the count, names no removed thing, and shows no age GIVEN every thing carrying the tag was removed (jakob 2026-12-11, A4 (b) and small point 2)
 
 ALWAYS a negative score reads with a minus sign and no colour
 

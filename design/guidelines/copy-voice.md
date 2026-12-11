@@ -4216,7 +4216,12 @@ singular, the numeral kept, as `1 kept pick waiting`), with a "?" at its end,
 content is gone, but the thing is still there, so the tag counts it.` and
 `This list follows your feed's filter: while Removed is off there, removed
 things are left out here.` *Blessed (jakob 2026-12-04, questions 2 (a) and
-3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip.
+3 (a)).* **Drawn** on `TagPage`'s `leftOut` chip. A tag card whose every
+thing was removed keeps its why-line and reads the same quiet line in the
+glimpse's place, `2 removed things aren't shown.`, `1 removed thing isn't
+shown.` for one: the number in it is the count, with no age beside it,
+and no removed thing named (jakob 2026-12-11, A4 (b) and small point 2).
+**Drawn** on `FeedTagShapes`.
 
 **The tag's own act**: `Tag a new post with it` — blessed, the compose
 glyph's accessible name; the person menu's `Mention in a new post` sibling.

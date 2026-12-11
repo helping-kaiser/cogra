@@ -7709,7 +7709,7 @@ rules`, as the chronicle's row does (`Notifications.md`, round 81). Round 82 dra
 line unchanged.
 Closed by round 82: `Notifications`' `piece` = `answers-removed`, the comment row's line `Removed by its author`, the reply row's `Removed under the platform's rules`.
 
-### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04**
+### 357 · A tag card whose newest thing was removed · *design* · **filed 2026-12-03** · **narrowed 2026-12-04** · **closed 2026-12-11**
 
 Seam 548 (d); jakob 2026-12-03, question 79 (a). The glimpse steps to the newest thing that still stands
 (`FeedTagShapes.md`, copy-voice, round 81). Round 82 draws one state of `Feed · the tag card's shapes`
@@ -7718,6 +7718,7 @@ drawing round to propose: whether the how-many-more count leaves the removed thi
 reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-03, question 16: the count keeps removed things (`FeedTagShapes.md`, copy-voice, round 83); the tag page says why its list is shorter, a quiet line and a "?", both drawn as a PROPOSAL on `TagPage`'s `leftOut`. Still open: what the card reads when nothing that carries the tag still stands.
 Narrowed by jakob 2026-12-04, questions 2 (a) and 3 (a): the quiet line and the "?" blessed as drawn, the singular `1 removed thing isn't shown.` (`TagPage.md`, copy-voice, round 83 part f). Still open: the card with nothing standing.
+Closed 2026-12-11 (jakob 2026-12-11, a4 and small point 2): a tag card whose every thing was removed keeps its why-line and reads `2 removed things aren't shown.` (`1 removed thing isn't shown.` for one) in the glimpse's place, the number the count, no age (`FeedTagShapes.md`, the `TagFeedCard` master's `leftOut` form, copy-voice, drawn on `Feed · the tag card's shapes`; round 87).
 
 ### 358 · The report's failed copy: can it happen? · *design* · **filed 2026-12-03** · **ruled 2026-12-03** · **closed 2026-12-09**
 

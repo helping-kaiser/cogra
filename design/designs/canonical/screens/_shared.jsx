@@ -6640,6 +6640,13 @@ function CardMenuSheet({ items, ariaLabel = "Post actions" }) {
    glimpse gives way to one quiet line, `Nothing carries this tag right now.`,
    `TagPageEmpty`'s own first sentence, with no age, since nothing is newest.
 
+   A TAG WHOSE EVERY THING WAS REMOVED (jakob 2026-12-11, A4 (b) and small
+   point 2) keeps its why-line too, and its glimpse gives way to the tag
+   page's own quiet line, `2 removed things aren't shown.`, one left out
+   reading `1 removed thing isn't shown.`: the number in it is the count, and
+   there is no age, since nothing standing is newest. It names no removed
+   thing (copy-voice, *Naming a removed or deleted thing*).
+
    A GUEST meets the card as every card: the face opens `GuestGate`, and so
    does the compose glyph, as the guest feed's `New post` does (`Main`). No
    guest board draws one. */
@@ -6662,11 +6669,16 @@ const SALTMAPS_TAG_ID = "fc7d18fe-c334-4c2a-82b3-eed28f2eaa26";
    `tagCard`, keyed by the tag's id (round 33), the card's own parts named as `PostCard`
    names them; the lead's are `mark`, `name` and the why-line `through`, the
    glimpse is `glimpse` with its newest thing's `newest` and `by` (or the
-   empty tag's one line as `nothing`), and the kind's own act is `compose`. */
+   empty tag's one line as `nothing`, or the all-removed tag's as `leftOut`,
+   after the tag page's `tagPage.leftOut`), and the kind's own act is
+   `compose`. */
 /* `composeOpacity` is the applicant lock on the compose button (copy-voice,
    *The applicant lock, one rule*; jakob 2026-11-13, N1): its only destination
    is an act, so an applicant meets it dimmed, still tappable. */
-function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity, node }) {
+/* `leftOut` is how many removed things carry the tag when none of them still
+   stands (`tagged` empty); it draws the all-removed tag's line. */
+const tagLeftOutLine = (n) => (n === 1 ? "1 removed thing isn't shown." : `${n} removed things aren't shown.`);
+function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity, node, leftOut = 0 }) {
   const [newest, ...rest] = tagged;
   const glimpse = newest ? (
     <span style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", minWidth: 0 }} data-node={node && "glimpse"}>
@@ -6687,6 +6699,10 @@ function TagFeedCard({ id, name, through, tagged, score, bundle, composeOpacity,
           {rest.length > 0 && ` · and ${rest.length} more`}
         </span>
       </span>
+    </span>
+  ) : leftOut > 0 ? (
+    <span style={FEED_LEAD_SMALL} data-node={node && "leftOut"}>
+      {tagLeftOutLine(leftOut)}
     </span>
   ) : (
     <span style={FEED_LEAD_SMALL} data-node={node && "nothing"}>
