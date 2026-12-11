@@ -4,9 +4,13 @@ ALWAYS a signed act whose surface was closed while it signed, and that did not g
 
 ALWAYS didntSign.unsigned rows stand newest first
 
-ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change, the age in the house's ladder
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change, the age in the house's ladder, save the kept picks' row, which reads its age alone (jakob 2026-12-11, C1)
 
-ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
+ALWAYS a row's age counts from the press of its act AND NEVER it moves when a Retry fails again (jakob 2026-12-11, C1)
+
+ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its second line its age alone, as 3h, its didntSign.unsigned.retry signing the whole batch again
+
+ALWAYS a walk-back that did not sign stands as a row of its own kind, Walk-back, named for the target of the opinion it walks back, as Walk-back · 5m, its didntSign.unsigned.retry signing the walk-back (jakob 2026-12-11, C1)
 
 ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about, its didntSign.unsigned.retry signing only the rest, and never a part that landed
 

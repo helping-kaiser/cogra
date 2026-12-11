@@ -26,8 +26,10 @@
    failed form (`Settings`' Handle row). `Retry` asks the SAME signing again,
    and a fresh one only when nothing of the first try is alive on the server
    (jakob 2026-12-11). The kinds are the retired lines' own nouns: a post, a
-   comment, an edit, an opinion, a vouch, a profile change, and the kept
-   picks. A
+   comment, an edit, an opinion, a walk-back, a vouch, a profile change, and
+   the kept picks, whose row reads its age alone, its name saying what it is.
+   The age counts from the press of the act, so a Retry that fails again
+   never moves it (jakob 2026-12-11, C1). A
    removal signs nothing, so it is no row here: its failure after `Close`
    is its card's own line (round 74; blessed, jakob 2026-12-03, question
    20). Nor does closing an application: its failure is the line under its
@@ -60,7 +62,8 @@
    `stream-hold`, a hold on the stream that got no word back, its error
    snackbar left unanswered, an opinion's row on the clip's post in the same
    words, its `Retry` asking first; a
-   `vouch` left behind a taken approval, its kind `Vouch`; and
+   `vouch` left behind a taken approval, its kind `Vouch`; a `walk-back`
+   that did not sign, its kind `Walk-back` (round 87); and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
@@ -71,9 +74,9 @@
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -95,6 +98,11 @@ const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub:
    the no-word-back sentence under its kind, its `Retry` asking the server
    first. */
 const DIDNT_SIGN_STREAM_HOLD = { kind: "post", name: MIRA_CLIP_POST.title, sub: "Opinion · now", src: "clip-lakeside.jpg", state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } };
+/* A WALK-BACK THAT DID NOT SIGN (jakob 2026-12-11, C1, "fine"): a row of
+   its own kind, `Walk-back`, since its `Retry` signs a walk-back and not an
+   opinion. Its mark and name are the target of the opinion it walks back,
+   here `SeveranceConfirm`'s post, as an opinion's row wears a post. */
+const DIDNT_SIGN_WALK_BACK = { kind: "post", name: ADA_POST.title, sub: "Walk-back · 5m", src: ADA_POST.media[0].src };
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
@@ -204,6 +212,7 @@ export function Screen() {
         <DidntSignList value="no-word-back" hole="noWordBackShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Can't reach the server — this may or may not have gone through." } }]} />
         <DidntSignList value="stream-hold" hole="streamHoldShown" rows={[DIDNT_SIGN_STREAM_HOLD]} />
         <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
+        <DidntSignList value="walk-back" hole="walkBackShown" rows={[DIDNT_SIGN_WALK_BACK]} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />
         </div>

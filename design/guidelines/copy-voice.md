@@ -1239,11 +1239,15 @@ a quick answer never flashes a word.
   16b + 22): a post, a reply, an edit, a profile or picture change, an
   opinion from a closed pad or dialog and the kept picks' batch. The wait ends, the place stands as it was, and the
   act is one row there, its kind and age under what it was about —
-  `Post`, `Comment`, `Edit`, `Opinion`, `Vouch`, `Profile change` — with its own `Retry`, which
+  `Post`, `Comment`, `Edit`, `Opinion`, `Walk-back`, `Vouch`, `Profile
+  change` — the age counted from the press of the act, so a Retry that
+  fails again never moves it (`Walk-back · 5m`, jakob 2026-12-11, C1),
+  with its own `Retry`, which
   asks the same signing again, and a fresh one only when nothing of the
   first try is alive on the server (jakob 2026-12-11); its wait reads `Signing…` on the row, and a
   second failure `That didn't sign.` with `Retry`. The kept picks' batch is
-  one row, `4 kept picks`. A vouch left behind a taken approval is a row
+  one row, `4 kept picks`, its second line its age alone, `3h`, the name
+  saying what it is. A walk-back's `Retry` signs the walk-back. A vouch left behind a taken approval is a row
   of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
   edit keep no draft, so `Retry` is their way back. A picture the server
