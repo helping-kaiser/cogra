@@ -424,11 +424,29 @@ answer's `PAYLOAD_TOO_LARGE`, outside the `ErrorCode` enum because no
 GraphQL response carries it; a non-2xx answer reaches both clients as
 a failed request, not a GraphQL error. The cap is one for every
 caller, so it bounds the process's work, not one caller's share of it;
-that is the per-address rate limit's work. The figures are
+that is the attempt rate limit's work (next section). The figures are
 environment-configurable (development.md, `API_MAX_IN_FLIGHT`,
 `API_REQUEST_TIMEOUT_SECS`, `API_BODY_IDLE_TIMEOUT_SECS`). The ranker
 container carries the same pair of bounds for its one caller, the api:
 80 requests in flight and 30 seconds per request.
+
+### Every operation is charged an attempt first
+
+Every root field a signed-in caller sends — each alias counted — and
+every upload part spends one unit of the account's attempt rate limit
+before the operation does any work of its own (auth.md "Rate
+limiting" has the classes, the figures and the honest use they were
+counted from). The operations divide into reads, checks and writes,
+each class with a limit per minute and per hour; the handshake legs
+and `approveApplicants` spend one unit per entry. A refused field
+answers the transport-tier `RATE_LIMITED` on its own path, in the
+`errors` array; a refused part answers HTTP **429** with the part
+route's error body, code `RATE_LIMITED`. Neither carries a waiting
+time. The operation's own rate limits, the signing rate limit among
+them, are charged after its validation, so an attempt refused here
+spends none of them. A caller without a live session is not charged
+unless the deployment keys anonymous callers by address
+(`RATE_LIMIT_ATTEMPT_ANONYMOUS`, development.md).
 
 ### The API prepares and relays; only the device signs
 
@@ -640,7 +658,7 @@ enum ErrorCode {
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   NOT_FOUND                    # an id resolved to nothing
   BAD_INPUT                    # malformed args, or a constraint not modeled as data
-  RATE_LIMITED                 # an auth or upload endpoint's per-IP / per-account rate limit (incl. the email change's request and resend mail rate limits, and the report mail rate limit), or a private-viewer-state rate limit (markSeen) — never a signing act
+  RATE_LIMITED                 # the attempt rate limit every operation spends first (reads, checks, writes), an auth or upload endpoint's per-IP / per-account rate limit (incl. the email change's request and resend mail rate limits, and the report mail rate limit), a re-authentication or login backoff, the device-lock issue rate limit, or a private-viewer-state rate limit (markSeen) — never the signing rate limit
   INTERNAL                     # collapsed server fault; detail is logged, not surfaced
 
   # Expected business failures — carried in UserError.code
@@ -3574,7 +3592,12 @@ These bind every mutation below.
   `WRITE_RULE_FAILED` userError with no field, never the auth
   endpoints' `RATE_LIMITED`. Only prepare spends: `submitProposals`
   and `approveActs` never spend it, so an act the author
-  already signed is never dropped by a transient limit. The
+  already signed is never dropped by a transient limit; they spend
+  only the attempt rate limit, one write per entry, whose refusal is
+  a `RATE_LIMITED` the client retries with the act's material kept.
+  Prepare charges the signing rate limit last, after the gesture's own
+  validation, so a gesture refused for anything else spends none of
+  it; the attempt it spent first stays spent. The
   thresholds are operational, sized so no one acting in earnest
   meets them
   ([development.md](development.md#environment-variables)). An
@@ -6109,8 +6132,10 @@ type PasswordResetLinkCheck {
  Removable content is a post's or a comment's record (Publish,
  Review); any other family, and an act carried with an
  application, answers BAD_INPUT at `record`. An unknown record
- answers NOT_FOUND at `record`. No RATE_LIMITED: the verb is
- bounded by the author's own content, and mails and signs nothing.
+ answers NOT_FOUND at `record`. It has no rate limit of its own —
+ the author's own content bounds it, and it mails and signs
+ nothing — and spends one write attempt (RATE_LIMITED past the
+ attempt rate limit).
 
  Each act is removed in one transaction — archived, reduced, its
  staged copy reaped, its display versions tombstoned and its
