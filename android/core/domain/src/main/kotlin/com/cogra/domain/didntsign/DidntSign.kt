@@ -54,7 +54,10 @@ val DidntSignKind.word: String?
         DidntSignKind.KEPT_BATCH -> null
     }
 
-/** `didntSign.unsigned.mark` (`DidntSign.jsx`): a post's cover, a person's circle, a comment's glyph, the batch's tile. */
+/**
+ * `didntSign.unsigned.mark` (`DidntSign.jsx`): a post's cover, a person's circle,
+ * a comment's glyph, the batch's tile.
+ */
 sealed interface DidntSignMark {
     data class Cover(val url: String?) : DidntSignMark
 

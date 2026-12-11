@@ -95,10 +95,16 @@ class DidntSignRows @Inject constructor(
                     gone += DidntSignRemoval(entry.row.id, entry.rev)
                     expired += ExpiredDidntSignRow(entry.row.kind, entry.row.name, now)
                 }
-                InFlightVerdict.NO_WORD_BACK, InFlightVerdict.FAILED -> store.update(
+                InFlightVerdict.NO_WORD_BACK -> store.update(
                     account,
                     entry.row.id,
-                    state = if (verdict == InFlightVerdict.FAILED) DidntSignState.FAILED else DidntSignState.NO_WORD_BACK,
+                    state = DidntSignState.NO_WORD_BACK,
+                    settled = true,
+                )
+                InFlightVerdict.FAILED -> store.update(
+                    account,
+                    entry.row.id,
+                    state = DidntSignState.FAILED,
                     settled = true,
                 )
             }
