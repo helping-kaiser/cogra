@@ -4,6 +4,7 @@
 //! These live in the library rather than the binaries so tests and the
 //! tools can drive them without a running server.
 
+pub mod attempts;
 pub mod auth;
 pub mod bookmarks;
 pub mod boot;
@@ -103,6 +104,8 @@ pub struct UploadRouting {
     pub pool: PgPool,
     pub blobs: Arc<dyn BlobStore>,
     pub media: MediaConfig,
+    /// The attempt rate limit the schema charges: a part is one write.
+    pub attempts: attempts::AttemptLimiter,
 }
 
 #[derive(Clone)]
@@ -625,7 +628,10 @@ async fn upload_part(
 /// bytes is decided here, from the path and the headers, before a byte of
 /// the body is read (api-spec.md "Uploads need a session at the door").
 ///
-/// The bearer must verify and its sign-in session be live, its account
+/// The bearer must verify and its sign-in session be live, the part must
+/// fit the account's attempt rate limit as one write ([`attempts`]) —
+/// charged before the account or the upload session is read, so a part
+/// past the limit costs no further statement — its account
 /// must be a member, and the upload session
 /// must be the viewer's, open, and take the part's number. A caller that
 /// fails any of these gets the refusal it always got; its body is absorbed
@@ -651,6 +657,20 @@ async fn part_door(
             "this endpoint needs an access token",
             &[],
         ),
+        Some(viewer)
+            if !state.uploads.attempts.charge(
+                &attempts::AttemptKey::Account(viewer.user_id),
+                attempts::AttemptClass::Write,
+                1,
+            ) =>
+        {
+            upload_error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "RATE_LIMITED",
+                attempts::REFUSAL_MESSAGE,
+                &[],
+            )
+        }
         Some(viewer) => {
             match uploader_refusal(&state.uploads.pool, viewer, session_id, part_number).await {
                 None => {

@@ -1223,6 +1223,70 @@ before signing out is the way off that dependence.
 
 ## Rate limiting
 
+Two layers of rate limits bound what one caller can make the server
+do. The **attempt rate limit** is charged first, by every operation;
+the **per-endpoint rate limits** below are charged inside the
+operations they name. Neither is the budget, which names only what an
+act costs to land on Layer 1.
+
+### The attempt rate limit
+
+Every GraphQL root field, and every part of a resumable upload, spends
+one attempt before it does any work of its own — before a validation
+read, a password hash, a mail or a call to Layer 1. Every alias of a
+root field is its own attempt. Every operation belongs to exactly one
+class, listed in one table in code (`crates/api/src/attempts.rs`,
+checked against `schema.graphql` by a test):
+
+- **Read** — the queries that read state.
+- **Check** — the operations that test something the caller holds: a
+  password (`logIn`, `changePassword`, `requestEmailChange`,
+  `releaseDeviceLock`), a token or code (`verifyEmail`,
+  `refreshSession`, `confirmPasswordReset`, `confirmEmailChange`,
+  `confirmAccountDeletion`) or a link (`inviteLinkCheck`,
+  `askLinkCheck`, `emailChangeLinkCheck`, `passwordResetLink`,
+  `passwordResetLinkCheck`).
+- **Write** — every other mutation, and the upload part route.
+
+The handshake legs (`submitProposals`, `approveActs`) and
+`approveApplicants` spend one attempt per entry, because each entry is
+its own call to Layer 1 or its own admission; a list longer than a
+window spends that whole window. Every other list an operation takes
+is served by one batched read and priced by the query complexity
+budget, so it is one attempt per call.
+
+Each class has a limit per minute and per hour (GCRA quotas: a burst
+of the limit, refilled evenly over the window), keyed by the signed-in
+account. A refused attempt answers the transport-tier `RATE_LIMITED`
+on its root field; it costs one unit of this limit and nothing else.
+The per-endpoint rate limits and the signing rate limit are still
+charged last, inside the operation, so a gesture refused by this limit
+or by its own validation spends none of them.
+
+The defaults are about ten times the heaviest honest use counted from
+the two clients:
+
+| Class | Heaviest honest minute | Heaviest honest hour | Limit per minute | Limit per hour |
+|---|---|---|---|---|
+| Read | 240: Explore typing at its 250 ms debounce, a search every 250 ms | about 3 000: an hour of feed windows, opened posts, searches and upload polls | 2 400 | 30 000 |
+| Check | about 6: a mistyped password or code retried | about 20 | 60 | 200 |
+| Write | about 100: a video's 8 MiB parts at about 90 a minute on a fast link, or a stance every 2 s at three writes each (prepare, submit, approve) | about 1 500: 300 stance gestures, the seen-list's flushes, ten uploads' parts | 1 000 | 15 000 |
+
+A request without a live session is not charged by default: whose
+address counts behind the web server's renders and the ranker
+container is open ([open-questions.md](../open-questions.md) Q75), and
+those callers sign in as no one. `RATE_LIMIT_ATTEMPT_ANONYMOUS=address`
+keys anonymous callers by the client address below.
+
+The state is in memory, one GCRA cell per key and class and window, so
+a refusal touches no store and a caller past the limit adds no load to
+the database it is kept from. It is per process and starts empty at a
+restart; the deployment runs one api process, and a restart hands an
+account at most one fresh allowance of a limit sized far above honest
+use.
+
+### Per-endpoint rate limits
+
 Per-IP and per-account limits on auth endpoints to bound
 credential stuffing, application spam, and reset abuse. The
 spec commits to *which* endpoints are limited; specific
@@ -1254,8 +1318,9 @@ limits survive restarts and hold across instances.
 - Device-lock issues (`issueDeviceLock`) — limited per account,
   with a cap on the locks one account holds at once: issuing
   writes a row, so a stolen session could otherwise grow storage
-  without bound. Visible for the same reason. Discarding is not
-  limited — it only deletes the caller's own rows.
+  without bound. Visible for the same reason. Discarding has no
+  limit of its own — it only deletes the caller's own rows — and
+  spends only its attempt.
 - Token confirmations (`verifyEmail`, `confirmPasswordReset`,
   `confirmEmailChange`, `confirmAccountDeletion`) and the reset link's
   read-only checks (`passwordResetLink`, `passwordResetLinkCheck`) —
@@ -1285,10 +1350,10 @@ stall every admission.
 
 Queue writes are not auth endpoints either. `stageApplicant`,
 `rejectApplication` and `rejectLinkApplications` are member-gated
-writes to the caller's own queue, with no limiter: a stage is bounded
-to one open application per applicant in each member's queue, and the
-anonymous `askLinkCheck` matches `inviteLinkCheck`, whose ids are too
-random to guess.
+writes to the caller's own queue, limited by their attempts alone: a
+stage is bounded to one open application per applicant in each
+member's queue, and the anonymous `askLinkCheck` matches
+`inviteLinkCheck`, whose ids are too random to guess.
 
 The client IP is the socket peer address by default. Behind a
 reverse proxy that is the sole ingress, `CLIENT_IP_SOURCE`

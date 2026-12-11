@@ -106,11 +106,13 @@ impl Rig {
             },
             ranker: api::ranker_pod::RankerClient::new(&Default::default()).expect("ranker client"),
             slice_reads: Default::default(),
+            attempts: api::attempts::AttemptLimiter::new(api::attempts::AttemptLimits::default()),
         };
         let uploads = api::UploadRouting {
             pool: ctx.pool.clone(),
             blobs: ctx.areas.live.clone(),
             media: ctx.media.clone(),
+            attempts: ctx.attempts.clone(),
         };
         let schema = api::schema::build(ctx);
         Self {
