@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes\n         SET approval_resend_delay_secs = LEAST(approval_resend_delay_secs * 2, $3::INTEGER),\n             approval_resend_at = NOW()\n                 + make_interval(secs => LEAST(approval_resend_delay_secs * 2, $3::INTEGER)),\n             updated_at = NOW()\n         WHERE id = $1 AND xmin::text = $2\n           AND sent_approval_signature IS NOT NULL AND approval_resend_at <= NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "85a73d122f9bb64c030636a0a57f3c3673125527364290506f145da3e51c34c0"
+}

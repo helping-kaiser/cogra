@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, act_id, state,\n                  sent_approval_signature AS sent_signature,\n                  held_approval_signature IS NOT NULL AS \"held!\",\n                  approved_at IS NOT NULL AS \"approved!\",\n                  approval_sends_open AS sends_open,\n                  payload_reaped_at IS NOT NULL AS \"reaped!\",\n                  kept_at IS NOT NULL AS \"kept!\",\n                  COALESCE(approval_resend_at <= NOW(), FALSE) AS \"due!\",\n                  xmin::text AS \"version!\"\n           FROM staged_writes\n           WHERE sent_approval_signature IS NOT NULL OR held_approval_signature IS NOT NULL\n           ORDER BY approval_resend_at NULLS LAST",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "act_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sent_signature",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 4,
+        "name": "held!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "approved!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "sends_open",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "reaped!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "kept!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "due!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "version!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bcf964bc8f6deadfa269d49f7e8c4b97e4cca88a9037e30b1f58fead3f015cdd"
+}

@@ -841,7 +841,7 @@ async fn a_registration_whose_approval_left_is_never_restaged(pool: PgPool) {
     )
     .await
     .expect("seals");
-    staged::mark_approval_sent(&rig.pool, registration.id)
+    staged::mark_approval_sent(&rig.pool, registration.id, &[0x5A; 64], api::relay::RESEND_FIRST_DELAY_SECS)
         .await
         .expect("marks");
 

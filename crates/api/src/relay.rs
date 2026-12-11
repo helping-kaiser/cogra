@@ -11,6 +11,7 @@
 
 use common::l1::crypto;
 use common::l1::handshake::ApprovalWitness;
+use common::l1::identifier::ActId;
 use common::l1::proposal::SealedAct;
 use postgres_store::PgPool;
 use postgres_store::staged::{self, PreSignedParts, StagedState};
@@ -284,6 +285,13 @@ pub async fn submit_pre_signed<B: L1Boundary>(
 /// [`RelayError::OutcomeUnknown`] — the host's transport or storage
 /// failure, and a failure to record an acceptance the host gave.
 ///
+/// The mark stores the approval bytes, and the ingestion pass re-sends
+/// them until the stop rule ends it ([`resend_approvals`]), so an unknown
+/// outcome settles without the device. The witness is checked first,
+/// exactly as the host would check it ([`check_witness`]): the server
+/// stores and re-sends only bytes that verify over the act, so a bad
+/// signature is refused before anything is marked, stored or sent.
+///
 /// The one leg the relay holds: an unchained admission Registration whose
 /// address's funding has not settled (auth.md "Funding"). Its witness is
 /// checked here, stored with the write in `relaying`, and relayed by the
@@ -327,11 +335,12 @@ pub async fn submit_approval<B: L1Boundary>(
         }
         return Ok(());
     }
+    check_witness(&write, &approval_signature)?;
+    staged::mark_approval_sent(pool, id, &approval_signature, RESEND_FIRST_DELAY_SECS).await?;
     let witness = ApprovalWitness {
         act_id: write.proposal.body.act_id(),
         approval_signature,
     };
-    staged::mark_approval_sent(pool, id).await?;
     match boundary.approve(witness).await {
         Ok(()) => staged::record_relaying(pool, id)
             .await
@@ -365,9 +374,9 @@ fn taken_then_failed(id: Uuid, e: impl std::fmt::Display) -> RelayError {
 /// the write read `APPROVAL_UNCONFIRMED`, the safe side, until the same
 /// approval sent again is answered.
 async fn approval_failed(pool: &PgPool, id: Uuid, e: BoundaryError) -> RelayError {
-    let refusal = match e {
-        BoundaryError::Substrate(m) => return RelayError::OutcomeUnknown { id, reason: m },
-        refusal => refusal,
+    let refusal = match definite_refusal(e) {
+        Ok(refusal) => refusal,
+        Err(m) => return RelayError::OutcomeUnknown { id, reason: m },
     };
     if let Err(unmarked) = staged::approval_refused(pool, id).await {
         tracing::error!(
@@ -433,10 +442,13 @@ fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Resu
 /// when the funding settled under it. Idempotent: the substrate's approve
 /// is, and the hold is cleared only for the witness that was relayed.
 ///
-/// A definite refusal clears the hold too ([`staged::refuse_held_approval`]):
-/// the host will not take that witness, and a hold left standing would be
-/// relayed again on every settlement pass. An unknown outcome keeps it, so
-/// the next pass sends the same witness again.
+/// The send's mark moves the witness out of the hold and stores it as the
+/// send's bytes ([`staged::mark_approval_sent`]): from then on it is a
+/// sent approval like any other, and an unknown outcome is left to the
+/// re-send step and its back-off ([`resend_approvals`]), not to the
+/// settlement pass. A definite refusal clears a hold a retry stored again
+/// meanwhile too ([`staged::refuse_held_approval`]): the host will not
+/// take that witness.
 pub async fn relay_held<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -448,7 +460,7 @@ pub async fn relay_held<B: L1Boundary>(
         act_id: write.proposal.body.act_id(),
         approval_signature: approval_signature.clone(),
     };
-    staged::mark_approval_sent(pool, id)
+    staged::mark_approval_sent(pool, id, &approval_signature, RESEND_FIRST_DELAY_SECS)
         .await
         .map_err(|e| taken_then_failed(id, e))?;
     match boundary.approve(witness).await {
@@ -467,6 +479,402 @@ pub async fn relay_held<B: L1Boundary>(
                     .map_err(|e| taken_then_failed(id, e))?;
             }
             Err(failed)
+        }
+    }
+}
+
+/// The first re-send delay after a send, in seconds: the default
+/// ingestion interval (`L1_INGEST_INTERVAL_SECS`, development.md). The
+/// pass runs no more often, so a shorter delay would be read no sooner,
+/// and an answer the device's own call is still waiting for has that long
+/// to arrive before the server asks again.
+pub const RESEND_FIRST_DELAY_SECS: i32 = 2;
+
+/// The longest re-send delay, in seconds, that the doubling back-off
+/// reaches: an unreachable host is asked about every write at most every
+/// five minutes, and a host that returns is heard from within five
+/// minutes of its return (the implementation loop's figure, 2026-12-11).
+pub const RESEND_MAX_DELAY_SECS: i32 = 300;
+
+/// The host's answer to one send of an approval.
+#[derive(Debug)]
+pub enum HostAnswer {
+    Accepted,
+    /// A definite refusal ([`definite_refusal`]).
+    Refused(BoundaryError),
+    /// No answer the server can read: the outcome is unknown.
+    Unknown(String),
+}
+
+impl HostAnswer {
+    pub fn of(result: Result<(), BoundaryError>) -> Self {
+        match result {
+            Ok(()) => HostAnswer::Accepted,
+            Err(e) => match definite_refusal(e) {
+                Ok(refusal) => HostAnswer::Refused(refusal),
+                Err(unknown) => HostAnswer::Unknown(unknown),
+            },
+        }
+    }
+}
+
+/// Splits the host's failures into a definite refusal (`Ok`) and an
+/// unknown outcome (`Err`, with its reason). Definite: the host answered
+/// and named why it would not take the approval — the witness does not
+/// verify (`Authentication`), the act is unknown to it (`UnknownAct`), or
+/// it refused the act's formation or identifier (`Formation`,
+/// `Conflict`). Unknown: a `Substrate` failure (storage, transport, a
+/// timeout).
+///
+/// Open point (c), default built: a refusal that could lift later (on the
+/// planned network: the charge not covered, a policy refusal) is a
+/// definite refusal like any other — the stand-in gives none at approve,
+/// and nothing new is built for one.
+fn definite_refusal(e: BoundaryError) -> Result<BoundaryError, String> {
+    match e {
+        BoundaryError::Substrate(m) => Err(m),
+        refusal => Ok(refusal),
+    }
+}
+
+/// What the row records about a write holding approval bytes — the facts
+/// the stop rule decides on.
+///
+/// Open point (a), default built: the author's account is not among them.
+/// A write whose author's account was deleted or frozen meanwhile is
+/// re-sent like any other: the approval is the person's signed will, and
+/// the host knows no accounts. A deletion's execution reduces the
+/// account's in-flight Registration and content acts, which ends their
+/// re-send by the reaped arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResendFate {
+    pub state: Option<StagedState>,
+    /// Bytes of a send are stored (not only a hold).
+    pub sent: bool,
+    pub approved: bool,
+    pub sends_open: i32,
+    pub reaped: bool,
+    pub kept: bool,
+}
+
+impl From<&staged::ResendCandidate> for ResendFate {
+    fn from(c: &staged::ResendCandidate) -> Self {
+        Self {
+            state: StagedState::parse(&c.state),
+            sent: c.sent_signature.is_some(),
+            approved: c.approved,
+            sends_open: c.sends_open,
+            reaped: c.reaped,
+            kept: c.kept,
+        }
+    }
+}
+
+/// Why the server stopped re-sending a write's approval and deleted its
+/// bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResendStop {
+    /// The host accepted the approval: this re-send's answer, or an
+    /// acceptance the row records.
+    Accepted,
+    /// The host definitely refused it: this re-send's answer, or refusals
+    /// that took back every send the row recorded.
+    Refused,
+    /// The act landed.
+    Landed,
+    /// The write expired (its act can no longer be ordered) or the GC
+    /// kept its row as the act's structure.
+    Expired,
+    /// A redaction reaped the write's payload.
+    Reaped,
+}
+
+/// The stop rule — the one place that decides when the server stops
+/// re-sending a write's approval and deletes the bytes: given what the
+/// row records, and the host's answer to a re-send when there was one.
+/// `None` keeps the bytes: re-send when due, and back off after an
+/// unknown outcome.
+///
+/// Today, on the stand-in, the rule is "until the host answers": it
+/// holds an accepted act itself until a close orders it, so an
+/// acceptance or a definite refusal ends the re-send, as do the act
+/// landing, the write expiring and a redaction reaping it.
+///
+/// At the swap the rule becomes "until the act shows up in an epoch": the
+/// planned network's acceptance (a receipt) promises no holding into
+/// later epochs, so `Accepted` stops nothing and only the landing (or a
+/// refusal that cannot change) ends it (s-R report §4.1, §4.8).
+///
+/// Open point (b), default built: the rule has no time arm of CoGra's —
+/// the bytes are kept as long as it keeps them, and no longer.
+pub fn resend_stop(fate: &ResendFate, answer: Option<&HostAnswer>) -> Option<ResendStop> {
+    match answer {
+        Some(HostAnswer::Accepted) => return Some(ResendStop::Accepted),
+        Some(HostAnswer::Refused(_)) => return Some(ResendStop::Refused),
+        Some(HostAnswer::Unknown(_)) | None => {}
+    }
+    match fate.state {
+        Some(StagedState::Landed) => return Some(ResendStop::Landed),
+        Some(StagedState::Expired) => return Some(ResendStop::Expired),
+        _ => {}
+    }
+    if fate.kept {
+        Some(ResendStop::Expired)
+    } else if fate.reaped {
+        Some(ResendStop::Reaped)
+    } else if fate.approved {
+        Some(ResendStop::Accepted)
+    } else if fate.sent && fate.sends_open == 0 {
+        Some(ResendStop::Refused)
+    } else {
+        None
+    }
+}
+
+/// What one re-send step did. Every failure is retried by the next pass.
+#[derive(Debug, Default)]
+pub struct ResendOutcome {
+    /// Writes whose approval this step re-sent and the host accepted.
+    pub accepted: Vec<Uuid>,
+    /// Writes whose approval this step re-sent and the host refused.
+    pub refused: Vec<Uuid>,
+    /// Writes whose re-send got no answer; each waits out its back-off.
+    pub unknown: Vec<Uuid>,
+    /// Writes whose bytes the stop rule deleted without a re-send.
+    pub stopped: Vec<(Uuid, ResendStop)>,
+    pub errors: Vec<String>,
+}
+
+impl ResendOutcome {
+    fn is_idle(&self) -> bool {
+        self.accepted.is_empty()
+            && self.refused.is_empty()
+            && self.unknown.is_empty()
+            && self.stopped.is_empty()
+            && self.errors.is_empty()
+    }
+}
+
+/// The re-send step of the ingestion pass (architecture.md "The write
+/// path" step 4): every write holding approval bytes is put to the stop
+/// rule ([`resend_stop`]); one it stops loses its bytes, and one it keeps
+/// is re-sent — the same witness, to the same host — once its back-off
+/// has run out. The host's answer is recorded exactly as a device's relay
+/// of the same approval records it: an acceptance moves the write to
+/// `relaying` ([`staged::record_relaying`]), a definite refusal takes a
+/// send's mark back ([`staged::approval_refused`]); either stops the
+/// re-send. An unknown outcome leaves the bytes for the next due pass.
+///
+/// A re-send opens no send of its own: it asks again about the sends the
+/// row already records, under their mark, with their bytes. The claim
+/// commits the next delay before the host is called
+/// ([`staged::claim_resend`]), so two passes never send the same write at
+/// once and a crash costs one delay. A device re-sending the same
+/// approval meanwhile is harmless: the host's approve is idempotent, and
+/// each answer is recorded as itself. A pass that did anything logs its
+/// wall time; no signature is logged.
+pub async fn resend_approvals<B: L1Boundary>(boundary: &B, pool: &PgPool) -> ResendOutcome {
+    let started = std::time::Instant::now();
+    let mut outcome = ResendOutcome::default();
+    match staged::resend_candidates(pool).await {
+        Ok(candidates) => {
+            for candidate in candidates {
+                if let Err(e) = resend_one(boundary, pool, &candidate, &mut outcome).await {
+                    outcome
+                        .errors
+                        .push(format!("re-send of staged {}: {e}", candidate.id));
+                }
+            }
+        }
+        Err(e) => outcome.errors.push(format!("re-send candidates: {e}")),
+    }
+    for error in &outcome.errors {
+        tracing::error!(error = %error, "approval re-send step failed; the next pass retries it");
+    }
+    if !outcome.is_idle() {
+        tracing::info!(
+            accepted = outcome.accepted.len(),
+            refused = outcome.refused.len(),
+            unknown = outcome.unknown.len(),
+            stopped = outcome.stopped.len(),
+            errors = outcome.errors.len(),
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "approval re-send step"
+        );
+    }
+    outcome
+}
+
+async fn resend_one<B: L1Boundary>(
+    boundary: &B,
+    pool: &PgPool,
+    candidate: &staged::ResendCandidate,
+    outcome: &mut ResendOutcome,
+) -> Result<(), RelayError> {
+    let id = candidate.id;
+    if let Some(stop) = resend_stop(&ResendFate::from(candidate), None) {
+        if staged::stop_resending(pool, id, Some(&candidate.version)).await? {
+            outcome.stopped.push((id, stop));
+        }
+        return Ok(());
+    }
+    let Some(signature) = candidate.sent_signature.clone() else {
+        return Ok(());
+    };
+    if !candidate.due
+        || !staged::claim_resend(pool, id, &candidate.version, RESEND_MAX_DELAY_SECS).await?
+    {
+        return Ok(());
+    }
+    let act_id = ActId::parse(&candidate.act_id)
+        .map_err(|e| staged::StagedError::Corrupt(id, e.to_string()))?;
+    let answer = HostAnswer::of(
+        boundary
+            .approve(ApprovalWitness {
+                act_id,
+                approval_signature: signature,
+            })
+            .await,
+    );
+    match &answer {
+        HostAnswer::Accepted => match staged::record_relaying(pool, id).await {
+            Ok(())
+            | Err(staged::StagedError::WrongState { .. } | staged::StagedError::NotFound(_)) => {
+                outcome.accepted.push(id);
+            }
+            Err(e) => return Err(e.into()),
+        },
+        HostAnswer::Refused(refusal) => {
+            staged::approval_refused(pool, id).await?;
+            tracing::warn!(staged = %id, refusal = %refusal, "the host refused a re-sent approval");
+            outcome.refused.push(id);
+        }
+        HostAnswer::Unknown(reason) => {
+            tracing::warn!(staged = %id, reason = %reason, "a re-sent approval got no answer; it is sent again after its back-off");
+            outcome.unknown.push(id);
+            return Ok(());
+        }
+    }
+    if resend_stop(&ResendFate::from(candidate), Some(&answer)).is_some() {
+        staged::stop_resending(pool, id, None).await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod resend_stop_tests {
+    use super::*;
+
+    fn open_send() -> ResendFate {
+        ResendFate {
+            state: Some(StagedState::AwaitingApproval),
+            sent: true,
+            approved: false,
+            sends_open: 1,
+            reaped: false,
+            kept: false,
+        }
+    }
+
+    /// A send still open on a live write keeps its bytes until an answer:
+    /// an unknown outcome stops nothing, and either answer of the host
+    /// stops it.
+    ///
+    /// An open send is re-sent until the host answers it.
+    /// ´claim:relay:an-open-send-is-re-sent-until-the-host-answers´
+    #[test]
+    fn an_open_send_is_resent_until_the_host_answers() {
+        let fate = open_send();
+        assert_eq!(resend_stop(&fate, None), None);
+        assert_eq!(
+            resend_stop(&fate, Some(&HostAnswer::Unknown("timed out".into()))),
+            None
+        );
+        assert_eq!(
+            resend_stop(&fate, Some(&HostAnswer::Accepted)),
+            Some(ResendStop::Accepted)
+        );
+        assert_eq!(
+            resend_stop(
+                &fate,
+                Some(&HostAnswer::Refused(BoundaryError::UnknownAct("a".into())))
+            ),
+            Some(ResendStop::Refused)
+        );
+    }
+
+    /// What the row records stops the re-send without asking the host: the
+    /// act landed, the write expired or was kept, a redaction reaped it,
+    /// an acceptance is recorded, or refusals took every send back.
+    ///
+    /// The row's own record of an end stops the re-send without a send.
+    /// ´claim:relay:the-row-s-own-end-stops-the-re-send´
+    #[test]
+    fn the_rows_own_end_stops_the_resend() {
+        let with = |f: fn(&mut ResendFate)| {
+            let mut fate = open_send();
+            f(&mut fate);
+            resend_stop(&fate, None)
+        };
+        assert_eq!(
+            with(|f| f.state = Some(StagedState::Landed)),
+            Some(ResendStop::Landed)
+        );
+        assert_eq!(
+            with(|f| f.state = Some(StagedState::Expired)),
+            Some(ResendStop::Expired)
+        );
+        assert_eq!(with(|f| f.kept = true), Some(ResendStop::Expired));
+        assert_eq!(with(|f| f.reaped = true), Some(ResendStop::Reaped));
+        assert_eq!(with(|f| f.approved = true), Some(ResendStop::Accepted));
+        assert_eq!(with(|f| f.sends_open = 0), Some(ResendStop::Refused));
+        assert_eq!(
+            with(|f| f.state = Some(StagedState::Relaying)),
+            None,
+            "a write moved to relaying by a hold still has its send open"
+        );
+    }
+
+    /// A hold that was never sent is the settlement pass's, not the
+    /// re-send's: no open send is no refusal for it, and only an end of
+    /// the write itself deletes it.
+    ///
+    /// A hold never sent is deleted only when its write ends.
+    /// ´claim:relay:a-hold-never-sent-is-deleted-only-when-its-write-ends´
+    #[test]
+    fn a_hold_never_sent_is_deleted_only_when_its_write_ends() {
+        let mut hold = ResendFate {
+            state: Some(StagedState::Relaying),
+            sent: false,
+            approved: false,
+            sends_open: 0,
+            reaped: false,
+            kept: false,
+        };
+        assert_eq!(resend_stop(&hold, None), None);
+        hold.state = Some(StagedState::Landed);
+        assert_eq!(resend_stop(&hold, None), Some(ResendStop::Landed));
+    }
+
+    /// The host's failures split as the device's relay splits them: only
+    /// a transport or storage failure leaves the outcome unknown.
+    ///
+    /// Only a substrate failure is an unknown outcome; every other failure is a definite refusal.
+    /// ´claim:relay:only-a-substrate-failure-is-an-unknown-outcome´
+    #[test]
+    fn only_a_substrate_failure_is_an_unknown_outcome() {
+        assert!(matches!(HostAnswer::of(Ok(())), HostAnswer::Accepted));
+        assert!(matches!(
+            HostAnswer::of(Err(BoundaryError::Substrate("down".into()))),
+            HostAnswer::Unknown(_)
+        ));
+        for refusal in [
+            BoundaryError::Authentication("a".into()),
+            BoundaryError::UnknownAct("a".into()),
+            BoundaryError::Formation("a".into()),
+            BoundaryError::Conflict("a".into()),
+        ] {
+            assert!(matches!(HostAnswer::of(Err(refusal)), HostAnswer::Refused(_)));
         }
     }
 }

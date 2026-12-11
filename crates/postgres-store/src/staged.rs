@@ -1126,13 +1126,34 @@ pub async fn held_approvals_ready(pool: &PgPool) -> Result<Vec<HeldApproval>, St
 /// state guard and [`expire_due`]'s are one row's two updates, so they
 /// serialize: a write marked first is never expired, and one expired first
 /// is never sent.
-pub async fn mark_approval_sent(pool: &PgPool, id: Uuid) -> Result<(), StagedError> {
+///
+/// The same statement stores the approval bytes the send carries, so no
+/// crash leaves a mark without the bytes the server re-sends
+/// ([`resend_candidates`]). A send that finds a re-send schedule running
+/// keeps it — the back-off belongs to the write, not to the sender —
+/// and one that finds none starts it `first_delay_secs` from now. A held
+/// approval leaves its hold at its send: from then on it is a sent
+/// approval like any other.
+pub async fn mark_approval_sent(
+    pool: &PgPool,
+    id: Uuid,
+    approval_signature: &[u8],
+    first_delay_secs: i32,
+) -> Result<(), StagedError> {
     let marked = sqlx::query!(
         "UPDATE staged_writes
-         SET approval_sends_open = approval_sends_open + 1, updated_at = NOW()
+         SET approval_sends_open = approval_sends_open + 1,
+             sent_approval_signature = $2,
+             approval_resend_at = COALESCE(approval_resend_at,
+                                           NOW() + make_interval(secs => $3::INTEGER)),
+             approval_resend_delay_secs = COALESCE(approval_resend_delay_secs, $3::INTEGER),
+             held_approval_signature = NULLIF(held_approval_signature, $2),
+             updated_at = NOW()
          WHERE id = $1 AND kept_at IS NULL AND content_commitment IS NOT NULL
            AND state IN ('awaiting_approval', 'relaying')",
         id,
+        approval_signature,
+        first_delay_secs,
     )
     .execute(pool)
     .await?
@@ -1156,6 +1177,134 @@ pub async fn approval_refused(pool: &PgPool, id: Uuid) -> Result<(), StagedError
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// A write holding approval bytes — sent ([`mark_approval_sent`]) or held
+/// ([`hold_approval`]) — as the server's re-send step reads it: the bytes,
+/// the facts its stop rule decides on, and the row version the step's
+/// next statement guards on.
+#[derive(Clone)]
+pub struct ResendCandidate {
+    pub id: Uuid,
+    pub act_id: String,
+    pub state: String,
+    /// The bytes of a send whose outcome the server has not settled.
+    pub sent_signature: Option<Vec<u8>>,
+    /// Whether an approval is held for its funding (never sent).
+    pub held: bool,
+    pub approved: bool,
+    pub sends_open: i32,
+    pub reaped: bool,
+    pub kept: bool,
+    /// Whether the re-send's back-off has run out.
+    pub due: bool,
+    /// The row's version (`xmin`) at the read.
+    pub version: String,
+}
+
+/// `Debug` shows the signature's length, never its bytes.
+impl std::fmt::Debug for ResendCandidate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use common::redact::ByteLen;
+        f.debug_struct("ResendCandidate")
+            .field("id", &self.id)
+            .field("act_id", &self.act_id)
+            .field("state", &self.state)
+            .field("sent_signature", &ByteLen::of_opt(&self.sent_signature))
+            .field("held", &self.held)
+            .field("approved", &self.approved)
+            .field("sends_open", &self.sends_open)
+            .field("reaped", &self.reaped)
+            .field("kept", &self.kept)
+            .field("due", &self.due)
+            .finish()
+    }
+}
+
+/// Every write holding approval bytes, sent or held, due or not: the
+/// re-send step decides for each whether its stop rule ends it — and then
+/// deletes the bytes — before it asks whether a re-send is due. The read
+/// is one partial-index scan of the writes with bytes, which are only
+/// those whose answer the server has not yet recorded or cleared.
+pub async fn resend_candidates(pool: &PgPool) -> Result<Vec<ResendCandidate>, StagedError> {
+    Ok(sqlx::query_as!(
+        ResendCandidate,
+        r#"SELECT id, act_id, state,
+                  sent_approval_signature AS sent_signature,
+                  held_approval_signature IS NOT NULL AS "held!",
+                  approved_at IS NOT NULL AS "approved!",
+                  approval_sends_open AS sends_open,
+                  payload_reaped_at IS NOT NULL AS "reaped!",
+                  kept_at IS NOT NULL AS "kept!",
+                  COALESCE(approval_resend_at <= NOW(), FALSE) AS "due!",
+                  xmin::text AS "version!"
+           FROM staged_writes
+           WHERE sent_approval_signature IS NOT NULL OR held_approval_signature IS NOT NULL
+           ORDER BY approval_resend_at NULLS LAST"#,
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Claims one due re-send: advances its back-off — doubled, capped at
+/// `max_delay_secs` — in a committed write before the host is asked, so a
+/// crash after the claim waits the new delay and a restart keeps it. The
+/// claim holds only while the row is the version the step read: of two
+/// passes that read it, the first claim changes the version and the
+/// second finds nothing to claim (PostgreSQL re-checks an `UPDATE`'s
+/// condition on the row version it waited for, "Read Committed Isolation
+/// Level"). A row any other statement changed since the read is left for
+/// the next pass, which decides on what it then reads.
+pub async fn claim_resend(
+    pool: &PgPool,
+    id: Uuid,
+    version: &str,
+    max_delay_secs: i32,
+) -> Result<bool, StagedError> {
+    Ok(sqlx::query!(
+        "UPDATE staged_writes
+         SET approval_resend_delay_secs = LEAST(approval_resend_delay_secs * 2, $3::INTEGER),
+             approval_resend_at = NOW()
+                 + make_interval(secs => LEAST(approval_resend_delay_secs * 2, $3::INTEGER)),
+             updated_at = NOW()
+         WHERE id = $1 AND xmin::text = $2
+           AND sent_approval_signature IS NOT NULL AND approval_resend_at <= NOW()",
+        id,
+        version,
+        max_delay_secs,
+    )
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Deletes a write's approval bytes, sent and held, with the re-send
+/// schedule: the re-send step's stop. Given the version the step read,
+/// it deletes only while the row is still that version, so a send marked
+/// since — whose own answer is not known — keeps its bytes for the next
+/// pass to decide on. Without a version it deletes whatever is there: the
+/// host's answer to these bytes is the answer to every send of them.
+/// Returns whether anything was deleted.
+pub async fn stop_resending(
+    pool: &PgPool,
+    id: Uuid,
+    version: Option<&str>,
+) -> Result<bool, StagedError> {
+    Ok(sqlx::query!(
+        "UPDATE staged_writes
+         SET sent_approval_signature = NULL, approval_resend_at = NULL,
+             approval_resend_delay_secs = NULL, held_approval_signature = NULL,
+             updated_at = NOW()
+         WHERE id = $1 AND ($2::text IS NULL OR xmin::text = $2)
+           AND (sent_approval_signature IS NOT NULL OR held_approval_signature IS NOT NULL)",
+        id,
+        version,
+    )
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 /// Whether the write's approval has left for the host, as the row records
