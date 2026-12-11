@@ -104,8 +104,15 @@ export function CitedBySheet({
   artifacts,
   stacked = false,
   node,
+  from = null,
   testId = "cited-by-sheet",
 }: {
+  /**
+   * The origin each row's door carries: over a comment, the comments origin,
+   * so the citing post reads `Back to the comments` (PostDetail.md:75, round
+   * 87). Absent, the door is plain.
+   */
+  from?: string | null;
   open: boolean;
   onClose: () => void;
   /** The standing citations, newest first; null while the read is out. */
@@ -146,7 +153,7 @@ export function CitedBySheet({
             name={view.name}
             src={view.src}
             redacted={view.redacted}
-            href={view.href}
+            href={view.href !== null && from !== null ? `${view.href}?from=${encodeURIComponent(from)}` : view.href}
             // The sheet is the door, not the destination: dropped as a row is
             // followed, so Back lands where the reader opened it from.
             onOpen={onClose}

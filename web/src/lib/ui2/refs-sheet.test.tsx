@@ -366,3 +366,23 @@ describe("RefsSheet while its rows are read", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+// PostDetail.md:75 (round 87, jakob 2026-12-11): raised over a comment, a
+// cited post's door carries the comments origin, so its back arrow reads
+// `Back to the comments`; otherwise the door stays plain.
+describe("RefsSheet over a comment", () => {
+  it("carries the comments origin on a cited post's door, and a person's keeps its own", () => {
+    const from = "comments:p-host:c-1";
+    open({ topics: [], from, citedPostFrom: from });
+    const post = screen.getByTestId("refs-sheet-reference-l1-salt");
+    expect(post.closest("a") ?? post).toHaveAttribute("href", `/posts/p1?from=${encodeURIComponent(from)}`);
+    const person = screen.getByTestId("refs-sheet-reference-l1-mira");
+    expect(person.closest("a") ?? person).toHaveAttribute("href", `/u/mira?from=${encodeURIComponent(from)}`);
+  });
+
+  it("leaves a cited post's door plain when no comment raised it", () => {
+    open({ topics: [] });
+    const post = screen.getByTestId("refs-sheet-reference-l1-salt");
+    expect(post.closest("a") ?? post).toHaveAttribute("href", "/posts/p1");
+  });
+});

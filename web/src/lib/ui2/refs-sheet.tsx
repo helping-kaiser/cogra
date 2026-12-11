@@ -141,10 +141,17 @@ export function RefsSheet({
   onRetry,
   from = null,
   here = null,
+  citedPostFrom = null,
   node,
   stacked = false,
   testId = "refs-sheet",
 }: {
+  /**
+   * The origin a cited post or comment's door carries, given where its own
+   * back arrow is drawn: over a comment, `Back to the comments` (readme
+   * origin table; PostDetail.md:75, round 87). Absent, the door is plain.
+   */
+  citedPostFrom?: string | null;
   open: boolean;
   onClose: () => void;
   topics: readonly TopicClaimNode[];
@@ -300,7 +307,9 @@ export function RefsSheet({
           const href =
             view.kind === "User" && view.href !== null && view.handle !== undefined
               ? personHref(view.handle, from)
-              : view.href;
+              : view.href !== null && citedPostFrom !== null
+                ? `${view.href}?from=${encodeURIComponent(citedPostFrom)}`
+                : view.href;
           return (
             <ReferenceRow
               key={claim.targetId}

@@ -1408,6 +1408,7 @@ export function CommentsSheet({
           onRetry={refsCited.retry}
           // Its rows are doors out of the thread as the chips are.
           from={doorFrom(refsFor.id)}
+          citedPostFrom={doorFrom(refsFor.id)}
           node={node === undefined ? undefined : COMMENT_REFS_SHEET}
           stacked
           testId="comment-refs-sheet"
@@ -1419,6 +1420,7 @@ export function CommentsSheet({
           open
           onClose={() => setCitedBy(null)}
           artifacts={citedBy.artifacts}
+          from={doorFrom(citedBy.node)}
           stacked
           testId="cited-by-sheet"
         />
