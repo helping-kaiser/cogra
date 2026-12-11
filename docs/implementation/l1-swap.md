@@ -3,21 +3,35 @@
 CoGra runs on the L1 stand-in until PeerNetworks Layer 1 exists, and
 then replaces the stand-in with it
 ([roadmap.md "The stand-in and the swap"](roadmap.md#the-stand-in-and-the-swap)).
-This document prepares that move without building each specification
-release into the stand-in. It says what is already in place, what
-changes in which part of CoGra, in what order, and what is still
-unknown. Layer 1's side is
-[layer1-interface.md](../primitive/layer1-interface.md), whose classes
-this document keeps: **closure** binds every epoch, **oracle** binds
-only under a case the epoch package declares, **courtesy** binds only
-a realization that claims that standard. An item marked *open* is
-either an [open-questions.md](../open-questions.md) entry or a
-decision the network's deployment has not made. The L1 team answered
-CoGra's questions on 2026-11-23 and in later letters, the latest of
-2026-12-04; where an answer is the L1 author's reading rather than the
-specification's text, or holds only for their later text, this
-document says so.
-§5 lists every open item.
+This document says how the swap works: area by area, what CoGra does
+today, what the planned network does, and what changes in CoGra; then
+the order of work and what is still open (§5).
+
+**Basis.** The paper v0.40.0 gives the rules. The L1 team's six
+repositories show the network being built on them. Where the paper
+leaves a point to the deployment, this document follows what those
+repositories state, at these commits:
+
+| Repository | Commit | What it holds for the swap |
+|---|---|---|
+| `peer-network-rs` | `00ab5a91` | the network: act and epoch documents, identity, the host, the public API; it follows the paper v0.40.0 (``def:foundation:specification``) |
+| `elements-oracle` | `2f06f8bb` | the author token, key declarations, burns, the lineage and its markers, the oracle that reads them |
+| `descriptor-wallet` | `43c1cafc` | key custody under descriptors for the network's own chain keys |
+| `pn-transport` | `ba1577d1` | the document transport: bytes, envelopes, schemas |
+| `pn-common` | `2036ca06` | shared support crates |
+| `pn-numerics` | `8bee1ef3` | the checked numerics behind computed values |
+
+Their statements are cited by repository, file and label, for
+example `peer-network-rs` `docs/design/act-epoch-concept.md`
+``def:actepoch:act``; labels are stable, their line numbers are not.
+Paper labels are cited as in
+[layer1-interface.md](../primitive/layer1-interface.md), which
+reproduces an earlier paper release and keeps its classes:
+**closure** binds every epoch, **oracle** binds through the oracle's
+reading, **courtesy** binds only a realization that claims that
+standard. An item marked *open* is an
+[open-questions.md](../open-questions.md) entry, or a step their
+design leaves open (§5).
 
 ---
 
@@ -26,42 +40,45 @@ document says so.
 **What is replaced.** The host behind the seam: the `l1-standin`
 crate, its `l1_*` tables, the `StandInBoundary` implementation of the
 `L1Boundary` trait (`crates/api/src/l1.rs`), and the stand-in-only
-surfaces of `l1_standin::DevSubstrate` (§2.2). The real Layer 1 host
-seals, orders, closes epochs and publishes; the realization of the
-burn primitive beneath it holds the money.
+surfaces of `l1_standin::DevSubstrate` (§2.2). On the planned network
+the author's device forms and signs every document of an act; the
+network's host takes the complete set in one hand-in, answers with a
+receipt, selects and orders acts into epochs and publishes their
+documents; a marker on the network's Elements chain carries each
+epoch; burns on that chain fund authors.
 
-**What is not replaced.** Everything that speaks only to the trait:
-prepare, the relay legs, ingestion and the record mirror, carriage,
-display content, the overlay folds, the media service and the CGT
-rail ([ledger.md](ledger.md) — a chain of CoGra's own, never a Layer 1
-surface).
+**What is not replaced.** The product, the graph model, its families
+and the two parameters. Prepare, carriage, display content, the
+overlay folds, the media service and the CGT rail
+([ledger.md](ledger.md), a chain of CoGra's own, never a Layer 1
+surface). The record mirror stays a cache of what the network
+publishes. The money law stays: each accepted act takes θ from its
+author's burned amount, anyone may burn for anyone, and a burned
+amount never moves.
 
-**What moves anyway.** The trait is not the whole of CoGra's Layer 1
-assumptions. Three things outside it are the stand-in's realization
-choices and are shared by the server and both clients:
+**What moves anyway.** Three choices outside the trait are the
+stand-in's and are shared by the server and both clients:
 
 - The cryptographic realization in `crates/common/src/l1/`: Ed25519,
   SHA-256 tagged hashes under `cogra-l1:*` domain tags, deterministic
   CBOR (`crypto.rs`, `encoding.rs`, `proposal/mod.rs`), mirrored in
   `web/src/lib/crypto/` and `android/core/crypto/` and pinned by
-  `client-crypto-vectors.json`. The module itself calls it "scoped to
-  the stand-in" (`crypto.rs:3-5`;
-  [open-questions.md Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation)).
+  `client-crypto-vectors.json`. The module calls it "scoped to the
+  stand-in" (`crypto.rs:3-5`).
 - The address an actor has: hex of the first 20 bytes of SHA-256 of
   the public key, "a stand-in convention" (`crypto.rs:134-140`).
 - The identifier text form (`act:<author>:<seq>:<family>` and the
   node terms), which every CoGra table keys on verbatim
   (`identifier.rs:12-14`; [data-model.md "The record mirror"](data-model.md#the-record-mirror)).
 
-So the swap is a new implementation of the trait, an answer for each
-stand-in-only surface, and a re-pinning of these realization choices
-to whatever the network declares.
+On the planned network all three change: signatures are BIP-340 over
+BLAKE3, an author is named by the hash of an Actor document, and acts
+are documents of 32-byte members (§3.1, §3.2).
 
-**What "ready" means.** CoGra is ready to swap when: every open item
-in §5 that blocks an area has an answer; the network's declared
-editions are known (handshake, encodings, signature scheme, address
-format, case declarations, marker policy); and the checklist in §4.1
-is done, so that the swap itself is §4.2 alone.
+**What "ready" means.** CoGra is ready to swap when every open item in
+§5 that blocks an area has an answer, the network's published values
+are known (§4.2 step 1), and the checklist in §4.1 is done, so that
+the swap itself is §4.2 alone.
 
 ---
 
@@ -72,23 +89,24 @@ is done, so that the swap itself is §4.2 alone.
 The trait in `crates/api/src/l1.rs:71-151` is the whole request-path
 seam ([architecture.md §5](architecture.md#5-the-seam-is-one-boundary)).
 
-| Operation | What it does | Behind it on the stand-in | At the swap |
+| Operation | What it does | Behind it on the stand-in | On the planned network |
 |---|---|---|---|
-| `seal(Submission)` | Relay leg 1: body, dependency list and dependency nonce, content pre-digest, pre-commitment and pre-signature, plus the author's public key; never the content pair. Returns the sealed verified act with both host salts. | Formation against the census, dependency bounds, the address check (§3.1), pre-commitment recomputation, salts, seal; stores the row (`seal.rs:94-221`). | The network's admission endpoint in its declared transcript (§3.2). |
-| `approve(ApprovalWitness)` | Relay leg 2: the act becomes orderable. | Verifies the witness under the key stored at sealing (`seal.rs:301-356`). | Same, to the network. |
-| `epochs_since(after)` | Every published epoch after the cursor, in order — ingestion's only input. | Reads its own `l1_epochs`/`l1_acts` (`close.rs:968`). | The network's published packages, mapped into CoGra's types (§3.3). |
-| `balance(address)` | B_i, the residual balance b_i and the action count N_i, in micro-units. | `l1_accounts`, numbers only. | B_i from the realization's settled snapshot, b_i and N_i from the final ledger (§3.6). |
-| `host_public_key()` | The key clients verify seals under (served as `Query.hostPublicKey`). | A seed minted on first use in `l1_host`. | The network host's key; how it is published and rotated is the network's (§3.10). |
-| `current_theta()` | The θ the next close charges — the prepare pre-check's price. | The wall controller's burn image (`close.rs:686`). | The network's published schedule (§3.6). |
-| `max_payload_bytes()` | M_payload, read by prepare and the carriage checks. | `StandInConfig::max_payload_bytes`, 64 KiB by default. | The network's published constant. |
-| `request_admission_burn(address, amount, key)` | The admission fund's burn to an address, idempotent by key. | Records the burn, settles after `settlement_delay_epochs`. | A burn on the realization, which is not a Layer 1 write (§3.6). |
-| `burn_settlement(ticket)` | Pending, Settled or Failed. | Pending or Settled. | The realization's settlement read. |
-| `drop_carriage(act_ids)` | Drops the content salt the host still holds for acts that never reached acceptance. | Nulls `l1_acts.content_salt`. | "It leaves at the swap" (`l1.rs:146`): the real host's retention of its own blinding values is not CoGra's to direct (§3.4). |
+| `seal(Submission)` | Relay leg 1: body, dependency list and dependency nonce, content pre-digest, pre-commitment and pre-signature, plus the author's public key; never the content pair. Returns the sealed verified act with both host salts. | Formation against the census, dependency bounds, the address check (§3.1), pre-commitment recomputation, salts, seal; stores the row (`seal.rs:94-221`). | No counterpart: no seal, no host salts. One hand-in of the complete documents returns a receipt (§3.2). |
+| `approve(ApprovalWitness)` | Relay leg 2: the act becomes orderable. | Verifies the witness under the key stored at sealing (`seal.rs:301-356`). | No second leg: the one signature travels in the hand-in (§3.2). |
+| `epochs_since(after)` | Every published epoch after an integer cursor, in order — ingestion's only input. | Reads its own `l1_epochs`/`l1_acts` (`close.rs:968`). | Epochs have no number; reads name exact claims, beside the last marker-selected epoch (§3.3, §3.8). |
+| `balance(address)` | B_i, the residual balance b_i and the action count N_i, in micro-units. | `l1_accounts`, numbers only. | No read returns them; CoGra computes them from the epoch documents (§3.6). |
+| `host_public_key()` | The key clients verify seals under (served as `Query.hostPublicKey`). | A seed minted on first use in `l1_host`. | No seal to verify; the host is an ordinary Actor (§3.10). |
+| `current_theta()` | The θ the next close charges — the prepare pre-check's price. | The wall controller's burn image (`close.rs:686`). | Computed from the entering state's in-force charge (§3.6). |
+| `max_payload_bytes()` | M_payload, read by prepare and the carriage checks. | `StandInConfig::max_payload_bytes`, 64 KiB by default. | The network's profile bound, 65,536 bytes in their act profile (§3.4). |
+| `request_admission_burn(address, amount, key)` | The admission fund's burn to an address, idempotent by key. | Records the burn, settles after `settlement_delay_epochs`. | No burn service: the payer builds, signs and places a chain transaction itself (§3.6). |
+| `burn_settlement(ticket)` | Pending, Settled or Failed. | Pending or Settled. | No ticket: a burn counts when a marker reaches it (§3.6). |
+| `drop_carriage(act_ids)` | Drops the content salt the host still holds for acts that never reached acceptance. | Nulls `l1_acts.content_salt`. | No counterpart: the host holds no CoGra salt (§3.4). |
 
 The trait's error type keeps contract meanings — formation,
 authentication, conflict, unknown act, substrate — which the relay
-maps to client codes (`relay.rs:249-260`). A new implementation maps
-the network's refusals onto the same five.
+maps to client codes (`relay.rs:249-260`). The planned network
+answers a hand-in with three outcomes and eighteen details instead
+(§3.2).
 
 ### 2.2 What is not the seam
 
@@ -97,17 +115,17 @@ real Layer 1 will not offer:
 
 - **`credit_burn`** — a settled burn credited at once. The genesis
   bootstrap funds its cast with it (`crates/api/src/bootstrap.rs:281`).
-  At the swap the cast is funded through `request_admission_burn` and
-  waits for settlement like any admission.
+  At the swap the cast is funded by placed burns like any admission
+  (§3.6).
 - **`close_epoch` and `close_loop`** — the stand-in's epoch clock
   (`L1_EPOCH_CLOSE_INTERVAL_SECS`, spawned in `crates/api/src/main.rs`).
   The bootstrap closes an epoch itself to land the genesis acts
-  (`bootstrap.rs:386`). At the swap the network closes; the bootstrap
-  waits for the epoch that carries its acts.
+  (`bootstrap.rs:386`). At the swap the network's host forms epochs;
+  the bootstrap waits for the epoch that carries its acts.
 - **`sealed_act`** — reads back a sealed act so an interrupted
   bootstrap resumes (`bootstrap.rs:564`). At the swap the bootstrap
-  resumes from what the network publishes and what CoGra keeps
-  (`genesis_handshake_nonces`), or from a read the network offers.
+  resumes from what CoGra keeps: every document of an act not yet
+  included, resent whole (§3.2).
 
 Further stand-in-only surfaces outside that list:
 
@@ -121,8 +139,11 @@ Further stand-in-only surfaces outside that list:
   directly (keygen, burn, submit, close, ingest, rebuild).
 - **Tests.** 31 test files in `crates/api/tests` and 5 in
   `crates/l1-standin/tests` run against the stand-in. After the swap
-  they need a substrate to run against; what that is depends on what
-  the network offers for testing (*open*, §5).
+  they need a substrate to run against (*open*, §5). Their development
+  chain gives test coins to anyone, "not availability, finality or
+  production assurance" (`elements-oracle`
+  `docs/concepts/devchain/assets-and-grants.md` ``sig:chainassets:coin-ask``;
+  `docs/concepts/devchain/README.md` ``cav:devchain:offer``).
 - **The migration timeline.** The `l1_*` tables are dropped at the
   swap, but their migrations stay: an applied migration is never
   edited, and `20260820000002_license_float_model.sql` reads `l1_acts`
@@ -131,46 +152,19 @@ Further stand-in-only surfaces outside that list:
 - **Backups.** On the stand-in the published sequence and the host
   seed live in Postgres, so a dump is the substrate's only copy
   ([deployment.md "Backups"](deployment.md#backups)). Against the
-  network, "no backup of the mirror is meaningful" holds.
+  network, "no backup of the mirror is meaningful" holds, with the
+  limits of a rebuild in §3.9.
 
 ---
 
 ## 3 Area by area
 
-Each area gives what Layer 1 requires, what CoGra does today, what
-changes at the swap in the server, web and Android, and what is open.
+Each area gives, in order: what CoGra does today; what the planned
+network does, in the L1 team's words and labels; what changes in
+CoGra — data, server, clients, and what a person sees; and what is
+open.
 
 ### 3.1 Identity and who may sign for an Actor
-
-**Layer 1 requires.** The closure checks that each recorded proposal
-and approval signature is well-formed under the public key the record
-maps to it, over bytes that include the stated author and act
-identifier (``itm:graph:act-authentication-requirements-signature-verification``,
-[§8.2](../primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-No closure check relates a key to the Actor: with no author-authority
-case bound, an act is eligible whichever keys signed it, and its debit,
-standing, title and settlement follow the recorded author
-(``post:graph:act-authentication-requirements``, closure). Deciding
-which keys may speak for an Actor is the deployment's concern and
-imposes no closure condition
-(``rem:graph:authentication-realization-out-of-scope``): a host may
-refuse to seal a proposal under the deployment's own key rule without
-declaring a case, but without a case no recorded act is rejected on
-key-authority grounds. A
-deployment may instead declare an author-authority case naming a
-second party, its rules edition and a projection, with proof objects
-per act (``def:deployment:declared-author-authority-case``, oracle,
-[§13.3](../primitive/layer1-interface.md#133-the-replay-floor-and-the-declared-cases)).
-An Actor's address is the frame binding into the burn map — opaque,
-permanent for the life of the graph, and not a signing key
-(``def:comparator:frame-binding``, R5,
-[§1.1](../primitive/layer1-interface.md#11-the-burn-interface-and-requirements-r1r11)).
-A burned amount never moves to another identifier, and a landed act
-keeps its recorded author: nothing deletes it or undoes its cost.
-Only a host refusing an act before it lands keeps it out. The L1 team
-confirmed (2026-12-04) that which key speaks for an Actor is the
-deployment's own rule; the text prescribes none and does not comment
-on key loss or theft.
 
 **CoGra today.** Address, author atom and signing key coincide: the
 address is computed from the Ed25519 key (`crypto.rs:134-140`). The
@@ -194,6 +188,19 @@ CoGra disappears" ([auth.md "Key export"](auth.md#key-export)), and the
 author component of every act identifier CoGra stores. There is no
 change of key ([auth.md "Key recovery"](auth.md#key-recovery)).
 
+**The planned network.**
+
+| Subject | What their design states |
+|---|---|
+| The identity | An Actor is its author token, a single-unit asset on the network's Elements chain: "control of the output holding it is the authority to declare that Actor's signing delegates" (`peer-network-rs` `adr/006-identity-adjudication.md` ``def:identity:author-token``). The token is issued as one explicit unit (`elements-oracle` `docs/concepts/author-token/operations.md` ``req:tokenmove:issuance``); its asset identifier is derived from the issuing outpoint and contract field (same file, ``recall:tokenmove:recipe``). Creating a token is not Registration (`adr/006-identity-adjudication.md` ``amend:identity:author-token-binding``). |
+| The name in acts | An act's author is the 32-byte hash of the Actor's Actor document, which holds the token's asset identifier and a public blinder; the Actor gives the document to its host for publication (`adr/006-identity-adjudication.md` ``dec:identity:actor-document-name``; `docs/design/act-epoch-concept.md` ``def:actepoch:actor-document``). Nothing beyond that document binds a name to a network; test and production names differ by namespace (``rule:identity:actor-document-context``). |
+| Recognition | Every author in an epoch must open to a recognized token, and no two names to one token (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:naming``). A token is recognized once it has crossed the lineage — a token-path transaction that creates a qualified handle — and a marker reaches it (`elements-oracle` `docs/concepts/oracle/law/contract.md` ``def:oraclelaw:intersection``, ``def:oraclelaw:tokens``). The oracle law recognizes a token whoever controls it: issuance "tests no signature template, coverage flag or witness form" (``rule:oraclelaw:token``). |
+| Signing keys | A key document holds an x-only secp256k1 base key and a public blinder; the signing key is derived from both by a tweak (`adr/006-identity-adjudication.md` ``schema:identity:key-document``, ``rule:identity:key-document-tweak``). The signature is BIP-340 (`adr/023-cryptographic-base.md` ``dec:crypto:base-library``) over BLAKE3 of the complete canonical act (`adr/006-identity-adjudication.md` ``rule:identity:common-act-approval``). The witnessed act "records who signed, not authorization for an Actor" (`act-epoch-concept.md` ``def:actepoch:witnessed-act``). |
+| The key list | Key-document names are declared as 32-byte words in chain outputs on the token's path (`contract.md` ``def:oraclelaw:wire-key``). The keys that count for an Actor at a marker are "the set of words declared in the latest counted window" (``def:oraclelaw:keys``); a window counts when a marker reaches the intersection that ends it and every earlier one (``def:oraclelaw:counted``). Presence on the chain is not authority (`docs/concepts/declaration/README.md` ``cor:keydeclare:window``). Any one listed key signs alone (`docs/concepts/oracle/law/reading.md` ``inv:oracleread:authority``); an act new to the catalogue needs a key of that list (`oracle.md` ``inv:oracle:authority``). |
+| Changing keys | Whoever can spend the token's output arranges later declarations (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:control``); a change supplies "the complete next opaque-identity set" (`docs/concepts/oracle/mutations.md` ``sig:oraclemutate:declare``) and takes effect when a marker counts it (`contract.md` ``tab:oraclelaw:operation-outputs``, "Later declaration"). "Movement or destruction alone revokes no word" (``cor:oraclelaw:key-window``). A closed window not yet counted can still activate later (`elements-oracle` `docs/designs/declaration/windows.md` ``ex:dwindow:pending``). The oracle adds no roles or authorization layer beyond control by the token (`docs/concepts/oracle/mutation-boundaries.md` ``dec:oraclemutate:permissions``). |
+| Control of the token | Control sits with whoever can spend the token's output. The law fixes no signature template for it (`elements-oracle` `docs/designs/author-token/signing.md` ``arg:csigning:profile``), and a movement names an "intended successor control", so control can pass on (`mutations.md` ``sig:oraclemutate:author-continue``). "No recovery of control is promised" (`boundary.md` ``rem:oraclebridge:control``); losing the controlling key "has no recovery mechanism" (``amend:identity:author-token-binding``). Loss erases no recognized token, burned total or declaration window (`elements-oracle` `docs/concepts/author-token/signing.md` ``cor:tokensign:loss``). Their development network's wallet holds its own operation's token-control keys (`peer-network-rs` `adr/019-development-network.md` ``rule:devnet:custody``; `adr/023-cryptographic-base.md` ``amend:crypto:token-control-custody``); that is the custody rule of that operation, not a rule for an application's people. |
+| Accepted acts | A change of an oracle result changes no accepted act's author, identifier, standing, title or settlement consequences (`act-epoch-concept.md` ``open:actepoch:authority-boundary``). A burn target is the token's asset identifier, "never moving burn between addresses" (``amend:identity:author-token-binding``). |
+
 **A key change, required for the swap** (jakob, 2026-12-04). A
 person's identity outlives their key: through a change of key they
 keep the Actor identifier, the burned amount, the standing and the
@@ -205,257 +212,213 @@ confirmation is not part of the rule. It is built at the swap, not on
 the stand-in; until then no new code assumes that the address is
 computed from the current key.
 
-**At the swap.**
+What their design offers for it:
 
-- *Server.* Where the key ↔ address rule lives becomes explicit: kept
-  as an admission rule at the relay or the host, which needs no case,
-  declared as a case, or dropped (*open*). If the network's address
-  is not a function of the Ed25519 key — an address on the
-  realization, for instance — then
-  `address_of`, the ceremony's check, the uniqueness pair and every
-  identifier carrying an address change together, and the accounts
-  and device keys CoGra holds need a migration (*open*).
-- *Web and Android.* `addressOf` in `web/src/lib/crypto/hashing.ts:239`
-  and `android/core/crypto/.../Hashing.kt:128` derive the address on
-  the device for the ceremony; they follow the server's rule. Key
-  custody, backup blobs and export carry an Ed25519 seed; another
-  scheme changes all three (Q30).
+- *Identity outlives the key* — offered: the Actor name is the hash
+  of the Actor document, and no signing key determines it.
+- *The old key authorizes a planned change* — not offered as such: a
+  signing key declares nothing; only control of the token changes the
+  list. A planned change is a token movement by whoever holds control.
+- *A recovery secret that wins* — their design has nothing above
+  control of the token and promises no recovery of it. The rule fits
+  where the recovery secret is, or guards, the control of the token
+  (*open*, [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation)).
+- *Never the login* — holds exactly when no login reaches whoever
+  holds control of the token (*open*, [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap)).
+- *A freeze by the key itself* — the network's host reads the counted
+  list only; a stolen key signs until a marker counts a list without
+  it. A freeze at CoGra's relay stops only the acts CoGra relays
+  (*open*, Q30).
 
-**Open.** Where the key ↔ address rule lives, what the network's
-address is, and how existing accounts move: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
-The L1 team confirmed (2026-11-23) that the closure alone accepts an
-act signed by any well-formed key and that a host may refuse at
-sealing without a case ("Layer 1 requires" above). In the L1 team's
-later text a published rule that computes the Actor from the signing
-key is itself a complete public authority history: it needs no
-outside data, and the epoch record carries no authority proof object
-(the L1 team's answer, 2026-11-25). The network has no deployment of
-record yet: which rule it declares and what an Actor's address is on
-it are undecided. The L1 team said they will write when that decision
-has a text (2026-11-23, 2026-11-25); whether that still holds was
-asked again on 2026-12-04, answer awaited.
-The signature scheme, whether a freeze may be triggered by the login,
-whether a Collective creator's key follows the person's rule, and the
-form of a key change: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation).
+**What changes in CoGra.**
+
+- *Data.* `actors` holds the Actor name, the token's asset identifier
+  and the key-document names; no address as identity, and the
+  `actor_pubkey`/`realization_address` uniqueness pair goes. The
+  author component of every stored identifier becomes the 32-byte
+  Actor name, and the identifier's text form follows.
+- *Server.* `address_of`, the ceremony's address check, the
+  submission check and the relay's key check retire. Admission gains
+  chain work: a token issued and crossed, a key declared, the Actor
+  document published, a marker counting it — by whoever holds control
+  of the token (*open*, Q68). The held admission approval waits on
+  the recognized token as well as the burn (§3.6).
+- *Web and Android.* `addressOf` (`web/src/lib/crypto/hashing.ts:239`,
+  `android/core/crypto/.../Hashing.kt:128`) gives way to a secp256k1
+  base key, a key document and the derived signing key; key custody,
+  backup blobs and export carry that key; key-change screens wait for
+  a marker.
+- *What a person sees.* Admission waits for a marker. A new device
+  either restores the same key, with nothing on the chain, or adds a
+  new key by a token movement and signs once a marker counts it. A
+  stolen key signs until a marker counts a list without it. A lost
+  control of the token keeps name, money and history, and the key
+  list stays as last counted.
+
+**Open.** Who holds control of a person's token and in what form, and
+how existing accounts move: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
+Where decision 23's recovery secret sits, the freeze, a Collective's
+keys and the form of a key change: [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation).
+Their design leaves open who issues a person's token, whether issuance
+and first crossing are one transaction (``cav:tokenmove:combined``),
+the production Actor-document namespace
+(``open:identity:actor-document-namespaces``), how Actor and key
+documents reach the host, a change of an Actor's name
+(``open:identity:actor-document-succession``) and the response to
+replaced chain history beneath a counted window
+(``open:actepoch:authority-boundary``).
 
 ### 3.2 The handshake the clients speak
 
-**Layer 1 requires.** The closure states the handshake's properties:
-a signed pre-commitment, a host-sealed verified act naming each
-commitment's formation edition, and an approval witness over that
-exact verified act and its seal; only an approved verified act is orderable
-([§8.2](../primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake)).
-The concrete transcript is a courtesy standard
-(``def:graph:courtesy-handshake``): its body carries an opaque signed
-extension with the initial requested publication intent, its tags are
-`PN-*`, and an adopter of the intent vocabulary owes receipts, signed
-later requests, the one-receipt retry and the sequence origin
-(``def:graph:requested-publication-intent``, courtesy).
+**CoGra today.** Two device signatures, a host seal and two relay
+legs:
 
-**CoGra today.** The clients speak a transcript with the courtesy
-standard's structure and CoGra's own bytes:
-
-- the body is a nine-element CBOR array closing on a schema version,
-  with no extension slot (`crates/common/src/l1/handshake.rs:60-85`);
-- the pre-commitment hashes the encoded body and both pre-digests
-  under `cogra-l1:pre-commitment:v2`; the content and dependency
-  editions are 2 (`proposal/mod.rs:51-61`);
-- the host seal covers the eight-element encoded verified act
-  (`handshake.rs`, `seal_message`); the approval covers the act alone —
-  a four-element array of the encoded body, both commitments and a
-  schema version — under `cogra-l1:approval:v3`
+- the body is a nine-element CBOR array closing on a schema version —
+  act identifier text, middle, target, p_d and p_i as doubles,
+  settlement reference, license text, asserted parents — with no
+  extension slot (`crates/common/src/l1/handshake.rs:60-85`);
+- the device draws a content nonce and a dependency nonce and signs
+  the pre-commitment, a hash of the encoded body and both pre-digests
+  under `cogra-l1:pre-commitment:v2` (`proposal/mod.rs:51-61`);
+- the host draws two salts, forms both commitments and seals the
+  eight-element verified act (`handshake.rs`, `seal_message`); the
+  insert reserves the (author, sequence) slot (`seal.rs:84-87`);
+- the approval covers the act alone — the encoded body, both
+  commitments and a schema version — under `cogra-l1:approval:v3`
   (`act_approval_message`, `approval_digest`); the pre-commitment, the
   pre-signature, the editions, the frame version and the host seal
-  travel beside the act as its seal attestation, which the approval
-  does not cover. Here the stand-in differs from §8.2, whose witness
-  covers the verified act and its seal: the stand-in's approval signs
-  the act alone, and the host seal is a separate object beside it, the
-  form the L1 team's later text defines;
-- the approval form is fixed per epoch, never per act: every package
-  states it, and the epochs closed before the approval covered the act
-  alone keep the form over the verified act and its host seal
-  (`cogra-l1:approval:v2`); the stand-in orders acts of one form into
-  an epoch, so an act approved in the earlier form keeps its approval
-  and lands in an epoch of that form (`l1-standin/src/close.rs`,
-  `close_epoch`). An act the host sealed before the switch also takes
-  a witness in the earlier form — a held admission approval signed
-  before it among them — and the host records which form verified; an
-  act sealed after it takes the current form only. The host and the
-  relay's check before holding apply the one rule
-  (`handshake::approval_form_of`), each with its own mark of a
-  pre-switch act (`l1_acts.sealed_before_switch`,
-  `staged_writes.sealed_before_switch`). An earlier-form epoch can
-  follow a current-form one, when an earlier-form act becomes orderable
-  only later; there is at most one such epoch per earlier-form act, as
-  no new one arises, and its staged write expires with the GC after
-  `gc_after_epochs` epochs (1,200 by default) like any write that does
-  not land;
-- the tags live in `crypto.rs:14-38`, `proposal/mod.rs:32-49`,
-  `web/src/lib/crypto/hashing.ts:15-21` and
-  `android/core/crypto/.../Hashing.kt:20-26`; "the `PN-*` strings
-  arrive with the real substrate" (`crypto.rs:23-24`).
+  travel beside it as its seal attestation;
+- the approval form is fixed per epoch: an act sealed before the
+  switch to `cogra-l1:approval:v3` may still be approved in the
+  earlier form, which covers the act and its seal, and lands in an
+  epoch of that form (`handshake::approval_form_of`, `close_epoch`);
+- the trait's five error meanings map to client codes
+  (`relay.rs:249-260`); a retried seal leg is idempotent for the exact
+  pre-commitment and a re-sent approval is idempotent.
 
-CoGra claims no courtesy handshake edition and encodes no publication
-intent. Under a courtesy edition, a body without its vocabulary
-establishes no intent until its controller sends an explicit
-authenticated intent message, or a vendor adapter interprets it under
-an explicit edition-specific interpretation and controller
-authorization, without rewriting the historical signature
-(``def:graph:requested-publication-intent``).
+**The planned network.**
 
-**At the swap.** A new body edition — an extension slot, other tags,
-another encoding or scheme — touches, in one change:
+| Subject | What their design states |
+|---|---|
+| The act | "Its seven 32-byte members, in order, are author name, sequence, act type, typed-document reference, parents-document reference, content-document reference and dependency-document reference" (`peer-network-rs` `docs/design/act-epoch-concept.md` ``def:actepoch:act``). The typed document keeps ratios as "exact authored numerator and denominator" (``def:actepoch:typed-acts``); a minting Publish carries its license as "the exact attribution/provenance degree pair" (``rule:actepoch:publish-license``). Legs and parents are documents of their own; a parent counts only if completed before its child, and current types keep the protocol list empty (``def:actepoch:public-parts``). "A document has no opaque extension member" (``inv:actepoch:no-extension``). |
+| Who forms it | The client forms the content document (act identifier, a random value, the content) and the dependency document (act identifier, an independent random value, the dependency list); "No host generates or contributes these values" (``def:actepoch:removable-parts``). "The act and its Actor witness contain nothing contributed by a host" (``inv:actepoch:host-free-authorship``). |
+| One signature | The witnessed act holds act-document hash, public key and the signature's two halves (``def:actepoch:witnessed-act``); the message is BLAKE3 of the complete canonical act, signed BIP-340 (`adr/006-identity-adjudication.md` ``rule:identity:common-act-approval``). "The successor host produces no seal or blinding values" (`adr/023-cryptographic-base.md` ``rule:crypto:retry-private-exit``). |
+| One hand-in | "There is no separate request document: an act is submitted as its completed documents"; each submission "supplies the entire required set every time, including retries" — act, witnessed act, type-specification document, typed, parents and referenced public documents, the dependency document; the content document is "Not required for act admission" (``def:actepoch:act-submission``). "The host does not complete a proposal or ask for a second approval" (`adr/018-public-api.md` ``rule:api:submission``). A mutation request selects one top-level field, "so a transport batch never implies an atomic domain transaction" (``model:api:request``). |
+| The receipt | Four members: "host Actor name, receipt-type name, typed-receipt name and marker transaction identifier"; outcome 0 Considered, 1 Refusal, 2 Inability; "An act receipt never states that an act is accepted" (``def:actepoch:host-receipt``). Eighteen outcome and detail pairs, among them Refusal 1 slot occupied, Refusal 2 key not accepted for this author at the named marker, Refusal 3 "The applicable charge is not covered", and seven Inability details (`adr/006-identity-adjudication.md` ``tab:identity:act-receipt-cases``). |
+| Inclusion and retries | "Only the epoch's acts list records inclusion"; "A lost response is unknown delivery/outcome: the client resends the complete same request" (``def:actepoch:act-submission``). |
+| The slot | The deployment refuses a repeated (author, sequence) slot, stricter than the paper's uniqueness (``def:actepoch:act``). "Pending receipt alone does not reserve or spend the slot" (``def:actepoch:act-submission``). A changed act at the same slot "is a competing realization"; "The epoch chooses its single act entry and witness"; an act already included answers a new judgement with Refusal 1 (``rule:actepoch:act-resubmission``). |
+| The omitted act | "An act is spent only when it is included in the epoch set." Before inclusion it may be considered again with its complete documents, "without changing the act nonce or adding a request document"; after an omission and a moved marker the same request is reconsidered with "No new act nonce or signed request needed"; on a moved marker the act is judged afresh (``rule:actepoch:act-resubmission``), its key included (Refusal 2). |
+| Conformance | The courtesy handshake "supplies no closure conformance claim" (``rule:actepoch:host-conformance``); for payload wishes "No conformance to ``def:graph:requested-publication-intent`` is claimed" (``rule:actepoch:wish-nonce``). "Bare submission is still valid" (``dec:actepoch:first-instance-handshake``). |
 
-- *Server:* `common::l1` (body, pre-commitment, seal frame, approval
-  digest, tags, editions), prepare's proposal assembly, the
-  `staged_writes` columns that store the body
-  ([data-model.md "Staged writes"](data-model.md#staged-writes)), the
-  relay, and the golden vectors (`make vectors`, and
-  `intent-vectors.json` where the body shape enters the device intent
-  check).
-- *Web:* `web/src/lib/crypto/handshake.ts`, `hashing.ts`, `cbor.ts`,
-  the intent check, and their vector tests.
-- *Android:* `android/core/crypto/.../Handshake.kt`, `Hashing.kt`,
-  `Cbor.kt`, the intent check, and their vector tests.
+**What changes in CoGra.**
 
-A staged write signed under the old edition cannot be approved under
-the new one; writes in flight at the swap are re-prepared (§3.9).
+- *Server.* Prepare assembles the typed, legs and parents documents
+  instead of the nine-element body. `L1Boundary::seal` and `approve`
+  become one hand-in that returns a receipt. The host seal, both
+  salts, the pre-commitment, the pre-signature, the editions, the
+  frame version, `SealAttestation`, `approval_form_of`, the
+  `sealed_before_switch` marks and the seal columns of `staged_writes`
+  ([data-model.md "Staged writes"](data-model.md#staged-writes)) go.
+  CoGra keeps every document of an act not yet included and resends
+  the whole set on a retry; a Refusal 1 on a retry of an act that has
+  landed reads as landed. The relay's error map follows the three
+  outcomes and eighteen details. The golden vectors (`make vectors`,
+  `intent-vectors.json`) are made again.
+- *Web and Android.* The device forms the act, the witnessed act and
+  the content and dependency documents with its two random values,
+  and signs once (`handshake.ts`, `hashing.ts`, `cbor.ts` and
+  `Handshake.kt`, `Hashing.kt`, `Cbor.kt`, the intent check, their
+  vector tests). No seal check. p_d, p_i and the license are exact
+  pairs: every value the composers offer needs one.
+- *What a person sees.* One signing step instead of two. "Sent" means
+  considered, never landed. A post can land without its tags (§3.11).
+  A pending act signed by a key that has since left the list is
+  refused when it is sent again.
 
-**Open.** Whether CoGra claims the courtesy handshake standard and its
-intent vocabulary: [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent).
-Whether the network's host claims the courtesy standard is undecided
-(2026-11-23). A body with no extension is a valid act: the body
-includes any opaque signed extension bytes, and absence of a value
-asks nothing (``def:graph:proposal-pre-commitment``,
-``def:graph:requested-publication-intent``). The L1 team's later text
-has no extension slot: other bytes bind to an act only through an
-optional commitment used as its act nonce, and without that binding
-nothing else changes (the L1 team's answers, 2026-11-27 and
-2026-12-02). Under the standard an initial intent addresses a party
-that receives a projection's opening: CoGra's API for the content
-projection, the host for the dependency projection
-(``def:graph:requested-publication-intent``); which value an author
-states for the dependency projection is unanswered. A deployment may
-declare that it does not adopt a named courtesy standard and edition;
-how and where a realization states that it claims one is unprescribed
-(the L1 team's answer, 2026-11-25). Second-device approval and envelope
-verification may change with the edition:
+A staged write signed in the stand-in's form cannot be handed in to
+the network; writes in flight at the swap are re-prepared (§3.9).
+
+**Open.** Whether CoGra claims the courtesy handshake standard:
+[Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent).
+Whether the stand-in stops reserving the slot at sealing before the
+swap, so that the second act at a slot that §3.4 describes can happen
+on it: [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered).
+Second-device approval and envelope verification:
 [Q33](../open-questions.md#q33--cross-device-handshake-continuation),
 [Q54](../open-questions.md#q54--semantic-verification-of-the-payload-envelope-on-clients).
+Their design leaves open the content and dependency binding recipes
+(``open:actepoch:host-association``), the shape of a two-leg content
+document, the order of the dependency list, where a client obtains
+type-specification documents, the wire names of the hand-in
+(``conv:actepoch:interface``), and a place for a submission-group name,
+so that an act whose parent lands in the same epoch has no counted
+parent.
 
 ### 3.3 The published record and the epoch package
-
-**Layer 1 requires.** The act envelope has exactly: act identifier,
-author, family, structural body, public protocol references and
-causal parents, both commitments, the admission handshake and approval
-witness with the record's map from their signatures to public keys
-and the public inputs their checks need, finalization epoch and act
-time (``def:graph:act-envelope``,
-[§8.4](../primitive/layer1-interface.md#84-the-act-record-and-payload-carriage)).
-The replay floor holds, per accepted act, the signed pre-commitment
-and its recorded signing key, the seal, the commitments with their
-editions and the approval witness with its recorded signing key, so
-that signatures and formation verify without any hidden opening
-(``def:deployment:published-epoch-replay-floor``, closure,
-[§13.3](../primitive/layer1-interface.md#133-the-replay-floor-and-the-declared-cases)).
-The package binds the marker policy, the burn snapshot and increment,
-the accepted sequence, the preceding state, the debit vintage, and
-every verification-case declaration in force — the empty set when
-none is; a package that stops binding a declaration binds a successor
-or a withdrawal naming it (``post:epoch:final-edge-set``,
-[§11.6](../primitive/layer1-interface.md#116-epoch-boundary-the-final-act-sequence-and-the-raw-reading)).
-The host publishes the seven parts of ``post:network:host-contract``
-([§5](../primitive/layer1-interface.md#5-substrate-guarantees-what-layer-1s-infrastructure-postulates)).
 
 **CoGra today.**
 
 - `PublishedRecord` carries the act identifier, author, family, epoch,
   act time, position, the payload witness, the legs with their
-  parameters and τ, and the replay floor in two members
-  (`handshake.rs`, `PublishedRecord`): the act's approval — the
-  approved body, the dependency commitment, the one public key the
-  record maps both the proposal signature and the approval signature
-  to, and the approval witness (`ActApproval`) — and, beside the act,
-  its seal attestation — the pre-commitment and its signature, the
-  formation edition each commitment names, the frame version and the
-  host seal (`SealAttestation`). It carries no opening and no
-  pre-digest. The stand-in publishes them from what it stores in
-  `l1_acts` (`seal.rs:172-201`).
-- `EpochClosure` carries the closure cause, the boundary triple, the
-  dependent-set partition, the final ledger, θ charged, the wall step,
-  the marker policy, the verification-case declarations in force and
-  the approval form every witness of the epoch verifies in
-  (`handshake.rs`, `EpochClosure`). The stand-in declares no case, so every
-  package binds the empty set. The closure binds none of
-  host-contract parts (iii)–(v) and (vii), which the stand-in does not
-  compute (§3.7).
+  parameters and τ, and the replay floor in two members: the act's
+  approval (`ActApproval`) and its seal attestation
+  (`SealAttestation`) (`handshake.rs`, `PublishedRecord`). The
+  stand-in publishes them from `l1_acts` (`seal.rs:172-201`).
+- `EpochPackage` carries the epoch number, the asserted instant, the
+  records and the `EpochClosure`: the closure cause, the boundary
+  triple, the dependent-set partition, the final ledger, θ charged,
+  the wall step, the marker policy, the verification-case declarations
+  (the empty set) and the approval form (`handshake.rs`, `EpochClosure`).
 - Ingestion checks the order of record (`handshake.rs`,
   `EpochPackage::check_order_of_record`) and that the epoch follows the
-  cursor (`postgres-store/src/mirror.rs`, `ingest_epoch`), then stores
-  records, legs, each record's replay floor and the epoch instant. A
-  record mirrored before the record carried the floor is filled by the
-  next pass from the published packages, through the seam (`ingest.rs`,
-  `repair_floor`). It
-  verifies no signature, seal or commitment.
+  cursor by one (`postgres-store/src/mirror.rs:237-242`), then stores
+  records, legs, each record's replay floor and the epoch instant; a
+  record without its floor is filled by the next pass (`ingest.rs`,
+  `repair_floor`). It verifies no signature, seal or commitment.
 - The mirror computes domain, mask and tier per leg from CoGra's copy
   of the census (`common::l1::census`); prepare runs formation against
   the same copy (`prepare.rs:296-298`).
 
-**At the swap.**
+**The planned network.**
 
-- *Server.* `PublishedRecord` and `EpochPackage` become the mapping of
-  what the network publishes: the envelope fields, the case set, and
-  whichever closure outputs CoGra reads. What the mirror stores of the
-  envelope follows what CoGra's reads and verification need (*open*,
-  with ingestion's checks). The census copy is re-pinned to the
-  network's census edition, or prepare and the mirror disagree with
-  the host about formation and tiers.
-- *Web and Android.* No change unless the GraphQL record shape grows
-  envelope fields.
+| Subject | What their design states |
+|---|---|
+| The epoch root | Three references: "epoch document, entering-state document and selected-input/evidence document"; a marker may carry the root's hash (`peer-network-rs` `docs/design/act-epoch-concept.md` ``def:actepoch:result``). |
+| The epoch document | Acts document and frame document; it "has no counter, ordinal, predecessor, marker, signature or seal" (``def:actepoch:epoch``). The acts document is the ordered list of accepted acts, each an act hash with its witnessed-act hash (``def:actepoch:acts``). The frame maps Actor names to cumulative burned amounts (``def:actepoch:frame``, §3.6). |
+| The entering state | Carried state supplies "the accumulated facts needed to validate the subjects this epoch touches", "without a predecessor identity or an epoch number" (``def:actepoch:carried-state``), in separate subjects: ledger, standing basis, title, schedule, spent slots (``def:actepoch:state-subjects``). |
+| What is not in it | Closing values are computed outputs; a published copy is "an optional public-interface answer under a vendor-namespaced name and as a courtesy" (``rule:actepoch:computed-publication``), and no name is assigned (``open:actepoch:accountability-occurrences``). "No asserted closure cause is an epoch record input" (``def:actepoch:schedule``). Marker, burn history and authority are "Oracle only"; host construction and seal have "no successor floor branch" (``tab:actepoch:evidence-reasons``). |
+| Fetching | Documents enter and leave the API as exact bytes; "a noncanonical inner document is refused" (`adr/018-public-api.md` ``inv:api:document-bytes``). Reads answer Found, Unknown or Unavailable, the last "never proof of absence" (``rule:api:read-scope``). |
+| Checking | "A holder can check one epoch without fetching its past or relying on a host service" (``formul:actepoch:purpose``); signatures are not closure inputs (``rule:actepoch:checking``). A declared run of epochs is compared seam by seam (``rule:actepoch:parent-connection``). The oracle compares Order, Frame, Authority and Naming at a marker (`docs/design/oracle.md` ``inv:oracle:order``, ``inv:oracle:frame``, ``inv:oracle:authority``, ``inv:oracle:naming``). |
 
-**Open.** What ingestion verifies once the host is not CoGra's own:
+**What changes in CoGra.**
+
+- *Server.* Ingestion becomes a reader of documents: from a root it
+  fetches the epoch, acts, acts and witnessed acts with their typed,
+  legs and parents documents, the frame and the entering state, and
+  decodes them under the transport's rules. `PublishedRecord`,
+  `EpochPackage` and `EpochClosure` become the mapping of those
+  documents. The replay floor's members, the closure cause, the
+  ledger lines and θ charged have no source: the mirror's floor
+  columns and `repair_floor` go, and values CoGra needs are computed
+  (§3.6, §3.8). The census copy is re-pinned to the network's type
+  specifications, or prepare and the mirror disagree with the host
+  about formation and tiers.
+- *Web and Android.* No change unless the GraphQL record shape changes.
+- *What a person sees.* Nothing.
+
+**Open.** What ingestion checks before it stores an epoch — order of
+record only, the one-epoch static check, a declared run, the oracle
+comparisons:
 [Q71](../open-questions.md#q71--what-ingestion-verifies-of-a-host-it-does-not-run)
 (the narrower witness check is
 [Q64](../open-questions.md#q64--whether-ingestion-checks-that-the-carried-pair-opens-the-witness)).
-Whether the record must carry the two pre-digests so the
-pre-signature's covered bytes recompute from it:
+The record carries no proposal signature on the planned network:
 [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature).
-The envelope's field list does not name them
-(``def:graph:act-envelope``), and the floor asks that each signature
-verify "over bytes that name the stated author and act identifier"
-(``def:deployment:published-epoch-replay-floor``); for the proposal
-signature a reader cannot check that without the two pre-digests. The
-L1 team's later text has no proposal signature: the pre-commitment
-and the author's signature over it are outside the specified
-construction, extra data to which the text assigns no role in closure,
-read by whoever relies on it (the L1 team's answers, 2026-11-25 and
-2026-12-02). One key for both signatures is a valid map: no text
-requires the two keys to differ (2026-11-23). The four edges of the
-declaration-end rule, as the L1 author reads them (2026-11-23): a
-withdrawal appears once; a successor keeps the case identity and
-advances the edition, the edge the L1 author holds least firmly; a
-withdrawal is bound package content under the package's
-authentication; and a withdrawal is not itself a declaration in force
-(``post:epoch:final-edge-set``). In the L1 team's later text the
-epoch record binds no authority declaration, so the rule has no
-counterpart there (the L1 team's answers, 2026-11-23 and 2026-11-25).
+Their design leaves open the read surface's selectors and names
+(``open:api:epoch-view-admission``) and the encodings of the
+entering-state subjects (``open:actepoch:state-provenance``).
 
 ### 3.4 Content custody and removal
-
-**Layer 1 requires.** Content bytes are never read at Layer 1; the
-content commitment stays in the record whatever happens to an opening
-([§8.4](../primitive/layer1-interface.md#84-the-act-record-and-payload-carriage)).
-The seal does not attest carriage; a host may seal and order an act
-while declining its pair ([§8.2](../primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake),
-"Verified act"). Holder, custodian, storage and carriage, the request
-vocabulary (peek, store, serve, shelve, forget), payload state, the
-payload controller and the rendering default are all courtesy
-(``def:graph:holder``, ``def:graph:requested-publication-intent``,
-``def:graph:canonical-erasure-default``). The closure reads no
-payload state: later availability of an opening changes no value
-(``prop:graph:removable-projection-invariance``), and only the
-destruction of information no holder retains is irreversible
-(``def:graph:act-payload-state``, courtesy).
 
 **CoGra today.** CoGra runs centralized append with decentralized
 carriage: its API carries the content pair of every act it relays,
@@ -465,9 +428,8 @@ host never receives the pair
 Ingestion promotes the pair and salt into `act_payloads`. The staged
 write GC keeps custody of a sealed, approved write's pair, because
 the host can still order it later
-([data-model.md "Staged writes"](data-model.md#staged-writes)); no
-moment bounds that ordering
-([Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered)).
+([data-model.md "Staged writes"](data-model.md#staged-writes);
+[Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered)).
 Removal is a request in the author's authenticated session or an
 engine's decision (account deletion, moderation), carried out as a
 reduction of CoGra's carriage, with an archive unit and a visible mark
@@ -475,62 +437,42 @@ reduction of CoGra's carriage, with an archive unit and a visible mark
 `payload_state` moves toward `reduced` only — CoGra's own carrier
 rule.
 
-**At the swap.**
+**The planned network.**
 
-- *Server.* Carriage stays CoGra's; the decentralized-carriage mode is
-  what the network's host meets. `drop_carriage` leaves the seam, and
-  the redaction's last step with it. Whatever the network host keeps
-  of its own blinding values and of the dependency opening is the
-  host's holding, not CoGra's.
-- *Web and Android.* No change while a forget request is made in the
-  author's session: the courtesy standard accepts a signature or
-  equivalent attributable authentication (Q70), and CoGra's session
-  check meets it where it attributes the request to the author (the
-  L1 team's answer, 2026-11-23).
-  The receipt the standard asks for is the server's.
+| Subject | What their design states |
+|---|---|
+| The content document | "Not required for act admission"; "With no open wish, do not infer publication permission or a service undertaking from an unsolicited opening" (`peer-network-rs` `docs/design/act-epoch-concept.md` ``def:actepoch:act-submission``). |
+| Payload wishes | A signed wish asks the addressed host to open or close a content opening (``def:actepoch:payload-wish``). Open asks it "to make the complete content opening readable through its interface, with no undertaking to keep it readable"; close asks it to stop and remove its copies, leaving the act, witness and content commitment intact; neither is "the serve value of the paper's requested publication intent" (``rule:actepoch:payload-opening``). |
+| The dependency document | Handed in with every act; the host "may leave the full dependency opening unpublished" and may remove it after its validation and recovery needs end (``def:actepoch:act-submission``). Retained openings are "removable store content, not secret solely because they are unpublished" (`adr/023-cryptographic-base.md` ``rule:crypto:retry-private-exit``); enabled full observation records domain values in full (`adr/016-observability.md` ``rule:observe:privacy``). |
+| Removal | "Removing an opening changes no act, witness, accepted order or completed public debit, standing or title result" (``inv:actepoch:removal-neutrality``). |
+| The bound | The act profile's 65,536-byte ceiling applies to carriage (`peer-network-rs` `packages/act-profile/README.md` ``def:profile:private-inputs``). |
+| An act not included | Never spent until included, and may be handed in again unchanged (``rule:actepoch:act-resubmission``, §3.2). No withdrawal of an unincluded act exists; a second act at the same slot competes with it. |
 
-**Open.** Whether removal is expressed in the courtesy vocabulary, and
-whether CoGra adopts the courtesy rendering default (absent, authored
-emptiness, unavailable, unknown) or documents its own: both under
+**What changes in CoGra.**
+
+- *Server.* Carriage stays CoGra's: CoGra keeps the content document
+  and never hands it in. `act_payloads` stores the content document —
+  act identifier, client random value, content — instead of the pair
+  and the host salt. `drop_carriage` and the redaction's last step
+  leave the seam. CoGra keeps the dependency document of an act not
+  yet included, since every resend carries it.
+- *Web and Android.* No change while removal stays a request in the
+  author's session against CoGra's carriage.
+- *What a person sees.* Nothing. The dependency list is seen by the
+  host and may be logged by it; the content is not, unless CoGra
+  sends an open wish.
+
+**Open.** Whether CoGra uses payload wishes, claims the courtesy
+standard, and which rendering default it documents:
 [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent).
-The L1 team confirmed (2026-11-23, 2026-12-03) that an approval does
-not lapse and no moment bounds the ordering of an approved act; an
-act ordered after its content pair is gone is valid
-(``def:graph:verified-act``). How long CoGra keeps that content:
+How long the GC keeps an act that may still be included, and whether a
+second act at its slot is how it ends:
 [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered).
-Nothing promises that an approved act is ever accepted, and no act
-withdrawing an approved, unaccepted act is planned; a forget ends
-carriage, not the approval. A second act formed under the same
-identifier can be accepted instead, after which the first no longer
-can, but forming it does not revoke the first and nothing promises
-which of the two is selected (the L1 team's answer, 2026-12-03).
-Holding is a fact, not an undertaking (``def:graph:holder``), but a
-recipient that cannot complete validation while honoring immediate
-deletion declines rather than issue a false deletion receipt
-(``def:graph:requested-publication-intent``): a host that keeps the
-dependency opening for the act's life declines a forget for it. A
-later request is signed or uses equivalent attributable
-authentication, and the recipient verifies controller authority
-(``def:graph:requested-publication-intent``); an authenticated session
-meets this where the recipient's own check attributes it to the
-controller (the L1 team's answer, 2026-11-23). A removal on a legal
-order is a holder ceasing to hold, which wrongs no one
-(``def:graph:holder``); no text governs a custodian's stated reason.
 A receipt for carriage: [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt).
 An act CoGra does not carry:
 [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry).
 
 ### 3.5 Issuance
-
-**Layer 1 requires.** Issuance is a courtesy standard: where a
-realization claims it, issuance presents existing
-computed-and-included comparison data whole to its rightful holder
-and promises neither a computation nor a delivery hop; an adopter may
-present a rejected set's comparison privately to the party measured
-(``post:deployment:verdict-issuance``,
-[§13.2](../primitive/layer1-interface.md#132-replay-verification-and-verdict-certificates)).
-Under the closure a host owes no one the verdict behind a rejection or
-a deferral, and no accepted record carries a rejected set's verdict.
 
 **CoGra today.** Prepare refuses an insolvent author before signing
 (`WRITE_RULE_FAILED`). At close the stand-in defers an approved act
@@ -538,77 +480,94 @@ whose author cannot pay θ or whose dependencies are not in history,
 and tells no one (`close.rs:5-13`). The seam has no path from the
 host to an author.
 
-**At the swap.** If the network's host issues verdicts, the seam needs
-a read for them and the clients a surface; if it does not, a deferral
-is visible to CoGra only as an act that does not land, and the
-staged-write GC is what ends the wait.
+**The planned network.** The answer to a hand-in is the receipt
+(§3.2): Refusal 3 "The applicable charge is not covered in the
+established candidate accounting state", and Inability 6 where that
+state or coverage cannot be established (`peer-network-rs`
+`adr/006-identity-adjudication.md` ``tab:identity:act-receipt-cases``).
+A receipt reports what the host judged then; it imposes no inclusion
+promise (`docs/design/act-epoch-concept.md` ``def:actepoch:host-receipt``).
+An act considered and then left out of an epoch gets no further
+statement; the same request handed in again gets a fresh judgement
+and a new receipt (``rule:actepoch:act-resubmission``).
+
+**What changes in CoGra.** The relay reads Refusal 3 as the solvency
+refusal it is and shows it to the author. A deferral after a
+Considered receipt stays visible only as an act that does not land.
+What CoGra does with such an act after a top-up — hand it in again or
+let the GC end it — is Q67.
 
 **Open.** [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author).
-A wait on an unsatisfied dependency is not a computed comparison, so
-the standard presents nothing for it. Through which channel an
-application would receive a verdict is unanswered, and whether the
-network's host claims the standard is undecided (2026-11-23). Whether
-a stamp-wall refusal reads apart from
-solvency: [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface).
+Whether a stamp-wall refusal reads apart from solvency:
+[Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface).
 
 ### 3.6 Money
 
-**Layer 1 requires.** The network reads four interface objects from a
-realization, among them the burn snapshot B^(k) and the constants
-B_max and c_u, and the realization publishes its audit evidence and
-settlement depth (``def:comparator:burn-interface``,
-[§1.1](../primitive/layer1-interface.md#11-the-burn-interface-and-requirements-r1r11)).
-Every closure component reads one recognized marker under the
-deployment's marker policy, at the stability depth δ_pos chosen above
-the realization's settlement depth
-([§1.2](../primitive/layer1-interface.md#12-marker-bound-burn-settlement),
-§11.6). Each accepted act debits θ^(k) from its recorded author's
-residual balance, at the writing epoch's price, never recalculated;
-W1 reads only the author's own balance (§11.7,
-[§7.1](../primitive/layer1-interface.md#71-the-two-gate-write-rule)).
-
 **CoGra today.** The stand-in honors B_i and θ as integer micro-units
-with no realization behind them; an admission burn settles after a
+with no chain behind them; an admission burn settles after a
 configurable number of epochs (`lib.rs:6-10`). θ sits at the reference
 50_186 µ — q(1) on the stand-in's micro-unit grid — because the
 controller's width input is 1
-([roadmap.md](roadmap.md#the-stand-in-and-the-swap)). Prepare decides
-W1 on exact integers (`handshake.rs`, `Micro`). An admission
-Registration's approval is held until its funding settles
+([roadmap.md](roadmap.md#the-stand-in-and-the-swap)). Approval of an
+applicant claims the address's funding row and calls
+`request_admission_burn(address, amount, key)`, idempotent by key
+(`onboarding.rs:948-959`; `l1.rs:119-134`). Prepare decides W1 on exact
+integers (`handshake.rs`, `Micro`) from `balance` and `current_theta`.
+An admission Registration's approval is held until its funding settles
 (`relay.rs:264-312`), and an unchained Registration's pre-check reads
-its funding row, not B_i (`prepare.rs:338-354`). The CGT rail is
-separate: CoGra deploys against a realization denominated in L-BTC on
-Liquid ([ledger.md](ledger.md)).
+its funding row, not B_i (`prepare.rs:338-354`). CoGra has no
+member-facing top-up: the admission fund pays
+([architecture.md](architecture.md)). The CGT rail is separate
+([ledger.md](ledger.md)).
 
-**At the swap.**
+**The planned network.**
 
-- *Server.* `balance` composes B_i from the realization's settled
-  snapshot with b_i and N_i from the network's final ledger;
-  `current_theta` reads the network's published threshold schedule.
-  `Micro` assumes micro-units: the network's denomination and grid
-  replace the stand-in's, and every stored or displayed amount
-  follows. `request_admission_burn` and `burn_settlement` are
-  realization operations — a burn on Liquid funded by the admission
-  fund's conversion ([ledger.md "Conversion"](ledger.md#conversion--the-reserve-line))
-  — so the seam spans two parties, the host and the realization. The
-  funding row, the held approval and the pending window stay as they
-  are; the real settlement depth sets how long the window is.
+| Subject | What their design states |
+|---|---|
+| The burn | A chain output of the burn family with a 32-byte opaque target; amount and asset come from the output (`elements-oracle` `docs/concepts/oracle/law/contract.md` ``def:oraclelaw:wire-burn``). The payer supplies the selected burn asset, "the opaque target value, an exact amount in β's minimal units", funding inputs and placement (`docs/concepts/burn/construction.md` ``sig:burnbuild:intent``); the amount is the caller's choice (``arg:burnbuild:amount``). Any party able to fund the inputs may burn, and a burn "neither spends a token by implication nor creates an Actor" (`docs/concepts/burn/README.md` ``def:burnmake:scope``). The contract's argument chooses one burn asset (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:funding``). |
+| The target | Production writes "the caller's literal 32-byte opaque target" (``conv:burnbuild:name``). The reading opens an Actor name to its token's asset, and "only a target byte-equal to that opened asset is attributed to the Actor, and every other target is ignored" (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:frame``). An amount is never "moved, merged or reassigned" (`adr/019-development-network.md` ``model:devnet:burn``). A burn needs no token to exist (`contract.md` ``def:oraclelaw:burn``); "A predicted name does not secure an issuance" (`boundary.md` ``warn:oraclebridge:issuance``). |
+| Placement | "Only a transaction creating a qualified handle can belong to a reach, so a burn needs lineage placement to contribute at all" (`construction.md` ``def:burnbuild:placement``); their constructor refuses an unplaced request (`docs/designs/burn/component.md` ``rule:bcomponent:placement``). |
+| Retry | Only the same signed bytes are a safe retry; there is no "durable payment identifier or exactly-once service" (`docs/concepts/burn/signing.md` ``rule:burnsign:submission``); a second payment after a lost reply burns twice (``warn:burnsign:replacement``). |
+| Counting | A burn counts at the marker movement whose reach first includes it, "once per transaction-identifier/output-index pair" (`contract.md` ``def:oraclelaw:included-total``); the cumulative sum cannot decrease (``cor:oraclelaw:gross-growth``). Marker placement and cadence are open (`adr/019-development-network.md` ``amend:devnet:marker-settlement``); the oracle promises no lead time (`docs/concepts/oracle/summary.md` ``cav:oraclesummary:lead-time``), and open joining can delay the next answers (``warn:oraclesummary:join``). |
+| The frame | Each epoch's frame maps Actor names to "explicitly supplied current cumulative gross amounts", 32-byte big-endian integers; "funding without an accepted act creates no required epoch row"; which oracle entry it reads is held (`docs/design/act-epoch-concept.md` ``def:actepoch:frame``). Burns gathered by the next marker movement do not change an epoch's mappings (`docs/design/lineage.md` ``rem:lineage:commitment-1``). |
+| Charging | "D′_i = D_i + n_i θ, B′_i = F(i) − D′_i and N′_i = N_i + n_i"; the next controller output is not the current charge and no old act is repriced; each act's "own amount must pay" (``rule:actepoch:ledger-transition``). Residuals are "exact calculation values, possibly fractional" (``rule:actepoch:frame-checking``). |
+| Reading | No read returns a balance or θ; closing values are computed, and a published copy is a courtesy with no assigned name (``rule:actepoch:computed-publication``, ``open:actepoch:accountability-occurrences``). The in-force charge sits in the entering state (``tab:actepoch:state-checks``). |
+
+**What changes in CoGra.**
+
+- *Data.* Each person's token asset identifier is the burn target;
+  the funding row and the burn keep the signed transaction bytes.
+  Amounts are exact and may be fractional in the burn asset's minimal
+  unit; `Micro` and every stored or displayed amount follow.
+- *Server.* The admission fund builds, signs, places and submits each
+  burn as a lineage transaction, and resends only the same bytes after
+  a lost reply. "Settled" becomes: counted by a marker and read by a
+  later epoch's frame. `balance` and `current_theta` become
+  computations over the frame, the entering ledger, the catalogue's
+  counts and the in-force charge, keyed by Actor name; prepare's W1
+  pre-check reads those. The held admission approval waits for the
+  burn and the recognized token (§3.1). The genesis bootstrap funds
+  its cast the same way (§2.2).
 - *Web and Android.* No change: the surfaces count signed actions and
   render no θ.
+- *What a person sees.* "Funding pending" lasts until a marker counts
+  the burn and a later epoch reads it, with no time CoGra can promise.
+  A burn by anyone else for a person's target counts the same; CoGra
+  sees it only as a higher frame amount.
 
-**Open.** What the seam exposes of the realization:
+**Open.** What the seam exposes and what CoGra computes:
 [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities).
-Who publishes the marker policy:
+A surface for burns beyond the admission burn, and a top-up of
+existing accounts: [Q55](../open-questions.md#q55--community-pool-splitting)
+for pools, otherwise jakob's. When a counted burn is final for CoGra:
 [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
-Community pools: [Q55](../open-questions.md#q55--community-pool-splitting).
+Their design leaves open which oracle entry a frame reads
+(``open:actepoch:source-selection``), production construction and
+signing of a burn for a payer outside their operator
+(`elements-oracle` `docs/concepts/burn/signing.md` ``open:burnsign:binding``),
+and where an application reads the oracle's publications.
 
 ### 3.7 Standing
-
-**Layer 1 requires.** The conserved standing solve, the attempted
-rungs with their verdicts and support, final standing, per-act stamps,
-the W2a wall per author and the W2b door per epoch, and the package
-evidence (host contract parts (iii)–(v) and (vii); §11.3–§11.7,
-[§13.2](../primitive/layer1-interface.md#132-replay-verification-and-verdict-certificates)).
 
 **CoGra today.** The stand-in takes every stamp as 1, so W2a and W2b
 pass trivially and the derived Self-edge reading carries a constant
@@ -616,58 +575,79 @@ coordinate ([roadmap.md](roadmap.md#the-stand-in-and-the-swap)). The
 seam has no standing read: the trait carries none, and prepare names
 W2a and W2b without reading a stamp (`prepare.rs:307-311`).
 
-**At the swap.** W2a and W2b can refuse. A pre-check of W2a at prepare
-needs the author's last published stamp through a new seam read; a
-refusal at close surfaces as a deferral (§3.5). Tests that provoke a
-stamp-wall refusal become possible.
+**The planned network.** Cells, coefficients, recipients, base and
+emission are "Computed; any cached copy outside root"
+(`peer-network-rs` `docs/design/act-epoch-concept.md`
+``tab:actepoch:evidence-reasons``). The numerical work is a checked
+enclosure: two sound supports of one quantity cannot give opposing
+verdicts (`pn-numerics` `docs/concepts/numerics/need.md`
+``cor:pnnum:soundness``).
+
+**What changes in CoGra.** W2a and W2b can refuse. A pre-check of W2a
+at prepare needs the author's stamp, computed by CoGra from the epoch
+documents or read from a courtesy copy where the host serves one; a
+refusal at the host surfaces in the receipt (§3.5). Tests that provoke
+a stamp-wall refusal become possible.
 
 **Open.** [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface).
 
 ### 3.8 Epochs
 
-**Layer 1 requires.** The host closes an epoch when its write set
-fills the target with the minimum duration elapsed, or when the
-maximum duration elapses (``post:epoch:final-act-sequence-closure``).
-Epochs number from 1, positions within one from 1; the key of record
-is (epoch, position); the asserted boundary timestamp is a host
-assertion checkable only against the published duration bounds
-(§11.6, §8.3, [§5](../primitive/layer1-interface.md#5-substrate-guarantees-what-layer-1s-infrastructure-postulates)).
-The epoch history is the recognized marker sequence read past the
-settlement depth.
-
 **CoGra today.** The stand-in closes on its own clock, never early,
 publishing its boundary triple: the act budget, minimum 0, maximum the
 clock (`lib.rs:105-119`). Production sets a three-second clock
 ([deployment.md](deployment.md)), 28 800 epochs a day
-([development.md](development.md)). The marker policy is
-`stand-in: the epoch close`, edition 1 (`wall.rs:302-303`). CoGra's numbering,
-key-of-record ordering and act-time reading already follow Layer 1's
-([data-model.md "The record mirror"](data-model.md#the-record-mirror)).
+([development.md](development.md)). Epochs number from 1
+(`handshake.rs:733-740`); the mirror's key of record is (epoch,
+position) ([data-model.md "The record mirror"](data-model.md#the-record-mirror)),
+and the cursor advances by one. Every ingested epoch is final at once.
 The staged-write GC counts epochs: 1 200 by default, "about one hour at
 the stand-in's 3-second clock" (`crates/api/src/ingest.rs:17-21`).
-Ingestion polls every `L1_INGEST_INTERVAL_SECS`.
+Ingestion polls every `L1_INGEST_INTERVAL_SECS`. `Record.landedAt` is
+the stand-in's asserted instant; act time and τ come from the host.
+The current version of an edit chain is the newest record by (epoch,
+position) (`postgres-store/src/mirror.rs:1474`).
 
-**At the swap.** The network's cadence replaces the clock. The GC
-bound is re-derived from the network's published boundary triple, or
-its wall-time window changes with it; so is the ingestion interval.
-The epoch instant shown as `Record.landedAt` is the network host's
-assertion. The feed's recency counts epoch age, with a governed
-half-life measured in epochs
-([feed-ranking.md §5.3](../primitive/feed-ranking.md#53-recency)), so
-its wall-time meaning moves with the cadence.
+**The planned network.**
 
-**Open.** Whether epoch-counted values — the governed recency
-half-life among them — are re-set for the network's cadence:
+| Subject | What their design states |
+|---|---|
+| No number | The epoch document has no counter or ordinal (`peer-network-rs` `docs/design/act-epoch-concept.md` ``def:actepoch:epoch``); "Nothing that the static set is known to carry determines the completed epoch ordinal" (``open:actepoch:state-provenance``). |
+| Claims and markers | "The marker after an epoch commits to that epoch"; "The newest epoch can therefore have several claims before the next marker exists" (`docs/design/store-truth-concept.md` ``assum:storetruth:commitment-boundary``). Frontier claims receive "internal-consistency replay only"; "Once a later marker carries a word", its comparisons "can establish carriage for that exact epoch"; "Each subsequent reliance renews the history evidence" (``rule:storetruth:frontier-claims``). Outside the selected marker history a branch is dangling, and its epochs "are checked on their claimed base if and when the chain confirms them again" (``dec:storetruth:side-branch-truth-basis``). |
+| Finality | "The oracle layer supplies no finality depth"; "No such premise is selected here" (``assum:storetruth:no-finality``). "Finality, intervention and recovery are deployment subjects" (`elements-oracle` `docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:branches``); on a breach "the deployment owns its halt" (`peer-network-rs` `docs/design/lineage.md` ``conv:lineage:paper-17``). The paper asks the realization to publish a finalization depth (``cond:comparator:burn-finalization-depth``) and imposes no mandatory network halt (``rem:comparator:finality-breach-continuity``). |
+| Navigation | "Navigation exposes the last marker-selected epoch, claims beyond it and the host's separately identified build-on pointer"; a range is a predecessor path between exact claims (`adr/018-public-api.md` ``model:api:profile-reads``). "No read means newest unless the client names that selection"; "A client recovers inclusion by reading acts lists of the exact claims beyond the last epoch it knows" (``rule:api:read-scope``). |
+| Times | Closure reads no asserted boundary timestamp; a realization claiming the boundary conduct standard records it outside the static commitment set (``def:actepoch:schedule``; ``tab:actepoch:evidence-reasons``). "Logical time is an optional summary over public parents, incidence and accepted order, outside the static set" (``def:actepoch:logical-time``). The epoch target is committed per epoch; minimum and maximum durations are outside the closure (``def:actepoch:schedule``). |
+| Current versions | "Revision heads are computed from the selected root, author's ordinary-role bundle and counted causal-parent relation"; "Arrival order, epoch number or a default winning branch cannot replace that interface" (paragraph under ``def:actepoch:standing-basis``). |
+
+**What changes in CoGra.**
+
+- *Data.* The mirror's key of record, the cursor, the GC bound and
+  the feed's recency need an epoch order CoGra assigns itself, since
+  the network publishes none (*open*, Q74). A mirrored epoch records
+  the claim it came from and whether a marker carries it.
+- *Server.* `epochs_since(after: i64)` becomes a read by claim: the
+  cursor is the last claim ingested, and a third answer, Unavailable,
+  is handled. Ingestion follows the claims it chooses to ingest and
+  promotes a staged write to landed by the same rule (*open*, Q61).
+  Act time and τ are computed from public parents and order if the
+  feed keeps them; `landedAt` comes from the host's record, if it
+  keeps one, or from CoGra (*open*, Q74). `chain_head` follows counted
+  parents once a second writer exists. The GC bound and the ingestion
+  interval follow the network's marker cadence.
+- *Web and Android.* None, while the record shape keeps its meaning.
+- *What a person sees.* "Landed" comes when a marker carries the
+  epoch, or it can appear and go away again, depending on Q61. A
+  "landed at" time may be missing.
+
+**Open.** Which claims CoGra ingests and when a carried epoch is final
+for it: [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
+Epoch numbers, the landing time and the rebuild:
+[Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild).
+Whether epoch-counted values — the governed recency half-life among
+them — are re-set for the network's cadence:
 [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network).
-The marker policy and breach response:
-[Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
 
 ### 3.9 The world
-
-**Layer 1 requires.** The record is immutable and permanent; an
-accepted act's author, identifier and frame address never change
-([§13](../primitive/layer1-interface.md#13-deployment-invariants-appdeployment));
-genesis is the first package of the network.
 
 **CoGra today.** A stand-in world holds:
 
@@ -677,87 +657,95 @@ genesis is the first package of the network.
   published sequence.
 - **Display content and carriage** — keyed by act identifiers that
   carry the stand-in address and its text form.
-- **Staged writes** — proposals signed under the current edition,
-  some sealed by the stand-in host and holding its salts.
+- **Staged writes** — proposals signed in the stand-in's form, some
+  sealed by the stand-in host and holding its salts.
 - **Genesis acts** — the bootstrap's cast, Charter and role records,
   sealed by the stand-in ([architecture.md "Genesis bootstrap"](architecture.md#genesis-bootstrap)).
 - **Admission funding rows** — burns credited as numbers.
 
-**At the swap.** What carries over depends on whether the network
-starts empty or takes CoGra's history, and on the address question
-(§3.1). Whatever the answer:
+**The planned network.** No new direct-key target can be assigned: "a
+new author target is a qualified asset identity and nothing else"
+(`peer-network-rs` `adr/006-identity-adjudication.md`
+``amend:identity:author-token-binding``). An Actor made under the test
+namespace has a different name from one made for production
+(``rule:identity:actor-document-context``). Reads promise no
+retention: "A scope or manifest adds no guarantee of reachability or
+retention" (`adr/018-public-api.md` ``rule:api:read-scope``). Each
+epoch's entering state covers only "the subjects this epoch touches",
+"without a predecessor identity or an epoch number"
+(`docs/design/act-epoch-concept.md` ``def:actepoch:carried-state``).
 
-- the mirror is rebuilt from the network's sequence, never migrated;
-- a staged write sealed by the stand-in cannot be approved by the
+**What changes in CoGra.** Whatever Q72 decides:
+
+- no CoGra address survives as an Actor name: every account that
+  moves needs a new key, a token and an Actor document;
+- a staged write in the stand-in's form cannot be handed in to the
   network and is re-prepared or dropped;
 - stand-in balances are not money and do not carry over as burns;
-- the genesis bootstrap runs against the network, funding its cast
-  through the realization;
+- the genesis bootstrap runs against the network, funding its cast by
+  placed burns;
 - identifiers, carriage keys and the naming service's content-addressed
-  keys follow the network's identifier form if it differs.
+  keys follow the Actor name;
+- the mirror is rebuilt from the network's epochs from the first one,
+  while they stay readable. A rebuild from one recent epoch's entering
+  state is not a full rebuild: it holds only the subjects that epoch
+  touches, and none of the per-record history the mirror keeps.
 
 **Open.** What of a stand-in world moves to the network:
 [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network).
-Accounts and device keys: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
+Accounts and keys: [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
+Where a rebuild starts: [Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild).
 
 ### 3.10 Operations
-
-**Layer 1 requires.** The deployment publishes, before genesis, its
-marker policy with identity and fixed edition, placement rule and
-cadence; its structural floor declaration ρ_θ,min ∈ {ρ*, 3/37} once,
-beside ν, before the first epoch; its formula editions and canonical
-encodings; its calibration declarations; and its case declarations, if
-any ([§13](../primitive/layer1-interface.md#13-deployment-invariants-appdeployment),
-[§13.1](../primitive/layer1-interface.md#131-operator-duties)).
-Transparency of constants: no change without clients being able to
-detect it before it applies.
 
 **CoGra today.** The stand-in's `DECLARATION` (`crates/l1-standin/src/wall.rs:287-307`)
 declares the floor 3/37, the controller edition, the marker policy and
 the payload encoding — the stand-in plays the deployment. Its host
-key is a seed in `l1_host`. Configuration is the `L1_*` variables
-([development.md](development.md)).
+key is a seed in `l1_host`, served to clients as `Query.hostPublicKey`.
+Configuration is the `L1_*` variables ([development.md](development.md)).
 
-**At the swap.** Who the deployment is decides who publishes each
-declaration: CoGra, the network's operator, or both. The host key
-clients verify seals under comes from the network, with whatever
-rotation it publishes; the clients read it through
-`Query.hostPublicKey` today and need no change while that holds. The
-`L1_*` variables for the stand-in leave; the network's endpoints and
-CoGra's realization credentials arrive, under the secrets rules of
-[deployment.md](deployment.md). The in-process epoch clock leaves the
-API, which simplifies the scaling seam deployment.md names.
+**The planned network.** The host is an ordinary Actor, named in the
+published deployment configuration (`peer-network-rs`
+`docs/design/act-epoch-concept.md` ``conv:actepoch:host-actor``); a
+receipt is checked against that Actor's key authority
+(``def:actepoch:host-receipt``). The marker's holder moves it; the
+consumer supplies its commitment intent (`elements-oracle`
+`docs/concepts/marker/README.md` ``def:marker:roles``). The epoch
+target, the policy-floor schedule and the led threshold schedule are
+supplied values each epoch commits (``def:actepoch:schedule``).
 
-**Open.** Who the deployment is and which marker policy and breach
-response it publishes:
-[Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response);
-whether it declares an author-authority case:
-[Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap).
-The network has no deployment of record yet; the L1 team said they
-will write when its rule has a text (2026-11-23, 2026-11-25), and
-whether that still holds was asked again on 2026-12-04, answer
-awaited.
+**What changes in CoGra.** `host_public_key` and
+`Query.hostPublicKey` leave: there is no seal to verify, and a client
+that checks a receipt checks it as an act of the host's Actor. The
+`L1_*` variables for the stand-in leave; the network's endpoint, a
+read of the network's chain and the admission fund's chain keys
+arrive, under the secrets rules of [deployment.md](deployment.md). The
+in-process epoch clock leaves the API, which simplifies the scaling
+seam deployment.md names.
+
+**Open.** Who the deployment is and which breach response it
+publishes: [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
 
 ### 3.11 Batches
-
-**Layer 1 requires.** Each dependent block of the accepted sequence is
-written whole or not at all
-([§8.2](../primitive/layer1-interface.md#82-the-write-dependencies-and-the-admission-handshake),
-"Dependent act set"); nothing makes a set of independent acts land
-together.
 
 **CoGra today.** Every seal that signs more than one act promises
 "They land together, or none does", and prepare prices a batch whole
 without reserving anything.
 
-**At the swap.** The promise holds only if the network lands CoGra's
-batches whole.
+**The planned network.** A mutation request selects one top-level
+field, "so a transport batch never implies an atomic domain
+transaction" (`peer-network-rs` `adr/018-public-api.md`
+``model:api:request``); batching creates no other signed envelope
+(`docs/design/act-epoch-concept.md` ``def:actepoch:act-submission``).
+The epoch's dependent partition is computed from public causal
+parents (``def:actepoch:partition``). A dependent act never lands
+without what it depends on, and an act others depend on can land
+alone (the L1 team's answer, 2026-12-02).
+
+**What changes in CoGra.** The promise is not backed: a post can land
+without its tags.
 
 **Open.** [Q57](../open-questions.md#q57--batch-atomicity-if-layer-1-cannot-back-it).
-No unit that lands several acts whole is planned: what must land
-together is one act, and for several acts the promise Layer 1 backs
-is that the dependents never land without what they depend on (the
-L1 team's answer, 2026-12-02).
 
 ---
 
@@ -767,56 +755,69 @@ L1 team's answer, 2026-12-02).
 
 Nothing here builds Layer 1 into the stand-in.
 
-- [ ] Answer the CoGra-side questions: Q68, Q69, Q70, Q71, Q72 and the
-      swap-time Q56, Q58, Q61.
-- [x] Collect the L1 team's answers (2026-11-23 to 2026-12-04) and
-      fold them into this document and
-      [open-questions.md](../open-questions.md).
-- [x] Register the interface document's anchor set and hash with the
-      L1 team; they record each set sent to them (2026-12-03).
+- [ ] Answer the CoGra-side questions: Q30, Q57, Q61, Q67, Q68, Q71,
+      Q72, Q74, and the swap-time Q56, Q58, Q70.
 - [ ] Re-derive [layer1-interface.md](../primitive/layer1-interface.md)
-      against the L1 team's newest release (v0.40.0, 2026-12-04),
-      whose label map moves and remints labels.
+      against the paper v0.40.0, whose label map moves and remints
+      labels.
 - [ ] Make the GraphQL schema and the bootstrap generic over
       `L1Boundary`, so the swap replaces one type at the composition
       root (§2.2).
-- [ ] Keep every address derivation behind one function per platform
+- [ ] Keep every identity derivation behind one function per platform
       (`address_of`, `addressOf`) and every tag and edition behind its
-      constants, so a re-pinning is a change of values.
+      constants, so the move to Actor names and the network's
+      documents changes values in one place (§3.1, §3.2).
+- [ ] Stop the stand-in reserving the slot at sealing, if Q67 so
+      decides (§3.2).
 - [ ] Write the swap migration: drop the `l1_*` tables without editing
       their migrations (§2.2).
 
 ### 4.2 At the swap, in order
 
-1. [ ] Learn the network's declared editions: handshake transcript and
-       tags, encodings, signature scheme, address format, identifier
-       form, census edition, case declarations, marker policy.
-2. [ ] Re-pin `common::l1` to them, regenerate the golden vectors, and
-       move web and Android to the same vectors (§3.2).
-3. [ ] Implement `L1Boundary` for the network: the two relay legs and
-       the epoch read against the host, balance and θ against the
-       published ledger and schedule, the admission burn against the
-       realization (§2.1, §3.6). Remove `drop_carriage`.
-4. [ ] Map the published envelope and package into CoGra's types, and
-       ingest under the checks Q71 decides (§3.3).
-5. [ ] Re-derive the staged-write GC bound and the ingestion interval
-       from the network's cadence (§3.8).
-6. [ ] Stop the API's epoch clock and the stand-in's tables; run the
+1. [ ] Learn the network's published values: the production
+       Actor-document namespace, the document versions and
+       type-specification documents, the hand-in's and the reads'
+       wire names, the host's Actor name, the marker cadence and the
+       burn asset (§3.1, §3.2, §3.8, §3.10).
+2. [ ] Re-pin `common::l1` to the network's documents — act, witnessed
+       act, typed, legs, parents, content and dependency documents,
+       BIP-340 over BLAKE3 — regenerate the golden vectors, and move
+       web and Android to the same vectors (§3.2).
+3. [ ] Move identity to tokens and Actor names: key documents and
+       secp256k1 keys on the devices, the `actors` columns, the
+       identifier form, admission's chain work as Q68 decides (§3.1).
+4. [ ] Implement `L1Boundary` for the network: one hand-in returning a
+       receipt, the relay's map of its outcomes, resending every
+       document of an act not yet included; reads by claim. Remove
+       `seal`, `approve`, `host_public_key`, `drop_carriage`,
+       `request_admission_burn` and `burn_settlement` (§2.1, §3.2).
+5. [ ] Give the admission fund its chain operations: build, sign,
+       place and track burns to token asset identifiers; "settled"
+       as counted and framed (§3.6).
+6. [ ] Ingest as a document reader, under the checks Q71 decides and
+       the claims Q61 decides, numbering epochs as Q74 decides (§3.3,
+       §3.8).
+7. [ ] Compute what the network does not publish: balances, counts
+       and θ for prepare's pre-check, act time and τ where the feed
+       uses them (§3.6, §3.8).
+8. [ ] Re-derive the staged-write GC bound and the ingestion interval
+       from the network's marker cadence (§3.8).
+9. [ ] Stop the API's epoch clock and the stand-in's tables; run the
        swap migration.
-7. [ ] Move the world as Q72 decides: accounts and keys under Q68,
-       staged writes re-prepared or dropped, the mirror rebuilt from
-       the network's sequence, the bootstrap run against the network
-       (§3.9).
-8. [ ] Give the tests their substrate (§2.2) and retire the `l1-dev`
-       CLI's stand-in commands.
+10. [ ] Move the world as Q72 decides: accounts and keys under Q68,
+        staged writes re-prepared or dropped, the mirror rebuilt as
+        Q74 decides, the bootstrap run against the network (§3.9).
+11. [ ] Give the tests their substrate (§2.2) and retire the `l1-dev`
+        CLI's stand-in commands.
 
 ### 4.3 After the swap
 
 - [ ] W2a's reading on the surface, with its first provoking test
       (Q58).
-- [ ] Deferral verdicts, if the network issues them (Q66).
-- [ ] The carriage receipt, the witness check and acts CoGra does not
-      carry, as a second carrier or writer appears (Q62, Q63, Q64).
+- [ ] The reading of a deferral after a Considered receipt (Q66).
+- [ ] `chain_head` from counted parents, the carriage receipt, the
+      witness check and acts CoGra does not carry, as a second carrier
+      or writer appears (§3.8; Q62, Q63, Q64).
 - [ ] Re-open the interim-handshake questions the swap may dissolve
       (Q33, Q54).
 
@@ -826,21 +827,23 @@ Nothing here builds Layer 1 into the stand-in.
 
 | Item | Blocks | Tracked |
 |---|---|---|
-| Where the key ↔ address rule lives; the network's address; how accounts and device keys move | §3.1, §3.9, §3.10 | [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap); the network's rule and address undecided (2026-11-23, 2026-11-25); asked again 2026-12-04 |
-| Signature scheme; a freeze by the login; a Collective creator's key; the form of a key change | §3.1 | [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation) |
-| Whether the record carries the two pre-digests; one key for both signatures | §3.3 | [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature); their later text has no proposal signature (the L1 team, 2026-11-25, 2026-12-02) |
-| Whether CoGra claims the courtesy handshake, its request intent, forget-based removal and the rendering default | §3.2, §3.4 | [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
-| Whether the network's host claims the courtesy handshake; which value an author states for the dependency projection | §3.2 | the network's deployment decision; unanswered (2026-11-23) |
-| What ingestion verifies of a host CoGra does not run | §3.3 | [Q71](../open-questions.md#q71--what-ingestion-verifies-of-a-host-it-does-not-run), [Q64](../open-questions.md#q64--whether-ingestion-checks-that-the-carried-pair-opens-the-witness) |
-| The declaration-end rule's four edges | §3.3 | the L1 author's reading (2026-11-23); no counterpart in their later text (2026-11-25) |
-| How long the GC keeps an approved, never-ordered act's row and content | §3.4 | [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered) |
-| Whether the recipient's check of an authenticated session is enough for a later request | §3.4 | yes where the check attributes the request to the author (the L1 team, 2026-11-23); [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
+| Who holds control of a person's token and in what form; how existing accounts move | §3.1, §3.9 | [Q68](../open-questions.md#q68--key-authority-and-the-actor-address-at-the-swap) |
+| Where decision 23's recovery secret sits; a freeze; a Collective's keys; the form of a key change | §3.1 | [Q30](../open-questions.md#q30--l1-key-model-signature-scheme-and-actor-key-rotation) |
+| Who issues a person's token; issuance and first crossing in one transaction; the production Actor namespace; how Actor and key documents reach the host; a change of an Actor's name; replaced history beneath a counted window | §3.1 | their design leaves this open |
+| Whether CoGra claims the courtesy handshake, uses payload wishes, and which rendering default it documents | §3.2, §3.4 | [Q70](../open-questions.md#q70--the-courtesy-handshake-standard-and-its-request-intent) |
+| The content and dependency binding recipes; a two-leg content document; the dependency list's order; type-specification documents; wire names; a submission-group name | §3.2 | their design leaves this open |
+| How long the GC keeps an act that may still be included; whether the stand-in stops reserving the slot at sealing; resending an act left out for lack of money | §3.2, §3.4, §3.5 | [Q67](../open-questions.md#q67--how-long-the-gc-keeps-the-row-of-an-act-that-may-still-be-ordered) |
+| What ingestion checks of a host CoGra does not run | §3.3 | [Q71](../open-questions.md#q71--what-ingestion-verifies-of-a-host-it-does-not-run), [Q64](../open-questions.md#q64--whether-ingestion-checks-that-the-carried-pair-opens-the-witness) |
+| The proposal signature the record no longer carries | §3.3 | [Q69](../open-questions.md#q69--what-the-published-record-carries-for-the-proposal-signature) |
+| The read surface's selectors and names; entering-state encodings | §3.3 | their design leaves this open |
 | A carriage receipt; an act CoGra does not carry | §3.4 | [Q62](../open-questions.md#q62--an-authenticated-carriage-receipt), [Q63](../open-questions.md#q63--the-payload-mark-of-an-act-cogra-does-not-carry) |
-| A deferral's verdict; whether the network's host claims issuance | §3.5 | [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author); the network's claim undecided, the channel unanswered (2026-11-23) |
+| A deferral after a Considered receipt | §3.5 | [Q66](../open-questions.md#q66--issuing-a-deferrals-verdict-to-its-author) |
 | W2a on the surface | §3.5, §3.7 | [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface) |
-| What the seam exposes of the realization | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
-| Who the deployment is; marker policy; breach response | §3.6, §3.8, §3.10 | [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response) |
-| What of a stand-in world moves to the network | §3.9 | [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network) |
-| What the tests run against after the swap | §2.2 | depends on what the network offers for testing; part of Q72 |
+| What the seam exposes and what CoGra computes of money | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
+| A surface for burns beyond the admission burn; a top-up of existing accounts | §3.6 | jakob's; [Q55](../open-questions.md#q55--community-pool-splitting) for pools |
+| Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle | §3.6 | their design leaves this open |
+| Who the deployment is; which claims CoGra ingests; when a carried epoch is final for CoGra; the breach response | §3.6, §3.8, §3.10 | [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response) |
+| Epoch numbers; the landing time; where a mirror rebuild starts | §3.8, §3.9 | [Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild) |
+| What of a stand-in world moves to the network; epoch-counted values; what the tests run against | §2.2, §3.8, §3.9 | [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network) |
 | Batch atomicity | §3.11 | [Q57](../open-questions.md#q57--batch-atomicity-if-layer-1-cannot-back-it) |
 | Second-device approval; envelope verification | §3.2 | [Q33](../open-questions.md#q33--cross-device-handshake-continuation), [Q54](../open-questions.md#q54--semantic-verification-of-the-payload-envelope-on-clients) |
