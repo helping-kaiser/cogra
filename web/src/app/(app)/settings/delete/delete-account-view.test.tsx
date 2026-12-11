@@ -129,7 +129,7 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("a_spent_mail_budget_says_too_many_tries_above_the_commit_and_mails_nothing", async () => {
+  it("a_spent_mail_rate_limit_says_too_many_tries_above_the_commit_and_mails_nothing", async () => {
     server.use(
       gqlLink.mutation("RequestAccountDeletion", () =>
         HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] }),

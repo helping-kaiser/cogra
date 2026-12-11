@@ -67,7 +67,7 @@ data class ConfirmEmailUiState(
     val code: String = "",
     /** The field's line: the wrong code (until the next press) or the disabled code (until a fresh one is sent). */
     @StringRes val codeError: Int? = null,
-    /** A fault above the commit: ran out, taken, a spent budget, or no answer. */
+    /** A fault above the commit: ran out, taken, a spent rate limit, or no answer. */
     @StringRes val fault: Int? = null,
     val inFlight: Boolean = false,
     val resending: Boolean = false,
@@ -228,7 +228,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     _state.update { it.copy(resending = false) }
                     _events.send(ConfirmEmailEvent.Snackbar(R.string.network_error))
                 }
-                // A spent budget: B7's line above the commit, and no `Sent again`.
+                // A spent rate limit: B7's line above the commit, and no `Sent again`.
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
                     _state.update { it.copy(resending = false, fault = R.string.rate_limited) }
                 // The change ended elsewhere: re-read and route by state.

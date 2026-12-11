@@ -44,7 +44,7 @@ type VerifyState =
   | { kind: "verifying" }
   | { kind: "verified" }
   | { kind: "invalid" }
-  /** The check did not answer with the link: refused by its budget, or no answer. */
+  /** The check did not answer with the link: refused by its rate limit, or no answer. */
   | { kind: "fault"; answer: LinkFault };
 
 export function VerifyView() {
@@ -84,7 +84,7 @@ export function VerifyView() {
       } else if (outcome.kind === "refused" && !hasCode(outcome, "RATE_LIMITED")) {
         setState({ kind: "invalid" });
       } else {
-        // Verified.md:25-27: the budget's refusal, and every check that
+        // Verified.md:25-27: the rate limit's refusal, and every check that
         // brought no usable answer (none reached the device, or the server
         // answered with a fault), lead the screen over Retry — the token may
         // still be good, and the email is not verified.

@@ -29,7 +29,7 @@ mod rig;
 use rig::TestMailer;
 
 const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unbudgeted(GC);
+const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
 
 fn license() -> License {
     License {
