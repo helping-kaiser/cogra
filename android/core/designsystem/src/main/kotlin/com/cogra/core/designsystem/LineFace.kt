@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
  * accessible name is the only thing announced.
  */
 @Composable
-internal fun LineFace(
+fun LineFace(
     ink: Color,
     modifier: Modifier = Modifier,
     size: Dp = LINE_FACE_SIZE,

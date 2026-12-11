@@ -1,6 +1,6 @@
-// THE DOOR TO `Didn't sign` (Feed.md:3-:11; ApplicantFeed.md:3, :7) and the
-// page's shell it opens (DidntSign.md:49, :51), line by line. The words and
-// the paths are read from the board and the registry, never retyped.
+// THE DOOR TO `Didn't sign` (Feed.md:3-:11; ApplicantFeed.md:3, :7), line by
+// line; the page it opens is `DidntSignScreenTest`'s. The words and the paths
+// are read from the board and the registry, never retyped.
 
 package com.cogra.feature.content.didntsign
 
@@ -38,7 +38,6 @@ class DidntSignDoorTest {
     val compose = createComposeRule()
 
     private val feedLaw = File("../../../design/designs/canonical/behavior/Feed.md").readText()
-    private val pageLaw = File("../../../design/designs/canonical/behavior/DidntSign.md").readText()
     private val registry = Json.parseToJsonElement(File("../../../design/designs/canonical/nodes.json").readText())
 
     /** Feed.md:3: "titled 1 thing didn't sign. or {n} things didn't sign., GIVEN …". */
@@ -122,25 +121,5 @@ class DidntSignDoorTest {
         assertThat(top("feed_expired")).isAtLeast(bottom("vouch"))
         assertThat(top("feed.didntSign")).isAtLeast(bottom("feed_expired"))
         assertThat(top("feed.empty")).isAtLeast(bottom("feed.didntSign"))
-    }
-
-    @Test
-    fun thePageShellReadsTheBoardsEmptyStateUnderItsHeader() {
-        // DidntSign.md:49: "didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out".
-        val empty = Regex("""didntSign\.empty reads (Nothing here yet\.) AND""").find(pageLaw)!!.groupValues[1]
-        assertThat(nodesOf("DidntSign")).containsAtLeast("didntSign.header", "didntSign.header.back", "didntSign.empty")
-        compose.setContent { DidntSignScreen(onBack = {}) }
-        compose.onNodeWithTag("didntSign.header.title", useUnmergedTree = true).assertTextEquals("Didn't sign")
-        compose.onNodeWithTag("didntSign.empty.title", useUnmergedTree = true).assertTextEquals(empty)
-        compose.onNodeWithTag("didntSign.empty:empty", useUnmergedTree = true).assertExists()
-    }
-
-    @Test
-    fun theHeaderBackClosesThePage() {
-        // DidntSign.md:51: "WHEN press the header back -> the page closes to where it was opened from".
-        var closed = 0
-        compose.setContent { DidntSignScreen(onBack = { closed++ }) }
-        compose.onNodeWithTag("didntSign.header.back", useUnmergedTree = true).performClick()
-        assertThat(closed).isEqualTo(1)
     }
 }

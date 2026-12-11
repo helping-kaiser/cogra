@@ -1742,11 +1742,48 @@ class CograNavGraphTest {
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<DidntSign>()).isTrue()
         waitForTag("didntSign.header")
+        // The page shows the row the door counted. This build registers no
+        // feeder, so the row carries no Retry yet (A-DS3 brings the profile's).
+        waitForTag("didntSign.unsigned:1")
+        compose.onNodeWithTag("didntSign.unsigned.name", useUnmergedTree = true).assertTextEquals("Jakob")
+        compose.onNodeWithTag("didntSign.unsigned.kind", useUnmergedTree = true)
+            .assertTextEquals("Profile change · now")
+        compose.onNodeWithTag("didntSign.unsigned.retry", useUnmergedTree = true).assertDoesNotExist()
 
         // The header back closes the page onto the feed, and no row is dropped.
         compose.onNodeWithTag("didntSign.header.back").performClick()
         compose.waitForIdle()
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<Feed>()).isTrue()
+        assertThat(runBlocking { didntSign.entries("u1") }).hasSize(1)
+    }
+
+    @Test
+    fun feed10_theRefusedPicturesRowOpensEditProfileAndStays() {
+        // DidntSign.md:37, :39: no Retry; a tap on the row opens Edit profile.
+        runBlocking {
+            didntSign.add(
+                "u1",
+                com.cogra.domain.didntsign.NewDidntSignRow(
+                    com.cogra.domain.didntsign.DidntSignKind.PROFILE_CHANGE,
+                    "Jakob",
+                    com.cogra.domain.didntsign.DidntSignMark.Person("jakob", null),
+                    pressedAt = System.currentTimeMillis(),
+                    retry = com.cogra.domain.didntsign.DidntSignRetry.None,
+                ),
+                com.cogra.domain.didntsign.DidntSignState.PICTURE_REFUSED,
+                null,
+            )
+        }
+        didntSign.signedIn.value = "u1"
+        feedWithAPost()
+        waitForTag("feed.didntSign")
+        compose.onNodeWithTag("feed.didntSign.review", useUnmergedTree = true).performClick()
+        waitForTag("didntSign.unsigned:1")
+        compose.onNodeWithTag("didntSign.unsigned.state", useUnmergedTree = true)
+            .assertTextEquals("One picture didn't upload.")
+        compose.onNodeWithTag("didntSign.unsigned.name", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(navController.currentBackStackEntry?.destination?.hasRoute<ProfileEdit>()).isTrue()
         assertThat(runBlocking { didntSign.entries("u1") }).hasSize(1)
     }
 
