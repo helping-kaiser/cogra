@@ -825,18 +825,18 @@ class ComposeWizardScreenTest {
         compose.onNodeWithTag("wizard_describe_sheet").assertDoesNotExist()
     }
 
-    // ComposeUploading.md (jakob 2026-12-09): a picture over its cap as encoded
-    // is refused at its upload; the line says the reason with Remove it alone.
+    // ComposeUploading.md:11: a picture the server refuses at its upload reads
+    // One picture didn't upload. with Remove it alone.
     @Test
-    fun aPictureTooBigAtItsUploadSaysTheReasonWithRemoveItAlone() {
+    fun aPictureTheServerRefusedSaysItsLineWithRemoveItAlone() {
         val state = withPicks
             .copy(step = WizardStep.Details)
-            .withUpload("b", AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG, retryable = false))
+            .withUpload("b", AssetUpload.Failed(UploadFailure.REFUSED_PICTURE, retryable = false))
         compose.setContent { Wizard(state) }
 
         // The line carries the failure's words; the tile only wears the badge.
         compose.onNodeWithTag("wizard_upload_failed_1").performScrollTo()
-            .assertTextContains("That picture is too big — a picture can be up to 10 MB.", substring = true)
+            .assertTextContains("One picture didn't upload.", substring = true)
             .assertTextContains("Remove it", substring = true)
         compose.onNodeWithText("Retry", substring = true).assertDoesNotExist()
     }

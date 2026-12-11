@@ -1994,24 +1994,18 @@ class ComposeWizardViewModelTest {
     }
 
     /**
-     * HT-17. The still cap is spent on the ENCODED bytes, so a picture
-     * only breaks it after the pipeline has done its shrinking — which
-     * is why the pick itself accepts a file of any size.
+     * A picture is never refused for its size (ComposePickedErrors.md:15,
+     * jakob 2026-12-11): it is weighed as CoGra encodes it, so even an
+     * encode past ten megabytes goes up and only the server answers.
      */
     @Test
-    fun aPictureOverItsCapAfterEncodingFailsItsUpload() = runTest(dispatcher) {
-        processor.encodedBytes = (ComposeWizardViewModel.MAX_PICTURE_BYTES + 1).toInt()
+    fun aPictureIsNeverRefusedForItsSize() = runTest(dispatcher) {
+        processor.encodedBytes = 10 * 1024 * 1024 + 1
         val vm = viewModel()
         vm.toSealWithMedia("huge.jpg")
 
-        val upload = vm.state.value.picked.single().upload
-        assertThat((upload as AssetUpload.Failed).reason)
-            .isEqualTo(UploadFailure.PICTURE_TOO_BIG)
-        // Never Retry: the same source encodes to the same bytes (ComposeUploading.md, jakob 2026-12-09).
-        assertThat(upload.retryable).isFalse()
-        // Nothing was sent, and the seal cannot be crossed.
-        assertThat(media.uploads).isEqualTo(0)
-        assertThat(vm.state.value.uploadsComplete).isFalse()
+        assertThat(vm.state.value.picked.single().upload).isInstanceOf(AssetUpload.Done::class.java)
+        assertThat(media.uploads).isEqualTo(1)
     }
 
     /**

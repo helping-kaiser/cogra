@@ -35,7 +35,6 @@
     <ID>MagicNumber:ReplyComposeStep.kt:100f</ID>
     <ID>MagicNumber:SealStep.kt:10</ID>
     <ID>MatchingDeclarationName:PostBody.kt:BodySurface</ID>
-    <ID>MaxLineLength:ReplyWizardStateTest.kt:ReplyWizardStateTest$refused = listOf(RefusedPick(null, UploadFailure.UNREADABLE_FILE), RefusedPick(null, UploadFailure.PICTURE_TOO_BIG))</ID>
     <ID>MaxLineLength:ReplyWizardViewModel.kt:ReplyWizardViewModel$_state.update { it.removePick(uri).copy(refused = it.refused + RefusedPick(uri, UploadFailure.UNREADABLE_FILE)) }</ID>
     <ID>MaxLineLength:ReplyWizardViewModel.kt:ReplyWizardViewModel$it.removePick(uri).copy(refused = it.refused + RefusedPick(uri, UploadFailure.COMMENT_VIDEO_TOO_BIG))</ID>
     <ID>TooManyFunctions:CommentEditViewModel.kt:CommentEditViewModel : ViewModel</ID>

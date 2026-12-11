@@ -12,13 +12,11 @@ import com.cogra.domain.UserError
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
-import com.cogra.domain.media.PICTURE_MAX_BYTES
 import com.cogra.domain.media.ProcessedVideo
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.VideoInfo
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.media.awaitReady
-import com.cogra.domain.media.overPictureCap
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
@@ -483,12 +481,6 @@ class ReplyWizardViewModel @Inject constructor(
             _state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.UNREADABLE_COVER)) }
             return null
         }
-        // A cover is an ordinary still and rides the still cap, on the
-        // encoded bytes exactly as a picture does.
-        if (picture.overPictureCap()) {
-            _state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG)) }
-            return null
-        }
         // READY answers here at once — no extra request. `awaitReady`
         // only starts polling for the backstop case, a PROCESSING cover.
         return when (val outcome = media.awaitReady(media.uploadMedia(picture))) {
@@ -942,10 +934,9 @@ class ReplyWizardViewModel @Inject constructor(
     // caps themselves instead of re-typing them.
     internal companion object {
 
-        // The caps this surface screens against, named here for the
-        // suite. Both forward to the shared screening (`PickScale.kt`),
+        // The clip cap this surface screens against, named here for the
+        // suite. It forwards to the shared screening (`PickScale.kt`),
         // where each number is written once for both composers.
-        const val MAX_PICTURE_BYTES = PICTURE_MAX_BYTES
         const val MAX_VIDEO_BYTES = COMMENT_VIDEO_MAX_BYTES
 
         /** How many frames the inline cover row offers — the board draws four. */

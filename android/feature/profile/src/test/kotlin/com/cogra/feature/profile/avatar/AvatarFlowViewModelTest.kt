@@ -14,7 +14,6 @@ import com.cogra.domain.ProfileView
 import com.cogra.domain.UserError
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
-import com.cogra.domain.media.PICTURE_MAX_BYTES
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.Setting
 import com.cogra.domain.profile.SignedPicture
@@ -328,19 +327,18 @@ class AvatarFlowViewModelTest {
     }
 
     /**
-     * HT-19, jakob's ruling: the profile picture takes the same ten-megabyte
-     * cap a post's media does — refused before it leaves, as asking again
-     * cannot make it smaller.
+     * A picture is never refused for its size (AvatarCrop's refusals are
+     * `gif` and `unreadable` alone, jakob 2026-12-11): even an encode past
+     * ten megabytes goes up and only the server answers.
      */
     @Test
-    fun aPictureOverTheStillCapIsRefusedAndNeverReachesTheWire() = runTest(dispatcher) {
-        val overCap = (PICTURE_MAX_BYTES + 1).toInt()
-        processor.processed = ProcessedPicture(ByteArray(overCap), 4000, 4000)
+    fun aPictureIsNeverRefusedForItsSize() = runTest(dispatcher) {
+        processor.processed = ProcessedPicture(ByteArray(10 * 1024 * 1024 + 1), 1080, 1080)
         val vm = startedAtSeal()
 
-        assertThat(media.calls).isEqualTo(0)
-        assertThat(vm.state.value.gate).isEqualTo(SealGate.Refused)
-        assertThat(vm.state.value.canSign).isFalse()
+        assertThat(media.calls).isEqualTo(1)
+        assertThat(vm.state.value.upload).isInstanceOf(AvatarUpload.Done::class.java)
+        assertThat(vm.state.value.gate).isNotEqualTo(SealGate.Refused)
     }
 
     /** The server refused the picture: the refused reading (:17), its words kept in the state only. */
