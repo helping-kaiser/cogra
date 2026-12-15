@@ -627,8 +627,10 @@ class CredentialSubpagesTest {
         collecting.cancel()
     }
 
+    // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the change stands and
+    // the line stands above Confirm the code, where Resend's does; never a snackbar.
     @Test
-    fun `cancel_offline_keeps_the_change`() = runTest(dispatcher) {
+    fun `cancel_offline_keeps_the_change_and_stands_the_line_not_a_snackbar`() = runTest(dispatcher) {
         settings.read = Outcome.Success(account(pendingEmailChange = pending()))
         settings.cancel = Outcome.Failed(IOException("offline"))
         val vm = confirm()
@@ -637,7 +639,8 @@ class CredentialSubpagesTest {
         val collecting = launch { vm.events.toList(events) }
         vm.onCancel()
         idle()
-        assertThat(events).containsExactly(ConfirmEmailEvent.Snackbar(R.string.network_error))
+        assertThat(events).isEmpty()
+        assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
         assertThat(vm.state.value.pending).isNotNull()
         collecting.cancel()
     }

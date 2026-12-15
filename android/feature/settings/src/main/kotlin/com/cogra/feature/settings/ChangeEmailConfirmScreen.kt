@@ -243,7 +243,11 @@ class ChangeEmailConfirmViewModel @Inject constructor(
         }
     }
 
-    /** No dialog; offline the change still stands. */
+    /**
+     * No dialog. Offline the change still stands and the line stands above
+     * Confirm the code, where Resend's offline line stands — never a snackbar
+     * (ChangeEmailConfirm.md:54).
+     */
     fun onCancel() {
         if (_state.value.canceling) return
         _state.update { it.copy(canceling = true) }
@@ -254,10 +258,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     val email = outcome.value.email ?: _state.value.email.orEmpty()
                     exit(ConfirmEmailExit.Canceled(email))
                 }
-                is Outcome.Failed -> {
-                    _state.update { it.copy(canceling = false) }
-                    _events.send(ConfirmEmailEvent.Snackbar(R.string.network_error))
-                }
+                is Outcome.Failed -> _state.update { it.copy(canceling = false, fault = R.string.network_error) }
                 is Outcome.Refused -> {
                     _state.update { it.copy(canceling = false) }
                     reread()
