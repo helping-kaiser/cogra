@@ -361,7 +361,10 @@ fn the_shipped_figures_sit_above_honest_use_by_their_factor() {
             3,
         ),
     ] {
-        assert!(limit.per_minute.get() >= factor * minute, "{name} per minute");
+        assert!(
+            limit.per_minute.get() >= factor * minute,
+            "{name} per minute"
+        );
         assert!(limit.per_hour.get() >= factor * hour, "{name} per hour");
     }
     assert_eq!(shipped.anonymous, AnonymousKey::Off);
