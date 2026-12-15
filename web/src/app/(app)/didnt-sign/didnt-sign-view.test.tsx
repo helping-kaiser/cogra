@@ -204,6 +204,37 @@ describe("the rows (DidntSign.md:3-17; the `several` and `one` chips)", () => {
     expect(kindLine({ kind: "post", pressedAt: Date.parse("2026-10-01T12:00:00Z") }, now)).toBe("Post · 01.10.2026");
   });
 
+  // DidntSign.md:7, :15 (jakob 2026-12-11, C1): a walk-back is a row of its own
+  // kind, Walk-back, as Walk-back · 5m; the kept batch reads its age alone (:13).
+  it("`walk-back`: its own kind, Walk-back · 5m, and the kept batch its age alone", async () => {
+    const now = Date.parse("2026-12-11T12:00:00Z");
+    expect(kindLine({ kind: "walkBack", pressedAt: now - 5 * MINUTE }, now)).toBe("Walk-back · 5m");
+    expect(kindLine({ kind: "keptBatch", pressedAt: now - 3 * 60 * MINUTE }, now)).toBe("3h");
+    await addDidntSignRow("acct-1", { ...POST_ROW, kind: "walkBack", pressedAt: Date.now() - 5 * MINUTE });
+    mount();
+    expect(await screen.findByTestId("didntSign.unsigned.kind")).toHaveTextContent(/^Walk-back · 5m$/);
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toHaveTextContent("Retry");
+  });
+
+  // DidntSign.md:43, :45 (jakob 2026-12-11, A3): a post refused for a staged
+  // citation or tag after its seal closed reads the line in the failure voice,
+  // carries no Retry, and its body opens the post's draft at its seal.
+  it("`citation-or-tag`: A citation or tag was refused. Open it to see., no Retry, the body opens the draft", async () => {
+    const off = registerDidntSignKind("post", { snackbar: "Posted.", opens: () => "/compose?seal" });
+    try {
+      await addDidntSignRow("acct-1", { ...POST_ROW, state: "citationRefused", retry: { kind: "none" } });
+      mount();
+      const state = await screen.findByTestId("didntSign.unsigned.state");
+      expect(state).toHaveTextContent(/^A citation or tag was refused\. Open it to see\.$/);
+      expect(state.className).toContain("text-error");
+      expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
+      fireEvent.click(within(row("1")).getByRole("button"));
+      expect(router.push).toHaveBeenCalledWith("/compose?seal");
+    } finally {
+      off();
+    }
+  });
+
   it("the `empty` chip: Nothing here yet. under the header, the back arrow the way out", async () => {
     mount();
     const empty = await screen.findByTestId("didntSign.empty");

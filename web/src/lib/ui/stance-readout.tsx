@@ -96,8 +96,9 @@ export { EMPTY_PICK_LABEL, unreachableHead };
  * keeps a draft, so its fact stops at what was not signed or spent. One
  * object, because the pad, the alternates, the row and the two dialogs raised
  * over the pad all say the same refusal: `title`, `padFact` and `help` are the
- * notice panel's; `row` the quiet line under a face; `dialog` the quiet line in
- * the walk-back's and the empty sign's dialogs, where the fault line would be.
+ * notice panel's; `row` the quiet line under a face; `dialog` the line in the walk-back's
+ * and the empty sign's dialogs, where the fault line would be, in the notice's
+ * olive band (NoticeBand; SeveranceConfirm.md:49, EmptySignConfirm.md:39).
  */
 export const WRITE_RULE_WORDS = {
   title: "You've reached the signing limit",

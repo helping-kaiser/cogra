@@ -66,6 +66,8 @@ export const DIDNT_SIGN_EMPTY = "Nothing here yet.";
 export const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
 /** DidntSign.md:51, the profile change whose picture the server refused. */
 export const PICTURE_REFUSED_ROW = "One picture didn't upload.";
+/** DidntSign.md:43, a post refused for a staged citation or tag after its seal was closed. */
+export const CITATION_REFUSED_ROW = "A citation or tag was refused. Open it to see.";
 /** DidntSign.md:53: the refused picture's row opens Edit profile. */
 export const EDIT_PROFILE_ROUTE = "/profile/edit";
 /** The page's one door is the feed head's card (DidntSign.md:67); Back returns there (:65). */
@@ -74,8 +76,8 @@ const BACK_HREF = "/feed";
 /** `{Kind} · {age}` in the house's ladder (DidntSign.md:7; copy-voice *Ages*). */
 export function kindLine(row: Pick<DidntSignRow, "kind" | "pressedAt">, now: number = Date.now()): string {
   const age = ladderAge(new Date(row.pressedAt).toISOString(), now);
-  // The kept batch's second line is drawn as its age alone (DidntSign.jsx
-  // `DIDNT_SIGN_KEPT`, `3h`); the law names no kind word for it (ds-plan G5).
+  // The kept batch's second line reads its age alone (DidntSign.md:7, :13;
+  // jakob 2026-12-11), its name saying what it is.
   return row.kind === "keptBatch" ? age : `${KIND_WORDS[row.kind]} · ${age}`;
 }
 
@@ -91,6 +93,8 @@ function stateLineOf(row: DidntSignRow, waiting: boolean): StateLine | null {
       return { tone: "failure", text: NO_WORD_BACK_ROW };
     case "pictureRefused":
       return { tone: "failure", text: PICTURE_REFUSED_ROW };
+    case "citationRefused":
+      return { tone: "failure", text: CITATION_REFUSED_ROW };
     default:
       return null;
   }

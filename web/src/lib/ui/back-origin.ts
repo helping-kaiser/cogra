@@ -141,7 +141,7 @@ export function parsePostOrigin(from: string | null | undefined): { postId: stri
 /**
  * A post's comments sheet as an origin — the doors out of the thread: a
  * comment's chips (TagPage.md:91), its author, the rows of the sheets it
- * raises (ProfileOther.md:109, "Back to the comments from the comments
+ * raises (ProfileOther.md:113, "Back to the comments from the comments
  * sheet"): `comments:<post id>:<comment id>`, then `:<via>`, the origin the
  * thread's host was opened with. The comment is the one whose door was
  * followed, so a way back with nothing held still lands on it.
@@ -236,7 +236,7 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
     return { href: `/posts/${encodeURIComponent(post.postId)}${via}`, label: "Back to the post" };
   }
   // A door out of a post's comments sheet reads `Back to the comments`
-  // (TagPage.md:91, ProfileOther.md:109) and returns to the post with its
+  // (TagPage.md:91, ProfileOther.md:113) and returns to the post with its
   // thread up, landed on the comment the door was taken from: as the reader
   // left it where the thread is held (`thread-memory.ts`), at the comment
   // otherwise (design/readme.md, the back rule and its cold fallbacks).

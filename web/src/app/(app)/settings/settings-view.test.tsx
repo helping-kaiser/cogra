@@ -626,6 +626,12 @@ describe("the settings page", () => {
     expect(status).toHaveClass("text-error");
     expect(screen.getByText("Pixel 8")).toBeInTheDocument();
     expect(screen.queryByText("That didn't send. Try again.")).toBeNull();
+    // Retry stands in the place of Sign out everywhere else (Settings.md:113,
+    // jakob 2026-12-15): the row's own press is gone while the line stands.
+    expect(screen.queryByRole("button", { name: /Sign out everywhere else/ })).toBeNull();
+    fireEvent.click(screen.getByTestId("settings.sessions.elsewhere"));
+    await act(async () => {});
+    expect(calls).toBe(1);
     fireEvent.click(screen.getByTestId("settings-elsewhere-retry"));
     await waitFor(() => expect(calls).toBe(2));
   });

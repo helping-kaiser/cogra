@@ -133,10 +133,11 @@ describe("backFor", () => {
     expect(carriedOrigin(personOrigin("ada", postOrigin("p1", "saved")))).toBe("post:p1:saved");
   });
 
-  // TagPage.md:91 (`Back to the comments` from a comment's chips in the
-  // thread) and ProfileOther.md:109 (from the comments sheet): the way back is
-  // the post with its thread up, landed on the comment the door was taken
-  // from, the post opened with the origin its host was opened with.
+  // TagPage.md:91 (`Back to the comments` from a comment in the thread, by its
+  // chips or its tags-and-references sheet) and ProfileOther.md:113 (from the
+  // comments sheet): the way back is the post with its thread up, landed on
+  // the comment the door was taken from, the post opened with the origin its
+  // host was opened with.
   it("names the comments, returning to the post landed on the comment", () => {
     expect(backFor(commentsOrigin("p1", "c1"), EXPLORE_COLD)).toEqual({
       href: "/posts/p1?comment=c1",

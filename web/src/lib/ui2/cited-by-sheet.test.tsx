@@ -176,9 +176,10 @@ describe("CitedBySheet", () => {
   });
 });
 
-// PostDetail.md:75 (round 87, jakob 2026-12-11): raised over a comment, a
-// citing post's door carries the comments origin, so its back arrow reads
-// `Back to the comments`; raised over a post, the door stays plain.
+// PostDetail.md:75 (round 87, jakob 2026-12-11, 2026-12-15): raised over a
+// comment in the thread, a citing post's door carries the comments origin, so
+// its back arrow reads `Back to the comments`; raised over a post, the door
+// stays plain.
 describe("CitedBySheet over a comment", () => {
   it("carries the comments origin on its rows' doors", () => {
     const from = "comments:p-host:c-1";

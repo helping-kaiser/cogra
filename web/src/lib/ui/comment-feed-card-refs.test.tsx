@@ -133,4 +133,15 @@ describe("CommentFeedCard's tags-and-references sheet", () => {
     );
     await waitFor(() => expect(reads).toEqual(["c1"]));
   });
+
+  // PostDetail.md:75, TagPage.md:91 (jakob 2026-12-15): Back to the comments is
+  // for the thread only; a comment card on a list names its list, so a door out
+  // of the sheet raised over it carries the list's origin, never the comments'.
+  it.each(["saved", "history"])("gives a door out of %s's comment card the list's own origin", async (host) => {
+    mount(host);
+    fireEvent.click(screen.getByTestId(`${host}.commentCard.tagsLine.counts`));
+    const href = within(openSheet()).getByTestId(byNode("postDetail.refsSheet.tag", "beta")).getAttribute("href");
+    expect(href).toBe(`/topics/beta?from=${host}`);
+    await waitFor(() => expect(reads).toEqual(["c1"]));
+  });
 });

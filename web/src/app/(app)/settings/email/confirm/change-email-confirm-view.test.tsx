@@ -377,11 +377,21 @@ describe("ChangeEmailConfirm", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("cancel_offline_keeps_the_change", async () => {
+  // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the line That didn't
+  // send. Try again. stands above Confirm the code, where Resend's offline line
+  // stands, AND the change still stands AND NEVER the snackbar answers.
+  it("cancel_offline_keeps_the_change_with_the_line_above_confirm", async () => {
     server.use(gqlLink.mutation("CancelEmailChange", () => HttpResponse.error()));
     rendered();
-    fireEvent.click(await screen.findByTestId("changeEmail.cancel"));
-    expect(await screen.findByTestId("change-email-snackbar")).toHaveTextContent("That didn't send. Try again.");
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.cancel"));
+    const line = await screen.findByTestId("commit-fault");
+    expect(line).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(
+      line.compareDocumentPosition(screen.getByTestId("changeEmail.commit.action")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("changeEmail.cancel")).toHaveTextContent("Cancel the change");
     expect(push).not.toHaveBeenCalled();
   });
 

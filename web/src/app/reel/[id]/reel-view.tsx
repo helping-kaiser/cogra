@@ -465,7 +465,14 @@ function Stream({ session }: { session: StreamSession }) {
         onDismiss={dismiss}
       />
     );
-  const bar = <BottomNav active={streamRoot(state.origin)} signedIn={phase === "signedIn"} node={part(REEL, "bottomBar")} />;
+  const bar = (
+    <BottomNav
+      active={streamRoot(state.origin)}
+      signedIn={phase === "signedIn"}
+      node={part(REEL, "bottomBar")}
+      onLocked={(message) => notifyOver(message)}
+    />
+  );
   // THE POST'S OWN MENU, over the stream (ReelMenu.md; ReelMenu.jsx): the
   // card's rows, the reader's or the own, through the one host every surface
   // raises it with — Save, Hide and their Undo, Report's confirm, Remove's
