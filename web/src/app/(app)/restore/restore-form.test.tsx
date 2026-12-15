@@ -18,6 +18,7 @@ const { replace, restoreResult, search } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   useSearchParams: () => new URLSearchParams(search.value),
+  usePathname: () => null,
 }));
 // The crypto path is covered by the node-environment restorer suite;
 // here the form logic is under test.
