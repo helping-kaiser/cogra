@@ -211,7 +211,8 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // Unregistered: no registered host draws the empty or all-removed tag's card.
+            // `feed.tagCard.leftOut` is registered (FeedTagShapes); the empty
+            // tag's `nothing` and History's all-removed card are not (backlog 402).
             modifier = Modifier.dataNode(card / if (removed > 0) "leftOut" else "nothing"),
         )
         return
