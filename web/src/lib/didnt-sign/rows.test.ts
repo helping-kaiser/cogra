@@ -195,11 +195,35 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
   });
 
   it("decides by every write: taken only when all are, expired when any is", () => {
-    const staged = { pressedAt: T0, retry: { kind: "staged" as const, writeIds: ["a", "b"], expectation: EXPECTATION } };
+    const staged = {
+      kind: "opinion" as const,
+      pressedAt: T0,
+      retry: { kind: "staged" as const, writeIds: ["a", "b"], expectation: EXPECTATION },
+    };
     expect(sweepVerdict(staged, ["taken", "open"], T0)).toBe("stay");
     expect(sweepVerdict(staged, ["taken", "taken"], T0)).toBe("taken");
     expect(sweepVerdict(staged, ["taken", "expired"], T0)).toBe("expired");
     expect(sweepVerdict(staged, ["unknown", "unknown"], T0)).toBe("stay");
+  });
+
+  // DidntSign.md:31 (jakob 2026-12-11): a post's or a profile change's row
+  // stands about an hour from its press, whether or not anything of it reached
+  // the server, then turns into its did-not-land card. Past the hour a staged
+  // row of those kinds whose every write still waits expires; a write taken or
+  // a read with no answer keeps it, and no other kind expires so.
+  it("expires a post's or a profile change's staged row past the hour while its writes still wait", () => {
+    const later = T0 + UNSTAGED_ROW_WINDOW_MS;
+    for (const kind of ["post", "profileChange"] as const) {
+      const staged = { kind, pressedAt: T0, retry: { kind: "staged" as const, writeIds: ["a", "b"], expectation: EXPECTATION } };
+      expect(sweepVerdict(staged, ["open", "unconfirmed"], later)).toBe("expired");
+      expect(sweepVerdict(staged, ["open", "open"], later - 1)).toBe("stay");
+      expect(sweepVerdict(staged, ["taken", "open"], later)).toBe("stay");
+      expect(sweepVerdict(staged, ["open", "unknown"], later)).toBe("stay");
+    }
+    for (const kind of ["opinion", "comment", "edit", "vouch", "walkBack"] as const) {
+      const staged = { kind, pressedAt: T0, retry: { kind: "staged" as const, writeIds: ["a"], expectation: EXPECTATION } };
+      expect(sweepVerdict(staged, ["open"], later)).toBe("stay");
+    }
   });
 
   it("reads a stagedWrite answer as a fate: relaying is taken, a null read is expired, no answer is unknown", () => {

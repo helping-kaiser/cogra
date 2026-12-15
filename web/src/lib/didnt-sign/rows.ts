@@ -468,13 +468,22 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
 }
 
 /**
+ * The kinds whose row turns into its did-not-land card about an hour from the
+ * press, whether or not anything of it reached the server (DidntSign.md:31).
+ */
+const HOURLY_KINDS: ReadonlySet<DidntSignKind> = new Set(["post", "profileChange"]);
+
+/**
  * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`
  * and `expired` leave, anything else stays. A row with staged writes is the
  * server's to decide — taken once every write is, expired once any is; one
- * with nothing staged leaves after the prepared act's window.
+ * with nothing staged leaves after the prepared act's window. A post's or a
+ * profile change's staged row past that window expires too while every write
+ * still waits, open or with its approval unconfirmed (jakob 2026-12-11); a
+ * write the server took, or a read that did not answer, keeps it.
  */
 export function sweepVerdict(
-  row: Pick<DidntSignRow, "pressedAt" | "retry">,
+  row: Pick<DidntSignRow, "kind" | "pressedAt" | "retry">,
   fates: readonly WriteFate[],
   now: number,
 ): "taken" | "expired" | "stay" {
@@ -483,6 +492,14 @@ export function sweepVerdict(
   }
   if (fates.some((fate) => fate === "expired")) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
+  if (
+    HOURLY_KINDS.has(row.kind) &&
+    now - row.pressedAt >= UNSTAGED_ROW_WINDOW_MS &&
+    fates.length > 0 &&
+    fates.every((fate) => fate === "open" || fate === "unconfirmed")
+  ) {
+    return "expired";
+  }
   return "stay";
 }
 
