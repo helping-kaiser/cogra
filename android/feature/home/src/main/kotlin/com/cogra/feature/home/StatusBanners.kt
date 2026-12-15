@@ -419,7 +419,12 @@ private fun AttachKeyCard(onRetry: () -> Unit, surface: ApplicationSurface) {
     ) {
         // A block at the card's width, as the board's line stands in it.
         Box(Modifier.fillMaxWidth().dataNode(node?.div("attachFault")?.keyed("attach"))) {
-            RowLine(state = RowLineState.DidntGoThrough(onRetry = onRetry), testTag = "home_attach_fault")
+            // In the card's own ink, never the error colour (ApplicantFeed.md:55).
+            RowLine(
+                state = RowLineState.DidntGoThrough(onRetry = onRetry),
+                testTag = "home_attach_fault",
+                ink = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
         }
     }
 }
@@ -484,14 +489,27 @@ private fun VerifyCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.dataNode(node?.div("note")),
         )
-        Box(Modifier.dataNode(node?.div("resend"))) {
-            CograButton(
-                text = stringResource(R.string.home_verify_resend),
-                onClick = onResend,
-                kind = ButtonKind.Outlined,
-                enabled = state.resendEmail.isNotBlank() && !state.resending,
-                testTag = "verify_resend",
-            )
+        if (state.resendOffline) {
+            // No answer: the house line with Retry at its end in the place of
+            // Resend the link, last on the card, in the card's own ink — never
+            // the error colour, never the snackbar (ApplicantFeed.md:63).
+            Box(Modifier.fillMaxWidth()) {
+                RowLine(
+                    state = RowLineState.DidntGoThrough(onRetry = onResend),
+                    testTag = "verify_resend_fault",
+                    ink = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        } else {
+            Box(Modifier.dataNode(node?.div("resend"))) {
+                CograButton(
+                    text = stringResource(R.string.home_verify_resend),
+                    onClick = onResend,
+                    kind = ButtonKind.Outlined,
+                    enabled = state.resendEmail.isNotBlank() && !state.resending,
+                    testTag = "verify_resend",
+                )
+            }
         }
         // The re-send's confirmation is the shell's snackbar; the refusal
         // stays on the card, where it happened.

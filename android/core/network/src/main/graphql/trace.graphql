@@ -27,6 +27,7 @@ query FeedTrace($viewer: UUID!, $target: UUID!) {
         records {
           id
           family
+          act
           author {
             id
             handle

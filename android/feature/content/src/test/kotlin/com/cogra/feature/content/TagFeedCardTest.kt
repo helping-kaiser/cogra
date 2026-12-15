@@ -32,12 +32,20 @@ class TagFeedCardTest {
     private val now = Instant.parse("2026-10-05T10:00:00Z")
     private val node = DataNode("history") / "tagCard"
     private val card = "history.tagCard:saltmaps"
+
+    /** The feed's card, registered under FeedTagShapes, keyed as its node keys it. */
+    private val feedCard = DataNode("feed") / "tagCard"
+    private val feedCardKeyed = "feed.tagCard:saltmaps"
     private val calls = mutableListOf<String>()
 
     private fun thing(id: String, title: String, handle: String, hoursAgo: Long, comment: Boolean = false) =
         TaggedGlimpse(id, comment, title, null, false, handle, now.minusSeconds(hoursAgo * 3_600))
 
-    private fun render(tagged: List<TaggedGlimpse>, through: List<String> = emptyList()) {
+    private fun render(
+        tagged: List<TaggedGlimpse>,
+        through: List<String> = emptyList(),
+        node: DataNode = this.node,
+    ) {
         compose.setContent {
             TagFeedCard(
                 topic = TagCardTopic("h1", testModeratedField("saltmaps"), tagged),
@@ -103,6 +111,41 @@ class TagFeedCardTest {
             .assertTextEquals("Nothing carries this tag right now.")
         compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    private fun removed(thing: TaggedGlimpse) = thing.copy(title = "Removed by its author", removed = true)
+
+    // FeedTagShapes.md:29 (jakob 2026-12-11, A4 (b)): every thing removed, on the
+    // feed, the one host whose card is drawn and registered (`feed.tagCard.leftOut`).
+    // History's all-removed card is drawn next round (backlog 402), so its path is
+    // never pinned here.
+    @Test
+    fun aTagWhoseEveryThingWasRemovedReadsTheCountAndNoAge() {
+        render(three.take(2).map(::removed), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("2 removed things aren't shown.")
+        compose.onAllNodesWithTag("feed.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("feed.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("feed.tagCard.nothing", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun oneRemovedThingReadsTheSingular() {
+        render(listOf(removed(three.first())), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("1 removed thing isn't shown.")
+    }
+
+    // FeedTagShapes.md:19, :21: the glimpse steps past a removed newest thing
+    // and never names it, its count still counting it.
+    @Test
+    fun theGlimpseStepsPastARemovedNewestThing() {
+        render(listOf(removed(three[0]), three[1], three[2]))
+        compose.onNodeIn(card, "history.tagCard.glimpse.newest", useUnmergedTree = true)
+            .assertTextEquals("Salt maps of the coast road")
+        compose.onNodeIn(card, "history.tagCard.glimpse.by", useUnmergedTree = true)
+            .assertTextEquals("@sol · and 2 more")
+        compose.onNodeIn(card, "history.tagCard.timestamp", useUnmergedTree = true).assertTextEquals("3d")
     }
 
     @Test

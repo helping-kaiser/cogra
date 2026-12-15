@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -324,16 +325,20 @@ internal fun RecordRow(key: String, what: String, age: String, pair: StancePoint
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.x2), verticalAlignment = Alignment.CenterVertically) {
             StanceValue(pair, node = DataNode("feedEntry.record.pair"))
-            Text(
-                text = key,
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f).dataNode(DataNode("feedEntry.record.key")),
-            )
+            // A record's identity key is selectable, a value a person may copy by
+            // hand, with no control that copies it (design/readme.md §4; RankRecords.md:31).
+            SelectionContainer(Modifier.weight(1f)) {
+                Text(
+                    text = key,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth().dataNode(DataNode("feedEntry.record.key")),
+                )
+            }
         }
     }
 }

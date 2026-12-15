@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" viewport="760x560" name="Settings rows" subtitle="The group — heading, card of rows, footnote — and the row's four trailing edges, plus the house switch" -->
+<!-- @dsCard group="Components" viewport="760x720" name="Settings rows" subtitle="The group — heading, card of rows, footnote — and the row's four trailing edges, plus the house switch" -->
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
@@ -13,9 +13,11 @@ function Demo(){return (
 <div className="grid">
   <div className="col">
     <span className="lbl">A group: heading, card of rows, footnote — the footnote is what keeps a row short</span>
-    <SettingsGroup label="Writing" footnote="Every signed action is paid for separately.">
-      <SettingsRow checked label="Show exact values"/>
+    <SettingsGroup label="Writing" footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes.">
       <SettingsRow label="Default license" value="Public domain"/>
+    </SettingsGroup>
+    <SettingsGroup label="Reading" help={<HelpDot ariaLabel="Reading"/>}>
+      <SettingsRow checked label="Show exact values" status="The number pairs behind the faces."/>
     </SettingsGroup>
 
     <span className="lbl">Choice rows — one radio group, the license sheet's own dot; the heading's "?" holds the background (Settings only)</span>

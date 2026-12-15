@@ -118,7 +118,7 @@ class ProfileChangeAccountTest : ProfileEditHarness() {
         assertThat(writes.submits).hasSize(1)
         switchTo(TEST_PROFILE_ID)
         dispatcher.scheduler.advanceUntilIdle()
-        // No line under A's head either: the row is the change's only place (Profile.md:127).
+        // No line under A's head either: the row is the change's only place (Profile.md:131).
         assertThat(line()).isNull()
     }
 

@@ -5,12 +5,12 @@
 //
 // - REGISTERS what each feeder's rows do on the page: the profile change's
 //   fresh signing (`profile-change-feeder.ts`) and its kind's landing — the
-//   snackbar "as the act's own landing does" (DidntSign.md:29;
+//   snackbar "as the act's own landing does" (DidntSign.md:37;
 //   AvatarSeal.md:37, `Signed — your profile shows it now, still settling.`)
 //   and the profile reading itself again. Registered here, not on the page,
 //   because the signer, the client and the guard live in the app's providers.
 // - ASKS ONCE PER LOAD what became of an act an earlier load left in flight
-//   (jakob 2026-12-11, seam 650 point 1; SigningAfterClose.md:37): for the
+//   (jakob 2026-12-11, seam 650 point 1; SigningAfterClose.md:37-45): for the
 //   signed-in account, the first time it is seen in this page load, every
 //   in-flight entry no live runner holds is read once
 //   (`resolveDidntSignInFlight`): taken → it goes and nothing shows; expired

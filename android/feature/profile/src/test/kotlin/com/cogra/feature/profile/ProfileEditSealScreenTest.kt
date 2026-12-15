@@ -130,9 +130,9 @@ class ProfileEditSealScreenTest {
     @Test
     fun theWriteRuleIsItsNoticeWithNotNowAndNoRetry() {
         render(atRest.copy(fault = ProfileSealFault.WriteRule))
-        compose.onNodeWithText("You can't sign right now").assertExists()
+        compose.onNodeWithText("You've reached the signing limit").assertExists()
         compose.onNodeWithText(
-            "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+            "Only so much can be signed in a short time. Nothing was signed or spent.",
         ).assertExists()
         compose.onNodeWithTag("profile_edit_seal_write_rule_help").assertExists()
         compose.onNodeWithTag("profile_edit_seal_retry").assertDoesNotExist()
@@ -219,7 +219,7 @@ class ProfileEditSealScreenTest {
         compose.onNodeWithTag("profile_edit_seal_key_dialog").assertExists()
     }
 
-    // -- The line under the profile's head (Profile.md:117, :127) --
+    // -- The line under the profile's head (Profile.md:121, :131) --
 
     @Test
     fun theHeadReadsSigningOnceTwoHundredMillisecondsPass() {

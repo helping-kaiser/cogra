@@ -64,6 +64,7 @@ function wire(answer: TraceAnswer | null) {
             __typename: "Record",
             id: record.id,
             family: record.family,
+            act: record.act,
             authorId: record.author === null ? "addr:gone" : `addr:${record.author.id}`,
             author:
               record.author === null
@@ -518,17 +519,18 @@ describe("RankRecords.md — what landed", () => {
     expect(screen.getByTestId(byNode("feedEntry.header.title"))).toHaveTextContent("What landed");
   });
 
-  it("under_a_borrowed_view_the_line_keeps_the_handle_and_each_record_reads_the_steps_row_words (RankRecords.md:3,5,15)", async () => {
+  it("under_a_borrowed_view_the_line_keeps_the_handle_and_each_record_names_its_act_for_its_giver (RankRecords.md:3, :23)", async () => {
     render(borrowedAnswer(), { level, viewer: MIRA.id });
     const note = await screen.findByTestId(byNode("feedEntry.note"));
     expect(note).toHaveTextContent(/^The two records behind @mira's opinion of @ada\.$/);
     expect(note).toHaveClass("line-clamp-2");
-    for (const what of screen.getAllByTestId(byNode("feedEntry.record.what"))) {
-      expect(what).toHaveTextContent(/^Opinion of @ada$/);
-    }
+    expect(screen.getAllByTestId(byNode("feedEntry.record.what")).map((what) => what.textContent)).toEqual([
+      "First opinion of @ada",
+      "Added to the opinion of @ada",
+    ]);
   });
 
-  it("no_line_stands_over_a_publish_steps_one_record_its_row_saying_what_it_is (RankRecords.md:5)", async () => {
+  it("no_line_stands_over_a_publish_steps_one_record_its_row_reading_the_steps_title (RankRecords.md:5, :21)", async () => {
     render(ownAnswer(), { level: { kind: "records", path: 1, step: 2 } });
     const records = await screen.findAllByTestId(byNode("feedEntry.record"));
     expect(records).toHaveLength(1);
@@ -537,12 +539,18 @@ describe("RankRecords.md — what landed", () => {
     expect(screen.queryByText(/records? behind/)).toBeNull();
   });
 
-  it("a record says what it is in its step's own title, its pair, its age and its key", async () => {
+  // RankRecords.md:7, :9, :23 — one row per record, oldest first, each naming
+  // its act: the board's `Your first opinion of @ada` (a date) over `You added
+  // to your opinion of @ada` (8d).
+  it("a record names its act, oldest first, with its pair, its age and its key", async () => {
     render(ownAnswer(), { level });
     const records = await screen.findAllByTestId(byNode("feedEntry.record"));
     expect(records).toHaveLength(2);
-    const [recent, old] = records;
-    expect(within(recent!).getByTestId(byNode("feedEntry.record.what"))).toHaveTextContent("Your opinion of @ada");
+    const [old, recent] = records;
+    expect(within(old!).getByTestId(byNode("feedEntry.record.what"))).toHaveTextContent(/^Your first opinion of @ada$/);
+    expect(within(recent!).getByTestId(byNode("feedEntry.record.what"))).toHaveTextContent(
+      /^You added to your opinion of @ada$/,
+    );
     expect(within(recent!).getByTestId(byNode("feedEntry.record.when"))).toHaveTextContent("8d");
     // a_record_older_than_thirty_days_wears_a_date
     expect(within(old!).getByTestId(byNode("feedEntry.record.when")).textContent).toMatch(/^\d\d\.\d\d\.\d{4}$/);

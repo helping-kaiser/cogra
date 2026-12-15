@@ -56,7 +56,7 @@ const server = startMswServer(
   // The header's figures are read beside every profile; a test that does not
   // ask about them gets an answer rather than an unhandled request.
   gqlLink.query("ProfileFigures", () => HttpResponse.json({ data: { user: null } })),
-  // Every profile lands on its posts view (ProfilePosts.md:5), so every
+  // Every profile lands on its posts view (ProfilePosts.md:7), so every
   // profile render reads it; a test that does not ask finds no post.
   gqlLink.query("ProfilePosts", ({ variables }) =>
     HttpResponse.json({
@@ -220,11 +220,11 @@ describe("ProfileScreen", () => {
     expect(row.querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
   });
 
-  // ProfileOther.md:93 (Profile.md:85 on the reader's own): "WHEN tap a
+  // ProfileOther.md:95 (Profile.md:89 on the reader's own): "WHEN tap a
   // chronicle card for a tag or a citation of a comment -> the comment opens in
-  // its thread, landed on". A landed `Commented` row is ruled by no line and
-  // keeps opening its post.
-  it("lands a tag's or a citation's card of a comment on the comment in its thread", async () => {
+  // its thread, landed on"; a landed `Commented` row opens the post with its
+  // comments sheet landed on that comment (ProfileOther.md:97, round 87).
+  it("lands a tag's, a citation's or a review's card of a comment on the comment in its thread", async () => {
     const words = (value: string) => ({ __typename: "ModeratedText", value });
     const onPost = { __typename: "Post", id: "p1" };
     const comment = (id: string) => ({ __typename: "Comment", id, content: words("Words"), removal: null, target: onPost });
@@ -268,7 +268,7 @@ describe("ProfileScreen", () => {
       (await screen.findByTestId(byNode("profile.chronicle.act", position))).querySelector("a");
     expect(await act("1")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
     expect(await act("2")).toHaveAttribute("href", "/posts/p1?comment=c2&from=u%3Aada");
-    expect(await act("3")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+    expect(await act("3")).toHaveAttribute("href", "/posts/p1?comment=c3&from=u%3Aada");
   });
 
   // THE CHRONICLE'S ROWS (copy-voice.md, the profile's carried-over words):
@@ -1225,7 +1225,7 @@ describe("ProfileScreen", () => {
   // arrival's own read. That holds only because the arrival asks the server
   // rather than the cache the previous visit filled; the shared cache here is
   // that previous visit. The first visit is let settle, so its view is held and
-  // the second arrival is a return (Profile.md:97): what the held head draws
+  // the second arrival is a return (Profile.md:101): what the held head draws
   // while the read is out is not this test's to say, only that the read's
   // answer replaces it.
   it("a return to the own profile reads the server, not the last visit's cache", async () => {
@@ -1258,7 +1258,7 @@ describe("ProfileScreen", () => {
 
   // A SIGNED EDIT SHOWS ON ARRIVAL (ProfileEditSeal.md:45 "WHEN the signing is
   // taken -> the profile shows the change AND the snackbar reads Signed — your
-  // profile shows it now, still settling."; AvatarSeal.md:37; Profile.md:97 "so
+  // profile shows it now, still settling."; AvatarSeal.md:37; Profile.md:101 "so
   // a signed edit or a changed handle shows on arrival, and the list never
   // moves"). The return draws its held head at once, so the list does not move
   // — and that first frame must already wear what the device signed, never the
@@ -1372,7 +1372,7 @@ describe("ProfileScreen", () => {
       const cache = new InMemoryCache();
       const held = await visitThenHold(cache);
       // Closed while it signed, then not through: no line, the old head (the
-      // change is a row on `Didn't sign`, SigningAfterClose.md:43).
+      // change is a row on `Didn't sign`, SigningAfterClose.md:51).
       let answer!: (outcome: ProfileChangeOutcome) => void;
       act(() => {
         void signProfileChange(() => new Promise((resolve) => (answer = resolve)), { signed: edited });
@@ -1406,7 +1406,7 @@ describe("ProfileScreen", () => {
       );
     });
 
-    // A CHANGED HANDLE SHOWS ON ARRIVAL TOO (Profile.md:97). It is no signed
+    // A CHANGED HANDLE SHOWS ON ARRIVAL TOO (Profile.md:101). It is no signed
     // act: Settings' handle flow asks the server, and the change is the
     // profile's the moment the server takes it.
     async function changeHandleInSettings(
@@ -1644,7 +1644,7 @@ describe("ProfileScreen", () => {
     );
     renderWithProviders(<ProfileScreen handle="ada" />);
     await screen.findByTestId(byNode("profile.identity.name"));
-    // Every visitor lands on Posts and reads it alone (ProfilePosts.md:5).
+    // Every visitor lands on Posts and reads it alone (ProfilePosts.md:7).
     await waitFor(() => expect(reads).toEqual(["posts"]));
     fireEvent.click(screen.getByTestId(byNode("profile.tabRow.commentsTab")));
     await waitFor(() => expect(reads).toEqual(["posts", "comments"]));
@@ -1652,7 +1652,7 @@ describe("ProfileScreen", () => {
     await waitFor(() => expect(reads).toEqual(["posts", "comments", "everything"]));
   });
 
-  // ProfileOther.md:123 (Profile.md:115) WHEN the chronicle's first page does
+  // ProfileOther.md:127 (Profile.md:119) WHEN the chronicle's first page does
   // not arrive -> profile.chronicle.moreFault stands where the list would stand,
   // reading Can't reach the server — this activity can't load right now., then
   // profile.chronicle.moreFault.retry as an inline action AND NEVER the line
@@ -1688,7 +1688,7 @@ describe("ProfileScreen", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
   });
 
-  // ProfileOther.md:113 (Profile.md:99) WHEN the pull's refresh does not arrive
+  // ProfileOther.md:117 (Profile.md:103) WHEN the pull's refresh does not arrive
   // GIVEN profile.tabRow.everythingTab is lit and acts stand on screen ->
   // profile.chronicle.refreshFault stands above the first act, reading Can't
   // reach the server — this profile can't load right now. with
@@ -1825,7 +1825,7 @@ describe("ProfileScreen", () => {
     });
   });
 
-  // ProfileOther.md:125 (Profile.md:117) WHEN tap profile.chronicle.moreFault.retry
+  // ProfileOther.md:129 (Profile.md:121) WHEN tap profile.chronicle.moreFault.retry
   // -> the first page is read again AND Loading… stands in the row's place once
   // the read is 200ms late.
   it("ProfileOther:125 a chronicle retry waits 200ms before Loading… stands", async () => {
@@ -2224,7 +2224,7 @@ describe("the chronicle's still-settling posts and comments", () => {
     const second = screen.getByTestId(byNode("profile.chronicle.act.second", "1"));
     expect(second).toHaveTextContent("Removed by its author");
     expect(second).not.toHaveTextContent("Hello world");
-    expect(row(1).querySelector("a")).toHaveAttribute("href", "/posts/p1?from=u%3Aada");
+    expect(row(1).querySelector("a")).toHaveAttribute("href", "/posts/p1?comment=c1&from=u%3Aada");
     // The live act beside it reads its own words, as ever.
     expect(screen.getByTestId(byNode("profile.chronicle.act.second", "2"))).toHaveTextContent("Hello world");
   });
@@ -2351,9 +2351,9 @@ describe("the chronicle's still-settling posts and comments", () => {
   });
 });
 
-// BN-EDIT-SETTLING, Profile.md:103-105: one profile or picture change is in
+// BN-EDIT-SETTLING, Profile.md:107-109: one profile or picture change is in
 // flight at a time — while it signs, Edit profile and the badge never open.
-describe("ProfileScreen — one change in flight (Profile.md:103-105)", () => {
+describe("ProfileScreen — one change in flight (Profile.md:107-109)", () => {
   it("never opens the profile edit or the picture's flow while a change signs", async () => {
     server.use(
       meHandler(),

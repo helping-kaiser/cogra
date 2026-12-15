@@ -10,7 +10,7 @@ WHEN the request has not answered 200ms after the press -> Send reset link reads
 
 WHEN the request answers -> reset.status reads If that email has an account, a reset link is on its way. The link works once and expires after 15 minutes. AND NEVER the screen says whether that email has an account
 
-ALWAYS the request answers the same way whether or not the email has an account, and whether or not the account's own sending budget is spent
+ALWAYS the request answers the same way whether or not the email has an account, and whether or not the account's own sending limit is reached
 
 ALWAYS the quiet note under reset.status says the reset restores the sign-in only, never the key
 
@@ -20,7 +20,7 @@ WHEN press Send reset link GIVEN no answer reaches the device -> the field keeps
 
 WHEN press Send reset link GIVEN the server answers INTERNAL or a BAD_INPUT naming no field -> the field keeps what was typed AND the line That didn't go through. Try again. stands above Send reset link AND Send reset link stays, the retry
 
-WHEN the request is refused by its budget per IP -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Send reset link AND Send reset link stays AND NEVER reset.status stands
+WHEN the request is refused by its rate limit per IP -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Send reset link AND Send reset link stays AND NEVER reset.status stands
 
 WHEN no answer has come 5s after the press of Send reset link -> Send reset link still reads Sending reset link… AND NEVER a slow line or a progress indicator appears
 

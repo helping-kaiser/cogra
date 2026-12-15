@@ -1,6 +1,6 @@
-/* YOU CAN'T SIGN RIGHT NOW (the failure pack, jakob 2026-09-30) — the
-   restoration surface for the write rule's refusal (`WRITE_RULE_FAILED`), and
-   the V1.0 home of the pool-exhaustion fact. The seal's master for it, the way
+/* YOU'VE REACHED THE SIGNING LIMIT (the failure pack, jakob 2026-09-30; the
+   words jakob 2026-12-11) — the restoration surface for the write rule's
+   refusal (`WRITE_RULE_FAILED`). The seal's master for it, the way
    `ComposeKeyAbsent` is for the missing key: the post's seal draws it, and
    every other signing surface — the reply, the edits, the profile and
    picture seals — reaches this board.
@@ -13,17 +13,17 @@
    replaced by `NoticePanel` in `tertiary-container`. Never `error`.
 
    THE FACT, PAYER-NEUTRAL. What the reader needs is why signing stopped and
-   what was kept: each signing is paid for, there is only so much to go around
-   at a time, nothing was signed or spent, and the draft is kept. The words
-   name no payer, per the scope cut's rule — neither the member nor a pool —
-   and they hold for a member past the per-member caps and for a pool that has
-   run dry alike, the two ways V1.0 meets this refusal.
+   what was kept: only so much can be signed in a short time, nothing was
+   signed or spent, and the draft is kept. The words name no payer, per the
+   scope cut's rule — neither the member nor a pool.
 
-   THE WORDS ARE THE SOLVENCY READING (jakob 2026-10-01, backlog item 117).
-   One code carries both of the rule's gates — solvency, and the stamp wall a
-   member below it meets — and the drawn words fit only the first. Until the
-   contract can tell the surface which gate refused (the design ⇄ impl seam),
-   they stand as drawn for every refusal of this code.
+   THE WORDS ARE THE SIGNING LIMIT'S (jakob 2026-12-11). One code carries
+   every refusal by the write rule, and until the server names its cause
+   every one of them reads the limit's words, the one refusal the stand-in
+   meets. The Layer 1 budget's own words wait in copy-voice (*The Layer 1
+   budget*), drawn nowhere, for the server's separate answer. A known waiting
+   time (`You can sign again in about 20 minutes.`) waits for the wire to
+   carry one, so no state draws it.
 
    NO RETRY. Asking again at once meets the same answer, and a control that
    fails the same way twice is not a way out (`RefusedFile`'s rule). The way

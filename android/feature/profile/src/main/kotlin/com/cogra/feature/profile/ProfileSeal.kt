@@ -91,9 +91,9 @@ internal const val SEAL_OFFLINE_LINE = "That didn't send. Try again."
  * *One rule for a refused or failed act*).
  */
 internal const val SEAL_NOT_THROUGH_LINE = "That didn't go through. Try again."
-internal const val WRITE_RULE_TITLE = "You can't sign right now"
+internal const val WRITE_RULE_TITLE = "You've reached the signing limit"
 internal const val WRITE_RULE_FACT =
-    "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent."
+    "Only so much can be signed in a short time. Nothing was signed or spent."
 internal const val KEY_ABSENT_TITLE = "Your key isn't in this app"
 internal const val RESTORE_THE_KEY = "Restore the key"
 internal const val BUG_TITLE = "This shouldn't have happened"

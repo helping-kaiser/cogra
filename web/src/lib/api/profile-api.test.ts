@@ -144,7 +144,7 @@ describe("fetchProfileFigures", () => {
 
   // The query's own recipes, read from the document the client sends, so a
   // count quietly changing its filter fails here.
-  // THE POSTS FIGURE IS THE POSTS LIST'S OWN COUNT (ProfilePosts.md:15,
+  // THE POSTS FIGURE IS THE POSTS LIST'S OWN COUNT (ProfilePosts.md:17,
   // ProfilePostsOwn.md:11; seam 395 item 1): `User.posts`' `totalCount` —
   // landed, still settling and removed, never an edit — the very connection
   // the Posts tab pages, so the figure and the list cannot disagree. The old
@@ -215,7 +215,7 @@ describe("fetchProfilePosts", () => {
 
   // The figure and the list are one connection, read from the document the
   // client sends: the Posts count can never disagree with the cards it counts
-  // (ProfilePosts.md:15). Still-settling posts ride it (ProfilePosts.md:7).
+  // (ProfilePosts.md:17). Still-settling posts ride it (ProfilePosts.md:9).
   it("asks for the connection the Posts figure counts, twenty to a page, each node a whole card", () => {
     const document = readFileSync(join(process.cwd(), "src", "lib", "graphql", "profile.graphql"), "utf-8");
     const posts = document.slice(document.indexOf("query ProfilePosts"), document.indexOf("query ProfileComments"));
@@ -513,12 +513,12 @@ describe("fetchProfileChronicle's removed rows", () => {
     return outcome.value.items;
   }
 
-  // Profile.md:85, ProfileOther.md:93: "tap a chronicle card for a tag or a
+  // Profile.md:89, ProfileOther.md:95: "tap a chronicle card for a tag or a
   // citation of a comment -> the comment opens in its thread, landed on". The
   // row carries the comment its door lands on; no other act does.
   it("carries the tagged or cited comment for its door to land on, and no other act's", async () => {
     const onPost = { __typename: "Post", id: "p-1" };
-    const [tagged, cited, removedTag, commented, taggedPost] = await rows([
+    const [tagged, cited, removedTag, commented, taggedPost, edited] = await rows([
       record("r-t", "TAG", { target: comment("c-1", "Tagged words", null, onPost) }),
       record("r-x", "REFERENCE", {
         target: post("p-2", "The citing post"),
@@ -527,13 +527,20 @@ describe("fetchProfileChronicle's removed rows", () => {
       record("r-tr", "TAG", { target: comment("c-3", null, removed, onPost) }),
       record("r-c", "REVIEW", { target: post("p-1", "The parent"), terminal: comment("c-4", "Mine", null, onPost) }),
       record("r-tp", "TAG", { target: post("p-1", "A post") }),
+      record("r-e", "REVIEW", {
+        act: "ORDINARY",
+        target: post("p-1", "The parent"),
+        terminal: comment("c-4", "Mine, edited", null, onPost),
+      }),
     ]);
     expect(tagged).toMatchObject({ label: "Tagged a comment", postId: "p-1", commentId: "c-1" });
     expect(cited).toMatchObject({ label: "Cited a comment", postId: "p-1", commentId: "c-2" });
-    // A removed comment lands the same way, standing as its mark (:87).
+    // A removed comment lands the same way, standing as its mark (:97).
     expect(removedTag).toMatchObject({ snippet: "Removed by its author", postId: "p-1", commentId: "c-3" });
-    // A landed `Commented` row is ruled by no line: it opens its post, as before.
-    expect(commented).toMatchObject({ label: "Commented", postId: "p-1", commentId: null });
+    // Profile.md:91, :95 (round 87): `Commented` and `Edited a comment` open
+    // the post with its comments sheet landed on that comment.
+    expect(commented).toMatchObject({ label: "Commented", postId: "p-1", commentId: "c-4" });
+    expect(edited).toMatchObject({ label: "Edited a comment", postId: "p-1", commentId: "c-4" });
     expect(taggedPost).toMatchObject({ label: "Tagged a post", postId: "p-1", commentId: null });
   });
 

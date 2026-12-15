@@ -96,16 +96,17 @@ export { EMPTY_PICK_LABEL, unreachableHead };
  * keeps a draft, so its fact stops at what was not signed or spent. One
  * object, because the pad, the alternates, the row and the two dialogs raised
  * over the pad all say the same refusal: `title`, `padFact` and `help` are the
- * notice panel's; `row` the quiet line under a face; `dialog` the quiet line in
- * the walk-back's and the empty sign's dialogs, where the fault line would be.
+ * notice panel's; `row` the quiet line under a face; `dialog` the line in the walk-back's
+ * and the empty sign's dialogs, where the fault line would be, in the notice's
+ * olive band (NoticeBand; SeveranceConfirm.md:49, EmptySignConfirm.md:39).
  */
 export const WRITE_RULE_WORDS = {
-  title: "You can't sign right now",
+  title: "You've reached the signing limit",
   padFact:
-    "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+    "Only so much can be signed in a short time. Nothing was signed or spent.",
   help: "Why signing waits",
-  row: "You can't sign right now.",
-  dialog: "You can't sign right now. Nothing was signed or spent.",
+  row: "Signing limit reached for now.",
+  dialog: "Signing limit reached for now. Nothing was signed or spent.",
 } as const;
 
 /** What an empty landing says beside its 🤷 (`EMPTY_LANDING_WORDS`): `Says nothing.` */

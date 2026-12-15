@@ -64,8 +64,8 @@ WHEN the signing is refused for one staged citation GIVEN the cited post never l
 
 WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place AND NEVER a row is marked
 
-WHEN the write rule refuses the signing -> the notice You can't sign right now takes the commit's place AND nothing is staged or spent AND NEVER Retry appears
+WHEN the write rule refuses the signing -> the notice You've reached the signing limit takes the commit's place AND nothing is staged or spent AND NEVER Retry appears
 
-WHEN the app opens again GIVEN it was closed while a signing was in flight -> the signing's outcome shows where the act lands, as SigningAfterClose draws it
+WHEN the app opens again GIVEN it was closed while a signing was in flight -> the server is asked once what became of the signing, as SigningAfterClose draws it AND NEVER the seal sends it again by itself
 
 ALWAYS the acts on a seal land together or none of them lands

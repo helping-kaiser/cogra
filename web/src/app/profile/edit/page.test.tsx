@@ -7,8 +7,6 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
-import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
-import { PICTURE_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -592,7 +590,7 @@ describe("ProfileEditPage", () => {
     expect(readSignedProfile("u1")).toEqual({ displayName: "Ada", bio: null, websiteUrl: "https://ada.example" });
   });
 
-  // ProfileEdit.md:83,89: a reserved display name is refused on the field, the
+  // ProfileEdit.md:85,89: a reserved display name is refused on the field, the
   // name stays typed, the line stands through typing and goes at the next Save.
   it("says a reserved display name on its field and clears the line at the next Save", async () => {
     let calls = 0;
@@ -653,11 +651,11 @@ describe("ProfileEditPage", () => {
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-    // ProfileEdit.md:83: Save dims and NEVER answers until the name is changed.
+    // ProfileEdit.md:85: Save dims and NEVER answers until the Display name field is edited.
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
 
     // Typing never takes the line away; only the next press of Save does
-    // (:89). The changed name answers Save again (:85).
+    // (:91). The changed name answers Save again (:87).
     fireEvent.change(name, { target: { value: "CoGra Two" } });
     expect(screen.getByText("That name isn't available.")).toBeInTheDocument();
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
@@ -668,7 +666,7 @@ describe("ProfileEditPage", () => {
     expect(calls).toBe(2);
   });
 
-  // ProfileEdit.md:83, :85: after the reserved-name refusal Save holds until
+  // ProfileEdit.md:85, :87: after the reserved-name refusal Save holds until
   // the DISPLAY NAME is changed — another field staged, or an Enter in a
   // field, never asks the server again.
   it("holds Save after a reserved name until the display name changes, whatever else is typed", async () => {
@@ -693,6 +691,25 @@ describe("ProfileEditPage", () => {
     expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
   });
 
+  // ProfileEdit.md:87 (round 87, jakob 2026-12-11): any edit of the Display
+  // name field answers Save again, the name typed back to the refused one
+  // included.
+  it("answers Save again for any edit of the name, back to the refused one included", async () => {
+    const prepare = preparing([reservedName]);
+    server.use(myProfileHandler(), prepare.handler);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+
+    const name = await screen.findByTestId("profile-edit-display-name");
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByText("That name isn't available.");
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "CoGr" } });
+    fireEvent.change(name, { target: { value: "CoGra" } });
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
+
   // ProfileEdit.md:55-61 (jakob 2026-11-17, 2026-12-10): the write rule — the
   // rate limit on signing — refusing the preparation at Save is said ON SAVE,
   // in the quiet voice, on THIS press's answer alone: no refusal seen earlier
@@ -709,11 +726,11 @@ describe("ProfileEditPage", () => {
       return { prepare, signer, view };
     }
 
-    it("says You can't sign right now. on Save at the first refusal, dims Save, and opens no seal", async () => {
+    it("says Signing limit reached for now. on Save at the first refusal, dims Save, and opens no seal", async () => {
       const { signer } = await refusedAtSave();
 
       const line = screen.getByTestId("profileEdit.refused.line");
-      expect(line).toHaveTextContent(/^You can't sign right now\.$/);
+      expect(line).toHaveTextContent(/^Signing limit reached for now\.$/);
       // Announced politely, as a status (:59), never the failure voice (:55).
       expect(screen.getByTestId("profileEdit.refused")).toHaveAttribute("role", "status");
       expect(line).toHaveClass("text-on-surface-variant");
@@ -1035,12 +1052,12 @@ describe("ProfileEditPage", () => {
       expect(seen.input).toBeUndefined();
     });
 
-    // HT-19, ruled: the avatar takes the SAME cap post media takes, in the same
-    // words — and on the encoded bytes, so the downscale keeps it unreachable
-    // for an ordinary photo. The reader hears it before anything is uploaded.
-    it("holds the avatar to the picture cap, in the composer's own words", async () => {
+    // Round 87 (AvatarCrop, avatarCrop.refusal loses too-big; jakob 2026-12-11):
+    // a picture is never refused for its size on the device, so even an encode
+    // over ten mebibytes goes to the server, whose own answer is what speaks.
+    it("never refuses the avatar for its size, an encode over ten mebibytes uploading", async () => {
       installEncoder();
-      // An encode that lands over the cap — the case the check exists for.
+      // An encode over the server's still cap, which the device never weighs.
       class Fat {
         constructor(
           public width: number,
@@ -1051,7 +1068,7 @@ describe("ProfileEditPage", () => {
         }
         async convertToBlob({ type }: { type: string }) {
           return new Blob(
-            [new Uint8Array(new ArrayBuffer(PICTURE_MAX_BYTES + 1)) as BlobPart],
+            [new Uint8Array(new ArrayBuffer(11 * 1024 * 1024)) as BlobPart],
             { type },
           );
         }
@@ -1062,7 +1079,8 @@ describe("ProfileEditPage", () => {
         myProfileHandler(),
         gqlLink.mutation("UploadMedia", () => {
           upload();
-          return HttpResponse.json({ data: { uploadMedia: null } });
+          // No answer: the press only has to reach the server, never a size refusal.
+          return HttpResponse.error();
         }),
       );
       renderWithProviders(<ProfileEditPage />, {
@@ -1073,19 +1091,17 @@ describe("ProfileEditPage", () => {
       await pickThroughCrop();
       fireEvent.click(screen.getByTestId("profileEdit.save"));
 
-      expect(await screen.findByTestId("profile-edit-refused")).toHaveTextContent(
-        TOO_BIG_PICTURE,
-      );
-      expect(upload).not.toHaveBeenCalled();
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(/too big/)).toBeNull();
       expect(push).not.toHaveBeenCalled();
     });
   });
 });
 
 // BN-EDIT-SETTLING: one profile or picture change is in flight at a time, so
-// while the last one has not landed the edit holds (ProfileEdit.md:99-105,
+// while the last one has not landed the edit holds (ProfileEdit.md:101-107,
 // ProfileEditSeal.md:85).
-describe("the profile edit holds while the last change settles (ProfileEdit.md:99-105)", () => {
+describe("the profile edit holds while the last change settles (ProfileEdit.md:101-107)", () => {
   function standing(state: () => "LANDED" | "PENDING") {
     return gqlLink.query("MyProfileStanding", () =>
       HttpResponse.json({

@@ -253,7 +253,7 @@ export function StanceAlternates({
         {replaced !== null && (
           <div data-testid="stance-alt-explanation" className="flex flex-col gap-2 [grid-area:1/1]">
             {replaced.map((line) => (
-              <p key={line} className="m-0 text-body-small text-on-surface-variant">
+              <p key={line} className="cg-selectable m-0 text-body-small text-on-surface-variant">
                 {line}
               </p>
             ))}

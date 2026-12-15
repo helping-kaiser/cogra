@@ -11,6 +11,7 @@ import com.apollographql.apollo.exception.ApolloNetworkException
 import com.apollographql.apollo.network.http.HttpInterceptor
 import com.apollographql.apollo.network.http.HttpInterceptorChain
 import com.cogra.domain.identity.EndLocalSession
+import com.cogra.domain.score.TraceAct
 import com.cogra.domain.score.TraceAnswer
 import com.cogra.domain.score.TraceFamily
 import com.cogra.domain.score.TraceFetch
@@ -85,7 +86,7 @@ class TraceRepositoryTest {
                  {"__typename":"SliceNode","graphId":"mint:p","id":"p1","kind":"POST"}],
                "sign":1,"contribution":6.8,
                "hops":[{"__typename":"RankHop","pDirected":0.55,"pInterest":0.2,"records":[
-                 {"__typename":"Record","id":"act:1","family":"OPINION",
+                 {"__typename":"Record","id":"act:1","family":"OPINION","act":"VOUCH",
                   "author":{"__typename":"User","id":"u-sol","handle":"sol",
                             "displayName":{"__typename":"ModeratedText","value":"Sol"},
                             "avatar":{"__typename":"MediaAttachment","url":"https://m/sol.jpg"}},
@@ -118,6 +119,7 @@ class TraceRepositoryTest {
                                             family = TraceFamily.OPINION,
                                             author = TracePerson("u-sol", "sol", "Sol", "https://m/sol.jpg"),
                                             landedAt = Instant.parse("2026-10-20T10:00:00Z"),
+                                            act = TraceAct.VOUCH,
                                             legs = listOf(
                                                 TraceLeg(TraceLegRole.BINARY, "addr:u-sol", "mint:p", 0.55, 0.2),
                                             ),

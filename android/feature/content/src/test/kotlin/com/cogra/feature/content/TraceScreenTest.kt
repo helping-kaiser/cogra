@@ -381,17 +381,23 @@ class TraceScreenTest {
     fun a_record_says_what_it_is_its_age_and_its_key_and_is_inert() {
         render(answered(), args(level = TraceLevel.Records(1, 1)))
         val first = "feedEntry.record:act:u-sol:0:opinion:u-ada"
-        inRow(first, "feedEntry.record.what").assertTextEquals("Your opinion of @ada")
+        // Two records stand: each names the act it was (RankRecords.md:23).
+        inRow(first, "feedEntry.record.what").assertTextEquals("You added to your opinion of @ada")
         inRow(first, "feedEntry.record.when").assertTextEquals("8d")
         inRow(first, "feedEntry.record.key").assertTextEquals("act:u-sol:0:opinion:u-ada")
         val older = "feedEntry.record:act:u-sol:1:opinion:u-ada"
+        inRow(older, "feedEntry.record.what").assertTextEquals("Your first opinion of @ada")
+        // OLDEST FIRST (RankRecords.md:9).
+        val olderTop = compose.onNodeWithTag(older).fetchSemanticsNode().boundsInRoot.top
+        val newerTop = compose.onNodeWithTag(first).fetchSemanticsNode().boundsInRoot.top
+        assertThat(olderTop).isLessThan(newerTop)
         inRow(older, "feedEntry.record.when").assert(
             SemanticsMatcher("wears a date") { node ->
                 node.config[SemanticsProperties.Text].joinToString("") { it.text }
                     .matches(Regex("\\d\\d\\.\\d\\d\\.\\d{4}"))
             },
         )
-        // INERT, AND NO CONTROL COPIES THE KEY (RankRecords.md:13-15).
+        // INERT, AND NO CONTROL COPIES THE KEY (RankRecords.md:29-31).
         compose.onNodeWithTag(first).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
     }
 

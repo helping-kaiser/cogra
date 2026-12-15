@@ -59,7 +59,7 @@ export function LicenseSheet({
       node={node}
       stacked={stacked}
     >
-      <LicenseTerms license={license} testId={`${testId}-terms`} node={part(node, "terms")} />
+      <LicenseTerms license={license} testId={`${testId}-terms`} node={part(node, "terms")} selectable />
     </BottomSheet>
   );
 }

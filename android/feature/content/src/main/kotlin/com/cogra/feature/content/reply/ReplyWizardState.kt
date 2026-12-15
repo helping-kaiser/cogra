@@ -204,6 +204,12 @@ data class ReplyWizardState(
      * (ReplySeal.md:25, SealFaultBug.md) — no row marked, no server words.
      */
     val bugNotice: Boolean = false,
+    /**
+     * The write rule refused the reply: the signing limit's notice stands in
+     * Sign comment's place, nothing staged or spent, never Retry
+     * (ReplySeal.md:29, WriteRuleFailed.md:25-31).
+     */
+    val writeRuleRefused: Boolean = false,
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,
     val outcome: ReplyOutcome? = null,

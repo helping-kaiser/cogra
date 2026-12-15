@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -103,6 +106,55 @@ describe("TagFeedCard", () => {
   });
 });
 
+// FeedTagShapes.md:19, :21, :29 (round 87, jakob 2026-12-11): a removed thing
+// is never named; the glimpse steps past it, and a tag whose every thing was
+// removed reads the count in the glimpse's place, with no age.
+describe("TagFeedCard's removed things", () => {
+  const thing = (id: string, handle: string, words: string, removed: boolean, hoursAgo: number) => ({
+    node: {
+      __typename: "Post" as const,
+      id,
+      title: { value: null, status: removed ? "REDACTED" : "NORMAL" },
+      content: { value: removed ? null : words, status: removed ? "REDACTED" : "NORMAL" },
+      attachments: [],
+      author: { id: `u-${id}`, handle },
+      createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+    },
+  });
+  const draw = (taggedContent: TagCardTopic["taggedContent"]) =>
+    renderWithProviders(
+      <TagFeedCard
+        topic={{ ...TOPIC, taggedContent }}
+        from="feed"
+        testId="tag"
+        node={{ path: "feed.tagCard", key: "t1" }}
+        onLinkCopied={() => {}}
+      />,
+    );
+
+  it("steps past a removed newest thing to the newest that stands, still counting the removed", () => {
+    draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "Low tide at six", false, 3)]);
+    expect(screen.getByTestId("feed.tagCard.glimpse.newest")).toHaveTextContent(/^Low tide at six$/);
+    expect(screen.getByTestId("feed.tagCard.glimpse.by")).toHaveTextContent("@ada · and 1 more");
+    expect(screen.queryByText(/Removed by/)).toBeNull();
+    expect(screen.getByTestId("feed.tagCard.timestamp")).toHaveTextContent("3h");
+  });
+
+  it("reads the count in the glimpse's place, and no age, when every thing was removed", () => {
+    draw([thing("p1", "mira", "", true, 1), thing("p2", "ada", "", true, 3)]);
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^2 removed things aren't shown\.$/);
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveClass("text-on-surface-variant");
+    expect(screen.queryByTestId("feed.tagCard.glimpse")).toBeNull();
+    expect(screen.queryByTestId("feed.tagCard.nothing")).toBeNull();
+    expect(screen.queryByTestId("feed.tagCard.timestamp")).toBeNull();
+  });
+
+  it("reads one removed thing in the singular", () => {
+    draw([thing("p1", "mira", "", true, 1)]);
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+  });
+});
+
 // THE KIND'S OWN ACT IS A DOOR INTO THE COMPOSER (FeedKinds.md:27), and an
 // applicant's every such door answers as the bar's New post does
 // (ApplicantFeed.md:49: the snackbar reads You can post once you're in. AND
@@ -140,7 +192,7 @@ describe("TagFeedCard's Tag a new post with it", () => {
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
-  // FeedTagShapes.md:29, GuestGate.md:3 — a guest's tap on the compose glyph
+  // FeedTagShapes.md:31, GuestGate.md:3 — a guest's tap on the compose glyph
   // opens the ask over the feed AND NEVER the reader is bounced to another
   // screen (no /compose, so no /login after it).
   it("a_guests_compose_glyph_opens_the_guest_gate_over_the_feed", () => {
@@ -159,7 +211,7 @@ describe("TagFeedCard's Tag a new post with it", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // FeedTagShapes.md:29's other half — the card's face, the shared control.
+  // FeedTagShapes.md:31's other half — the card's face, the shared control.
   it("a_guests_tap_on_the_tag_cards_face_opens_the_guest_gate", async () => {
     renderWithProviders(
       <TagFeedCard topic={TOPIC} from="feed" testId="tag" node={{ path: "feed.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
@@ -174,5 +226,41 @@ describe("TagFeedCard's Tag a new post with it", () => {
     });
     expect(await screen.findByTestId("join-prompt")).toHaveTextContent("Join the conversation");
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+// Seam (round 87 lane G): `feed.tagCard.leftOut` is registered on FeedTagShapes;
+// `history.tagCard.leftOut` is not (no History board draws an all-removed tag
+// card, with jakob), so the History card draws nothing new for it.
+describe("TagFeedCard's leftOut by host", () => {
+  const removedPost = {
+    node: {
+      __typename: "Post" as const,
+      id: "p9",
+      title: { value: null, status: "REDACTED" },
+      content: { value: null, status: "REDACTED" },
+      attachments: [],
+      author: { id: "u-9", handle: "mira" },
+      createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+    },
+  };
+
+  it("wears the registered feed.tagCard.leftOut on the feed", () => {
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    expect(Object.keys(registry.screens.FeedTagShapes!.nodes)).toContain("feed.tagCard.leftOut");
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="feed" testId="tag" node={{ path: "feed.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.getByTestId("feed.tagCard.leftOut")).toHaveTextContent(/^1 removed thing isn't shown\.$/);
+  });
+
+  it("draws no leftOut on History, the glimpse standing as it was", () => {
+    renderWithProviders(
+      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="history" testId="tag" node={{ path: "history.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
+    );
+    expect(screen.queryByTestId("history.tagCard.leftOut")).toBeNull();
+    expect(screen.getByTestId("history.tagCard.glimpse.newest")).toHaveTextContent("Removed by its author");
   });
 });

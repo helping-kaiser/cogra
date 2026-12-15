@@ -88,7 +88,7 @@ describe("AvatarCrop", () => {
     expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
   });
 
-  // AvatarCrop.md:49-51, :61 — a refused pick: the circle empty, the line
+  // AvatarCrop.md:49-51, :59 — a refused pick: the circle empty, the line
   // under it in the error voice, Next standing dimmed and moving nothing on,
   // no zoom, no Retry, no Remove it; the back arrow the way out.
   it.each(["badge", "edit"] as const)("opens empty under the refusal's line from the %s", (opener) => {
