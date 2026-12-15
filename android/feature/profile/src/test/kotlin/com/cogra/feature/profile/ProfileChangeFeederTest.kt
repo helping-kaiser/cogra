@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -302,10 +303,10 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
     // -- A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15) --
 
     /** A newer profile change pressed now, still signing when the test ends. */
-    private fun TestScope.pressANewerChange() {
+    private fun pressANewerChange() {
         val gate = CompletableDeferred<ProfileChangeOutcome>()
         val seed = ProfileChangeSeed("Jakob", DidntSignMark.Person("jakob", null))
-        backgroundScope.async { changes.sign({ seed }) { _, _ -> gate.await() } }
+        TestScope(dispatcher).launch { changes.sign({ seed }) { _, _ -> gate.await() } }
         dispatcher.scheduler.advanceUntilIdle()
     }
 

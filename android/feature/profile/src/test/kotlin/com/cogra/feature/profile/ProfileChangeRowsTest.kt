@@ -20,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
@@ -122,7 +123,8 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         assertThat(entriesOf()).hasSize(1)
 
         val seed = ProfileChangeSeed("Jakob", DidntSignMark.Person("jakob", null))
-        backgroundScope.launch { changes.sign({ seed }) { _, _ -> CompletableDeferred<ProfileChangeOutcome>().await() } }
+        val stillSigning = CompletableDeferred<ProfileChangeOutcome>()
+        TestScope(dispatcher).launch { changes.sign({ seed }) { _, _ -> stillSigning.await() } }
         dispatcher.scheduler.advanceUntilIdle()
         // The press took the older change's entry at once.
         assertThat(entriesOf()).isEmpty()
