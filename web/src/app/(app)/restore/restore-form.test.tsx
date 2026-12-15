@@ -10,12 +10,14 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
 import { RestoreForm } from "./restore-form";
 
-const { replace, restoreResult } = vi.hoisted(() => ({
+const { replace, restoreResult, search } = vi.hoisted(() => ({
   replace: vi.fn(),
   restoreResult: { value: { kind: "restored" } as RestoreResult },
+  search: { value: "" },
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 // The crypto path is covered by the node-environment restorer suite;
 // here the form logic is under test.
@@ -39,6 +41,32 @@ describe("RestoreForm", () => {
     window.localStorage.clear();
     replace.mockClear();
     restoreResult.value = { kind: "restored" };
+    search.value = "";
+  });
+
+  // WHERE THE RESTORE BEGAN (Restore.md:39, :43; KeptPicksSeal.md:61): a restore
+  // begun on the backup settings returns there, and the review it opens leaves
+  // for there too — never the feed (jakob's hand test 2026-12-10, 1.14.1).
+  it("returns where the restore began", async () => {
+    search.value = "from=%2Fsettings%2Fbackup";
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings/backup"));
+  });
+
+  it("hands the kept picks' review the restore's own origin", async () => {
+    await keepPick("acct-1", { kind: "post", id: "post-1" }, { pDirected: 0.1, pInterest: 0.1 });
+    search.value = "from=%2Fsettings%2Fbackup";
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/kept-picks?from=%2Fsettings%2Fbackup"));
+  });
+
+  it("never follows an origin outside the app", async () => {
+    search.value = "from=%2F%2Fevil.example";
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
 
   it("restores, pokes the loop, and goes home", async () => {

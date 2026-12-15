@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { KeyCustodyGate } from "@/lib/identity/key-custody-gate";
@@ -11,7 +12,10 @@ export const metadata: Metadata = {
 export default function RestorePage() {
   return (
     <KeyCustodyGate backHref={RESTORE_BACK_HREF}>
-      <RestoreForm />
+      {/* The form reads the `?from=` the restore returns to. */}
+      <Suspense>
+        <RestoreForm />
+      </Suspense>
     </KeyCustodyGate>
   );
 }

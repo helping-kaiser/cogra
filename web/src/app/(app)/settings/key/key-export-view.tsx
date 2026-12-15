@@ -41,6 +41,7 @@ import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { NO_ANSWER } from "@/lib/ui2/task-page";
+import { restoreHref } from "@/lib/ui/restore-origin";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 /** Retained seed, seed behind the blob, or no key on this browser. */
@@ -192,7 +193,7 @@ export function KeyExportView({
             <NoticeLine>{noBackup ? NO_BACKUP_LINE : "There is no key on this browser to show."}</NoticeLine>
             {!noBackup && (
               <Link
-                href="/restore"
+                href={restoreHref("/settings/key")}
                 data-testid="key_export_restore"
                 className={pillClassName({ variant: "inverse", full: true })}
               >

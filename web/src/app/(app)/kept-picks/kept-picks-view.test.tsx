@@ -554,4 +554,26 @@ describe("the seal closed while its batch signs", () => {
     expect(await listKeptPicks("u1")).toHaveLength(3);
     expect(held.commit).toHaveBeenCalledTimes(1);
   });
+
+  // Every door's origin, never the feed (jakob's hand test 2026-12-10, 1.14.1):
+  // Close on a slow network, the answer arriving after it, leaves exactly once.
+  it.each([
+    ["the settings row", "/settings"],
+    ["a restore begun on the backup settings", "/settings/backup"],
+    ["a restore begun on Your key", "/settings/key"],
+    ["a kept pick's anchor on a post opened from Saved", "/posts/p1?from=saved"],
+  ])("Close leaves for %s and the slow answer moves nothing", async (_door, origin) => {
+    search = `from=${encodeURIComponent(origin)}`;
+    try {
+      const held = await pressAndHold();
+      fireEvent.click(screen.getByTestId("keptPicksSeal.foot.back"));
+      expect(router.replace).toHaveBeenCalledWith(origin);
+      await held.answer({ kind: "success", value: { records: 3 } });
+      await waitFor(async () => expect(await listKeptPicks("u1")).toEqual([]));
+      expect(router.replace.mock.calls).toEqual([[origin]]);
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      search = "from=%2Ffeed";
+    }
+  });
 });
