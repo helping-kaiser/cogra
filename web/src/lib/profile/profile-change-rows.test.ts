@@ -259,6 +259,18 @@ describe("a newer profile change takes every older one's row with it (jakob 2026
     expect(await listDidntSignRows("acct-a")).toEqual([]);
   });
 
+  it("pressed in another tab after this one's entry was written: this older change fails into no row", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const older = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await profileChangeRowsSettledForTests();
+    // Another tab's press: its moment reaches this tab through storage alone.
+    now.mockReturnValue(2_000);
+    window.localStorage.setItem("cogra.profileChangePressed.acct-a", "2000");
+    await older.answer({ kind: "offline" });
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+  });
+
   it("taken, it takes an older row written after its press (another tab's runner) with it", async () => {
     const change = driven(EDIT_ROW);
     await vi.waitFor(() => expect(profileChangeSuperseded("acct-a", 1)).toBe(true));
