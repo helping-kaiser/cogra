@@ -13,6 +13,8 @@
 //!   sink, a negative score, a cancellation, a strict-score tie.
 //! - `costTies` (set d): equal path costs broken by the canonical hop key,
 //!   the bundle's full-incidence key and leg role (RC-G2 (a)).
+//! - `pathRule` (set e): feed-ranking.md §4's path rule — the nine ruled
+//!   cases, bids beside messages, and a neighbourhood of realistic shape.
 //!
 //! EVERY FLOAT TRAVELS AS ITS IEEE-754 BIT PATTERN, the mechanism of
 //! `stance-fold-vectors.json`: JSON has no NaN and cannot tell `0.0` from
@@ -28,7 +30,9 @@ use std::path::Path;
 
 use ranker::{Family, FeedEntry, LegRole, damped_weight, path_view, rank, recency_factor};
 use serde_json::{Value, json};
-use support::{Case, bits, cost_tie_cases, entry_json, ranking_cases, slice_json};
+use support::{
+    Case, bits, cost_tie_cases, entry_json, path_rule_cases, ranking_cases, slice_json,
+};
 
 fn ranked(case: &Case) -> Vec<FeedEntry> {
     rank(&case.slice, &case.params, &case.network).expect("a vector case ranks")
@@ -135,6 +139,7 @@ fn build_vectors() -> Value {
         "recency": recency_vectors(),
         "ranking": case_vectors(ranking_cases()),
         "costTies": case_vectors(cost_tie_cases()),
+        "pathRule": case_vectors(path_rule_cases()),
     })
 }
 
@@ -246,6 +251,137 @@ fn cost_ties_break_by_hop_key() {
         nodes_of(find(&at_one, post)),
         vec![vec!["prof:v", "prof:alpha", post]]
     );
+}
+
+/// Whether `actual` is `expected` to twelve significant digits: the
+/// expected values were computed outside this crate, by an independent
+/// brute-force walk over the same slices whose `exp` and `log` may differ
+/// from libm's in the last place.
+fn agrees(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() <= 1e-12 * expected.abs()
+}
+
+fn scored(entries: &[FeedEntry], graph_id: &str, expected: f64) -> Vec<Vec<String>> {
+    let entry = find(entries, graph_id);
+    assert!(
+        agrees(entry.score, expected),
+        "{graph_id}: {} against {expected}",
+        entry.score
+    );
+    nodes_of(entry)
+}
+
+fn absent(entries: &[FeedEntry], graph_id: &str) -> bool {
+    entries.iter().all(|e| e.target_graph_id != graph_id)
+}
+
+/// Set (e) against values computed independently of the crate: the nine
+/// cases jakob ruled on (2026-12-11) and the bids, path by path, and every
+/// entry of the neighbourhood.
+///
+/// Every path-rule vector case ranks as ruled, at the independently computed scores.
+/// ´claim:vectors:the-path-rule-cases-rank-as-ruled´
+#[test]
+fn the_path_rule_cases_rank_as_ruled() {
+    let all: Vec<Vec<FeedEntry>> = path_rule_cases().iter().map(ranked).collect();
+    let (x, cq, cr) = ("prof:x", "mint:act:cq:1:publish", "mint:act:cr:1:publish");
+
+    let comment = "mint:act:x:1:review";
+    assert_eq!(
+        scored(&all[0], cq, 0.000_307_395_102_394_254_77),
+        vec![vec!["prof:v", x, comment, cq]]
+    );
+    assert_eq!(
+        find(&all[0], cq).paths[0].hops[1].members[0].record_id,
+        "act:x:3:reference",
+        "the citation of Q whole, never the first leg of the citation of R"
+    );
+    assert_eq!(
+        scored(&all[0], cr, 0.000_562_889_538_587_487_1),
+        vec![vec!["prof:v", x, comment, cr]]
+    );
+    assert_eq!(
+        scored(&all[0], comment, 0.000_562_889_538_587_487_1),
+        vec![vec!["prof:v", x, "mint:act:w:1:publish", comment]]
+    );
+
+    let post = "mint:act:y:1:publish";
+    assert_eq!(
+        scored(&all[1], cq, 0.002_517_318_544_210_223_5),
+        vec![vec!["prof:v", "prof:a", post, cq]]
+    );
+    assert_eq!(
+        scored(&all[2], "mint:act:b:1:review", 0.000_562_889_538_587_487_1),
+        vec![vec!["prof:v", "prof:a", post, "mint:act:b:1:review"]]
+    );
+    assert_eq!(
+        scored(&all[3], cq, 0.000_219_232_827_968_305_87),
+        vec![vec!["prof:v", x, post, comment, cq]]
+    );
+    assert!(absent(&all[4], "mint:act:z:1:publish"));
+    assert_eq!(
+        scored(&all[5], cq, 0.000_562_889_538_587_487_1),
+        vec![vec!["prof:v", "prof:s", post, cq]]
+    );
+    assert_eq!(
+        scored(&all[6], cq, 0.002_517_318_544_210_223_5),
+        vec![vec!["prof:v", "prof:y", post, cq]]
+    );
+    assert_eq!(
+        find(&all[6], cq).paths[0].hops[1].family,
+        Family::Publish,
+        "authoring, never the own comment's first leg"
+    );
+    assert_eq!(
+        scored(&all[7], "mint:act:b:1:review", 0.000_018_350_894_455_444_843),
+        vec![vec![
+            "prof:v",
+            x,
+            "mint:act:w:1:publish",
+            comment,
+            "mint:act:b:1:review"
+        ]]
+    );
+
+    let chat = "mint:act:a:1:participant";
+    assert_eq!(
+        scored(&all[8], "mint:act:a:2:send", 0.001_130_665_841_732_999_8),
+        vec![vec!["prof:v", "prof:a", chat, "mint:act:a:2:send"]]
+    );
+    assert!(absent(&all[8], "mint:act:b:1:send"));
+    let item = "mint:act:o:1:owner";
+    assert_eq!(
+        scored(&all[9], "mint:act:a:1:bid", 0.001_958_973_723_409_869_5),
+        vec![vec!["prof:v", "prof:a", item, "mint:act:a:1:bid"]]
+    );
+    assert!(absent(&all[9], "mint:act:b:1:bid"));
+
+    let expected = [
+        ("prof:ana", 0.118_424_090_832_666_96, 1),
+        ("prof:ben", 0.104_467_662_340_527_18, 1),
+        ("mint:act:ana:5:participant", 0.064_374_168_675_533_03, 2),
+        ("mint:act:ana:2:publish", 0.035_904_281_421_157_32, 2),
+        ("prof:cat", 0.016_834_782_641_198_417, 1),
+        ("prof:dan", 0.015_890_622_053_573_528, 1),
+        ("mint:act:ben:2:publish", 0.015_231_088_254_820_141, 1),
+        ("mint:act:fay:1:publish", 0.005_727_510_472_564_153_5, 2),
+        ("mint:act:ben:3:review", 0.005_216_633_955_194_866, 2),
+        ("mint:act:ana:6:send", 0.004_542_514_273_433_063, 1),
+        ("mint:act:ben:6:send", 0.002_555_899_204_683_838, 1),
+        ("mint:act:cat:1:publish", 0.002_454_463_461_841_384, 1),
+        ("mint:act:dan:1:publish", 0.002_208_397_675_941_256_5, 2),
+        ("name:rust", 0.000_635_974_676_556_858_6, 1),
+        ("mint:act:cat:2:review", 0.000_349_923_079_513_500_85, 1),
+        ("mint:act:dan:2:review", 0.000_288_484_734_976_593, 1),
+        ("mint:act:eve:1:publish", -0.001_894_957_254_338_026, 2),
+    ];
+    let neighbourhood = &all[10];
+    assert_eq!(neighbourhood.len(), expected.len());
+    for (entry, (graph_id, score, paths)) in neighbourhood.iter().zip(expected) {
+        assert_eq!(entry.target_graph_id, graph_id);
+        assert!(agrees(entry.score, score), "{graph_id}: {}", entry.score);
+        assert_eq!(entry.paths.len(), paths, "{graph_id}");
+    }
 }
 
 /// A document that rounded its floats through decimal could not pin the
