@@ -34,6 +34,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
@@ -47,7 +50,7 @@ import java.io.IOException
 class ProfileChangeFeederTest : ProfileEditHarness() {
 
     private val signer = WriteSigner(writes, identity)
-    private val feeder = ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows)
+    private val feeder = ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows, changes)
     private val viewer = ScriptedViewerStagedWrites()
     private val picture = ProcessedPicture(byteArrayOf(1, 2, 3, 4), 100, 100)
     private val m1: KnownMedia = fakeUpload("m1").known()
@@ -58,7 +61,7 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
             signer::signAgain,
             viewer,
             setOf(feeder),
-            setOf(ProfileChangeKindHooks(signedProfile)),
+            setOf(ProfileChangeKindHooks(signedProfile, rows)),
             scope,
         )
 
@@ -297,13 +300,108 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(retries(this).hasRetry(rowOf(DidntSignRetry.Unstaged(editKept.content())))).isTrue()
     }
 
+    // -- A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15) --
+
+    /** A newer profile change pressed now, still signing when the test ends. */
+    private fun pressANewerChange() {
+        val gate = CompletableDeferred<ProfileChangeOutcome>()
+        val seed = ProfileChangeSeed("Jakob", DidntSignMark.Person("jakob", null))
+        TestScope(dispatcher).launch { changes.sign({ seed }) { _, _ -> gate.await() } }
+        dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun aNewerPressDuringTheUploadLetsNothingBePreparedOrSigned() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
+        media.gate = CompletableDeferred()
+        val fresh = async { feeder.signAfresh(row, Staging(TEST_PROFILE_ID)) }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(media.calls).isEqualTo(1)
+
+        pressANewerChange()
+        media.gate?.complete(Unit)
+
+        assertThat(fresh.await()).isEqualTo(RetryAnswer.WAITING)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(writes.submits).isEmpty()
+        assertThat(rowsOf()).isEmpty()
+    }
+
+    @Test
+    fun aNewerPressDuringThePrepareLetsNothingBeSigned() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+        profiles.prepareGate = CompletableDeferred()
+        val fresh = async { feeder.signAfresh(row, Staging(TEST_PROFILE_ID)) }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+
+        pressANewerChange()
+        profiles.prepareGate?.complete(Unit)
+
+        assertThat(fresh.await()).isEqualTo(RetryAnswer.WAITING)
+        assertThat(writes.submits).isEmpty()
+        assertThat(laid()).isNull()
+    }
+
+    @Test
+    fun aRowsRetryInFlightWhenANewerChangeIsPressedSignsNothingAndLeavesWithNoCard() = runTest(dispatcher) {
+        val row = rowOf(DidntSignRetry.Unstaged(pictureKept().content()))
+        profiles.prepareGate = CompletableDeferred()
+        val retrying = retries(this)
+        val retry = async { retrying.retry(TEST_PROFILE_ID, row.id) }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        pressANewerChange()
+        profiles.prepareGate?.complete(Unit)
+
+        assertThat(retry.await()).isEqualTo(RetryOutcome.Gone)
+        assertThat(writes.submits).isEmpty()
+        assertThat(entriesOf()).isEmpty()
+        assertThat(notLanded.standing.first()).isNull()
+    }
+
+    @Test
+    fun aRowStandingPastANewerPressIsRemovedByItsRetryAndNothingIsSigned() = runTest(dispatcher) {
+        rows.supersede(TEST_PROFILE_ID, DidntSignKind.PROFILE_CHANGE, 5L)
+        // A straggler written after the press, pressed before it.
+        val row = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+
+        assertThat(retries(this).retry(TEST_PROFILE_ID, row.id)).isEqualTo(RetryOutcome.Gone)
+
+        assertThat(viewer.reads).isEqualTo(0)
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+        assertThat(writes.submits).isEmpty()
+        assertThat(rowsOf()).isEmpty()
+    }
+
+    @Test
+    fun aRowsRetryTakenSupersedesTheRowsPressedBeforeItNeverALaterOne() = runTest(dispatcher) {
+        suspend fun at(pressedAt: Long) = rows.add(
+            TEST_PROFILE_ID,
+            NewDidntSignRow(
+                DidntSignKind.PROFILE_CHANGE,
+                "Jakob",
+                DidntSignMark.Person("jakob", null),
+                pressedAt,
+                DidntSignRetry.Unstaged(editKept.content()),
+            ),
+        )
+        at(1L)
+        val middle = at(2L)
+        val later = at(3L)
+
+        assertThat(retries(this).retry(TEST_PROFILE_ID, middle)).isEqualTo(RetryOutcome.Taken(PROFILE_SIGNED))
+
+        assertThat(rowsOf().map { it.id }).containsExactly(later)
+    }
+
     // -- The kind's landing (DidntSign.md:37) --
 
     @Test
     fun theLandingSnackbarIsTheSealsOwnWords() {
         // AvatarSeal.md:37: "the snackbar reads Signed — your profile shows it now, still settling."
-        assertThat(ProfileChangeKindHooks(signedProfile).snackbar)
+        assertThat(ProfileChangeKindHooks(signedProfile, rows).snackbar)
             .isEqualTo("Signed — your profile shows it now, still settling.")
-        assertThat(ProfileChangeKindHooks(signedProfile).kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
+        assertThat(ProfileChangeKindHooks(signedProfile, rows).kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
     }
 }

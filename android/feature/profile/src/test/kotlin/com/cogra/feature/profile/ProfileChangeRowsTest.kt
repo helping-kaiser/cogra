@@ -5,6 +5,8 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.UserError
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignMark
 import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.didntsign.DidntSignState
 import com.cogra.domain.didntsign.FeederContent
@@ -17,6 +19,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
@@ -105,6 +109,56 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
+        assertThat(entriesOf()).isEmpty()
+    }
+
+    // -- A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15) --
+
+    @Test
+    fun anOlderClosedChangeStillSigningWhenANewerIsPressedNeverBecomesARow() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        assertThat(entriesOf()).hasSize(1)
+
+        val seed = ProfileChangeSeed("Jakob", DidntSignMark.Person("jakob", null))
+        val stillSigning = CompletableDeferred<ProfileChangeOutcome>()
+        TestScope(dispatcher).launch { changes.sign({ seed }) { _, _ -> stillSigning.await() } }
+        dispatcher.scheduler.advanceUntilIdle()
+        // The press took the older change's entry at once.
+        assertThat(entriesOf()).isEmpty()
+
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(entriesOf()).isEmpty()
+        assertThat(notLanded.standing.first()).isNull()
+    }
+
+    /**
+     * The older change is written down only AFTER a newer press elsewhere
+     * (kept with the rows, read by this process from the store): when it
+     * settles not through, it still never becomes a row.
+     */
+    @Test
+    fun anOlderChangeWrittenDownAfterANewerPressSettlesIntoNoRow() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        writes.submitGate = CompletableDeferred()
+        vm.onBioChange("Hello")
+        vm.save()
+        dispatcher.scheduler.advanceUntilIdle()
+        rows.supersede(TEST_PROFILE_ID, DidntSignKind.PROFILE_CHANGE, System.currentTimeMillis() + 60_000)
+        vm.seal.onBack()
+        vm.viewModelScope.cancel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entriesOf().single().row.state).isEqualTo(DidntSignState.IN_FLIGHT)
+
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
         assertThat(entriesOf()).isEmpty()
     }
 

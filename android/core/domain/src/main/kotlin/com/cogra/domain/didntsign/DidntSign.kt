@@ -12,9 +12,11 @@
 //   the kept picks, so a device lock seals them, the don't-remember purge
 //   and the erase clear them, a remembered sign-out keeps them.
 // - NO CONTROL GIVES A ROW UP (DidntSign.md:61): a row leaves when its act is
-//   taken, when the server expires it, or with its key. A row with nothing
-//   staged on the server leaves about an hour after its press, the window of
-//   a prepared act (seam 650 point 3).
+//   taken, when the server expires it, or with its key — and a profile
+//   change's row when a newer profile change of its account is pressed
+//   (jakob 2026-12-15: its Retry would sign the old over the new), with no
+//   card. A row with nothing staged on the server leaves about an hour after
+//   its press, the window of a prepared act (seam 650 point 3).
 // - A ROW KEEPS WHAT ITS RETRY NEEDS (seam 650 point 2), and nothing here
 //   ever signs or sends: only the row's Retry does (seam 650 point 1).
 //
@@ -175,6 +177,18 @@ interface DidntSignStore {
 
     /** Removes entries, in one transaction, each only as [DidntSignRemoval.rev] says. */
     suspend fun remove(account: String, removals: List<DidntSignRemoval>)
+
+    /**
+     * An act of [kind] pressed at [at] supersedes every older one, in one
+     * transaction: the account's newest press of the kind becomes [at] unless
+     * a later one is kept already, and every entry of the kind pressed before
+     * it leaves — rows of every state and in-flight entries alike. The mark is
+     * kept with the rows, so it is sealed, purged and erased with them.
+     */
+    suspend fun supersede(account: String, kind: DidntSignKind, at: Long)
+
+    /** The account's newest press of [kind] that superseded the older ones; null where none was kept. */
+    suspend fun newestPress(account: String, kind: DidntSignKind): Long?
 }
 
 /**

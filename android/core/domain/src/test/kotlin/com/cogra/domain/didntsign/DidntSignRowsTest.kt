@@ -128,6 +128,59 @@ class DidntSignRowsTest {
         assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent", "comment")
     }
 
+    /** jakob 2026-12-15: a newer profile change's press takes every older one's entries, of every state. */
+    @Test
+    fun supersedeTakesEveryOlderEntryOfTheKindAloneAndKeepsTheNewestPress() = runTest {
+        rows.add(A, row("failed", 10))
+        rows.add(A, row("again", 11), DidntSignState.FAILED_AGAIN)
+        rows.add(A, row("refused", 12, DidntSignRetry.None), DidntSignState.PICTURE_REFUSED)
+        rows.markInFlight(A, row("closed", 13))
+        rows.add(A, row("newer", 30))
+        rows.add(A, row("post", 10, kind = DidntSignKind.POST))
+        rows.add(B, row("theirs", 10))
+
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+        // An older press never moves the mark back.
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, 15)
+
+        assertThat(store.entries(A).map { it.row.name }).containsExactly("newer", "post")
+        assertThat(rows.rows(B).map { it.name }).containsExactly("theirs")
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
+        assertThat(store.newestPress(B, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
+
+    /**
+     * A straggler written after a newer press leaves at the sweep with no read
+     * and NO card — decided before the hour rule could turn it into one.
+     */
+    @Test
+    fun theSweepTakesASupersededStragglerWithNoReadAndNoCardBeforeTheHourRule() = runTest {
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 5)
+        rows.add(A, row("straggler", pressedAt = 0))
+        rows.add(A, row("unstaged", pressedAt = 0, DidntSignRetry.Unstaged(content)))
+        rows.add(A, row("post", pressedAt = 0, DidntSignRetry.Unstaged(content), kind = DidntSignKind.POST))
+        writes.states["w-straggler"] = WriteState.AWAITING_APPROVAL
+
+        val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
+
+        assertThat(expired.map { it.name }).containsExactly("post")
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(writes.reads).isEmpty()
+    }
+
+    /** An entry left in flight by an earlier process, superseded since: it never becomes a row, and no card. */
+    @Test
+    fun aSupersededEntryLeftInFlightIsNeverARowAndNoCard() = runTest {
+        rows.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 5)
+        rows.markInFlight(A, row("left", pressedAt = 0))
+        rows.process = "a later process"
+        writes.states["w-left"] = WriteState.EXPIRED
+
+        assertThat(rows.resolveInFlight(A, now = 20)).isEmpty()
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(writes.reads).isEmpty()
+    }
+
     @Test
     fun theUnstagedWindowIsThePreparedActsHour() {
         // STAGED_WRITE_GC_EPOCHS = 1200 at a 3-second epoch clock (development.md).
