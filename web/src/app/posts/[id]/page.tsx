@@ -34,6 +34,9 @@ export default async function PostPage({
         // ...AND A COMMENT CARD'S COMMENT GLYPH AIMS THE REPLY COMPOSER AT IT
         // (FeedKinds.md; Saved.md).
         aimReply={one(query.reply) === "1"}
+        // THE LANDING AFTER PUBLISHING is not a seeing (jakob 2026-12-10):
+        // the wizard's own value, read by `justPublished` on the client.
+        published={one(query.published)}
       />
       {/* `useSearchParams` opts its subtree into client rendering, so it is
           bounded to the notice rather than allowed to reach the post itself.

@@ -764,7 +764,9 @@ standing delegation is
 
 Reference-frontend conventions: "seen" = fully in the viewport
 during a render, on a list or on the post's own page, the first
-time only — a re-seeing is never counted
+time only — a re-seeing is never counted, and the page an author
+lands on right after publishing is no seeing, so the new post
+meets them unseen in their own feed once
 and never moves an entry; batched and flushed at natural
 checkpoints; "show everything" toggle and direct navigation bypass
 the filter; a history tab is the same data read by first seeing,

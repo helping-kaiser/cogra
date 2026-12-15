@@ -39,8 +39,10 @@
 //   own page is a seeing…"; History.md:5 names the page beside the lists in
 //   design's next round): the page tracks its one post block as a list of one,
 //   for every post, the reader's own and other people's alike — so a post met
-//   only on its page (the landing after publishing, an edit, a removal) joins
-//   History as History.md:7 asks.
+//   only on its page (an edit, a removal) joins History as History.md:7 asks.
+//   The one page that is not a seeing is the landing right after publishing
+//   (jakob 2026-12-10): a new post stands in the feed's New section for its
+//   first go-around and joins only when the reader meets it again.
 //
 // WHAT IS NOT COUNTED HERE: a topic's header carries no ruled seeing of its own
 // and is not tracked.

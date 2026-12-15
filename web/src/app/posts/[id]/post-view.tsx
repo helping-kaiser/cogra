@@ -59,6 +59,7 @@ import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
+import { justPublished } from "./published-notice";
 
 /** The post's first read that reached no server (PostUnreachable.md:3): the house line's noun form. */
 export const POST_UNREACHABLE = "Can't reach the server — this post can't load right now.";
@@ -78,6 +79,7 @@ export function PostView({
   from = null,
   landOn = null,
   aimReply = false,
+  published = null,
 }: {
   postId: string;
   /** Test injection. */
@@ -91,6 +93,8 @@ export function PostView({
   landOn?: string | null;
   /** The landing opens the reply composer aimed at that comment (a card's comment glyph). */
   aimReply?: boolean;
+  /** The wizard's `published` query value: the landing right after publishing. */
+  published?: string | null;
 }) {
   // THE BACK ARROW NAMES WHERE THE READER CAME FROM (the origin-naming table):
   // a Saved row's destination reads `Back to Saved`, a notification's `Back to
@@ -278,11 +282,19 @@ export function PostView({
   // signed-in reader only, once per session. A removed post counts as its card
   // does in a list. While a sheet or the viewer covers the page, nothing under
   // it is on screen.
+  //
+  // EXCEPT THE LANDING AFTER PUBLISHING (jakob 2026-12-10): the page the wizard
+  // lands on is not a seeing, so a new post stands in the feed's New section for
+  // its first go-around and joins History only when the reader meets it again.
+  // Latched at mount: the snackbar's dismissal drops the query value, and the
+  // visit it ends is still the landing.
+  const [landing] = useState(() => justPublished(published));
+  const tracked = post !== null && !landing;
   const pageRef = useRef<HTMLElement>(null);
   useSeenTracker({
     root: host,
     list: pageRef,
-    ids: post === null ? [] : [post.id],
+    ids: tracked ? [post.id] : [],
     suspended: commentsOpen || menuOpen || opinionsOpen || citedByOpen || viewerAt !== null,
   });
 
@@ -442,7 +454,7 @@ export function PostView({
           and never between its halves. Edge to edge like the card's own
           media, and in the page's flow — it scrolls with the page
           (PostDetailVideo.md:5). */}
-      <div className="flex flex-col" {...{ [SEEN_ATTRIBUTE]: post.id }}>
+      <div className="flex flex-col" {...(landing ? {} : { [SEEN_ATTRIBUTE]: post.id })}>
         {/* BETWEEN THE HEADER AND THE POST (PostDetail.md:7; PostDetailVideo.md
             :65 — "under the header", so above a video post's clip too): the
             line that says a fresh read found another version, and whose tap

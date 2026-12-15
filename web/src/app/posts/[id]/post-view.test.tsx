@@ -19,7 +19,8 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
-import { intersectEach, whenObserved } from "@/test/media-env";
+import { useState } from "react";
+import { intersectEach, isObserved, whenObserved } from "@/test/media-env";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
 import { seenRecord } from "@/lib/history/seen-record";
 import { stanceBundle, stanceHandlers } from "@/test/stance";
@@ -5632,7 +5633,8 @@ describe("PostView — a link that names nothing", () => {
 // A POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09, RULINGS.md
 // "a post's own page is a seeing…"; History.md:5, :7): the post block, wholly in
 // view, is queued and sent by the lists' own tracker — so a post met only on
-// its page (the landing after publishing, an edit or a removal) joins History.
+// its page (an edit or a removal) joins History. The landing right after
+// publishing is the one page that is not a seeing (jakob 2026-12-10).
 describe("PostView — the post's own page is a seeing", () => {
   beforeEach(() => {
     resetSeenQueueForTests();
@@ -5661,7 +5663,7 @@ describe("PostView — the post's own page is a seeing", () => {
     return block;
   }
 
-  it("the reader's own post, met only on its page as after publishing, joins the seen record and is sent", async () => {
+  it("the reader's own post, met only on its page, joins the seen record and is sent", async () => {
     const marked = marking();
     server.use(...thread("acct-1", []));
     const { unmount } = renderWithProviders(<PostView postId="p1" />, {
@@ -5672,6 +5674,61 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(seenQueue.hasSeen("p1")).toBe(true);
     await seenRecord.use("acct-1");
     expect(seenRecord.has("p1")).toBe(true);
+    unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
+  });
+
+  // THE LANDING AFTER PUBLISHING IS NOT A SEEING (jakob 2026-12-10): the new
+  // post must stand in the feed's New section for its first go-around.
+  it("the landing right after publishing records nothing, even once the notice drops its query value", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", []));
+    // The snackbar's dismissal replaces the URL without the value: the same
+    // visit, the same mounted page, a new prop.
+    function Landing() {
+      const [published, setPublished] = useState<string | null>("1");
+      return (
+        <>
+          <button type="button" onClick={() => setPublished(null)}>
+            drop the query value
+          </button>
+          <PostView postId="p1" published={published} />
+        </>
+      );
+    }
+    const { unmount } = renderWithProviders(<Landing />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    const card = await screen.findByTestId(byNode("postDetail.card"));
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "drop the query value" }));
+    await act(async () => {});
+    expect(screen.getByTestId(byNode("postDetail.card"))).toBe(card);
+    expect(document.querySelector("[data-seen-id]")).toBeNull();
+    expect(isObserved(card.parentElement as HTMLElement)).toBe(false);
+    expect(seenQueue.hasSeen("p1")).toBe(false);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(false);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(marked).toEqual([]);
+  });
+
+  it("meeting the post's page again after the landing is a seeing", async () => {
+    const marked = marking();
+    server.use(...thread("acct-1", []));
+    const first = renderWithProviders(<PostView postId="p1" published="1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await screen.findByTestId(byNode("postDetail.card"));
+    first.unmount();
+    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+      store: storeFor("acct-1"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await seeThePost();
     unmount();
     await waitFor(() => expect(marked).toEqual([["p1"]]));
   });
