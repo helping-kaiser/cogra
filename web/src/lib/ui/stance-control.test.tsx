@@ -4273,7 +4273,7 @@ describe("the pad as a covering layer", () => {
 });
 
 // ROUND 21, THE PAD'S FABRIC (seam 247 riders 3 and 5): the alternates wait as
-// Set does, both dialogs answer the write rule in its quiet register, Cancel
+// Set does, both dialogs answer the write rule in the olive band, Cancel
 // during Set closes the pad and never the act, a row's Retry asks the SENT
 // pick, and a typed value that does not parse moves nothing.
 describe("round 21's waits, write rule and typed input", () => {
@@ -4535,11 +4535,28 @@ describe("round 21's waits, write rule and typed input", () => {
     expect(screen.queryByTestId(`${PREFIX}-landing-zero`)).toBeNull();
   });
 
-  // SeveranceConfirm.md: "WHEN the write rule refuses the walk-back -> the
-  // dialog stays up with its pair AND the line Signing limit reached for now.
-  // Nothing was signed or spent. stands where the fault line would AND Walk
-  // it back dims AND NEVER a Retry stands".
-  it("answers the write rule inside the walk-back in the quiet register, the act dimmed", async () => {
+  // The write rule's line in both dialogs stands in the notice's olive band in
+  // small (NoticeBand; jakob 2026-12-15): the tertiary container's ground and
+  // ink, 12 by 16 padding, the medium corner, no type size of its own, no
+  // headline, no "?", no glyph, announced politely and never as an alert.
+  const expectOliveBand = (band: HTMLElement) => {
+    expect(band).toHaveTextContent("Signing limit reached for now. Nothing was signed or spent.");
+    expect(band).toHaveAttribute("role", "status");
+    for (const cls of ["bg-tertiary-container", "text-on-tertiary-container", "px-4", "py-3", "rounded-medium"]) {
+      expect(band.className.split(" ")).toContain(cls);
+    }
+    expect(band.className).not.toMatch(/text-error|text-on-surface-variant|text-(body|title|label|headline)-/);
+    expect(band.querySelector("button, h1, h2, h3, h4, svg, img")).toBeNull();
+    expect(band.children).toHaveLength(0);
+  };
+
+  // SeveranceConfirm.md:49: "ALWAYS the write rule's line stands in the
+  // notice's olive band, the tertiary container's ground and its ink, at the
+  // dialog body's own size with no headline, no ? and no glyph, and is
+  // announced politely, never the error colour and never as an alert"; the
+  // walk-back's WHEN line: the line stands where the fault line would AND Walk
+  // it back dims AND NEVER a Retry stands.
+  it("answers the write rule inside the walk-back in the olive band, the act dimmed", async () => {
     mount({
       seed: { "post-1": { records: [{ pDirected: 1, pInterest: 1 }] } },
       refuse: "WRITE_RULE_FAILED",
@@ -4553,11 +4570,7 @@ describe("round 21's waits, write rule and typed input", () => {
       fireEvent.click(screen.getByTestId("severance-proceed"));
     });
     await settle();
-    const line = screen.getByTestId("severance-write-rule");
-    expect(line).toHaveTextContent("Signing limit reached for now. Nothing was signed or spent.");
-    expect(line).toHaveAttribute("role", "status");
-    expect(line.className).toContain("text-on-surface-variant");
-    expect(line.className).not.toContain("text-error");
+    expectOliveBand(screen.getByTestId("severance-write-rule"));
     const proceed = screen.getByTestId("severance-proceed");
     expect(proceed).toBeDisabled();
     expect(proceed).not.toHaveTextContent("Retry");
@@ -4569,10 +4582,11 @@ describe("round 21's waits, write rule and typed input", () => {
     expect(screen.getByTestId(`${PREFIX}-pad`)).toBeInTheDocument();
   });
 
-  // EmptySignConfirm.md: "WHEN the write rule refuses the empty sign -> the
-  // dialog stays up AND the line Signing limit reached for now. Nothing was signed
-  // or spent. stands where the fault line would ... AND Set it anyway dims
-  // AND NEVER a Retry stands".
+  // EmptySignConfirm.md:39: "WHEN the write rule refuses the empty sign -> the
+  // dialog stays up AND the line Signing limit reached for now. Nothing was
+  // signed or spent. stands where the fault line would, in the notice's olive
+  // band, ... announced politely and never as an alert (jakob 2026-12-15) AND
+  // Set it anyway dims AND NEVER a Retry stands".
   it("answers the write rule inside the empty sign the same way", async () => {
     mount({ refuse: "WRITE_RULE_FAILED" });
     await settle();
@@ -4582,9 +4596,7 @@ describe("round 21's waits, write rule and typed input", () => {
       fireEvent.click(screen.getByTestId("empty-sign-proceed"));
     });
     await settle();
-    expect(screen.getByTestId("empty-sign-write-rule")).toHaveTextContent(
-      "Signing limit reached for now. Nothing was signed or spent.",
-    );
+    expectOliveBand(screen.getByTestId("empty-sign-write-rule"));
     const proceed = screen.getByTestId("empty-sign-proceed");
     expect(proceed).toBeDisabled();
     expect(proceed).toHaveTextContent("Set it anyway");
