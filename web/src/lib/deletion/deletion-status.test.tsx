@@ -113,7 +113,7 @@ describe("the deletion band", () => {
     renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />);
     fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
     expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent(
-      "Canceled — your account stays, and nothing was deleted.",
+      "Canceled — your account stays.",
     );
     expect(screen.queryByTestId("feed.deletionBand")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();

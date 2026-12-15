@@ -319,7 +319,7 @@ describe("the settings page", () => {
     renderSettings();
     fireEvent.click(await screen.findByTestId("settings.deletionBand.cancel"));
     expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent(
-      "Canceled — your account stays, and nothing was deleted.",
+      "Canceled — your account stays.",
     );
     expect(screen.queryByTestId("settings.deletionBand")).not.toBeInTheDocument();
     expect(screen.queryByTestId("settings.ending.delete.status")).not.toBeInTheDocument();
@@ -330,7 +330,7 @@ describe("the settings page", () => {
     search = new URLSearchParams("done=deletionCanceled");
     renderSettings();
     expect(await screen.findByTestId("settings-snackbar")).toHaveTextContent(
-      "Canceled — your account stays, and nothing was deleted.",
+      "Canceled — your account stays.",
     );
   });
 
