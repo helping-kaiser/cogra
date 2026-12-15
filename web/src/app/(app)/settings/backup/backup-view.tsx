@@ -37,6 +37,8 @@ import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
 import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
+import { restoreQuery } from "@/lib/ui/restore-origin";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** Enable-late from the retained seed, replace via the current code, or no key here. */
@@ -212,7 +214,7 @@ export function BackupView({
         >
           <NoticeLine>Making a new code needs the key itself. Your current recovery code keeps working.</NoticeLine>
           <Link
-            href="/restore"
+            href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
             data-testid="settings_backup_restore"
             className={pillClassName({ variant: "inverse", full: true })}
           >
