@@ -159,8 +159,9 @@ export const STANCE_SEVERANCE_WORDS = {
      landing line and the commit row were (the pad, the alternates), its "?"
      the seal panel's own dialog.
    · `row` — the quiet line under a target's face, after a hold.
-   · `dialog` — the quiet line in a dialog raised over the pad (the walk-back,
-     the empty sign), where the fault line would stand: the row's words, and
+   · `dialog` — the line in the notice's olive band (`NoticeBand`, jakob
+     2026-12-15) in a dialog raised over the pad (the walk-back, the empty
+     sign), where the fault line would stand: the row's words, and
      the fact the cost line just above it makes the reader ask (seam 245,
      ask 15). */
 export const WRITE_RULE_WORDS = {

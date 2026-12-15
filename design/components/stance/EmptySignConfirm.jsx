@@ -1,6 +1,7 @@
 import React from "react";
 import { DialogSurface } from "../core/JoinPrompt.jsx";
 import { buttonStyle, BUTTON_CLASS } from "../core/Button.jsx";
+import { NoticeBand } from "../honesty/NoticePanel.jsx";
 import { WRITE_RULE_WORDS } from "./StanceReadout.jsx";
 
 /* THE EMPTY SIGN (jakob 2026-10-21, seam 242). A pick whose landing is
@@ -54,8 +55,9 @@ export const EMPTY_SIGN_WORDS = {
 };
 
 /* THE WRITE RULE'S NO IS `SeveranceConfirm`'S (seam 245, ask 15): the same
-   moment over the same pad, so the same answer — the quiet line where the
-   fault line would stand, `Set it anyway` dimmed, no Retry, and `Keep it` the
+   moment over the same pad, so the same answer — the line in the notice's
+   olive band (`NoticeBand`, jakob 2026-12-15) where the fault line would
+   stand, `Set it anyway` dimmed, no Retry, and `Keep it` the
    way back to the pick. */
 export function EmptySignConfirm({ targetLabel, vouchIn = false, busy = false, failed = false, writeRule = false, onConfirm, onCancel, inline = false }) {
   const words = EMPTY_SIGN_WORDS;
@@ -74,11 +76,7 @@ export function EmptySignConfirm({ targetLabel, vouchIn = false, busy = false, f
             That didn&apos;t send. Try again.
           </p>
         ),
-        writeRule && (
-          <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
-            {WRITE_RULE_WORDS.dialog}
-          </p>
-        ),
+        writeRule && <NoticeBand>{WRITE_RULE_WORDS.dialog}</NoticeBand>,
       ].filter(Boolean)}
       actions={
         <>

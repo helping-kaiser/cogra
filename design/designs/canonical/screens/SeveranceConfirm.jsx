@@ -53,11 +53,11 @@
    THE `answer` CHIP DRAWS THE WRITE RULE'S NO (seam 245, ask 15). `asking`
    is the dialog as the pick raises it. `writeRule` is the same dialog after
    its own `Walk it back` met the write rule: the pre-check staged nothing and spent
-   nothing, so this is a notice, not a fault, and it answers in the register
-   the row already speaks — `Signing limit reached for now.`, quiet, in the
-   pending marker's ink, with the one fact the cost line above it makes a
-   reader ask: `Nothing was signed or spent.` It stands where the fault line
-   would. NO RETRY: asking again at once meets the same answer, so `Walk it
+   nothing, so this is a notice, not a fault, and it answers in the row's
+   words — `Signing limit reached for now.` — with the one fact the cost line
+   above it makes a reader ask: `Nothing was signed or spent.` It stands where
+   the fault line would, in the notice's olive band (`NoticeBand`, jakob
+   2026-12-15), so it is not missed among the dialog's other lines. NO RETRY: asking again at once meets the same answer, so `Walk it
    back` dims — the dialog's second true refusal, beside a bundle already at
    nothing — and `Keep it` is the way out, back to the pick still parked on
    the pad. No `error` colour: the write rule refuses nobody's choice.

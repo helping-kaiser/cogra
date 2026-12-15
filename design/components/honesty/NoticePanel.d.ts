@@ -20,6 +20,21 @@ export interface NoticePanelProps {
 
 export declare function NoticePanel(props: NoticePanelProps): JSX.Element;
 
+/**
+ * The notice band — the panel in small: one notice line inside another
+ * surface's order, on `tertiary-container` in `on-tertiary-container`, the
+ * `medium` corner, 12 by 16 of padding. No title, no "?", no glyph, no act;
+ * the words keep the size of the text around them. `role="status"`, never
+ * an alert, never `error`.
+ */
+export interface NoticeBandProps {
+  children?: React.ReactNode;
+  /** The data-node name its placer gives this band (design ⇄ impl seam 002; renders as attributes only). */
+  node?: string;
+}
+
+export declare function NoticeBand(props: NoticeBandProps): JSX.Element;
+
 /** The panel's sentence, `body-medium` in the panel's own ink. */
 export interface NoticeLineProps {
   children?: React.ReactNode;

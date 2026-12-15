@@ -46,7 +46,7 @@ WHEN press Close, tap the scrim, press the system's Back or press Escape GIVEN t
 
 WHEN the write rule refuses the walk-back -> the dialog stays up with its pair AND the line Signing limit reached for now. Nothing was signed or spent. stands where the fault line would AND Walk it back dims AND NEVER a Retry stands AND NEVER anything is staged, signed or spent
 
-ALWAYS the write rule's line wears the secondary ink of the pending marker's register and is announced politely, never the error colour and never as an alert
+ALWAYS the write rule's line stands in the notice's olive band, the tertiary container's ground and its ink, at the dialog body's own size with no headline, no ? and no glyph, and is announced politely, never the error colour and never as an alert (jakob 2026-12-15)
 
 WHEN press Keep it GIVEN the write rule refused the walk-back -> the dialog closes AND nothing is signed AND the pick is still parked on the pad beneath
 

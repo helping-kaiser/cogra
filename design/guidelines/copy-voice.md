@@ -1984,8 +1984,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   raised over the pad — the walk-back, the empty sign — the row's words
   take the fault line's place with the fact the cost line above raises,
   `Signing limit reached for now. Nothing was signed or spent.`, in the
-  same quiet register; the act dims and no Retry is offered (seam 245, ask
-  15). **Drawn** on `SeveranceConfirm`'s `answer` chip. Edit profile's
+  notice's olive band in small (the tertiary container and its ink, no
+  title, no "?"; jakob 2026-12-15), announced politely; the act dims and
+  no Retry is offered (seam 245, ask 15). **Drawn** on
+  `SeveranceConfirm`'s `answer` chip. Edit profile's
   Save and the stream say the row's words (*Edit profile*, and the stream
   under *No answer at all*). The one-line places never carry a waiting
   time (jakob 2026-12-11). *(The layout new 2026-10-28, blessed (jakob
