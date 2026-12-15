@@ -83,11 +83,14 @@ private fun midSentence(who: String): String = if (who == noteSubject(null)) not
  * it was — the first, a later one, a walk-back, the vouch, an edit or a
  * withdrawal — in the step's voice: the second person for the reader's own step
  * in their own view, the other form for another's and under a borrowed view.
- * Every tag record reads the step's `Tagged it #saltmaps`; an un-tag carries no
- * act of its own on the wire, so none reads `Un-tagged it` yet.
+ * Every tag record reads the step's `Tagged it #saltmaps`, and a tag record
+ * whose pair on the crossed leg is `(0, 0)` is the un-tag, `Un-tagged it
+ * #saltmaps` (RankRecords.md:25; hashtag.md §4: "Un-tagging is re-tagging at
+ * `(r, c) = (0, 0)`"); a tag at zero on one parameter only is still a tag.
  */
 fun recordTitles(path: TracePath, step: TraceStep, context: TraceContext): List<String> {
-    val records = memberPairs(path, step).map { it.record }
+    val pairs = memberPairs(path, step)
+    val records = pairs.map { it.record }
     val title = stepTitle(path, step, context)
     if (records.size < 2) return records.map { title }
     val own = context.isOwn(giverOf(step, path))
@@ -101,9 +104,16 @@ fun recordTitles(path: TracePath, step: TraceStep, context: TraceContext): List<
             index == 0 -> RecordPlace.FIRST
             else -> RecordPlace.LATER
         }
-        recordWords(step.family(), place, own, thing, carrier) ?: title
+        if (step.family() == TraceFamily.TAG && pairs[index].isUntag()) {
+            listOfNotNull("Un-tagged $thing", carrier).joinToString(" ")
+        } else {
+            recordWords(step.family(), place, own, thing, carrier) ?: title
+        }
     }
 }
+
+/** A tag record re-tagged at `(0, 0)` on the leg it crosses: the withdrawal (hashtag.md §4). */
+private fun MemberPair.isUntag(): Boolean = record.legs.isNotEmpty() && pDirected == 0.0 && pInterest == 0.0
 
 /** A record's place among its step's records. */
 private enum class RecordPlace { FIRST, LATER, WALK_BACK, WITHDRAWAL, VOUCH }

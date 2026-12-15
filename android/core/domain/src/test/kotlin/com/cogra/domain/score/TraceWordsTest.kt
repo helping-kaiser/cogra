@@ -320,6 +320,24 @@ class TraceWordsTest {
         assertThat(tags[0]).isEqualTo(stepTitle(tagged, tagged.steps()[1], own))
     }
 
+    // RankRecords.md:25 (jakob 2026-12-11): an un-tag reads Un-tagged it #saltmaps —
+    // a tag record re-tagged at (0, 0) on the leg it crosses (hashtag.md §4); a tag
+    // at zero on one parameter only is still a tag.
+    @Test
+    fun `a tag record at (0, 0) is the un-tag and one at zero on one parameter is a tag`() {
+        val tagged = ownAnswer().paths[0].withSecondRecord(1).family(1, TraceFamily.TAG)
+        val title = stepTitle(tagged, tagged.steps()[1], own)
+        assertThat(title).startsWith("Tagged ")
+        fun later(p: Double, i: Double) = tagged.records(1) { r ->
+            if (r.id.endsWith(":edit")) r.copy(legs = r.legs.map { it.copy(pDirected = p, pInterest = i) }) else r
+        }
+        val withdrawn = later(0.0, 0.0)
+        assertThat(recordTitles(withdrawn, withdrawn.steps()[1], own))
+            .containsExactly(title, "Un-tagged " + title.removePrefix("Tagged ")).inOrder()
+        val half = later(0.0, 0.4)
+        assertThat(recordTitles(half, half.steps()[1], own)).containsExactly(title, title)
+    }
+
     @Test
     fun `a citation's later record adds to it and its withdrawal withdraws it`() {
         val cited = ownAnswer().paths[0].withSecondRecord(1).family(1, TraceFamily.REFERENCE)
