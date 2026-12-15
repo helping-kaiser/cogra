@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+
+import type { SearchHit, SearchNode } from "@/lib/api/search-api";
+import { layoutResults, type ResultItem } from "./results";
+
+// The search's sections as Explore draws them (ExploreSearch.md:11, :13;
+// ExplorePerson.md:3, :11, :13, :21): people under Profiles, then the topics
+// under Tags, then the content under Posts and comments, each caption once,
+// in the order served.
+
+const text = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+
+const person = (id: string): SearchHit => ({
+  node: { __typename: "User", id, handle: id, displayName: text(id), avatar: null } as unknown as SearchNode,
+  score: null,
+});
+const tag = (name: string): SearchHit => ({
+  node: { __typename: "Hashtag", id: `t-${name}`, name: text(name) } as unknown as SearchNode,
+  score: null,
+});
+const post = (id: string): SearchHit => ({
+  node: {
+    __typename: "Post",
+    id,
+    title: text(id),
+    createdAt: "2026-12-01T00:00:00Z",
+    landing: null,
+    author: { id: "a", handle: "a" },
+    attachments: [],
+    attachmentsStatus: "NORMAL",
+  } as unknown as SearchNode,
+  score: null,
+});
+const comment = (id: string): SearchHit => ({
+  node: {
+    __typename: "Comment",
+    id,
+    content: text(id),
+    createdAt: "2026-12-01T00:00:00Z",
+    landing: null,
+    post: { id: "p", title: { value: "root" } },
+  } as unknown as SearchNode,
+  score: null,
+});
+
+/** The layout's shape: a caption by its type, a row by its id. */
+const shape = (items: readonly ResultItem[]) =>
+  items.map((item) => (item.type === "row" ? item.id : item.type === "seam" ? `seam:${item.section}` : item.type));
+
+const lay = (hits: readonly SearchHit[], kinds: Parameters<typeof layoutResults>[0]["kinds"] = [], hasMorePeople = false) =>
+  shape(layoutResults({ query: "sal", hits, kinds, order: "newest", hasMorePeople, now: 0 }));
+
+describe("the search's sections", () => {
+  it("explore_search_md_11_13_each_section_stands_under_its_caption_in_the_served_order", () => {
+    expect(lay([person("u1"), tag("saltmaps"), post("p1"), comment("c1")], [], true)).toEqual([
+      "profilesLabel",
+      "u1",
+      "profilesDoor",
+      "tagsLabel",
+      "t-saltmaps",
+      "contentLabel",
+      "p1",
+      "c1",
+    ]);
+  });
+
+  it("explore_person_md_11_posts_and_comments_share_one_section_and_one_caption", () => {
+    expect(lay([post("p1"), comment("c1"), post("p2")])).toEqual(["contentLabel", "p1", "c1", "p2"]);
+  });
+
+  it("explore_search_md_13_a_section_with_no_result_takes_no_caption", () => {
+    expect(lay([person("u1"), post("p1")])).toEqual(["profilesLabel", "u1", "contentLabel", "p1"]);
+    expect(lay([tag("saltmaps")])).toEqual(["tagsLabel", "t-saltmaps"]);
+  });
+
+  it("explore_person_md_21_profiles_alone_drops_only_the_peoples_caption_and_door", () => {
+    expect(lay([person("u1"), person("u2")], ["profiles"], true)).toEqual(["u1", "u2"]);
+  });
+
+  // The search pages on one cursor across its sections (api-spec "Search"):
+  // a page that ends inside a section continues it, so the next page's rows
+  // join that section under the caption already standing, never a second.
+  it("a_next_page_continuing_a_section_stands_under_the_caption_already_there", () => {
+    const first = [tag("a"), tag("b")];
+    const next = [tag("c"), post("p1"), post("p2")];
+    expect(lay([...first, ...next])).toEqual(["tagsLabel", "t-a", "t-b", "t-c", "contentLabel", "p1", "p2"]);
+    expect(lay([...first, ...next]).filter((entry) => entry === "tagsLabel")).toHaveLength(1);
+  });
+
+  it("explore_search_md_15_under_ranked_the_seam_closes_the_head_inside_its_section_under_the_caption", () => {
+    const hits: SearchHit[] = [{ ...tag("a"), score: 3.4 }, tag("b"), { ...post("p1"), score: 9.1 }, post("p2")];
+    expect(shape(layoutResults({ query: "sal", hits, kinds: [], order: "ranked", hasMorePeople: false, now: 0 }))).toEqual([
+      "tagsLabel",
+      "t-a",
+      "seam:tags",
+      "t-b",
+      "contentLabel",
+      "p1",
+      "seam:content",
+      "p2",
+    ]);
+  });
+});
