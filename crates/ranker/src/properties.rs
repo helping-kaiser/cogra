@@ -484,9 +484,9 @@ fn t_chan_a_strangers_citation_crosses_only_through_its_author() {
 /// every open arrival at the carrier continues along it.
 ///
 /// The content author's own citation or tag crosses from an opinion's arrival at the carrier.
-/// ´claim:properties:the-authors-own-citation-crosses-from-any-arrival´
+/// ´claim:properties:the-authors-own-citation-crosses-from-an-opinions-arrival´
 #[test]
-fn t_chan_the_authors_own_citation_crosses_from_any_arrival() {
+fn t_chan_the_authors_own_citation_crosses_from_an_opinions_arrival() {
     for family in [Family::Reference, Family::Tag] {
         let mut b = Builder::new("v");
         b.person("owner");
@@ -588,7 +588,11 @@ fn t_act_an_own_act_crosses_whole_or_not_at_all() {
     assert_eq!(
         hops_of(e, 0),
         vec![
-            (Family::Opinion, LegRole::Binary, "act:v:1:opinion".to_string()),
+            (
+                Family::Opinion,
+                LegRole::Binary,
+                "act:v:1:opinion".to_string()
+            ),
             (Family::Reference, LegRole::A, citation.clone()),
             (Family::Reference, LegRole::T, citation),
         ]
@@ -699,7 +703,11 @@ fn t_act_an_open_arrival_continues_along_the_nodes_own_acts() {
     assert_eq!(
         hops_of(e, 0)[1..],
         [
-            (Family::Review, LegRole::A, comment["mint:".len()..].to_string()),
+            (
+                Family::Review,
+                LegRole::A,
+                comment["mint:".len()..].to_string()
+            ),
             (Family::Reference, LegRole::T, citation),
         ]
     );
@@ -770,7 +778,7 @@ fn t_act_an_open_arrival_continues_along_the_nodes_own_acts() {
 
 /// feed-ranking.md §4 "Messages and bids": a Send's and a Bid's T-leg cross
 /// only whole, so reaching a chat or an item opens none of its messages or
-/// offers (open-questions.md Q75).
+/// offers (open-questions.md Q76).
 ///
 /// A message is reached only through its sender and an offer only through its bidder.
 /// ´claim:properties:messages-and-bids-cross-only-whole´
@@ -785,7 +793,10 @@ fn t_act_messages_and_bids_cross_only_whole() {
     let own = b.send("a", &chat, 1.0, 1.0);
     let other = b.send("b", &chat, 1.0, 1.0);
     let entries = every_kind(&b);
-    assert!(entry(&entries, &other).is_none(), "neither from the chat nor from a's message");
+    assert!(
+        entry(&entries, &other).is_none(),
+        "neither from the chat nor from a's message"
+    );
     let e = entry(&entries, &own).expect("through its sender");
     assert_eq!(
         e.paths[0].nodes,
@@ -803,7 +814,10 @@ fn t_act_messages_and_bids_cross_only_whole() {
     let own = b.bid("a", &item, 1.0, 1.0);
     let other = b.bid("b", &item, 1.0, 1.0);
     let entries = every_kind(&b);
-    assert!(entry(&entries, &other).is_none(), "neither from the item nor from a's bid");
+    assert!(
+        entry(&entries, &other).is_none(),
+        "neither from the item nor from a's bid"
+    );
     let e = entry(&entries, &own).expect("through its bidder");
     assert_eq!(
         e.paths[0].nodes,
@@ -832,7 +846,11 @@ fn t_act_authoring_carries_the_authors_own_citation() {
     assert_eq!(
         hops_of(e, 0)[1..],
         [
-            (Family::Publish, LegRole::Binary, post["mint:".len()..].to_string()),
+            (
+                Family::Publish,
+                LegRole::Binary,
+                post["mint:".len()..].to_string()
+            ),
             (Family::Reference, LegRole::T, citation),
         ]
     );
