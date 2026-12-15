@@ -928,6 +928,52 @@ describe("people in the results", () => {
     expect(screen.getByTestId(byNode("explore.result.rank", "1"))).toHaveTextContent("4.20");
   });
 
+  // ExploreSearch.md:11, :13; ExplorePerson.md:3, :11, :13 — the results stand
+  // in three captioned sections, Profiles, then Tags, then Posts and comments,
+  // under either order; each caption stands over its own section's rows.
+  it.each(["ranked", "newest"] as const)(
+    "explore_search_md_11_13_three_captioned_sections_in_order_under_%s",
+    async (order) => {
+      window.localStorage.setItem("cogra.explore.filter.me", JSON.stringify({ kinds: [], order }));
+      serveSearch(() =>
+        answer(
+          [
+            { node: person("u1", "Sal Torres", "saltorres"), score: order === "ranked" ? 4.2 : null },
+            { node: tag("saltmaps"), score: order === "ranked" ? 3.4 : null },
+            { node: post("p1", "Salt maps of the coast road"), score: order === "ranked" ? 9.1 : null },
+            { node: comment("c1", "The wax-stick ones", "Salt flats at first light"), score: null },
+          ],
+          { hasMorePeople: true },
+        ),
+      );
+      renderExplore();
+      type("@sal");
+      await waitFor(() => expect(rowNames()).toHaveLength(4));
+      const profiles = screen.getByTestId(byNode("explore.profilesLabel"));
+      const tags = screen.getByTestId(byNode("explore.tagsLabel"));
+      const content = screen.getByTestId(byNode("explore.contentLabel"));
+      expect(profiles).toHaveTextContent("Profiles");
+      expect(tags).toHaveTextContent(/^Tags$/);
+      expect(content).toHaveTextContent(/^Posts and comments$/);
+      const resultAt = (key: string) => screen.getByTestId(byNode("explore.result", key));
+      const sequence = [
+        profiles,
+        resultAt("1"),
+        screen.getByTestId(byNode("explore.profilesDoor")),
+        tags,
+        resultAt("2"),
+        content,
+        resultAt("3"),
+        resultAt("4"),
+      ];
+      for (let index = 1; index < sequence.length; index += 1) {
+        expect(sequence[index - 1]!.compareDocumentPosition(sequence[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      expect(screen.getAllByTestId(byNode("explore.tagsLabel"))).toHaveLength(1);
+      expect(screen.getAllByTestId(byNode("explore.contentLabel"))).toHaveLength(1);
+    },
+  );
+
   it("explore_person_md_9_no_door_when_three_or_fewer_match", async () => {
     serveSearch(() => answer(PEOPLE, { hasMorePeople: false }));
     renderExplore();

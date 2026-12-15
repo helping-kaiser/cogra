@@ -10,6 +10,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -185,6 +186,49 @@ class HistoryScreenTest {
         compose.onNodeWithTag("history.commentCard:c-own").assertIsDisplayed()
         compose.onNodeIn("history.card:p-own", "history.card.menu").performClick()
         compose.onNodeWithTag("history.menuSheet.edit").assertExists()
+    }
+
+    // jakob's hand test 2026-12-10, line 30: on a History card a tap on the
+    // reader's OWN name or picture does nothing — no click, no ripple, no role,
+    // and not even the card opens; another author's stays a door.
+    @Test
+    fun theReadersOwnNameAndPictureAreInertOnItsCardsAndAnothersStayDoors() {
+        val me = ActorRef("u-me", "me")
+        val ownPost = HistoryEntry(HistoryCard.Post(testPost("p71", author = me)), today)
+        val ownComment = HistoryEntry(
+            HistoryCard.Comment(
+                comment = testComment("c71", author = me),
+                target = (commentEntry.card as HistoryCard.Comment).target,
+                threadPostId = "p1",
+            ),
+            today,
+        )
+        compose.setContent {
+            HistoryScreen(
+                state = whole(ownPost, ownComment, postEntry),
+                writes = null,
+                callbacks = callbacks,
+                doors = doors,
+                hooks = CardHooks(viewerId = me.id),
+                now = now,
+            )
+        }
+
+        for ((card, chip) in listOf(
+            "history.card:p71" to "history.card.authorChip",
+            "history.commentCard:c71" to "history.commentCard.authorChip",
+        )) {
+            compose.onNodeIn(card, chip, useUnmergedTree = true)
+                .assertHasNoClickAction()
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
+            for (part in listOf(chip, "$chip.avatar", "$chip.name", "$chip.handle")) {
+                compose.onNodeIn(card, part, useUnmergedTree = true).performClick()
+            }
+        }
+        assertThat(calls).isEmpty()
+
+        compose.onNodeIn("history.card:p1", "history.card.authorChip", useUnmergedTree = true).performClick()
+        assertThat(calls).containsExactly("actor:ada")
     }
 
     // HistoryRemovedMenu.md:3, :5 — another's removed post keeps its ⋮ in
