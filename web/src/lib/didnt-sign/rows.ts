@@ -149,10 +149,13 @@ export type DidntSignPatch = {
  * `taken` once approved and relaying or landed (DidntSign.md:27), `expired`
  * once collected — a write this account wrote that the server no longer
  * knows was collected unlanded (`compose/sealed-draft.ts` `fateOf`) —
- * `unconfirmed` while its approval got no word back, `open` while it waits
- * on the device, `unknown` when the read did not answer.
+ * `unconfirmed` while its approval got no word back, `approvable` once it
+ * was pre-signed and waits on the approval only the device holding its
+ * pre-signature's material can make (SEALING, AWAITING_APPROVAL), `open`
+ * while it otherwise waits on the device, `unknown` when the read did not
+ * answer.
  */
-export type WriteFate = "taken" | "expired" | "unconfirmed" | "open" | "unknown";
+export type WriteFate = "taken" | "expired" | "unconfirmed" | "approvable" | "open" | "unknown";
 
 /** A `stagedWrite(id)` read, as a write's fate. */
 export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate {
@@ -166,6 +169,9 @@ export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate
       return "expired";
     case "APPROVAL_UNCONFIRMED":
       return "unconfirmed";
+    case "SEALING":
+    case "AWAITING_APPROVAL":
+      return "approvable";
     default:
       return "open";
   }
@@ -204,6 +210,12 @@ type RowRecord = {
   readonly rev: number;
   /** The page load that wrote an in-flight entry (`LOAD_ID`); null on rows. */
   readonly load: string | null;
+  /**
+   * The row's writes whose pre-signature material this device held when its
+   * key left it (`noteKeyMaterialLeaving`); absent when none. Written by a
+   * later build, so an earlier one reads the record and keeps the field.
+   */
+  readonly lost?: readonly string[];
 };
 
 const KINDS: ReadonlySet<string> = new Set([
@@ -265,7 +277,8 @@ function recordOf(value: unknown, account: string): RowRecord | null {
   if (typeof r.pressedAt !== "number" || typeof r.order !== "number" || typeof r.rev !== "number") return null;
   if (r.mark === null || typeof r.mark !== "object" || !MARKS.has((r.mark as { kind?: string }).kind ?? "")) return null;
   if (!retryOk(r.retry)) return null;
-  return { ...r, load: typeof r.load === "string" ? r.load : null } as RowRecord;
+  const lost = isIds(r.lost) && r.lost.length > 0 ? r.lost : undefined;
+  return { ...r, load: typeof r.load === "string" ? r.load : null, lost } as RowRecord;
 }
 
 function rowOf(record: RowRecord): DidntSignRow {
@@ -329,6 +342,8 @@ export type DidntSignStore = {
   remove(account: string, entries: readonly { id: string; rev?: number }[]): Promise<void>;
   /** Removes every entry of the account (the don't-remember sign-out). */
   forget(account: string): Promise<void>;
+  /** Marks each entry with those of `writeIds` it stages as `lost` (`noteKeyMaterialLeaving`). */
+  markLost(account: string, writeIds: readonly string[]): Promise<void>;
 };
 
 export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () => string }): DidntSignStore {
@@ -434,6 +449,26 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
     async forget(account) {
       await transact(factory(), "readwrite", (store) => {
         store.delete(didntSignRange(account));
+        return () => undefined;
+      });
+    },
+
+    async markLost(account, writeIds) {
+      const leaving = new Set(writeIds);
+      if (leaving.size === 0) return;
+      await transact(factory(), "readwrite", (store) => {
+        const cursor = store.openCursor(didntSignRange(account));
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (at === null) return;
+          const record = recordOf(at.value, account);
+          const hit = record === null ? [] : writesOf(record.retry).filter((id) => leaving.has(id));
+          if (record !== null && hit.length > 0) {
+            const lost = [...new Set([...(record.lost ?? []), ...hit])];
+            at.update({ ...record, lost, rev: record.rev + 1 } satisfies RowRecord);
+          }
+          at.continue();
+        };
         return () => undefined;
       });
     },
@@ -564,6 +599,18 @@ export async function forgetDidntSignRows(account: string): Promise<void> {
   await changed(account);
 }
 
+/**
+ * The account's key is about to leave this device with its pre-signature
+ * material (`Sign out, keep them locked` on a backed key, `device-lock.ts`):
+ * every row and in-flight entry staging one of `writeIds` — the writes this
+ * device holds that material for — is marked, so the sweep can tell, once
+ * the account is back, which rows only that material could have finished.
+ */
+export async function noteKeyMaterialLeaving(account: string, writeIds: readonly string[]): Promise<void> {
+  await store.markLost(account, writeIds);
+  await changed(account);
+}
+
 /** An act closed while it signs, written down at Close: what its runner holds until it answers. */
 export type InFlightDidntSign = {
   readonly id: string;
@@ -652,6 +699,34 @@ export async function resolveDidntSignInFlight(
 }
 
 /**
+ * WHETHER A ROW LEFT WITH ITS KEY (DidntSign.md:47, "when its key is erased
+ * … from this device"; jakob 2026-12-15): one of its writes is pre-signed
+ * and waits on its approval (`approvable`), the pre-signature's material for
+ * it left this device with the key (`lost`), and it is not here now. Only
+ * that material can approve the write (write-signer.ts: "handshake material
+ * lost"), so the row's Retry can never succeed again. A write still waiting
+ * for its pre-signature signs afresh and keeps the row; a write whose
+ * material was spent by an answer, not taken by the key, is never `lost`.
+ */
+async function leftWithItsKey(
+  record: RowRecord,
+  fates: readonly WriteFate[],
+  holdsMaterial: (writeId: string) => Promise<boolean>,
+): Promise<boolean> {
+  const lost = new Set(record.lost ?? []);
+  const writes = writesOf(record.retry);
+  for (let i = 0; i < writes.length; i += 1) {
+    if (fates[i] !== "approvable" || !lost.has(writes[i])) continue;
+    try {
+      if (!(await holdsMaterial(writes[i]))) return true;
+    } catch {
+      // a store that does not answer decides nothing
+    }
+  }
+  return false;
+}
+
+/**
  * The sweep on feed open (DidntSign.md:45, seam 650 point 3): every row is
  * asked after — one read per staged write, none for a row with nothing
  * staged — and a taken row leaves, an expired one leaves and is answered for
@@ -673,6 +748,7 @@ export async function sweepDidntSignRows(
   fate: (writeId: string) => Promise<WriteFate>,
   now: number = Date.now(),
   pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
+  holdsMaterial?: (writeId: string) => Promise<boolean>,
 ): Promise<ExpiredDidntSignRow[]> {
   const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
   const expired: ExpiredDidntSignRow[] = [];
@@ -685,6 +761,10 @@ export async function sweepDidntSignRows(
     const fates: WriteFate[] = [];
     for (const id of writesOf(record.retry)) fates.push(await fate(id));
     let verdict = sweepVerdict(record, fates, now);
+    if (verdict === "stay" && holdsMaterial !== undefined && (await leftWithItsKey(record, fates, holdsMaterial))) {
+      gone.push({ id: record.id, rev: record.rev });
+      continue;
+    }
     const feeder = verdict === "expired" && fates.length === 0 ? feederOf(record) : undefined;
     if (feeder !== undefined && pending !== undefined) {
       const answer = await readOnce(pending);

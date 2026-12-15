@@ -51,7 +51,8 @@ import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default"
 import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { forgetKeptPicks, keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
-import { forgetDidntSignRows } from "@/lib/didnt-sign/rows";
+import { keyMaterialLeaving } from "@/lib/didnt-sign/key-leaving";
+import { forgetDidntSignRows, noteKeyMaterialLeaving } from "@/lib/didnt-sign/rows";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { forgetKeptWords } from "@/lib/report/report-problem";
@@ -174,6 +175,7 @@ export function SettingsView({
   carried = carriedExpectationStore,
   forgetKept = forgetKeptPicks,
   forgetDidntSign = forgetDidntSignRows,
+  markKeyLeaving = noteKeyMaterialLeaving,
   forgetSeenRecord = (account: string) => forgetSeen(seenRecord, account),
   erase = eraseEverything,
   leave = hardNavigate,
@@ -192,6 +194,11 @@ export function SettingsView({
    * them; the lock seals them with the draft (SignOutConfirm.md:19).
    */
   forgetDidntSign?: (account: string) => Promise<void>;
+  /**
+   * Marks one account's `Didn't sign` rows staging the writes whose material
+   * leaves with a backed key (`didnt-sign/rows.ts` `noteKeyMaterialLeaving`).
+   */
+  markKeyLeaving?: (account: string, writeIds: readonly string[]) => Promise<void>;
   /** Drops one account's seen record and watermark from this browser. */
   forgetSeenRecord?: (account: string) => Promise<void>;
   erase?: () => Promise<void>;
@@ -568,6 +575,7 @@ export function SettingsView({
       lock,
       revoke: () => guard.run(() => revokeSession(client, null)),
       clearTokens: () => tokens.clear(),
+      keyLeaving: keyMaterialLeaving({ custodyOf: (account) => store.custodyOf(account), mark: markKeyLeaving }),
     });
     if (outcome.kind === "stayed") {
       setSigningOut(false);

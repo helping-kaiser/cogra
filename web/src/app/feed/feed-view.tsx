@@ -461,6 +461,10 @@ export function FeedView({
       async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
       Date.now(),
       () => guard.run(() => fetchViewerStagedWrites(client)),
+      // A row marked when its key left this device leaves once the server
+      // holds its write as pre-signed and the material is not here
+      // (`didnt-sign/key-leaving.ts`).
+      async (id) => (await store.handshake(id)) !== null,
     )
       .then((expired) => {
         for (const row of expired) {

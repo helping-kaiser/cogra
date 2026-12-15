@@ -21,6 +21,9 @@ import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/de
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import { createKeptPickStore, type KeptPickStore } from "@/lib/stance/kept-picks";
 import { createDidntSignStore } from "@/lib/didnt-sign/rows";
+import { keyMaterialLeaving } from "@/lib/didnt-sign/key-leaving";
+import { Proposal, StructuralBody } from "@/lib/crypto/handshake";
+import { ActId, AddrId } from "@/lib/crypto/identifiers";
 import { signOutKeepingLocked } from "./sign-out-locked";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -198,5 +201,108 @@ describe("the Didn't sign rows under the real lock", () => {
     expect(await rows.records(A)).toEqual([]);
     expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
     expect((await rows.records(A)).map((r) => r.name)).toEqual(["A post about rivers"]);
+  });
+});
+
+// THE CORNER (w-ds1 finding; jakob 2026-12-15), established over the real
+// engine: a BACKED key's `Sign out, keep them locked` purges the key and every
+// write's pre-signature material, while the rows are sealed and stand again.
+describe("a backed key's sign-out: the rows only its material could finish", () => {
+  const staged = (name: string, writeIds: string[]) => ({
+    kind: "opinion" as const,
+    name,
+    mark: { kind: "cover" as const, url: null },
+    pressedAt: 1_800_000_000_000,
+    retry: { kind: "staged" as const, writeIds, expectation: { kind: "expectation" as const, writes: [], netting: [] } },
+  });
+
+  /** A forget-on account whose key is backed (no seed kept), with one write pre-signed here. */
+  async function backedWithAPreSignedWrite(w: World) {
+    const seed = randomBytes(32);
+    await w.identity.saveActor(seed, false);
+    await w.identity.setEphemeral(true);
+    const key = (await w.identity.actorKey())!;
+    const body = new StructuralBody({
+      author: await key.address(),
+      seq: 1n,
+      family: "registration",
+      middle: null,
+      target: new AddrId("bb".repeat(20)),
+      pD: 0.5,
+      pI: 0.25,
+      settlementRef: null,
+      license: null,
+      assertedParents: [new ActId("cc".repeat(20), 4n, "opinion")],
+    });
+    await w.identity.saveHandshake("w-pre", await key.preSign(new Proposal(body, new TextEncoder().encode("p"), [])));
+    expect(await w.engine.ensureHeld(A)).toBe("held");
+    return seed;
+  }
+
+  it("the facts: the key and the material are gone, the rows stand again, and a Restore brings the key back but never the material", async () => {
+    const rows = createDidntSignStore({ idb: () => w.idb });
+    const seed = await backedWithAPreSignedWrite(w);
+    await rows.add(A, staged("pre-signed here", ["w-pre"]), "failed", null);
+    await rows.add(A, staged("not pre-signed", ["w-fresh"]), "failed", null);
+    expect(
+      await signOutKeepingLocked({
+        account: A,
+        lock: w.engine,
+        revoke: async () => {},
+        clearTokens: () => (w.active.account = null),
+        keyLeaving: keyMaterialLeaving({ custodyOf: (a) => w.identity.custodyOf(a), mark: (a, ids) => rows.markLost(a, ids) }),
+      }),
+    ).toEqual({ kind: "signedOut" });
+    expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
+    w.active.account = A;
+    // No key here, no material: both purged by the lock (`purgeBacked`).
+    expect(await w.identity.custodyOf(A)).toMatchObject({ hasActor: false, handshakes: [] });
+    // Both rows stand again; only the one whose write was pre-signed here is marked.
+    const back = await rows.records(A);
+    expect(back.map((r) => [r.name, r.lost])).toEqual(
+      expect.arrayContaining([
+        ["pre-signed here", ["w-pre"]],
+        ["not pre-signed", undefined],
+      ]),
+    );
+    // The Restore (`restorer.ts`: `saveActor(seed, false)`) puts the key back, never the material.
+    await w.identity.saveActor(seed, false);
+    expect(await w.identity.actorKey()).not.toBeNull();
+    expect(await w.identity.handshake("w-pre")).toBeNull();
+  });
+
+  it("an unbacked key is sealed with its material and back at sign-in: nothing is marked", async () => {
+    const rows = createDidntSignStore({ idb: () => w.idb });
+    await onlyCopy(w);
+    await rows.add(A, staged("pre-signed here", ["w-pre"]), "failed", null);
+    const leaving = keyMaterialLeaving({ custodyOf: (a) => w.identity.custodyOf(a), mark: (a, ids) => rows.markLost(a, ids) });
+    expect(
+      await signOutKeepingLocked({ account: A, lock: w.engine, revoke: async () => {}, clearTokens: () => (w.active.account = null), keyLeaving: leaving }),
+    ).toEqual({ kind: "signedOut" });
+    expect((await w.engine.signIn(A, PASSWORD, "token-A", true)).ready).toBe(true);
+    expect((await rows.records(A)).map((r) => r.lost)).toEqual([undefined]);
+  });
+
+  it("marks before the lock, and a marking that fails never stops the sign-out", async () => {
+    const order: string[] = [];
+    const outcome = await signOutKeepingLocked({
+      account: A,
+      lock: {
+        ensureHeld: async () => "held",
+        lock: async (_account, clear) => {
+          order.push("lock");
+          clear();
+          return true;
+        },
+      },
+      revoke: async () => {},
+      clearTokens: () => {},
+      keyLeaving: async () => {
+        order.push("mark");
+        throw new Error("custody unreachable");
+      },
+    });
+    expect(outcome).toEqual({ kind: "signedOut" });
+    expect(order).toEqual(["mark", "lock"]);
   });
 });

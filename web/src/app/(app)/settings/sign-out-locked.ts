@@ -11,7 +11,9 @@
 //    so the reader stays signed in and nothing is touched;
 // 2. the session is revoked, best effort, while a token still names it (an
 //    unreachable server never blocks a sign-out, auth.md "Sign-out");
-// 3. LOCK: the engine clears the tokens and seals the set in one section.
+// 3. the `Didn't sign` rows a backed key's purge leaves unsignable are marked
+//    (`didnt-sign/key-leaving.ts`), so they are sealed marked;
+// 4. LOCK: the engine clears the tokens and seals the set in one section.
 
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 
@@ -34,12 +36,19 @@ export async function signOutKeepingLocked({
   lock,
   revoke,
   clearTokens,
+  keyLeaving,
 }: {
   account: string;
   lock: Pick<DeviceLockEngine, "ensureHeld" | "lock">;
   /** The session's own revocation; its failure never stops the sign-out. */
   revoke: () => Promise<unknown>;
   clearTokens: () => void;
+  /**
+   * Marks the `Didn't sign` rows a backed key's purge leaves with no way to
+   * sign (`didnt-sign/key-leaving.ts`), before the lock seals them; its
+   * failure never stops the sign-out.
+   */
+  keyLeaving?: (account: string) => Promise<void>;
 }): Promise<LockedSignOut> {
   let held: "held" | "failed";
   try {
@@ -52,6 +61,11 @@ export async function signOutKeepingLocked({
     await revoke();
   } catch {
     // best effort, as every sign-out
+  }
+  try {
+    await keyLeaving?.(account);
+  } catch {
+    // the rows stay as they are; the lock is what must not fail
   }
   let cleared = false;
   try {

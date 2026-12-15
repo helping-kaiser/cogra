@@ -15,6 +15,7 @@ import {
   inFlightVerdict,
   listDidntSignRows,
   markDidntSignInFlight,
+  noteKeyMaterialLeaving,
   reloadDidntSignForTests,
   resetDidntSignForTests,
   resolveDidntSignInFlight,
@@ -211,9 +212,97 @@ describe("the sweep on feed open (DidntSign.md:45; seam 650 point 3)", () => {
     expect(writeFateOf(view("RELAYING") as never)).toBe("taken");
     expect(writeFateOf(view("EXPIRED") as never)).toBe("expired");
     expect(writeFateOf(view("APPROVAL_UNCONFIRMED") as never)).toBe("unconfirmed");
-    expect(writeFateOf(view("AWAITING_APPROVAL") as never)).toBe("open");
+    // Pre-signed and waiting on the approval only its material can make.
+    expect(writeFateOf(view("AWAITING_APPROVAL") as never)).toBe("approvable");
+    expect(writeFateOf(view("SEALING") as never)).toBe("approvable");
+    expect(writeFateOf(view("AWAITING_PRE_SIGN") as never)).toBe("open");
     expect(writeFateOf({ kind: "success", value: null })).toBe("expired");
     expect(writeFateOf({ kind: "failed", fault: "" } as never)).toBe("unknown");
+  });
+});
+
+// jakob 2026-12-15 (DidntSign.md:47): a row whose Retry can never succeed
+// because the pre-signature material of its write left this device with the
+// key leaves; a row that can still be signed afresh stays.
+describe("a row left with its key", () => {
+  const staged = (...writeIds: string[]) => row({ retry: { kind: "staged", writeIds, expectation: EXPECTATION } });
+  const holds = (...ids: string[]) => async (id: string) => ids.includes(id);
+
+  it("is marked when the key leaves: only rows and entries staging a leaving write, the kept batch's too, and no other account's", async () => {
+    const pre = await addDidntSignRow(A, staged("w-pre", "w-other"));
+    const fresh = await addDidntSignRow(A, staged("w-fresh"));
+    const kept = await addDidntSignRow(A, row({ kind: "keptBatch", retry: { kind: "kept", writeIds: ["w-kept"] } }));
+    const unstaged = await addDidntSignRow(A, row({ retry: { kind: "unstaged", payload: { feeder: "f", version: 1, data: null } } }));
+    const entry = await markDidntSignInFlight(A, staged("w-entry"));
+    await addDidntSignRow(B, staged("w-pre"));
+    await noteKeyMaterialLeaving(A, ["w-pre", "w-kept", "w-entry"]);
+    const store = createDidntSignStore({ idb: () => idb });
+    const lostOf = async (account: string) =>
+      Object.fromEntries((await store.records(account)).map((r) => [r.id, r.lost]));
+    expect(await lostOf(A)).toEqual({
+      [pre]: ["w-pre"],
+      [fresh]: undefined,
+      [kept]: ["w-kept"],
+      [unstaged]: undefined,
+      [entry.id]: ["w-entry"],
+    });
+    expect(Object.values(await lostOf(B))).toEqual([undefined]);
+  });
+
+  it("leaves when the server holds its write as pre-signed and the material is not here — no read of the clock, no card", async () => {
+    await addDidntSignRow(A, staged("w-1"));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    expect(await sweepDidntSignRows(A, fates({ "w-1": "approvable" }).fate, T0, undefined, holds())).toEqual([]);
+    expect(await listDidntSignRows(A)).toEqual([]);
+  });
+
+  it("stays while its write still waits for its pre-signature: once the key is restored it signs afresh", async () => {
+    await addDidntSignRow(A, staged("w-1"));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    await sweepDidntSignRows(A, fates({ "w-1": "open" }).fate, T0, undefined, holds());
+    expect(await listDidntSignRows(A)).toHaveLength(1);
+  });
+
+  it("stays while its approval got no word back: the server still settles that one itself", async () => {
+    await addDidntSignRow(A, staged("w-1"));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    await sweepDidntSignRows(A, fates({ "w-1": "unconfirmed" }).fate, T0, undefined, holds());
+    expect(await listDidntSignRows(A)).toHaveLength(1);
+  });
+
+  it("stays when the material is here after all (no purge followed the mark), or its store does not answer", async () => {
+    await addDidntSignRow(A, staged("w-1"));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    await sweepDidntSignRows(A, fates({ "w-1": "approvable" }).fate, T0, undefined, holds("w-1"));
+    await sweepDidntSignRows(A, fates({ "w-1": "approvable" }).fate, T0, undefined, async () => {
+      throw new Error("custody unreachable");
+    });
+    await sweepDidntSignRows(A, fates({ "w-1": "approvable" }).fate, T0);
+    expect(await listDidntSignRows(A)).toHaveLength(1);
+  });
+
+  it("an unmarked row whose material was spent by an answer is not one: it stays for the server to expire", async () => {
+    await addDidntSignRow(A, staged("w-1"));
+    await sweepDidntSignRows(A, fates({ "w-1": "approvable" }).fate, T0, undefined, holds());
+    expect(await listDidntSignRows(A)).toHaveLength(1);
+  });
+
+  it("taken or expired still decide first: the card stays the expiry's", async () => {
+    await addDidntSignRow(A, row({ kind: "profileChange", retry: { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION } }));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    const expired = await sweepDidntSignRows(A, fates({ "w-1": "approvable", "w-2": "expired" }).fate, T0, undefined, holds());
+    expect(expired.map((r) => r.kind)).toEqual(["profileChange"]);
+  });
+
+  it("the mark survives a later change of the row and the device lock's seal and restore", async () => {
+    const id = await addDidntSignRow(A, staged("w-1"));
+    await noteKeyMaterialLeaving(A, ["w-1"]);
+    await updateDidntSignRow(A, id, { state: "failedAgain" });
+    const sealed = await readDraftCustody(idb, A);
+    await removeDraftCustody(idb, A);
+    await restoreDraftCustody(idb, A, sealed);
+    reloadDidntSignForTests();
+    expect((await createDidntSignStore({ idb: () => idb }).records(A))[0].lost).toEqual(["w-1"]);
   });
 });
 
