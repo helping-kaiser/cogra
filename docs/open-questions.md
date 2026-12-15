@@ -24,6 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
+| 0a. With the deployment's proxy work | 1 | **Q75** | Switching on the attempt rate limit for anonymous callers. The rule is decided: they are keyed by address once the production proxy passes on each caller's real address; until then they spend no attempt. |
 | 1. L1-author discussion | 1 | **Q30** | L1 key model — the L1 team's design signs BIP-340 and changes an Actor's keys by moving its author token. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are where the recovery secret sits, the freeze, a Collective's keys and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
@@ -1525,3 +1526,35 @@ is not a full rebuild.
 
 Q61 (which claims CoGra ingests); Q72 (epoch-counted values at the
 network's cadence).
+
+## Q75 — Switching on the attempt rate limit for anonymous callers
+
+**Where it shows up:**
+[auth.md "The attempt rate limit"](implementation/auth.md#the-attempt-rate-limit)
+(`RATE_LIMIT_ATTEMPT_ANONYMOUS`)
+**Status:** open (only the switch-on, with the deployment's proxy work;
+the rule is decided — jakob, 2026-12-15)
+
+### Context
+
+Every operation a signed-in caller sends spends an attempt, keyed by
+the account. A caller without a live session is keyed by its network
+address, and only once the address is the caller's own. The
+server-side renders and the ranker container sign in as no one, so
+under the account key they spend nothing.
+
+The decision: `RATE_LIMIT_ATTEMPT_ANONYMOUS` stays `off`. The
+deployment work switches it to `address` once the production proxy
+passes on each caller's real address. An anonymous refusal takes the
+same in-band `RATE_LIMITED` form as every other. Until then the auth
+operations' own per-IP rate limits, the query complexity budget and
+the HTTP stack's bounds are what limit anonymous callers.
+
+### The question
+
+When the deployment's proxy passes on the real address, the switch is
+set to `address` and its first provoking test lands with it.
+
+### Related
+
+Q58 (rate limits and the budget are two things).
