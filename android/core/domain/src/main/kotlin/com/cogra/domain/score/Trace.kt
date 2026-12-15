@@ -18,6 +18,12 @@ enum class TraceNodeKind { USER, POST, COMMENT, HASHTAG, OTHER }
 /** A record's family, as the step titles tell them apart (RankPath.md:17-27); [OTHER] reads as an opinion. */
 enum class TraceFamily { OPINION, PUBLISH, REVIEW, REFERENCE, TAG, AFFINITY, OTHER }
 
+/**
+ * What a record did beyond its family (`RecordAct`), which names its row on the
+ * floor when two or more stand behind a step (RankRecords.md:23).
+ */
+enum class TraceAct { GENESIS, WALK_BACK, WITHDRAWAL, VOUCH, ORDINARY }
+
 /** A leg's role (`RecordLegRole`). */
 enum class TraceLegRole { BINARY, A, T }
 
@@ -53,6 +59,7 @@ data class TraceRecord(
     /** When the record landed. */
     val landedAt: Instant,
     val legs: List<TraceLeg>,
+    val act: TraceAct = TraceAct.ORDINARY,
 )
 
 data class TraceHop(

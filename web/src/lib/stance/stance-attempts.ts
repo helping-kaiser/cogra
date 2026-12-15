@@ -33,7 +33,7 @@ import type { CommitSource, KeptEntry, StanceTarget } from "./stance-data";
 
 /**
  * The kept picks' seal: one batch across many targets, signed in one pass
- * (KeptPicksSeal.md:63: "the whole batch is asked to sign again"), so it
+ * (KeptPicksSeal.md:65: "the whole batch is asked to sign again"), so it
  * keeps one slot of its own beside the targets'.
  */
 export const KEPT_BATCH = "keptBatch";

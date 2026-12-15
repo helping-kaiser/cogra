@@ -15,11 +15,13 @@
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { DIDNT_GO_THROUGH_ROW } from "./row-line";
 
 export function DeletionBand({
   line,
   onCancel,
   busy = false,
+  failed = false,
   node,
   testId = "deletion-band",
   className,
@@ -27,6 +29,13 @@ export function DeletionBand({
   line: string;
   onCancel: () => void;
   busy?: boolean;
+  /**
+   * The last Cancel got no answer: `That didn't go through.` stands last on
+   * the band, in the failure voice, with Retry at its end in the place of
+   * Cancel (FeedDeleting.md:21, SettingsDeleting.md:17; jakob 2026-12-11,
+   * 2026-12-15), never the snackbar.
+   */
+  failed?: boolean;
   /** The registered band (`feed.deletionBand`, `settings.deletionBand`); its parts are `line` and `cancel`. */
   node?: DataNode;
   testId?: string;
@@ -44,11 +53,20 @@ export function DeletionBand({
       >
         {line}
       </span>
-      <span className="flex flex-none items-center">
-        <InlineAction size="sm" onClick={onCancel} busy={busy} node={part(node, "cancel")} testId={`${testId}-cancel`}>
-          Cancel
-        </InlineAction>
-      </span>
+      {failed ? (
+        <p role="alert" className="m-0 flex flex-none items-center text-body-small" data-testid={`${testId}-failed`}>
+          <span className="text-error">{DIDNT_GO_THROUGH_ROW}</span>{" "}
+          <InlineAction size="sm" onClick={onCancel} busy={busy} testId={`${testId}-retry`}>
+            Retry
+          </InlineAction>
+        </p>
+      ) : (
+        <span className="flex flex-none items-center">
+          <InlineAction size="sm" onClick={onCancel} busy={busy} node={part(node, "cancel")} testId={`${testId}-cancel`}>
+            Cancel
+          </InlineAction>
+        </span>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // A THING'S STANDING ON EVERY SURFACE THAT WEARS ITS SCORE (score-readout
 // packet CD-SR5, CD-9; FeedKinds.md:7-15; PostDetail.md:19; History.md:29;
-// Saved.md:13; TagPage.md:23; ProfilePosts.md:37).
+// Saved.md:13; TagPage.md:23; ProfilePosts.md:39).
 //
 // "The figure the latest fetch of its thing found — the reader's own last
 // feed fetch, or its trace's fetch since — a dash only where that fetch found

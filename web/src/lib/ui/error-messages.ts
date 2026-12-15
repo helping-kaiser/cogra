@@ -104,10 +104,10 @@ export function writeRefusalMessage(code: ErrorCode): string {
       return NOT_THROUGH_LINE;
     case "NOT_FOUND":
       return "That isn't there any more.";
+    // Every refusal by the write rule reads the signing limit's one-line
+    // words until the server names its cause (WriteRuleFailed.md:13).
     case "WRITE_RULE_FAILED":
-      return "This write didn't pass the network's rules — your balance may not cover it.";
-    case "SIGNATURE_INVALID":
-      return "This device's signature wasn't accepted.";
+      return "Signing limit reached for now.";
     case "STAGED_WRITE_EXPIRED":
       return "This took too long and expired — start it again.";
     default:

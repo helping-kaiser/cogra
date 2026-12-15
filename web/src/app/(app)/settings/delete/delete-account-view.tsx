@@ -34,7 +34,7 @@ import { Checkbox } from "@/lib/ui2/checkbox";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
-import { NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "deleteAccount" };
 const node = (tail: string) => part(NODE, tail);
@@ -51,12 +51,12 @@ export function mailRoute(includeContent: boolean): string {
 /**
  * The whole-act line a press that did not land says above its commit
  * (copy-voice *Faults by code*). A spent deletion mail rate limit is its own
- * drawn line, the commit staying and nothing mailed (DeleteAccount.md:23).
+ * drawn line, the commit staying and nothing mailed (DeleteAccount.md:25).
  */
 function faultOf(outcome: Outcome<unknown>): string {
   // DeleteAccount.md:21-23, :37-39 — an INTERNAL on the errors array was answered.
   if (outcome.kind === "failed") return answeredFaultLine(outcome.cause) ?? NO_ANSWER;
-  return hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : NOT_THROUGH;
+  return hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : NOT_THROUGH;
 }
 
 export function DeleteAccountView() {

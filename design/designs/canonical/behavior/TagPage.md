@@ -34,6 +34,8 @@ ALWAYS tagPage.commentCard carries tagPage.commentCard.tagsLine, its tags as tag
 
 WHEN tap tagPage.commentCard.tagsLine.counts -> the comment's tags-and-references sheet rises over the tag page, as a feed card's count opens it
 
+ALWAYS the tags-and-references sheet a tag page's card raises is postDetail.refsSheet, the sheet drawn once, one path wherever it is raised
+
 WHEN tap tagPage.commentCard.tagsLine.tag GIVEN it names another tag -> that tag's page opens
 
 WHEN tap tagPage.card.tagsLine.tag GIVEN it names another tag -> that tag's page opens
@@ -86,7 +88,7 @@ ALWAYS the word follow appears nowhere on the tag page
 
 WHEN tap the back arrow -> the reader returns to where they came from AND the arrow's label names that origin
 
-ALWAYS the back arrow reads Back to Explore from Explore at rest, Back to the search from Explore mid-query, Back to Your tags from Your tags, Back to feed from the feed in any of its states, Back to the post from a post's tags-and-references sheet, Back to the comments from a comment's chips or its tags-and-references sheet in the thread (jakob 2026-12-09), Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to Saved from Saved, Back to History from History and Back to with the other tag's name from another tag's page
+ALWAYS the back arrow reads Back to Explore from Explore at rest, Back to the search from Explore mid-query, Back to Your tags from Your tags, Back to feed from the feed in any of its states, Back to the post from a post's tags-and-references sheet, Back to the comments from a comment in the thread, by its chips or its tags-and-references sheet (jakob 2026-12-09), Back to the profile from a card on another's profile, Back to your profile from a card on the reader's own, Back to Saved from Saved, Back to History from History and Back to with the other tag's name from another tag's page
 
 ALWAYS the back arrow reads Back to Explore and leads to Explore GIVEN the page was entered with no history behind it
 

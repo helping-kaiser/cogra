@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 // What the device signed into its own profile, laid over the head until a read
-// asked after it answers (ProfileEditSeal.md:45, Profile.md:97).
+// asked after it answers (ProfileEditSeal.md:45, Profile.md:101).
 describe("the signed profile laid over the head", () => {
   it("stands for the signing account on its own profile, and nowhere else", () => {
     laySignedProfile("a", { profileId: "pa", fields: { bio: "New." } }, 1);
@@ -114,7 +114,7 @@ describe("withSigned", () => {
   });
 });
 
-// A handle Settings changed is laid like a signed edit (Profile.md:97).
+// A handle Settings changed is laid like a signed edit (Profile.md:101).
 describe("a changed handle laid over the head", () => {
   it("stands for the account on its profile until a read asked after it answers", () => {
     const before = signedProfileAsked();

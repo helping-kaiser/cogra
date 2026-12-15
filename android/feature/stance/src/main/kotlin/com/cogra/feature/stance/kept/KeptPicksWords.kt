@@ -23,10 +23,10 @@ const val KEPT_SIGNING = "Signing the picks…"
 const val KEPT_RETRY = "Retry"
 const val KEPT_BACK = "Back"
 const val KEPT_OFFLINE_LINE = "That didn't send. Try again."
-const val KEPT_WRITE_RULE_TITLE = "You can't sign right now"
+const val KEPT_WRITE_RULE_TITLE = "You've reached the signing limit"
 const val KEPT_WRITE_RULE_HELP = "Why signing waits"
 const val KEPT_WRITE_RULE_FACT =
-    "Each signing is paid for, and there's only so much to go around at a time. " +
+    "Only so much can be signed in a short time. " +
         "Nothing was signed or spent — your picks are still kept."
 const val KEPT_BUG_TITLE = "This shouldn't have happened"
 const val KEPT_BUG_FACT =

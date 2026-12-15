@@ -33,7 +33,7 @@ sealed interface AvatarUpload {
     data class Failed(val message: String) : AvatarUpload
 
     /**
-     * The picture was refused — by the server, or before it left (too big, not
+     * The picture was refused — by the server, or before it left (not
      * a picture): asking again cannot change the answer (AvatarSeal.md:17,
      * `upload-refused`).
      */

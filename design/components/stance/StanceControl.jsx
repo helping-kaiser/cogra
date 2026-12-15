@@ -1091,8 +1091,15 @@ export function StanceControl({
             )}
             {padSigning === "failed" && <TransportError message="That didn't send. Try again." />}
             {padNoWord && <TransportError message="Can't reach the server — this may or may not have gone through." />}
+            {/* THE COMMIT ROW'S LABELS NEVER WRAP (jakob 2026-12-08, hand test:
+                "make it so it does not wrap. it fits."): `Walk it back`,
+                `Close` and `Setting…`, or `Cancel` and `Retry`, need a few px
+                more than the row's 272 at their natural widths, so a wrapping
+                label broke the walk-away over two lines. Unwrapped, the
+                buttons shrink toward their 64px floor and spend some of their
+                side padding instead; the row stays one 32px line. */}
             {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)", whiteSpace: "nowrap" }}>
               {!firstConnection && (bundle.records > 0 || bundle.severed === true) && (
                 <button
                   type="button"

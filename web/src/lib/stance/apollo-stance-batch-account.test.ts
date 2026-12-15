@@ -1,6 +1,6 @@
 // A KEPT BATCH BELONGS TO THE ACCOUNT THAT PRESSED (auth.md "Multi-account
 // device custody"). Its seal closes from the press and the batch goes on
-// (KeptPicksSeal.md:59), so the tab's account can change while it prepares.
+// (KeptPicksSeal.md:61), so the tab's account can change while it prepares.
 // No leg may then be prepared under the next account's session, nor any of it
 // signed with that account's key: the batch stops there, answered as a failure.
 

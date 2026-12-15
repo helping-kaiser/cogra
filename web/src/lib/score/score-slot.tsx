@@ -1,7 +1,7 @@
 "use client";
 
 // THE CARD'S SCORE SLOT (FeedKinds.md:3-15; PostDetail.md:17-19; History.md:29;
-// Saved.md:13; TagPage.md:23; ProfilePosts.md:37): the Feed score every
+// Saved.md:13; TagPage.md:23; ProfilePosts.md:39): the Feed score every
 // ranked card wears, between the opinion and the kind's own act, and the
 // DOOR to its trace (ExplainableNumber).
 //

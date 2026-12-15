@@ -16,6 +16,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.R
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineState
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.Layout
@@ -52,6 +54,8 @@ fun forwardCount(count: Int, inHours: Boolean): String =
  * [content] switches the sentence to name the content sweep the request
  * opted into, and nothing else about the band changes. Given a [node] it
  * wears the registered paths (`feed.deletionBand`, `.line`, `.cancel`).
+ * [cancelFailed] stands `That didn't go through.` with `Retry` last on the
+ * band in the place of Cancel, while a Cancel that got no answer stands.
  */
 @Composable
 fun DeletionBand(
@@ -59,6 +63,7 @@ fun DeletionBand(
     content: Boolean,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    cancelFailed: Boolean = false,
     cancelLabel: String = stringResource(R.string.deletion_band_cancel),
     node: DataNode? = null,
     testTag: String = "deletion_band",
@@ -87,10 +92,22 @@ fun DeletionBand(
                     .weight(1f)
                     .testTag(node?.div("line")?.tag ?: "${testTag}_line"),
             )
-            InlineAction(
-                text = cancelLabel,
-                onClick = onCancel,
-                testTag = node?.div("cancel")?.tag ?: "${testTag}_cancel",
+            if (!cancelFailed) {
+                InlineAction(
+                    text = cancelLabel,
+                    onClick = onCancel,
+                    testTag = node?.div("cancel")?.tag ?: "${testTag}_cancel",
+                )
+            }
+        }
+        if (cancelFailed) {
+            // The Cancel got no answer: the line last on the band, in the
+            // failure voice, its Retry in the place of Cancel asking again
+            // (FeedDeleting.md:21, SettingsDeleting.md:17).
+            RowLine(
+                state = RowLineState.DidntGoThrough(onRetry = onCancel),
+                testTag = "${node?.tag ?: testTag}_fault",
+                modifier = Modifier.padding(start = Layout.ScreenGutter, end = Layout.ScreenGutter, bottom = Space.x2),
             )
         }
         Hairline()

@@ -66,6 +66,15 @@ export class Removals {
     return this.entries.get(node) ?? null;
   }
 
+  /**
+   * The removals that stand failed right now — what a surface opened now
+   * found already failed elsewhere (the stream's own snackbar carries only a
+   * failure made while it is open, ReelMenu.md:57).
+   */
+  failedNow(): ReadonlySet<RemovalEntry> {
+    return new Set([...this.entries.values()].filter((entry) => entry.phase === "failed"));
+  }
+
   /** A counter that moves with every change, for `useSyncExternalStore`. */
   snapshot = (): number => this.version;
 

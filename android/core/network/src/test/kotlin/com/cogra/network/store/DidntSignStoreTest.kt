@@ -1,4 +1,4 @@
-// The `Didn't sign` rows at rest (DidntSign.md:5, :47; SignOutConfirm.md:19,
+// The `Didn't sign` rows at rest (DidntSign.md:5, :61; SignOutConfirm.md:19,
 // :23, :37, :41; SignOutClear.md:15; EraseConfirm.md:21): per account, sealed,
 // newest first, surviving a restart — and kept in the draft's custody tier:
 // sealed by the device lock and back after the next sign-in, cleared by the

@@ -450,9 +450,12 @@ pub enum ErrorCode {
     NotFound,
     /// Malformed input; `field` names the offender.
     BadInput,
-    /// An auth or upload endpoint's per-IP / per-account rate limit, a
-    /// private-viewer-state rate limit (markSeen), or the report mail rate
-    /// limit — never a signing act. The login backoff serves no retry-after figure.
+    /// The attempt rate limit every operation spends first (per account:
+    /// reads, checks and writes), an auth or upload endpoint's per-IP /
+    /// per-account rate limit, a re-authentication or login backoff, the
+    /// device-lock issue rate limit, a private-viewer-state rate limit
+    /// (markSeen), or the report mail rate limit — never the signing rate
+    /// limit. No refusal serves a retry-after figure.
     RateLimited,
     /// Collapsed server fault; detail is logged, not surfaced.
     Internal,

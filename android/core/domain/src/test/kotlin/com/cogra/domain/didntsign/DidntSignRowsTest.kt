@@ -1,4 +1,4 @@
-// The rows' life (DidntSign.md:5, :47; seam 650 points 1-3): newest first, per
+// The rows' life (DidntSign.md:5, :61; seam 650 points 1-3): newest first, per
 // account, the sweep that lets the server retire a row, the hour of a row
 // with nothing staged, and an act closed while it signed asked after once.
 
@@ -104,6 +104,28 @@ class DidntSignRowsTest {
         assertThat(expired.map { it.name }).containsExactly("due")
         assertThat(rows.rows(A).map { it.name }).containsExactly("young")
         assertThat(writes.reads).isEmpty()
+    }
+
+    // DidntSign.md:31 (jakob 2026-12-11): a post's or a profile change's row turns into
+    // its did-not-land card about an hour from its press, whether or not anything of it
+    // reached the server; a write the server took, or one it could not be asked about,
+    // keeps the row; other kinds keep waiting on the server.
+    @Test
+    fun aPostOrProfileChangeRowStillWaitingPastTheHourTurnsIntoItsCard() = runTest {
+        rows.add(A, row("change", pressedAt = 0))
+        rows.add(A, row("post", pressedAt = 0, kind = DidntSignKind.POST))
+        rows.add(A, row("comment", pressedAt = 0, kind = DidntSignKind.COMMENT))
+        rows.add(A, row("landing", pressedAt = 0))
+        rows.add(A, row("silent", pressedAt = 0))
+        rows.add(A, row("young", pressedAt = 1_000))
+        writes.states["w-change"] = WriteState.APPROVAL_UNCONFIRMED
+        writes.states["w-post"] = WriteState.AWAITING_APPROVAL
+        writes.states["w-comment"] = WriteState.AWAITING_APPROVAL
+        writes.states["w-landing"] = WriteState.RELAYING
+        writes.states["w-young"] = WriteState.AWAITING_APPROVAL
+        val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
+        assertThat(expired.map { it.name }).containsExactly("change", "post")
+        assertThat(rows.rows(A).map { it.name }).containsExactly("young", "silent", "comment")
     }
 
     @Test

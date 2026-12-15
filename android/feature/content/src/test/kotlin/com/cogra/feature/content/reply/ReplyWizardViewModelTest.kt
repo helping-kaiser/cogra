@@ -329,25 +329,20 @@ class ReplyWizardViewModelTest {
     }
 
     /**
-     * HT-17. The still cap is spent on the ENCODED bytes — the ones that
-     * would be sent — so a picture breaks it at its upload rather than at
-     * the pick, and nothing leaves either way.
+     * A picture is never refused for its size (ReplyMediaErrors.md:7,
+     * jakob 2026-12-11): weighed as CoGra encodes it, even an encode past
+     * ten megabytes goes up and only the server answers.
      */
     @Test
-    fun anOversizePictureFailsItsUploadBeforeAByteLeaves() = runTest(dispatcher) {
-        val overCap = (ReplyWizardViewModel.MAX_PICTURE_BYTES + 1).toInt()
-        processor.processed = ProcessedPicture(ByteArray(overCap), 100, 100)
+    fun aPictureIsNeverRefusedForItsSize() = runTest(dispatcher) {
+        processor.processed = ProcessedPicture(ByteArray(10 * 1024 * 1024 + 1), 100, 100)
         val vm = viewModel()
 
         vm.onPicked("huge.jpg")
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(media.order).isEmpty()
-        val upload = vm.state.value.picked.single().upload
-        assertThat((upload as AssetUpload.Failed).reason)
-            .isEqualTo(UploadFailure.PICTURE_TOO_BIG)
-        // Never Retry (ReplyPictures.md, jakob 2026-12-09).
-        assertThat(upload.retryable).isFalse()
+        assertThat(media.order).isNotEmpty()
+        assertThat(vm.state.value.picked.single().upload).isInstanceOf(AssetUpload.Done::class.java)
     }
 
     @Test

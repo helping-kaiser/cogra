@@ -493,6 +493,31 @@ class HomeViewModelTest {
         assertThat(vm.state.value.resendError).isNull()
     }
 
+    // ApplicantFeed.md:63: no answer is the card's own line with Retry, never a
+    // refusal's words; Retry asks again and lifts the line.
+    @Test
+    fun anUnansweredResendStandsTheOfflineLineAndRetryLiftsIt() = homeTest {
+        account.profile = applicant()
+        onboarding.status = applicantStatus(applicationView(verified = false))
+        onboarding.resend = Outcome.Failed(java.io.IOException("offline"))
+        val vm = viewModel()
+        dispatcher.scheduler.runCurrent()
+
+        vm.onResendEmailChange("joiner@example.com")
+        vm.onResend()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendOffline).isTrue()
+        assertThat(vm.state.value.resendError).isNull()
+        assertThat(vm.state.value.resent).isFalse()
+
+        onboarding.resend = Outcome.Success(Unit)
+        vm.onResend()
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.resendOffline).isFalse()
+        assertThat(vm.state.value.resent).isTrue()
+        assertThat(onboarding.resendCalls).isEqualTo(2)
+    }
+
     @Test
     fun anApplicantReadsTheApplicationTheirCardNames() = homeTest {
         // ApplicantWaiting.md:5 — the card names the member whose approval is

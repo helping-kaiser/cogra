@@ -147,7 +147,7 @@ export type AssetUpload =
 
 /**
  * The row's line for an asset the server will never serve — a clip whose
- * re-encode failed reads as a file the server refused (ComposeUploading.md:27):
+ * re-encode failed reads as a file the server refused (ComposeUploading.md:23):
  * `That video didn't upload.` with `Remove it` alone. A seal's gate says
  * `The video didn't upload.` for the same clip.
  */

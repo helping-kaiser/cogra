@@ -12,7 +12,7 @@
 // kept picks (`stance/kept-picks.ts`; auth.md "Sign-out": a backed account's
 // "draft and kept picks are locked, since they are the only copies of
 // unpublished content"). So do the `Didn't sign` rows
-// (`didnt-sign/rows.ts`; DidntSign.md:45: "sealed with the key under Sign
+// (`didnt-sign/rows.ts`; DidntSign.md:61: "sealed with the key under Sign
 // out, keep them locked").
 //
 // Every call names its account: a lock runs after the tokens were cleared,

@@ -2,7 +2,7 @@
 
 // A profile change that is still signing after its seal was closed, and what
 // became of it — the one place the profile's own head reads its wait from
-// (Profile.md:117: "a line under the head reads Signing… in the pending
+// (Profile.md:121: "a line under the head reads Signing… in the pending
 // marker's quiet register GIVEN a profile or picture change was closed on
 // while it signs"; Profile.jsx's `change` chip, `none` / `signing`).
 //
@@ -15,7 +15,7 @@
 // landing's snackbar confirms a change that is taken.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a
-// line on the head (SigningAfterClose.md:43-47; ProfileEditSeal.md:81-83;
+// line on the head (SigningAfterClose.md:51-55; ProfileEditSeal.md:81-83;
 // AvatarSeal.md:73-77): "the line under the head goes AND the profile's head
 // stands as it was AND the change stands as a row on DidntSign". So at Close
 // the change is written down at once as an in-flight entry
@@ -26,10 +26,10 @@
 // becomes the row. A reload while it signs leaves the entry for the next
 // load to ask after once (`didnt-sign-sync.tsx`); nothing re-sends by itself.
 // A picture the server refused makes the row `One picture didn't upload.`
-// with no Retry (DidntSign.md:37).
+// with no Retry (DidntSign.md:51).
 //
 // A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15, "as rec" on
-// w-ds3 point 1 option (a); DidntSign.md:39 drew it for the refused picture):
+// w-ds3 point 1 option (a); DidntSign.md:53 drew it for the refused picture):
 // a profile change row's Retry signs the change it kept, so one standing
 // past a newer change would sign the old picture or text over the new one.
 // At the press of a change every older profile change of its account leaves —
@@ -379,7 +379,7 @@ export async function signProfileChange(
   // head wears what was signed until a read asked after it answers — laid
   // only while the tab is still the signing account's, whichever seal or
   // head is listening, and in the order the changes were signed.
-  // TAKEN IS NOT LANDED (ProfileEdit.md:101): the writes still relaying are
+  // TAKEN IS NOT LANDED (ProfileEdit.md:103): the writes still relaying are
   // kept for the signing account, whichever seal or head answers, so the feed
   // can say the change did not land if they expire.
   if (outcome.kind === "taken" && outcome.unlanded !== undefined && by !== null) {
@@ -431,7 +431,7 @@ export function closeProfileChangeSeal(): void {
 }
 
 /**
- * A profile change taken from its `Didn't sign` row (DidntSign.md:29): the
+ * A profile change taken from its `Didn't sign` row (DidntSign.md:37): the
  * act wears its ordinary wait where it lands — the profile reads itself
  * again, the change showing — and its writes still relaying are kept for the
  * feed's did-not-land card, as a change taken under its seal is.

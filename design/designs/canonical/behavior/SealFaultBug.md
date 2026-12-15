@@ -22,7 +22,7 @@ WHEN press Try again GIVEN the same refusal answers -> the notice stays as it wa
 
 WHEN press Try again GIVEN no answer reaches the seal -> the fault line and Retry take the commit's place
 
-WHEN press Try again GIVEN the write rule refuses -> the notice You can't sign right now takes the commit's place AND nothing is staged or spent AND the draft is kept
+WHEN press Try again GIVEN the write rule refuses -> the notice You've reached the signing limit takes the commit's place AND nothing is staged or spent AND the draft is kept
 
 WHEN press Try again GIVEN the cited post turns out never to have landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it
 

@@ -429,7 +429,7 @@ export function FeedView({
   const search = useSearchParams();
   const outcome = composeOutcomeOf(search.get("compose"));
   const outcomeAt = composeNoticeAt(search.get("at"));
-  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:101) arrives
+  // A TAKEN PROFILE CHANGE THAT NEVER LANDED (ProfileEdit.md:103) arrives
   // here: the feed asks after the reader's waiting profile writes as it opens
   // — one read per waiting write, none when none waits — and the notice
   // stands until its Dismiss (`profile-change-fate.ts`).
@@ -446,7 +446,7 @@ export function FeedView({
   }, [reader, client, guard]);
   // THE `Didn't sign` ROWS (Feed.md:3; `didnt-sign/rows.ts`): the door card
   // counts the reader's own, and the feed's open sweeps them — one read per
-  // staged write, none for a row with nothing staged (DidntSign.md:45; jakob
+  // staged write, none for a row with nothing staged (DidntSign.md:31; jakob
   // 2026-12-11, seam 650 point 3). A row whose act expired turns into its
   // kind's did-not-land card where one is drawn (ComposeExpired.md:13): the
   // post's, carried as the wizard carries it, and the profile change's.

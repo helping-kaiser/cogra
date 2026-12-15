@@ -117,13 +117,14 @@ class EmptySignConfirmTest {
         assertThat(confirmed).isEqualTo(1)
     }
 
-    // EmptySignConfirm.md (round 21): the write rule's no — the quiet line
+    // EmptySignConfirm.md:39 (jakob 2026-12-15): the write rule's no — the olive band
     // where the fault line would stand, Set it anyway dimmed, never a Retry.
     @Test
-    fun theWriteRulesNoIsTheQuietLineTheActDimmedAndNoRetry() {
+    fun theWriteRulesNoIsTheOliveBandTheActDimmedAndNoRetry() {
         show(EmptySignPrompt(writeRule = true))
         compose.onNodeWithTag("${TAG}_empty_sign_write_rule")
-            .assertTextEquals("You can't sign right now. Nothing was signed or spent.")
+            .assertTextEquals("Signing limit reached for now. Nothing was signed or spent.")
+            .assertIsTheNoticeBand()
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertDoesNotExist()
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway").assertIsNotEnabled()
             .performClick()

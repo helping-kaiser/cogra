@@ -1,4 +1,4 @@
-// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:25-31, :43-45; seam
+// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:33-39, :57-59; seam
 // 650 point 2, jakob 2026-12-11). The page presses; this decides what is
 // signed, and it signs nothing else. web's twin is
 // `web/src/lib/didnt-sign/retry.ts`.
@@ -9,7 +9,7 @@
 //   signs and signs each write from the state it is in now. A write already
 //   relaying or landed answers done (the row leaves as taken); an approval
 //   that got no word back is re-sent, the same approval, never a second act
-//   (DidntSign.md:45). Android keeps no expectation at rest: the row's
+//   (DidntSign.md:59). Android keeps no expectation at rest: the row's
 //   feeder rebuilds it from the bytes it kept (`FeederContent`).
 // - `Unstaged` and `Kept` — a fresh signing only when nothing of the first
 //   try is alive on the server; when something is, that SAME signing is
@@ -19,7 +19,7 @@
 //   asked again; a feeder that cannot rebuild them leaves the row as it was,
 //   nothing signed. Only with nothing alive does the feeder sign afresh. A
 //   read that does not answer decides nothing and signs nothing.
-// - `None` — no Retry (DidntSign.md:37).
+// - `None` — no Retry (DidntSign.md:51).
 //
 // THE FEEDERS PLUG IN by Hilt multibinding: a later lane contributes its
 // [DidntSignFeeder] and its kind's [DidntSignKindHooks] `@IntoSet`; this
@@ -105,7 +105,7 @@ interface DidntSignFeeder {
     suspend fun signAfresh(row: DidntSignRow, signing: FreshSigning): RetryAnswer
 }
 
-/** What a kind's landing shows, the act's own (DidntSign.md:29). Contributed with `@Binds @IntoSet`. */
+/** What a kind's landing shows, the act's own (DidntSign.md:37). Contributed with `@Binds @IntoSet`. */
 interface DidntSignKindHooks {
     val kind: DidntSignKind
 
@@ -116,7 +116,7 @@ interface DidntSignKindHooks {
     suspend fun landed(row: DidntSignRow) = Unit
 }
 
-/** The feeder name a `Kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:63). */
+/** The feeder name a `Kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
 const val KEPT_BATCH_FEEDER = "keptBatch"
 
 /**

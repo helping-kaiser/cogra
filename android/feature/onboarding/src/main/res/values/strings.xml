@@ -43,7 +43,6 @@
     <string name="entry_sign_in">Already have an account? Sign in</string>
     <string name="entry_no_answer">That didn\'t send. Try again.</string>
     <string name="entry_not_through">That didn\'t go through. Try again.</string>
-    <string name="entry_rate_limited">Too many tries. Wait a little, then try again.</string>
 
     <string name="backup_title">Your key, your actor</string>
     <string name="backup_explainer">Your identity on the graph is a key that exists only on this phone. A recovery code lets you restore it if this phone is ever lost — we store only an encrypted copy that the code unlocks.</string>

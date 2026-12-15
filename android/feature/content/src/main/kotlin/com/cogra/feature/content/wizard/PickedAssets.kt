@@ -17,7 +17,6 @@ import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.media.awaitReady
-import com.cogra.domain.media.overPictureCap
 import com.cogra.domain.signing.known
 
 /** Records one asset's upload state without disturbing the others (D5). */
@@ -71,11 +70,10 @@ fun List<PickedAsset>.pickedPictures(
  * the same three-branch `when` over the outcome. Only the copy for a
  * refusal differed, so that is the parameter.
  *
- * THE STILL CAP IS SPENT HERE, on the encode's own bytes rather than on
- * the picked file: the pipeline downscales to 1080 and re-encodes to
- * WebP first, so this is the only weighing that matches what the server
- * measures — and it is what makes the refusal unreachable for an
- * ordinary camera photo instead of routine (HT-17).
+ * A picture is never weighed here: the pipeline downscales to 1080 and
+ * re-encodes to WebP first, far under the server's still cap, so a
+ * picture is never refused for its size (ComposeUploading.md, jakob
+ * 2026-12-11).
  */
 internal suspend fun uploadPicture(
     uri: String,
@@ -87,9 +85,6 @@ internal suspend fun uploadPicture(
 ): AssetUpload {
     val picture = processor.process(uri, crop)
         ?: return AssetUpload.Failed(unreadable)
-    // Never Retry (ComposeUploading.md, ReplyPictures.md; jakob 2026-12-09):
-    // the same source encodes to the same bytes, so the answer cannot change.
-    if (picture.overPictureCap()) return AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG, retryable = false)
     // READY answers here at once — no extra request: Android's own
     // uploads are always within target. `awaitReady` only starts
     // polling for the backstop case, a PROCESSING asset.
@@ -130,7 +125,7 @@ internal sealed interface FirstFrameStill {
  * cover's own leg.
  *
  * Everything that means "there is no still to keep" — no frame came
- * back, the frame is over the still cap, the server refused it — ends
+ * back, the server refused it — ends
  * [FirstFrameStill.Absent], never a failure the author meets: an error
  * about a picture they did not ask for, on a step they never saw, has no
  * way out worth offering. Only a transport fault is reported, because a
@@ -141,8 +136,7 @@ internal suspend fun uploadFirstFrame(
     video: VideoProcessor,
     media: MediaRepository,
 ): FirstFrameStill {
-    val still = video.firstFrame(uri)?.takeUnless { it.overPictureCap() }
-        ?: return FirstFrameStill.Absent
+    val still = video.firstFrame(uri) ?: return FirstFrameStill.Absent
     return when (val outcome = media.awaitReady(media.uploadMedia(still))) {
         is Outcome.Success -> if (outcome.value.state == MediaAssetState.READY) {
             FirstFrameStill.Stored(outcome.value.id)

@@ -2,6 +2,7 @@ package com.cogra.core.designsystem.v2.atom
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,20 +45,23 @@ fun HelpDialog(
         },
         text = {
             val showExact = LocalShowExactValues.current
-            Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
-                paragraphs.forEach { paragraph ->
-                    // A `cg-exact` tail paints in geek mode only; its
-                    // screen-reader twin says it either way.
-                    val (painted, spoken) = exactSpans(paragraph, showExact)
-                    Text(
-                        text = painted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = if (painted == spoken) {
-                            Modifier
-                        } else {
-                            Modifier.semantics { contentDescription = spoken }
-                        },
-                    )
+            // Every text a `?` shows is selectable (design/readme.md §4, jakob 2026-12-11, b2).
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
+                    paragraphs.forEach { paragraph ->
+                        // A `cg-exact` tail paints in geek mode only; its
+                        // screen-reader twin says it either way.
+                        val (painted, spoken) = exactSpans(paragraph, showExact)
+                        Text(
+                            text = painted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = if (painted == spoken) {
+                                Modifier
+                            } else {
+                                Modifier.semantics { contentDescription = spoken }
+                            },
+                        )
+                    }
                 }
             }
         },

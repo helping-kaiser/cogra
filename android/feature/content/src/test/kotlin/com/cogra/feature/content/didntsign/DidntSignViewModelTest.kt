@@ -117,10 +117,10 @@ class DidntSignViewModelTest {
         assertThat(byName.getValue("again").line).isEqualTo(DidntSignLine.FAILED_AGAIN)
         assertThat(byName.getValue("noWord").line).isEqualTo(DidntSignLine.NO_WORD_BACK)
         assertThat(byName.getValue("picture").line).isEqualTo(DidntSignLine.PICTURE_REFUSED)
-        // The refused picture: no Retry, and its row opens Edit profile (DidntSign.md:37, :39).
+        // The refused picture: no Retry, and its row opens Edit profile (DidntSign.md:51, :53).
         assertThat(byName.getValue("picture").retry).isFalse()
         assertThat(byName.getValue("picture").door).isEqualTo(DidntSignDoor.EDIT_PROFILE)
-        // Every other row opens nothing; Retry is their way back (DidntSign.md:35).
+        // Every other row opens nothing; Retry is their way back (DidntSign.md:47).
         assertThat(byName.filterKeys { it != "picture" }.values.map { it.door }).containsExactly(null, null, null)
         assertThat(byName.filterKeys { it != "picture" }.values.map { it.retry }).containsExactly(true, true, true)
     }
