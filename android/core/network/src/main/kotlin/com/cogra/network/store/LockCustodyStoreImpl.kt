@@ -58,6 +58,7 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         names(slot(account)).filterNot { isControl(account, it) } +
             listOfNotNull(composeDraftKey(account).takeIf { it in this }) +
             listOfNotNull(keptPicksKey(account).takeIf { it in this }) +
+            listOfNotNull(didntSignKey(account).takeIf { it in this }) +
             names(composeSealedPrefix(account))
 
     /** Draft rows lock as `draft`; everything in the identity slot as `identity`. */

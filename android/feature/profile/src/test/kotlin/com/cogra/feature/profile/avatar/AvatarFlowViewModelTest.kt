@@ -12,6 +12,13 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.UserError
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignMark
+import com.cogra.domain.didntsign.DidntSignRetry
+import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.didntsign.DidntSignState
+import com.cogra.domain.didntsign.NewDidntSignRow
+import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
 import com.cogra.domain.media.PICTURE_MAX_BYTES
@@ -26,11 +33,13 @@ import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.InMemoryDidntSignStore
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingMediaRepository
 import com.cogra.domain.testing.ThrowingProfileRepository
+import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.faithfulProfileUpdate
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
@@ -38,6 +47,7 @@ import com.cogra.feature.profile.ProfileChangeLine
 import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
 import com.cogra.feature.profile.SealGate
+import com.cogra.feature.profile.keptOf
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -143,7 +153,9 @@ class AvatarFlowViewModelTest {
     private val processor = ScriptedProcessor()
     private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
     private val signedProfile = SignedProfile(session, TestScope(dispatcher))
-    private val changes = ProfileChanges(session, TestScope(dispatcher))
+    private val didntSignStore = InMemoryDidntSignStore()
+    private val rows = DidntSignRows(didntSignStore, ThrowingWriteRepository())
+    private val changes = ProfileChanges(session, TestScope(dispatcher), rows, ProfileChangeNotLanded(session))
 
     private fun viewModel() = AvatarFlowViewModel(
         profiles,
@@ -648,27 +660,10 @@ class AvatarFlowViewModelTest {
         assertThat(landed).hasSize(1)
     }
 
-    /** Airplane mode after Close: `That didn't sign.` under the head, the old head kept (:69). */
-    @Test
-    fun aClosedChangeThatDidNotSignStandsUnderTheHead() = runTest(dispatcher) {
-        media.gate = CompletableDeferred()
-        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
-        val store = ViewModelStore()
-        val vm = startedAtSeal(vm = stored(store))
-        vm.seal.onSign()
-        // viewModelScope runs on Main.immediate on a device: the act starts at the press.
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.seal.onLeave()
-        store.clear()
-        media.gate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
+    // -- A CLOSED CHANGE THAT DID NOT GO THROUGH IS A ROW (AvatarSeal.md:73-77) --
 
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
-        assertThat(signedProfile.laid.value).isNull()
-    }
-
-    /** Closed on a press whose upload then failed in transport: the head's line, `That didn't sign.` + Retry. */
-    private fun closedOnAFailedUpload(outcome: Outcome<MediaAssetView>): AvatarFlowViewModel {
+    /** Pressed, then closed while the upload still runs: the seal is gone, the act goes on. */
+    private fun closedWhileUploading(outcome: Outcome<MediaAssetView> = Outcome.Success(fakeUpload("m1"))) {
         media.gate = CompletableDeferred()
         media.outcome = outcome
         val store = ViewModelStore()
@@ -677,67 +672,117 @@ class AvatarFlowViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         vm.seal.onLeave()
         store.clear()
+        dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    private fun answerTheUpload() {
         media.gate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
         media.gate = null
-        return vm
     }
 
-    // THE HEAD'S RETRY SIGNS THE CHANGE AGAIN (DidntSign.md:23), its picture
-    // uploaded again first when it never reached CoGra (AvatarSeal.md:23): on
-    // main it awaited the same failed upload and answered at once, uploading
-    // nothing — a Retry that could never work.
+    /** Seam 650 point 1: written down at Close, before any answer — an entry, never a row. */
     @Test
-    fun theHeadsRetryUploadsAPictureThatNeverArrivedAndSignsIt() = runTest(dispatcher) {
-        closedOnAFailedUpload(Outcome.Failed(IOException("down")))
-        assertThat(media.calls).isEqualTo(1)
+    fun closeWritesTheInFlightEntryAtOnceBeforeAnyAnswerAndNoRow() = runTest(dispatcher) {
+        closedWhileUploading()
+        val entry = didntSignStore.entries(TEST_PROFILE_ID).single().row
+        assertThat(entry.state).isEqualTo(DidntSignState.IN_FLIGHT)
+        assertThat(entry.kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
+        assertThat(entry.name).isEqualTo("Jakob")
+        assertThat(entry.mark).isEqualTo(DidntSignMark.Person("jakob", null))
+        assertThat(rows.rows(TEST_PROFILE_ID)).isEmpty()
+        assertThat(line()).isEqualTo(ProfileChangeLine.Signing)
+        // Nothing prepared or signed before the answer.
         assertThat(profiles.prepareCalls).isEqualTo(0)
-        val failed = line() as ProfileChangeLine.Failed
-
-        media.outcome = Outcome.Success(fakeUpload("m2"))
-        failed.retry()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertThat(media.calls).isEqualTo(2)
-        assertThat(profiles.lastAvatar).isEqualTo(MediaFieldUpdate.Set("m2"))
-        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m2", "https://media/m2")))
-        assertThat(line()).isNull()
     }
 
-    // A second Retry after a second failure uploads again; a picture that
-    // arrived on a Retry is never sent twice.
+    /** Airplane mode after Close (:73): no line under the head, the old head kept, a row. */
     @Test
-    fun eachRetryUploadsOnlyWhileThePictureHasNotArrived() = runTest(dispatcher) {
-        closedOnAFailedUpload(Outcome.Failed(IOException("down")))
-        (line() as ProfileChangeLine.Failed).retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(media.calls).isEqualTo(2)
-
-        media.outcome = Outcome.Success(fakeUpload("m3"))
+    fun aClosedChangeThatDidNotSignIsARowAndNoLineStandsUnderTheHead() = runTest(dispatcher) {
         profiles.prepareOutcome = Outcome.Failed(IOException("down"))
-        (line() as ProfileChangeLine.Failed).retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(media.calls).isEqualTo(3)
-        assertThat(profiles.prepareCalls).isEqualTo(1)
+        closedWhileUploading()
+        answerTheUpload()
 
-        profiles.prepareOutcome = null
-        (line() as ProfileChangeLine.Failed).retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(media.calls).isEqualTo(3)
-        assertThat(laid()?.avatar).isEqualTo(Setting(SignedPicture("m3", "https://media/m3")))
+        assertThat(line()).isNull()
+        assertThat(signedProfile.laid.value).isNull()
+        val row = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
+        // Nothing staged: it keeps what a fresh signing needs — the asset up, the
+        // fields it re-stated for the prepare (seam 650 point 2).
+        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
+        val kept = keptOf(row)
+        assertThat(kept?.asset?.mediaId).isEqualTo("m1")
+        assertThat(kept?.sent?.bio).isEqualTo("Old bio")
     }
 
-    // A picture the server refused is never sent again (AvatarSeal.md:77).
+    /** The picture never went up after Close: the row keeps the framed bytes for one upload more. */
     @Test
-    fun theHeadsRetryNeverResendsARefusedPicture() = runTest(dispatcher) {
-        closedOnAFailedUpload(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
-        (line() as ProfileChangeLine.Failed).retry()
-        dispatcher.scheduler.advanceUntilIdle()
+    fun aPictureThatNeverWentUpAfterCloseIsARowKeepingItsFramedBytes() = runTest(dispatcher) {
+        closedWhileUploading(Outcome.Failed(IOException("down")))
+        answerTheUpload()
 
+        val row = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(row.state).isEqualTo(DidntSignState.FAILED)
+        val kept = keptOf(row)
+        assertThat(kept?.picture).isEqualTo(ProcessedPicture(ByteArray(4), 100, 100))
+        assertThat(kept?.asset).isNull()
+        assertThat(profiles.prepareCalls).isEqualTo(0)
+    }
+
+    /** The server refused the picture after Close (:77; DidntSign.md:37). */
+    @Test
+    fun aPictureRefusedAfterCloseIsOnePictureDidntUploadWithNoRetryAndNothingSigned() = runTest(dispatcher) {
+        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
+        answerTheUpload()
+
+        val row = rows.rows(TEST_PROFILE_ID).single()
+        assertThat(row.state).isEqualTo(DidntSignState.PICTURE_REFUSED)
+        assertThat(row.retry).isEqualTo(DidntSignRetry.None)
         assertThat(media.calls).isEqualTo(1)
         assertThat(profiles.prepareCalls).isEqualTo(0)
         assertThat(signedProfile.laid.value).isNull()
+        assertThat(line()).isNull()
     }
+
+    /** DidntSign.md:39: the refused picture's row leaves at the next profile change, and no other row. */
+    @Test
+    fun theRefusedPicturesRowLeavesAtTheNextProfileChangeAndNoOtherRow() = runTest(dispatcher) {
+        closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
+        answerTheUpload()
+        assertThat(rows.rows(TEST_PROFILE_ID).map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
+        rows.add("account-b", refusedPictureRow(), DidntSignState.PICTURE_REFUSED)
+
+        // The next change: pressed, closed, not through.
+        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
+        closedWhileUploading()
+        answerTheUpload()
+
+        // The refused picture's row left; the new change's row stands; another
+        // account's refused picture is never touched by this account's change.
+        assertThat(rows.rows(TEST_PROFILE_ID).map { it.state }).containsExactly(DidntSignState.FAILED)
+        assertThat(rows.rows("account-b").map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
+    }
+
+    /** DidntSign.md:13: a failure while the seal is still open keeps the seal's own line. */
+    @Test
+    fun aFailureWhileTheSealIsOpenStaysOnTheSealAndWritesNothingDown() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Failed(IOException("down"))
+        val vm = startedAtSeal()
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.Offline)
+        assertThat(didntSignStore.entries(TEST_PROFILE_ID)).isEmpty()
+        assertThat(line()).isNull()
+    }
+
+    private fun refusedPictureRow() = NewDidntSignRow(
+        DidntSignKind.PROFILE_CHANGE,
+        "Bea",
+        DidntSignMark.Person("bea", null),
+        pressedAt = 1L,
+        retry = DidntSignRetry.None,
+    )
 
     @Test
     fun aSealLeftUnpressedSignsNothing() = runTest(dispatcher) {

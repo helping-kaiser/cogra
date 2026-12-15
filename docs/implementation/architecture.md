@@ -188,6 +188,10 @@ The public-facing binary. Responsibilities:
 - Starts the Axum HTTP server
 - Hosts the async-graphql schema at `/graphql`
 - Hosts the GraphQL playground at `/playground` (dev only)
+- Bounds the work in flight before any GraphQL parse: a cap on
+  requests served at once, a total time for every request but an
+  upload, and an idle bound on every request body
+  ([api-spec.md "The HTTP stack bounds the work in flight"](api-spec.md#the-http-stack-bounds-the-work-in-flight))
 - Orchestrates the write path (prepare → seal → approve →
   confirm) and the read paths; owns the L1 boundary interface
 - Calls `postgres-store` to fulfill resolvers
@@ -255,7 +259,10 @@ crate behind a small GraphQL schema of its own — `rank` and
 from. It fetches the viewer's slice and the governed ranking
 parameters back from the api as any anonymous reader (`API_URL`) and
 listens on `RANKER_BIND`. It holds no session, no database handle, no
-secret and no state, and it is never a dependency of `api`.
+secret and no state, and it is never a dependency of `api`. Its HTTP
+surface carries two of the api's bounds, for its one caller: a cap on
+requests served at once and a total time per request
+(`RANKER_SERVE_MAX_IN_FLIGHT`, `RANKER_SERVE_TIMEOUT_MS`).
 
 ### `android/`
 

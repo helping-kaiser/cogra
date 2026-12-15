@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.compose.ComposeDraftStore
+import com.cogra.domain.didntsign.DidntSignStore
+import com.cogra.domain.didntsign.ViewerStagedWritesRepository
 import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.feed.CommittedFilterStore
@@ -96,10 +98,12 @@ import com.cogra.network.repo.FeedRepositoryImpl
 import com.cogra.network.repo.TraceRepositoryImpl
 import com.cogra.network.store.CommittedFilterStoreImpl
 import com.cogra.network.store.KeptPickStoreImpl
+import com.cogra.network.store.DidntSignStoreImpl
 import com.cogra.network.store.ReaderDefaultStoreImpl
 import com.cogra.network.store.ExploreDeviceStoreImpl
 import com.cogra.network.store.SeenRecordStoreImpl
 import com.cogra.network.repo.WriteRepositoryImpl
+import com.cogra.network.repo.ViewerStagedWritesRepositoryImpl
 import com.cogra.network.store.ComposeDraftStoreImpl
 import com.cogra.network.store.SealedDraftStoreImpl
 import com.cogra.network.store.DeviceDataImpl
@@ -320,6 +324,12 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun keptPickStore(impl: KeptPickStoreImpl): KeptPickStore
+
+    @Binds
+    abstract fun didntSignStore(impl: DidntSignStoreImpl): DidntSignStore
+
+    @Binds
+    abstract fun viewerStagedWritesRepository(impl: ViewerStagedWritesRepositoryImpl): ViewerStagedWritesRepository
 
     @Binds
     abstract fun keptPreviewRepository(impl: KeptPreviewRepositoryImpl): KeptPreviewRepository

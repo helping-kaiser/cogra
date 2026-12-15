@@ -1,6 +1,8 @@
 package com.cogra.feature.profile
 
 import com.cogra.domain.Outcome
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -83,15 +85,19 @@ class ProfileChangeAccountTest : ProfileEditHarness() {
         assertThat(writes.submits).isEmpty()
         assertThat(signedProfile.laid.value).isNull()
         // Nothing is drawn under B's head. Stopped by the owner guard, the act
-        // signed nothing: it is A's failed line, standing under A's head again
-        // (Profile.md:101, "until Retry or the next change" — a switch is neither).
+        // signed nothing: it is A's row, standing under A alone (SignOutConfirm.md:41).
+        // Stopped before its staging was written, it keeps the change itself: its
+        // Retry reads the server first and adopts the batch the prepare staged.
         assertThat(line()).isNull()
+        assertThat(rowsOf("account-b")).isEmpty()
+        val row = rowsOf().single()
+        assertThat(row.retry).isInstanceOf(DidntSignRetry.Unstaged::class.java)
         switchTo(TEST_PROFILE_ID)
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
+        assertThat(line()).isNull()
     }
 
     @Test
-    fun aRetryHeldPastASwitchDoesNothing() = runTest(dispatcher) {
+    fun aClosedChangesRowStandsUnderTheAccountThatPressedItAlone() = runTest(dispatcher) {
         writes.submitGate = CompletableDeferred()
         writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
@@ -100,58 +106,20 @@ class ProfileChangeAccountTest : ProfileEditHarness() {
         vm.save()
         dispatcher.scheduler.advanceUntilIdle()
         vm.seal.onBack()
-        writes.submitGate?.complete(Unit)
-        dispatcher.scheduler.advanceUntilIdle()
-        val failed = line() as ProfileChangeLine.Failed
-        assertThat(writes.submits).hasSize(1)
-
-        // The line goes at the switch; its Retry, held by a composition, is pressed under B.
+        // The wait stands under A's head only.
         switchTo("account-b")
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(line()).isNull()
-        writes.submitGate = null
-        writes.submitOutcome = null
-        failed.retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(writes.submits).hasSize(1)
-        assertThat(signedProfile.laid.value).isNull()
-
-        // Back on A the line stands again (Profile.md:101: a switch is neither Retry
-        // nor the next change), and its Retry signs once, under A, the same preparation.
-        switchTo(TEST_PROFILE_ID)
-        dispatcher.scheduler.advanceUntilIdle()
-        val again = line() as ProfileChangeLine.Failed
-        again.retry()
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(writes.submits).hasSize(2)
-        assertThat(profiles.prepareCalls).isEqualTo(1)
-        assertThat(line()).isNull()
-        assertThat(signedProfile.laid.value).isNotNull()
-    }
-
-    @Test
-    fun aFailedLineIsHiddenUnderAnotherAccountAndStandsAgainUnderItsOwn() = runTest(dispatcher) {
-        writes.submitGate = CompletableDeferred()
-        writes.submitOutcome = Outcome.Failed(IOException("offline"))
-        val vm = viewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onBioChange("Hello")
-        vm.save()
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.seal.onBack()
         writes.submitGate?.complete(Unit)
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
 
-        switchTo("account-b")
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isNull()
-        switchTo(null)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isNull()
+        assertThat(rowsOf("account-b")).isEmpty()
+        assertThat(rowsOf().map { it.kind }).containsExactly(DidntSignKind.PROFILE_CHANGE)
+        assertThat(writes.submits).hasSize(1)
         switchTo(TEST_PROFILE_ID)
         dispatcher.scheduler.advanceUntilIdle()
-        assertThat(line()).isInstanceOf(ProfileChangeLine.Failed::class.java)
+        // No line under A's head either: the row is the change's only place (Profile.md:127).
+        assertThat(line()).isNull()
     }
 
     @Test

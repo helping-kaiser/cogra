@@ -11,7 +11,10 @@ use sqlx::PgPool;
 use api::schema::types::{
     DEFAULT_PAGE_SIZE, FOLD_LIST_BOUND, MAX_PAGE_SIZE, connection_cost, offset_connection,
 };
-use api::schema::{ApiSchema, QueryBudgets, build_with};
+use api::schema::{
+    ApiSchema, COMPLEXITY_CEILING, QueryBudgets, REACH_READ_COST, REACH_READS_PER_REQUEST,
+    build_with, reach_read_cost,
+};
 
 mod rig;
 
@@ -527,6 +530,102 @@ async fn the_feed_ranking_selection_fits_the_release_budget(pool: PgPool) {
     } }";
     let response = execute(&schema(pool, QueryBudgets::release()), query).await;
     assert!(response.errors.is_empty(), "{:?}", response.errors);
+}
+
+/// One reach read each, with the smallest selection its type allows, so
+/// a request of several prices at little more than the reach reads
+/// themselves.
+const REACH_READS: [&str; 4] = [
+    "feedSlice(viewer: \"00000000-0000-0000-0000-000000000000\") { asOfEpoch }",
+    "feedRanking(viewer: \"00000000-0000-0000-0000-000000000000\") { asOfEpoch }",
+    "feedTrace(viewer: \"00000000-0000-0000-0000-000000000000\",
+               target: \"00000000-0000-0000-0000-000000000000\") { score }",
+    "search(query: \"a\", order: RANKED,
+            viewer: \"00000000-0000-0000-0000-000000000000\", first: 1) { totalCount }",
+];
+
+/// `count` aliases of one read in one request.
+fn aliased(read: &str, count: usize) -> String {
+    let fields: Vec<String> = (0..count).map(|i| format!("r{i}: {read}")).collect();
+    format!("{{ {} }}", fields.join("\n"))
+}
+
+/// A reach read walks the viewer's whole reach or relays to the ranker
+/// container, so aliases must not multiply it inside one request: one
+/// past the cap is too complex under both postures, whichever reach
+/// read it is and however the reads are mixed.
+///
+/// One request carries at most two reach reads, whatever the aliases or the mix.
+/// ´claim:budgets:a-request-carries-at-most-two-reach-reads´
+#[sqlx::test(migrations = "../../migrations")]
+async fn reach_reads_past_the_cap_are_too_complex(pool: PgPool) {
+    let over = REACH_READS_PER_REQUEST + 1;
+    for budgets in [QueryBudgets::release(), QueryBudgets::dev()] {
+        let schema = schema(pool.clone(), budgets);
+        for read in REACH_READS {
+            let response = execute(&schema, &aliased(read, over)).await;
+            assert_eq!(first_error(&response), "Query is too complex.", "{read}");
+        }
+        let mixed = format!(
+            "{{ a: {} b: {} c: {} }}",
+            REACH_READS[0], REACH_READS[2], REACH_READS[3]
+        );
+        let response = execute(&schema, &mixed).await;
+        assert_eq!(first_error(&response), "Query is too complex.", "mixed");
+    }
+}
+
+/// A ranked order bound through a variable is priced like a literal
+/// one: the price reads the request's variables, so the order cannot
+/// hide behind them.
+///
+/// (´claim:budgets:a-request-carries-at-most-two-reach-reads´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_ranked_order_from_a_variable_is_priced(pool: PgPool) {
+    let schema = schema(pool, QueryBudgets::release());
+    let read = "search(query: \"a\", order: $order,
+                       viewer: \"00000000-0000-0000-0000-000000000000\", first: 1) { totalCount }";
+    let fields: Vec<String> = (0..=REACH_READS_PER_REQUEST)
+        .map(|i| format!("r{i}: {read}"))
+        .collect();
+    let query = format!("query Q($order: ReadOrder) {{ {} }}", fields.join("\n"));
+    let request = async_graphql::Request::new(query)
+        .variables(async_graphql::Variables::from_json(
+            serde_json::json!({ "order": "RANKED" }),
+        ))
+        .data(Option::<api::auth::Viewer>::None);
+    let response = schema.execute(request).await;
+    assert_eq!(first_error(&response), "Query is too complex.");
+}
+
+/// Up to the cap, reach reads still pass validation — the empty mirror
+/// answers each with null before any ranker is asked — and a search
+/// newest first is no reach read at all, so three of them pass.
+///
+/// (´claim:budgets:a-request-carries-at-most-two-reach-reads´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn reach_reads_up_to_the_cap_and_newest_searches_pass(pool: PgPool) {
+    let schema = schema(pool, QueryBudgets::release());
+    for read in &REACH_READS[..3] {
+        let response = execute(&schema, &aliased(read, REACH_READS_PER_REQUEST)).await;
+        assert!(response.errors.is_empty(), "{read}: {:?}", response.errors);
+    }
+    let newest = "search(query: \"a\", order: NEWEST, first: 1) { totalCount }";
+    let response = execute(&schema, &aliased(newest, REACH_READS_PER_REQUEST + 1)).await;
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+}
+
+/// The reach price is a share of the ceiling: the cap's worth fits with
+/// room for its selections, and one more does not fit at all.
+///
+/// (´claim:budgets:a-request-carries-at-most-two-reach-reads´)
+#[test]
+fn the_reach_price_admits_exactly_the_cap() {
+    const { assert!(REACH_READ_COST * REACH_READS_PER_REQUEST < COMPLEXITY_CEILING) };
+    const { assert!(REACH_READ_COST * (REACH_READS_PER_REQUEST + 1) > COMPLEXITY_CEILING) };
+    assert_eq!(reach_read_cost(7), REACH_READ_COST + 7);
+    assert_eq!(QueryBudgets::release().complexity, COMPLEXITY_CEILING);
+    assert_eq!(QueryBudgets::dev().complexity, COMPLEXITY_CEILING);
 }
 
 /// Pricing follows the slice math: `first` wins when both are present,

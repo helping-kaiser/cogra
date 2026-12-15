@@ -12,6 +12,8 @@ import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
+import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -20,6 +22,7 @@ import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.InMemoryDidntSignStore
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.ThrowingMediaProcessor
@@ -163,7 +166,18 @@ abstract class ProfileEditHarness {
     protected val processor = ScriptedProcessor()
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
     protected val signedProfile = SignedProfile(session, TestScope(dispatcher))
-    protected val changes = ProfileChanges(session, TestScope(dispatcher))
+
+    /** The `Didn't sign` rows a closed change writes, over an in-memory store with the real one's laws. */
+    protected val didntSignStore = InMemoryDidntSignStore()
+    protected val rows = DidntSignRows(didntSignStore, writes)
+    protected val notLanded = ProfileChangeNotLanded(session)
+    protected val changes = ProfileChanges(session, TestScope(dispatcher), rows, notLanded)
+
+    /** The account's rows as custody holds them now (in-flight entries are no rows). */
+    protected suspend fun rowsOf(account: String = TEST_PROFILE_ID) = rows.rows(account)
+
+    /** Every entry of the account, in-flight ones included. */
+    protected suspend fun entriesOf(account: String = TEST_PROFILE_ID) = didntSignStore.entries(account)
 
     protected fun viewModel() = ProfileEditViewModel(
         profiles,

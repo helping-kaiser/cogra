@@ -2,34 +2,22 @@ package com.cogra.feature.profile.avatar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
-import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
-import com.cogra.domain.media.overPictureCap
-import com.cogra.domain.profile.Setting
-import com.cogra.domain.profile.SignedPicture
+import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
-import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.repo.ProfileRepository
-import com.cogra.domain.signing.Expectation
-import com.cogra.domain.signing.NoActorKeyException
-import com.cogra.domain.signing.SentProfile
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
-import com.cogra.domain.signing.known
-import com.cogra.domain.signing.profileExpectation
-import com.cogra.domain.signing.profileUpdate
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.ProfileChangeOutcome
+import com.cogra.feature.profile.ProfileChangeSeed
 import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
-import com.cogra.feature.profile.StillPressing
-import com.cogra.feature.profile.outcomeOfUntaken
-import com.cogra.feature.profile.refusalOf
+import com.cogra.feature.profile.seed
+import com.cogra.feature.profile.standingSeed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -49,8 +37,9 @@ import javax.inject.Inject
  * **The seal is not decoration.** A profile update is a signed act, so the
  * picture's seal signs through the same [ProfileChanges] the edit's seal does:
  * from the press the change goes on whatever happens to the seal
- * (AvatarSeal.md:31, :65), its wait and its answer then stand under the
- * profile's head (:67-:73), and it signs only for the account that pressed.
+ * (AvatarSeal.md:69), its wait then stands under the profile's head (:71) and
+ * a failure after Close is a row on Didn't sign (:73-77), and it signs only for
+ * the account that pressed.
  *
  * The picture uploads on leaving the crop stage, which is where the bytes
  * stop changing. The seal waits on the upload: a press while it runs is taken
@@ -78,6 +67,14 @@ class AvatarFlowViewModel @Inject constructor(
     /** The running or last upload's answer, which a press waits on. */
     @Volatile
     private var attempt: Deferred<AvatarUpload> = CompletableDeferred(AvatarUpload.Idle)
+
+    /** The framed bytes of the running or last upload, once processed: what a closed change's row keeps. */
+    @Volatile
+    private var framed: ProcessedPicture? = null
+
+    /** The profile as it stood when the seal opened: what a closed change's row is named by. */
+    @Volatile
+    private var standing: ProfileChangeSeed? = null
 
     /**
      * A new pick starts the flow afresh. The route hands its pick in again
@@ -144,13 +141,20 @@ class AvatarFlowViewModel @Inject constructor(
         // before it started.
         _state.value = next
         startUpload()
+        // The seal opens over the reader's own profile: read as it stands, so
+        // a change closed on can name its row without a read at Close.
+        if (standing == null) {
+            viewModelScope.launch {
+                (profiles.myProfile() as? Outcome.Success)?.value?.let { standing = it.seed() }
+            }
+        }
     }
 
     /**
      * The arrow, Back and the system gesture. Before the press, one stage back
-     * (AvatarSeal.md:57-59), and only the first stage reports "not handled" so
+     * (AvatarSeal.md:61), and only the first stage reports "not handled" so
      * the route leaves. From the press they close the seal and the change goes
-     * on (:65): "not handled", so the route leaves.
+     * on (:69): "not handled", so the route leaves.
      */
     fun onBack(): Boolean {
         if (_state.value.signing) {
@@ -162,30 +166,33 @@ class AvatarFlowViewModel @Inject constructor(
         return true
     }
 
-    /** The seal's commit and its ways out (AvatarSeal.md:13-65): the seal is its own stage. */
+    /** The seal's commit and its ways out (AvatarSeal.md:13-69): the seal is its own stage. */
     val seal = SealCommit()
 
     inner class SealCommit internal constructor() {
         /**
          * `Sign the change`: refuses a second press until the signing answers
          * (:25). The signing runs in [ProfileChanges] from the press, its wait
-         * for the upload included, so a seal closed on it never cancels it (:31).
+         * for the upload included, so a seal closed on it never cancels it (:69).
          */
         fun onSign() {
             if (!_state.value.canSign) return
             _state.update { it.copy(signing = true, fault = null) }
+            val pending = attempt
             val act = AvatarChangeSigning(
-                upload = attempt,
-                uploadAgain = framedUpload(_state.value),
+                upload = { pending.await() },
+                framed = { framed },
                 deps = AvatarSigningDeps(profiles, signer, signedProfile, identity),
             )
+            val profiles = profiles
+            val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             viewModelScope.launch {
-                val outcome = changes.sign(act::sign)
+                val outcome = changes.sign(seed, act::sign)
                 _state.update { it.answered(outcome) }
             }
         }
 
-        /** The header X: the flow is left (:61), or, from the press, the seal closes and the change goes on (:65). */
+        /** The header X: the flow is left (:65), or, from the press, the seal closes and the change goes on (:69). */
         fun onLeave() {
             if (_state.value.signing) changes.close()
         }
@@ -203,34 +210,24 @@ class AvatarFlowViewModel @Inject constructor(
         }
     }
 
-    /**
-     * One upload of the picture framed in [state], as values only: the act
-     * may outlive this ViewModel and sends it again from the head's Retry.
-     */
-    private fun framedUpload(state: AvatarFlowState): suspend () -> AvatarUpload {
-        val uri = state.uri
-        val crop = state.crop ?: CropSpec(targetRatio = AVATAR_RATIO)
-        val processor = processor
-        val media = media
-        return { uri?.let { uploaded(it, crop, processor, media) } ?: AvatarUpload.Refused(UNREADABLE) }
-    }
-
     private fun startUpload() {
         val current = _state.value
-        current.uri ?: return
+        val uri = current.uri ?: return
         if (current.upload is AvatarUpload.Done) return
         upload?.cancel()
         _state.update { it.copy(upload = AvatarUpload.Running) }
         val answer = CompletableDeferred<AvatarUpload>()
         attempt = answer
-        val send = framedUpload(current)
+        val crop = current.crop ?: CropSpec(targetRatio = AVATAR_RATIO)
+        val processor = processor
+        val media = media
         upload = appScope.launch {
-            val next = send()
+            val next = uploaded(uri, crop, processor, media) { picture -> if (attempt === answer) framed = picture }
             _state.update { if (attempt === answer) it.copy(upload = next) else it }
             answer.complete(next)
         }.also { job ->
             // A cancelled upload answers too, so a press never waits on it for ever.
-            job.invokeOnCompletion { answer.complete(AvatarUpload.Failed(TRANSPORT)) }
+            job.invokeOnCompletion { answer.complete(AvatarUpload.Failed(TRANSPORT_CANCELLED)) }
         }
     }
 
@@ -238,8 +235,9 @@ class AvatarFlowViewModel @Inject constructor(
 
     /**
      * The seal can go without Back or the X — a sign-out clears the whole stack
-     * — and a pressed change still goes on, its answer the head's (:65-:73).
-     * Unpressed, the upload has nobody to answer and stops with the seal.
+     * — and a pressed change still goes on, its answer the head's and the
+     * row's (:69-:77). Unpressed, the upload has nobody to answer and stops
+     * with the seal.
      */
     override fun onCleared() {
         if (_state.value.signing) changes.close() else upload?.cancel()
@@ -252,148 +250,21 @@ private const val AVATAR_RATIO = 1f
 /** How often a held crop asks whether the last change has landed: one epoch close (deployment.md, 3 s). */
 internal const val SETTLING_POLL_MS = 3_000L
 
-private const val UNREADABLE = "That file could not be read as a picture."
-
-/** The sentence the composers say, word for word. */
-private const val TOO_BIG = "That picture is too big — a picture can be up to 10 MB."
-
-private const val REFUSED = "The server would not take that picture."
-private const val TRANSPORT = "The upload could not reach the server."
-
-/** One upload of the framed picture: refused before it leaves where it can never be taken. */
-private suspend fun uploaded(
-    uri: String,
-    spec: CropSpec,
-    processor: MediaProcessor,
-    media: MediaRepository,
-): AvatarUpload {
-    // The circle is a mask on a square: the stored bytes are the 1:1 crop,
-    // and every surface draws the circle over them.
-    val picture = processor.process(uri, spec) ?: return AvatarUpload.Refused(UNREADABLE)
-    // The same ten megabytes a post's media takes (HT-19, jakob's ruling): one
-    // asset kind through one `uploadMedia`, weighed on the encode's output like
-    // every other still.
-    if (picture.overPictureCap()) return AvatarUpload.Refused(TOO_BIG)
-    // A profile picture carries no description: it is not content a reader
-    // reads, and the monogram is its stated fallback.
-    return when (val outcome = media.uploadMedia(picture)) {
-        is Outcome.Success -> AvatarUpload.Done(outcome.value.id, outcome.value.known(), outcome.value.url)
-        is Outcome.Refused -> AvatarUpload.Refused(outcome.errors.firstOrNull()?.message ?: REFUSED)
-        is Outcome.Failed -> AvatarUpload.Failed(TRANSPORT)
-    }
-}
+private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 
 /** The seal as the signing's answer leaves it. */
 private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
-    ProfileChangeOutcome.UploadFailed -> copy(signing = false)
+    ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.PictureRefused -> copy(signing = false)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
-    // A picture-only change sets no name: a refusal of one is no reading of this seal's.
-    ProfileChangeOutcome.Bug, ProfileChangeOutcome.NameReserved -> copy(signing = false, fault = ProfileSealFault.Bug)
+    // A picture-only change sets no name: a refusal of one is no reading of this
+    // seal's. An expiry on the open seal keeps today's reading, the bug notice.
+    ProfileChangeOutcome.Bug, ProfileChangeOutcome.NameReserved, ProfileChangeOutcome.Expired ->
+        copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
-}
-
-/** What the picture's signing signs with. */
-private class AvatarSigningDeps(
-    val profiles: ProfileRepository,
-    val signer: WriteSigner,
-    val head: SignedProfile,
-    val identity: IdentityStore,
-)
-
-/**
- * One signing of the new picture: wait for its upload, re-state the profile
- * as it stands beside it, sign, and — taken — lay the picture over the head
- * (AvatarSeal.md:37). It holds values only, never the ViewModel: it may
- * outlive it, and it is what the head's Retry signs again.
- */
-private class AvatarChangeSigning(
-    /** The seal's own upload, which the press waits on. */
-    private var upload: Deferred<AvatarUpload>,
-    /** The same framed picture, uploaded again. */
-    private val uploadAgain: suspend () -> AvatarUpload,
-    private val deps: AvatarSigningDeps,
-) {
-    /** Runs so far. [ProfileChanges] runs one act's signings one after another, never two at once. */
-    private var runs = 0
-
-    suspend fun sign(pressing: StillPressing): ProfileChangeOutcome = with(deps) {
-        val again = runs++ > 0
-        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
-        // Pressed GIVEN the key is not on this device: the notice, and nothing
-        // prepared or signed (:53).
-        if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
-        val picture = picture(again) as? AvatarUpload.Done ?: return ProfileChangeOutcome.UploadFailed
-        // `prepareProfileUpdate` takes the FULL intended field set — a null bio
-        // or website clears it — so a picture-only change re-states the rest
-        // as it stands now. A bare picture would silently wipe the bio.
-        val profile = when (val read = profiles.myProfile()) {
-            is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
-            is Outcome.Refused, is Outcome.Failed -> return ProfileChangeOutcome.Offline
-        }
-        val sent = SentProfile(
-            displayName = profile.displayName.value.orEmpty(),
-            bio = profile.bio.value,
-            websiteUrl = profile.websiteUrl.value,
-            avatar = MediaFieldUpdate.Set(picture.mediaId),
-        )
-        val prepared = when (
-            val outcome = profiles.prepareProfileUpdate(sent.displayName, sent.bio, sent.websiteUrl, sent.avatar)
-        ) {
-            is Outcome.Success -> outcome.value
-            is Outcome.Refused -> return refusalOf(outcome.errors)
-            is Outcome.Failed -> return ProfileChangeOutcome.Offline
-        }
-        // The account may have changed while the upload or the prepare ran.
-        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
-        signPrepared(prepared, sent, picture, profile.id)
-    }
-
-    /**
-     * The picture this run signs with. The press waits on the seal's own
-     * upload, and a failed one drops the press with nothing signed
-     * (AvatarSeal.md:21). A later run is the change signed again from its
-     * Retry: nothing of a failed act can have been taken, so it is signed
-     * again (DidntSign.md:23) — and a picture that never reached CoGra is
-     * uploaded again first, as the seal's own Retry does (AvatarSeal.md:23).
-     * A picture the server refused is never sent again (AvatarSeal.md:77).
-     */
-    private suspend fun picture(again: Boolean): AvatarUpload {
-        val held = upload.await()
-        if (!again || held !is AvatarUpload.Failed) return held
-        return uploadAgain().also { upload = CompletableDeferred(it) }
-    }
-
-    /** The prepared change, signed and — taken — laid over the head. */
-    private suspend fun signPrepared(
-        prepared: List<PreparedWriteView>,
-        sent: SentProfile,
-        picture: AvatarUpload.Done,
-        profileId: String,
-    ): ProfileChangeOutcome = with(deps) {
-        // One profile update on this device's own profile, its payload held to
-        // the fields it re-states and the avatar this device uploaded
-        // (PayloadExpectation.kt).
-        val ledger = picture.known?.let { mapOf(picture.mediaId to it) }.orEmpty()
-        val expected = profileExpectation(profileId, sent, ledger)
-        val signing = head.begin()
-        val results = try {
-            signer.sign(prepared, Expectation(listOf(profileUpdate(expected))))
-        } catch (_: NoActorKeyException) {
-            // The key went between the press and the signing: nothing was signed.
-            return ProfileChangeOutcome.KeyAbsent
-        }
-        if (!results.all { it is WriteResult.Done }) return outcomeOfUntaken(results)
-        // Taken: the fields re-stated beside it are not the change's, so only
-        // the picture is laid.
-        picture.url?.let {
-            head.lay(signing, profileId, SignedProfileFields(avatar = Setting(SignedPicture(picture.mediaId, it))))
-        }
-        ProfileChangeOutcome.Taken
-    }
 }

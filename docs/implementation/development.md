@@ -67,6 +67,9 @@ breaking the loop or the bound it sets.
 | `POSTGRES_PORT` | `5432` | Exposed host port |
 | `API_HOST` | `0.0.0.0` | API bind address |
 | `API_PORT` | `8080` | API bind port |
+| `API_MAX_IN_FLIGHT` | `256` | Requests `/graphql` and the upload part route serve at once, together ([api-spec.md "The HTTP stack bounds the work in flight"](api-spec.md#the-http-stack-bounds-the-work-in-flight)); a request past it is refused at once with 503 and `Retry-After`. Ten times the most honest use holds open — a feed opened, about ten requests, plus the ranker's eight slice reads. `/health` is outside it |
+| `API_REQUEST_TIMEOUT_SECS` | `120` | The longest a request that is not an upload may take, body included; past it the answer is 503. Above every wait a client keeps (30 s without progress, 90 s for an operation that sends mail) |
+| `API_BODY_IDLE_TIMEOUT_SECS` | `60` | The longest any request body, uploads included, may go without a frame. Twice the clients' own idle bound, so a slow link that keeps moving never meets it |
 | `L1_INGEST_INTERVAL_SECS` | `2` | Mirror-ingestion poll interval of the API server |
 | `L1_STRANDED_CHECK_INTERVAL_SECS` | `60` | Longest an ingestion pass that brings no epoch skips the search for landed writes left unpromoted; a pass with an epoch, the pass after a failure and the first pass always search ([data-model.md "Staged writes"](data-model.md#staged-writes)) |
 | `L1_EPOCH_CLOSE_INTERVAL_SECS` | *(unset)* | The stand-in's epoch clock, and the maximum duration every epoch package publishes: the API host closes an epoch on this interval whether or not anything is orderable, so writes land without a manual `l1-dev close` and an idle interval is an epoch of zero acts — at 3 s, 28,800 epochs a day. Everything counted in epochs therefore counts wall time. Unset, there is no clock: an epoch closes only on `l1-dev close`, so a small instance's writes wait indefinitely. Production on the stand-in sets it too ([deployment.md "Configuration"](deployment.md#configuration)) |
@@ -139,6 +142,8 @@ breaking the loop or the bound it sets.
 | `RANKER_URL` | `http://localhost:8090/graphql` | The server ranker pod `feedRanking` relays to ([miner-api.md](miner-api.md)); ranking never runs in the API process |
 | `RANKER_TIMEOUT_MS` | `10000` | The bound on one relay call, the wait for an in-flight slot included; a slower pod answers `INTERNAL`. Provisional until the first warm round trip is measured |
 | `RANKER_MAX_IN_FLIGHT` | `8` | Concurrent pod calls at most; a call that gets no slot within the timeout answers `INTERNAL`. Provisional |
+| `RANKER_SERVE_MAX_IN_FLIGHT` | `80` | Read by the ranker pod, not the API: requests its `/graphql` serves at once, ten times the API's own `RANKER_MAX_IN_FLIGHT`; past it, 503 with `Retry-After` |
+| `RANKER_SERVE_TIMEOUT_MS` | `30000` | Read by the ranker pod: the longest one request to it may take, three times the API's `RANKER_TIMEOUT_MS`, past which no caller is waiting |
 | `BREACH_CHECK` | `hibp` | The password breach corpus ([auth.md "Password requirements"](auth.md#password-requirements)): `hibp` (live range API) or `off` (offline dev — no lookup) |
 | `CLIENT_IP_SOURCE` | `ConnectInfo` | Client-IP derivation ([auth.md "Rate limiting"](auth.md#rate-limiting)): `ConnectInfo` (socket peer) by default; `RightmostXForwardedFor` only behind a reverse proxy that is the sole ingress. Any other value refuses to start: every other source reads a header a client can set |
 | `GENESIS_HANDLE` | `genesis` | The Genesis Moderator's handle (`make bootstrap`) |

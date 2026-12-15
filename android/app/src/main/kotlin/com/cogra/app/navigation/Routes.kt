@@ -248,6 +248,14 @@ internal const val INVITES_FROM_KEPT_PICKS = "kept-picks"
 data object KeptPicks
 
 /**
+ * The `Didn't sign` page (`DidntSign`): opened by the feed head's door card
+ * (Feed.md:9), a task page over the feed that its back arrow closes onto
+ * where it was opened from (DidntSign.md:51).
+ */
+@Serializable
+data object DidntSign
+
+/**
  * The ask link's landing (`VouchAsk`; auth.md "Link URLs": `/vouch/<link-id>`).
  * A root-level destination, like the mailed links' landings: it is reached
  * from outside, with nothing of its own beneath it.
