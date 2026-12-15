@@ -100,7 +100,7 @@ export function ComposeNotice({
 }
 
 /**
- * The profile family of the notice (ComposeExpired.md:13, ProfileEdit.md:101):
+ * The profile family of the notice (ComposeExpired.md:13, ProfileEdit.md:103):
  * the post's shape, named for its family, with Dismiss alone — no draft is
  * promised (ComposeExpired.md:15; copy-voice "A post that didn't land").
  */

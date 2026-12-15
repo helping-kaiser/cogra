@@ -95,9 +95,9 @@ export const REPLY_OFFLINE_LINE = "That didn't send. Try again.";
  * WriteRuleFailed.md:25): a reply keeps no draft, so the fact's last clause is
  * what is true here.
  */
-export const REPLY_WRITE_RULE_TITLE = "You can't sign right now";
+export const REPLY_WRITE_RULE_TITLE = "You've reached the signing limit";
 export const REPLY_WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your reply is still here.";
+  "Only so much can be signed in a short time. Nothing was signed or spent — your reply is still here.";
 
 /** The bug notice, in the failure pack's blessed words (SealFaultBug.md:3). */
 export const REPLY_BUG_TITLE = "This shouldn't have happened";

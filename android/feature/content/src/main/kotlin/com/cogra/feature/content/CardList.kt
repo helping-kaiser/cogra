@@ -49,15 +49,21 @@ data class CardDoors(
      * A person tapped inside the thread this list raises — a comment's author,
      * a reference row or an opinion's holder over it — its own door, so the
      * profile names the sheet as the way back (`Back to the comments`,
-     * ProfileOther.md:105). Null routes it through [onOpenActor].
+     * ProfileOther.md:113). Null routes it through [onOpenActor].
      */
     val onOpenCommentActor: ((String) -> Unit)? = null,
     /**
      * A tag tapped inside that thread — a comment's chip, or a tag row of its
      * tags-and-references sheet — its own door for the same reason (`Back to
-     * the comments`, TagPage.md:89; seam 633 point 2). Null routes it through [onOpenTopic].
+     * the comments`, TagPage.md:91; seam 633 point 2). Null routes it through [onOpenTopic].
      */
     val onOpenCommentTopic: ((String) -> Unit)? = null,
+    /**
+     * A post opened from a comment's references or Cited by sheet in the
+     * thread names the sheet on the way back, `Back to the comments`
+     * (PostDetail.md:75). Null routes it through [onOpenPost].
+     */
+    val onOpenCommentPost: ((String) -> Unit)? = null,
 )
 
 /** What a card's share hands over: the thing's own address. */
@@ -133,7 +139,7 @@ internal fun ListThread(
         // Every person and tag door out of the thread names the comments on the way back.
         onOpenActor = doors.onOpenCommentActor ?: doors.onOpenActor,
         onOpenTopic = doors.onOpenCommentTopic ?: doors.onOpenTopic,
-        onOpenPost = doors.onOpenPost,
+        onOpenPost = doors.onOpenCommentPost ?: doors.onOpenPost,
         onReference = onCitePost,
         onSignInOrJoin = onSignInOrJoin,
         onDepart = onCommentsDepart,

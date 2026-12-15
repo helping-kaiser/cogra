@@ -154,7 +154,7 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         if (up.kind !== "uploaded") {
           if (!up.refused) return "failedAgain";
           // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
-          // upload.` with no Retry (DidntSign.md:37), and nothing is signed.
+          // upload.` with no Retry (DidntSign.md:51), and nothing is signed.
           await deps.keep(account, row.id, { state: "pictureRefused", retry: { kind: "none" } });
           return "waiting";
         }

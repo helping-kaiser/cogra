@@ -41,7 +41,7 @@ export const POST_LOCKED = "You can post once you're in.";
 /** The same family's line for every stance face (ApplicantFeed.md:45-47, ProfileOther.md:47-49). */
 export const OPINION_LOCKED = "You can give your opinion once you're in.";
 
-/** And for every door into the comment composer (ReplyEntry.md:25, ProfileComments.md:33). */
+/** And for every door into the comment composer (ReplyEntry.md:25, ProfileComments.md:35). */
 export const COMMENT_LOCKED = "You can comment once you're in.";
 
 const UNSETTLED: ReaderState = { settled: false, accountState: null };

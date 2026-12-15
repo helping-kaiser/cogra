@@ -46,9 +46,9 @@ class ProfileChangeViewModel @Inject constructor(changes: ProfileChanges) : View
 /**
  * The line under one's own head (`Profile.jsx`'s `change` chip, `none` /
  * `signing`, the head line padded 8 / 16 / 12): `Signing…` in the pending
- * marker's quiet register once 200ms pass without an answer (Profile.md:117).
+ * marker's quiet register once 200ms pass without an answer (Profile.md:121).
  * A change that did not go through leaves no line: it is a row on Didn't sign
- * (Profile.md:127, ProfileEditSeal.md:81-83).
+ * (Profile.md:131, ProfileEditSeal.md:81-83).
  */
 @Composable
 internal fun ProfileChangeHeadLine(line: ProfileChangeLine?) {

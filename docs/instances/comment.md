@@ -89,8 +89,9 @@ standing-inert, transitions no settlement, moves no title, binds
 no tag, creates no membership
 ([layer1-interface.md §9.2](../primitive/layer1-interface.md#92-affordance-traits-tblnodesaffordance-traits)).
 Commentary stays fully available to the feed and attribution —
-Review legs traverse as ordinary edges with real `w̃` and real
-signs ([feed-ranking.md](../primitive/feed-ranking.md)).
+Review legs traverse with real `w̃` and real signs, a comment on
+the commenter's own content crossed whole
+([feed-ranking.md §4](../primitive/feed-ranking.md#4-the-path-set)).
 
 ---
 

@@ -7,7 +7,7 @@
 // reads Signed — your profile shows it now, still settling."
 // (ProfileEditSeal.md:45, AvatarSeal.md:37), and a return "reads
 // profile.identity's facts again beneath them, so a signed edit or a changed
-// handle shows on arrival, and the list never moves" (Profile.md:97). The
+// handle shows on arrival, and the list never moves" (Profile.md:101). The
 // server serves the change from its signature on (data-model.md, "Actor
 // profiles": the merged version row is "served to every reader from then
 // on"), so the arrival's read confirms it — but that read is one round trip
@@ -22,7 +22,7 @@
 // profile, and the store never outlives a read asked after the change.
 //
 // ONLY A CHANGE TAKEN is laid: one still signing, or one that did not go
-// through, leaves the head as it was (ProfileEditSeal.md:75-79, Profile.md:99).
+// through, leaves the head as it was (ProfileEditSeal.md:75-79, Profile.md:103).
 // A handle Settings changed is laid the same way, once the server took it.
 //
 // THE CHANGE IS THE SIGNING ACCOUNT'S: several accounts share a tab (auth.md
@@ -103,7 +103,7 @@ export function laySignedProfile(owner: string, change: SignedProfileChange, sig
 
 /**
  * Settings changed the handle and the server took it: "a changed handle shows
- * on arrival" (Profile.md:97) like a signed edit, worn from now until a read
+ * on arrival" (Profile.md:101) like a signed edit, worn from now until a read
  * asked after it answers. No signing orders it — the handle is a field no
  * signed change sets — so a change laid earlier keeps its fields and its order.
  */

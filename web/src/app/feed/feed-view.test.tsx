@@ -2444,7 +2444,7 @@ describe("FeedView's stream door (RL-1)", () => {
   });
 });
 
-// ProfileEdit.md:101, ComposeExpired.md:13, :15: a taken profile change that
+// ProfileEdit.md:103, ComposeExpired.md:13, :15: a taken profile change that
 // never lands arrives in the feed as the did-not-land card of its family,
 // read off the waiting write's own `stagedWrite` as the feed opens.
 describe("a profile change that did not land", () => {

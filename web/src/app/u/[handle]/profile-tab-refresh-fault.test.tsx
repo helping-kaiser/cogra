@@ -1,6 +1,6 @@
 // A PULL THAT DID NOT ARRIVE OVER A PROFILE CARD TAB (round 83, part h, H6),
-// compiled from the four sidecars that draw it: ProfilePosts.md:33-35,
-// ProfilePostsOwn.md:43-45, ProfileComments.md:37-39, ProfileCommentsOwn.md:43-45.
+// compiled from the four sidecars that draw it: ProfilePosts.md:35-37,
+// ProfilePostsOwn.md:43-45, ProfileComments.md:39-41, ProfileCommentsOwn.md:43-45.
 // The Everything tab's twin is `profile-view.test.tsx`'s.
 
 import { readFileSync } from "node:fs";

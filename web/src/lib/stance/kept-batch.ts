@@ -1,12 +1,12 @@
 "use client";
 
 // THE KEPT PICKS' BATCH, still signing after its seal was closed, and what
-// became of it (KeptPicksSeal.md:57-63, Settings.md:205-207,
+// became of it (KeptPicksSeal.md:59-65, Settings.md:205-207,
 // SigningAfterClose.md). The pattern is `profile/profile-change.ts`'s.
 //
 // WHY A MODULE STORE. From the press on `Sign the picks` every way out reads
 // `Close` and only closes the seal: "the batch goes on as a whole" and "NEVER
-// the act is cancelled" (KeptPicksSeal.md:59). The signing outlives the
+// the act is cancelled" (KeptPicksSeal.md:61). The signing outlives the
 // screen that started it, so it runs HERE; the seal, Settings' kept-picks row
 // and each target's row only read it. While the seal is open it owns the
 // answer — its own fault states, its own leaving — and no line stands
@@ -198,7 +198,7 @@ export function useKeptBatch(): KeptBatchState | null {
   return useSyncExternalStore(subscribe, readKeptBatch, () => null);
 }
 
-/** Whether `target`'s row reads `Signing…` for the closed seal's batch (KeptPicksSeal.md:59, :63). */
+/** Whether `target`'s row reads `Signing…` for the closed seal's batch (KeptPicksSeal.md:61, :65). */
 export function keptBatchSigning(target: StanceTarget): boolean {
   const batch = active();
   return batch?.state?.kind === "signing" && batch.closed && batch.targets.has(keyOf(target));

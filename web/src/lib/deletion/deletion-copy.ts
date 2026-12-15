@@ -50,8 +50,8 @@ export function resentTo(email: string): string {
 /** No answer reached the device (copy-voice *Faults by code*, "No answer at all"). */
 export const NO_ANSWER = "That didn't send. Try again.";
 
-/** The cancel's one confirmation, everywhere, never with Undo (DeleteAccountCanceled.md:5). */
-export const CANCELED = "Canceled — your account stays, and nothing was deleted.";
+/** The cancel's one confirmation, everywhere, never with Undo (DeleteAccountCanceled.md:5, FeedDeleting.md:19, SettingsDeleting.md:15). */
+export const CANCELED = "Canceled — your account stays.";
 
 /** The applicant's landing on the bare view (DeleteAccount.md:29). */
 export const DELETED = "Your account is deleted.";

@@ -182,15 +182,45 @@ describe("ApplicantStatus", () => {
     expect(screen.getByTestId("feed.verifyCard")).toBeInTheDocument();
   });
 
-  it("a_resend_without_an_answer_says_the_network_error", async () => {
+  // ApplicantFeed.md:63 (round 87; jakob 2026-12-11, 2026-12-15): offline, the
+  // card stays and `That didn't go through.` stands last on it with Retry at
+  // its end IN THE PLACE OF Resend the link, in the card's own ink, never the
+  // error colour; never the snackbar. A Retry that goes through gives Resend back.
+  it("a_resend_without_an_answer_stands_the_line_last_on_the_card_with_retry_in_resends_place", async () => {
+    let calls = 0;
     server.use(
       accountWithEmail("noor@fieldmail.org"),
-      gqlLink.mutation("ResendVerificationEmail", () => HttpResponse.error()),
+      gqlLink.mutation("ResendVerificationEmail", () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            resendVerificationEmail: { __typename: "ResendVerificationEmailPayload", ok: true },
+          },
+        });
+      }),
     );
     renderStatus(approval({ keyAttached: true, keyOnDevice: true }));
     await screen.findByText("Sent to noor@fieldmail.org");
     fireEvent.click(screen.getByTestId("feed.verifyCard.resend"));
-    expect(await screen.findByText("That didn't send. Try again.")).toBeInTheDocument();
+    const line = await screen.findByTestId("verify_resend_failed");
+    expect(line).toHaveTextContent(/^That didn't go through. Retry$/);
+    expect(line.querySelector(".text-error")).toBeNull();
+    expect(line.className).not.toContain("text-error");
+    // In Resend's place: the control is gone while the line stands, and the
+    // line closes the card, after the seven-day note.
+    expect(screen.queryByTestId("feed.verifyCard.resend")).toBeNull();
+    expect(screen.queryByText("Resend the link")).toBeNull();
+    expect(screen.getByTestId("feed.verifyCard")).toContainElement(line);
+    expect(
+      screen.getByTestId("feed.verifyCard.note").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText("That didn't send. Try again.")).toBeNull();
+    fireEvent.click(screen.getByTestId("verify_resend_retry"));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(await screen.findByTestId("feed.verifyCard.resend")).toHaveTextContent("Resend the link");
+    expect(screen.queryByTestId("verify_resend_failed")).toBeNull();
+    expect(await screen.findByText("Sent — the link is on its way to noor@fieldmail.org.")).toBeInTheDocument();
   });
 
   it("offers the ceremony when no key exists anywhere", async () => {

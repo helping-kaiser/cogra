@@ -35,9 +35,6 @@ enum class UploadFailure {
     /** The server refused the cover. */
     REFUSED_COVER,
 
-    /** Over the still cap as CoGra encodes it, at the upload, never at the pick; no retry changes it. */
-    PICTURE_TOO_BIG,
-
     /** Over a post's clip cap. */
     POST_VIDEO_TOO_BIG,
 

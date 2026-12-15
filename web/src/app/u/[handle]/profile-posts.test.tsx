@@ -238,7 +238,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("reads_nothing_here_yet_the_line_alone_given_no_post", async () => {
-    // ProfilePosts.md:5.
+    // ProfilePosts.md:9.
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [], next: null } });
@@ -250,7 +250,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("the_header_stays_as_it_was_and_the_chronicle_tabs_read_the_chronicle", async () => {
-    // ProfilePosts.md:13, :19, :21, :23.
+    // ProfilePosts.md:15, :21, :23, :25.
     serveAda();
     const families = serveChronicle();
     const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
@@ -279,7 +279,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("the_author_chip_on_the_persons_own_card_changes_nothing", async () => {
-    // ProfilePosts.md:25.
+    // ProfilePosts.md:27.
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [adas("p1")], next: null } });
@@ -294,7 +294,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_cards_feed_score_is_the_figure_the_latest_fetch_found_a_dash_where_none", async () => {
-    // ProfilePosts.md:37.
+    // ProfilePosts.md:39.
     holdRanking(
       "u1",
       {
@@ -317,7 +317,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_cards_feed_score_opens_its_trace_back_to_the_profile_or_back_to_your_profile", async () => {
-    // ProfilePosts.md:39 (another's), :41 (the reader's own).
+    // ProfilePosts.md:41 (another's), :41 (the reader's own).
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [adas("p1")], next: null } });
@@ -337,7 +337,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_portrait_clip_on_anothers_profile_opens_the_stream_back_to_the_profile", async () => {
-    // ProfilePosts.md:43; Reel.md:3 — the profile's posts, narrowed to their
+    // ProfilePosts.md:45; Reel.md:3 — the profile's posts, narrowed to their
     // portrait clips in the view's order, continuing through its own pages.
     serveAda();
     serveChronicle();
@@ -366,7 +366,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_portrait_clip_on_your_own_profile_opens_the_stream_back_to_your_profile", async () => {
-    // ProfilePosts.md:45.
+    // ProfilePosts.md:47.
     serveOwn();
     serveChronicle();
     servePosts({ "": { posts: [adas("v1", "9:16")], next: null } });
@@ -377,7 +377,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_cards_other_media_opens_the_post_back_to_the_profile_or_back_to_your_profile", async () => {
-    // ProfilePosts.md:47 (another's), :49 (the reader's own): the post's own
+    // ProfilePosts.md:49 (another's), :49 (the reader's own): the post's own
     // route, carrying the origin its back arrow names (`back-origin.ts`).
     serveAda();
     serveChronicle();
@@ -395,7 +395,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("the_way_back_returns_to_the_posts_view_in_the_state_it_was_left", async () => {
-    // ProfilePosts.md:51; Reel.md:83 — the stream's back disc closes onto the
+    // ProfilePosts.md:53; Reel.md:83 — the stream's back disc closes onto the
     // posts view exactly: its tab, its cards and its paging, never read again,
     // and the profile's own back arrow still names where it was opened from.
     serveAda();
@@ -455,7 +455,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     expect(families).toEqual([]);
   });
 
-  // THE LANDING (ProfilePosts.md:5, ProfileOther.md:21; the own profile's
+  // THE LANDING (ProfilePosts.md:7, ProfileOther.md:21; the own profile's
   // Profile.md:25, ProfilePostsOwn.md:3): every profile lands with the Posts
   // tab lit and the posts view below it, from any door, for a guest and for a
   // signed-in reader alike — and reads that view alone, never the chronicle.
@@ -539,7 +539,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("the_way_back_from_an_everything_act_returns_to_everything_as_it_was_left", async () => {
-    // ProfileOther.md:101 — "the reader returns to where they came from, in the
+    // ProfileOther.md:105 — "the reader returns to where they came from, in the
     // state they left it": a post opened from the chronicle comes back on it.
     serveAda();
     const families = serveChronicle();
@@ -601,7 +601,7 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
   });
 
   it("a_pull_at_the_top_refreshes_the_profile_and_keeps_the_posts_view", async () => {
-    // ProfilePosts.md:83.
+    // ProfilePosts.md:85.
     serveAda();
     const families = serveChronicle();
     const reads = servePosts({ "": { posts: [adas("p1")], next: null } });
@@ -719,7 +719,7 @@ describe("ProfilePosts — a post card's menu (ProfilePostsMenu.md)", () => {
   });
 });
 
-// A STILL-SETTLING POST ON A PROFILE (design rounds 61/62; ProfilePosts.md:7,
+// A STILL-SETTLING POST ON A PROFILE (design rounds 61/62; ProfilePosts.md:9,
 // :11, :15; ProfilePostsOwn.md:9, :11, :19; seam 395 items 1-2): it heads the
 // newest-first list on every profile, own and anyone's, wearing Still settling
 // with its score slot bare, and the Posts figure counts it — the figure and
@@ -757,13 +757,13 @@ describe("ProfilePosts — a still-settling post heads the list (rounds 61/62)",
 
   function expectSettling(id: string) {
     expect(screen.getByTestId(`profile-post-${id}-pending`)).toHaveTextContent(/^Still settling$/);
-    // Its score slot bare — a door with no figure in it (ProfilePosts.md:7).
+    // Its score slot bare — a door with no figure in it (ProfilePosts.md:9).
     expect(screen.getByTestId(byNode("profile.posts.card.actionRow.score", id))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("profile.posts.card.actionRow.score.value", id))).toBeNull();
   }
 
   it("a_settling_post_heads_anothers_profile_wearing_still_settling_its_score_slot_bare", async () => {
-    // ProfilePosts.md:7.
+    // ProfilePosts.md:9.
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [settling("p3"), adas("p2"), adas("p1")], next: null } });
@@ -789,7 +789,7 @@ describe("ProfilePosts — a still-settling post heads the list (rounds 61/62)",
   });
 
   it("a_post_removed_before_it_lands_wears_both_marks_at_the_head", async () => {
-    // ProfilePosts.md:11; ProfilePostsOwn.md:19.
+    // ProfilePosts.md:13; ProfilePostsOwn.md:19.
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [settling("p2", removedOver()), adas("p1")], next: null } });
@@ -803,7 +803,7 @@ describe("ProfilePosts — a still-settling post heads the list (rounds 61/62)",
   });
 
   it("the_posts_figure_counts_settling_and_removed_posts_and_the_list_paged_to_its_end_reaches_it", async () => {
-    // ProfilePosts.md:15; ProfilePostsOwn.md:11; the figure and the list agree.
+    // ProfilePosts.md:17; ProfilePostsOwn.md:11; the figure and the list agree.
     serveAda();
     serveChronicle();
     serveFigures(4);
@@ -834,7 +834,7 @@ describe("ProfilePosts — a still-settling post heads the list (rounds 61/62)",
   });
 });
 
-// A REMOVED POST ON A PROFILE (design round 57; ProfilePosts.md:9-13,
+// A REMOVED POST ON A PROFILE (design round 57; ProfilePosts.md:11-15,
 // ProfilePostsOwn.md:13, FeedRemoved.md:19): it keeps its place as the feed's
 // removed card on every profile, from the tab's first read, whatever the
 // feed's filter holds — and the reader's own does not leave at a refresh.
@@ -869,11 +869,11 @@ describe("ProfilePosts — a removed post keeps its place (round 57)", () => {
     expect(screen.getByTestId(byNode("profile.posts.card.removalMark.line", id))).toHaveTextContent(
       /^Removed by its author$/,
     );
-    // The removal's own moment, never the post's age (ProfilePosts.md:13).
+    // The removal's own moment, never the post's age (ProfilePosts.md:15).
     expect(screen.getByTestId(byNode("profile.posts.card.removalMark.when", id))).toHaveTextContent(/^3h$/);
     expect(screen.queryByTestId(byNode("profile.posts.card.title", id))).toBeNull();
     expect(screen.queryByTestId(byNode("profile.posts.card.media", id))).toBeNull();
-    // ProfilePosts.md:11 — the chip, stance, score, comments count, share and ⋮ stay.
+    // ProfilePosts.md:13 — the chip, stance, score, comments count, share and ⋮ stay.
     for (const kept of [
       "authorChip",
       "actionRow.stance",
@@ -887,7 +887,7 @@ describe("ProfilePosts — a removed post keeps its place (round 57)", () => {
   }
 
   it("a_removed_post_stands_on_anothers_profile_on_first_load_with_the_readers_menu_whole", async () => {
-    // ProfilePosts.md:9, :11, :13; ProfilePostsRemovedMenu.md:5.
+    // ProfilePosts.md:11, :13, :15; ProfilePostsRemovedMenu.md:5.
     serveAda();
     serveChronicle();
     servePosts({ "": { posts: [adas("p2"), removed("p1")], next: null } });

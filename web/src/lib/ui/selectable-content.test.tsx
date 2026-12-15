@@ -24,6 +24,12 @@ import { PageHeader } from "./page-header";
 import { PostCard } from "./post-card";
 import { ProfileHeader } from "./profile-header";
 import { RecoveryCode } from "./recovery-code";
+import { LicenseTerms } from "./license-fields";
+import { PressAndHoldLine } from "./stance-pad-help";
+import { LicenseSheet } from "@/lib/ui2/license-sheet";
+import { PUBLIC_DOMAIN } from "@/lib/license";
+import type { TraceRecord } from "@/lib/score/trace-model";
+import { RecordRow } from "@/app/trace/[id]/trace-parts";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -126,11 +132,13 @@ describe("a post", () => {
     expect(container.querySelector(`.${SELECTABLE}`)).toBeNull();
   });
 
-  // Open question to design (lane w-select): 631 names a post's TITLE and
-  // BODY on its own page; the description under a picture is left chrome
-  // until it is ruled.
-  it("leaves the description chrome on its own page", () => {
-    mountCard("detail");
+  // design/readme.md:611 (round 87, jakob 2026-12-11, b2): the words under a
+  // picture post's pictures are content on its own page, chrome on a card.
+  it("makes the description content on its own page, and leaves it chrome on a card", () => {
+    const { unmount } = mountCard("detail");
+    expect(screen.getByTestId("card-description").className).toContain(SELECTABLE);
+    unmount();
+    mountCard("summary");
     expect(screen.getByTestId("card-description").className).not.toContain(SELECTABLE);
   });
 });
@@ -185,6 +193,38 @@ describe("a trace's quoted words", () => {
     expect(screen.getByTestId("q.title").className).toContain(SELECTABLE);
     expect(screen.getByTestId("q.snippet").className).toContain(SELECTABLE);
     expect(screen.getByTestId("q.disc").className).not.toContain(SELECTABLE);
+  });
+});
+
+// design/readme.md:611 (round 87, jakob 2026-12-11, b2): the License terms
+// sheet and a record's identity key are content.
+describe("round 87's content", () => {
+  it("is the License terms sheet's terms, and the same terms on a form stay chrome", () => {
+    render(<LicenseSheet open onClose={() => {}} license={PUBLIC_DOMAIN} testId="ls" />);
+    expect(screen.getByTestId("ls-terms").className).toContain(SELECTABLE);
+    render(<LicenseTerms license={PUBLIC_DOMAIN} testId="form-terms" />);
+    expect(screen.getByTestId("form-terms").className).not.toContain(SELECTABLE);
+  });
+
+  it("is a record's identity key on the score's records, the row's words chrome", () => {
+    const record: TraceRecord = {
+      id: "act:u-ada:1:opinion",
+      family: "OPINION",
+      act: "ORDINARY",
+      author: null,
+      landedAt: "2026-10-20T10:00:00Z",
+      legs: [],
+    };
+    render(
+      <RecordRow record={record} what="Opinion of @ada" when="8d" pair={{ pDirected: 0.1, pInterest: 0.1 }} node={{ path: "r" }} />,
+    );
+    expect(screen.getByTestId("r.key").className).toContain(SELECTABLE);
+    expect(screen.getByTestId("r.what").className).not.toContain(SELECTABLE);
+  });
+
+  it("is the pad's press-and-hold help line", () => {
+    const { container } = render(<PressAndHoldLine />);
+    expect(container.querySelector("p")!.className).toContain(SELECTABLE);
   });
 });
 

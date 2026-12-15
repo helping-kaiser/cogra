@@ -32,6 +32,8 @@ WHEN the signing has not answered 5s after the press -> the subline under the to
 
 WHEN the signing is taken -> the seal leaves for where the review was opened from AND the snackbar reads Signed 4 things, still settling. with the count of the batch AND each target's anchor wears Still settling until its record is ordered AND the settings row that reopened the review goes
 
+ALWAYS a target's card wears one Still settling, the card's own, its anchor's never standing as a second GIVEN the card's own thing is itself still settling (jakob 2026-12-11, A2 (b))
+
 WHEN the signing does not go through GIVEN no answer reached the seal -> the fault line and Retry take the commit's place AND nothing is signed AND every pick stays kept
 
 WHEN the write rule refuses the batch -> nothing is staged or spent AND the notice's fact ends Nothing was signed or spent — your picks are still kept. AND its way out reads Not now AND NEVER a pick is dropped

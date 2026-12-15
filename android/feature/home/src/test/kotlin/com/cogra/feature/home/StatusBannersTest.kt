@@ -3,15 +3,19 @@ package com.cogra.feature.home
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.ErrorCode
@@ -36,12 +40,13 @@ class StatusBannersTest {
         state: HomeUiState,
         surface: ApplicationSurface = ApplicationSurface.FEED,
         onPutAway: () -> Unit = {},
+        onResend: () -> Unit = {},
     ) {
         compose.setContent {
             StatusBanners(
                 state = state,
                 onResendEmailChange = {},
-                onResend = {},
+                onResend = onResend,
                 onResumePending = {},
                 onStartKeyCeremony = {},
                 application = ApplicationCardActions(surface = surface, onPutAway = onPutAway),
@@ -240,6 +245,33 @@ class StatusBannersTest {
         compose.onNodeWithTag("verify_resent").assertDoesNotExist()
     }
 
+    // ApplicantFeed.md:63 (jakob 2026-12-11; 2026-12-15): offline, the card stays and
+    // That didn't go through. with Retry stands last on it in the place of Resend the
+    // link, in the card's own ink, never the error colour.
+    @Test
+    fun anOfflineResendStandsTheCardsLineWithRetryInResendsPlaceInTheCardsInk() {
+        var resends = 0
+        render(
+            applicant(awaiting(emailVerified = false)).copy(resendEmail = "joiner@example.com", resendOffline = true),
+            onResend = { resends++ },
+        )
+        compose.onNodeWithTag("verify_resend").assertDoesNotExist()
+        val line = compose.onNodeWithText("That didn't go through.", useUnmergedTree = true)
+        assertThat(line.ink()).isEqualTo(lightColorScheme().onTertiaryContainer)
+        compose.onNodeWithTag("verify_resend_fault_retry", useUnmergedTree = true)
+            .assertTextEquals("Retry")
+            .performClick()
+        assertThat(resends).isEqualTo(1)
+    }
+
+    // ApplicantFeed.md:55: the attach fault reads in the card's own ink, never the error colour.
+    @Test
+    fun theAttachFaultReadsInTheCardsOwnInk() {
+        render(applicant(awaiting(keyAttached = false, keyOnDevice = true)))
+        val line = compose.onNodeWithText("That didn't go through.", useUnmergedTree = true)
+        assertThat(line.ink()).isEqualTo(lightColorScheme().onTertiaryContainer)
+    }
+
     @Test
     fun aKeyHereTheRepairAttachDidNotLandGetsTheAttachCardNotTheWaitingHint() {
         // keyOnDevice without keyAttached: this account's slot holds a
@@ -332,4 +364,10 @@ class StatusBannersTest {
         render(applicant(RegistrationProgress.RejectedByDevice("seal mismatch")))
         compose.onNodeWithTag("home_application_rejected").assertExists()
     }
+}
+
+/** The colour a text node was laid out in — what the reader sees. */
+private fun SemanticsNodeInteraction.ink() = mutableListOf<TextLayoutResult>().let { results ->
+    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    results.single().layoutInput.style.color
 }

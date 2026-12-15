@@ -40,6 +40,7 @@ export async function fetchFeedTrace(
         records: hop.records.map((record) => ({
           id: record.id,
           family: record.family,
+          act: record.act,
           author: record.author
             ? {
                 id: record.author.id,

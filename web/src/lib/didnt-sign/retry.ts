@@ -1,4 +1,4 @@
-// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:25-31, :43-45; seam
+// WHAT A `Didn't sign` ROW'S RETRY DOES (DidntSign.md:33-39, :57-59; seam
 // 650 point 2, jakob 2026-12-11). The page presses; this module decides what
 // is signed, and it signs nothing else.
 //
@@ -8,7 +8,7 @@
 //   signs and signs each write from the state it is in now. A write already
 //   relaying or landed answers done (the row leaves as taken); an approval
 //   that got no word back is re-sent, the same approval, never a second act
-//   (DidntSign.md:45). Nothing is prepared.
+//   (DidntSign.md:59). Nothing is prepared.
 // - `unstaged` and `kept` — jakob's rule has two sides (seam 650 point 2):
 //   a fresh signing only when nothing of the first try is alive on the
 //   server, and when something is, that SAME signing is continued. The
@@ -26,13 +26,13 @@
 //   fresh signing signs anything, what it staged is written to the row
 //   (`staged`), so every later Retry asks that same signing again and never
 //   signs afresh a second time.
-// - `none` — no Retry (DidntSign.md:37).
+// - `none` — no Retry (DidntSign.md:51).
 //
 // THE FEEDERS PLUG IN HERE (`didnt-sign-sync.tsx`, the profile change first):
 // each feeder registers how its rows sign afresh (`registerDidntSignFeeder`)
 // and what its kind's landing shows (`registerDidntSignKind`): the snackbar
-// "as the act's own landing does" (DidntSign.md:29), never one of the page's
-// own, and the door a row's body opens (DidntSign.md:33).
+// "as the act's own landing does" (DidntSign.md:37), never one of the page's
+// own, and the door a row's body opens (DidntSign.md:41).
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
@@ -88,16 +88,16 @@ export type DidntSignFeeder = {
    * Signs the row's act afresh from what it kept; taken when it relays or
    * landed. `waiting` when the feeder found, before signing anything, that
    * the row must read otherwise and rewrote it itself (the profile change's
-   * picture refused on its way up, DidntSign.md:37): the page then leaves
+   * picture refused on its way up, DidntSign.md:51): the page then leaves
    * the row as the feeder wrote it.
    */
   signAfresh(row: DidntSignRow, context: FreshSigningContext): Promise<RetryAnswer>;
 };
 
-/** The feeder name a `kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:63). */
+/** The feeder name a `kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
 export const KEPT_BATCH_FEEDER = "keptBatch";
 
-/** What a kind's landing shows, the act's own (DidntSign.md:29, :33). */
+/** What a kind's landing shows, the act's own (DidntSign.md:37, :41). */
 export type DidntSignKindHooks = {
   /** The snackbar the act's own landing shows (`Signed — …`). */
   readonly snackbar: string;
@@ -140,7 +140,7 @@ export function feederOf(row: Pick<DidntSignRow, "retry">): DidntSignFeeder | un
 
 /**
  * Whether the row carries a Retry: a staged act always, one to sign afresh
- * when this build has its feeder, the refused picture never (DidntSign.md:37).
+ * when this build has its feeder, the refused picture never (DidntSign.md:51).
  */
 export function hasRetry(row: Pick<DidntSignRow, "retry">): boolean {
   switch (row.retry.kind) {
@@ -165,7 +165,7 @@ export type RetryDeps = {
 /** A write the server collected is no first try that could still land. */
 const alive = (write: StagedWriteView) => write.state !== "EXPIRED";
 
-/** States in which the act was taken (`rows.ts` `writeFateOf`; DidntSign.md:29). */
+/** States in which the act was taken (`rows.ts` `writeFateOf`; DidntSign.md:37). */
 const TAKEN: ReadonlySet<StagedWriteView["state"]> = new Set(["RELAYING", "LANDED"]);
 
 /** The same signing asked again: taken only when every write is done. */

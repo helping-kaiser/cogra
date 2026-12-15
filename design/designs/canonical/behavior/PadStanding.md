@@ -83,7 +83,7 @@ WHEN the signing does not go through GIVEN no answer reaches the device -> the p
 
 WHEN the signing does not go through GIVEN the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the pad stays open at the pick AND the line That didn't go through. Try again. stands above the commit row AND an outlined Retry takes Set's slot
 
-WHEN the write rule refuses the signing -> the pad stays open at the pick AND the notice You can't sign right now stands where the landing line and the commit row were, with Not now AND nothing is staged or spent
+WHEN the write rule refuses the signing -> the pad stays open at the pick AND the notice You've reached the signing limit stands where the landing line and the commit row were, with Not now AND nothing is staged or spent
 
 ALWAYS the non-drag route Choose your opinion on this post stands beside the face, hidden until focused, and leads to the same pick by sliders or typed values
 

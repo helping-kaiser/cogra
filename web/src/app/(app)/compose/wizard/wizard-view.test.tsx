@@ -683,9 +683,10 @@ describe("the compose wizard", () => {
       expect(screen.queryByTestId("wizard-upload-error")).toBeNull();
     });
 
-    // A failure no retry can change keeps its refusal form: no Retry that
-    // presses into nothing.
-    it("draws no Retry for a picture whose encode lands over the cap", async () => {
+    // ComposeUploading.md, ComposePickedErrors.md:15 (round 87, jakob
+    // 2026-12-11): a picture is weighed as CoGra encodes it and never refused
+    // for its size, so an encode over ten mebibytes draws no too-big line.
+    it("never refuses a picture whose encode lands over ten mebibytes for its size", async () => {
       class Fat {
         constructor(
           public width: number,
@@ -704,10 +705,10 @@ describe("the compose wizard", () => {
       vi.stubGlobal("OffscreenCanvas", Fat);
       fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
 
-      const line = await screen.findByTestId("wizard-upload-error");
-      expect(line).toHaveTextContent("That picture is too big");
-      expect(within(line).queryByTestId("wizard-upload-error-retry")).toBeNull();
-      expect(within(line).getByTestId("wizard-upload-error-remove")).toBeInTheDocument();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      expect(screen.queryByText(/too big/)).toBeNull();
     });
   });
 

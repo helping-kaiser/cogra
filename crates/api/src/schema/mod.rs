@@ -32,6 +32,7 @@ pub(crate) use mutation::{
 };
 pub use query::Query;
 
+use crate::attempts::{AttemptLimiter, AttemptRateLimit};
 use crate::auth::AuthConfig;
 use crate::breach::BreachCorpus;
 use crate::l1::StandInBoundary;
@@ -66,6 +67,9 @@ pub struct ApiContext {
     pub ranker: RankerClient,
     /// The slice supply's per-(viewer, epoch) read log (perf watch P-7).
     pub slice_reads: SliceReadLog,
+    /// The attempt rate limit's state, charged before every root field
+    /// ([`crate::attempts`]); the upload part route shares it.
+    pub attempts: AttemptLimiter,
 }
 
 /// The total complexity one request may carry, under both postures
@@ -210,6 +214,7 @@ pub fn build_with(ctx: ApiContext, budgets: QueryBudgets) -> ApiSchema {
         .data(ctx.slice_reads)
         .limit_depth(budgets.depth)
         .limit_complexity(budgets.complexity)
+        .extension(AttemptRateLimit(ctx.attempts))
         .extension(faults::InternalFaults);
     if !budgets.introspection_enabled {
         builder = builder.disable_introspection();
