@@ -204,6 +204,23 @@ class DidntSignStoreTest {
         assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isEqualTo(20)
     }
 
+    /** A change taken after the lock supersedes nothing there: no mark stands unsealed beside the set. */
+    @Test
+    fun aSupersedeAfterTheLockWritesNoMarkBesideTheLockedSet() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        store.add(A, change("older", 10), DidntSignState.FAILED, null)
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.supersede(A, DidntSignKind.PROFILE_CHANGE, 20)
+
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        assertThat(store.names(A)).containsExactly("older")
+        assertThat(store.newestPress(A, DidntSignKind.PROFILE_CHANGE)).isNull()
+    }
+
     @Test
     fun theNewestPressIsForgottenWhereTheRowsAreThePurgeAndTheErase() = runTest {
         val w = world()
