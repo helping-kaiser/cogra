@@ -85,6 +85,7 @@ pub fn api_context_with_ranker(
             areas: api::media::MediaAreas::in_memory(),
             ranker: RankerClient::new(ranker).expect("ranker client"),
             slice_reads: SliceReadLog::default(),
+            attempts: api::attempts::AttemptLimiter::new(api::attempts::AttemptLimits::default()),
         },
         auth,
     )
@@ -145,6 +146,7 @@ pub fn upload_routing(ctx: &api::schema::ApiContext) -> api::UploadRouting {
         pool: ctx.pool.clone(),
         blobs: ctx.areas.live.clone(),
         media: ctx.media.clone(),
+        attempts: ctx.attempts.clone(),
     }
 }
 
