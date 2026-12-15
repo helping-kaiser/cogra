@@ -52,19 +52,28 @@ import type { Expectation } from "@/lib/signing/intent";
 import { feederOf, readFirstTry } from "./retry";
 
 /** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:65). */
-export type DidntSignKind = "post" | "comment" | "edit" | "opinion" | "vouch" | "profileChange" | "keptBatch";
+export type DidntSignKind =
+  | "post"
+  | "comment"
+  | "edit"
+  | "opinion"
+  | "walkBack"
+  | "vouch"
+  | "profileChange"
+  | "keptBatch";
 
 /**
  * The kind's word in `didntSign.unsigned.kind` (DidntSign.md:7: "the kind one
- * of Post, Comment, Edit, Opinion, Vouch or Profile change"). The kept batch
- * has no word in the law: its row reads its age alone on the board
- * (`DidntSign.jsx`), which design has not ruled (ds-plan G5).
+ * of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change"; a
+ * walk-back is its own kind, :15). The kept batch has no word: its row reads
+ * its age alone (:7, :13; jakob 2026-12-11).
  */
 export const KIND_WORDS: Readonly<Record<Exclude<DidntSignKind, "keptBatch">, string>> = {
   post: "Post",
   comment: "Comment",
   edit: "Edit",
   opinion: "Opinion",
+  walkBack: "Walk-back",
   vouch: "Vouch",
   profileChange: "Profile change",
 };
@@ -83,9 +92,18 @@ export type DidntSignMark =
  * Where the row stands. `inFlight` is no row yet — an act closed while it
  * signs, written down at Close — and is never listed on the page or counted
  * by the door card. The rest are `didntSign.unsigned.state`'s causes
- * (DidntSign.md:39, :51, :57); `Signing…` is the page's own wait, never stored.
+ * (DidntSign.md:39, :43, :51, :57); `Signing…` is the page's own wait, never
+ * stored. `citationRefused` is a post refused for a staged citation or tag
+ * after its seal was closed (:43, jakob 2026-12-11): no Retry, its body opens
+ * the draft at its seal.
  */
-export type DidntSignState = "inFlight" | "failed" | "failedAgain" | "noWordBack" | "pictureRefused";
+export type DidntSignState =
+  | "inFlight"
+  | "failed"
+  | "failedAgain"
+  | "noWordBack"
+  | "pictureRefused"
+  | "citationRefused";
 
 /** A value the custody codec carries through a lock (`identity/custody-codec.ts`). */
 export type CustodyValue =
@@ -118,7 +136,7 @@ export type DidntSignRetry =
   | { readonly kind: "kept"; readonly writeIds: readonly string[] }
   /** Nothing staged: a fresh signing from the kept content. */
   | { readonly kind: "unstaged"; readonly payload: UnstagedPayload }
-  /** No Retry (DidntSign.md:51, the refused picture). */
+  /** No Retry (DidntSign.md:43, :51: a refused citation or tag, the refused picture). */
   | { readonly kind: "none" };
 
 export type DidntSignRow = {
@@ -211,11 +229,19 @@ const KINDS: ReadonlySet<string> = new Set([
   "comment",
   "edit",
   "opinion",
+  "walkBack",
   "vouch",
   "profileChange",
   "keptBatch",
 ]);
-const STATES: ReadonlySet<string> = new Set(["inFlight", "failed", "failedAgain", "noWordBack", "pictureRefused"]);
+const STATES: ReadonlySet<string> = new Set([
+  "inFlight",
+  "failed",
+  "failedAgain",
+  "noWordBack",
+  "pictureRefused",
+  "citationRefused",
+]);
 const MARKS: ReadonlySet<string> = new Set(["cover", "person", "comment", "keptBatch"]);
 
 function rowKey(account: string, id: string): string {
