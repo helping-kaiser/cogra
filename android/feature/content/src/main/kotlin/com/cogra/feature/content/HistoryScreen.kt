@@ -726,7 +726,9 @@ private fun HistoryCardFor(entry: HistoryEntry, actions: CardActions, tags: TagC
             revealed = actions.reveals.isRevealed(card.post.id, card.post.sensitiveMark()),
             onReveal = { actions.onReveal(card.post.id, card.post.sensitiveMark()) },
             stanceControl = actions.stanceControl,
-            placement = HISTORY_PLACEMENT,
+            // THE READER'S OWN NAME AND PICTURE ARE INERT on a History card (jakob
+            // 2026-12-10, hand test line 30): other people's stay doors.
+            placement = HISTORY_PLACEMENT.copy(authorHere = actions.isReader(card.post.author?.id)),
             onOpenStream = doors.onOpenStream,
         )
 
@@ -739,6 +741,7 @@ private fun HistoryCardFor(entry: HistoryEntry, actions: CardActions, tags: TagC
             node = HISTORY / "commentCard",
             testTagPrefix = "history_comment_${card.comment.id}",
             actions = actions,
+            authorHere = actions.isReader(card.comment.author?.id),
             menu = HISTORY_COMMENT_MENU,
         )
 

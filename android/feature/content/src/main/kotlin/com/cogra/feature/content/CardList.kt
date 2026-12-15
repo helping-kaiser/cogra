@@ -110,6 +110,9 @@ internal data class CardActions(
     val onReveal: (String, SensitiveMark) -> Unit get() = hooks.onReveal
     val stanceControl: @Composable (target: String, testTagPrefix: String, node: DataNode?) -> Unit
         get() = hooks.stanceControl
+
+    /** Whether [authorId] is the signed-in reader: the house's own-authorship test. */
+    fun isReader(authorId: String?): Boolean = viewerId != null && authorId == viewerId
 }
 
 /** THE THREAD, OVER A LIST: a post card's comment count raises it, as over the feed. */
@@ -180,7 +183,7 @@ internal fun ListCommentCard(
     var licenseOpen by remember(comment.id) { mutableStateOf(false) }
     var removeOpen by remember(comment.id) { mutableStateOf(false) }
     var reading by remember(comment.id) { mutableStateOf<Reading?>(null) }
-    val own = actions.viewerId != null && comment.author?.id == actions.viewerId
+    val own = actions.isReader(comment.author?.id)
     CommentFeedCard(
         comment = comment,
         menu = listedCommentMenu(comment, own, target, actions, menu) { removeOpen = true },
