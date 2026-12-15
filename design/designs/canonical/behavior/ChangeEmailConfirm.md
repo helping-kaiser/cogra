@@ -51,7 +51,7 @@ WHEN tap Resend GIVEN the reader is offline -> the line That didn't send. Try ag
 
 WHEN tap Cancel the change -> the change is called off AND settings returns AND the Email row reads the address alone AND the snackbar reads Change canceled — your email stays, then the account's address AND NEVER a dialog asks
 
-WHEN tap Cancel the change GIVEN the reader is offline -> the network error answers, its line reading That didn't send. Try again., AND the change still stands
+WHEN tap Cancel the change GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-15)
 
 ALWAYS Cancel the change refuses a press, undimmed and unchanged in face, from the press of Confirm the code until its answer comes — submit is submit (jakob 2026-11-12)
 
