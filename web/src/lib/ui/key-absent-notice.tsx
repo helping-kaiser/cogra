@@ -23,7 +23,8 @@ import Link from "next/link";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { buttonClassName } from "./button";
-import { useRestoreHref } from "./restore-origin";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
+import { useRestoreQuery } from "./restore-origin";
 
 export const KEY_ABSENT_TITLE = "Your key isn't on this browser";
 export const KEY_ABSENT_PAD_LINE =
@@ -48,7 +49,7 @@ export function KeyAbsentNotice({
 }) {
   const noBackup = backedUp === false;
   // The restore returns to the page the pad stands on (Restore.md:39).
-  const restore = useRestoreHref();
+  const restoreFrom = useRestoreQuery();
   return (
     <>
       <NoticePanel
@@ -60,7 +61,7 @@ export function KeyAbsentNotice({
         <NoticeLine>{noBackup ? NO_BACKUP_LINE : KEY_ABSENT_RESTORE_LINE}</NoticeLine>
         {!noBackup && (
           <Link
-            href={restore}
+            href={`${RESTORE_ROUTE}${restoreFrom}`}
             data-testid={`${testIdPrefix}-restore`}
             className={pillClassName({ variant: "inverse", full: true })}
           >

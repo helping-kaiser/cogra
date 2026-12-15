@@ -63,6 +63,13 @@ describe("RestoreForm", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/kept-picks?from=%2Fsettings%2Fbackup"));
   });
 
+  it("never returns to the restore itself", async () => {
+    search.value = "from=%2Frestore%3Ffrom%3D%252Fsettings";
+    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
   it("never follows an origin outside the app", async () => {
     search.value = "from=%2F%2Fevil.example";
     renderWithProviders(<RestoreForm />, { store: signedInStore() });

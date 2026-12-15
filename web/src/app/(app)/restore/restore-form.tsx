@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { restoreActor, type RestoreResult } from "@/lib/identity/restorer";
 import { useActiveAccountId } from "@/lib/session/provider";
@@ -19,7 +20,7 @@ import { keptOpinions, listKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { Button } from "@/lib/ui/button";
-import { restoreOrigin } from "@/lib/ui/restore-origin";
+import { RESTORE_HOME, restoreOrigin } from "@/lib/ui/restore-origin";
 
 function restoreMessage(result: RestoreResult): string | null {
   switch (result.kind) {
@@ -53,8 +54,10 @@ export function RestoreForm({
   const account = useActiveAccountId();
   const flow = useRegistrationFlow();
   const router = useRouter();
-  // WHERE THE RESTORE BEGAN (Restore.md:39, :43; `restore-origin.ts`).
-  const from = restoreOrigin(useSearchParams().get("from"));
+  // WHERE THE RESTORE BEGAN (Restore.md:39, :43; `restore-origin.ts`) — never
+  // the restore itself.
+  const origin = restoreOrigin(useSearchParams().get("from"));
+  const from = origin === RESTORE_ROUTE || origin.startsWith(`${RESTORE_ROUTE}?`) ? RESTORE_HOME : origin;
 
   const [code, setCode] = useState("");
   const [dontRemember, setDontRemember] = useState(false);
