@@ -8197,3 +8197,23 @@ Closed on jakob's answers of 2026-12-11 (round 87's review, choice 4 (b)) and 20
 sentence): the registration is not a retry, and its limit reads the not-a-retry line, now
 `Limit reached for now. Try again in a little while.` everywhere that line stands (`Join.md:87`,
 `JoinErrors.md:59`, `Join`'s `answer` = `limited`; copy-voice's *Faults by code* lists it there).
+
+### 401 · A `RATE_LIMITED` answer on a signing surface · *design* · **filed 2026-12-15**
+
+Round 87's client passes (seam 655, first bullet; seam 658). No board draws a `RATE_LIMITED` answer on a
+signing surface: the pad, the seals, the kept picks or the reply. The server does not send it there today,
+and nothing is ruled for it. Both clients improvised: Android reads it as each surface's own fault (the
+pad's fault line, the kept picks' bug notice, the approval pad's failure); the web shows the pad's
+no-answer line with `Retry`, the seals' and kept picks' bug notice, and `Too many attempts…` in the
+reply's field rows. Whether the not-a-retry line (`Limit reached for now. Try again in a little while.`)
+or the signing limit's notice belongs there is a ruling. Nothing changed. For jakob, once the server can
+send it there.
+
+### 402 · The all-removed tag card on a History board · *design* · **filed 2026-12-15** · **ruled 2026-12-15**
+
+Round 87, lane G (seam 655). `feed.tagCard.leftOut` is registered on `FeedTagShapes`' `#oldpier`, but
+no History board draws a tag card whose every thing was removed, so `history.tagCard.leftOut` cannot be
+registered (both clients draw the line on History; Android's `TagFeedCardTest.kt` pins the path).
+Ruled by jakob 2026-12-15: drawn in the next round, with backlog 398's six did-not-land cards. Lane G's
+suggestion for the place, `History · search`'s Tags section beside `#midsummer`, is a suggestion only;
+which tag and what count are jakob's. Waits for: the next round.
