@@ -136,7 +136,7 @@
     <!-- Settings.md :175 (reworded in design round 8); copy-voice "Deleting the account". -->
     <string name="settings_ending_locked">You can delete your account once your registration lands.</string>
     <!-- DeleteAccountCanceled.md :5 — never with Undo. -->
-    <string name="deletion_canceled">Canceled — your account stays, and nothing was deleted.</string>
+    <string name="deletion_canceled">Canceled — your account stays.</string>
 
     <!-- DeleteAccount (DeleteAccount.jsx; copy-voice "Deleting the account"). -->
     <string name="delete_account_title">Delete account</string>

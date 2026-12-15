@@ -16,7 +16,7 @@
     <string name="vouch_card_retry">Retry</string>
     <!-- The deletion band's Cancel (FeedDeleting.md :19-21; copy-voice
          "Deleting the account": the canceled line never carries Undo). -->
-    <string name="deletion_canceled">Canceled — your account stays, and nothing was deleted.</string>
+    <string name="deletion_canceled">Canceled — your account stays.</string>
     <string name="deletion_cancel_refused">That didn\'t go through.</string>
     <!-- The ceremony (VouchedIn; copy-voice.md, blessed). -->
     <string name="vouched_in_title">You\'re part of the sky now.</string>
