@@ -322,6 +322,23 @@ describe("Retry on a staged act (DidntSign.md:33-39, :59)", () => {
     expect(await listDidntSignRows("acct-1")).toEqual([]);
     expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Signed — it's in the thread now, still settling.");
     expect(landed).toHaveBeenCalledTimes(1);
+    // Under the account the Retry was pressed as.
+    expect(landed.mock.calls[0][1]).toBe("acct-1");
+  });
+
+  it("a row a newer act of its kind superseded (jakob 2026-12-15): Retry signs nothing, and the row leaves with no snackbar", async () => {
+    const superseded = vi.fn(() => true);
+    registerDidntSignKind("profileChange", { snackbar: "Signed — your profile shows it now, still settling.", superseded });
+    await addDidntSignRow("acct-1", { ...boardRows(Date.now())[1] });
+    const signer = mount();
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await screen.findByTestId("didntSign.empty");
+    expect(superseded).toHaveBeenCalledWith("acct-1", expect.objectContaining({ kind: "profileChange" }));
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(pendingAsked).toBe(0);
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
   });
 
   it("taken with no landing registered for its kind: no snackbar of the page's own", async () => {

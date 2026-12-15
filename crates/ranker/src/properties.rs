@@ -481,12 +481,12 @@ fn t_chan_a_strangers_citation_crosses_only_through_its_author() {
 }
 
 /// feed-ranking.md §4: the author's own citation is part of the content, so
-/// any arrival at the carrier continues along it.
+/// every open arrival at the carrier continues along it.
 ///
-/// The content author's own citation or tag crosses from any arrival at the carrier.
-/// ´claim:properties:the-authors-own-citation-crosses-from-any-arrival´
+/// The content author's own citation or tag crosses from an opinion's arrival at the carrier.
+/// ´claim:properties:the-authors-own-citation-crosses-from-an-opinions-arrival´
 #[test]
-fn t_chan_the_authors_own_citation_crosses_from_any_arrival() {
+fn t_chan_the_authors_own_citation_crosses_from_an_opinions_arrival() {
     for family in [Family::Reference, Family::Tag] {
         let mut b = Builder::new("v");
         b.person("owner");
@@ -539,6 +539,487 @@ fn t_chan_edit_legs_are_gated() {
         e.paths[0].nodes,
         vec!["prof:v", parent.as_str(), comment.as_str()]
     );
+}
+
+/// Whether `actual` is `expected` to twelve significant digits. The expected
+/// values of the path-rule tests below were computed outside the crate, by
+/// an independent brute-force walk over the same slices.
+fn agrees(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() <= 1e-12 * expected.abs()
+}
+
+/// Each hop of one path as (family, role, record).
+fn hops_of(entry: &FeedEntry, path: usize) -> Vec<(Family, LegRole, String)> {
+    entry.paths[path]
+        .hops
+        .iter()
+        .map(|h| (h.family, h.role, h.members[0].record_id.clone()))
+        .collect()
+}
+
+fn every_kind(b: &Builder) -> Vec<FeedEntry> {
+    rank(&b.build(), &all_kinds(), &network()).expect("ranks")
+}
+
+/// feed-ranking.md §4 "One act, whole": an act whose author created its
+/// middle node is crossed A-leg then its own T-leg, or not at all.
+///
+/// An act whose author created its middle node is crossed whole, and its first leg alone neither ends a path nor surfaces the middle node.
+/// ´claim:properties:an-own-act-crosses-whole-or-not-at-all´
+#[test]
+fn t_act_an_own_act_crosses_whole_or_not_at_all() {
+    let mut b = Builder::new("v");
+    b.person("x");
+    b.person("cq");
+    let post = b.post("x", 0.0);
+    let cited = b.post("cq", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let citation = b.hyper(Family::Reference, "x", &post, &cited, 1.0, 1.0);
+    let entries = every_kind(&b);
+    assert!(
+        entry(&entries, &post).is_none(),
+        "the first leg alone never ends at the post"
+    );
+    let e = entry(&entries, &cited).expect("the act whole");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:x", post.as_str(), cited.as_str()]
+    );
+    assert_eq!(
+        hops_of(e, 0),
+        vec![
+            (
+                Family::Opinion,
+                LegRole::Binary,
+                "act:v:1:opinion".to_string()
+            ),
+            (Family::Reference, LegRole::A, citation.clone()),
+            (Family::Reference, LegRole::T, citation),
+        ]
+    );
+    assert!(agrees(e.score, 0.000_562_889_538_587_487_1));
+}
+
+/// feed-ranking.md §4 "One act, whole": an own act's first leg never
+/// continues along another act's T-leg — two own citations, an own comment
+/// on an own post, an own citation and a reply (jakob's cases 1, 7, 8).
+///
+/// An own act's first leg never continues along another act's second leg.
+/// ´claim:properties:an-own-first-leg-never-continues-along-another-act´
+#[test]
+fn t_act_an_own_first_leg_never_continues_along_another_act() {
+    let mut b = Builder::new("v");
+    for p in ["x", "cq", "cr"] {
+        b.person(p);
+    }
+    let post = b.post("x", 0.0);
+    let q = b.post("cq", 1.0);
+    let r = b.post("cr", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    b.hyper(Family::Reference, "x", &post, &r, 1.0, 1.0);
+    let of_q = b.hyper(Family::Reference, "x", &post, &q, 0.5, 0.5);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("its own citation whole");
+    assert_eq!(
+        hops_of(e, 0)[1..],
+        [
+            (Family::Reference, LegRole::A, of_q.clone()),
+            (Family::Reference, LegRole::T, of_q),
+        ],
+        "never the stronger first leg of the citation of R"
+    );
+    assert!(agrees(e.score, 0.000_307_395_102_394_254_77));
+
+    let mut b = Builder::new("v");
+    b.person("y");
+    b.person("cq");
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    b.tau = 0.95;
+    b.comment("y", &post, 1.0, 1.0);
+    b.tau = 0.5;
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("through the authoring");
+    let families: Vec<Family> = hops_of(e, 0).into_iter().map(|h| h.0).collect();
+    assert_eq!(
+        families,
+        vec![Family::Opinion, Family::Publish, Family::Reference],
+        "never the own comment's stronger first leg"
+    );
+    assert!(agrees(e.score, 0.002_517_318_544_210_223_5));
+
+    let mut b = Builder::new("v");
+    for p in ["x", "w", "b", "cq"] {
+        b.person(p);
+    }
+    let parent = b.post("w", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 1.0, 1.0);
+    let q = b.post("cq", 1.0);
+    b.hyper(Family::Reference, "x", &comment, &q, 1.0, 1.0);
+    let reply = b.comment("b", &comment, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &reply).expect("through the whole comment");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec![
+            "prof:v",
+            "prof:x",
+            parent.as_str(),
+            comment.as_str(),
+            reply.as_str()
+        ]
+    );
+    assert!(
+        e.paths
+            .iter()
+            .all(|p| p.hops.iter().all(|h| h.family != Family::Reference)),
+        "never the own citation's first leg"
+    );
+    assert!(agrees(e.score, 0.000_018_350_894_455_444_843));
+}
+
+/// feed-ranking.md §4 "One act, whole": every other arrival — another
+/// person's first leg, a whole comment — continues along what the node's
+/// author built into it and to its comments (jakob's cases 2, 3, 4, 6).
+///
+/// Another person's first leg or a whole comment opens the node's own citations and its comments.
+/// ´claim:properties:an-open-arrival-continues-along-the-nodes-own-acts´
+#[test]
+fn t_act_an_open_arrival_continues_along_the_nodes_own_acts() {
+    let mut b = Builder::new("v");
+    for p in ["a", "y", "cq"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    let comment = b.comment("a", &post, 1.0, 1.0);
+    let citation = b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("a comment opens the post's citation");
+    assert_eq!(
+        hops_of(e, 0)[1..],
+        [
+            (
+                Family::Review,
+                LegRole::A,
+                comment["mint:".len()..].to_string()
+            ),
+            (Family::Reference, LegRole::T, citation),
+        ]
+    );
+    assert!(agrees(e.score, 0.002_517_318_544_210_223_5));
+
+    let mut b = Builder::new("v");
+    for p in ["a", "b", "y"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.comment("a", &post, 1.0, 1.0);
+    let other = b.comment("b", &post, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &other).expect("a comment opens the other comments");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:a", post.as_str(), other.as_str()]
+    );
+    assert!(agrees(e.score, 0.000_562_889_538_587_487_1));
+
+    let mut b = Builder::new("v");
+    for p in ["x", "y", "cq"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    b.tau = 0.95;
+    let comment = b.comment("x", &post, 1.0, 1.0);
+    b.tau = 0.5;
+    b.hyper(Family::Reference, "x", &comment, &q, 0.3, 0.3);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("a whole comment opens its citation");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec![
+            "prof:v",
+            "prof:x",
+            post.as_str(),
+            comment.as_str(),
+            q.as_str()
+        ]
+    );
+    assert!(agrees(e.score, 0.000_219_232_827_968_305_87));
+
+    let mut b = Builder::new("v");
+    for p in ["s", "y", "cq", "z"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    let z = b.post("z", 1.0);
+    b.opinion("v", "prof:s", 1.0, 1.0);
+    let strangers = b.hyper(Family::Reference, "s", &post, &z, 1.0, 1.0);
+    let own = b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("a stranger's citation opens the post's own");
+    assert_eq!(
+        hops_of(e, 0)[1..],
+        [
+            (Family::Reference, LegRole::A, strangers),
+            (Family::Reference, LegRole::T, own),
+        ]
+    );
+    assert!(agrees(e.score, 0.000_562_889_538_587_487_1));
+}
+
+/// feed-ranking.md §4 "Messages and bids": a Send's and a Bid's T-leg cross
+/// only whole, so reaching a chat or an item opens none of its messages or
+/// offers (open-questions.md Q76).
+///
+/// A message is reached only through its sender and an offer only through its bidder.
+/// ´claim:properties:messages-and-bids-cross-only-whole´
+#[test]
+fn t_act_messages_and_bids_cross_only_whole() {
+    let mut b = Builder::new("v");
+    b.person("a");
+    b.person("b");
+    let chat = b.chat("a");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.opinion("v", &chat, 1.0, 1.0);
+    let own = b.send("a", &chat, 1.0, 1.0);
+    let other = b.send("b", &chat, 1.0, 1.0);
+    let entries = every_kind(&b);
+    assert!(
+        entry(&entries, &other).is_none(),
+        "neither from the chat nor from a's message"
+    );
+    let e = entry(&entries, &own).expect("through its sender");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:a", chat.as_str(), own.as_str()]
+    );
+    assert!(agrees(e.score, 0.001_130_665_841_732_999_8));
+
+    let mut b = Builder::new("v");
+    for p in ["a", "b", "o"] {
+        b.person(p);
+    }
+    let item = b.item("o");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.opinion("v", &item, 1.0, 1.0);
+    let own = b.bid("a", &item, 1.0, 1.0);
+    let other = b.bid("b", &item, 1.0, 1.0);
+    let entries = every_kind(&b);
+    assert!(
+        entry(&entries, &other).is_none(),
+        "neither from the item nor from a's bid"
+    );
+    let e = entry(&entries, &own).expect("through its bidder");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:a", item.as_str(), own.as_str()]
+    );
+    assert!(agrees(e.score, 0.001_958_973_723_409_869_5));
+}
+
+/// jakob's confirmation (2026-12-11): author → authoring → post → cited
+/// thing stays a path, the Publish record arriving and the author's own
+/// citation continuing.
+///
+/// The author's authoring record carries a path on along their own citation.
+/// ´claim:properties:authoring-carries-the-authors-own-citation´
+#[test]
+fn t_act_authoring_carries_the_authors_own_citation() {
+    let mut b = Builder::new("v");
+    b.person("y");
+    b.person("cq");
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    let citation = b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("authoring, then the citation");
+    assert_eq!(
+        hops_of(e, 0)[1..],
+        [
+            (
+                Family::Publish,
+                LegRole::Binary,
+                post["mint:".len()..].to_string()
+            ),
+            (Family::Reference, LegRole::T, citation),
+        ]
+    );
+    assert!(agrees(e.score, 0.002_517_318_544_210_223_5));
+}
+
+/// jakob's confirmation (2026-12-11): the first leg of a comment's own
+/// citation no longer surfaces the comment; its commenting does.
+///
+/// A comment is never surfaced by the first leg of its own citation alone.
+/// ´claim:properties:an-own-citation-never-surfaces-its-comment´
+#[test]
+fn t_act_an_own_citation_never_surfaces_its_comment() {
+    let mut b = Builder::new("v");
+    for p in ["x", "w", "cq", "cr"] {
+        b.person(p);
+    }
+    let parent = b.post("w", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 1.0, 1.0);
+    let q = b.post("cq", 1.0);
+    let r = b.post("cr", 1.0);
+    b.hyper(Family::Reference, "x", &comment, &r, 1.0, 1.0);
+    b.hyper(Family::Reference, "x", &comment, &q, 0.5, 0.5);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &comment).expect("through its commenting");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:x", parent.as_str(), comment.as_str()]
+    );
+    assert!(agrees(e.score, 0.000_562_889_538_587_487_1));
+
+    let mut b = Builder::new("v");
+    for p in ["x", "w", "cq"] {
+        b.person(p);
+    }
+    let parent = b.post("w", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 0.0, 1.0);
+    let q = b.post("cq", 1.0);
+    b.hyper(Family::Reference, "x", &comment, &q, 1.0, 1.0);
+    let entries = every_kind(&b);
+    assert!(
+        entry(&entries, &comment).is_none(),
+        "an inert commenting leaves only the citation's first leg, which ends nowhere"
+    );
+    let e = entry(&entries, &q).expect("the citation whole");
+    assert_eq!(
+        e.paths[0].nodes,
+        vec!["prof:v", "prof:x", comment.as_str(), q.as_str()]
+    );
+    assert!(agrees(e.score, 0.000_562_889_538_587_487_1));
+}
+
+/// jakob's ruling (2026-12-11): never the first leg of the author and the
+/// second leg of someone else — a stranger's citation on y's post is not
+/// reached from y's authoring, y's tag or y's citation.
+///
+/// A stranger's second leg never follows the node author's own first leg or authoring.
+/// ´claim:properties:never-an-authors-first-leg-then-a-strangers-second´
+#[test]
+fn t_act_never_an_authors_first_leg_then_a_strangers_second() {
+    let mut b = Builder::new("v");
+    for p in ["y", "s", "cq", "z"] {
+        b.person(p);
+    }
+    let post = b.post("y", 1.0);
+    let q = b.post("cq", 1.0);
+    let z = b.post("z", 1.0);
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    let topic = b.topic("t");
+    b.hyper(Family::Tag, "y", &post, &topic, 1.0, 1.0);
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    b.hyper(Family::Reference, "s", &post, &z, 1.0, 1.0);
+    let entries = every_kind(&b);
+    assert!(entry(&entries, &z).is_none(), "never through y");
+    let e = entry(&entries, &q).expect("y's own citation");
+    assert!(agrees(e.score, 0.002_517_318_544_210_223_5));
+}
+
+/// feed-ranking.md §5.2 across a whole act: both legs sign the path, an even
+/// number of negative directions balances, and taint stays absorbing. And a
+/// refuting citation in a comment no longer signs a supportive one beside it
+/// (fact-ranker-2 example S: −0.00429 before, positive now).
+///
+/// Balance and taint read both legs of a whole act, and one act's sign never leaks into another's.
+/// ´claim:properties:the-sign-rule-holds-across-a-whole-act´
+#[test]
+fn t_act_the_sign_rule_holds_across_a_whole_act() {
+    let signed = |chain: &[(&str, &str, f64, f64)], citation: (f64, f64)| {
+        let mut b = Builder::new("v");
+        for p in ["a", "x", "cq"] {
+            b.person(p);
+        }
+        let post = b.post("x", 0.0);
+        let q = b.post("cq", 1.0);
+        for &(from, to, p_d, p_i) in chain {
+            b.opinion(from, &format!("prof:{to}"), p_d, p_i);
+        }
+        b.hyper(Family::Reference, "x", &post, &q, citation.0, citation.1);
+        let entries = every_kind(&b);
+        let e = entry(&entries, &q).expect("the act whole");
+        (e.paths[0].sign, e.score)
+    };
+    let (sign, s) = signed(&[("v", "x", -1.0, 1.0)], (1.0, 1.0));
+    assert_eq!(sign, -1, "one negative direction");
+    assert!(agrees(s, -0.000_562_889_538_587_487_1));
+    let (sign, s) = signed(&[("v", "a", -1.0, 1.0), ("a", "x", -1.0, 1.0)], (1.0, 1.0));
+    assert_eq!(sign, 1, "two negative directions balance");
+    assert!(agrees(s, 0.000_082_067_694_900_597_3));
+    let (sign, s) = signed(&[("v", "x", 1.0, -1.0)], (-1.0, -1.0));
+    assert_eq!(sign, -1, "taint never composes back");
+    assert!(agrees(s, -0.000_562_889_538_587_487_1));
+
+    let mut b = Builder::new("v");
+    for p in ["x", "w", "cq", "cr"] {
+        b.person(p);
+    }
+    let parent = b.post("w", 1.0);
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 1.0, 1.0);
+    let q = b.post("cq", 1.0);
+    let r = b.post("cr", 1.0);
+    let refuting = b.hyper(Family::Reference, "x", &comment, &r, 0.9, -0.9);
+    b.hyper(Family::Reference, "x", &comment, &q, 0.5, 0.5);
+    let entries = every_kind(&b);
+    let e = entry(&entries, &q).expect("supported");
+    assert_eq!(e.paths[0].sign, 1);
+    assert!(agrees(e.score, 0.000_307_395_102_394_254_77));
+    assert!(
+        hops_of(e, 0).iter().all(|h| h.2 != refuting),
+        "the refuting citation's first leg is not on the path"
+    );
+    let refuted = entry(&entries, &r).expect("refuted");
+    assert!(agrees(refuted.score, -0.000_610_116_870_904_013_8));
+}
+
+/// extract.rs: the shared tree knows no candidate, so its best walk to `P`
+/// may pass through `P` inside a whole act — here x's citation, hung on x's
+/// own `P`, of t, who holds an opinion of `P`. That walk is not one of
+/// `P`'s, which reads its own instead, or is absent.
+///
+/// A candidate is never the middle node of a whole act on its own walk.
+/// ´claim:properties:a-candidate-is-never-the-middle-of-its-own-whole-act´
+#[test]
+fn t_act_a_candidate_is_never_the_middle_of_its_own_whole_act() {
+    for weak in [None, Some(0.001)] {
+        let mut b = Builder::new("v");
+        b.person("x");
+        b.person("t");
+        let post = b.post("x", 0.0);
+        b.opinion("v", "prof:x", 1.0, 1.0);
+        if let Some(p) = weak {
+            b.opinion("v", "prof:t", p, p);
+        }
+        b.hyper(Family::Reference, "x", &post, "prof:t", 1.0, 1.0);
+        b.opinion("t", &post, 1.0, 1.0);
+        let entries = every_kind(&b);
+        assert!(entry(&entries, "prof:t").is_some());
+        match weak {
+            None => assert!(entry(&entries, &post).is_none(), "no walk of its own"),
+            Some(_) => {
+                let e = entry(&entries, &post).expect("its own walk");
+                assert_eq!(e.paths.len(), 1);
+                assert_eq!(e.paths[0].nodes, vec!["prof:v", "prof:t", post.as_str()]);
+                assert!(agrees(e.score, 0.000_025_324_971_684_025_705));
+            }
+        }
+    }
 }
 
 /// feed-ranking.md §9.4: the seen list removes candidates, never transit.
