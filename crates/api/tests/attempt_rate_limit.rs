@@ -329,35 +329,40 @@ const HONEST_READS_PER_HOUR: u32 = 3_000;
 const HONEST_CHECKS_PER_HOUR: u32 = 20;
 const HONEST_WRITES_PER_HOUR: u32 = 1_500;
 
-/// The shipped figures sit ten times above the counted honest peaks.
+/// The shipped figures sit above the counted honest peaks by their
+/// class's factor: ten times for reads and checks, three times for
+/// writes.
 ///
-/// Every shipped attempt figure is at least ten times the heaviest honest use counted from the clients.
-/// ´claim:attempts:figures-are-ten-times-honest-use´
+/// Every shipped attempt figure sits above the heaviest honest use counted from the clients: ten times for reads and checks, three times for writes.
+/// ´claim:attempts:figures-sit-above-honest-use´
 #[test]
-fn the_shipped_figures_are_ten_times_honest_use() {
+fn the_shipped_figures_sit_above_honest_use_by_their_factor() {
     let shipped = AttemptLimits::default();
-    for (name, limit, minute, hour) in [
+    for (name, limit, minute, hour, factor) in [
         (
             "read",
             shipped.read,
             HONEST_READS_PER_MINUTE,
             HONEST_READS_PER_HOUR,
+            10,
         ),
         (
             "check",
             shipped.check,
             HONEST_CHECKS_PER_MINUTE,
             HONEST_CHECKS_PER_HOUR,
+            10,
         ),
         (
             "write",
             shipped.write,
             HONEST_WRITES_PER_MINUTE,
             HONEST_WRITES_PER_HOUR,
+            3,
         ),
     ] {
-        assert!(limit.per_minute.get() >= 10 * minute, "{name} per minute");
-        assert!(limit.per_hour.get() >= 10 * hour, "{name} per hour");
+        assert!(limit.per_minute.get() >= factor * minute, "{name} per minute");
+        assert!(limit.per_hour.get() >= factor * hour, "{name} per hour");
     }
     assert_eq!(shipped.anonymous, AnonymousKey::Off);
 }

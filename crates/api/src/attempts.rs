@@ -18,9 +18,9 @@
 //! **The key is the signed-in account.** A request without a live session
 //! is keyed by its network address only when the deployment says so
 //! ([`AnonymousKey::Address`]); the default leaves anonymous callers to the
-//! per-IP limits of the auth operations, because whose address counts
-//! behind the web server's renders and the ranker container is not
-//! decided (`docs/open-questions.md` Q75).
+//! per-IP limits of the auth operations until the production proxy passes
+//! on each caller's real address, when the deployment switches it on
+//! (`docs/open-questions.md` Q75).
 //!
 //! **The state is in memory**, governor's keyed GCRA cells (one per key
 //! and class, per window): a refusal is decided without touching the
@@ -240,10 +240,11 @@ impl ClassLimit {
 /// The attempt rate limit's figures, env-tunable through
 /// `RATE_LIMIT_ATTEMPT_*` (development.md).
 ///
-/// Each default is about ten times the heaviest honest use counted from
-/// the two clients (the figures and the flows they were counted from are
-/// in auth.md "Rate limiting"): a person using the app as fast as it lets
-/// them never meets it, and a script repeating one operation does.
+/// The read and check defaults are about ten times the heaviest honest
+/// use counted from the two clients, the write default about three times
+/// (the figures and the flows they were counted from are in auth.md
+/// "Rate limiting"): a person using the app as fast as it lets them never
+/// meets them, and a script repeating one operation does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AttemptLimits {
     pub read: ClassLimit,
@@ -257,7 +258,7 @@ impl Default for AttemptLimits {
         Self {
             read: ClassLimit::new(2_400, 30_000),
             check: ClassLimit::new(60, 200),
-            write: ClassLimit::new(1_000, 15_000),
+            write: ClassLimit::new(300, 5_000),
             anonymous: AnonymousKey::Off,
         }
     }
