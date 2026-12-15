@@ -15,6 +15,10 @@
 // death leaves the list before or after a change, never between. A value
 // this build cannot read back is no row at all, never a fault — the same rule
 // the draft and the kept picks follow.
+//
+// THE NEWEST PRESS OF A KIND rides the same value (`Stored.pressed`): a newer
+// profile change supersedes every older one (jakob 2026-12-15), and the mark
+// that says so must live exactly as long as the rows it judges.
 
 package com.cogra.network.store
 
@@ -74,11 +78,12 @@ class DidntSignStoreImpl @Inject constructor(
         val id = newId()
         val name = didntSignKey(account)
         store.edit {
-            val held = decodeStored(get(name))
+            val stored = decodeStored(get(name))
+            val held = stored.rows
             // THE ORDER THEY WERE WRITTEN IN, strictly: the tie-break of two
             // presses in one millisecond (DidntSign.md:5).
             val order = (held.maxOfOrNull { it.order } ?: 0L) + 1
-            val stored = RowRecord(
+            val record = RowRecord(
                 id = id,
                 kind = row.kind.name,
                 name = row.name,
@@ -90,7 +95,7 @@ class DidntSignStoreImpl @Inject constructor(
                 rev = 0,
                 process = process,
             )
-            put(name, encode(held + stored))
+            put(name, encode(stored.copy(rows = held + record)))
         }
         return id
     }
@@ -104,39 +109,58 @@ class DidntSignStoreImpl @Inject constructor(
     ) {
         val name = didntSignKey(account)
         store.edit {
-            val held = decodeStored(get(name))
-            if (held.none { it.id == id }) return@edit
-            put(
-                name,
-                encode(
-                    held.map { stored ->
-                        if (stored.id != id) {
-                            stored
-                        } else {
-                            stored.copy(
-                                state = state?.name ?: stored.state,
-                                retry = retry?.let(RowRetry::of) ?: stored.retry,
-                                process = if (settled) null else stored.process,
-                                rev = stored.rev + 1,
-                            )
-                        }
-                    },
-                ),
-            )
+            val stored = decodeStored(get(name))
+            if (stored.rows.none { it.id == id }) return@edit
+            val changed = stored.rows.map { record ->
+                if (record.id != id) {
+                    record
+                } else {
+                    record.copy(
+                        state = state?.name ?: record.state,
+                        retry = retry?.let(RowRetry::of) ?: record.retry,
+                        process = if (settled) null else record.process,
+                        rev = record.rev + 1,
+                    )
+                }
+            }
+            put(name, encode(stored.copy(rows = changed)))
         }
     }
 
     override suspend fun remove(account: String, removals: List<DidntSignRemoval>) {
         val name = didntSignKey(account)
         store.edit {
-            val held = decodeStored(get(name))
-            val left = held.filterNot { stored ->
-                removals.any { it.id == stored.id && (it.rev == null || it.rev == stored.rev) }
+            val stored = decodeStored(get(name))
+            val left = stored.rows.filterNot { record ->
+                removals.any { it.id == record.id && (it.rev == null || it.rev == record.rev) }
             }
-            if (left.size == held.size) return@edit
-            if (left.isEmpty()) remove(name) else put(name, encode(left))
+            if (left.size == stored.rows.size) return@edit
+            putOrRemove(name, stored.copy(rows = left))
         }
     }
+
+    override suspend fun supersede(account: String, kind: DidntSignKind, at: Long) {
+        val name = didntSignKey(account)
+        store.edit {
+            val stored = decodeStored(get(name))
+            val newest = maxOf(at, stored.pressed[kind.name] ?: at)
+            putOrRemove(
+                name,
+                Stored(
+                    rows = stored.rows.filterNot { it.kind == kind.name && it.pressedAt < at },
+                    pressed = stored.pressed + (kind.name to newest),
+                ),
+            )
+        }
+    }
+
+    override suspend fun newestPress(account: String, kind: DidntSignKind): Long? =
+        decodeStored(store.get(didntSignKey(account))).pressed[kind.name]
+}
+
+/** The value goes once it holds neither a row nor a kept press. */
+private fun EncryptedStore.Editor.putOrRemove(name: String, stored: Stored) {
+    if (stored.rows.isEmpty() && stored.pressed.isEmpty()) remove(name) else put(name, encode(stored))
 }
 
 /**
@@ -226,21 +250,40 @@ private class DecodedRow(val entry: DidntSignEntry, val order: Long)
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private fun encode(rows: List<RowRecord>): ByteArray = json.encodeToString(rows).encodeToByteArray()
+/**
+ * An account's value: its rows, and per kind the newest press that
+ * superseded the older ones (the profile change, jakob 2026-12-15). The mark
+ * rides the rows' own value, so the lock seals it, the purge and the erase
+ * clear it, exactly as they do the rows.
+ */
+@Serializable
+private data class Stored(
+    val rows: List<RowRecord> = emptyList(),
+    /** [DidntSignKind] name → the newest press (ms since the epoch). */
+    val pressed: Map<String, Long> = emptyMap(),
+)
 
-private fun decodeStored(bytes: ByteArray?): List<RowRecord> {
-    if (bytes == null) return emptyList()
-    return try {
-        json.decodeFromString<List<RowRecord>>(bytes.decodeToString())
-    } catch (_: SerializationException) {
-        emptyList()
-    } catch (_: IllegalArgumentException) {
-        emptyList()
-    }
+private fun encode(stored: Stored): ByteArray = json.encodeToString(stored).encodeToByteArray()
+
+/** The value as stored; a bare list is the shape before the mark was kept, and is read as its rows. */
+private fun decodeStored(bytes: ByteArray?): Stored {
+    if (bytes == null) return Stored()
+    val text = bytes.decodeToString()
+    return readOrNull { json.decodeFromString<Stored>(text) }
+        ?: readOrNull { Stored(rows = json.decodeFromString<List<RowRecord>>(text)) }
+        ?: Stored()
+}
+
+private fun <T> readOrNull(read: () -> T): T? = try {
+    read()
+} catch (_: SerializationException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
 }
 
 /** Newest first (DidntSign.md:5): the later press, and of two in one millisecond the later written. */
-private fun decode(bytes: ByteArray?): List<DecodedRow> = decodeStored(bytes)
+private fun decode(bytes: ByteArray?): List<DecodedRow> = decodeStored(bytes).rows
     .mapNotNull { it.toDomain() }
     .sortedWith(compareByDescending<DecodedRow> { it.entry.row.pressedAt }.thenByDescending { it.order })
 

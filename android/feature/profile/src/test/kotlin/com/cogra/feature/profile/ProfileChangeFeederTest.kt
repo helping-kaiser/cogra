@@ -47,7 +47,7 @@ import java.io.IOException
 class ProfileChangeFeederTest : ProfileEditHarness() {
 
     private val signer = WriteSigner(writes, identity)
-    private val feeder = ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows)
+    private val feeder = ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows, changes)
     private val viewer = ScriptedViewerStagedWrites()
     private val picture = ProcessedPicture(byteArrayOf(1, 2, 3, 4), 100, 100)
     private val m1: KnownMedia = fakeUpload("m1").known()
@@ -58,7 +58,7 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
             signer::signAgain,
             viewer,
             setOf(feeder),
-            setOf(ProfileChangeKindHooks(signedProfile)),
+            setOf(ProfileChangeKindHooks(signedProfile, rows)),
             scope,
         )
 
@@ -302,8 +302,8 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
     @Test
     fun theLandingSnackbarIsTheSealsOwnWords() {
         // AvatarSeal.md:37: "the snackbar reads Signed — your profile shows it now, still settling."
-        assertThat(ProfileChangeKindHooks(signedProfile).snackbar)
+        assertThat(ProfileChangeKindHooks(signedProfile, rows).snackbar)
             .isEqualTo("Signed — your profile shows it now, still settling.")
-        assertThat(ProfileChangeKindHooks(signedProfile).kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
+        assertThat(ProfileChangeKindHooks(signedProfile, rows).kind).isEqualTo(DidntSignKind.PROFILE_CHANGE)
     }
 }
