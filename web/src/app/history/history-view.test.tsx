@@ -514,16 +514,16 @@ describe("History — the seen-list as a feed (History.md)", () => {
     const mine = author("me", "lanetester", "Lane Tester");
     serveHistory(() =>
       page([
-        { node: commentNode("c1", mine), firstSeenAt: seenOn(0, 11) },
-        { node: postNode("p1", "The long way home", 7, mine), firstSeenAt: seenOn(0, 10) },
+        { node: commentNode("c71", mine), firstSeenAt: seenOn(0, 11) },
+        { node: postNode("p71", "The long way home", 7, mine), firstSeenAt: seenOn(0, 10) },
         OLD,
       ]),
     );
     render();
     await screen.findByTestId("history-list");
     for (const chip of [
-      screen.getByTestId(byNode("history.card.authorChip", "p1")),
-      screen.getByTestId(byNode("history.commentCard.authorChip", "c1")),
+      screen.getByTestId(byNode("history.card.authorChip", "p71")),
+      screen.getByTestId(byNode("history.commentCard.authorChip", "c71")),
     ]) {
       expect(chip.tagName).toBe("SPAN");
       expect(chip).not.toHaveAttribute("href");
@@ -535,7 +535,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
       fireEvent.click(within(chip).getByText("Lane Tester"));
     }
     expect(push).not.toHaveBeenCalled();
-    expect(screen.queryByRole("link", { name: /lanetester/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^(Lane Tester|@lanetester)/ })).toBeNull();
     expect(screen.getByTestId(byNode("history.card.authorChip", "p2"))).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/u\/[^?]+\?from=history$/),

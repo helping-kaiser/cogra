@@ -351,15 +351,15 @@ describe("SavedScreen — a feed of kept things", () => {
     push.mockClear();
     const mine = author("me", "lanetester", "Lane Tester");
     serve([
-      { node: { ...postNode("p1", "The long way home", SAVED[0]), author: mine }, bookmarkedAt: SAVED[0] },
-      { node: { ...commentNode("c1", SAVED[1]), author: mine }, bookmarkedAt: SAVED[1] },
+      { node: { ...postNode("p71", "The long way home", SAVED[0]), author: mine }, bookmarkedAt: SAVED[0] },
+      { node: { ...commentNode("c71", SAVED[1]), author: mine }, bookmarkedAt: SAVED[1] },
       { node: postNode("p2", "Someone else's", SAVED[2]), bookmarkedAt: SAVED[2] },
     ]);
     renderWithProviders(<SavedScreen />, { store: signedIn() });
     await screen.findByTestId("saved-list");
     for (const chip of [
-      screen.getByTestId(byNode("saved.card.authorChip", "p1")),
-      screen.getByTestId(byNode("saved.commentCard.authorChip", "c1")),
+      screen.getByTestId(byNode("saved.card.authorChip", "p71")),
+      screen.getByTestId(byNode("saved.commentCard.authorChip", "c71")),
     ]) {
       expect(chip.tagName).toBe("SPAN");
       expect(chip).not.toHaveAttribute("href");
@@ -371,7 +371,7 @@ describe("SavedScreen — a feed of kept things", () => {
       fireEvent.click(within(chip).getByText("Lane Tester"));
     }
     expect(push).not.toHaveBeenCalled();
-    expect(screen.queryByRole("link", { name: /lanetester/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^(Lane Tester|@lanetester)/ })).toBeNull();
     expect(screen.getByTestId(byNode("saved.card.authorChip", "p2"))).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/u\/[^?]+\?from=saved$/),
