@@ -249,8 +249,8 @@ function useBandDeletion(): AccountDeletion | null {
  * `CograBand`'s children on a root): it stands exactly while a confirmed
  * deletion runs its grace, and its Cancel answers with the canceled snackbar,
  * no Undo, no dialog (FeedDeleting.md:19) — or, with no answer, the band
- * stays with `That didn't go through.` and Retry last on it, never the
- * snackbar (`:21`; SettingsDeleting.md:17; round 87 lane G).
+ * stays with `That didn't go through.` and Retry last on it, in Cancel's
+ * place, never the snackbar (`:21`; SettingsDeleting.md:17; jakob 2026-12-15).
  *
  * `bleed` is for a header whose host pads by the screen gutter: the band is
  * full-width under the header, never inset like a card (FeedDeleting.md:5).

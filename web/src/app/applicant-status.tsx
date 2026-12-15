@@ -188,7 +188,8 @@ function VerifyCard() {
     const outcome = await resendVerificationEmail(client, address);
     setResending(false);
     // Offline, the card keeps the line `That didn't go through.` last, with
-    // Retry, in its own ink, never the snackbar (ApplicantFeed.md:63; round 87).
+    // Retry at its end in the place of Resend the link, in its own ink, never
+    // the snackbar (ApplicantFeed.md:63; jakob 2026-12-11, 2026-12-15).
     if (outcome.kind === "failed") {
       setResendFailed(true);
       return;
@@ -218,23 +219,24 @@ function VerifyCard() {
       <p className="m-0 text-body-small text-on-surface-variant" {...testAttributes(part(VERIFY, "note"))}>
         An account left unverified for seven days is removed — joining again then starts over.
       </p>
-      <button
-        type="button"
-        onClick={() => void onResend()}
-        aria-busy={resending || undefined}
-        aria-disabled={resending || undefined}
-        className={buttonClassName({ variant: "outline", selfStart: true })}
-        {...testAttributes(part(VERIFY, "resend"), "verify_resend")}
-      >
-        Resend the link
-      </button>
-      {resendFailed && (
+      {resendFailed ? (
         <p role="alert" className="m-0 text-label-small" data-testid="verify_resend_failed">
           {DIDNT_GO_THROUGH_ROW}{" "}
           <InlineAction size="sm" onClick={() => void onResend()} testId="verify_resend_retry">
             Retry
           </InlineAction>
         </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void onResend()}
+          aria-busy={resending || undefined}
+          aria-disabled={resending || undefined}
+          className={buttonClassName({ variant: "outline", selfStart: true })}
+          {...testAttributes(part(VERIFY, "resend"), "verify_resend")}
+        >
+          Resend the link
+        </button>
       )}
       <Snackbar
         testId="verify-card-snackbar"

@@ -119,13 +119,14 @@ describe("the deletion band", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
-  // FeedDeleting.md:21, SettingsDeleting.md:17 (round 87 lane G, backlog 374):
+  // FeedDeleting.md:21, SettingsDeleting.md:17 (jakob 2026-12-11, 2026-12-15):
   // offline, the band stays, the deletion stands, and `That didn't go through.`
-  // stands last on the band in the failure voice with Retry; never the snackbar.
+  // stands last on the band in the failure voice with Retry at its end IN THE
+  // PLACE OF Cancel; never the snackbar. The band's own line stays beside it.
   it.each([
     ["feed", () => <CograBand deletionBandNode={{ path: "feed.deletionBand" }} />],
     ["settings", () => <PageHeader title="Settings" deletionBand={{ path: "settings.deletionBand" }} />],
-  ] as const)("cancel_with_no_answer_stands_the_line_last_on_the_%s_band_with_retry", async (host, draw) => {
+  ] as const)("cancel_with_no_answer_stands_the_line_last_on_the_%s_band_with_retry_in_cancels_place", async (host, draw) => {
     let calls = 0;
     server.use(
       standing(grace(6)),
@@ -141,7 +142,13 @@ describe("the deletion band", () => {
     expect(line).toHaveTextContent(/^That didn't go through. Retry$/);
     expect(line).toHaveAttribute("role", "alert");
     expect(within(line).getByText("That didn't go through.")).toHaveClass("text-error");
-    expect(screen.getByTestId(`${host}.deletionBand`).lastElementChild).toBe(line);
+    const band = screen.getByTestId(`${host}.deletionBand`);
+    expect(band.lastElementChild).toBe(line);
+    // In Cancel's place: one row, the band's line first, no Cancel while the line stands.
+    expect(band.children).toHaveLength(2);
+    expect(band.firstElementChild).toBe(screen.getByTestId(`${host}.deletionBand.line`));
+    expect(screen.queryByTestId(`${host}.deletionBand.cancel`)).toBeNull();
+    expect(within(band).queryByText("Cancel")).toBeNull();
     expect(screen.queryByTestId("deletion-snackbar")).toBeNull();
     fireEvent.click(screen.getByTestId("deletion-band-retry"));
     await waitFor(() => expect(calls).toBe(2));
