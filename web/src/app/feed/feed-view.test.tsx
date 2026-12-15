@@ -13,6 +13,7 @@ import {
   addDidntSignRow,
   listDidntSignRows,
   markDidntSignInFlight,
+  noteKeyMaterialLeaving,
   type NewDidntSignRow,
 } from "@/lib/didnt-sign/rows";
 import { buttonClassName } from "@/lib/ui/button";
@@ -2757,6 +2758,28 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     const profile = screen.getByTestId("compose-expired-profile");
     const card = screen.getByTestId(byNode("feed.didntSign"));
     expect(profile.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // jakob 2026-12-15 (DidntSign.md:47): a row left with its key, marked at the
+  // sign-out, leaves once the server holds its write pre-signed and no
+  // material for it is here; one that can still pre-sign afresh stays.
+  it("sweeps away a row whose key took its material, and keeps one that can still sign", async () => {
+    await addDidntSignRow("acct-1", staged("w-sealed"));
+    await addDidntSignRow("acct-1", staged("w-unsigned"));
+    await addDidntSignRow("acct-1", staged("w-spent"));
+    await noteKeyMaterialLeaving("acct-1", ["w-sealed", "w-unsigned"]);
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      stagedWrites({ "w-sealed": "AWAITING_APPROVAL", "w-unsigned": "AWAITING_PRE_SIGN", "w-spent": "AWAITING_APPROVAL" }),
+    );
+    renderWithProviders(<FeedView />, { store: signedInStore() });
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(2));
+    expect((await listDidntSignRows("acct-1")).flatMap((row) => (row.retry.kind === "staged" ? row.retry.writeIds : [])).sort()).toEqual([
+      "w-spent",
+      "w-unsigned",
+    ]);
+    expect(screen.queryByTestId("compose-expired-profile")).toBeNull();
   });
 
   it("carries an expired post's row to the post's did-not-land card, as the wizard does", async () => {
