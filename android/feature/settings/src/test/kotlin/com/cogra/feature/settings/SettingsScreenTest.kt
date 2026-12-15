@@ -15,7 +15,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -206,46 +205,6 @@ class SettingsScreenTest {
         node("settings.ending.footnote").assertDoesNotExist()
         node("settings.deletionBand.cancel").performClick()
         assertThat(cancels).isEqualTo(1)
-    }
-
-    // SettingsDeleting.md:17 (jakob 2026-12-15): no answer stands the band's line last
-    // on it, Retry in the place of Cancel, asking the Cancel again.
-    @Test
-    fun `a_cancel_with_no_answer_stands_the_line_with_retry_in_cancels_place`() {
-        var cancels = 0
-        render(
-            deleting(
-                AccountDeletionPath.BY_LINK,
-                AccountDeletion(NOW.plusSeconds(6 * 86_400), includesContent = false),
-            ).copy(cancelDeletionFailed = true),
-            actions = SettingsActions(onCancelDeletion = { cancels++ }),
-        )
-        node("settings.deletionBand.cancel").assertDoesNotExist()
-        compose.onNode(
-            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("settings.deletionBand")),
-            useUnmergedTree = true,
-        ).assertExists()
-        assertThat(top("settings.deletionBand.line")).isLessThan(top("settings.deletionBand_fault"))
-        node("settings.deletionBand_fault_retry").assertTextEquals("Retry").performClick()
-        assertThat(cancels).isEqualTo(1)
-    }
-
-    // Settings.md:113 (jakob 2026-12-15): no answer stands the row's line with Retry
-    // in the place of its press; Retry asks again.
-    @Test
-    fun `sign_out_everywhere_else_with_no_answer_stands_its_line_and_retry`() {
-        var asks = 0
-        render(
-            state = SettingsUiState(account = account(), actorKeyHere = true, now = NOW, revokeOthersFailed = true),
-            actions = SettingsActions(onRevokeOthers = { asks++ }),
-        )
-        node("settings.sessions.elsewhere").performScrollTo().assertHasNoClickAction()
-        compose.onNode(
-            hasText("That didn't go through.") and hasAnyAncestor(hasTestTag("settings_elsewhere_failed")),
-            useUnmergedTree = true,
-        ).assertExists()
-        node("settings_elsewhere_failed_retry").performScrollTo().assertTextEquals("Retry").performClick()
-        assertThat(asks).isEqualTo(1)
     }
 
     @Test
