@@ -6,6 +6,7 @@ import { gql } from "@apollo/client";
 
 import type { RegisterMutationVariables } from "@/__generated__/graphql";
 import { createTokenStore } from "@/lib/session/token-store";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { forgetTyped, JoinView } from "./join-view";
@@ -256,7 +257,9 @@ describe("JoinView", () => {
     expect(screen.queryByText("3–30 characters: a–z, 0–9, _")).not.toBeInTheDocument();
   });
 
-  it("renders a rate-limited registration as a backoff, not a connectivity failure", async () => {
+  // Join.md:87, JoinErrors.md:59 (jakob 2026-12-15): the registration's limit reads the
+  // not-a-retry limit's line, never a retry's "Too many tries…"; Create account stays.
+  it("renders a rate-limited registration as the not-a-retry limit, not a connectivity failure", async () => {
     server.use(
       usableCheck,
       gqlLink.mutation("Register", () =>
@@ -269,10 +272,10 @@ describe("JoinView", () => {
     await screen.findByTestId("join.handle.input");
     fillForm();
     fireEvent.click(screen.getByTestId("join.commit.action"));
-    expect(await screen.findByTestId("apply_error")).toHaveTextContent(
-      "Too many tries. Wait a little, then try again.",
-    );
+    expect(await screen.findByTestId("apply_error")).toHaveTextContent(NOT_A_RETRY_LIMIT_LINE);
+    expect(screen.queryByText(/Too many tries/)).not.toBeInTheDocument();
     expect(screen.queryByText("That didn't send. Try again.")).not.toBeInTheDocument();
+    expect(screen.getByTestId("join.commit.action")).toBeEnabled();
   });
 
   // JOIN OVER THE SIGNED-IN STATE (Join.md:7, :21, :59, :87): an invite link

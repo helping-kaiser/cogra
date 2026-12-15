@@ -767,8 +767,9 @@ class ReplyWizardScreenTest {
         compose.onNodeWithTag("reply_refused_0").assertIsDisplayed()
         compose.onNodeWithTag("reply_refused_1").assertIsDisplayed()
         compose.onNodeWithTag("reply_refused_thumb_1").assertIsDisplayed()
-        // The comment cap, in the words copy-voice blesses for it.
-        compose.onNodeWithText("up to 50 MB", substring = true).assertIsDisplayed()
+        // The comment cap, in the words copy-voice blesses for it; a size and
+        // its unit never part across lines, so a no-break space joins them.
+        compose.onNodeWithText("up to 50\u00A0MB.", substring = true).assertIsDisplayed()
     }
 
     // -- Leaving (`DiscardConfirm`) --

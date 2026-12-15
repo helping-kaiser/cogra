@@ -25,7 +25,7 @@
 //    of the whole act (FORBIDDEN, INTERNAL, SIGNATURE_INVALID, a fieldless
 //    BAD_INPUT, EMAIL_NOT_VERIFIED) takes the same foot in its own line
 //    (NetworkError.md:13-19), never the no-answer line.
-//  · The write rule: `You can't sign right now` over its fact, `Not now`
+//  · The write rule: `You've reached the signing limit` over its fact, `Not now`
 //    back to the seal at rest; never Retry, never the error colour.
 //  · Any other refusal, a bug: `This shouldn't have happened` with `Try
 //    again`, `Report a problem` and `Not now`, which goes one stage back.
@@ -72,9 +72,9 @@ export const PUBLIC_RECORD_LINE =
   "Every change to your profile is signed in your name and stays in your public record.";
 /** The failure pack's words (copy-voice, *Faults by code*), the profile seals' clause. */
 export const OFFLINE_LINE = "That didn't send. Try again.";
-export const WRITE_RULE_TITLE = "You can't sign right now";
+export const WRITE_RULE_TITLE = "You've reached the signing limit";
 export const WRITE_RULE_FACT =
-  "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.";
+  "Only so much can be signed in a short time. Nothing was signed or spent.";
 export const BUG_TITLE = "This shouldn't have happened";
 export const BUG_FACT =
   "That's a fault on our side, not yours. Nothing was signed or spent, and telling us helps us fix it.";

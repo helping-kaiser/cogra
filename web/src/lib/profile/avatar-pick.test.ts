@@ -1,4 +1,4 @@
-// AvatarCrop.md:53-59 — what a profile picture's pick is refused for, asked
+// AvatarCrop.md:53-57 — what a profile picture's pick is refused for, asked
 // once at the pick.
 
 import { afterEach, describe, expect, it, vi } from "vitest";

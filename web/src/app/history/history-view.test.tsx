@@ -6,18 +6,18 @@
 // - History.md:5-21, HistoryEmpty.md:9 (what joins History, the first seeing
 //   only, never a record): the seen tracker — `seen-tracker.test.tsx`,
 //   `seen-record.test.ts` — and the server (`crates/api/tests/view_history.rs`).
-// - History.md:33, :77 (the card's score and its trace): the slot's own
+// - History.md:33, :79 (the card's score and its trace): the slot's own
 //   suite (`score-slot.test.tsx`: the lookup, the dash on a miss, the door
 //   whose trace reads `Back to History`) and the trace's (`trace-view.test.tsx`).
-// - History.md:37, :47, :85-95 (the row's order, the veil, the stance hold):
+// - History.md:37, :47, :87-97 (the row's order, the veil, the stance hold):
 //   the card masters' own suites (`post-card.test.tsx`,
 //   `stance-control.test.tsx`, `comment-feed-card.test.ts`).
-// - History.md:97-101 (one clip, the hard-top re-election): `StageHost`'s.
-// - History.md:135-139 (Back to top): `collapsing-top.test.tsx`; here, only
+// - History.md:99-103 (one clip, the hard-top re-election): `StageHost`'s.
+// - History.md:137-141 (Back to top): `collapsing-top.test.tsx`; here, only
 //   that the header, field and trigger ride the collapsing top (:141).
-// - History.md:143, HistoryNone.md:23, HistorySearch.md:45 (the lit slot):
+// - History.md:145, HistoryNone.md:23, HistorySearch.md:45 (the lit slot):
 //   `shell.test.tsx`.
-// - History.md:111-123 (the matcher's law itself): the server's
+// - History.md:113-125 (the matcher's law itself): the server's
 //   (`crates/api/tests/view_history.rs`); the screen's duty is to ask with the
 //   reader's query and draw the answer as served, which is pinned here.
 
@@ -310,7 +310,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(await screen.findByTestId(byNode("history.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
-    // In each card's row-line slot under its action row (History.md:149-151),
+    // In each card's row-line slot under its action row (History.md:151-153),
     // the face level with the other actions: never inside the row.
     for (const [card, key] of [["history.card", "p1"], ["history.commentCard", "c1"]] as const) {
       const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
@@ -469,7 +469,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("every_cards_doors_land_as_the_feeds_do_their_back_arrow_reading_back_to_history", async () => {
-    // History.md:53, :57, :59, :71, :73.
+    // History.md:53, :57, :59, :73, :75.
     serveHistory(() => page(ALL));
     render();
     await screen.findByTestId("history-list");
@@ -507,7 +507,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("a_tag_card_reaching_the_reader_through_no_one_stands_no_through_line", async () => {
-    // History.md:75.
+    // History.md:77.
     serveHistory(() => page([TAG]));
     render();
     await screen.findByTestId("history-list");
@@ -521,7 +521,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("tag_a_new_post_with_it_opens_the_composer_with_the_tag_staged", async () => {
-    // History.md:79, and the row's order: opinion, the act, share (History.md:37).
+    // History.md:81, and the row's order: opinion, the act, share (History.md:37).
     serveHistory(() => page([TAG]));
     render();
     await screen.findByTestId("history-list");
@@ -557,7 +557,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("the_field_reads_search_your_history_and_the_trigger_everything_at_rest", async () => {
-    // History.md:107, :127.
+    // History.md:109, :129.
     serveHistory(() => page(ALL));
     render();
     await screen.findByTestId("history-list");
@@ -569,7 +569,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("tapping_the_trigger_opens_the_historys_filter_sheet_over_history", async () => {
-    // History.md:129; HistoryNone.md:17; HistorySearch.md:39.
+    // History.md:131; HistoryNone.md:17; HistorySearch.md:39.
     serveHistory(() => page(ALL));
     render();
     await screen.findByTestId("history-list");
@@ -580,7 +580,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("the_order_stands_frozen_while_scrolling_and_the_next_page_continues_it", async () => {
-    // History.md:131: the next page continues the open list; nothing moves.
+    // History.md:133: the next page continues the open list; nothing moves.
     const later: Entry = { node: postNode("p8", "Later", 40), firstSeenAt: daysAgo(27) };
     const reads = serveHistory(({ after }) =>
       after === null ? page(ALL, { hasNextPage: true, endCursor: "c4" }) : page([later]),
@@ -601,7 +601,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("pull_down_at_the_top_re_reads_history", async () => {
-    // History.md:133; HistoryHidden.md:7's way in.
+    // History.md:135; HistoryHidden.md:7's way in.
     let reads = 0;
     server.use(
       gqlLink.query("HistoryPage", () => {
@@ -625,7 +625,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("the_header_the_field_and_the_trigger_ride_the_collapsing_top", async () => {
-    // History.md:141.
+    // History.md:143.
     serveHistory(() => page(ALL));
     render();
     await screen.findByTestId("history-list");
@@ -636,7 +636,7 @@ describe("History — the seen-list as a feed (History.md)", () => {
   });
 
   it("the_back_arrow_reads_back_to_your_profile_and_returns_to_it", async () => {
-    // History.md:145, :147; HistoryEmpty.md:11, :13; HistoryNone.md:19, :21;
+    // History.md:147, :149; HistoryEmpty.md:11, :13; HistoryNone.md:19, :21;
     // HistorySearch.md:41, :43.
     serveHistory(() => page(ALL));
     render();
@@ -660,9 +660,9 @@ function pull(scroller: HTMLElement) {
   fireEvent(scroller, touch("touchend", 100 + PULL_THRESHOLD));
 }
 
-describe("History — search your history (History.md:107-125; HistorySearch.md)", () => {
+describe("History — search your history (History.md:109-127; HistorySearch.md)", () => {
   it("typing_narrows_on_the_server_trimmed_once_typing_settles", async () => {
-    // History.md:109, :115: a query reaches everything seen — the server's
+    // History.md:111, :117: a query reaches everything seen — the server's
     // matcher — never only the loaded cards, and no page is walked for it.
     const reads = serveHistory(({ query }) =>
       query === "long way" ? page([POST]) : page(ALL, { hasNextPage: true, endCursor: "c4" }),
@@ -679,7 +679,7 @@ describe("History — search your history (History.md:107-125; HistorySearch.md)
   });
 
   it("the_matches_stand_in_sections_people_then_tags_then_content_with_captions", async () => {
-    // History.md:109; HistorySearch.md:3, :11, :23, :25.
+    // History.md:111; HistorySearch.md:3, :11, :23, :25.
     const MATEO: Entry = { node: personNode("u4", "mateo", "Mateo Ruiz"), firstSeenAt: hoursAgo(3) };
     serveHistory(({ query }) => (query === "m" ? page([MATEO, PERSON, TAG, POST]) : page(ALL)));
     render();
@@ -768,7 +768,7 @@ describe("History — search your history (History.md:107-125; HistorySearch.md)
   });
 
   it("a_query_nothing_seen_carries_stands_history_narrowed_to_nothing_with_show_everything", async () => {
-    // History.md:125; HistoryNone.md:3, :7, :9, :11, :13.
+    // History.md:127; HistoryNone.md:3, :7, :9, :11, :13.
     const reads = serveHistory(({ query, kinds }) => (query === null && kinds === null ? page(ALL) : page([])));
     render();
     await screen.findByTestId("history-list");
@@ -1491,7 +1491,7 @@ describe("the stream opened from History (RL-3)", () => {
 // registering `history.commentCard.media`, `.media.dots`, `.media.frame` keyed
 // `<comment id>/<position>` and `.media.frame.soundDisc` — the tag page's
 // names (`topic-view.test.tsx`), drawn by the one card.
-describe("History — a comment's media, as the feed's comment card draws it (History.md:57, :103, :105)", () => {
+describe("History — a comment's media, as the feed's comment card draws it (History.md:57, :105, :107)", () => {
   const REGISTRY = JSON.parse(
     readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
   ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
@@ -1556,7 +1556,7 @@ describe("History — a comment's media, as the feed's comment card draws it (Hi
   });
 
   it("a_veiled_clip_has_no_sound_disc_until_the_reader_shows_it", async () => {
-    // History.md:47, :103, :105: the card keeps its veil, and the veiled clip
+    // History.md:47, :105, :107: the card keeps its veil, and the veiled clip
     // wears no `soundDisc`; the reveal is an eligibility change.
     serveHistory(() =>
       page([withMedia("c-veiled", [clip()], { attachmentsStatus: "SENSITIVE", sensitiveSelfMark: true })]),

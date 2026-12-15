@@ -159,16 +159,17 @@ export const STANCE_SEVERANCE_WORDS = {
      landing line and the commit row were (the pad, the alternates), its "?"
      the seal panel's own dialog.
    · `row` — the quiet line under a target's face, after a hold.
-   · `dialog` — the quiet line in a dialog raised over the pad (the walk-back,
-     the empty sign), where the fault line would stand: the row's words, and
+   · `dialog` — the line in the notice's olive band (`NoticeBand`, jakob
+     2026-12-15) in a dialog raised over the pad (the walk-back, the empty
+     sign), where the fault line would stand: the row's words, and
      the fact the cost line just above it makes the reader ask (seam 245,
      ask 15). */
 export const WRITE_RULE_WORDS = {
-  title: "You can't sign right now",
-  padFact: "Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent.",
+  title: "You've reached the signing limit",
+  padFact: "Only so much can be signed in a short time. Nothing was signed or spent.",
   help: "Why signing waits",
-  row: "You can't sign right now.",
-  dialog: "You can't sign right now. Nothing was signed or spent.",
+  row: "Signing limit reached for now.",
+  dialog: "Signing limit reached for now. Nothing was signed or spent.",
 };
 
 /** A family's severance words, or the default family's. */

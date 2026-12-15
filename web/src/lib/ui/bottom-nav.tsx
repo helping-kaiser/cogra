@@ -103,6 +103,7 @@ export function BottomNav({
   node,
   onReselectFeed,
   reselect = {},
+  onLocked = carrySnackbar,
 }: {
   active: NavSlot | null;
   signedIn: boolean;
@@ -127,6 +128,12 @@ export function BottomNav({
    * none and the bar keeps its own ids.
    */
   node?: DataNode;
+  /**
+   * Where an applicant's locked New post answers: the shell's snackbar by
+   * default; over the stream, the stream's own light bar (Reel.md:147, seam
+   * 659), so the line rides reel.snackbar inside its dark scope.
+   */
+  onLocked?: (message: string) => void;
 }) {
   const [prompting, setPrompting] = useState(false);
   const applicant = useReaderIsApplicant();
@@ -173,7 +180,7 @@ export function BottomNav({
         // AN APPLICANT'S NEW POST IS LOCKED, NOT GONE (ApplicantFeed.md:49-51,
         // ProfileApplicant.md:24-26; `BottomNav.jsx` `composeOpacity`): the
         // slot stands at the disabled opacity and stays tappable, the tap
-        // answering on the shell's snackbar — never the wizard.
+        // answering on the host's snackbar (`onLocked`) — never the wizard.
         if (slot === "compose" && signedIn && applicant) {
           return (
             <button
@@ -181,7 +188,7 @@ export function BottomNav({
               type="button"
               {...ids}
               aria-label={LABELS.compose}
-              onClick={() => carrySnackbar(POST_LOCKED)}
+              onClick={() => onLocked(POST_LOCKED)}
               className={`${ITEM} opacity-[var(--state-disabled)]`}
             >
               {body}

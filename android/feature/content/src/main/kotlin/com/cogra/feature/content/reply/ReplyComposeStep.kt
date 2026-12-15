@@ -110,8 +110,8 @@ internal fun ColumnScope.ReplyComposeStepBody(
             testTag = "reply_tray",
         )
         // A failed picture's words under the row, as the details step says
-        // them (ReplyPictures.md): a fault with Retry and Remove it; a refusal,
-        // and a picture over its cap as encoded, with Remove it alone.
+        // them (ReplyPictures.md): a fault with Retry and Remove it; the
+        // server's refusal with Remove it alone.
         UploadFailures(state.picked, onRetryUpload, onRemovePickAt, testTag = "reply_upload_failed")
         DescribeCounter(
             described = state.describedCount,

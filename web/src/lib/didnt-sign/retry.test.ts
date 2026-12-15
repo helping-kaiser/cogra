@@ -1,4 +1,4 @@
-// What a `Didn't sign` row's Retry signs (DidntSign.md:25-31, :43-45; seam
+// What a `Didn't sign` row's Retry signs (DidntSign.md:33-39, :57-59; seam
 // 650 point 2): the same signing through `signAgain` and nothing else, or a
 // feeder's fresh signing only when nothing of the first try is alive.
 
@@ -70,7 +70,7 @@ const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", 
 
 afterEach(() => resetDidntSignRetryForTests());
 
-describe("a staged row's Retry (DidntSign.md:25, :45)", () => {
+describe("a staged row's Retry (DidntSign.md:33, :59)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 
   it("asks signAgain with the stored ids and expectation and nothing else", async () => {
@@ -236,7 +236,7 @@ describe("a row with nothing staged: the fresh-signing guard (seam 650 point 2)"
     expect(f.signAfresh).toHaveBeenCalledTimes(2);
   });
 
-  it("the refused picture's row has no Retry at all (DidntSign.md:37)", async () => {
+  it("the refused picture's row has no Retry at all (DidntSign.md:51)", async () => {
     const d = deps();
     expect(hasRetry(rowWith({ kind: "none" }))).toBe(false);
     expect(await retryDidntSignRow(rowWith({ kind: "none" }), d.value)).toBe("failedAgain");

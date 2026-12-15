@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.NoticeBand
 import com.cogra.core.designsystem.v2.token.Space
 import kotlinx.coroutines.delay
 
@@ -141,20 +142,15 @@ fun SeveranceConfirm(
 
 /**
  * THE WRITE RULE'S NO IN A DIALOG RAISED OVER THE PAD (round 21, seam 245 ask
- * 15; SeveranceConfirm.md, EmptySignConfirm.md): a notice, not a fault —
- * its pre-check staged and spent nothing — so the row's quiet words stand
- * where the fault line would, in the pending marker's secondary ink,
- * announced politely, never the error colour and never as an alert.
+ * 15; SeveranceConfirm.md:49, EmptySignConfirm.md:39): a notice, not a fault —
+ * its pre-check staged and spent nothing — so it stands where the fault line
+ * would, in the notice's olive band at the dialog body's own size, with no
+ * headline, no "?" and no glyph, announced politely, never the error colour
+ * and never as an alert (jakob 2026-12-15).
  */
 @Composable
 internal fun WriteRuleDialogLine(testTag: String) {
-    Text(
-        text = stringResource(R.string.stance_write_rule_dialog),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag(testTag),
-    )
+    NoticeBand(text = stringResource(R.string.stance_write_rule_dialog), testTag = testTag)
 }
 
 /** Whether a dialog's signing has stayed unanswered past [SETTING_AFTER_MS] — the walk-back's and the empty sign's. */

@@ -684,9 +684,9 @@ class StanceViewModelTest {
     // -- The notices (PadWriteRule.md, PadKeyAbsent.md) --
 
     @Test
-    fun aRateLimitedSigningIsTheWriteRulesNoticeNotAFault() = runTest(dispatcher) {
+    fun aWriteRuleRefusedSigningIsTheNoticeNotAFault() = runTest(dispatcher) {
         identity.stancePadTaught = true
-        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
+        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "spent")))
         stances.net = StancePair(0.4, 0.4)
         stances.records = 1
         val vm = viewModel()
@@ -709,11 +709,12 @@ class StanceViewModelTest {
     }
 
     @Test
-    fun theContractsWriteRuleRefusalIsTheNoticeNotAFault() = runTest(dispatcher) {
-        // `WRITE_RULE_FAILED` is the contract's own code for the prepare
-        // pre-check (schema.graphql ErrorCode); it reads as the notice too.
+    fun aRateLimitedSigningIsNeverTheSigningLimitsNotice() = runTest(dispatcher) {
+        // `RATE_LIMITED` is a rate limit on things that are not a signed act
+        // (round 87, limits C): the server never sends it to a signing
+        // prepare, and the pad never reads it as the write rule's notice.
         identity.stancePadTaught = true
-        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "solvency")))
+        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
         stances.net = StancePair(0.4, 0.4)
         stances.records = 1
         val vm = viewModel()
@@ -723,9 +724,8 @@ class StanceViewModelTest {
         vm.onCommit(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(entry(vm).writeRule).isTrue()
-        assertThat(entry(vm).failed).isFalse()
-        assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+        assertThat(entry(vm).writeRule).isFalse()
+        assertThat(entry(vm).failed).isTrue()
     }
 
     @Test
@@ -1060,7 +1060,7 @@ class StanceViewModelTest {
     @Test
     fun theWriteRulesNoOnTheEmptySignIsANoticeNotAFault() = runTest(dispatcher) {
         stances.records = 0
-        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
+        stances.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "spent")))
         val vm = viewModel()
         pressSetAt(vm, StancePair.Origin)
 
@@ -1084,7 +1084,7 @@ class StanceViewModelTest {
     fun theWriteRulesNoOnTheWalkBackIsANoticeNotAFault() = runTest(dispatcher) {
         stances.net = StancePair(0.5, 0.5)
         stances.records = 3
-        stances.severanceOutcome = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
+        stances.severanceOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "spent")))
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()

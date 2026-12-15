@@ -25,12 +25,13 @@ import { mailBody, NO_ANSWER, resentTo } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, type DataNode } from "@/lib/ui/data-node";
+import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError } from "@/lib/ui/transport-error";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
-import { NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "deleteAccount" };
 const node = (tail: string) => part(NODE, tail);
@@ -76,11 +77,12 @@ export function DeleteAccountMailView() {
     }
     // The spent rate limit's line stands above the Resend, which stays (DeleteAccountMail.md:15).
     if (hasCode(outcome, "RATE_LIMITED")) {
-      setFault(RATE_LIMITED_LINE);
+      setFault(NOT_A_RETRY_LIMIT_LINE);
       return;
     }
-    // Offline, the network error answers (DeleteAccountMail.md:25).
-    setSnackbar(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    // Offline and INTERNAL each stand their line above Resend the link, which
+    // stays the retry; never a snackbar (DeleteAccountMail.md:17, :27).
+    setFault(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
   };
 
   return (

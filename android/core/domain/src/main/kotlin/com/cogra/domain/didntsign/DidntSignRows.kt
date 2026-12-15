@@ -125,7 +125,7 @@ class DidntSignRows @Inject constructor(
     }
 
     /**
-     * The sweep on feed open (DidntSign.md:47, seam 650 point 3): every row is
+     * The sweep on feed open (DidntSign.md:61, seam 650 point 3): every row is
      * asked after — one read per staged write, none for a row with nothing
      * staged — and a taken row leaves, an expired one leaves and is answered
      * for its did-not-land card. A read that did not answer decides nothing,

@@ -1,7 +1,7 @@
 // A PROFILE CARD TAB'S FIRST PAGE, NOT YET IN OR NOT COMING (round 45;
 // `_shared.jsx` `ProfileTabFirstPage`), compiled from the four sidecars that
-// draw it: ProfilePosts.md:21-27, ProfilePostsOwn.md:31-37,
-// ProfileComments.md:25-31, ProfileCommentsOwn.md:31-37. The next page's own
+// draw it: ProfilePosts.md:23-29, ProfilePostsOwn.md:31-37,
+// ProfileComments.md:27-33, ProfileCommentsOwn.md:31-37. The next page's own
 // wait and fault (Profile.md:47-49) stay `profile-posts.test.tsx`'s and
 // `profile-comments.test.tsx`'s; here only that a failed next page still
 // reads its own line.
@@ -193,7 +193,7 @@ describe("a card tab's first page that does not arrive", () => {
   for (const tab of ["posts", "comments"] as const) {
     for (const reader of ["guest", "own"] as const) {
       it(`${tab}_${reader}_says_the_server_cannot_be_reached_with_retry_where_the_list_would_stand`, async () => {
-        // ProfilePosts.md:23 / ProfilePostsOwn.md:33 / ProfileComments.md:27 /
+        // ProfilePosts.md:25 / ProfilePostsOwn.md:33 / ProfileComments.md:29 /
         // ProfileCommentsOwn.md:33.
         if (tab === "posts") serveTab("posts", ["down", { ids: ["k1", "k2"] }]);
         else {
@@ -250,7 +250,7 @@ describe("a card tab's first page that does not arrive", () => {
   });
 
   it("a_failed_next_page_still_reads_its_own_line_alone", async () => {
-    // ProfilePosts.md:23 — `Couldn't load more` being a failed next page's
+    // ProfilePosts.md:25 — `Couldn't load more` being a failed next page's
     // line alone (Profile.md:49).
     serveTab("posts", [{ ids: ["k1"], next: "c1" }, "down"]);
     const scroller = document.createElement("div");
@@ -273,7 +273,7 @@ describe("a card tab's first page that does not arrive", () => {
 describe("a card tab's first page in flight", () => {
   for (const tab of ["posts", "comments"] as const) {
     it(`${tab}_shows_nothing_for_199ms_then_loading_at_200ms_and_never_the_empty_line`, async () => {
-      // ProfilePosts.md:21 / ProfileComments.md:25 (and the Own twins' :31).
+      // ProfilePosts.md:23 / ProfileComments.md:27 (and the Own twins' :31).
       const wait = gate();
       // Switching tabs reads the tab afresh: posts' second read, comments' first.
       serveTab("posts", [{ ids: [] }, ...(tab === "posts" ? [wait.answer] : [])], { ids: ["k1"] });
@@ -313,7 +313,7 @@ describe("a card tab's first page in flight", () => {
     });
 
     it(`${tab}_a_retry_waits_200ms_before_loading_stands_in_the_rows_place`, async () => {
-      // ProfilePosts.md:25 / ProfileComments.md:29 (and the Own twins' :35).
+      // ProfilePosts.md:27 / ProfileComments.md:31 (and the Own twins' :35).
       const wait = gate();
       if (tab === "posts") serveTab("posts", ["down", wait.answer], { ids: ["k1"] });
       else {

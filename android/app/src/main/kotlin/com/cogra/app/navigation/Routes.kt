@@ -250,7 +250,7 @@ data object KeptPicks
 /**
  * The `Didn't sign` page (`DidntSign`): opened by the feed head's door card
  * (Feed.md:9), a task page over the feed that its back arrow closes onto
- * where it was opened from (DidntSign.md:51).
+ * where it was opened from (DidntSign.md:65).
  */
 @Serializable
 data object DidntSign

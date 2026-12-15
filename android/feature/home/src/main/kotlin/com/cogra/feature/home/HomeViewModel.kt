@@ -76,6 +76,8 @@ data class HomeUiState(
     val resending: Boolean = false,
     /** The resend refusal to render; null when none. */
     val resendError: ErrorCode? = null,
+    /** The resend got no answer: the card's own line and Retry in Resend's place (ApplicantFeed.md:63). */
+    val resendOffline: Boolean = false,
     /** One-shot: the approval just came through in this app run. */
     val approved: Boolean = false,
     /** One-shot: landed in this app run — greet the new member once. */
@@ -256,12 +258,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun onResendEmailChange(v: String) = _state.update { it.copy(resendEmail = v, resent = false, resendError = null) }
+    fun onResendEmailChange(v: String) =
+        _state.update { it.copy(resendEmail = v, resent = false, resendError = null, resendOffline = false) }
 
     fun onResend() {
         val email = _state.value.resendEmail.trim()
         if (email.isBlank() || _state.value.resending) return
-        _state.update { it.copy(resending = true, resent = false, resendError = null) }
+        _state.update { it.copy(resending = true, resent = false, resendError = null, resendOffline = false) }
         viewModelScope.launch {
             when (val outcome = onboarding.resendVerificationEmail(email)) {
                 is Outcome.Success -> _state.update { it.copy(resending = false, resent = true) }
@@ -274,9 +277,9 @@ class HomeViewModel @Inject constructor(
                         resendError = outcome.errors.firstOrNull()?.code ?: ErrorCode.INTERNAL,
                     )
                 }
-                is Outcome.Failed -> _state.update {
-                    it.copy(resending = false, resendError = ErrorCode.INTERNAL)
-                }
+                // No answer: the card stays, its own line with Retry in the
+                // place of Resend the link, never the snackbar (ApplicantFeed.md:63).
+                is Outcome.Failed -> _state.update { it.copy(resending = false, resendOffline = true) }
             }
         }
     }

@@ -28,9 +28,8 @@ internal const val COMMENT_VIDEO_MAX_BYTES = 50L * 1024 * 1024
 
 /**
  * What a surface's clip costs and what a file over that cap is refused
- * as. A still's cap is not here: it is the same on both surfaces and it
- * is spent at the upload, on the encode's own bytes
- * (`com.cogra.domain.media.overPictureCap`). [destination] is the same
+ * as. A still has no cap here: it is weighed as CoGra encodes it, so it
+ * is never refused for its size (ComposePickedErrors.md:15). [destination] is the same
  * fact said to the server, which sizes the clip for that parent's cap.
  */
 internal data class PickScale(
@@ -62,14 +61,12 @@ internal val COMMENT_SCALE = PickScale(
  * refused where it was offered is far better than one accepted and
  * failed at upload.
  *
- * NO SIZE CHECK ON A PICTURE HERE. The cap is on the bytes that are
- * UPLOADED, and a still is downscaled to 1080 and re-encoded to WebP
- * before any of them leave (`ImageProcessing`), so a phone camera's
- * twelve-megabyte original becomes a few hundred kilobytes. Screening
- * the SOURCE against the upload cap refused ordinary camera photos the
- * product would have taken happily; the upload weighs the encode's
- * output instead (`overPictureCap`), which is the thing the server
- * actually measures. A clip carries no such shrinking pass at the pick,
+ * NO SIZE CHECK ON A PICTURE. A still is downscaled to 1080 and
+ * re-encoded to WebP before any of it leaves (`ImageProcessing`), so a
+ * phone camera's twelve-megabyte original becomes a few hundred
+ * kilobytes, far under the server's still cap: a picture is never
+ * refused for its size (ComposePickedErrors.md:15, jakob 2026-12-11).
+ * A clip carries no such shrinking pass at the pick,
  * which is why [refusesVideo] still exists — judged on the transcode's
  * output for the same reason.
  */

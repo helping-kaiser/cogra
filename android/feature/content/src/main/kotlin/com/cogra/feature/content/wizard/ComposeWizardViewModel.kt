@@ -18,7 +18,6 @@ import com.cogra.domain.media.DeviceMedia
 import com.cogra.domain.media.DeviceMediaSource
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
-import com.cogra.domain.media.PICTURE_MAX_BYTES
 import com.cogra.domain.media.VideoInfo
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.references.ReferenceClaim
@@ -1088,10 +1087,9 @@ class ComposeWizardViewModel @Inject constructor(
         /** How much of the camera roll the grid offers before the picker. */
         const val DEVICE_MEDIA_PAGE = 300
 
-        // The caps this surface screens against, named here for the
-        // suite. Both forward to the shared screening (`PickScale.kt`),
+        // The clip cap this surface screens against, named here for the
+        // suite. It forwards to the shared screening (`PickScale.kt`),
         // where each number is written once for both composers.
-        const val MAX_PICTURE_BYTES = PICTURE_MAX_BYTES
         const val MAX_VIDEO_BYTES = POST_VIDEO_MAX_BYTES
 
         /** How many frames `ComposeCover` offers — the board draws four. */

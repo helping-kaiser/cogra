@@ -1715,7 +1715,7 @@ class CograNavGraphTest {
 
     @Test
     fun feed9_theDidntSignDoorStandsOverARowAndReviewOpensThePage() {
-        // Feed.md:3, :9; DidntSign.md:51. The row is seeded as a closed profile
+        // Feed.md:3, :9; DidntSign.md:65. The row is seeded as a closed profile
         // change that did not sign, its content the profile change feeder's own.
         runBlocking {
             didntSign.add(
@@ -1765,7 +1765,7 @@ class CograNavGraphTest {
 
     @Test
     fun feed10_theRefusedPicturesRowOpensEditProfileAndStays() {
-        // DidntSign.md:37, :39: no Retry; a tap on the row opens Edit profile.
+        // DidntSign.md:51, :53: no Retry; a tap on the row opens Edit profile.
         runBlocking {
             didntSign.add(
                 "u1",

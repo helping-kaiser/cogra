@@ -17,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.cogra.core.designsystem.R as DesignR
 
 @RunWith(RobolectricTestRunner::class)
 class DeletionScreensTest {
@@ -87,11 +88,11 @@ class DeletionScreensTest {
     }
 
     @Test
-    fun `a_spent_mail_rate_limit_stands_too_many_tries_above_the_commit`() {
-        // ER-G2, DeleteAccount.md:23.
-        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER, fault = R.string.rate_limited))
+    fun `a_spent_mail_limit_stands_its_line_above_the_commit`() {
+        // DeleteAccount.md:25 (round 87): a limit that is not a retry.
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER, fault = DesignR.string.limit_reached_for_now))
         node("deleteAccount.commit_fault").performScrollTo()
-            .assertTextEquals("Too many tries. Wait a little, then try again.")
+            .assertTextEquals("Limit reached for now. Try again in a little while.")
         button("deleteAccount.commit:member").assertTextEquals("Send the confirmation link")
     }
 
