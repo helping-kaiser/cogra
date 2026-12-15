@@ -326,6 +326,31 @@ class SettingsViewModelTest {
         collecting.cancel()
     }
 
+    // Settings.md:113 (jakob 2026-12-11; 2026-12-15): no answer keeps every session
+    // row and stands the row's line with Retry in its place, never the snackbar.
+    @Test
+    fun `sign_out_everywhere_else_with_no_answer_stands_its_line_and_retry_asks_again`() = runTest(dispatcher) {
+        signedIn()
+        val vm = viewModel()
+        idle()
+        val before = vm.state.value.sessions.map { it.id }
+        val events = mutableListOf<SettingsEvent>()
+        val collecting = launch { vm.events.toList(events) }
+        sessions.offline = true
+        vm.onRevokeOthers()
+        idle()
+        assertThat(vm.state.value.revokeOthersFailed).isTrue()
+        assertThat(vm.state.value.sessions.map { it.id }).isEqualTo(before)
+        assertThat(events).isEmpty()
+
+        sessions.offline = false
+        vm.onRevokeOthers()
+        idle()
+        assertThat(vm.state.value.revokeOthersFailed).isFalse()
+        assertThat(sessions.othersRevoked).isEqualTo(1)
+        collecting.cancel()
+    }
+
     // ---------------------------------------------------------- the email row
 
     @Test
@@ -634,8 +659,10 @@ class SettingsViewModelTest {
         collecting.cancel()
     }
 
+    // SettingsDeleting.md:17 (jakob 2026-12-11; 2026-12-15): no answer keeps the band and
+    // the deletion, stands the band's line with Retry in Cancel's place, no snackbar.
     @Test
-    fun `a_cancel_with_no_answer_keeps_the_band_and_says_the_network_error`() = runTest(dispatcher) {
+    fun `a_cancel_with_no_answer_keeps_the_band_and_stands_its_line_not_a_snackbar`() = runTest(dispatcher) {
         deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, grace))
         deletions.cancel = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
@@ -645,7 +672,8 @@ class SettingsViewModelTest {
         vm.onCancelDeletion()
         idle()
         assertThat(vm.state.value.graceDeletion).isEqualTo(grace)
-        assertThat(events).containsExactly(SettingsEvent.Snackbar(R.string.network_error))
+        assertThat(vm.state.value.cancelDeletionFailed).isTrue()
+        assertThat(events).isEmpty()
         collecting.cancel()
     }
 }

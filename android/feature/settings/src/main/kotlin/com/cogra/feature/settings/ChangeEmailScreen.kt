@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 /** Which fault the page is showing — `ChangeEmail`'s `fault` chip, keyed as registered. */
 enum class EmailFault(val key: String) { NONE("none"), PASSWORD("password"), MALFORMED("malformed") }
@@ -116,7 +117,7 @@ class ChangeEmailViewModel @Inject constructor(
                         it.copy(inFlight = false, wrongPassword = true)
                     outcome.refusedWith(ErrorCode.BAD_INPUT) -> it.copy(inFlight = false, malformed = true)
                     outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
-                        it.copy(inFlight = false, fault = R.string.limit_reached)
+                        it.copy(inFlight = false, fault = DesignR.string.limit_reached_for_now)
                     else -> it.copy(inFlight = false, fault = R.string.settings_save_failed)
                 }
             }

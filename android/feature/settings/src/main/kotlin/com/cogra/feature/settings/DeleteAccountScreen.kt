@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 /** Which of the board's two cases the reader is in, by the server's path. */
 enum class DeleteAccountCase {
@@ -138,7 +139,7 @@ class DeleteAccountViewModel @Inject constructor(
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
             val outcome = deletions.request(s.includeContent)
-            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, R.string.limit_reached)) }
+            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, DesignR.string.limit_reached_for_now)) }
             when (outcome) {
                 is Outcome.Success -> _events.send(DeleteAccountEvent.Mailed(s.includeContent))
                 // The server's path is the arbiter: a refusal means it moved

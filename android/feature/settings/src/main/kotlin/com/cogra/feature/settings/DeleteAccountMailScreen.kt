@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 data class DeleteAccountMailUiState(
     /** The account's address, which the body names; null until the read answers. */
@@ -83,7 +84,7 @@ class DeleteAccountMailViewModel @Inject constructor(
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
             val outcome = deletions.request(includeContent)
-            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, R.string.limit_reached)) }
+            _state.update { it.copy(inFlight = false, fault = faultOf(outcome, DesignR.string.limit_reached_for_now)) }
             // With no address read, nothing is claimed about where it went.
             val email = _state.value.email
             if (outcome is Outcome.Success && email != null) _resent.send(email)

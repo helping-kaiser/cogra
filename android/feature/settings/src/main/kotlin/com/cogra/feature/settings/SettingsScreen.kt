@@ -326,6 +326,7 @@ private fun SettingsTop(state: SettingsUiState, actions: SettingsActions, doors:
                 count = forwardLadder(deletion.scheduledFor, state.now).words(),
                 content = deletion.includesContent,
                 onCancel = actions.onCancelDeletion,
+                cancelFailed = state.cancelDeletionFailed,
                 node = Page / "deletionBand",
             )
         }
@@ -804,10 +805,23 @@ private fun SessionsGroup(
         node = group,
         rows = rows + listOf<@Composable () -> Unit>(
             {
+                // No answer: the row's line and Retry stand in the place of its
+                // press, as a session's failed Revoke reads (Settings.md:113).
+                val failed = state.revokeOthersFailed
                 SettingsRow(
                     label = stringResource(R.string.settings_sessions_elsewhere),
-                    kind = SettingsRowKind.Action,
+                    kind = if (failed) SettingsRowKind.Inert else SettingsRowKind.Action,
                     onClick = actions.onRevokeOthers,
+                    failure = if (failed) {
+                        SettingsRowFailure(
+                            words = stringResource(R.string.settings_save_failed),
+                            retry = stringResource(R.string.retry),
+                            onRetry = actions.onRevokeOthers,
+                            tag = "settings_elsewhere_failed",
+                        )
+                    } else {
+                        null
+                    },
                     node = group / "elsewhere",
                 )
             },

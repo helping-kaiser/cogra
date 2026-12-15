@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import com.cogra.core.designsystem.R as DesignR
 
 private fun refused(code: ErrorCode) = Outcome.Refused(listOf(UserError(code, code.name)))
 
@@ -375,7 +376,7 @@ class CredentialSubpagesTest {
         vm.onPassword("saltmarsh-tides")
         vm.onCommit()
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
+        assertThat(vm.state.value.fault).isEqualTo(DesignR.string.limit_reached_for_now)
     }
 
     @Test
@@ -602,7 +603,7 @@ class CredentialSubpagesTest {
     fun `resend_rate_limit_spent_line_and_no_snackbar`() = runTest(dispatcher) {
         settings.resend = refused(ErrorCode.RATE_LIMITED)
         assertThat(resendSnackbar(pending())).isNull()
-        assertThat(lastConfirm.state.value.fault).isEqualTo(R.string.limit_reached)
+        assertThat(lastConfirm.state.value.fault).isEqualTo(DesignR.string.limit_reached_for_now)
     }
 
     // ChangeEmailConfirm.md:50 (round 87): offline, the line above Confirm the code, never a snackbar.
@@ -626,8 +627,10 @@ class CredentialSubpagesTest {
         collecting.cancel()
     }
 
+    // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the change stands and
+    // the line stands above Confirm the code, where Resend's does; never a snackbar.
     @Test
-    fun `cancel_offline_keeps_the_change`() = runTest(dispatcher) {
+    fun `cancel_offline_keeps_the_change_and_stands_the_line_not_a_snackbar`() = runTest(dispatcher) {
         settings.read = Outcome.Success(account(pendingEmailChange = pending()))
         settings.cancel = Outcome.Failed(IOException("offline"))
         val vm = confirm()
@@ -636,7 +639,8 @@ class CredentialSubpagesTest {
         val collecting = launch { vm.events.toList(events) }
         vm.onCancel()
         idle()
-        assertThat(events).containsExactly(ConfirmEmailEvent.Snackbar(R.string.network_error))
+        assertThat(events).isEmpty()
+        assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
         assertThat(vm.state.value.pending).isNotNull()
         collecting.cancel()
     }

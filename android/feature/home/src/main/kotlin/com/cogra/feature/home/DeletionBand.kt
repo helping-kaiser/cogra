@@ -45,6 +45,8 @@ data class DeletionBandUiState(
     /** The moment the count reads from. */
     val now: Instant = Instant.EPOCH,
     val canceling: Boolean = false,
+    /** The last Cancel got no answer: the band's line with Retry in Cancel's place (`FeedDeleting.md:21`). */
+    val cancelFailed: Boolean = false,
 )
 
 /**
@@ -130,24 +132,26 @@ class DeletionBandViewModel @Inject constructor(
     /**
      * Cancel: the request is abandoned, the band goes, and the canceled
      * snackbar — never with Undo, never a confirmation screen
-     * (`FeedDeleting.md:19`). With no answer the network error answers
-     * (`:21`) and the band stays.
+     * (`FeedDeleting.md:19`). With no answer the band and the deletion stay,
+     * and the band's own line stands with Retry in Cancel's place, never the
+     * snackbar (`:21`, jakob 2026-12-15).
      */
     fun onCancel() {
         if (_state.value.canceling) return
-        _state.update { it.copy(canceling = true) }
+        _state.update { it.copy(canceling = true, cancelFailed = false) }
         viewModelScope.launch {
             val outcome = deletion.cancel()
-            _state.update { it.copy(canceling = false) }
-            _snackbars.send(cancelLine(outcome))
+            _state.update { it.copy(canceling = false, cancelFailed = outcome is Outcome.Failed) }
+            cancelLine(outcome)?.let { _snackbars.send(it) }
         }
     }
 }
 
+/** The snackbar a Cancel's answer speaks; none for no answer, which stands on the band. */
 @StringRes
-internal fun cancelLine(outcome: Outcome<Unit>): Int = when (outcome) {
+internal fun cancelLine(outcome: Outcome<Unit>): Int? = when (outcome) {
     is Outcome.Success -> R.string.deletion_canceled
-    is Outcome.Failed -> R.string.deletion_cancel_no_answer
+    is Outcome.Failed -> null
     is Outcome.Refused -> R.string.deletion_cancel_refused
 }
 
@@ -173,7 +177,6 @@ fun DeletionBandRoute(
     // Resolved in composition, so a configuration change re-reads them.
     val lines = mapOf(
         R.string.deletion_canceled to stringResource(R.string.deletion_canceled),
-        R.string.deletion_cancel_no_answer to stringResource(R.string.deletion_cancel_no_answer),
         R.string.deletion_cancel_refused to stringResource(R.string.deletion_cancel_refused),
     )
     val currentLines by rememberUpdatedState(lines)
@@ -192,6 +195,7 @@ fun DeletionBandBanner(state: DeletionBandUiState, onCancel: () -> Unit, node: D
         count = forwardCount(count.count, inHours = count.unit == ForwardUnit.HOURS),
         content = deletion.includesContent,
         onCancel = onCancel,
+        cancelFailed = state.cancelFailed,
         node = node,
         testTag = "home_deletion_band",
     )
