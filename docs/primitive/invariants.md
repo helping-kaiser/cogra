@@ -101,6 +101,9 @@ most useful one.
 - [Exactly two channels cross a T-leg](feed-ranking.md#4-the-path-set)
   — content-intrinsic or initiator-owned; a stranger's reference
   or tag reaches its target only through its own author.
+- [One act, whole](feed-ranking.md#4-the-path-set) — a hyper-edge
+  whose author created its middle node is crossed whole or not at
+  all; its first leg never stands alone.
 - [Types are sinks](feed-ranking.md#4-the-path-set) — rankable
   targets, never transit; every path reaching a Type ends there.
 - [The `bot-defense` Type name is reserved](feed-ranking.md#86-community-evidence)
