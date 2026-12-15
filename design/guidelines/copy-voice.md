@@ -1872,12 +1872,13 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   `Verified`'s and `VerifiedApp`'s `link` = `limited`, and with no answer
   the reset link's own line, `link` = `fault`, *blessed (jakob
   2026-12-03)*), the deletion link's confirm and the password's check
-  before a change. The registration says the same line; whether it is a
-  retry waits for jakob (backlog 400). What is not a retry reads `You've
-  reached the limit for now. Try again in a little while.` (jakob
-  2026-12-11): the email change's request and resend once the account's
+  before a change. What is not a retry reads `Limit reached for now. Try
+  again in a little while.` (jakob 2026-12-11; the words jakob
+  2026-12-15): the email change's request and resend once the account's
   mail limit is reached, the deletion's mail and its resend, a device
-  lock, a report, and, *copy-only*, the display name's check at Save and
+  lock, a report, the registration, refused by its limit per IP or per
+  invite link (`Join`'s `answer` = `limited`; jakob 2026-12-11, backlog
+  400), and, *copy-only*, the display name's check at Save and
   a limit on a read once either has one. The submit stays. A device lock
   the server will not issue (ten an hour, or the account's live ones at
   their cap) answers a sign-in or a restore that sets this device not to

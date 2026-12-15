@@ -8185,7 +8185,7 @@ Send, Bid, Invitation or Participant record (`docs/primitive/feed-ranking.md:172
 both clients read every one of them as an opinion (`Opinion of …`). The records lane leaned to a small
 later round in the chronicle's verbs. Nothing changed. For jakob, in a later round.
 
-### 400 · The registration's rate limit: a retry or not · *design* · **filed 2026-12-11**
+### 400 · The registration's rate limit: a retry or not · *design* · **filed 2026-12-11** · **closed 2026-12-15**
 
 Round 87, the limits' point 5. `Too many tries…` stands only where a person tried again (sign-in, codes,
 links, the password and the reset), and what is not a retry reads `You've reached the limit for now. Try
@@ -8193,3 +8193,7 @@ again in a little while.` (jakob 2026-12-11). The registration, refused by its l
 link (`Join.md:87`, `JoinErrors.md:59`, `Join`'s `answer` = `limited`), is in neither list, so it
 still reads `Too many tries. Wait a little, then try again.` Options: (a) a retry, as a sign-in is (the
 line stays); (b) not a retry, as the mails are (the limit's line). Nothing changed. For jakob.
+Closed on jakob's answers of 2026-12-11 (round 87's review, choice 4 (b)) and 2026-12-15 (the shorter
+sentence): the registration is not a retry, and its limit reads the not-a-retry line, now
+`Limit reached for now. Try again in a little while.` everywhere that line stands (`Join.md:87`,
+`JoinErrors.md:59`, `Join`'s `answer` = `limited`; copy-voice's *Faults by code* lists it there).

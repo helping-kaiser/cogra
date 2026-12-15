@@ -1030,11 +1030,11 @@ function LicenseSheet({ license, stacked = false, node }) {
    answer, `That didn't send. Try again.`; `refused`, an answered refusal
    (the thing gone), `That didn't go through. Try again.` — and `Report`
    itself reads `Retry`. `Cancel` keeps its place. `limited`, the day's
-   reports spent (jakob 2026-12-03, question 37), reads `You've reached the
-   limit for now. Try again in a little while.` (jakob 2026-12-11) in the same place, and `Report` keeps its
+   reports spent (jakob 2026-12-03, question 37), reads `Limit reached for
+   now. Try again in a little while.` (jakob 2026-12-15) in the same place, and `Report` keeps its
    word: asking again at once meets the same answer, so no `Retry`. The
    failed copies are drawn unnamed beside the named sheet, so no path moves. */
-const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "You've reached the limit for now. Try again in a little while." };
+const REPORT_FAULT_LINES = { failed: "That didn't send. Try again.", refused: "That didn't go through. Try again.", limited: "Limit reached for now. Try again in a little while." };
 function ReportPostSheet({ answer } = {}) {
   const line = REPORT_FAULT_LINES[answer];
   const n = (segment) => (line ? undefined : segment);
@@ -5082,7 +5082,7 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
             <div style={{ display: "{{lockRefusedShown}}" }}>
               <SettingsRow
                 label="Don't remember this account on this device"
-                status={<span role="alert" style={{ color: "var(--text-failure)" }}>You've reached the limit for now. Try again in a little while.</span>}
+                status={<span role="alert" style={{ color: "var(--text-failure)" }}>Limit reached for now. Try again in a little while.</span>}
                 inert
                 trailing={<Switch checked={false} decorative />}
               />
@@ -5174,7 +5174,7 @@ function RestoreBody({ value = "", error, lockRefused = false }) {
 
         {lockRefused && (
           <p role="alert" style={{ margin: "16px 0 0", fontSize: "var(--text-body-medium)", fontWeight: "var(--text-body-medium--font-weight)", lineHeight: "var(--text-body-medium--line-height)", letterSpacing: "var(--text-body-medium--letter-spacing)", color: "var(--error)" }}>
-            You've reached the limit for now. Try again in a little while.
+            Limit reached for now. Try again in a little while.
           </p>
         )}
 

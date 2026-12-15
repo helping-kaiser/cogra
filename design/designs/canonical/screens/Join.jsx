@@ -60,11 +60,12 @@ export const NODE = "join";
    `refused` is a registration the server refused naming no field (INTERNAL,
    or a BAD_INPUT with no field): `That didn't go through. Try again.` in the
    same slot, the retry the same. `limited` is the registration's rate limit, per
-   IP or per invite link: `Too many tries. Wait a little, then try again.` in
-   the same slot, `Create account` staying (copy-voice, *Faults by code*;
-   round 78, audit B6 and B7). */
+   IP or per invite link, not a retry: `Limit reached for now. Try again in a
+   little while.` in the same slot, `Create account` staying (copy-voice,
+   *Faults by code*; round 78, audit B6 and B7; jakob 2026-12-11, choice 4,
+   and 2026-12-15). */
 export const PROPS = { answer: { editor: "enum", options: ["rest", "failed", "refused", "limited"], default: "rest" } };
-export const VALS = `restShown: this.props.answer === "rest" ? "flex" : "none", failedShown: this.props.answer === "rest" ? "none" : "flex", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Too many tries. Wait a little, then try again." : "That didn't send. Try again."`;
+export const VALS = `restShown: this.props.answer === "rest" ? "flex" : "none", failedShown: this.props.answer === "rest" ? "none" : "flex", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Limit reached for now. Try again in a little while." : "That didn't send. Try again."`;
 export function Screen() {
   return (
     <>
