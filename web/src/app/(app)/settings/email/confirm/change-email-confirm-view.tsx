@@ -195,7 +195,14 @@ export function ChangeEmailConfirmView() {
       router.push("/settings?done=canceled");
       return;
     }
-    setSnackbar(NO_ANSWER);
+    // ChangeEmailConfirm.md:54 (jakob 2026-12-15): offline, the line stands
+    // above Confirm the code, where Resend's offline line stands, and the
+    // change still stands; never the snackbar.
+    if (outcome.kind === "failed") {
+      setFault(NO_ANSWER);
+    } else {
+      setSnackbar(NO_ANSWER);
+    }
   };
 
   const side = (landed: boolean) => (landed ? "confirmed" : "still waiting");
