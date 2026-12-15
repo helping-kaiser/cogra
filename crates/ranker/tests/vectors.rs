@@ -30,9 +30,7 @@ use std::path::Path;
 
 use ranker::{Family, FeedEntry, LegRole, damped_weight, path_view, rank, recency_factor};
 use serde_json::{Value, json};
-use support::{
-    Case, bits, cost_tie_cases, entry_json, path_rule_cases, ranking_cases, slice_json,
-};
+use support::{Case, bits, cost_tie_cases, entry_json, path_rule_cases, ranking_cases, slice_json};
 
 fn ranked(case: &Case) -> Vec<FeedEntry> {
     rank(&case.slice, &case.params, &case.network).expect("a vector case ranks")
@@ -333,7 +331,11 @@ fn the_path_rule_cases_rank_as_ruled() {
         "authoring, never the own comment's first leg"
     );
     assert_eq!(
-        scored(&all[7], "mint:act:b:1:review", 0.000_018_350_894_455_444_843),
+        scored(
+            &all[7],
+            "mint:act:b:1:review",
+            0.000_018_350_894_455_444_843
+        ),
         vec![vec![
             "prof:v",
             x,

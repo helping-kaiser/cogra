@@ -451,7 +451,10 @@ pub fn path_rule_cases() -> Vec<Case> {
     b.opinion("v", "prof:a", 1.0, 1.0);
     b.comment("a", &post, 1.0, 1.0);
     b.comment("b", &post, 1.0, 1.0);
-    cases.push(rule_case("3: a comment opens the post's other comments", &b));
+    cases.push(rule_case(
+        "3: a comment opens the post's other comments",
+        &b,
+    ));
 
     let mut b = Builder::new();
     for p in ["x", "y", "cq"] {
@@ -464,10 +467,7 @@ pub fn path_rule_cases() -> Vec<Case> {
     let comment = b.comment("x", &post, 1.0, 1.0);
     b.tau = 0.5;
     b.hyper(Family::Reference, "x", &comment, &q, 0.3, 0.3);
-    cases.push(rule_case(
-        "4: a whole comment opens its own citation",
-        &b,
-    ));
+    cases.push(rule_case("4: a whole comment opens its own citation", &b));
 
     let mut b = Builder::new();
     for p in ["s", "y", "z"] {

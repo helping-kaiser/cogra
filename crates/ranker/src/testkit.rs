@@ -238,7 +238,13 @@ impl Builder {
         let graph_id = format!("mint:{record}");
         let key = self.next_key();
         self.node(&graph_id, Some(NodeKind::Item), Some(key));
-        let leg = self.leg(LegRole::Binary, &format!("addr:{owner}"), &graph_id, 1.0, 1.0);
+        let leg = self.leg(
+            LegRole::Binary,
+            &format!("addr:{owner}"),
+            &graph_id,
+            1.0,
+            1.0,
+        );
         self.push(record, Family::Owner, owner, key, vec![leg]);
         graph_id
     }
