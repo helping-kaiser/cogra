@@ -65,6 +65,7 @@ import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.domain.InviterView
 import kotlin.math.roundToInt
+import com.cogra.core.designsystem.R as DesignR
 
 /** Join's registered prefix (`nodes.json` `join`, round 28). */
 val JOIN = DataNode("join")
@@ -382,5 +383,5 @@ private fun JoinLine.text(): Int = when (this) {
 private fun JoinFault.text(): Int = when (this) {
     JoinFault.NO_ANSWER -> R.string.entry_no_answer
     JoinFault.NOT_THROUGH -> R.string.entry_not_through
-    JoinFault.RATE_LIMITED -> R.string.entry_rate_limited
+    JoinFault.RATE_LIMITED -> DesignR.string.limit_reached_for_now
 }

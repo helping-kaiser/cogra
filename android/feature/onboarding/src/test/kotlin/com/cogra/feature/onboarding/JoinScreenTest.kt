@@ -320,6 +320,16 @@ class JoinScreenTest {
         assertThat(presses).isEqualTo(1)
     }
 
+    // Join.md:87 (JoinErrors.md:59) — the registration's rate limit reads the
+    // not-a-retry limit's sentence, above the Terms line; Create account stays.
+    @Test
+    fun theRateLimitReadsTheNotARetryLimitAboveTheTermsLine() {
+        show(filled.copy(fault = JoinFault.RATE_LIMITED))
+        tag("join.fault").assertTextEquals("Limit reached for now. Try again in a little while.")
+        assertThat(top("join.fault")).isLessThan(top("join.terms"))
+        compose.onNodeWithTag("join.commit.action").assertIsEnabled()
+    }
+
     // Join.md:71, 73 — Already have an account? Sign in stands, and opens SignIn.
     @Test
     fun alreadyHaveAnAccountOpensSignIn() {

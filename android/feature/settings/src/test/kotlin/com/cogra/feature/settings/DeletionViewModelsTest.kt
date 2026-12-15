@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import com.cogra.core.designsystem.R as DesignR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeletionViewModelsTest {
@@ -140,7 +141,7 @@ class DeletionViewModelsTest {
         idle()
         vm.onSend()
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
+        assertThat(vm.state.value.fault).isEqualTo(DesignR.string.limit_reached_for_now)
         assertThat(vm.state.value.case).isEqualTo(DeleteAccountCase.MEMBER)
     }
 
@@ -260,7 +261,7 @@ class DeletionViewModelsTest {
         idle()
         vm.onResend(includeContent = false)
         idle()
-        assertThat(vm.state.value.fault).isEqualTo(R.string.limit_reached)
+        assertThat(vm.state.value.fault).isEqualTo(DesignR.string.limit_reached_for_now)
         assertThat(sent).isEmpty()
         collecting.cancel()
     }

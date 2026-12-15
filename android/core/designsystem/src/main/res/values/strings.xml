@@ -462,6 +462,11 @@
     <string name="row_line_didnt_sign">That didn\'t sign.</string>
     <string name="row_line_didnt_go_through">That didn\'t go through.</string>
     <string name="row_line_retry">Retry</string>
+    <!-- The not-a-retry limit, one sentence on every host that reaches a
+         limit no Retry can lift: the reports, the email-change and deletion
+         mails, the registration (copy-voice; Join.md:87, ReportConfirm.md:15,
+         ChangeEmail.md:27, DeleteAccount.md:25; jakob 2026-12-15). -->
+    <string name="limit_reached_for_now">Limit reached for now. Try again in a little while.</string>
 
     <!-- A list's next page that did not arrive (Feed.md, `Feed`'s `load` = `more`):
          the quiet row that ends the list, as Saved and the profile say it. -->

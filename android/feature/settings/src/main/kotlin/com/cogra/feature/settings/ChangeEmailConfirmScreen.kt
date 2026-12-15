@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 data class ConfirmEmailUiState(
     val email: String? = null,
@@ -231,7 +232,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     _state.update { it.copy(resending = false, fault = R.string.network_error) }
                 // A spent rate limit: B7's line above the commit, and no `Sent again`.
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
-                    _state.update { it.copy(resending = false, fault = R.string.limit_reached) }
+                    _state.update { it.copy(resending = false, fault = DesignR.string.limit_reached_for_now) }
                 // The change ended elsewhere: re-read and route by state.
                 outcome.refusedWith(ErrorCode.NOT_FOUND) -> {
                     _state.update { it.copy(resending = false) }
@@ -267,7 +268,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
 }
 
 /** The lines a resend stands above Confirm the code, which the next taken resend lifts. */
-private val RESEND_LINES = setOf(R.string.rate_limited, R.string.limit_reached, R.string.network_error)
+private val RESEND_LINES = setOf(R.string.rate_limited, DesignR.string.limit_reached_for_now, R.string.network_error)
 
 private val Page = DataNode("changeEmail")
 
