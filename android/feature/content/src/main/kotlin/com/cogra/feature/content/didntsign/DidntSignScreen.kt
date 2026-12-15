@@ -1,7 +1,7 @@
 // THE `Didn't sign` PAGE (DidntSign.md; `DidntSign.jsx`; nodes.json
 // `DidntSign`). Every signed act whose surface was closed while it signed,
 // and that did not go through, stands here as one row, and nowhere else. Its
-// one door is the feed head's card (DidntSign.md:53).
+// one door is the feed head's card (DidntSign.md:67).
 //
 // - THE TWIN OF `KeptPicksReview`: its header, its row's anatomy and its
 //   spacing. A row is the staged row's shape (`StagedReference`): the mark of
@@ -9,13 +9,13 @@
 //   there is something to say, and `Retry` in the trailing slot.
 // - NEWEST FIRST, PER ACCOUNT (DidntSign.md:5; SignOutConfirm.md:41): the
 //   signed-in account's rows alone, keyed by place from 1.
-// - RETRY (DidntSign.md:25-31, :45; `DidntSignRetries`): past 200ms with no
+// - RETRY (DidntSign.md:33-39, :59; `DidntSignRetries`): past 200ms with no
 //   answer the row reads `Signing…` and its Retry goes until it answers;
 //   taken, the row leaves and the act's own landing snackbar shows; not
 //   through again, `That didn't sign.` and Retry stands again, never a
 //   snackbar. One Retry at a time.
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:47): Back signs nothing and
-//   drops nothing; the last row leaving leaves `Nothing here yet.` (:49).
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): Back signs nothing and
+//   drops nothing; the last row leaving leaves `Nothing here yet.` (:63).
 //
 // web's twin is `web/src/app/(app)/didnt-sign/didnt-sign-view.tsx`.
 
@@ -95,7 +95,7 @@ fun DidntSignRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // The act's own landing snackbar, said on the shell's snackbar so it
-    // outlives the page (DidntSign.md:29); consumed once.
+    // outlives the page (DidntSign.md:37); consumed once.
     LaunchedEffect(state.snackbar) {
         val line = state.snackbar ?: return@LaunchedEffect
         onAnnounce(line)
@@ -117,7 +117,7 @@ fun DidntSignRoute(
 
 /**
  * The page. The header's arrow and the system's Back close it to where it was
- * opened from, and nothing is signed or dropped (DidntSign.md:51).
+ * opened from, and nothing is signed or dropped (DidntSign.md:65).
  */
 @Composable
 fun DidntSignScreen(state: DidntSignUiState, actions: DidntSignActions) {
@@ -172,7 +172,7 @@ fun DidntSignScreen(state: DidntSignUiState, actions: DidntSignActions) {
  */
 @Composable
 private fun UnsignedRow(row: DidntSignRowUi, busy: Boolean, node: DataNode, actions: DidntSignActions) {
-    // Past 200ms with no answer the row reads `Signing…` and Retry goes (:27).
+    // Past 200ms with no answer the row reads `Signing…` and Retry goes (:35).
     val waiting = rememberParticiple(busy)
     Row(
         modifier = Modifier

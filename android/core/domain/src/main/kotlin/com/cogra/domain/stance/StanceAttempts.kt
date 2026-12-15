@@ -2,7 +2,7 @@
 // (SigningAfterClose.md:27: "WHEN tap Retry on a line of this pattern -> the
 // same signing is asked again … AND NEVER anything else is signed";
 // PadFailed.md:51, RowSigning.md:23: "the same pick is signed again";
-// SeveranceConfirm.md:33-35; KeptPicksSeal.md:63). web's twin is
+// SeveranceConfirm.md:33-35; KeptPicksSeal.md:65). web's twin is
 // `web/src/lib/stance/stance-attempts.ts`.
 //
 // A stance is a SUM of records (api-spec.md "The read-side bundle fold"), and
@@ -36,7 +36,7 @@ sealed interface StanceSlot {
 
     data class WalkBack(val target: StanceTarget) : StanceSlot
 
-    /** The kept picks' seal: one batch across many targets (KeptPicksSeal.md:63). */
+    /** The kept picks' seal: one batch across many targets (KeptPicksSeal.md:65). */
     data object KeptBatch : StanceSlot
 }
 

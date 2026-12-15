@@ -102,7 +102,7 @@ class ProfileChangeFeeder @Inject constructor(
         return when (outcome) {
             ProfileChangeOutcome.Taken -> RetryAnswer.TAKEN
             // THE SERVER REFUSED THE PICTURE: the row reads `One picture didn't
-            // upload.` with no Retry (DidntSign.md:37), and nothing is signed.
+            // upload.` with no Retry (DidntSign.md:51), and nothing is signed.
             ProfileChangeOutcome.PictureRefused -> {
                 rows.update(account, row.id, state = DidntSignState.PICTURE_REFUSED, retry = DidntSignRetry.None)
                 RetryAnswer.WAITING
@@ -183,7 +183,7 @@ private fun ProfileChangeKept.over(earlier: ProfileChangeKept) = copy(
 )
 
 /**
- * The profile change's landing from its row (DidntSign.md:29): the snackbar
+ * The profile change's landing from its row (DidntSign.md:37): the snackbar
  * the seals' own landing shows, and the act wearing its ordinary wait — the
  * head wears what the change set from the first frame, until the profile's
  * next read asked after it answers (`SignedProfile`).

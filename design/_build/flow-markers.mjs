@@ -1538,9 +1538,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
     { n: 3, find: 'aria-label="Manage the pictures"', tag: "button" },
     { n: 4, find: ">Retry</button>", tag: "button" },
-    // `Remove it` on the failed upload's line and on the too-big picture's
-    // (the `upload` chip, jakob 2026-12-09): one control, one number.
-    { n: 5, find: ">Remove it</button>", tag: "button", all: true },
+    { n: 5, find: ">Remove it</button>", tag: "button" },
     { n: 6, find: ">Describe the pictures</button>", tag: "button" },
     { n: 7, find: 'data-field="Title"', tag: "div" },
     { n: 8, find: 'data-field="Description"', tag: "div" },
@@ -2746,7 +2744,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="Show password"', tag: "button", all: true },
     { n: 3, find: ">Set the new password</button>", tag: "button" },
     { n: 4, find: 'data-field="Repeat password"', tag: "div" },
-    // The `link` chip's fault and budget copies (round 48): one Retry.
+    // The `link` chip's fault and rate-limit copies (round 48): one Retry.
     { n: 5, find: ">Retry</button>", tag: "button", all: true },
   ],
   // Round 46 (seam 316, entry 5): the mismatch in place, `JoinErrors`' way —
@@ -2908,7 +2906,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: ">Also remove what I posted</span>", tag: "label" },
     { n: 2, find: ">Add it to the deletion</button>", tag: "button" },
     { n: 3, find: ">Go to the feed</button>", tag: "button" },
-    // The `answer` chip's fault and budget copies (round 27): one Try again.
+    // The `answer` chip's fault and rate-limit copies (round 27): one Try again.
     { n: 4, find: ">Try again</button>", tag: "button", all: true },
   ],
   SettingsDeleting: [

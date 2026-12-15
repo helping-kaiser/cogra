@@ -90,6 +90,10 @@ WHEN tap a chronicle card for a tag or a citation of a comment -> the comment op
 
 WHEN tap a chronicle card for a comment, Commented -> the post's detail opens with its comments sheet landed on that comment, as a comment's reference row opens it (jakob 2026-12-09)
 
+WHEN tap a chronicle card for an edit of a post, Edited a post -> it opens as the card for the published post: the post's detail opens AND its back arrow reads Back to your profile (jakob 2026-12-11)
+
+WHEN tap a chronicle card for an edit of a comment, Edited a comment -> it opens as Commented: the post's detail opens with its comments sheet landed on that comment (jakob 2026-12-11)
+
 WHEN tap a chronicle card whose post or comment was removed -> it opens where the card opens for the act, the removed thing standing there as its mark
 
 WHEN tap profile.bottomBar.profileSlot GIVEN the profile is scrolled -> the profile travels back to its top AND NEVER the profile reloads

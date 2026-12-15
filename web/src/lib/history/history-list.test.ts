@@ -29,7 +29,7 @@ describe("History's day dividers (History.md:25)", () => {
   });
 });
 
-describe("History's filter kinds (HistoryFilter.md:5-9, :31; History.md:105)", () => {
+describe("History's filter kinds (HistoryFilter.md:5-9, :31; History.md:107)", () => {
   it("reads Everything with no kind narrowed, and the narrowed kinds in the pill's state words", () => {
     expect(kindsReading([])).toBe("Everything");
     expect(kindsReading(["topics"])).toBe("Tags");

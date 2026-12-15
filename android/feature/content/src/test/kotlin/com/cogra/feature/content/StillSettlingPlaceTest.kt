@@ -100,6 +100,10 @@ class StillSettlingPlaceTest {
                 onSignInOrJoin = {},
             )
         }
-        standsBetween("comment_pending_c1", "comment_c1_topics_line", "postDetail.threadSheet.commentCard.actionRow")
+        standsBetween(
+            "postDetail.threadSheet.commentCard.pending",
+            "comment_c1_topics_line",
+            "postDetail.threadSheet.commentCard.actionRow",
+        )
     }
 }

@@ -9,6 +9,9 @@
     <string name="back">Back</string>
     <string name="back_to_settings">Back to settings</string>
     <string name="network_error">That didn\'t send. Try again.</string>
+    <!-- Too many tries stays where a person really tried again: the password
+         re-auth and the deletion link (ChangePassword.md:41,
+         DeleteAccountConfirmed.md:15). -->
     <string name="rate_limited">Too many tries. Wait a little, then try again.</string>
     <string name="done">Done</string>
     <string name="retry">Retry</string>
@@ -133,7 +136,7 @@
     <!-- Settings.md :175 (reworded in design round 8); copy-voice "Deleting the account". -->
     <string name="settings_ending_locked">You can delete your account once your registration lands.</string>
     <!-- DeleteAccountCanceled.md :5 — never with Undo. -->
-    <string name="deletion_canceled">Canceled — your account stays, and nothing was deleted.</string>
+    <string name="deletion_canceled">Canceled — your account stays.</string>
 
     <!-- DeleteAccount (DeleteAccount.jsx; copy-voice "Deleting the account"). -->
     <string name="delete_account_title">Delete account</string>

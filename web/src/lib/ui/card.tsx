@@ -17,7 +17,7 @@ import { testAttributes, type DataNode } from "./data-node";
 //
 // `onOpen` MAKES THE CARD'S BARE GROUND A DOOR TOO, where a sidecar says a tap
 // anywhere outside the card's own controls opens it (FeedKinds.md:27,
-// ProfileComments.md:49). It is the "redundant click" of the documented
+// ProfileComments.md:51). It is the "redundant click" of the documented
 // card pattern (Heydon Pickering, *Inclusive Components*, "Cards"): the
 // card's one accessible door stays its `cg-door` link, and a click that lands
 // on the card's plain ground — its padding, its gaps, a line of text — is

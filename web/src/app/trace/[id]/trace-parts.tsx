@@ -211,7 +211,7 @@ export function RecordRow({
           <StanceValue pDirected={pair.pDirected} pInterest={pair.pInterest} node={part(self, "pair")} />
         </span>
         <span
-          className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-right font-mono text-label-small text-on-surface-variant"
+          className="cg-selectable min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-right font-mono text-label-small text-on-surface-variant"
           {...testAttributes(part(self, "key"))}
         >
           {record.id}

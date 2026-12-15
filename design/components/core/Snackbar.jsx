@@ -47,6 +47,14 @@ import { Icon } from "../navigation/Icon.jsx";
    by name (readme §11, *The error snackbar*), because an error must look
    different from a confirmation.
 
+   OVER THE STREAM THE BAR IS THE LIGHT ONE, in both themes (jakob
+   2026-12-11): every snackbar the stream raises, a failure, `Link copied`,
+   the applicant's line or the hide's `Undo`, takes the dark theme's ground,
+   ink, action colour and error glyph. The stream's stage is a dark scope
+   (`data-theme="dark"`), and the bar's four aliases resolve there to the
+   dark theme's roles (`semantic.css`), so over a clip the bar stands light
+   whatever the app's theme.
+
    HOW LONG IT STAYS. A confirmation clears itself after 4000ms. An error
    with an action has no timer: it stays until it is answered or dismissed.
    An error without one leaves by itself after 10000ms. Either can always be

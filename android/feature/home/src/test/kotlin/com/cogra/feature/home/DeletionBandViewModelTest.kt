@@ -92,8 +92,10 @@ class DeletionBandViewModelTest {
         collecting.cancel()
     }
 
+    // FeedDeleting.md:21 (jakob 2026-12-11; 2026-12-15): no answer keeps the band and
+    // the deletion, stands the band's line with Retry in Cancel's place, no snackbar.
     @Test
-    fun `a_cancel_with_no_answer_keeps_the_band_and_says_the_network_error`() = runTest(dispatcher) {
+    fun `a_cancel_with_no_answer_keeps_the_band_and_stands_its_line_not_a_snackbar`() = runTest(dispatcher) {
         deletions.cancel = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         val lines = mutableListOf<Int>()
@@ -103,7 +105,15 @@ class DeletionBandViewModelTest {
         vm.onCancel()
         idle()
         assertThat(vm.state.value.deletion).isEqualTo(grace)
-        assertThat(lines).containsExactly(R.string.deletion_cancel_no_answer)
+        assertThat(vm.state.value.cancelFailed).isTrue()
+        assertThat(lines).isEmpty()
+
+        // Retry asks the Cancel again; taken, the line and the band go.
+        deletions.cancel = Outcome.Success(Unit)
+        vm.onCancel()
+        idle()
+        assertThat(vm.state.value.cancelFailed).isFalse()
+        assertThat(lines).containsExactly(R.string.deletion_canceled)
         collecting.cancel()
     }
 

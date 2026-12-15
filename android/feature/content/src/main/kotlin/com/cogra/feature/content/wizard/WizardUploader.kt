@@ -24,7 +24,6 @@ import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.UploadProgress
 import com.cogra.domain.media.VideoProcessor
 import com.cogra.domain.media.awaitReady
-import com.cogra.domain.media.overPictureCap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -195,12 +194,6 @@ internal class WizardUploader(
         }
         if (picture == null) {
             state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.UNREADABLE_COVER)) }
-            return null
-        }
-        // A cover is an ordinary still and rides the still cap, on the
-        // encoded bytes exactly as a picture does.
-        if (picture.overPictureCap()) {
-            state.update { it.withUpload(clip.uri, AssetUpload.Failed(UploadFailure.PICTURE_TOO_BIG)) }
             return null
         }
         // READY answers here at once — no extra request. `awaitReady`

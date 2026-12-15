@@ -29,24 +29,24 @@ import java.time.Instant
 import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignR
 
-/** Where a tap on a row's body leads (DidntSign.md:33-39); a row with none opens nothing. */
+/** Where a tap on a row's body leads (DidntSign.md:41-53); a row with none opens nothing. */
 enum class DidntSignDoor {
-    /** The profile change whose picture the server refused (DidntSign.md:39). */
+    /** The profile change whose picture the server refused (DidntSign.md:53). */
     EDIT_PROFILE,
 }
 
 /** `didntSign.unsigned.state`'s words; a row with nothing to say has none. */
 enum class DidntSignLine(@param:StringRes val words: Int) {
-    /** The row's own wait, past 200ms (DidntSign.md:27). */
+    /** The row's own wait, past 200ms (DidntSign.md:35). */
     SIGNING(DesignR.string.row_line_signing),
 
-    /** A Retry that did not go through again (DidntSign.md:31). */
+    /** A Retry that did not go through again (DidntSign.md:39). */
     FAILED_AGAIN(DesignR.string.row_line_didnt_sign),
 
-    /** Closed after its approval got no word back (DidntSign.md:43). */
+    /** Closed after its approval got no word back (DidntSign.md:57). */
     NO_WORD_BACK(R.string.content_didnt_sign_no_word_back),
 
-    /** The server refused the change's picture after its seal was closed (DidntSign.md:37). */
+    /** The server refused the change's picture after its seal was closed (DidntSign.md:51). */
     PICTURE_REFUSED(R.string.content_didnt_sign_picture_refused),
 }
 
@@ -69,7 +69,7 @@ data class DidntSignUiState(
     val rows: List<DidntSignRowUi>? = null,
     /** The row whose Retry runs; inert until it answers. */
     val running: String? = null,
-    /** The act's own landing snackbar, said once (DidntSign.md:29). */
+    /** The act's own landing snackbar, said once (DidntSign.md:37). */
     val snackbar: String? = null,
 )
 
@@ -92,7 +92,7 @@ fun lineOf(state: DidntSignState): DidntSignLine? = when (state) {
     DidntSignState.FAILED, DidntSignState.IN_FLIGHT -> null
 }
 
-/** Where a tap on the row's body leads; a reply's and an edit's open nothing (DidntSign.md:35). */
+/** Where a tap on the row's body leads; a reply's and an edit's open nothing (DidntSign.md:47). */
 fun doorOf(row: DidntSignRow): DidntSignDoor? =
     if (row.state == DidntSignState.PICTURE_REFUSED) DidntSignDoor.EDIT_PROFILE else null
 

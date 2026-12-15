@@ -1,4 +1,4 @@
-// The kept picks' batch after its seal closed (KeptPicksSeal.md:57-63,
+// The kept picks' batch after its seal closed (KeptPicksSeal.md:59-65,
 // Settings.md:205-207, SigningAfterClose.md): the runner owns the signing and
 // its account; the seal, Settings' row and the target rows only read it.
 
@@ -81,7 +81,7 @@ describe("the kept batch while its seal is open", () => {
 });
 
 describe("the kept batch after its seal closed", () => {
-  it("reads Signing… on each target's row while it signs, and nowhere else (KeptPicksSeal.md:59)", async () => {
+  it("reads Signing… on each target's row while it signs, and nowhere else (KeptPicksSeal.md:61)", async () => {
     const { commit, answer } = held();
     void signKeptBatch(commit, BATCH);
     closeKeptBatchSeal();
@@ -101,7 +101,7 @@ describe("the kept batch after its seal closed", () => {
     await vi.waitFor(async () => expect(await listKeptPicks("u1")).toEqual([]));
   });
 
-  it("stands as the failed line when it does not go through, every pick still kept (KeptPicksSeal.md:61)", async () => {
+  it("stands as the failed line when it does not go through, every pick still kept (KeptPicksSeal.md:63)", async () => {
     const { commit, answer } = held();
     void signKeptBatch(commit, BATCH);
     closeKeptBatchSeal();
@@ -111,7 +111,7 @@ describe("the kept batch after its seal closed", () => {
     expect(await listKeptPicks("u1")).toHaveLength(2);
   });
 
-  it("asks the whole batch again on Retry, once, the rows reading Signing… until it answers (KeptPicksSeal.md:63)", async () => {
+  it("asks the whole batch again on Retry, once, the rows reading Signing… until it answers (KeptPicksSeal.md:65)", async () => {
     const { commit, answer } = held();
     void signKeptBatch(commit, BATCH);
     closeKeptBatchSeal();
@@ -140,7 +140,7 @@ describe("the kept batch after its seal closed", () => {
   });
 });
 
-// auth.md "Multi-account device custody"; Profile.md:101's family rule.
+// auth.md "Multi-account device custody"; Profile.md:105's family rule.
 describe("the kept batch belongs to the account that pressed", () => {
   it("hides its line under another account, stands again under its own, and never erases it on a switch", async () => {
     const { commit, answer } = held();

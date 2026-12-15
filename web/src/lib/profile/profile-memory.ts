@@ -5,13 +5,13 @@
 // "WHEN press reel.backDisc GIVEN the stream was opened from anywhere else ->
 // the stream closes onto where it was opened, the state the reader left
 // exactly" (Reel.md:83), and "WHEN tap the back arrow -> the reader returns to
-// where they came from, in the state they left it" (ProfilePosts.md:77,
-// ProfileComments.md:81, ProfileOther.md:101): the profile's posts view is one
+// where they came from, in the state they left it" (ProfilePosts.md:79,
+// ProfileComments.md:83, ProfileOther.md:105): the profile's posts view is one
 // of the lists the stream opens from (Reel.md:3), and every view's cards open
 // their post or their thread on a route of its own. The App Router unmounts
 // the profile when that route renders, so a remount that started from nothing
 // would land on Posts — where every profile lands, from any door
-// (ProfilePosts.md:5, ProfileOther.md:21, Profile.md:25) — at the top, its
+// (ProfilePosts.md:7, ProfileOther.md:21, Profile.md:25) — at the top, its
 // cards read again. This is the external store the feed's memory is
 // (`app/feed/feed-memory.ts` says why it is module scope rather than Cache
 // Components): the view left, its cards, its paging, and its place.

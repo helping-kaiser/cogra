@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 data class ConfirmEmailUiState(
     val email: String? = null,
@@ -211,7 +212,8 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                         it.copy(
                             resending = false,
                             pending = outcome.value,
-                            fault = it.fault.takeIf { f -> f != R.string.rate_limited },
+                            // A fresh send lifts what the last resend said above the commit.
+                            fault = it.fault.takeIf { f -> f !in RESEND_LINES },
                             // A fresh code lifts the disabled-code line.
                             codeError = if (code) null else it.codeError,
                         )
@@ -224,13 +226,13 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                         },
                     )
                 }
-                outcome is Outcome.Failed -> {
-                    _state.update { it.copy(resending = false) }
-                    _events.send(ConfirmEmailEvent.Snackbar(R.string.network_error))
-                }
+                // Offline: the line above Confirm the code, never a snackbar and never
+                // `Sent again` (ChangeEmailConfirm.md:50).
+                outcome is Outcome.Failed ->
+                    _state.update { it.copy(resending = false, fault = R.string.network_error) }
                 // A spent rate limit: B7's line above the commit, and no `Sent again`.
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
-                    _state.update { it.copy(resending = false, fault = R.string.rate_limited) }
+                    _state.update { it.copy(resending = false, fault = DesignR.string.limit_reached_for_now) }
                 // The change ended elsewhere: re-read and route by state.
                 outcome.refusedWith(ErrorCode.NOT_FOUND) -> {
                     _state.update { it.copy(resending = false) }
@@ -241,7 +243,11 @@ class ChangeEmailConfirmViewModel @Inject constructor(
         }
     }
 
-    /** No dialog; offline the change still stands. */
+    /**
+     * No dialog. Offline the change still stands and the line stands above
+     * Confirm the code, where Resend's offline line stands — never a snackbar
+     * (ChangeEmailConfirm.md:54).
+     */
     fun onCancel() {
         if (_state.value.canceling) return
         _state.update { it.copy(canceling = true) }
@@ -252,10 +258,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     val email = outcome.value.email ?: _state.value.email.orEmpty()
                     exit(ConfirmEmailExit.Canceled(email))
                 }
-                is Outcome.Failed -> {
-                    _state.update { it.copy(canceling = false) }
-                    _events.send(ConfirmEmailEvent.Snackbar(R.string.network_error))
-                }
+                is Outcome.Failed -> _state.update { it.copy(canceling = false, fault = R.string.network_error) }
                 is Outcome.Refused -> {
                     _state.update { it.copy(canceling = false) }
                     reread()
@@ -264,6 +267,9 @@ class ChangeEmailConfirmViewModel @Inject constructor(
         }
     }
 }
+
+/** The lines a resend stands above Confirm the code, which the next taken resend lifts. */
+private val RESEND_LINES = setOf(R.string.rate_limited, DesignR.string.limit_reached_for_now, R.string.network_error)
 
 private val Page = DataNode("changeEmail")
 

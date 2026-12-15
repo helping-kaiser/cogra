@@ -717,12 +717,12 @@ export function createApolloStanceData(deps: {
     },
 
     commitBatch(entries): Promise<Outcome<StanceCommit>> {
-      // THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :63): each
+      // THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :65): each
       // pick is a record of its own in a bundle that sums, so a batch
       // prepared afresh beside one the server took sums every pick twice.
       //
       // THE BATCH IS THE PRESSING ACCOUNT'S (`pressedAs`): its seal closes
-      // from the press and the batch goes on (KeptPicksSeal.md:59), so the
+      // from the press and the batch goes on (KeptPicksSeal.md:61), so the
       // account is checked before every leg too, not only before the signing.
       const pressed = pressedAs();
       const { still } = pressed;

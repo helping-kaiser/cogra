@@ -25,7 +25,7 @@
 //
 // EVERY ROW IS ITS CLAIM, THEN ITS CARD (`TaggedRow`): a post as its post
 // card — a portrait clip's tap opening the stream over the tag's clips
-// (TagPage.md:71), any other media's the post (:73) — a comment as its card in the line shape `ProfileComments` draws,
+// (TagPage.md:73), any other media's the post (:73) — a comment as its card in the line shape `ProfileComments` draws,
 // leading with the thread it answers — no Reply and no view-replies line
 // (TagPage.md:15-17), its ⋮ the comment's whole menu (:19).
 //
@@ -85,12 +85,12 @@ export const TAG_UNREACHABLE = "Can't reach the server — this tag can't load r
 export const TAG_NOT_FOUND = "This tag doesn't exist.";
 /** A legal name nothing carries (TagPageEmpty.md:3). */
 export const TAG_EMPTY = "Nothing carries this tag right now.";
-/** Every thing that carries the tag is removed and the feed's Removed is off (TagPage.md:63). */
+/** Every thing that carries the tag is removed and the feed's Removed is off (TagPage.md:65). */
 export const TAG_ONLY_REMOVED = "Only removed things carry this tag right now.";
 
 /**
  * The quiet line under the last standing thing: how many removed things the
- * feed's filter leaves out of this list (TagPage.md:61; copy-voice, the tag's
+ * feed's filter leaves out of this list (TagPage.md:63; copy-voice, the tag's
  * glimpse). One reads in the house's singular, the numeral kept.
  */
 export const tagLeftOutLine = (count: number) =>
@@ -193,7 +193,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   // THE BACK ARROW NAMES THE LIST THE PAGE WAS OPENED FROM (the origin-naming
   // table; History.md:57: `Back to History`; Explore mid-query, `Back to the
-  // search`), and Explore when nothing is behind it (TagPage.md:51: a shared
+  // search`), and Explore when nothing is behind it (TagPage.md:53: a shared
   // URL reads `Back to Explore`).
   const back = backFor(from, EXPLORE_COLD);
   // EVERY DOOR OUT OF THE PAGE NAMES IT AND THE ORIGIN IT WAS OPENED WITH
@@ -215,7 +215,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // the whole name stands under the header as a wrapping heading. "Too long"
   // is the title's own measured cut (`useLineCut`), never a count of
   // characters; only the loaded page measures, so the failed and not-found
-  // headers cut and print nothing more (TagPage.md:91).
+  // headers cut and print nothing more (TagPage.md:93).
   const [holdTitle, titleCut] = useLineCut(hashtag?.name.value ?? null);
   // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
   // two-line rule (`useNameFit`) with the heading's 12px floor.
@@ -251,7 +251,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   if (notFound) {
-    // THE ANSWER NO (TagPage.md:69-71): the not-found family's EmptyState in
+    // THE ANSWER NO (TagPage.md:71-73): the not-found family's EmptyState in
     // the page's place — never the failure voice, never a Retry, no row.
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
@@ -264,7 +264,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   }
 
   if (hashtag === null) {
-    // THE FIRST READ GOT NO ANSWER (TagPage.md:65): the house line's noun
+    // THE FIRST READ GOT NO ANSWER (TagPage.md:67): the house line's noun
     // form in the page's place, over an outlined Retry leading the column.
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
@@ -289,7 +289,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
 
   const tagName = hashtag.name.value;
   // Nothing stands in the list because the filter left every tagged thing
-  // out, not because nothing carries the tag (TagPage.md:63).
+  // out, not because nothing carries the tag (TagPage.md:65).
   const onlyRemoved = hashtag.taggedContent.length === 0 && hashtag.leftOut > 0;
   const leftOutLine = (className: string) => (
     <div className={className} data-testid={`${NODE}.leftOut`}>
@@ -301,7 +301,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       />
     </div>
   );
-  // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:71;
+  // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER THE TAG'S LIST (TagPage.md:73;
   // Reel.md:3, "a tag page's list, whose clips are the ones tagged with that
   // tag"): the posts this page lists, in its order, narrowed by the stream's
   // one predicate. The page reads its whole list at once (`HashtagDetail`
@@ -397,7 +397,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       )}
       {/* THE TAG PAGE'S ONE STAGE: "ALWAYS at most one clip plays on the tag
           page, by the feed's stage law" (TagPage.md:35), re-electing at the
-          page's own hard top (TagPage.md:41/43). */}
+          page's own hard top (TagPage.md:43/45). */}
       <StageHost>
         <ul ref={listRef} className="m-0 flex list-none flex-col gap-2 p-0 pt-1" data-testid="topic-content-list">
           {hashtag.taggedContent.map((item) => {
@@ -480,7 +480,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           })}
         </ul>
       </StageHost>
-      {/* THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:61; the
+      {/* THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:63; the
           board's `leftOut` row, 8px gap, 4px 16px 0): there only while the
           feed's Removed is off and the read left something out, with the "?"
           at its end opening the reason. */}

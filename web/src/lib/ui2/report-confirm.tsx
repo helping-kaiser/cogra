@@ -28,6 +28,7 @@ import { part, type DataNode } from "@/lib/ui/data-node";
 import { TransportError } from "@/lib/ui/transport-error";
 import { BottomSheet } from "./bottom-sheet";
 import { PillButton } from "./pill-button";
+import { NOT_A_RETRY_LIMIT_LINE } from "./task-page";
 
 /** Why the last press did not go out: no answer, refused or gone, or the day's rate limit spent. */
 export type ReportFault = "failed" | "refused" | "limited";
@@ -36,7 +37,7 @@ export type ReportFault = "failed" | "refused" | "limited";
 export const REPORT_FAULT_LINES: Record<ReportFault, string> = {
   failed: NO_ANSWER_LINE,
   refused: NOT_THROUGH_LINE,
-  limited: "Too many tries. Wait a little, then try again.",
+  limited: NOT_A_RETRY_LIMIT_LINE,
 };
 
 /** The fault a report's non-success outcome reads as. */

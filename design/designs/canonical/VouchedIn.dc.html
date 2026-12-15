@@ -400,7 +400,13 @@
    resolves to a role above, and a screen may read either.
 
    `primaryContainer` is the loudest surface in the app: the bar's compose action
-   and a committed stance. One place per screen. */
+   and a committed stance. One place per screen.
+
+   An alias resolves where it is declared, so a `data-theme="dark"` container
+   declares every alias here again (the boards' shell re-scopes this sheet under
+   it, `_build/shell.mjs`): inside it they take the dark theme's roles. The
+   stream's stage is such a container, which is what makes its snackbar the
+   light bar in both themes (jakob 2026-12-11). */
 
 :root {
   /* Ground and raised regions. */
@@ -1008,7 +1014,13 @@ code, kbd, samp, pre { font-family: var(--font-mono) }
    resolves to a role above, and a screen may read either.
 
    `primaryContainer` is the loudest surface in the app: the bar's compose action
-   and a committed stance. One place per screen. */
+   and a committed stance. One place per screen.
+
+   An alias resolves where it is declared, so a `data-theme="dark"` container
+   declares every alias here again (the boards' shell re-scopes this sheet under
+   it, `_build/shell.mjs`): inside it they take the dark theme's roles. The
+   stream's stage is such a container, which is what makes its snackbar the
+   light bar in both themes (jakob 2026-12-11). */
 
 [data-theme="dark"] {
   /* Ground and raised regions. */

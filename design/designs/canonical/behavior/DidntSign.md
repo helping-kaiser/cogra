@@ -4,11 +4,17 @@ ALWAYS a signed act whose surface was closed while it signed, and that did not g
 
 ALWAYS didntSign.unsigned rows stand newest first
 
-ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change, the age in the house's ladder
+ALWAYS a row reads what the act was about in didntSign.unsigned.name and its kind and age in didntSign.unsigned.kind, the kind one of Post, Comment, Edit, Opinion, Walk-back, Vouch or Profile change, the age in the house's ladder, save the kept picks' row, which reads its age alone (jakob 2026-12-11, C1)
 
-ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, its didntSign.unsigned.retry signing the whole batch again
+ALWAYS a row's age counts from the press of its act, so it never moves when a Retry fails again (jakob 2026-12-11, C1)
 
-ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about, its didntSign.unsigned.retry signing only the rest, and never a part that landed
+ALWAYS an opinion signed with no side reads Opinion as its kind (jakob 2026-12-11)
+
+ALWAYS the kept picks' failed batch stands as one row, its name 4 kept picks, 1 kept pick in the singular (jakob 2026-12-11), its second line its age alone, as 3h, its didntSign.unsigned.retry signing the whole batch again
+
+ALWAYS a walk-back that did not sign stands as a row of its own kind, Walk-back, named for the target of the opinion it walks back, as Walk-back · 5m, its didntSign.unsigned.retry signing the walk-back (jakob 2026-12-11, C1)
+
+ALWAYS the rest of a batch that landed in part stands as one row, named for what the batch was about and reading its kind (jakob 2026-12-11), its didntSign.unsigned.retry signing only the rest, and never a part that landed
 
 ALWAYS a failure while its surface is still open keeps its own line on that surface and never becomes a row here
 
@@ -22,7 +28,9 @@ WHEN tap didntSign.unsigned.retry GIVEN the row is a hold on the stream that got
 
 ALWAYS a signed act that expired unlanded keeps its did-not-land card on the feed and never becomes a row here
 
-WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again, by the same signing or a fresh one AND NEVER anything else is signed
+ALWAYS a post's or a profile change's row stands about an hour from the press of its act, as a prepared act lives, whether or not anything of it reached the server, and then turns into its act's did-not-land card on the feed (ComposeExpired) (jakob 2026-12-11)
+
+WHEN tap didntSign.unsigned.retry GIVEN the act did not work, an answered refusal or no answer before its approval left, so nothing of it can have been taken -> the act is signed again by the same signing, and by a fresh one only when nothing of the first try is alive on the server (jakob 2026-12-11) AND NEVER anything else is signed
 
 WHEN the row's signing has not answered 200ms after didntSign.unsigned.retry -> didntSign.unsigned.state reads Signing… in the pending marker's quiet register AND didntSign.unsigned.retry goes until it answers
 
@@ -32,19 +40,25 @@ WHEN the row's signing does not go through again -> the row stays AND didntSign.
 
 WHEN tap a post's didntSign.unsigned row outside its Retry -> the post's draft opens at its seal AND the row stays until its signing is taken
 
+ALWAYS a post's row reads A citation or tag was refused. Open it to see. in didntSign.unsigned.state in the failure voice and carries no didntSign.unsigned.retry GIVEN its signing was refused for a staged citation or tag after its seal was closed (jakob 2026-12-11, A3)
+
+WHEN tap a post's didntSign.unsigned row GIVEN its signing was refused for a staged citation or tag -> the post's draft opens at its seal with the refusal standing as the seal draws it, a refused citation's line under its value (SealFaultRow) or the notice This shouldn't have happened for any other refused act (SealFaultBug) AND the row stays until the post's signing is taken
+
 ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
+
+ALWAYS a row's act keeps its words and pictures on this device, locked with the key, for as long as the row stands and no longer, GIVEN the act keeps no draft (jakob 2026-12-11)
 
 ALWAYS the profile change's row reads One picture didn't upload. in didntSign.unsigned.state and carries no didntSign.unsigned.retry GIVEN the server refused a picture after its seal was closed
 
 WHEN tap the profile change's didntSign.unsigned row GIVEN its picture was refused -> Edit profile opens AND the row leaves at the next profile change
 
-WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target with the dialog it owes over it AND NEVER the pick is signed without the dialog
+WHEN tap didntSign.unsigned.retry GIVEN the pick did not sign because its dialog was never asked -> the pad opens at the pick on its target where that thing lives, a post's detail, a person's profile, a tag's page or a comment in its thread, landed on, by the doors the profile's activity uses (Profile) (jakob 2026-12-11), with the dialog it owes over it AND NEVER the pick is signed without the dialog
 
-ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's surface was closed after its approval got no word back
+ALWAYS didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. GIVEN the act's approval got no word back, before or after its surface closed (jakob 2026-12-11)
 
 WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> the server is asked what became of the attempt before anything is signed AND the row leaves as taken if it was taken AND NEVER a second act is signed
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when the server expires it, or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
+ALWAYS no control gives a row up; a row leaves when its act is taken, when a post's or a profile change's row turns into its did-not-land card (jakob 2026-12-11), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09)
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 

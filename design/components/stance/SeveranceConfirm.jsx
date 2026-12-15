@@ -1,6 +1,7 @@
 import React from "react";
 import { DialogSurface } from "../core/JoinPrompt.jsx";
 import { buttonStyle, BUTTON_CLASS } from "../core/Button.jsx";
+import { NoticeBand } from "../honesty/NoticePanel.jsx";
 import {
   bundleReadout,
   EMPTY_PICK_LABEL,
@@ -64,9 +65,10 @@ export function SeveranceConfirm({
   /* THE WRITE RULE REFUSED THE WALK-BACK (seam 245, ask 15). Its pre-check
      staged nothing and spent nothing, so it is a notice, not a fault, and it
      answers in the write rule's register: where the fault line would stand,
-     the row's quiet words in the pending marker's ink, `role="status"`, with
-     the one fact the cost line above makes a reader ask — nothing was signed
-     or spent (`WRITE_RULE_WORDS.dialog`). NO RETRY: asking again at once
+     the row's words in the notice's olive band (`NoticeBand`, jakob
+     2026-12-15), `role="status"`, with the one fact the cost line above
+     makes a reader ask — nothing was signed or spent
+     (`WRITE_RULE_WORDS.dialog`). NO RETRY: asking again at once
      meets the same answer, so the act dims — the second true refusal this
      dialog has, beside a bundle already at nothing — and `Keep it` is the
      way out, back to the pick still parked on the pad. Additive — absent,
@@ -144,11 +146,7 @@ export function SeveranceConfirm({
             Can&apos;t reach the server — this may or may not have gone through.
           </p>
         ),
-        writeRule && (
-          <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
-            {WRITE_RULE_WORDS.dialog}
-          </p>
-        ),
+        writeRule && <NoticeBand>{WRITE_RULE_WORDS.dialog}</NoticeBand>,
       ].filter(Boolean)}
       actions={
         <>

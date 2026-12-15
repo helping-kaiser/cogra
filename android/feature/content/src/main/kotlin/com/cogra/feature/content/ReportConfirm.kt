@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.cogra.core.designsystem.R as DesignR
 
 /**
  * Why a press did not go out (ReportConfirm.md:11-15; `_shared.jsx`
@@ -66,7 +67,7 @@ import javax.inject.Inject
 enum class ReportFault(@StringRes internal val line: Int, internal val retries: Boolean) {
     Failed(R.string.content_report_not_sent, retries = true),
     Refused(R.string.content_report_not_through, retries = true),
-    Limited(R.string.content_report_limited, retries = false),
+    Limited(DesignR.string.limit_reached_for_now, retries = false),
     ;
 
     companion object {

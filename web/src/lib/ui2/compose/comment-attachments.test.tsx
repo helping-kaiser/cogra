@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CommentAttachments, commentDropHandlers } from "./comment-attachments";
 import { NO_COMMENT_MEDIA, pickInto, withUpload } from "@/lib/compose/comment-media";
-import { TOO_BIG_PICTURE } from "@/lib/compose/pick";
-import type { CoverAsset } from "@/lib/compose/wizard";
+import { SERVER_REFUSED, type CoverAsset } from "@/lib/compose/wizard";
 
 const file = (name = "one.jpg") =>
   new File([new Uint8Array([1]) as BlobPart], name, { type: "image/jpeg" });
@@ -118,21 +117,21 @@ describe("the comment picture row", () => {
     expect(screen.queryByTestId("comment-media-retry-c0")).not.toBeInTheDocument();
   });
 
-  // ReplyPictures.md (jakob 2026-12-09): a picture over its cap as CoGra
-  // encodes it is refused at its upload — its tile marked, its reason under
+  // ReplyPictures.md:21 (round 87): a picture the server refused reads One
+  // picture didn't upload. — its tile marked, its reason under
   // the row, Remove it alone and never Retry.
-  it("says a picture too big as encoded in its own words, with Remove it alone", () => {
+  it("says a picture the server refused in its own words, with Remove it alone", () => {
     const props = show({
       media: withUpload(media(1), "c0", {
         kind: "failed",
-        message: TOO_BIG_PICTURE,
+        message: SERVER_REFUSED.picture,
         retryable: false,
       }),
       previews: previews(1),
     });
     expect(screen.getByTestId("comment-media-c0-failed")).toBeInTheDocument();
     expect(screen.getByTestId("comment-media-error-c0")).toHaveTextContent(
-      /^That picture is too big — a picture can be up to 10 MB\.Remove it$/,
+      /^One picture didn't upload\.Remove it$/,
     );
     expect(screen.queryByTestId("comment-media-retry-c0")).toBeNull();
     fireEvent.click(screen.getByTestId("comment-media-drop-c0"));
