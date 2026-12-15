@@ -14237,6 +14237,44 @@ It carries one registry break, ruled by name: the crop's `too-big`.
   Removed: `avatarCrop.refusal`'s key `too-big`; no rule entry's text
   changed.
 
+### Round 87's follow-up, jakob's answers of 2026-12-11 and 2026-12-15 — 2026-12-15
+
+Two lanes wrote on the round's branch: G on jakob's review answers of
+2026-12-11 (17:55, the four choices and the reword), H on his answers of
+2026-12-15 (12:34, the six points; 12:44, the pressed control).
+
+- **Offline on a card, a row or a band** (choice 3; 374). The verify
+  card's `Resend the link`, `Sign out everywhere else` and `Cancel` on
+  both deletion bands read `That didn't go through.` last on their card,
+  row or band, `Retry` at its end in the pressed control's place, as the
+  olive cards and the failed session row read (12:44); never the
+  snackbar. Not drawn.
+- **The citing step** (the reword). A comment citing the reached post is
+  one step, its one citation record walked whole (`RankPath`,
+  `RankHop`); the words on screen stay.
+- **The signing limit's line in the walk-back's and the empty sign's
+  dialogs** stands in the notice's olive band in small, `NoticeBand`:
+  the tertiary container and its ink, the medium corner, 12 by 16 of
+  padding, the words at the dialog body's size, no headline, no "?",
+  announced politely (point 1).
+- **The not-a-retry limit** reads `Limit reached for now. Try again in a
+  little while.` everywhere it stands, and the registration's limit
+  takes it, not a retry (point 2; choice 4).
+- **`Cancel the change` offline** says its line above `Confirm the code`,
+  where `Resend`'s stands (point 4).
+- **`Back to the comments`** stands only for a sheet raised over a
+  comment in the thread; a post opened from a comment card on a list
+  names the list (point 5).
+- **Registered:** `FeedTagShapes` under `feed`, naming
+  `feed.tagCard.leftOut`; History's twin waits for its drawing (point 6,
+  402).
+- **Backlog:** closed 374 and 400; ruled 398 (six did-not-land cards,
+  next round, three titles his); filed 401 (`RATE_LIMITED` on a signing
+  surface) and 402.
+- **Registry:** 264 → 265 boards (`FeedTagShapes`), 10562 → 10575
+  board-paths, 2536 → 2537 distinct paths, 673 → 674 rule entries;
+  nothing removed, no rule entry's text changed.
+
 
 ## 14. The canvases
 
