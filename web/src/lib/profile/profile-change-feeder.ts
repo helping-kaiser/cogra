@@ -54,6 +54,12 @@ export type ProfileChangeFeederDeps = {
   sign(writes: readonly StagedWriteView[], expected: Expectation): Promise<WriteResult[]>;
   /** Rewrites the row (`updateDidntSignRow`). */
   keep(account: string, rowId: string, patch: { state?: "pictureRefused"; retry: DidntSignRetry }): Promise<void>;
+  /**
+   * Whether a newer profile change of `account` was pressed since the row's
+   * own (`profileChangeSuperseded`): asked right before the prepare and right
+   * before the signature, so a Retry already running signs nothing over it.
+   */
+  superseded(account: string, row: DidntSignRow): boolean;
   /** A change taken: what the profile wears and asks after, as a seal's landing does. */
   taken(account: string, kept: ProfileChangeKept & { asset: KeptAsset }, unlanded: readonly string[]): void;
 };
@@ -168,6 +174,10 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         await deps.keep(account, row.id, { retry: unstaged(ready) });
       }
       if (deps.activeAccount() !== account) return "failedAgain";
+      // A NEWER CHANGE WAS PRESSED MEANWHILE (jakob 2026-12-15): its press
+      // took this row away; nothing is prepared, which would supersede the
+      // newer change on the server, and nothing signed.
+      if (deps.superseded(account, row)) return "waiting";
       const expected = keptExpectation(ready);
       if (expected === null) return "failedAgain";
       const prepared = await deps.prepare(ready.asset.mediaId);
@@ -179,6 +189,7 @@ export function profileChangeFeeder(deps: ProfileChangeFeederDeps): DidntSignFee
         expected,
       );
       if (deps.activeAccount() !== account) return "failedAgain";
+      if (deps.superseded(account, row)) return "waiting";
       const outcome = outcomeOf(await deps.sign(prepared.value, expected));
       if (outcome.kind !== "taken") return "failedAgain";
       deps.taken(account, ready, outcome.unlanded ?? []);

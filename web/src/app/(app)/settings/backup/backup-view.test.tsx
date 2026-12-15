@@ -158,7 +158,7 @@ describe("the recovery-code screens", () => {
   it("points a keyless browser at restore", async () => {
     renderBackup();
     expect(await screen.findByTestId("settings_backup_no_actor")).toBeInTheDocument();
-    expect(screen.getByTestId("settings_backup_restore")).toHaveAttribute("href", "/restore");
+    expect(screen.getByTestId("settings_backup_restore")).toHaveAttribute("href", "/restore?from=%2Fsettings%2Fbackup");
   });
 
   // SettingsBackupNone.jsx / .md

@@ -244,6 +244,12 @@ export function DidntSignView() {
         // again rather than sign afresh beside.
         const current = (await listDidntSignRows(pressedAs)).find((stored) => stored.id === row.id);
         if (current === undefined) return null;
+        // A newer act of its kind took its place (the profile change, jakob
+        // 2026-12-15): nothing is signed, and the row leaves.
+        if (didntSignKindHooks(current.kind)?.superseded?.(pressedAs, current) === true) {
+          await removeDidntSignRow(pressedAs, current.id);
+          return null;
+        }
         return retryDidntSignRow(current, {
           account: pressedAs,
           signer,
@@ -257,7 +263,7 @@ export function DidntSignView() {
       if (answer === "taken") {
         await removeDidntSignRow(pressedAs, row.id);
         const hooks = didntSignKindHooks(row.kind);
-        hooks?.landed?.(row);
+        hooks?.landed?.(row, pressedAs);
         // The act's own landing snackbar, never one of the page's own
         // (DidntSign.md:37): a kind with none registered shows none.
         if (hooks !== undefined) carrySnackbar(hooks.snackbar);

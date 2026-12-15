@@ -99,10 +99,14 @@ abstract class ProfileEditHarness {
         )
         var calls = 0
 
+        /** The upload hangs until the test lets it through. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun uploadMedia(
             picture: ProcessedPicture,
         ): Outcome<MediaAssetView> {
             calls += 1
+            gate?.await()
             return outcome
         }
     }
