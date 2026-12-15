@@ -22,7 +22,9 @@
 //   sign-out drops them with the key (jakob 2026-12-11, seam 650 point 5);
 //   `Sign out, keep them locked` seals them, never erases (SignOutConfirm.md:19).
 // - NO CONTROL GIVES A ROW UP (DidntSign.md:45): a row leaves when its act is
-//   taken, when the server expires it, or with its key. A row with nothing
+//   taken, when the server expires it, or with its key — and a profile
+//   change's row when a newer profile change of its account is pressed
+//   (jakob 2026-12-15: its Retry would sign the old over the new). A row with nothing
 //   staged on the server leaves about an hour after its press, the window of
 //   a prepared act (`STAGED_WRITE_GC_EPOCHS`, development.md: "about one hour
 //   at a 3-second epoch clock"; jakob 2026-12-11, seam 650 point 3).
@@ -49,7 +51,7 @@ import type { StagedWriteView } from "@/lib/api/writes-api";
 import { open, STORE } from "@/lib/compose/draft-store";
 import type { Expectation } from "@/lib/signing/intent";
 
-import { feederOf, readFirstTry } from "./retry";
+import { didntSignKindHooks, feederOf, readFirstTry } from "./retry";
 
 /** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:63). */
 export type DidntSignKind = "post" | "comment" | "edit" | "opinion" | "vouch" | "profileChange" | "keptBatch";
@@ -564,6 +566,22 @@ export async function forgetDidntSignRows(account: string): Promise<void> {
   await changed(account);
 }
 
+/**
+ * Removes every entry of `kind` pressed before `before`, rows and in-flight
+ * entries alike, whatever their state or Retry: what a newer act of the kind
+ * supersedes (the profile change, jakob 2026-12-15). A runner whose entry
+ * went writes into nothing from then on, so it never becomes a row.
+ */
+export async function dropDidntSignEntriesBefore(account: string, kind: DidntSignKind, before: number): Promise<void> {
+  const older = (await store.records(account)).filter((record) => record.kind === kind && record.pressedAt < before);
+  if (older.length === 0) return;
+  await store.remove(
+    account,
+    older.map((record) => ({ id: record.id })),
+  );
+  await changed(account);
+}
+
 /** An act closed while it signs, written down at Close: what its runner holds until it answers. */
 export type InFlightDidntSign = {
   readonly id: string;
@@ -682,6 +700,13 @@ export async function sweepDidntSignRows(
     (read ??= ask().catch((cause: unknown): Outcome<readonly StagedWriteView[]> => ({ kind: "failed", cause })));
   let adopted = false;
   for (const record of rows) {
+    // SUPERSEDED BY A NEWER ACT OF ITS KIND (the profile change, jakob
+    // 2026-12-15): it leaves with no read and no card — it did not expire,
+    // a newer change took its place.
+    if (didntSignKindHooks(record.kind)?.superseded?.(account, rowOf(record)) === true) {
+      gone.push({ id: record.id, rev: record.rev });
+      continue;
+    }
     const fates: WriteFate[] = [];
     for (const id of writesOf(record.retry)) fates.push(await fate(id));
     let verdict = sweepVerdict(record, fates, now);

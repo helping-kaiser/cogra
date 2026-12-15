@@ -27,6 +27,7 @@ import {
   noteProfileChangeSignedAfresh,
   noteProfileChangeTakenFromRow,
   PROFILE_SIGNED,
+  profileChangeSuperseded,
 } from "@/lib/profile/profile-change";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { profileChangeFeeder } from "@/lib/profile/profile-change-feeder";
@@ -71,15 +72,14 @@ export function DidntSignSync() {
         prepare: (mediaId) => guard.run(() => prepareAvatarChange(client, { mediaId })),
         sign: (writes, expected) => signer.sign(writes, expected),
         keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+        superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
         taken: noteProfileChangeSignedAfresh,
       }),
     );
     const kind = registerDidntSignKind("profileChange", {
       snackbar: PROFILE_SIGNED,
-      landed: (row) => {
-        const owner = tokenStore.activeAccountId();
-        if (owner !== null) noteProfileChangeTakenFromRow(owner, row);
-      },
+      landed: (row, owner) => noteProfileChangeTakenFromRow(owner, row),
+      superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
     });
     return () => {
       feeder();

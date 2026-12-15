@@ -101,8 +101,15 @@ export const KEPT_BATCH_FEEDER = "keptBatch";
 export type DidntSignKindHooks = {
   /** The snackbar the act's own landing shows (`Signed — …`). */
   readonly snackbar: string;
-  /** The act wears its ordinary wait where it lands. */
-  landed?(row: DidntSignRow): void;
+  /** The act wears its ordinary wait where it lands, under `account`, the one the Retry was pressed as. */
+  landed?(row: DidntSignRow, account: string): void;
+  /**
+   * Whether a newer act of this kind, pressed since the row's own, took its
+   * place: the row's Retry signs nothing and the row leaves, with no card
+   * (the profile change, jakob 2026-12-15). Read synchronously, so it holds
+   * right up to a signing's prepare and signature. Omitted, never.
+   */
+  superseded?(account: string, row: DidntSignRow): boolean;
   /** Where a tap on the row's body leads (a post's draft at its seal), or null for no door. */
   opens?(row: DidntSignRow): string | null;
 };
