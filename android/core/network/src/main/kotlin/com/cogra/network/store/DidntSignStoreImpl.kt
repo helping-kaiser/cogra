@@ -15,6 +15,15 @@
 // death leaves the list before or after a change, never between. A value
 // this build cannot read back is no row at all, never a fault — the same rule
 // the draft and the kept picks follow.
+//
+// NOTHING IS WRITTEN FOR A LOCKED ACCOUNT (jakob 2026-12-15): an act that
+// answers after its account was locked — or while its lock is pending —
+// writes no row and turns no entry into one. A write there would stand in
+// plain text beside the locked set, and the unlock would put the sealed rows
+// over it. Each write asks inside its own transaction, which DataStore
+// serializes with the lock's: the lock marks the slot pending in an edit of its
+// own before it seals, so a write either lands before that mark — and is
+// sealed with the rest — or finds the mark and writes nothing.
 
 package com.cogra.network.store
 
@@ -74,6 +83,7 @@ class DidntSignStoreImpl @Inject constructor(
         val id = newId()
         val name = didntSignKey(account)
         store.edit {
+            if (sealedAway(account)) return@edit
             val held = decodeStored(get(name))
             // THE ORDER THEY WERE WRITTEN IN, strictly: the tie-break of two
             // presses in one millisecond (DidntSign.md:5).
@@ -104,6 +114,7 @@ class DidntSignStoreImpl @Inject constructor(
     ) {
         val name = didntSignKey(account)
         store.edit {
+            if (sealedAway(account)) return@edit
             val held = decodeStored(get(name))
             if (held.none { it.id == id }) return@edit
             put(
@@ -145,6 +156,15 @@ class DidntSignStoreImpl @Inject constructor(
  * the same record this store writes.
  */
 internal fun didntSignKey(account: String): String = "didnt_sign:$account"
+
+/**
+ * Whether [account]'s custody set is locked, or its lock pending, as this
+ * transaction sees it: the names the device lock itself keeps
+ * (`LockCustodyStoreImpl`), read, never written.
+ */
+private fun EncryptedStore.Editor.sealedAway(account: String): Boolean =
+    names("${LockCustodyStoreImpl.LOCKED_PREFIX}$account:").isNotEmpty() ||
+        "${LockCustodyStoreImpl.ACCT_PREFIX}$account:${LockCustodyStoreImpl.LOCK_PENDING}" in this
 
 @Serializable
 private data class RowMark(val kind: String, val url: String? = null, val handle: String? = null) {
