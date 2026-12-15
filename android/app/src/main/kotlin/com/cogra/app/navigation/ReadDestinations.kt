@@ -664,7 +664,7 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
  * THE THREAD'S DOORS OUT, on every surface that raises it — the feed, a post's
  * detail, Saved, History, a profile and a tag's page: a person or a tag opened
  * from inside the comments sheet names the sheet on the way back, `Back to the
- * comments` (ProfileOther.md:105, TagPage.md:89; seam 633 point 2), and the
+ * comments` (ProfileOther.md:113, TagPage.md:91; seam 633 point 2), and the
  * back stack returns the host with its thread raised where it was left.
  */
 private fun NavController.commentActorDoor(): (String) -> Unit =

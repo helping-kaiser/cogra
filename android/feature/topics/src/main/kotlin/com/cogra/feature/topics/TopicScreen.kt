@@ -140,7 +140,7 @@ const val TOPIC_FROM_POST = "post"
 /**
  * The `from` a comment's chips in the thread open a topic with, and the tag
  * rows of a comment's tags-and-references sheet over it (`Back to the
- * comments`, TagPage.md:89; seam 633 point 2), whichever surface raised the thread.
+ * comments`, TagPage.md:91; seam 633 point 2), whichever surface raised the thread.
  */
 const val TOPIC_FROM_COMMENTS = "comments"
 

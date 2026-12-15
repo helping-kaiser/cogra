@@ -127,7 +127,7 @@ fun PostDetailRoute(
     /**
      * A tag tapped inside the comments sheet — a comment's chip or a tag row of
      * its tags-and-references sheet — its own door, so the tag's page names the
-     * sheet as the way back (`Back to the comments`, TagPage.md:89; seam 633
+     * sheet as the way back (`Back to the comments`, TagPage.md:91; seam 633
      * point 2). Null routes it through [onOpenTopic], the post's own door.
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,

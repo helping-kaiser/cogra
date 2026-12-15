@@ -1,7 +1,7 @@
 // EVERY DOOR OUT OF THE THREAD COMES BACK TO THE COMMENTS, on every surface
 // that raises it (seam 633 point 2; jakob's hand test, ht-and.md item 4): a
 // person or a tag opened from inside the comments sheet reads `Back to the
-// comments` on what it opens (ProfileOther.md:105, TagPage.md:89), and the way
+// comments` on what it opens (ProfileOther.md:113, TagPage.md:91), and the way
 // back returns the surface the thread was raised over with the thread up
 // (design/readme.md, the back rule). Driven through the real NavHost from each
 // of the six hosts: the feed, a post's detail, Saved, History, another's
@@ -110,7 +110,7 @@ class ThreadDoorsBackTest {
 
     // -- the feed --
 
-    /** TagPage.md:89 — a comment's chip in the feed's thread: the tag's page reads Back to the comments. */
+    /** TagPage.md:91 — a comment's chip in the feed's thread: the tag's page reads Back to the comments. */
     @Test
     fun theFeedsThreadChipReadsBackToTheComments() {
         member()
@@ -121,7 +121,7 @@ class ThreadDoorsBackTest {
 
     // -- a post's detail --
 
-    /** TagPage.md:89 — the detail's thread chip reads Back to the comments, never Back to the post. */
+    /** TagPage.md:91 — the detail's thread chip reads Back to the comments, never Back to the post. */
     @Test
     fun theDetailsThreadChipReadsBackToTheComments() {
         member()
@@ -134,7 +134,7 @@ class ThreadDoorsBackTest {
     }
 
     /**
-     * Seam 633 point 2, ProfileOther.md:105 — the rows of a comment's
+     * Seam 633 point 2, ProfileOther.md:113 — the rows of a comment's
      * tags-and-references sheet over the thread are doors out of the thread too:
      * its tag and its person both read Back to the comments, and back finds the
      * thread still up.
@@ -190,7 +190,7 @@ class ThreadDoorsBackTest {
 
     // -- Saved --
 
-    /** TagPage.md:89 — Saved's thread chip: Back to the comments, never Back to Saved; back lands on Saved, the thread up. */
+    /** TagPage.md:91 — Saved's thread chip: Back to the comments, never Back to Saved; back lands on Saved, the thread up. */
     @Test
     fun savedsThreadChipReadsBackToTheComments() {
         member()
@@ -203,7 +203,7 @@ class ThreadDoorsBackTest {
         tagChipComesBackTo { onTop<Saved>() }
     }
 
-    /** ProfileOther.md:105 — Saved's thread author: the profile reads Back to the comments, never Back to Saved. */
+    /** ProfileOther.md:113 — Saved's thread author: the profile reads Back to the comments, never Back to Saved. */
     @Test
     fun savedsThreadAuthorReadsBackToTheComments() {
         member()
@@ -218,7 +218,7 @@ class ThreadDoorsBackTest {
 
     // -- History --
 
-    /** TagPage.md:89 — History's thread chip: Back to the comments; back lands on History, the thread up. */
+    /** TagPage.md:91 — History's thread chip: Back to the comments; back lands on History, the thread up. */
     @Test
     fun historysThreadChipReadsBackToTheComments() {
         seenInHistory()
@@ -229,7 +229,7 @@ class ThreadDoorsBackTest {
         tagChipComesBackTo { onTop<History>() }
     }
 
-    /** ProfileOther.md:105 — History's thread author: Back to the comments, never Back to History. */
+    /** ProfileOther.md:113 — History's thread author: Back to the comments, never Back to History. */
     @Test
     fun historysThreadAuthorReadsBackToTheComments() {
         seenInHistory()
@@ -242,7 +242,7 @@ class ThreadDoorsBackTest {
 
     // -- another's profile --
 
-    /** TagPage.md:89 — a profile's thread chip: Back to the comments, never Back to the profile. */
+    /** TagPage.md:91 — a profile's thread chip: Back to the comments, never Back to the profile. */
     @Test
     fun aProfilesThreadChipReadsBackToTheComments() {
         member(feed = listOf(testPost("f1").copy(author = MIRA)))
@@ -253,7 +253,7 @@ class ThreadDoorsBackTest {
         tagChipComesBackTo { onProfile("mira") }
     }
 
-    /** ProfileOther.md:105 — a profile's thread author: Back to the comments. */
+    /** ProfileOther.md:113 — a profile's thread author: Back to the comments. */
     @Test
     fun aProfilesThreadAuthorReadsBackToTheComments() {
         member(feed = listOf(testPost("f1").copy(author = MIRA)))
@@ -266,7 +266,7 @@ class ThreadDoorsBackTest {
 
     // -- a tag's page --
 
-    /** TagPage.md:89 — a tag page's thread chip naming another tag: Back to the comments, never Back to #rust. */
+    /** TagPage.md:91 — a tag page's thread chip naming another tag: Back to the comments, never Back to #rust. */
     @Test
     fun aTagPagesThreadChipReadsBackToTheComments() {
         openTagPage()
@@ -274,7 +274,7 @@ class ThreadDoorsBackTest {
         tagChipComesBackTo { onTop<Topic>() && navController.currentBackStackEntry?.toRoute<Topic>()?.name == "rust" }
     }
 
-    /** ProfileOther.md:105 — a tag page's thread author: Back to the comments, never Back to #rust. */
+    /** ProfileOther.md:113 — a tag page's thread author: Back to the comments, never Back to #rust. */
     @Test
     fun aTagPagesThreadAuthorReadsBackToTheComments() {
         openTagPage()
@@ -284,7 +284,7 @@ class ThreadDoorsBackTest {
 
     // -- what stays as it was --
 
-    /** TagPage.md:89 — the list's own chips keep the list's word: a Saved card's chip reads Back to Saved. */
+    /** TagPage.md:91 — the list's own chips keep the list's word: a Saved card's chip reads Back to Saved. */
     @Test
     fun aListCardsOwnChipKeepsItsListsWord() {
         member()

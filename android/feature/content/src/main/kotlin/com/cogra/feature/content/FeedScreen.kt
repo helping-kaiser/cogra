@@ -171,7 +171,7 @@ fun FeedRoute(
     onOpenCommentActor: ((String) -> Unit)? = null,
     /**
      * A tag tapped inside the comments sheet — its own door, so the tag's page
-     * names the sheet as the way back (`Back to the comments`, TagPage.md:89).
+     * names the sheet as the way back (`Back to the comments`, TagPage.md:91).
      * Null routes it through [onOpenTopic].
      */
     onOpenCommentTopic: ((String) -> Unit)? = null,
