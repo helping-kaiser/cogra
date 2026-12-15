@@ -231,10 +231,11 @@ impl Crossing {
 /// - **Channels.** A Reference's or a Tag's T-leg is free only when its
 ///   author created the carrier; a stranger's crosses only whole.
 /// - **Messages and bids.** A Send's and a Bid's T-leg cross only whole
-///   (open-questions.md Q75).
+///   (open-questions.md Q76).
 ///
-/// Three readings the rule's four points leave open keep the behaviour
-/// they had before it, named here: a Review's T-leg is free when its author
+/// Three readings the rule's four points leave open (open-questions.md Q77)
+/// keep the behaviour they had before it, named here: a Review's T-leg is
+/// free when its author
 /// created the Comment it targets, which keeps the edit gate as it was; an
 /// arrival over any T-leg continues like one over a whole comment's; and a
 /// node's creator is its genesis author, so an Item that changed hands is

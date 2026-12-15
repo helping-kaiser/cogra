@@ -315,7 +315,7 @@ as the continuation of their own A-leg: a message is reached only
 through its sender, an offer only through its bidder, at the
 viewer's forward weight to them. Reaching a chat or an item opens
 none of its messages or offers
-([open-questions.md Q75](../open-questions.md)).
+([open-questions.md Q76](../open-questions.md)).
 
 **Simple by construction.** Every hop factor is below one
 (`γ ≤ 1`, `w̃ < 1`), so a strongest path takes no detour by choice
