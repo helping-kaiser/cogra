@@ -5716,21 +5716,22 @@ describe("PostView — the post's own page is a seeing", () => {
   });
 
   it("meeting the post's page again after the landing is a seeing", async () => {
-    const marked = marking();
     server.use(...thread("acct-1", []));
     const first = renderWithProviders(<PostView postId="p1" published="1" />, {
       store: storeFor("acct-1"),
       writeSigner: fakeWriteSigner(),
     });
     await screen.findByTestId(byNode("postDetail.card"));
+    expect(seenQueue.hasSeen("p1")).toBe(false);
     first.unmount();
-    const { unmount } = renderWithProviders(<PostView postId="p1" />, {
+    renderWithProviders(<PostView postId="p1" />, {
       store: storeFor("acct-1"),
       writeSigner: fakeWriteSigner(),
     });
     await seeThePost();
-    unmount();
-    await waitFor(() => expect(marked).toEqual([["p1"]]));
+    expect(seenQueue.hasSeen("p1")).toBe(true);
+    await seenRecord.use("acct-1");
+    expect(seenRecord.has("p1")).toBe(true);
   });
 
   it("someone else's post counts the same way", async () => {

@@ -288,8 +288,8 @@ export function PostView({
   // its first go-around and joins History only when the reader meets it again.
   // Latched at mount: the snackbar's dismissal drops the query value, and the
   // visit it ends is still the landing.
-  const [landing] = useState(() => justPublished(published));
-  const tracked = post !== null && !landing;
+  const [publishLanding] = useState(() => justPublished(published));
+  const tracked = post !== null && !publishLanding;
   const pageRef = useRef<HTMLElement>(null);
   useSeenTracker({
     root: host,
@@ -454,7 +454,7 @@ export function PostView({
           and never between its halves. Edge to edge like the card's own
           media, and in the page's flow — it scrolls with the page
           (PostDetailVideo.md:5). */}
-      <div className="flex flex-col" {...(landing ? {} : { [SEEN_ATTRIBUTE]: post.id })}>
+      <div className="flex flex-col" {...(publishLanding ? {} : { [SEEN_ATTRIBUTE]: post.id })}>
         {/* BETWEEN THE HEADER AND THE POST (PostDetail.md:7; PostDetailVideo.md
             :65 — "under the header", so above a video post's clip too): the
             line that says a fresh read found another version, and whose tap
