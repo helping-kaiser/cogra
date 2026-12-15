@@ -58,6 +58,10 @@ fn family_token(family: Family) -> &'static str {
         Family::Tag => "tag",
         Family::Reference => "reference",
         Family::Affinity => "affinity",
+        Family::Participant => "participant",
+        Family::Owner => "owner",
+        Family::Send => "send",
+        Family::Bid => "bid",
         _ => "other",
     }
 }
@@ -187,6 +191,76 @@ impl Builder {
             key,
             legs: vec![a, t],
         });
+    }
+
+    /// A hyper-edge record whose T-leg mints its terminal node.
+    fn minting(
+        &mut self,
+        family: Family,
+        kind: NodeKind,
+        author: &str,
+        middle: &str,
+        p_d: f64,
+        p_i: f64,
+    ) -> String {
+        let record = self.act(author, family);
+        let graph_id = format!("mint:{record}");
+        let key = self.key();
+        self.node(&graph_id, kind, Some(key));
+        let a = self.leg(LegRole::A, &format!("addr:{author}"), middle, p_d, p_i);
+        let t = self.leg(LegRole::T, middle, &graph_id, p_i, p_d);
+        self.records.push(SliceRecord {
+            record_id: record,
+            family,
+            author: author.to_string(),
+            key,
+            legs: vec![a, t],
+        });
+        graph_id
+    }
+
+    pub fn comment(&mut self, author: &str, parent: &str, p_d: f64, p_i: f64) -> String {
+        self.minting(Family::Review, NodeKind::Comment, author, parent, p_d, p_i)
+    }
+
+    /// A Chat; its founding Participant record is left out, the ranker
+    /// refusing the family.
+    pub fn chat(&mut self, founder: &str) -> String {
+        let record = self.act(founder, Family::Participant);
+        let graph_id = format!("mint:{record}");
+        let key = self.key();
+        self.node(&graph_id, NodeKind::Chat, Some(key));
+        graph_id
+    }
+
+    pub fn item(&mut self, owner: &str) -> String {
+        let record = self.act(owner, Family::Owner);
+        let graph_id = format!("mint:{record}");
+        let key = self.key();
+        self.node(&graph_id, NodeKind::Item, Some(key));
+        let leg = self.leg(
+            LegRole::Binary,
+            &format!("addr:{owner}"),
+            &graph_id,
+            1.0,
+            1.0,
+        );
+        self.records.push(SliceRecord {
+            record_id: record,
+            family: Family::Owner,
+            author: owner.to_string(),
+            key,
+            legs: vec![leg],
+        });
+        graph_id
+    }
+
+    pub fn send(&mut self, author: &str, chat: &str) -> String {
+        self.minting(Family::Send, NodeKind::ChatMessage, author, chat, 1.0, 1.0)
+    }
+
+    pub fn bid(&mut self, author: &str, item: &str) -> String {
+        self.minting(Family::Bid, NodeKind::Offer, author, item, 1.0, 1.0)
     }
 
     pub fn build(&self) -> Slice {
@@ -325,6 +399,201 @@ pub fn ranking_cases() -> Vec<Case> {
     });
 
     cases
+}
+
+fn rule_case(name: &'static str, b: &Builder) -> Case {
+    Case {
+        name,
+        slice: b.build(),
+        params: every_kind(),
+        network: network(8),
+    }
+}
+
+/// Vector set (e): feed-ranking.md §4's path rule — the nine cases jakob
+/// ruled on (2026-12-11), the bids beside the chats, and a neighbourhood of
+/// realistic shape.
+pub fn path_rule_cases() -> Vec<Case> {
+    let mut cases = Vec::new();
+
+    let mut b = Builder::new();
+    for p in ["x", "w", "cq", "cr"] {
+        b.person(p);
+    }
+    let parent = b.post("w");
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 1.0, 1.0);
+    let q = b.post("cq");
+    let r = b.post("cr");
+    b.hyper(Family::Reference, "x", &comment, &r, 1.0, 1.0);
+    b.hyper(Family::Reference, "x", &comment, &q, 0.5, 0.5);
+    cases.push(rule_case(
+        "1: two own citations in one comment never mix",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    for p in ["a", "y", "cq"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let q = b.post("cq");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.comment("a", &post, 1.0, 1.0);
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    cases.push(rule_case("2: a comment opens the post's own citation", &b));
+
+    let mut b = Builder::new();
+    for p in ["a", "b", "y"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.comment("a", &post, 1.0, 1.0);
+    b.comment("b", &post, 1.0, 1.0);
+    cases.push(rule_case(
+        "3: a comment opens the post's other comments",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    for p in ["x", "y", "cq"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let q = b.post("cq");
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    b.tau = 0.95;
+    let comment = b.comment("x", &post, 1.0, 1.0);
+    b.tau = 0.5;
+    b.hyper(Family::Reference, "x", &comment, &q, 0.3, 0.3);
+    cases.push(rule_case("4: a whole comment opens its own citation", &b));
+
+    let mut b = Builder::new();
+    for p in ["s", "y", "z"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let z = b.post("z");
+    b.opinion("v", &post, 1.0, 1.0);
+    b.hyper(Family::Reference, "s", &post, &z, 1.0, 1.0);
+    cases.push(rule_case(
+        "5: a stranger's citation never leaves the post it hangs on",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    for p in ["s", "y", "cq", "z"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let q = b.post("cq");
+    let z = b.post("z");
+    b.opinion("v", "prof:s", 1.0, 1.0);
+    b.hyper(Family::Reference, "s", &post, &z, 1.0, 1.0);
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    cases.push(rule_case(
+        "6: a stranger's citation opens the post's own citation",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    for p in ["y", "cq"] {
+        b.person(p);
+    }
+    let post = b.post("y");
+    let q = b.post("cq");
+    b.opinion("v", "prof:y", 1.0, 1.0);
+    b.tau = 0.95;
+    b.comment("y", &post, 1.0, 1.0);
+    b.tau = 0.5;
+    b.hyper(Family::Reference, "y", &post, &q, 1.0, 1.0);
+    cases.push(rule_case(
+        "7: an own comment on an own post opens nothing",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    for p in ["x", "w", "b", "cq"] {
+        b.person(p);
+    }
+    let parent = b.post("w");
+    b.opinion("v", "prof:x", 1.0, 1.0);
+    let comment = b.comment("x", &parent, 1.0, 1.0);
+    let q = b.post("cq");
+    b.hyper(Family::Reference, "x", &comment, &q, 1.0, 1.0);
+    b.comment("b", &comment, 1.0, 1.0);
+    cases.push(rule_case(
+        "8: an own citation never opens the comment's replies",
+        &b,
+    ));
+
+    let mut b = Builder::new();
+    b.person("a");
+    b.person("b");
+    let chat = b.chat("a");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.opinion("v", &chat, 1.0, 1.0);
+    b.send("a", &chat);
+    b.send("b", &chat);
+    cases.push(rule_case("9: a message crosses only whole", &b));
+
+    let mut b = Builder::new();
+    for p in ["a", "b", "o"] {
+        b.person(p);
+    }
+    let item = b.item("o");
+    b.opinion("v", "prof:a", 1.0, 1.0);
+    b.opinion("v", &item, 1.0, 1.0);
+    b.bid("a", &item);
+    b.bid("b", &item);
+    cases.push(rule_case("bids: an offer crosses only whole", &b));
+
+    cases.push(rule_case(
+        "a neighbourhood changes only where the rule says",
+        &neighbourhood(),
+    ));
+
+    cases
+}
+
+/// Friends, their posts, comments carrying citations and tags, a
+/// stranger's citation, a reply and a chat.
+fn neighbourhood() -> Builder {
+    let mut b = Builder::new();
+    for p in ["ana", "ben", "cat", "dan", "eve", "fay", "gus"] {
+        b.person(p);
+    }
+    let rust = b.topic("rust");
+    b.opinion("v", "prof:ana", 1.0, 1.0);
+    b.opinion("v", "prof:ben", 0.75, 0.5);
+    b.opinion("ana", "prof:cat", 0.5, 1.0);
+    b.opinion("ben", "prof:dan", 1.0, 0.75);
+    let pa = b.post("ana");
+    let pb = b.post("ben");
+    let pc = b.post("cat");
+    let pd = b.post("dan");
+    let pe = b.post("eve");
+    let pf = b.post("fay");
+    b.tau = 0.3;
+    b.hyper(Family::Reference, "ana", &pa, &pe, 1.0, 0.75);
+    b.hyper(Family::Tag, "ana", &pa, &rust, 1.0, 1.0);
+    b.tau = 0.7;
+    let cb = b.comment("ben", &pa, 1.0, 1.0);
+    b.hyper(Family::Reference, "ben", &cb, &pf, 1.0, 1.0);
+    b.hyper(Family::Reference, "ben", &cb, &pd, -0.5, 0.75);
+    b.tau = 0.9;
+    let cc = b.comment("cat", &pc, 0.75, 1.0);
+    b.hyper(Family::Reference, "cat", &cc, &pe, 0.5, 0.5);
+    b.hyper(Family::Reference, "gus", &pb, &pf, 1.0, 1.0);
+    b.comment("dan", &cb, 1.0, 0.5);
+    b.opinion("dan", &pe, -1.0, 1.0);
+    b.opinion("cat", &pf, 1.0, 1.0);
+    let chat = b.chat("ana");
+    b.send("ana", &chat);
+    b.minting(Family::Send, NodeKind::ChatMessage, "ben", &chat, 0.5, 1.0);
+    b.tau = 0.5;
+    b
 }
 
 /// Vector set (d): equal path costs, broken by the canonical hop key.

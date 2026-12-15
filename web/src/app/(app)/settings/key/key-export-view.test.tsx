@@ -92,7 +92,7 @@ describe("KeyExportView", () => {
   it("a browser without the key offers restore instead", async () => {
     renderExport();
     expect(await screen.findByTestId("key_export_no_actor")).toBeInTheDocument();
-    expect(screen.getByTestId("key_export_restore")).toHaveAttribute("href", "/restore");
+    expect(screen.getByTestId("key_export_restore")).toHaveAttribute("href", "/restore?from=%2Fsettings%2Fkey");
     expect(screen.queryByTestId("key_export_reveal")).toBeNull();
     expect(screen.getByTestId("key_export_no_actor")).toHaveTextContent("There is no key on this browser to show.");
   });
