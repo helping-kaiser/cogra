@@ -1,6 +1,6 @@
 # WriteRuleFailed · `spec:design:behavior-write-rule-failed`
 
-WHEN the write rule refuses the signing -> nothing is staged or spent AND the notice You can't sign right now takes the commit's place over Each signing is paid for, and there's only so much to go around at a time. Nothing was signed or spent — your draft is kept. AND Keep the draft, sign later stands under it
+WHEN the write rule refuses the signing -> nothing is staged or spent AND the notice You've reached the signing limit takes the commit's place over Only so much can be signed in a short time. Nothing was signed or spent — your draft is kept. AND Keep the draft, sign later stands under it
 
 ALWAYS every act the signature would commit is still read back in the acts card GIVEN the notice stands
 
@@ -10,7 +10,7 @@ ALWAYS no Retry appears GIVEN the notice stands
 
 ALWAYS the notice's words name no payer
 
-ALWAYS the notice's words stand as drawn for every refusal of this code, whichever of the write rule's gates refused
+ALWAYS the notice's words are the signing limit's and stand for every refusal by the write rule until the server names its cause (jakob 2026-12-11)
 
 WHEN the reader goes a stage back and returns, or changes a fact, GIVEN the notice stood on the seal -> the seal shows its plain commit AND NEVER the notice stands again before the next press
 

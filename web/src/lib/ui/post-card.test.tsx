@@ -352,14 +352,14 @@ describe("PostCard", () => {
   it("opens the tags-and-references sheet from the counts on a summary card", async () => {
     servedReferences([MIRA]);
     mount(post(tagged()));
-    expect(screen.getByTestId("card-refs-sheet")).not.toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("postDetail.refsSheet"))).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("card-topics-counts"));
-    expect(screen.getByTestId("card-refs-sheet")).toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("postDetail.refsSheet"))).toHaveAttribute("open");
     expect(screen.getByText("Tags")).toBeInTheDocument();
-    expect(screen.getByTestId("card-refs-sheet-topic-photography-pair")).toHaveTextContent(
+    expect(screen.getByTestId(byNode("postDetail.refsSheet.tag.value", "photography"))).toHaveTextContent(
       "+0.40 / 0.90",
     );
-    expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+    expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
   });
 
   it("makes the whole line the opener on the detail surface", () => {
@@ -399,9 +399,9 @@ describe("PostCard", () => {
       expect(await screen.findByTestId("card-refs-sheet-loading", {}, { timeout: 1000 })).toHaveTextContent(
         "Loading…",
       );
-      expect(screen.queryByTestId("card-refs-sheet-reference-l1-mira")).toBeNull();
+      expect(screen.queryByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeNull();
       release();
-      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
       expect(screen.queryByTestId("card-refs-sheet-loading")).toBeNull();
       expect(screen.getByText("References")).toBeInTheDocument();
     });
@@ -410,7 +410,7 @@ describe("PostCard", () => {
       const log = servedReferences([MIRA]);
       mount(post(tagged()));
       fireEvent.click(screen.getByTestId("card-topics-counts"));
-      await screen.findByTestId("card-refs-sheet-reference-l1-mira");
+      await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"));
       // Following a row drops the sheet (`RefsSheet`); the next rise is a new read.
       fireEvent.click(screen.getByRole("link", { name: /@mira/ }));
       fireEvent.click(screen.getByTestId("card-topics-counts"));
@@ -434,8 +434,8 @@ describe("PostCard", () => {
         "Can't reach the server — references can't load right now.",
       );
       fail = false;
-      fireEvent.click(screen.getByTestId("card-refs-sheet-retry"));
-      expect(await screen.findByTestId("card-refs-sheet-reference-l1-mira")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(byNode("postDetail.refsSheet.fault.retry")));
+      expect(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"))).toBeInTheDocument();
       expect(screen.queryByTestId("card-refs-sheet-error")).toBeNull();
       expect(reads).toBe(2);
     });
@@ -478,7 +478,7 @@ describe("PostCard", () => {
       expect(screen.queryByTestId("card-menu")).not.toBeInTheDocument();
     });
 
-    // A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:11): the
+    // A REMOVED POST KEEPS ITS ⋮ (FeedRemoved.md:9, ProfilePosts.md:13): the
     // host's menu rises over it as over any card.
     it("keeps the menu on a removed post", () => {
       const onOpenMenu = vi.fn();
@@ -726,12 +726,12 @@ describe("PostCard's row-line slot", () => {
   });
 
   // RowWriteRule.md:7 — the write rule's quiet line in the same slot.
-  it("stands the write rule's You can't sign right now. in the slot", async () => {
+  it("stands the write rule's Signing limit reached for now. in the slot", async () => {
     mount(post(), {}, { store: storeFor("u1"), stanceData: createStubStanceData({ refuse: "WRITE_RULE_FAILED" }) });
     await settle();
     await hold();
     const line = screen.getByTestId("card-stance-row-line");
-    expect(line).toHaveTextContent("You can't sign right now.");
+    expect(line).toHaveTextContent("Signing limit reached for now.");
     expect(slot()).toContainElement(line);
     expect(row()).not.toContainElement(line);
   });
@@ -817,5 +817,27 @@ describe("PostCard's row-line slot", () => {
     expect(row()).not.toContainElement(marker);
     before(marker, row());
     expect(screen.getByTestId("card")).toContainElement(marker);
+  });
+
+  // PadPendingReview.md:23, KeptPicksSeal.md:35 (round 87, jakob 2026-12-11):
+  // a card wears one Still settling, its own; the anchor's never stands as a
+  // second while the card's own thing is still settling.
+  it("wears one Still settling, the card's own, while the post itself is still settling", async () => {
+    markSettling([{ kind: "post", id: "p1" }]);
+    mount(
+      post({ landing: { __typename: "Landing", state: "PENDING" } }),
+      {},
+      {
+        store: storeFor("u1"),
+        stanceData: createStubStanceData({
+          seed: { p1: { records: [{ pDirected: 0.55, pInterest: 0.2 }] } },
+          unorderedRecords: 1,
+        }),
+      },
+    );
+    await settle();
+    expect(screen.getAllByText(/^Still settling$/)).toHaveLength(1);
+    expect(screen.getByTestId("card-pending")).toHaveTextContent(/^Still settling$/);
+    expect(screen.queryByTestId("card-stance-settling")).toBeNull();
   });
 });

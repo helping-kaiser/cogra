@@ -4,7 +4,7 @@ import { failed, success } from "@/lib/api/outcome";
 import { readingOf } from "./settling-hold";
 
 // What the edit's own read says a refusal at its id was (EditCompose.md:157-161,
-// CommentEdit.md:165-169).
+// CommentEdit.md:167-171).
 describe("readingOf", () => {
   const removal = { __typename: "Removal" as const, at: "2026-12-01T10:00:00Z", by: "AUTHOR" as const };
 

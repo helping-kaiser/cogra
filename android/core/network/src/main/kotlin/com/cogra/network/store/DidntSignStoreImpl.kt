@@ -1,4 +1,4 @@
-// The `Didn't sign` rows at rest (DidntSign.md:47): one sealed value per
+// The `Didn't sign` rows at rest (DidntSign.md:61): one sealed value per
 // account, `didnt_sign:<account>`, over the store every device value rides.
 //
 // THE DRAFT'S CUSTODY TIER, as the kept picks are kept (`KeptPickStoreImpl`):

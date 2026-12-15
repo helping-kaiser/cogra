@@ -15,12 +15,16 @@
 //! - **Zero is inert.** A leg whose folded pair is inert, or whose factor
 //!   `γ·w̃` is zero, is no hop.
 //! - **Types are sinks.** No hop leaves a Type.
-//! - **Channel gates.** The T-leg of a Reference or a Tag crosses when its
-//!   author created the carrier (content-intrinsic); that of a Review when
-//!   its author created the Comment it targets. Otherwise it crosses only as
-//!   the continuation of the bundle's own A-leg (initiator-owned), which is
-//!   wired as one composite edge from the author through the carrier. The
-//!   carrier is still a node of the path, so disjointness sees it.
+//! - **The path rule** ([`crossing`]; feed-ranking.md §4, "One act,
+//!   whole", the channel gates, "Messages and bids"). An A-leg is a hop of
+//!   its own unless the act's author created the middle node. A T-leg is a
+//!   free out-edge of the middle node when the channel opens it: a
+//!   Reference's or a Tag's when its author created the carrier, a
+//!   Review's when its author created the Comment it targets, a Send's or
+//!   a Bid's never. Every act whose A-leg does not stand alone, or whose
+//!   T-leg is not free, is also wired whole: one composite edge from the
+//!   author through the middle node. The middle node is still a node of
+//!   the path, so disjointness sees it.
 //!
 //! Every hop is identified by its key, the bundle's full-incidence key and
 //! the leg role (RC-G2 (a)); per-record hops add the record id. Hops are
@@ -118,8 +122,8 @@ pub(crate) struct Hop {
     pub cost: f64,
 }
 
-/// One traversal edge: a single hop, or the composite A·T crossing of an
-/// initiator-owned channel, which passes through the carrier `via`.
+/// One traversal edge: a single hop, or the composite A·T crossing of a
+/// whole act, which passes through its middle node `via`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Edge {
     pub first: usize,
@@ -199,16 +203,55 @@ fn treatment(record_id: &str, family: Family) -> Result<Treatment, RankError> {
     }
 }
 
-/// Whether a T-leg is channel-gated, and if so whether the
-/// content-intrinsic channel opens it.
-fn gate(record: &Record) -> Option<bool> {
-    let middle = record.middle.as_deref()?;
-    match record.family {
-        Family::Reference | Family::Tag => {
-            Some(creator(middle).as_deref() == Some(record.author.as_str()))
-        }
-        Family::Review => Some(creator(&record.target).as_deref() == Some(record.author.as_str())),
-        _ => None,
+/// How the legs of one hyper-edge act may be crossed — the path rule of
+/// feed-ranking.md §4, and the one place the production walk reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Crossing {
+    /// The A-leg is a hop of its own: an arrival over it may end at the
+    /// middle node and continue from there.
+    pub first_alone: bool,
+    /// The T-leg is a free out-edge of the middle node, open to every
+    /// arrival there that may continue.
+    pub second_free: bool,
+}
+
+impl Crossing {
+    /// Whether the act is also crossed whole, as one composite edge: it is
+    /// whenever one of its legs cannot be reached on its own.
+    pub(crate) fn whole(self) -> bool {
+        !(self.first_alone && self.second_free)
+    }
+}
+
+/// The path rule for one hyper-edge act by `author` (an atom) through
+/// `middle` to `target`.
+///
+/// - **One act, whole.** The A-leg stands alone only when the author did
+///   not create the middle node.
+/// - **Channels.** A Reference's or a Tag's T-leg is free only when its
+///   author created the carrier; a stranger's crosses only whole.
+/// - **Messages and bids.** A Send's and a Bid's T-leg cross only whole
+///   (open-questions.md Q76).
+///
+/// Three readings the rule's four points leave open (open-questions.md Q77)
+/// keep the behaviour they had before it, named here: a Review's T-leg is
+/// free when its author
+/// created the Comment it targets, which keeps the edit gate as it was; an
+/// arrival over any T-leg continues like one over a whole comment's; and a
+/// node's creator is its genesis author, so an Item that changed hands is
+/// still its first owner's. The families the ranker refuses never reach
+/// this function.
+pub(crate) fn crossing(family: Family, author: &str, middle: &str, target: &str) -> Crossing {
+    let created_by_author = |node: &str| creator(node).as_deref() == Some(author);
+    let own = created_by_author(middle);
+    let second_free = match family {
+        Family::Reference | Family::Tag => own,
+        Family::Review => created_by_author(target),
+        _ => false,
+    };
+    Crossing {
+        first_alone: !own,
+        second_free,
     }
 }
 
@@ -396,7 +439,6 @@ impl Graph {
         } = validate(slice)?;
         let mut bundles: BTreeMap<HopKey, (Family, LegRole, String, Vec<HopMember>)> =
             BTreeMap::new();
-        let mut gates: BTreeMap<BundleKey, bool> = BTreeMap::new();
         for record in &records {
             let per_record = match treatment(&record.record_id, record.family)? {
                 Treatment::Skipped => continue,
@@ -415,9 +457,6 @@ impl Graph {
                     String::new()
                 },
             };
-            if let Some(intrinsic) = gate(record) {
-                gates.insert(bundle.clone(), intrinsic);
-            }
             for (role, leg) in &record.legs {
                 if leg.census_unknown {
                     continue;
@@ -498,31 +537,41 @@ impl Graph {
             .collect();
         let mut out: Vec<Vec<Edge>> = vec![Vec::new(); nodes.len()];
         for (i, hop) in hops.iter().enumerate() {
-            let gated = if hop.role == LegRole::T {
-                gates.get(&hop.key.bundle).copied()
-            } else {
-                None
+            let bundle = &hop.key.bundle;
+            let rule = match hop.role {
+                LegRole::Binary => None,
+                LegRole::A | LegRole::T => Some(crossing(
+                    hop.family,
+                    &bundle.author,
+                    &bundle.middle,
+                    &bundle.target,
+                )),
             };
-            match gated {
-                None | Some(true) => out[hop.source].push(Edge {
+            let free = match (hop.role, rule) {
+                (LegRole::A, Some(rule)) => rule.first_alone,
+                (LegRole::T, Some(rule)) => rule.second_free,
+                _ => true,
+            };
+            if free {
+                out[hop.source].push(Edge {
                     first: i,
                     second: None,
                     via: None,
                     to: hop.target,
-                }),
-                Some(false) => {
-                    let a_key = HopKey {
-                        bundle: hop.key.bundle.clone(),
-                        role: LegRole::A.wire_name().to_string(),
-                    };
-                    if let Some(&a) = by_key.get(&a_key) {
-                        out[hops[a].source].push(Edge {
-                            first: a,
-                            second: Some(i),
-                            via: Some(hop.source),
-                            to: hop.target,
-                        });
-                    }
+                });
+            }
+            if hop.role == LegRole::T && rule.is_some_and(Crossing::whole) {
+                let a_key = HopKey {
+                    bundle: bundle.clone(),
+                    role: LegRole::A.wire_name().to_string(),
+                };
+                if let Some(&a) = by_key.get(&a_key) {
+                    out[hops[a].source].push(Edge {
+                        first: a,
+                        second: Some(i),
+                        via: Some(hop.source),
+                        to: hop.target,
+                    });
                 }
             }
         }

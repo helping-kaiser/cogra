@@ -167,7 +167,7 @@ export function PostEditRoute({
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
   // The batch this edit prepared and that did not answer: what Retry asks
-  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:45).
+  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
   const router = useRouter();
   const keyOnDevice = useKeyOnDevice(store);
@@ -387,7 +387,7 @@ export function PostEditRoute({
       }
       if (asked.kind === "landing") {
         // The FIRST version was approved and is landing; an edit keeps no
-        // draft (SigningAfterClose.md:45), so the edit finishes as taken.
+        // draft (SigningAfterClose.md:57), so the edit finishes as taken.
         attempt.current = null;
         await openWithTheEdit();
         return;

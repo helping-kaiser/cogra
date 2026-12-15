@@ -1,5 +1,5 @@
 // The figure every score slot reads (CD-SR5, CD-9; FeedKinds.md:7-15;
-// PostDetail.md:19; History.md:29; TagPage.md:23; ProfilePosts.md:37).
+// PostDetail.md:19; History.md:29; TagPage.md:23; ProfilePosts.md:39).
 
 import { afterEach, describe, expect, it } from "vitest";
 

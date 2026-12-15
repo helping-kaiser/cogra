@@ -1,4 +1,4 @@
-// EACH LEVEL'S OWN LINES (FeedEntry.md:5-17; RankHop.md:7-13; RankRecords.md:3-19):
+// EACH LEVEL'S OWN LINES (FeedEntry.md:5-17; RankHop.md:7-13; RankRecords.md:3-35):
 // level one's handful, quiet row and note, the step's place and fold notes, and
 // the floor's records and their sum. See `TraceSteps.kt`.
 
@@ -61,12 +61,15 @@ fun levelOneNote(context: TraceContext, lender: String?): String =
 /** One member record and its pair on the leg the step crosses. */
 data class MemberPair(val record: TraceRecord, val pDirected: Double, val pInterest: Double)
 
-/** Each member's pair on the leg the step crosses, in the causal order. */
+/**
+ * Each member's pair on the leg the step crosses, oldest first
+ * (RankRecords.md:9), records landed together keeping the causal order.
+ */
 fun memberPairs(path: TracePath, step: TraceStep): List<MemberPair> {
     val at = step.to - 1
     val from = path.nodes[at]
     val to = path.nodes[at + 1]
-    return step.carrying.records.map { record ->
+    return step.carrying.records.sortedBy { it.landedAt }.map { record ->
         val leg = crossedLeg(record, from, to)
         MemberPair(record, leg?.pDirected ?: 0.0, leg?.pInterest ?: 0.0)
     }
@@ -84,7 +87,7 @@ fun memberSum(path: TracePath, step: TraceStep): MemberSum {
 
 private const val CLIPPED_FOLD = "Added up, they go past the limit an opinion can reach, so the step carries the limit."
 
-/** Under the records whose sum passes the limit (RankRecords.md:7). */
+/** Under the records whose sum passes the limit (RankRecords.md:15). */
 const val CLIPPED_RECORDS = "Added up, these go past the limit an opinion can reach, so the step carries the limit."
 
 /**
@@ -129,8 +132,8 @@ fun recordsLineStands(step: TraceStep): Boolean = step.family() !in NO_RECORDS_L
 
 private val NO_RECORDS_LINE = setOf(TraceFamily.PUBLISH, TraceFamily.REVIEW, TraceFamily.REFERENCE, TraceFamily.TAG)
 
-/** A record's age: the ladder, a date past thirty days (RankRecords.md:17). */
+/** A record's age: the ladder, a date past thirty days (RankRecords.md:33). */
 fun recordAge(record: TraceRecord, now: Instant): String = ageLadder(record.landedAt, now)
 
-/** The records' closing line (RankRecords.md:19). */
+/** The records' closing line (RankRecords.md:35). */
 const val PUBLIC_SUM_LINE = "These records are public. Anyone can run the same sum and land on the same number."

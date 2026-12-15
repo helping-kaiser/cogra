@@ -173,7 +173,7 @@ class PostEditBugNoticeTest {
         content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "rule")))
         signedOnce()
 
-        compose.onNodeWithText("You can't sign right now").assertIsDisplayed()
+        compose.onNodeWithText("You've reached the signing limit").assertIsDisplayed()
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
     }
 

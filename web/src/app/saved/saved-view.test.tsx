@@ -262,7 +262,7 @@ describe("SavedScreen — a feed of kept things", () => {
     expect(await screen.findByTestId(byNode("saved.card.actionRow.stance.pending", "p1"))).toHaveTextContent(
       /^Waiting for your (review|key)$/,
     );
-    // In each card's row-line slot under its action row (Saved.md:137-139),
+    // In each card's row-line slot under its action row (Saved.md:139-141),
     // the face level with the other actions: never inside the row.
     for (const [card, key] of [["saved.card", "p1"], ["saved.commentCard", "c1"]] as const) {
       const marker = screen.getByTestId(byNode(`${card}.actionRow.stance.pending`, key));
@@ -338,6 +338,41 @@ describe("SavedScreen — a feed of kept things", () => {
     await screen.findByTestId("saved-list");
     expect(screen.getByTestId(byNode("saved.card.authorChip", "p1"))).toHaveAttribute("href", expect.stringMatching(/^\/u\/[^?]+\?from=saved$/));
     expect(screen.getByTestId(byNode("saved.commentCard.authorChip", "c1"))).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/u\/[^?]+\?from=saved$/),
+    );
+  });
+
+  // jakob's hand test 2026-12-10, 1.12.4: the reader's own profile is no layer
+  // over Saved, so their own name and picture on a card lead nowhere — no link,
+  // no button, no state layer — and a tap on them opens nothing, not even the
+  // card's own door. Other authors stay doors.
+  it("the_readers_own_name_and_picture_are_inert_on_its_cards", async () => {
+    push.mockClear();
+    const mine = author("me", "lanetester", "Lane Tester");
+    serve([
+      { node: { ...postNode("p71", "The long way home", SAVED[0]), author: mine }, bookmarkedAt: SAVED[0] },
+      { node: { ...commentNode("c71", SAVED[1]), author: mine }, bookmarkedAt: SAVED[1] },
+      { node: postNode("p2", "Someone else's", SAVED[2]), bookmarkedAt: SAVED[2] },
+    ]);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    for (const chip of [
+      screen.getByTestId(byNode("saved.card.authorChip", "p71")),
+      screen.getByTestId(byNode("saved.commentCard.authorChip", "c71")),
+    ]) {
+      expect(chip.tagName).toBe("SPAN");
+      expect(chip).not.toHaveAttribute("href");
+      expect(chip).not.toHaveAttribute("role");
+      expect(chip).not.toHaveAttribute("tabindex");
+      expect(chip.className).not.toContain("cg-state");
+      expect(chip.closest("a")).toBeNull();
+      expect(within(chip).queryByRole("link")).toBeNull();
+      fireEvent.click(within(chip).getByText("Lane Tester"));
+    }
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /^(Lane Tester|@lanetester)/ })).toBeNull();
+    expect(screen.getByTestId(byNode("saved.card.authorChip", "p2"))).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/u\/[^?]+\?from=saved$/),
     );
@@ -1124,7 +1159,7 @@ describe("the stream from Saved", () => {
 // comment stands as the feed's own comment card, registering
 // `saved.commentCard.media`, `.media.dots`, `.media.frame` keyed
 // `<comment id>/<position>` and `.media.frame.soundDisc`.
-describe("SavedScreen — a comment's media, as the feed's comment card draws it (Saved.md:35, :95, :97)", () => {
+describe("SavedScreen — a comment's media, as the feed's comment card draws it (Saved.md:35, :97, :99)", () => {
   const REGISTRY = JSON.parse(
     readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
   ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
@@ -1188,7 +1223,7 @@ describe("SavedScreen — a comment's media, as the feed's comment card draws it
   });
 
   it("a_veiled_clip_has_no_sound_disc_until_the_reader_shows_it", async () => {
-    // Saved.md:73, :95, :97.
+    // Saved.md:75, :97, :99.
     show([withMedia("c-veiled", [clip()], { attachmentsStatus: "SENSITIVE", sensitiveSelfMark: true })]);
     await screen.findByTestId(byNode("saved.commentCard", "c-veiled"));
     expect(screen.getByTestId("saved-comment-c-veiled-veil")).toBeInTheDocument();
@@ -1204,7 +1239,7 @@ describe("SavedScreen — a comment's media, as the feed's comment card draws it
   });
 
   it("a_removed_media_comment_wears_its_mark_and_none_of_its_media", async () => {
-    // Saved.md:67.
+    // Saved.md:69.
     show([
       withMedia("c-gone", [{ ...picture(1), status: "REDACTED" }], {
         content: moderated(null, "REDACTED"),

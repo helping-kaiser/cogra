@@ -42,7 +42,7 @@
    Its word is `Try again`, not the reads' `Retry`, because the act is the
    link's confirm checked again, not a read (copy-voice, *No answer at all*);
    the shape is the family's, since the word is the only thing this surface's
-   register changes. `limited` is the confirm refused by its budget: `Too many
+   register changes. `limited` is the confirm refused by its rate limit: `Too many
    tries. Wait a little, then try again.` in the line's place, over the same
    control. Neither starts the grace. Named `fault` and its `retry`, as the
    pickers' are; each copy keyed by the chip's value. */

@@ -1,5 +1,5 @@
 // The kept picks' seal Retry asks the whole batch to sign again — the SAME
-// batch (KeptPicksSeal.md:33, :63: "the whole batch is asked to sign again";
+// batch (KeptPicksSeal.md:33, :65: "the whole batch is asked to sign again";
 // SigningAfterClose.md:27). Each pick in it is its own `prepareStance`, and the
 // server stages every one as a new record (crates/api stance.rs
 // `prepare_stance`: no in-flight rule) in a bundle that SUMS: a Retry that
@@ -156,7 +156,7 @@ describe("the kept picks' Retry asks the same batch again", () => {
 
   // K-ASKED-AGAIN-MIXED-EXPIRY: one pick's write expired while another's is
   // still unanswered has not expired whole: the batch reads as no answer —
-  // the Settings row's `That didn't sign.` with Retry (KeptPicksSeal.md:63) —
+  // the Settings row's `That didn't sign.` with Retry (KeptPicksSeal.md:65) —
   // never the bug notice a lone refusal reads as, and its Retry asks the same
   // batch again.
   it("a re-ask with one write expired and one unanswered reads as no answer and keeps the batch", async () => {

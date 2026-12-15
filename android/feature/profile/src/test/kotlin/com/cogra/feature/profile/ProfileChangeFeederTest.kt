@@ -39,8 +39,8 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * The profile change as a `Didn't sign` feeder (seam 650 point 2; DidntSign.md:25,
- * :37; SigningAfterClose.md:27): how its rows are recognised, rebuilt and signed
+ * The profile change as a `Didn't sign` feeder (seam 650 point 2; DidntSign.md:33,
+ * :51; SigningAfterClose.md:27): how its rows are recognised, rebuilt and signed
  * afresh — and above all that NOTHING IS EVER SIGNED OR UPLOADED TWICE.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -260,7 +260,7 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
 
         assertThat(profiles.prepareCalls).isEqualTo(1)
         assertThat(writes.submits).containsExactly("w1", "w1").inOrder()
-        // A staged row reads nothing first (DidntSign.md:25).
+        // A staged row reads nothing first (DidntSign.md:33).
         assertThat(viewer.reads).isEqualTo(0)
         // The act wears its ordinary wait where it lands: the head wears the change.
         assertThat(laid()?.bio).isEqualTo(Setting("Hello"))
@@ -297,7 +297,7 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(retries(this).hasRetry(rowOf(DidntSignRetry.Unstaged(editKept.content())))).isTrue()
     }
 
-    // -- The kind's landing (DidntSign.md:29) --
+    // -- The kind's landing (DidntSign.md:37) --
 
     @Test
     fun theLandingSnackbarIsTheSealsOwnWords() {

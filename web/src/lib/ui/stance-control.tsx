@@ -418,10 +418,18 @@ export function StanceControl({
   wide = false,
   overMedia = false,
   onLine,
+  onLocked = carrySnackbar,
   rowSlot,
   settlingSlot,
   padNode: plainPadNode,
 }: {
+  /**
+   * WHERE AN APPLICANT IS TOLD (`You can give your opinion once you're in.`):
+   * the shell's carried snackbar by default; the stream hands its own
+   * snackbar, the light bar over the clip in both themes (Reel.md:147, :181),
+   * since the shell's bar stands outside the stream's dark scope.
+   */
+  onLocked?: (message: string) => void;
   /**
    * THE HOST'S ROW-LINE SLOT (`StanceControl.jsx`'s `lineBelow`; jakob
    * 2026-12-04, questions 4 and 19 (a), and 2026-12-07, points 2 (a) and
@@ -728,7 +736,7 @@ export function StanceControl({
   // `Still settling` until a read that leaves pending records out counts them
   // all — the record is ordered.
   const settling = useSettling(seamTarget);
-  // THE KEPT PICKS' SEAL CLOSED WHILE ITS BATCH SIGNS (KeptPicksSeal.md:59,
+  // THE KEPT PICKS' SEAL CLOSED WHILE ITS BATCH SIGNS (KeptPicksSeal.md:61,
   // :63): each target's row reads `Signing…` under its face until the batch
   // answers; its failure stands on Settings' row, never here.
   const keptBatchSigning = useKeptBatchSigning(seamTarget);
@@ -773,7 +781,7 @@ export function StanceControl({
   }, [readBundle]);
 
   // A GUEST'S ANCHOR SPEAKS THE VIEWPOINT'S NAME (stance-control.md, *A
-  // guest's view*: the vantage law; FeedBare.md:9, TagPage.md:75-79,
+  // guest's view*: the vantage law; FeedBare.md:9, TagPage.md:77-81,
   // ProfileOther.md:59-63; the master's `anchorName`): every anchor, wide and
   // narrow, is `@genesis_mod's opinion on …`, and the wide one draws
   // `@genesis_mod's opinion` where `Your opinion` would stand. Only a guest's:
@@ -796,7 +804,7 @@ export function StanceControl({
   const guestHandle = lends ? (vantage?.handle ?? null) : null;
 
   // A GUEST'S FACE WEARS THE BORROWED VIEW'S OWN STANCE (FeedBare.md:7,
-  // TagPage.md:73, GuestGate.md:11): read-only, at the member's anchor
+  // TagPage.md:75, GuestGate.md:11): read-only, at the member's anchor
   // geometry, the hollow face where that view holds none. DISPLAY ONLY — it
   // lives in this state and nowhere else: never the bundle the pad, the
   // landing or the walk-back read, never a kept pick, never a node id.
@@ -1398,7 +1406,7 @@ export function StanceControl({
       return;
     }
     if (locked) {
-      carrySnackbar(OPINION_LOCKED);
+      onLocked(OPINION_LOCKED);
       return;
     }
     // A KEPT OPINION WITH THE KEY HERE WAITS FOR ITS REVIEW: the tap opens
@@ -1452,7 +1460,7 @@ export function StanceControl({
       holdTimer.current = setTimeout(() => {
         holdTimer.current = null;
         suppressClick.current = true;
-        carrySnackbar(OPINION_LOCKED);
+        onLocked(OPINION_LOCKED);
       }, LONG_PRESS_MS);
       return;
     }
@@ -1580,7 +1588,7 @@ export function StanceControl({
   // closed dialog's — the ring stands closed around the face, and `Signing…`
   // is spoken from a visually hidden status once 200ms pass, never drawn.
   // The kept picks' batch, its seal closed, waits the same way
-  // (KeptPicksSeal.md:61: "the closed ring around its face, Signing… spoken
+  // (KeptPicksSeal.md:63: "the closed ring around its face, Signing… spoken
   // from a visually hidden status and never drawn"); the seal was open far
   // past 200ms, so the status speaks at once.
   const rowSigning =
@@ -1697,7 +1705,7 @@ export function StanceControl({
           <div data-testid={`${testIdPrefix}-explanation`} className="flex flex-col gap-2">
             {helpLines.map((line, index) =>
               typeof line === "string" ? (
-                <p key={index} className="m-0 text-body-small text-on-surface-variant">
+                <p key={index} className="cg-selectable m-0 text-body-small text-on-surface-variant">
                   {line}
                 </p>
               ) : (
@@ -1874,7 +1882,7 @@ export function StanceControl({
             {...testAttributes(part(node, "anchor"), testIdPrefix)}
             aria-label={
               // The guest's name keeps the full handle: the ellipsis below
-              // is print only (stance-control.md:108-119, TagPage.md:57).
+              // is print only (stance-control.md:108-119, TagPage.md:59).
               // Held, its reading follows as a member's does — read-only, so
               // never the press-and-hold hint (the master's `anchorName`).
               guestHandle !== null
@@ -2006,7 +2014,7 @@ export function StanceControl({
                 // is told; a kept opinion with the key here opens its review
                 // (PadPendingReview.md:13).
                 if (locked) {
-                  carrySnackbar(OPINION_LOCKED);
+                  onLocked(OPINION_LOCKED);
                   return;
                 }
                 if (kept !== null && family === "opinion" && keyAbsent === false) {

@@ -23,7 +23,7 @@ import java.io.IOException
 
 /**
  * The edit's change closed while it signs (ProfileEditSeal.md:77-87;
- * SigningAfterClose.md:39-47; seam 650 point 1), and what a row keeps.
+ * SigningAfterClose.md:47-55; seam 650 point 1), and what a row keeps.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileChangeRowsTest : ProfileEditHarness() {

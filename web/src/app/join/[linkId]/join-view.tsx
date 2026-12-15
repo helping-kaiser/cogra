@@ -45,7 +45,7 @@ import { HelpDot } from "@/lib/ui2/help-dot";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
-import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -258,7 +258,7 @@ function refusalLine(
     case "INVITE_UNUSABLE":
       return "spent";
     case "RATE_LIMITED":
-      return { fault: RATE_LIMITED_LINE };
+      return { fault: NOT_A_RETRY_LIMIT_LINE };
     default:
       return { fault: NOT_THROUGH };
   }

@@ -13,6 +13,7 @@ import {
   wholeActLine,
   writeRefusalMessage,
 } from "./error-messages";
+import { WRITE_RULE_ROW } from "./row-line";
 
 describe("fallbackMessage", () => {
   it("names the rate limit and falls back generically", () => {
@@ -31,6 +32,13 @@ describe("writeRefusalMessage", () => {
   it("reads FORBIDDEN as the not-through line, never as a connection fault", () => {
     expect(writeRefusalMessage("FORBIDDEN")).toBe(NOT_THROUGH_LINE);
     expect(writeRefusalMessage("FORBIDDEN")).not.toMatch(/reach the server/);
+  });
+
+  // WriteRuleFailed.md:13: every refusal by the write rule reads the signing
+  // limit's words until the server names its cause; never a balance (round 87).
+  it("reads WRITE_RULE_FAILED as the signing limit's one-line words", () => {
+    expect(writeRefusalMessage("WRITE_RULE_FAILED")).toBe(WRITE_RULE_ROW);
+    expect(WRITE_RULE_ROW).toBe("Signing limit reached for now.");
   });
 });
 

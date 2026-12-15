@@ -13,7 +13,6 @@ import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
-import com.cogra.domain.media.overPictureCap
 import com.cogra.domain.profile.Setting
 import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -142,15 +141,14 @@ internal class AvatarChangeSigning(
 
 internal const val UNREADABLE = "That file could not be read as a picture."
 
-/** The sentence the composers say, word for word. */
-internal const val TOO_BIG = "That picture is too big — a picture can be up to 10 MB."
-
 private const val REFUSED = "The server would not take that picture."
 private const val TRANSPORT = "The upload could not reach the server."
 
 /**
- * One upload of the framed picture: refused before it leaves where it can
- * never be taken. [onFramed] is handed the framed bytes once they exist.
+ * One upload of the framed picture. It is never weighed here: a picture is
+ * weighed as CoGra encodes it, so only an unreadable one stops before it
+ * leaves (AvatarCrop's refusals are `gif` and `unreadable`, jakob
+ * 2026-12-11). [onFramed] is handed the framed bytes once they exist.
  */
 internal suspend fun uploaded(
     uri: String,
@@ -162,10 +160,6 @@ internal suspend fun uploaded(
     // The circle is a mask on a square: the stored bytes are the 1:1 crop,
     // and every surface draws the circle over them.
     val picture = processor.process(uri, spec) ?: return AvatarUpload.Refused(UNREADABLE)
-    // The same ten megabytes a post's media takes (HT-19, jakob's ruling): one
-    // asset kind through one `uploadMedia`, weighed on the encode's output like
-    // every other still.
-    if (picture.overPictureCap()) return AvatarUpload.Refused(TOO_BIG)
     onFramed(picture)
     return sentUp(picture, media)
 }

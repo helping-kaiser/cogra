@@ -16,7 +16,7 @@
 // two hops that share that record read as ONE step naming what it passed
 // through, and the trace above shows only people and the reached thing.
 
-import type { NodeKind, RecordFamily, RecordLegRole } from "@/__generated__/graphql";
+import type { NodeKind, RecordAct, RecordFamily, RecordLegRole } from "@/__generated__/graphql";
 import { ladderAge } from "@/lib/ui/timestamp";
 import { apportionCents, isTiny, signedOfCents, traceFigure } from "./figure";
 
@@ -47,6 +47,8 @@ export type TracePerson = {
 export type TraceRecord = {
   readonly id: string;
   readonly family: RecordFamily;
+  /** What the record did beyond its family: a vouch, a walk-back, a withdrawal (`RecordAct`). */
+  readonly act: RecordAct;
   /** Null where no account fronts the author (a system actor). */
   readonly author: TracePerson | null;
   readonly landedAt: string;
@@ -243,7 +245,7 @@ function familyOf(step: TraceStep): RecordFamily | null {
  * `How they feel about #saltmaps`; the reader's own steps keep `Your` / `you`
  * in their own view, and under a borrowed view every step takes the other
  * person's form (:37). A record row says what it is in these same words
- * (RankRecords.md:15).
+ * when it is its step's only record (RankRecords.md:21).
  */
 export function stepTitle(path: TracePath, step: TraceStep, context: TraceContext): string {
   const own = isOwn(giverOf(step, path, context), context) && !context.borrowed;
@@ -490,18 +492,84 @@ function carryingIndex(step: TraceStep): number {
   return step.to - 1;
 }
 
-/** Each member's pair on the leg the step crosses, in the causal order. */
-export function memberPairs(
-  path: TracePath,
-  step: TraceStep,
-): { record: TraceRecord; pDirected: number; pInterest: number }[] {
+/** One record behind a step, with its pair on the leg the step crosses. */
+export type MemberPair = { readonly record: TraceRecord; readonly pDirected: number; readonly pInterest: number };
+
+/**
+ * Each member's pair on the leg the step crosses, oldest first
+ * (RankRecords.md:9); records that landed at the same instant keep the
+ * order the answer gave them.
+ */
+export function memberPairs(path: TracePath, step: TraceStep): MemberPair[] {
   const at = carryingIndex(step);
   const from = path.nodes[at]!;
   const to = path.nodes[at + 1]!;
-  return carryingHop(step).records.map((record) => {
-    const leg = crossedLeg(record, from, to);
-    return { record, pDirected: leg?.pDirected ?? 0, pInterest: leg?.pInterest ?? 0 };
-  });
+  return carryingHop(step)
+    .records.map((record, index) => ({ record, index, landed: Date.parse(record.landedAt) }))
+    .sort((a, b) => a.landed - b.landed || a.index - b.index)
+    .map(({ record }) => {
+      const leg = crossedLeg(record, from, to);
+      return { record, pDirected: leg?.pDirected ?? 0, pInterest: leg?.pInterest ?? 0 };
+    });
+}
+
+/**
+ * What one record behind a step was, in copy-voice's *The records' own words*
+ * (RankRecords.md:21-25). The only record reads its step's own title (:21);
+ * with two or more, each names its act and its place — the first, a later
+ * one, a walk-back, the vouch, an edit, an un-tag or a withdrawal — in the
+ * step's voice and for its giver (:23): the second person for the reader's
+ * own step in their own view, the other form otherwise. Every tag record
+ * reads as the tag, and a tag record at `(0, 0)` is the un-tag
+ * (`hashtag.md` §4: "Un-tagging is re-tagging at `(r, c) = (0, 0)`"; :25).
+ *
+ * `members` are the step's records oldest first (`memberPairs`), so the first
+ * of them is the first record.
+ */
+export function recordWhat(
+  path: TracePath,
+  step: TraceStep,
+  context: TraceContext,
+  members: readonly MemberPair[],
+  index: number,
+): string {
+  if (members.length <= 1) return stepTitle(path, step, context);
+  const member = members[index]!;
+  const act = member.record.act;
+  const first = index === 0;
+  const own = isOwn(giverOf(step, path, context), context) && !context.borrowed;
+  const object = thingName(path, step.to, context);
+  const carrier = step.through.length > 0 ? thingName(path, step.through[0]!, context) : null;
+  const tail = (head: string) => (carrier === null ? head : `${head} in ${carrier}`);
+  switch (familyOf(step)) {
+    case "AFFINITY":
+      if (act === "WALK_BACK") {
+        return own ? `You walked back how you feel about ${object}` : `Walked back how they feel about ${object}`;
+      }
+      if (first) return own ? `How you first felt about ${object}` : `How they first felt about ${object}`;
+      return own ? `You added to how you feel about ${object}` : `Added to how they feel about ${object}`;
+    case "PUBLISH":
+      return first ? stepTitle(path, step, context) : `Edited ${object}`;
+    case "REVIEW":
+      return first ? stepTitle(path, step, context) : `Edited the reply to ${object}`;
+    case "REFERENCE":
+      if (act === "WITHDRAWAL") return tail("Withdrew the citation");
+      return first ? stepTitle(path, step, context) : tail("Added to the citation");
+    case "TAG": {
+      const untag = member.pDirected === 0 && member.pInterest === 0;
+      if (!untag) return stepTitle(path, step, context);
+      return carrier === null ? `Un-tagged ${object}` : `Un-tagged ${object} ${carrier}`;
+    }
+    default:
+      // An opinion — and, as a build reading, any family the boards word no
+      // records for (backlog 399), which reads as the opinion it carries.
+      if (act === "VOUCH") return own ? `You vouched for ${object}` : `Vouched for ${object}`;
+      if (act === "WALK_BACK") {
+        return own ? `You walked back your opinion of ${object}` : `Walked back the opinion of ${object}`;
+      }
+      if (first) return own ? `Your first opinion of ${object}` : `First opinion of ${object}`;
+      return own ? `You added to your opinion of ${object}` : `Added to the opinion of ${object}`;
+  }
 }
 
 /** The records' unclipped sum, and whether it passes the limit (SR-G6). */
@@ -562,7 +630,7 @@ export function recordsLineStands(step: TraceStep): boolean {
   return family !== "PUBLISH" && family !== "REVIEW" && family !== "REFERENCE" && family !== "TAG";
 }
 
-/** A record's age: the ladder, a date past thirty days (RankRecords.md:13). */
+/** A record's age: the ladder, a date past thirty days (RankRecords.md:33). */
 export function recordAge(record: TraceRecord, now: number): string {
   return ladderAge(record.landedAt, now);
 }

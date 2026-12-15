@@ -72,6 +72,32 @@ export function NoticePanel({ title, helpLabel, onHelp, corner = "medium", child
   );
 }
 
+/* THE NOTICE BAND — the panel in small (jakob 2026-12-15): one line of a
+   notice standing inside another surface's order, where a full panel would
+   be too much. The same ground and ink, the `medium` corner, 12 by 16 of
+   padding, and nothing else: no title, no "?", no glyph and no act. The
+   words keep the size of the text they stand among. A notice, so it is
+   announced politely, never as an alert, and it never takes `error`.
+   The walk-back's and the empty sign's dialogs wear it for the write rule's
+   line. */
+export function NoticeBand({ children, node }) {
+  return (
+    <p
+      role="status"
+      data-node={node}
+      style={{
+        margin: 0,
+        padding: "var(--space-3) var(--space-4)",
+        borderRadius: "var(--radius-medium)",
+        background: "var(--tertiary-container)",
+        color: "var(--on-tertiary-container)",
+      }}
+    >
+      {children}
+    </p>
+  );
+}
+
 /* The panel's sentence — `body-medium` in the panel's own ink. `node` names it
    where a registered board places it. */
 export function NoticeLine({ children, node }) {

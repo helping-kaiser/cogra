@@ -51,7 +51,7 @@ export type StreamOrigin =
       /**
        * Where someone's profile was itself opened from, which the way back
        * hands it again: the profile keeps its own back arrow and the root its
-       * stack began in (ProfilePosts.md:51, :59; readme §4, "a stack is where a
+       * stack began in (ProfilePosts.md:53, :61; readme §4, "a stack is where a
        * screen was opened FROM").
        */
       readonly from?: string | null;
@@ -64,7 +64,7 @@ export type StreamOrigin =
     }
   | {
       /**
-       * A tag's page (TagPage.md:71; Reel.md:3, "a tag page's list, whose
+       * A tag's page (TagPage.md:73; Reel.md:3, "a tag page's list, whose
        * clips are the ones tagged with that tag"): `name` as the page was
        * asked for, the name its own doors carry (`tagOrigin`).
        */

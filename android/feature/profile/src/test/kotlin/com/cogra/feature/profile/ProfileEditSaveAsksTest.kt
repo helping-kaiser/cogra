@@ -91,7 +91,7 @@ class ProfileEditSaveAsksTest : ProfileEditHarness() {
         assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
-    /** ProfileEdit.md:61: the line and the dimmed Save stand until the next staged change, which gets one fresh try. */
+    /** ProfileEdit.md:61: the line and the dimmed Save stand until a newly staged change, which gets one fresh try. */
     @Test
     fun theNextStagedChangeEndsTheWriteRulesLineAndGetsOneFreshTry() = runTest(dispatcher) {
         profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "write rule")))

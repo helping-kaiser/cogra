@@ -52,6 +52,10 @@ tower-http = { version = "0.7", default-features = false, features = ["limit", "
 # applies backpressure, so a request past the cap is refused at once
 # instead of queued. `timeout` above is tower-http's body idle bound.
 tower = { version = "0.5", features = ["limit", "load-shed"] }
+# The attempt rate limit's in-memory keyed state (GCRA, one cell per
+# account and class): a refusal touches no store, so a caller past the
+# limit costs the database nothing. The same crate `tower_governor` rides.
+governor = { version = "0.10", default-features = false, features = ["std", "dashmap", "quanta"] }
 # The limited body's error type, so the handler can tell "over the
 # ceiling" from "the connection broke" and answer 413 rather than 500 —
 # the same downcast axum's own `Bytes` extractor performs.

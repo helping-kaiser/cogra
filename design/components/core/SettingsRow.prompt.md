@@ -1,9 +1,12 @@
 Use `SettingsGroup` and `SettingsRow` for every setting in the product. The group is the unit — a quiet heading, a filled card of rows, a footnote under it — and the row is one setting, drawn one way.
 
 ```jsx
-<SettingsGroup label="Writing" footnote="Every signed action is paid for separately.">
-  <SettingsRow label="Show exact values" checked />
+<SettingsGroup label="Writing" footnote="Every signed action is paid for separately. A post's license is settled when it is first signed and never changes.">
   <SettingsRow label="Default license" value="Public domain" onOpen={openLicenseSheet} />
+</SettingsGroup>
+
+<SettingsGroup label="Reading" help={<HelpDot ariaLabel="Reading" onOpen={openHelp} />}>
+  <SettingsRow label="Show exact values" status="The number pairs behind the faces." checked />
 </SettingsGroup>
 
 <SettingsGroup label="Giving an opinion" footnote="Press and hold instead, and a small positive one is signed on the spot." help={<HelpDot ariaLabel="Giving an opinion" onOpen={openHelp} />}>
