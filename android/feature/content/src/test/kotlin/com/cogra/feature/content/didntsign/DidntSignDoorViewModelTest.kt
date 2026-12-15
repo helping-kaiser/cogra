@@ -1,5 +1,5 @@
 // The door's reader (Feed.md:3, :11): it counts the signed-in account's rows,
-// sweeps them once when the feed's head is built (DidntSign.md:47, seam 650
+// sweeps them once when the feed's head is built (DidntSign.md:61, seam 650
 // point 3), and hands an expired post its did-not-land card (ComposeExpired).
 
 package com.cogra.feature.content.didntsign

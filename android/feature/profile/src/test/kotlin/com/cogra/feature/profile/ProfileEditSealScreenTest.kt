@@ -219,7 +219,7 @@ class ProfileEditSealScreenTest {
         compose.onNodeWithTag("profile_edit_seal_key_dialog").assertExists()
     }
 
-    // -- The line under the profile's head (Profile.md:117, :127) --
+    // -- The line under the profile's head (Profile.md:121, :131) --
 
     @Test
     fun theHeadReadsSigningOnceTwoHundredMillisecondsPass() {

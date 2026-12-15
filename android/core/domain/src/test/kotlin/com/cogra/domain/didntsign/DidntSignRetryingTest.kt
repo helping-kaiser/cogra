@@ -1,4 +1,4 @@
-// A `Didn't sign` row's Retry (DidntSign.md:25-31, :37, :43-45; seam 650
+// A `Didn't sign` row's Retry (DidntSign.md:33-39, :51, :57-59; seam 650
 // point 2): the same signing asked again, a fresh one only when nothing of
 // the first try is alive, a first try still alive adopted and never answered
 // as failed, and one Retry at a time. Proven with a test feeder: this build
@@ -133,7 +133,7 @@ class DidntSignRetryingTest {
 
     @Test
     fun aNoWordBackRowIsAskedFirstThroughTheSameSigningAndNeverSignedAfresh() = runTest {
-        // DidntSign.md:45: `signAgain` reads every id before it signs; a write
+        // DidntSign.md:59: `signAgain` reads every id before it signs; a write
         // found relaying or landed answers done, so the row leaves as taken.
         val id = add(DidntSignRetry.Staged(listOf("w1"), content), DidntSignState.NO_WORD_BACK)
         assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.Taken(PROFILE_SNACKBAR))

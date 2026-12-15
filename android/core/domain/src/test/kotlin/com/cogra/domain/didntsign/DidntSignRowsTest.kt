@@ -1,4 +1,4 @@
-// The rows' life (DidntSign.md:5, :47; seam 650 points 1-3): newest first, per
+// The rows' life (DidntSign.md:5, :61; seam 650 points 1-3): newest first, per
 // account, the sweep that lets the server retire a row, the hour of a row
 // with nothing staged, and an act closed while it signed asked after once.
 

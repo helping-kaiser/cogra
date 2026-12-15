@@ -7,11 +7,11 @@
 //   account that pressed it, hidden under another, there again when it
 //   returns. Every write names its account; the live read follows the
 //   signed-in one.
-// - THE DRAFT'S CUSTODY TIER (DidntSign.md:47; SignOutConfirm.md:19, :23):
+// - THE DRAFT'S CUSTODY TIER (DidntSign.md:61; SignOutConfirm.md:19, :23):
 //   the rows ride the store every device value rides, beside the draft and
 //   the kept picks, so a device lock seals them, the don't-remember purge
 //   and the erase clear them, a remembered sign-out keeps them.
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:47): a row leaves when its act is
+// - NO CONTROL GIVES A ROW UP (DidntSign.md:61): a row leaves when its act is
 //   taken, when the server expires it, or with its key. A row with nothing
 //   staged on the server leaves about an hour after its press, the window of
 //   a prepared act (seam 650 point 3).
@@ -27,7 +27,7 @@ import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
 import kotlinx.coroutines.flow.Flow
 
-/** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:63). */
+/** What the act was (DidntSign.md:7; the kept batch is its own, KeptPicksSeal.md:65). */
 enum class DidntSignKind {
     POST,
     COMMENT,
@@ -71,8 +71,8 @@ sealed interface DidntSignMark {
 /**
  * Where the entry stands. [IN_FLIGHT] is no row yet — an act closed while it
  * signs, written down at Close — and is never listed nor counted by the door
- * card. The rest are `didntSign.unsigned.state`'s causes (DidntSign.md:31,
- * :37, :43); `Signing…` is the page's own wait, never stored.
+ * card. The rest are `didntSign.unsigned.state`'s causes (DidntSign.md:39,
+ * :51, :57); `Signing…` is the page's own wait, never stored.
  */
 enum class DidntSignState { IN_FLIGHT, FAILED, FAILED_AGAIN, NO_WORD_BACK, PICTURE_REFUSED }
 
@@ -99,7 +99,7 @@ sealed interface DidntSignRetry {
     /** Nothing staged: a fresh signing from the kept content (seam 650 point 2). */
     data class Unstaged(val content: FeederContent) : DidntSignRetry
 
-    /** No Retry (DidntSign.md:37, the refused picture). */
+    /** No Retry (DidntSign.md:51, the refused picture). */
     data object None : DidntSignRetry
 }
 
@@ -171,7 +171,7 @@ interface DidntSignStore {
 
 /**
  * What the server says of one staged write, read for a row: [TAKEN] once
- * approved and relaying or landed (DidntSign.md:29), [EXPIRED] once
+ * approved and relaying or landed (DidntSign.md:37), [EXPIRED] once
  * collected — a write of this account the server no longer knows was
  * collected unlanded (`compose.fateOf`) — [UNCONFIRMED] while its approval
  * got no word back, [OPEN] while it waits on the device, [UNKNOWN] when the
@@ -204,7 +204,7 @@ const val UNSTAGED_ROW_WINDOW_MS: Long = 1200L * 3000L
 enum class SweepVerdict { TAKEN, EXPIRED, STAY }
 
 /**
- * The sweep's verdict (DidntSign.md:47, seam 650 point 3): a row with staged
+ * The sweep's verdict (DidntSign.md:61, seam 650 point 3): a row with staged
  * writes is the server's to decide — taken once every write is, expired once
  * any is; one with nothing staged leaves after the prepared act's window.
  */
@@ -222,9 +222,9 @@ enum class InFlightVerdict { TAKEN, EXPIRED, NO_WORD_BACK, FAILED }
 /**
  * An in-flight entry left by an earlier process, from its writes' fates
  * (seam 650 point 1): every write taken → it goes; any expired → the
- * did-not-land card's (DidntSign.md:23); an approval with no word back, or a
+ * did-not-land card's (DidntSign.md:29); an approval with no word back, or a
  * read that did not answer → `Can't reach the server — this may or may not
- * have gone through.` (DidntSign.md:43); else a plain row.
+ * have gone through.` (DidntSign.md:57); else a plain row.
  */
 fun inFlightVerdict(fates: List<WriteFate>): InFlightVerdict = when {
     fates.any { it == WriteFate.EXPIRED } -> InFlightVerdict.EXPIRED

@@ -1,7 +1,7 @@
 // `Your profile change didn't land` (ComposeExpired.md:13, :15;
 // ProfileEditSeal.md:85-87): the feed's did-not-land card for a profile
 // change whose staged act expired unlanded — never a row on `Didn't sign`
-// (DidntSign.md:23). Three things raise it: a change closed while it signed
+// (DidntSign.md:29). Three things raise it: a change closed while it signed
 // whose signing came back expired, an in-flight entry the reopen found
 // expired, and a row the feed's sweep found expired.
 //

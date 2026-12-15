@@ -321,11 +321,11 @@
         <item quantity="other">%d things didn\'t sign.</item>
     </plurals>
     <string name="content_didnt_sign_review">Review</string>
-    <!-- The Didn't sign page (`DidntSign.jsx`): its header and its empty state (DidntSign.md:49). -->
+    <!-- The Didn't sign page (`DidntSign.jsx`): its header and its empty state (DidntSign.md:63). -->
     <string name="content_didnt_sign_header">Didn\'t sign</string>
     <string name="content_didnt_sign_back">Back</string>
     <string name="content_didnt_sign_empty">Nothing here yet.</string>
-    <!-- A row's state lines (DidntSign.md:37, :43); `Signing…`, `That didn't sign.` and `Retry` are the row line's own. -->
+    <!-- A row's state lines (DidntSign.md:51, :57); `Signing…`, `That didn't sign.` and `Retry` are the row line's own. -->
     <string name="content_didnt_sign_no_word_back">Can\'t reach the server — this may or may not have gone through.</string>
     <string name="content_didnt_sign_picture_refused">One picture didn\'t upload.</string>
 

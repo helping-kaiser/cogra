@@ -727,7 +727,7 @@ class AvatarFlowViewModelTest {
         assertThat(profiles.prepareCalls).isEqualTo(0)
     }
 
-    /** The server refused the picture after Close (:77; DidntSign.md:37). */
+    /** The server refused the picture after Close (:77; DidntSign.md:51). */
     @Test
     fun aPictureRefusedAfterCloseIsOnePictureDidntUploadWithNoRetryAndNothingSigned() = runTest(dispatcher) {
         closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
@@ -742,7 +742,7 @@ class AvatarFlowViewModelTest {
         assertThat(line()).isNull()
     }
 
-    /** DidntSign.md:39: the refused picture's row leaves at the next profile change, and no other row. */
+    /** DidntSign.md:53: the refused picture's row leaves at the next profile change, and no other row. */
     @Test
     fun theRefusedPicturesRowLeavesAtTheNextProfileChangeAndNoOtherRow() = runTest(dispatcher) {
         closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
@@ -761,7 +761,7 @@ class AvatarFlowViewModelTest {
         assertThat(rows.rows("account-b").map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
     }
 
-    /** DidntSign.md:13: a failure while the seal is still open keeps the seal's own line. */
+    /** DidntSign.md:19: a failure while the seal is still open keeps the seal's own line. */
     @Test
     fun aFailureWhileTheSealIsOpenStaysOnTheSealAndWritesNothingDown() = runTest(dispatcher) {
         profiles.prepareOutcome = Outcome.Failed(IOException("down"))

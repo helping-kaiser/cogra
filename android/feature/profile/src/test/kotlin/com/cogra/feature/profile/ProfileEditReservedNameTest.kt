@@ -137,7 +137,7 @@ class ProfileEditReservedNameTest {
         assertThat(sealer.staged).isEmpty()
     }
 
-    /** Save dims and does not answer until the Display name field is edited (ProfileEdit.md:85). */
+    /** Save dims and does not answer until the Display name field is edited (ProfileEdit.md:87). */
     @Test
     fun saveStaysDimmedAndAsksNothingUntilTheNameChanges() = runTest(dispatcher) {
         profiles.prepareOutcome = reserved()
@@ -160,7 +160,7 @@ class ProfileEditReservedNameTest {
         assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
-    /** Changing the name lets Save answer again, while the field's line still stands (ProfileEdit.md:85, :89). */
+    /** Changing the name lets Save answer again, while the field's line still stands (ProfileEdit.md:87, :91). */
     @Test
     fun changingTheNameLetsSaveAnswerAgainWithTheLineStillStanding() = runTest(dispatcher) {
         profiles.prepareOutcome = reserved()

@@ -9,12 +9,12 @@
 // cannot run in its scope: it runs HERE, on the application scope, and the seal
 // and the profile are only two readers of it. While the seal is open it owns the
 // answer — its own fault states, its own landing — and nothing is written down
-// (DidntSign.md:13); once the seal has closed, the head carries the wait
-// (Profile.md:117) and a change taken confirms on the profile's snackbar.
+// (DidntSign.md:19); once the seal has closed, the head carries the wait
+// (Profile.md:121) and a change taken confirms on the profile's snackbar.
 //
 // A CLOSED CHANGE THAT DOES NOT GO THROUGH IS A `Didn't sign` ROW, never a line
-// on the head (ProfileEditSeal.md:81-83; AvatarSeal.md:73-77; Profile.md:127;
-// SigningAfterClose.md:43-47). So at Close the change is written down at once
+// on the head (ProfileEditSeal.md:81-83; AvatarSeal.md:73-77; Profile.md:131;
+// SigningAfterClose.md:51-55). So at Close the change is written down at once
 // as an in-flight entry (`DidntSignRows.markInFlight`, seam 650 point 1) — its
 // write ids and what rebuilds their expectation once the prepare answered,
 // else what a fresh signing needs — and when the signing ends the entry goes
@@ -24,7 +24,7 @@
 // its Retry otherwise. A process that dies while it signs leaves the entry for
 // the next start to ask after once (`DidntSignReopen`); nothing re-sends by
 // itself. The refused picture's row leaves at the next profile change
-// (DidntSign.md:39).
+// (DidntSign.md:53).
 //
 // ONE CHANGE AT A TIME: a profile is one record, and the seal's commit refuses a
 // second press while one signs (ProfileEditSeal.md:33). A later signing takes
@@ -138,7 +138,7 @@ fun interface StillPressing {
 
 /** What the profile's head reads under itself; null where nothing stands. */
 sealed interface ProfileChangeLine {
-    /** `Signing…`: a change closed on while it signs (Profile.md:117). */
+    /** `Signing…`: a change closed on while it signs (Profile.md:121). */
     data object Signing : ProfileChangeLine
 }
 
@@ -235,7 +235,7 @@ class ProfileChanges @Inject constructor(
             held.value = Held(owner, ProfileChangeLine.Signing)
             ++signings
         }
-        // The next profile change: the refused picture's row leaves (DidntSign.md:39).
+        // The next profile change: the refused picture's row leaves (DidntSign.md:53).
         if (owner != null) scope.launch { dropRefusedPictureRows(owner) }
         // UNDISPATCHED (kotlinx.coroutines `CoroutineStart`): the act starts at the
         // press itself, so its owner check sees the account that pressed with no

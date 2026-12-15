@@ -66,7 +66,7 @@ internal fun NavGraphBuilder.taskFlows(shell: ShellScope) {
                 onReportProblem = { navController.navigate(ReportProblem) },
             )
         }
-        // The refused picture's row opens Edit profile (DidntSign.md:39); a taken
+        // The refused picture's row opens Edit profile (DidntSign.md:53); a taken
         // row's landing words ride the shell's snackbar (:29).
         composable<DidntSign> {
             DidntSignRoute(
