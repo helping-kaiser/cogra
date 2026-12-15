@@ -243,6 +243,59 @@ class DidntSignStoreTest {
         assertThat(store.watch().first().map(DidntSignRow::name)).containsExactly("edit", "reply").inOrder()
     }
 
+    /**
+     * jakob 2026-12-15: a failure that answers after the account was locked
+     * writes NO row, and no entry turns into one — nothing stands unsealed
+     * beside the locked set, and the next sign-in finds the set as it was sealed.
+     */
+    @Test
+    fun aFailureArrivingAfterTheLockWritesNoRowAndLeavesNothingUnsealed() = runTest {
+        val w = world()
+        w.forgetAccount(A)
+        val store = w.rows()
+        val closed = store.add(A, row("closed", 10), DidntSignState.IN_FLIGHT, "p")
+        assertThat(w.engine.lock(A)).isTrue()
+
+        store.add(A, row("late", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+
+        assertThat(w.encrypted.names("didnt_sign:")).isEmpty()
+        assertThat(w.signInAgain(A, forget = true).ready).isTrue()
+        val back = store.entries(A).single()
+        assertThat(back.row.name).isEqualTo("closed")
+        assertThat(back.row.state).isEqualTo(DidntSignState.IN_FLIGHT)
+        // Unlocked, the rows are written as before.
+        store.add(A, row("after", 30), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.watch().first().map(DidntSignRow::name)).containsExactly("after", "closed").inOrder()
+    }
+
+    @Test
+    fun whileTheLockIsPendingNothingIsWrittenAndNoEntryTurnsIntoARow() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val closed = store.add(A, row("closed", 10), DidntSignState.IN_FLIGHT, "p")
+        w.custody.setLockPending(A, true)
+        // B's pending lock stops B's rows alone.
+        w.custody.setLockPending(B, true)
+        store.add(B, row("theirs", 10), DidntSignState.FAILED, null)
+
+        store.add(A, row("late", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.entries(A).map { it.row.name to it.row.state })
+            .containsExactly("closed" to DidntSignState.IN_FLIGHT)
+
+        w.custody.setLockPending(A, false)
+        store.add(A, row("after", 20), DidntSignState.FAILED, null)
+        store.update(A, closed, state = DidntSignState.FAILED, settled = true)
+        assertThat(store.entries(A).map { it.row.name to it.row.state }).containsExactly(
+            "after" to DidntSignState.FAILED,
+            "closed" to DidntSignState.FAILED,
+        ).inOrder()
+        assertThat(store.names(B)).isEmpty()
+    }
+
     @Test
     fun aSessionEndedElsewhereSealsTheRowsAndNeverPurgesThem() = runTest {
         val w = world()

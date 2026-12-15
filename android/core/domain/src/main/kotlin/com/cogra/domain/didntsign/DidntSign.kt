@@ -155,10 +155,18 @@ interface DidntSignStore {
     /** Every entry of [account], in-flight ones included, newest first. */
     suspend fun entries(account: String): List<DidntSignEntry>
 
-    /** Writes a new entry; answers its id. */
+    /**
+     * Writes a new entry; answers its id. While the account's custody is
+     * locked or its lock pending nothing is written (jakob 2026-12-15), and
+     * the id names nothing: every later change to it changes nothing.
+     */
     suspend fun add(account: String, row: NewDidntSignRow, state: DidntSignState, process: String?): String
 
-    /** Changes a standing entry (state, retry, the writing process cleared); nothing when it is gone. */
+    /**
+     * Changes a standing entry (state, retry, the writing process cleared);
+     * nothing when it is gone, or while the account's custody is locked or its
+     * lock pending — so no entry in flight turns into a row there.
+     */
     suspend fun update(
         account: String,
         id: String,

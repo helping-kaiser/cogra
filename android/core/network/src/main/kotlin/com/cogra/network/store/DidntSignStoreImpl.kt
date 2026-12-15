@@ -19,6 +19,15 @@
 // THE NEWEST PRESS OF A KIND rides the same value (`Stored.pressed`): a newer
 // profile change supersedes every older one (jakob 2026-12-15), and the mark
 // that says so must live exactly as long as the rows it judges.
+//
+// NOTHING IS WRITTEN FOR A LOCKED ACCOUNT (jakob 2026-12-15): an act that
+// answers after its account was locked — or while its lock is pending —
+// writes no row and turns no entry into one. A write there would stand in
+// plain text beside the locked set, and the unlock would put the sealed rows
+// over it. Each write asks inside its own transaction, which DataStore
+// serializes with the lock's: the lock marks the slot pending in an edit of its
+// own before it seals, so a write either lands before that mark — and is
+// sealed with the rest — or finds the mark and writes nothing.
 
 package com.cogra.network.store
 
@@ -78,6 +87,7 @@ class DidntSignStoreImpl @Inject constructor(
         val id = newId()
         val name = didntSignKey(account)
         store.edit {
+            if (sealedAway(account)) return@edit
             val stored = decodeStored(get(name))
             val held = stored.rows
             // THE ORDER THEY WERE WRITTEN IN, strictly: the tie-break of two
@@ -109,6 +119,7 @@ class DidntSignStoreImpl @Inject constructor(
     ) {
         val name = didntSignKey(account)
         store.edit {
+            if (sealedAway(account)) return@edit
             val stored = decodeStored(get(name))
             if (stored.rows.none { it.id == id }) return@edit
             val changed = stored.rows.map { record ->
@@ -142,6 +153,7 @@ class DidntSignStoreImpl @Inject constructor(
     override suspend fun supersede(account: String, kind: DidntSignKind, at: Long) {
         val name = didntSignKey(account)
         store.edit {
+            if (sealedAway(account)) return@edit
             val stored = decodeStored(get(name))
             val newest = maxOf(at, stored.pressed[kind.name] ?: at)
             putOrRemove(
@@ -169,6 +181,15 @@ private fun EncryptedStore.Editor.putOrRemove(name: String, stored: Stored) {
  * the same record this store writes.
  */
 internal fun didntSignKey(account: String): String = "didnt_sign:$account"
+
+/**
+ * Whether [account]'s custody set is locked, or its lock pending, as this
+ * transaction sees it: the names the device lock itself keeps
+ * (`LockCustodyStoreImpl`), read, never written.
+ */
+private fun EncryptedStore.Editor.sealedAway(account: String): Boolean =
+    names("${LockCustodyStoreImpl.LOCKED_PREFIX}$account:").isNotEmpty() ||
+        "${LockCustodyStoreImpl.ACCT_PREFIX}$account:${LockCustodyStoreImpl.LOCK_PENDING}" in this
 
 @Serializable
 private data class RowMark(val kind: String, val url: String? = null, val handle: String? = null) {
