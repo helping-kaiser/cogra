@@ -367,9 +367,9 @@ describe("RefsSheet while its rows are read", () => {
   });
 });
 
-// PostDetail.md:75 (round 87, jakob 2026-12-11): raised over a comment, a
-// cited post's door carries the comments origin, so its back arrow reads
-// `Back to the comments`; otherwise the door stays plain.
+// PostDetail.md:75 (round 87, jakob 2026-12-11, 2026-12-15): raised over a
+// comment in the thread, a cited post's door carries the comments origin, so
+// its back arrow reads `Back to the comments`; otherwise the door stays plain.
 describe("RefsSheet over a comment", () => {
   it("carries the comments origin on a cited post's door, and a person's keeps its own", () => {
     const from = "comments:p-host:c-1";

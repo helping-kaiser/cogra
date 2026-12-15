@@ -556,8 +556,9 @@ describe("TopicView", () => {
     expect(back).toHaveAttribute("aria-label", "Back to the post");
   });
 
-  // TagPage.md:91: "… Back to the comments from a comment's chips in the
-  // thread" — the post, its thread up on the comment, opened as it was.
+  // TagPage.md:91: "… Back to the comments from a comment in the thread, by its
+  // chips or its tags-and-references sheet" — the post, its thread up on the
+  // comment, opened as it was.
   it("backs to the comments when opened from a comment's chip in the thread", async () => {
     serve("rust", []);
     renderWithProviders(<TopicView name="rust" from="comments:p1:c2:saved" />, { writeSigner: fakeWriteSigner() });

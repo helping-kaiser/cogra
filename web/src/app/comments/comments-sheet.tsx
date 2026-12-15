@@ -661,7 +661,7 @@ export function CommentsSheet({
 
   /**
    * THE ORIGIN EVERY DOOR OUT OF THE THREAD CARRIES (TagPage.md:91: `Back to
-   * the comments` from a comment's chips in the thread; ProfileOther.md:109:
+   * the comments` from a comment's chips in the thread; ProfileOther.md:113:
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
@@ -975,7 +975,7 @@ export function CommentsSheet({
                 testId={`comment-author-${comment.id}`}
                 node={part(card, "authorChip")}
                 // A door out of the thread: the profile reads `Back to the
-                // comments` (ProfileOther.md:109).
+                // comments` (ProfileOther.md:113).
                 from={doorFrom(comment.id)}
               />
             )}
@@ -1431,7 +1431,7 @@ export function CommentsSheet({
           onClose={() => setOpinionsOn(null)}
           on="comment"
           opinions={opinionsOn.opinions}
-          // A holder's profile reads `Back to the comments` (ProfileOther.md:109).
+          // A holder's profile reads `Back to the comments` (ProfileOther.md:113).
           from={doorFrom(opinionsOn.node)}
           stacked
           testId="opinions-sheet"
