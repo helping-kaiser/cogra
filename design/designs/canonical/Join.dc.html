@@ -1311,7 +1311,7 @@ class Component extends DCLogic {
       : mode === "dark";
     const remoteGeek = this.state ? this.state.remoteGeek : null;
     const geek = remoteGeek ?? this.props.geek ?? "off";
-    return { theme: dark ? "dark" : "light", geek, restShown: this.props.answer === "rest" ? "flex" : "none", failedShown: this.props.answer === "rest" ? "none" : "flex", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Too many tries. Wait a little, then try again." : "That didn't send. Try again." };
+    return { theme: dark ? "dark" : "light", geek, restShown: this.props.answer === "rest" ? "flex" : "none", failedShown: this.props.answer === "rest" ? "none" : "flex", answerLine: this.props.answer === "refused" ? "That didn't go through. Try again." : this.props.answer === "limited" ? "Limit reached for now. Try again in a little while." : "That didn't send. Try again." };
   }
 }
 </script>
