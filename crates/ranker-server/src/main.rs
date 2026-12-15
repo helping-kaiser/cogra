@@ -2,7 +2,7 @@
 
 use ranker_server::api::ApiClient;
 use ranker_server::shutdown::{self, Drained, Signals};
-use ranker_server::{Config, app, schema};
+use ranker_server::{Config, app_with_limits, schema};
 use tokio_util::sync::CancellationToken;
 use tracing_subscriber::EnvFilter;
 
@@ -20,7 +20,14 @@ async fn main() -> anyhow::Result<()> {
     let stop = CancellationToken::new();
     Signals::install()?.cancel_on_signal(stop.clone());
     tracing::info!(bind = %config.bind, api = %config.api_url, "the ranker pod listens");
-    match shutdown::serve_until(listener, app(schema::build(api)), stop, shutdown::GRACE).await? {
+    match shutdown::serve_until(
+        listener,
+        app_with_limits(schema::build(api), config.serve),
+        stop,
+        shutdown::GRACE,
+    )
+    .await?
+    {
         Drained::Clean => tracing::info!("shutdown: every open request finished"),
         Drained::DeadlinePassed => tracing::warn!(
             grace_secs = shutdown::GRACE.as_secs(),

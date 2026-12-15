@@ -314,6 +314,21 @@
     <string name="content_expired_body">"%1$s" couldn\'t finish settling. Nothing was spent — your draft is saved.</string>
     <string name="content_expired_dismiss">Dismiss</string>
     <string name="content_expired_open">Open the draft</string>
+    <string name="content_profile_change_didnt_land_title">Your profile change didn\'t land</string>
+    <string name="content_profile_change_didnt_land_body">Your profile change couldn\'t finish settling. Nothing was spent.</string>
+    <!-- The door to Didn't sign (Feed.md:3; `_shared.jsx` `DidntSignCard`). -->
+    <plurals name="content_didnt_sign_title">
+        <item quantity="one">%d thing didn\'t sign.</item>
+        <item quantity="other">%d things didn\'t sign.</item>
+    </plurals>
+    <string name="content_didnt_sign_review">Review</string>
+    <!-- The Didn't sign page (`DidntSign.jsx`): its header and its empty state (DidntSign.md:49). -->
+    <string name="content_didnt_sign_header">Didn\'t sign</string>
+    <string name="content_didnt_sign_back">Back</string>
+    <string name="content_didnt_sign_empty">Nothing here yet.</string>
+    <!-- A row's state lines (DidntSign.md:37, :43); `Signing…`, `That didn't sign.` and `Retry` are the row line's own. -->
+    <string name="content_didnt_sign_no_word_back">Can\'t reach the server — this may or may not have gone through.</string>
+    <string name="content_didnt_sign_picture_refused">One picture didn\'t upload.</string>
 
     <!-- What a failed upload says. Blessed verbatim in
          design/guidelines/copy-voice.md "Refused files": each line names

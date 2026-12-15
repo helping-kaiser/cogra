@@ -221,6 +221,9 @@ pub struct IngestOutcome {
     pub lapsed: u64,
     /// The admission settlement pass that rode this ingestion pass.
     pub funding: crate::onboarding::SettlementOutcome,
+    /// The approval re-send step that rode this ingestion pass
+    /// (`relay::resend_approvals`).
+    pub resend: crate::relay::ResendOutcome,
     /// Whether this pass ran the stranded checks ([`StrandedChecks`]).
     pub stranded_checked: bool,
     /// Whether a stranded check could not read its writes; they are
@@ -346,6 +349,7 @@ pub async fn ingest_pass<B: L1Boundary>(
     }
     outcome.lapsed = crate::onboarding::lapse_dead_vouches(pool).await;
     outcome.funding = crate::onboarding::settle_admission_fundings(boundary, pool).await;
+    outcome.resend = crate::relay::resend_approvals(boundary, pool).await;
     Ok(outcome)
 }
 

@@ -86,6 +86,7 @@ async fn main() -> anyhow::Result<()> {
     dotenv.report();
     let auth = auth_config()?;
     let ip_source = api::boot::client_ip_source(&env_or("CLIENT_IP_SOURCE", "ConnectInfo"))?;
+    let http_limits = api::http_limits::HttpLimits::from_env()?;
 
     let database_url =
         std::env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
@@ -282,7 +283,7 @@ async fn main() -> anyhow::Result<()> {
     );
     let server = axum::serve(
         listener,
-        api::app(schema, auth, ip_source, uploads)
+        api::app_with_limits(schema, auth, ip_source, uploads, http_limits)
             .into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(stop.clone().cancelled_owned());

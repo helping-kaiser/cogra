@@ -1,0 +1,187 @@
+// The `Didn't sign` rows' fakes: an in-memory store with the real one's laws
+// (per account, newest first, strictly ordered, removal by revision), a
+// write read that answers what a test scripts per staged write, the viewer's
+// scripted staged writes, and a test feeder and kind for the Retry's seam.
+
+package com.cogra.domain.testing
+
+import com.cogra.crypto.Family
+import com.cogra.domain.Outcome
+import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
+import com.cogra.domain.didntsign.DidntSignEntry
+import com.cogra.domain.didntsign.DidntSignFeeder
+import com.cogra.domain.didntsign.DidntSignKind
+import com.cogra.domain.didntsign.DidntSignKindHooks
+import com.cogra.domain.didntsign.DidntSignRemoval
+import com.cogra.domain.didntsign.DidntSignRetry
+import com.cogra.domain.didntsign.DidntSignRow
+import com.cogra.domain.didntsign.DidntSignState
+import com.cogra.domain.didntsign.DidntSignStore
+import com.cogra.domain.didntsign.FeederContent
+import com.cogra.domain.didntsign.FreshSigning
+import com.cogra.domain.didntsign.NewDidntSignRow
+import com.cogra.domain.didntsign.RetryAnswer
+import com.cogra.domain.didntsign.ViewerStagedWritesRepository
+import com.cogra.domain.signing.Expectation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import java.io.IOException
+
+class InMemoryDidntSignStore : DidntSignStore {
+    /** The signed-in account [watch] follows; null for nobody. */
+    val signedIn = MutableStateFlow<String?>(null)
+
+    private class Held(val account: String, val entry: DidntSignEntry, val order: Long)
+
+    private val held = MutableStateFlow<List<Held>>(emptyList())
+    private var orders = 0L
+    private var ids = 0
+
+    /** Reads after a remove: how many removals the store was asked for, in calls. */
+    var removeCalls = 0
+
+    override fun watch(): Flow<List<DidntSignRow>> = combine(signedIn, held) { account, all ->
+        if (account == null) {
+            emptyList()
+        } else {
+            sorted(all.filter { it.account == account }).map { it.entry.row }
+                .filter { it.state != DidntSignState.IN_FLIGHT }
+        }
+    }
+
+    override suspend fun entries(account: String): List<DidntSignEntry> =
+        sorted(held.value.filter { it.account == account }).map { it.entry }
+
+    override suspend fun add(account: String, row: NewDidntSignRow, state: DidntSignState, process: String?): String {
+        ids += 1
+        orders += 1
+        val id = "row-$ids"
+        val stored = DidntSignRow(id, row.kind, row.name, row.mark, row.pressedAt, state, row.retry)
+        held.update { it + Held(account, DidntSignEntry(stored, rev = 0, process = process), orders) }
+        return id
+    }
+
+    override suspend fun update(
+        account: String,
+        id: String,
+        state: DidntSignState?,
+        retry: DidntSignRetry?,
+        settled: Boolean,
+    ) {
+        held.update { all ->
+            all.map { h ->
+                if (h.account != account || h.entry.row.id != id) return@map h
+                val row = h.entry.row.copy(state = state ?: h.entry.row.state, retry = retry ?: h.entry.row.retry)
+                Held(
+                    account,
+                    DidntSignEntry(row, h.entry.rev + 1, if (settled) null else h.entry.process),
+                    h.order,
+                )
+            }
+        }
+    }
+
+    override suspend fun remove(account: String, removals: List<DidntSignRemoval>) {
+        removeCalls += 1
+        held.update { all ->
+            all.filterNot { h ->
+                h.account == account &&
+                    removals.any { it.id == h.entry.row.id && (it.rev == null || it.rev == h.entry.rev) }
+            }
+        }
+    }
+
+    private fun sorted(all: List<Held>): List<Held> =
+        all.sortedWith(compareByDescending<Held> { it.entry.row.pressedAt }.thenByDescending { it.order })
+}
+
+/**
+ * Answers a `stagedWrite(id)` read with the state a test scripts for it: a
+ * scripted null is a reaped write, an unscripted id gets no answer, and
+ * every read is counted.
+ */
+class ScriptedStagedWrites : ThrowingWriteRepository() {
+    val states = mutableMapOf<String, WriteState?>()
+    val reads = mutableListOf<String>()
+
+    override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+        reads += id
+        if (id !in states) return Outcome.Failed(IOException("no answer"))
+        val state = states[id] ?: return Outcome.Success(null)
+        return Outcome.Success(StagedWriteView(id, state, Family.OPINION, ByteArray(0), null, null))
+    }
+}
+
+/**
+ * The viewer's staged writes as a test scripts them (newest first, as the
+ * server lists them); [answer] null plays a read that did not answer. Every
+ * read is counted.
+ */
+class ScriptedViewerStagedWrites : ViewerStagedWritesRepository {
+    var answer: List<StagedWriteView>? = emptyList()
+    var reads = 0
+
+    override suspend fun viewerStagedWrites(): Outcome<List<StagedWriteView>> {
+        reads += 1
+        return answer?.let { Outcome.Success(it) } ?: Outcome.Failed(IOException("no answer"))
+    }
+}
+
+/** A staged write in [state], for a scripted list. */
+fun stagedWrite(id: String, state: WriteState, proposal: ByteArray = ByteArray(0)): StagedWriteView =
+    StagedWriteView(id, state, Family.OPINION, proposal, null, null)
+
+/**
+ * A feeder a test scripts — the seam proven with no production feeder:
+ * it recognises its first try by the proposal bytes its rows kept, rebuilds
+ * an expectation from any content it wrote, and answers a fresh signing as
+ * [afresh] says, staging [freshIds] first when they are set.
+ */
+class TestDidntSignFeeder(
+    override val feeder: String = "test",
+    override val version: Int = 1,
+) : DidntSignFeeder {
+    /** The expectation every content of this feeder rebuilds to; null plays one that cannot be rebuilt. */
+    var expected: Expectation? = Expectation(emptyList())
+
+    /** Whether [adopt] can rebuild an alive first try. */
+    var adopts = true
+
+    var afresh: RetryAnswer = RetryAnswer.TAKEN
+    var freshIds: List<String> = emptyList()
+    var throwsAfresh: Exception? = null
+    val freshRows = mutableListOf<DidntSignRow>()
+    val adopted = mutableListOf<List<String>>()
+
+    override fun firstTry(write: StagedWriteView, row: DidntSignRow): Boolean {
+        val kept = (row.retry as? DidntSignRetry.Unstaged)?.content?.data ?: return false
+        return kept.isNotEmpty() && write.canonicalProposal.contentEquals(kept)
+    }
+
+    override fun expectation(content: FeederContent): Expectation? = expected
+
+    override fun adopt(writes: List<StagedWriteView>, row: DidntSignRow): FeederContent? {
+        if (!adopts) return null
+        adopted += writes.map { it.id }
+        return FeederContent(feeder, version, byteArrayOf(9))
+    }
+
+    override suspend fun signAfresh(row: DidntSignRow, signing: FreshSigning): RetryAnswer {
+        freshRows += row
+        throwsAfresh?.let { throw it }
+        if (freshIds.isNotEmpty()) signing.staged(freshIds, FeederContent(feeder, version, byteArrayOf(7)))
+        return afresh
+    }
+}
+
+/** A kind's landing a test registers: its snackbar words, and every row it landed. */
+class TestKindHooks(override val kind: DidntSignKind, override val snackbar: String) : DidntSignKindHooks {
+    val landedRows = mutableListOf<DidntSignRow>()
+
+    override suspend fun landed(row: DidntSignRow) {
+        landedRows += row
+    }
+}

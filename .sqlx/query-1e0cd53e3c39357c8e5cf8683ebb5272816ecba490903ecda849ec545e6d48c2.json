@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes\n         SET approval_sends_open = approval_sends_open + 1,\n             sent_approval_signature = $2,\n             approval_resend_at = COALESCE(approval_resend_at,\n                                           NOW() + make_interval(secs => $3::INTEGER)),\n             approval_resend_delay_secs = COALESCE(approval_resend_delay_secs, $3::INTEGER),\n             held_approval_signature = NULLIF(held_approval_signature, $2),\n             updated_at = NOW()\n         WHERE id = $1 AND kept_at IS NULL AND content_commitment IS NOT NULL\n           AND state IN ('awaiting_approval', 'relaying')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e0cd53e3c39357c8e5cf8683ebb5272816ecba490903ecda849ec545e6d48c2"
+}

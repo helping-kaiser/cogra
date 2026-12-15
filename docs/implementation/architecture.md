@@ -188,6 +188,10 @@ The public-facing binary. Responsibilities:
 - Starts the Axum HTTP server
 - Hosts the async-graphql schema at `/graphql`
 - Hosts the GraphQL playground at `/playground` (dev only)
+- Bounds the work in flight before any GraphQL parse: a cap on
+  requests served at once, a total time for every request but an
+  upload, and an idle bound on every request body
+  ([api-spec.md "The HTTP stack bounds the work in flight"](api-spec.md#the-http-stack-bounds-the-work-in-flight))
 - Orchestrates the write path (prepare → seal → approve →
   confirm) and the read paths; owns the L1 boundary interface
 - Calls `postgres-store` to fulfill resolvers
@@ -255,7 +259,10 @@ crate behind a small GraphQL schema of its own — `rank` and
 from. It fetches the viewer's slice and the governed ranking
 parameters back from the api as any anonymous reader (`API_URL`) and
 listens on `RANKER_BIND`. It holds no session, no database handle, no
-secret and no state, and it is never a dependency of `api`.
+secret and no state, and it is never a dependency of `api`. Its HTTP
+surface carries two of the api's bounds, for its one caller: a cap on
+requests served at once and a total time per request
+(`RANKER_SERVE_MAX_IN_FLIGHT`, `RANKER_SERVE_TIMEOUT_MS`).
 
 ### `android/`
 
@@ -344,9 +351,11 @@ system view of the five steps:
    commitments, not the seal, where the stand-in differs from the
    interface document
    ([l1-swap.md §3.2](l1-swap.md#32-the-handshake-the-clients-speak))
-   — only then is the act orderable. The backend relays the approval and drives
-   retries across epoch boundaries. It records on the staged write
-   that an approval is being sent before it calls the host, and only
+   — only then is the act orderable. The backend checks the approval
+   as the host would, relays it and drives retries across epoch
+   boundaries. It records on the staged write
+   that an approval is being sent, with the approval itself, before
+   it calls the host, and only
    the host's definite refusal takes that mark back: a crash or an
    unknown outcome leaves the write marked as possibly orderable,
    and the write reads `APPROVAL_UNCONFIRMED`, never
@@ -356,6 +365,14 @@ system view of the five steps:
    after the mark that is not a definite refusal is answered as
    `APPROVAL_OUTCOME_UNKNOWN`, apart from every "did not work"
    ([api-spec.md "The write flow"](api-spec.md#the-write-flow)).
+   The ingestion pass then sends the stored approval again itself,
+   with a per-write back-off from the pass interval to five minutes,
+   until its stop rule ends it — today the host's answer, the
+   landing or the write's expiry, never a redaction's reap — and deletes
+   the stored approval at the stop
+   ([data-model.md "Staged writes"](data-model.md#staged-writes)).
+   The signing device may send the same approval again beside it:
+   the host's approve is idempotent.
    Both signatures cover the
    act, so the relay cannot alter it, and the stand-in refuses to
    seal a proposal whose key does not give the stated author, so

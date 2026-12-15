@@ -528,9 +528,14 @@ async fn a_marked_send_locks_the_deletion(pool: PgPool) {
     approve(&rig, &mira, &noa).await;
     let reg = registration(&rig, noa.id).await;
     seal(&rig, &noa.key, reg.id).await;
-    staged::mark_approval_sent(&rig.pool, reg.id)
-        .await
-        .expect("marks");
+    staged::mark_approval_sent(
+        &rig.pool,
+        reg.id,
+        &[0x5A; 64],
+        api::relay::RESEND_FIRST_DELAY_SECS,
+    )
+    .await
+    .expect("marks");
     assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED");
     let answer = delete(&rig, &noa.token).await;
     assert_eq!(transport_code(&answer), Some("FORBIDDEN"), "{answer}");
@@ -629,7 +634,13 @@ async fn after_the_deletion_no_relay_entry_sends(pool: PgPool) {
     let boundary = StandInBoundary(rig.standin.clone());
     assert!(
         matches!(
-            staged::mark_approval_sent(&rig.pool, reg.id).await,
+            staged::mark_approval_sent(
+                &rig.pool,
+                reg.id,
+                &[0x5A; 64],
+                api::relay::RESEND_FIRST_DELAY_SECS
+            )
+            .await,
             Err(staged::StagedError::NotFound(_))
         ),
         "the mark refuses a row that is gone"

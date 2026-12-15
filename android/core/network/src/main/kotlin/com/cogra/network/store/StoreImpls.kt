@@ -407,7 +407,10 @@ class IdentityStoreImpl @Inject constructor(
         val seen = seenRecordKey(account)
         // The kept picks are cleared with the draft (PadKeyAbsent.md:39).
         val kept = keptPicksKey(account)
-        store.removeAll { it.startsWith(slot) || it == draft || it.startsWith(sealed) || it == seen || it == kept }
+        store.removeAll {
+            it.startsWith(slot) || it == draft || it.startsWith(sealed) || it == seen || it == kept ||
+                it == didntSignKey(account)
+        }
     }
 
     private companion object {

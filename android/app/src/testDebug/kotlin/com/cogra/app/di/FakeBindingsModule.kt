@@ -76,6 +76,8 @@ import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.removal.RemovalRepository
 import com.cogra.domain.stance.HeldOpinion
 import com.cogra.domain.stance.KeptPickStore
+import com.cogra.domain.didntsign.DidntSignStore
+import com.cogra.domain.didntsign.ViewerStagedWritesRepository
 import com.cogra.domain.stance.KeptPreviewRepository
 import com.cogra.domain.stance.NodeOpinionsRepository
 import com.cogra.domain.stance.OpinionDirection
@@ -118,6 +120,8 @@ import com.cogra.domain.testing.FakeTraceRepository
 import com.cogra.domain.testing.InMemoryAnnouncedReleaseStore
 import com.cogra.domain.testing.InMemoryCommittedFilterStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
+import com.cogra.domain.testing.InMemoryDidntSignStore
+import com.cogra.domain.testing.ScriptedViewerStagedWrites
 import com.cogra.domain.testing.ScriptedKeptPreviewRepository
 import com.cogra.domain.testing.InMemoryComposeDraftStore
 import com.cogra.domain.testing.InMemoryReaderDefaultStore
@@ -932,6 +936,20 @@ object FakeBindingsModule {
 
     @Provides
     fun keptPickStore(fake: InMemoryKeptPickStore): KeptPickStore = fake
+
+    @Provides
+    @Singleton
+    fun inMemoryDidntSignStore(): InMemoryDidntSignStore = InMemoryDidntSignStore()
+
+    @Provides
+    fun didntSignStore(fake: InMemoryDidntSignStore): DidntSignStore = fake
+
+    @Provides
+    @Singleton
+    fun scriptedViewerStagedWrites(): ScriptedViewerStagedWrites = ScriptedViewerStagedWrites()
+
+    @Provides
+    fun viewerStagedWritesRepository(fake: ScriptedViewerStagedWrites): ViewerStagedWritesRepository = fake
 
     @Provides
     @Singleton
