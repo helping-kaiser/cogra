@@ -112,8 +112,8 @@ interface DidntSignKindHooks {
     /** The snackbar the act's own landing shows (`Signed — …`); never one of the page's own. */
     val snackbar: String
 
-    /** The act wears its ordinary wait where it lands. */
-    suspend fun landed(row: DidntSignRow) = Unit
+    /** The act wears its ordinary wait where it lands, under [account], the one the Retry was pressed as. */
+    suspend fun landed(row: DidntSignRow, account: String) = Unit
 }
 
 /** The feeder name a `Kept` row's Retry goes to: the kept batch's (KeptPicksSeal.md:65). */
@@ -304,6 +304,12 @@ class DidntSignRetries(
             // The row as custody holds it NOW: an earlier answer may have
             // taken it, or a fresh signing staged it to be asked again.
             val row = rows.rows(account).firstOrNull { it.id == rowId } ?: return@async RetryOutcome.Gone
+            // A NEWER ACT OF ITS KIND TOOK ITS PLACE (the profile change, jakob
+            // 2026-12-15): nothing is signed, and the row leaves.
+            if (rows.superseded(account, row.kind, row.pressedAt)) {
+                rows.remove(account, row.id)
+                return@async RetryOutcome.Gone
+            }
             answerRow(account, row)
         } finally {
             runningRetry.value = null
@@ -318,11 +324,18 @@ class DidntSignRetries(
             pending = { staged.viewerStagedWrites() },
             restage = { ids, content -> rows.update(account, row.id, retry = DidntSignRetry.Staged(ids, content)) },
         )
-        return when (retryDidntSignRow(row, feeders, deps)) {
+        val answer = retryDidntSignRow(row, feeders, deps)
+        // Superseded while it ran: its feeder stopped before preparing or
+        // signing over the newer act, and the newer press took the row.
+        if (answer != RetryAnswer.TAKEN && rows.superseded(account, row.kind, row.pressedAt)) {
+            rows.remove(account, row.id)
+            return RetryOutcome.Gone
+        }
+        return when (answer) {
             RetryAnswer.TAKEN -> {
                 rows.remove(account, row.id)
                 val hooks = kinds.firstOrNull { it.kind == row.kind }
-                hooks?.landed(row)
+                hooks?.landed(row, account)
                 RetryOutcome.Taken(hooks?.snackbar)
             }
             RetryAnswer.FAILED_AGAIN -> {

@@ -94,6 +94,17 @@ class InMemoryDidntSignStore : DidntSignStore {
         }
     }
 
+    private val presses = MutableStateFlow<Map<Pair<String, DidntSignKind>, Long>>(emptyMap())
+
+    override suspend fun supersede(account: String, kind: DidntSignKind, at: Long) {
+        presses.update { all -> all + ((account to kind) to maxOf(at, all[account to kind] ?: at)) }
+        held.update { all ->
+            all.filterNot { it.account == account && it.entry.row.kind == kind && it.entry.row.pressedAt < at }
+        }
+    }
+
+    override suspend fun newestPress(account: String, kind: DidntSignKind): Long? = presses.value[account to kind]
+
     private fun sorted(all: List<Held>): List<Held> =
         all.sortedWith(compareByDescending<Held> { it.entry.row.pressedAt }.thenByDescending { it.order })
 }
@@ -180,8 +191,10 @@ class TestDidntSignFeeder(
 /** A kind's landing a test registers: its snackbar words, and every row it landed. */
 class TestKindHooks(override val kind: DidntSignKind, override val snackbar: String) : DidntSignKindHooks {
     val landedRows = mutableListOf<DidntSignRow>()
+    val landedAs = mutableListOf<String>()
 
-    override suspend fun landed(row: DidntSignRow) {
+    override suspend fun landed(row: DidntSignRow, account: String) {
         landedRows += row
+        landedAs += account
     }
 }

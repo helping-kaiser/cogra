@@ -17,6 +17,7 @@ import com.cogra.domain.didntsign.DidntSignMark
 import com.cogra.domain.didntsign.DidntSignRetry
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.DidntSignState
+import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.ProfileChangeNotLanded
 import com.cogra.domain.media.CropSpec
@@ -742,12 +743,26 @@ class AvatarFlowViewModelTest {
         assertThat(line()).isNull()
     }
 
-    /** DidntSign.md:53: the refused picture's row leaves at the next profile change, and no other row. */
+    /**
+     * jakob 2026-12-15: EVERY older profile change row of the account leaves
+     * at a newer change's press — every state and Retry, and an entry still in
+     * flight — since its Retry would sign the old over the new. Another
+     * account's rows and another kind's rows stay; the newer change's own row
+     * stands.
+     */
     @Test
-    fun theRefusedPicturesRowLeavesAtTheNextProfileChangeAndNoOtherRow() = runTest(dispatcher) {
+    fun everyOlderProfileChangeRowLeavesAtTheNextChangesPressAndNoOtherRow() = runTest(dispatcher) {
         closedWhileUploading(Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "nope", null))))
         answerTheUpload()
         assertThat(rows.rows(TEST_PROFILE_ID).map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
+        val unstaged = DidntSignRetry.Unstaged(FeederContent("profileChange", 1, byteArrayOf(1)))
+        val staged = DidntSignRetry.Staged(listOf("w-old"), FeederContent("profileChange", 1, byteArrayOf(2)))
+        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = unstaged), DidntSignState.FAILED)
+        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = staged), DidntSignState.FAILED_AGAIN)
+        rows.add(TEST_PROFILE_ID, refusedPictureRow().copy(retry = staged), DidntSignState.NO_WORD_BACK)
+        rows.markInFlight(TEST_PROFILE_ID, refusedPictureRow().copy(retry = unstaged))
+        val post = refusedPictureRow().copy(kind = DidntSignKind.POST, mark = DidntSignMark.Cover(null))
+        rows.add(TEST_PROFILE_ID, post)
         rows.add("account-b", refusedPictureRow(), DidntSignState.PICTURE_REFUSED)
 
         // The next change: pressed, closed, not through.
@@ -755,9 +770,14 @@ class AvatarFlowViewModelTest {
         closedWhileUploading()
         answerTheUpload()
 
-        // The refused picture's row left; the new change's row stands; another
-        // account's refused picture is never touched by this account's change.
-        assertThat(rows.rows(TEST_PROFILE_ID).map { it.state }).containsExactly(DidntSignState.FAILED)
+        // Every older profile change entry left; the new change's row and the
+        // post's row stand; another account's row is never touched.
+        val left = didntSignStore.entries(TEST_PROFILE_ID).map { it.row }
+        assertThat(left.map { it.kind to it.state }).containsExactly(
+            DidntSignKind.PROFILE_CHANGE to DidntSignState.FAILED,
+            DidntSignKind.POST to DidntSignState.FAILED,
+        )
+        assertThat(left.single { it.kind == DidntSignKind.PROFILE_CHANGE }.pressedAt).isGreaterThan(1L)
         assertThat(rows.rows("account-b").map { it.state }).containsExactly(DidntSignState.PICTURE_REFUSED)
     }
 
