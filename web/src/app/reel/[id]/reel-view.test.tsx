@@ -1578,6 +1578,26 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 
+  // Reel.md:147 (seam 659): any line standing over the stream is the stream's
+  // bar, so an applicant's New post in the bottom bar is told on reel.snackbar
+  // inside the dark scope too, never on the shell's carried snackbar.
+  it("an_applicants_new_post_in_the_bar_is_told_on_the_streams_own_snackbar (Reel.md:147)", async () => {
+    resetCarriedSnackbarForTests();
+    openStream({ origin: { kind: "feed" }, rows: [reelPost("p1")], startId: "p1" });
+    renderWithProviders(
+      <>
+        <ReelView postId="p1" />
+        <CarriedSnackbar />
+      </>,
+      { store: signedInStore(), reader: "APPLICANT", stanceData: createStubStanceData() },
+    );
+    fireEvent.click(await screen.findByTestId(byNode("reel.bottomBar.composeSlot")));
+    expect(await screen.findByTestId(byNode("reel.snackbar"))).toHaveTextContent("You can post once you're in.");
+    expect(snack().closest('[data-theme="dark"]')).toBe(screen.getByTestId("reel-ground"));
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it.each(["save", "cite", "hide", "report"])(
     "a_guests_%s_opens_the_guest_gate_and_sends_nothing (ReelMenu.md:39)",
     async (row) => {
