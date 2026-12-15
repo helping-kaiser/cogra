@@ -1251,7 +1251,13 @@ checked against `schema.graphql` by a test):
 The handshake legs (`submitProposals`, `approveActs`) and
 `approveApplicants` spend one attempt per entry, because each entry is
 its own call to Layer 1 or its own admission; a list longer than a
-window spends that whole window. Every other list an operation takes
+window spends that whole window. A signed batch therefore spends twice
+its length, once to submit and once to approve: at the write limit of
+300 a minute, a batch of up to 150 acts — a severance's
+counter-records, say — goes through both legs at once, and a longer
+one has its approve leg refused with `RATE_LIMITED` until the window
+refills, up to a minute; both clients keep the act's material on a
+`RATE_LIMITED`, so it can be sent again. Every other list an operation takes
 is served by one batched read and priced by the query complexity
 budget, so it is one attempt per call.
 
@@ -1263,20 +1269,23 @@ The per-endpoint rate limits and the signing rate limit are still
 charged last, inside the operation, so a gesture refused by this limit
 or by its own validation spends none of them.
 
-The defaults are about ten times the heaviest honest use counted from
-the two clients:
+The read and check defaults are about ten times the heaviest honest
+use counted from the two clients, the write default about three
+times:
 
 | Class | Heaviest honest minute | Heaviest honest hour | Limit per minute | Limit per hour |
 |---|---|---|---|---|
 | Read | 240: Explore typing at its 250 ms debounce, a search every 250 ms | about 3 000: an hour of feed windows, opened posts, searches and upload polls | 2 400 | 30 000 |
 | Check | about 6: a mistyped password or code retried | about 20 | 60 | 200 |
-| Write | about 100: a video's 8 MiB parts at about 90 a minute on a fast link, or a stance every 2 s at three writes each (prepare, submit, approve) | about 1 500: 300 stance gestures, the seen-list's flushes, ten uploads' parts | 1 000 | 15 000 |
+| Write | about 100: a video's 8 MiB parts at about 90 a minute on a fast link, or a stance every 2 s at three writes each (prepare, submit, approve) | about 1 500: 300 stance gestures, the seen-list's flushes, ten uploads' parts | 300 | 5 000 |
 
-A request without a live session is not charged by default: whose
-address counts behind the web server's renders and the ranker
-container is open ([open-questions.md](../open-questions.md) Q75), and
-those callers sign in as no one. `RATE_LIMIT_ATTEMPT_ANONYMOUS=address`
-keys anonymous callers by the client address below.
+A request without a live session is not charged:
+`RATE_LIMIT_ATTEMPT_ANONYMOUS` stays `off`. The deployment work
+switches it to `address` — anonymous callers keyed by the client
+address below — once the production proxy passes on each caller's
+real address ([open-questions.md](../open-questions.md) Q75). An
+anonymous refusal then takes the same in-band `RATE_LIMITED` form as
+every other.
 
 The state is in memory, one GCRA cell per key and class and window, so
 a refusal touches no store and a caller past the limit adds no load to

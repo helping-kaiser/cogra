@@ -445,8 +445,10 @@ route's error body, code `RATE_LIMITED`. Neither carries a waiting
 time. The operation's own rate limits, the signing rate limit among
 them, are charged after its validation, so an attempt refused here
 spends none of them. A caller without a live session is not charged
-unless the deployment keys anonymous callers by address
-(`RATE_LIMIT_ATTEMPT_ANONYMOUS`, development.md).
+until the deployment keys anonymous callers by address, once the
+production proxy passes on each caller's real address
+(`RATE_LIMIT_ATTEMPT_ANONYMOUS`, development.md); its refusal then
+takes the same form.
 
 ### The API prepares and relays; only the device signs
 

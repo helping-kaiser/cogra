@@ -102,9 +102,9 @@ breaking the loop or the bound it sets.
 | `RATE_LIMIT_ATTEMPT_READ_PER_HOUR` | `30000` | Read attempts per hour |
 | `RATE_LIMIT_ATTEMPT_CHECK_PER_MINUTE` | `60` | Check attempts — a password, code, token or link tested — per minute |
 | `RATE_LIMIT_ATTEMPT_CHECK_PER_HOUR` | `200` | Check attempts per hour |
-| `RATE_LIMIT_ATTEMPT_WRITE_PER_MINUTE` | `1000` | Write attempts per minute — every other mutation, one per entry for the handshake legs and `approveApplicants`, and one per upload part |
-| `RATE_LIMIT_ATTEMPT_WRITE_PER_HOUR` | `15000` | Write attempts per hour |
-| `RATE_LIMIT_ATTEMPT_ANONYMOUS` | `off` | `address` keys a caller without a live session by its client address; `off` leaves it unkeyed until [open-questions.md](../open-questions.md) Q75 is decided |
+| `RATE_LIMIT_ATTEMPT_WRITE_PER_MINUTE` | `300` | Write attempts per minute (burst), about three times the heaviest honest minute — every other mutation, one per entry for the handshake legs and `approveApplicants`, and one per upload part |
+| `RATE_LIMIT_ATTEMPT_WRITE_PER_HOUR` | `5000` | Write attempts per hour |
+| `RATE_LIMIT_ATTEMPT_ANONYMOUS` | `off` | `address` keys a caller without a live session by its client address; `off` leaves it unkeyed. It stays `off` until the production proxy passes on each caller's real address ([open-questions.md](../open-questions.md) Q75) |
 | `RATE_LIMIT_GC_INTERVAL_SECS` | `3600` | Sweep interval of the idle throttle-row GC; the login backoff's shape (threshold 5, 1 s doubling, 15 min cap) and the re-authentication backoff's (threshold 10, same doubling and cap) change in code, not env |
 | `RATE_LIMIT_UPLOAD_PER_ACCOUNT` | `60` | Media uploads per account per hour — uploading is not an act, so this is the only cost control media has |
 | `RATE_LIMIT_MARK_SEEN_PER_ACCOUNT` | `600` | `markSeen` calls per account per hour — the seen-list never compacts, so this bounds how fast a script can grow it; refused as `RATE_LIMITED` ([api-spec.md "Private viewer state"](api-spec.md#private-viewer-state)) |

@@ -24,7 +24,7 @@ within a phase, order is flexible.
 | Phase | # | Question | Why here |
 |:---:|:---:|:---:|---|
 | 0. Now — blocks the empty-sign client follow-up | 1 | **Q60** | A walk-back of an empty sign — whether a `(0, 0)` record landing over a standing that already says nothing reads as severed. The API reads it as saying nothing; the clients' readout words and the walk-back's cost follow the answer. |
-| 0a. Now — blocks charging anonymous callers | 1 | **Q75** | Whose address keys an anonymous caller's attempts, when dev puts every web user behind the Next.js server and production puts the server-side renders and the ranker behind their containers' addresses. Anonymous callers spend no attempt until it is decided. |
+| 0a. With the deployment's proxy work | 1 | **Q75** | Switching on the attempt rate limit for anonymous callers. The rule is decided: they are keyed by address once the production proxy passes on each caller's real address; until then they spend no attempt. |
 | 1. L1-author discussion | 1 | **Q30** | L1 key model — the L1 team's design signs BIP-340 and changes an Actor's keys by moving its author token. Key change is CoGra's own rule and its direction is ruled (jakob, 2026-12-04); open are where the recovery secret sits, the freeze, a Collective's keys and the change's form. |
 | 2. When multi-device onboarding pain is real | 1 | **Q33** | Cross-device handshake continuation — whether a second device holding the restored actor key may complete a handshake the first device started, instead of waiting out the expiry re-stage. Interim-crypto-scoped (Q30): may dissolve at the substrate swap. |
 | 2a. Profile surface (with slice 2.2) | 2 | **Q36, Q41** | The owner-chosen default filter for the profile chronicle (worth carrying? witnessed payload field or L2 preference?), and whether the chronicle's targets grow a settled-content serving mode. Slice 2.1 ships without both. |
@@ -1527,43 +1527,33 @@ is not a full rebuild.
 Q61 (which claims CoGra ingests); Q72 (epoch-counted values at the
 network's cadence).
 
-## Q75 — Whose address keys an anonymous caller's attempts
+## Q75 — Switching on the attempt rate limit for anonymous callers
 
 **Where it shows up:**
 [auth.md "The attempt rate limit"](implementation/auth.md#the-attempt-rate-limit)
-(`RATE_LIMIT_ATTEMPT_ANONYMOUS`, off by default)
-**Status:** open (blocks charging anonymous callers)
+(`RATE_LIMIT_ATTEMPT_ANONYMOUS`)
+**Status:** open (only the switch-on, with the deployment's proxy work;
+the rule is decided — jakob, 2026-12-15)
 
 ### Context
 
 Every operation a signed-in caller sends spends an attempt, keyed by
-the account. A caller without a live session would be keyed by its
-network address, and two deployments put many people behind one
-address. In dev every web user reaches the API through the Next.js
-server, so the API sees one address for all of them. In production
-the browser and the app reach the API through the proxy with their
-own addresses, but every server-side render and every slice read of
-the ranker container arrive from the web or ranker container's
-address. Those two callers sign in as no one, so under the account
-key they spend nothing.
+the account. A caller without a live session is keyed by its network
+address, and only once the address is the caller's own. The
+server-side renders and the ranker container sign in as no one, so
+under the account key they spend nothing.
 
-Until this is decided, anonymous callers spend no attempt: the auth
+The decision: `RATE_LIMIT_ATTEMPT_ANONYMOUS` stays `off`. The
+deployment work switches it to `address` once the production proxy
+passes on each caller's real address. An anonymous refusal takes the
+same in-band `RATE_LIMITED` form as every other. Until then the auth
 operations' own per-IP rate limits, the query complexity budget and
-the HTTP stack's bounds are what limit them.
+the HTTP stack's bounds are what limit anonymous callers.
 
 ### The question
 
-Whose address counts for an anonymous caller, and how are the
-internal callers treated?
-
-- **Exempt the internal networks.** A configured list of addresses
-  (the containers' network in production, the Next.js server in dev)
-  is never keyed; everyone else is keyed by address.
-- **Forward the browser's address from the renders.** The web server
-  sends the browser's address in a header the API trusts only from
-  the internal network; the ranker stays exempt.
-- **One topology for dev and production.** An edge proxy in front of
-  the dev stack too, so dev keys as production does.
+When the deployment's proxy passes on the real address, the switch is
+set to `address` and its first provoking test lands with it.
 
 ### Related
 
