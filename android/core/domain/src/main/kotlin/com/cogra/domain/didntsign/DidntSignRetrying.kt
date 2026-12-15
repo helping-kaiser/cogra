@@ -306,7 +306,10 @@ class DidntSignRetries(
             val row = rows.rows(account).firstOrNull { it.id == rowId } ?: return@async RetryOutcome.Gone
             // A NEWER ACT OF ITS KIND TOOK ITS PLACE (the profile change, jakob
             // 2026-12-15): nothing is signed, and the row leaves.
-            if (rows.superseded(account, row)) return@async RetryOutcome.Gone.also { rows.remove(account, row.id) }
+            if (rows.superseded(account, row.kind, row.pressedAt)) {
+                rows.remove(account, row.id)
+                return@async RetryOutcome.Gone
+            }
             answerRow(account, row)
         } finally {
             runningRetry.value = null
@@ -324,7 +327,7 @@ class DidntSignRetries(
         val answer = retryDidntSignRow(row, feeders, deps)
         // Superseded while it ran: its feeder stopped before preparing or
         // signing over the newer act, and the newer press took the row.
-        if (answer != RetryAnswer.TAKEN && rows.superseded(account, row)) {
+        if (answer != RetryAnswer.TAKEN && rows.superseded(account, row.kind, row.pressedAt)) {
             rows.remove(account, row.id)
             return RetryOutcome.Gone
         }
