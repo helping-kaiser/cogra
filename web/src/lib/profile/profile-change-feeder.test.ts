@@ -28,11 +28,18 @@ import {
   updateDidntSignRow,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
+import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 
 import type { PictureUpload } from "./avatar-upload";
-import { PROFILE_CHANGE_FEEDER, PROFILE_CHANGE_KEPT_VERSION, type ProfileChangeKept } from "./profile-change";
+import {
+  PROFILE_CHANGE_FEEDER,
+  PROFILE_CHANGE_KEPT_VERSION,
+  profileChangeSuperseded,
+  signProfileChange,
+  type ProfileChangeKept,
+} from "./profile-change";
 import { keptExpectation, keptOf, profileChangeFeeder, type ProfileChangeFeederDeps } from "./profile-change-feeder";
 
 // ---- a picture-only change's canonical proposal, from the Rust reference ----
@@ -135,6 +142,7 @@ function deps(overrides: Partial<ProfileChangeFeederDeps> = {}) {
     keep: vi.fn(async () => {
       calls.push("keep");
     }),
+    superseded: () => false,
     taken: vi.fn(),
   };
   return { deps: { ...base, ...overrides }, calls };
@@ -232,6 +240,42 @@ describe("a fresh signing from the row", () => {
     expect(d.sign).not.toHaveBeenCalled();
   });
 
+  // A NEWER PROFILE CHANGE PRESSED WHILE THIS RETRY RUNS (jakob 2026-12-15):
+  // from its press the old row can sign nothing over it.
+  it("a newer change pressed while the picture goes up: nothing prepared, nothing signed", async () => {
+    let newer = false;
+    const { deps: d } = deps({
+      superseded: () => newer,
+      upload: vi.fn(async (): Promise<PictureUpload> => {
+        newer = true;
+        return {
+          kind: "uploaded",
+          selection: { mediaId: MEDIA_ID },
+          picture: { id: MEDIA_ID, url: ASSET.url },
+          ledger: new Map([[MEDIA_ID, { digest: ASSET.digest, uploadDigest: vectorProfile.avatar.asset.uploadDigest, mime: ASSET.mime }]]),
+        };
+      }),
+    });
+    expect(await signAfresh(profileChangeFeeder(d), rowOf(kept(null)))).toBe("waiting");
+    expect(d.prepare).not.toHaveBeenCalled();
+    expect(d.sign).not.toHaveBeenCalled();
+    expect(d.taken).not.toHaveBeenCalled();
+  });
+
+  it("a newer change pressed (and landed) while the prepare was out: never signed", async () => {
+    let newer = false;
+    const { deps: d } = deps({
+      superseded: () => newer,
+      prepare: vi.fn(async (): Promise<Outcome<readonly StagedWriteView[]>> => {
+        newer = true;
+        return success([write("w-fresh", "AWAITING_PRE_SIGN")]);
+      }),
+    });
+    expect(await signAfresh(profileChangeFeeder(d), rowOf(kept(ASSET)))).toBe("waiting");
+    expect(d.sign).not.toHaveBeenCalled();
+    expect(d.taken).not.toHaveBeenCalled();
+  });
+
   it("never signs a row while another account is active (SignOutConfirm.md:43)", async () => {
     const { deps: d } = deps({ activeAccount: () => "acct-b" });
     expect(await signAfresh(profileChangeFeeder(d), rowOf(kept(null)))).toBe("failedAgain");
@@ -294,6 +338,41 @@ describe("Retry from the page never uploads or signs twice", () => {
     expect(d.upload).not.toHaveBeenCalled();
     expect(d.prepare).not.toHaveBeenCalled();
     expect(d.sign).not.toHaveBeenCalled();
+  });
+
+  // jakob 2026-12-15: an old row's Retry already running when a newer
+  // profile change is pressed and lands signs nothing over it.
+  it("an old row's Retry in flight while a newer change is pressed and lands: never signed, the row gone, no card", async () => {
+    tokenStore.save({ accessToken: "a", refreshToken: "r", accountId: "acct-a" });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { deps: d } = deps({
+      keep: (account, rowId, patch) => updateDidntSignRow(account, rowId, patch),
+      superseded: (account, row) => profileChangeSuperseded(account, row.pressedAt),
+      prepare: vi.fn(async (): Promise<Outcome<readonly StagedWriteView[]>> => {
+        await held;
+        return success([write("w-fresh", "AWAITING_PRE_SIGN")]);
+      }),
+    });
+    registerDidntSignFeeder(profileChangeFeeder(d));
+    const id = await addDidntSignRow("acct-a", { ...rowOf(kept(ASSET)), pressedAt: Date.now() - 60_000, state: "failed" });
+    const retrying = retryDidntSignRow((await listDidntSignRows("acct-a"))[0], {
+      account: "acct-a",
+      signer: { signAgain: vi.fn(async () => []) },
+      pending: async () => success<readonly StagedWriteView[]>([]),
+      restage: (writeIds, expectation) =>
+        updateDidntSignRow("acct-a", id, { retry: { kind: "staged", writeIds, expectation } }),
+    });
+    await vi.waitFor(() => expect(d.prepare).toHaveBeenCalledTimes(1));
+    // The newer change, pressed while the old Retry's prepare is out, is taken.
+    expect(await signProfileChange(async () => ({ kind: "taken" }))).toEqual({ kind: "taken" });
+    release();
+    expect(await retrying).toBe("waiting");
+    expect(d.sign).not.toHaveBeenCalled();
+    expect(d.taken).not.toHaveBeenCalled();
+    await vi.waitFor(async () => expect(await listDidntSignRows("acct-a")).toEqual([]));
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-a")).toBeNull();
+    tokenStore.clear();
   });
 });
 
