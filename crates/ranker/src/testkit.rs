@@ -219,14 +219,58 @@ impl Builder {
 
     /// A comment by `author` under `parent`, minted by its genesis Review.
     pub(crate) fn comment(&mut self, author: &str, parent: &str, p_d: f64, p_i: f64) -> String {
-        let record = self.act(author, Family::Review);
+        self.minting(Family::Review, NodeKind::Comment, author, parent, p_d, p_i)
+    }
+
+    /// A Chat founded by `founder`. The founding Participant record is
+    /// left out: the ranker refuses the family, and a Chat has no creator.
+    pub(crate) fn chat(&mut self, founder: &str) -> String {
+        let record = self.act(founder, Family::Participant);
         let graph_id = format!("mint:{record}");
         let key = self.next_key();
-        self.node(&graph_id, Some(NodeKind::Comment), Some(key));
-        let a = self.leg(LegRole::A, &format!("addr:{author}"), parent, p_d, p_i);
-        let t = self.leg(LegRole::T, parent, &graph_id, p_i, p_d);
-        self.push(record, Family::Review, author, key, vec![a, t]);
+        self.node(&graph_id, Some(NodeKind::Chat), Some(key));
         graph_id
+    }
+
+    /// An Item owned by `owner`, minted by its Owner record.
+    pub(crate) fn item(&mut self, owner: &str) -> String {
+        let record = self.act(owner, Family::Owner);
+        let graph_id = format!("mint:{record}");
+        let key = self.next_key();
+        self.node(&graph_id, Some(NodeKind::Item), Some(key));
+        let leg = self.leg(LegRole::Binary, &format!("addr:{owner}"), &graph_id, 1.0, 1.0);
+        self.push(record, Family::Owner, owner, key, vec![leg]);
+        graph_id
+    }
+
+    /// A hyper-edge record whose T-leg mints its terminal node.
+    fn minting(
+        &mut self,
+        family: Family,
+        kind: NodeKind,
+        author: &str,
+        middle: &str,
+        p_d: f64,
+        p_i: f64,
+    ) -> String {
+        let record = self.act(author, family);
+        let graph_id = format!("mint:{record}");
+        let key = self.next_key();
+        self.node(&graph_id, Some(kind), Some(key));
+        let a = self.leg(LegRole::A, &format!("addr:{author}"), middle, p_d, p_i);
+        let t = self.leg(LegRole::T, middle, &graph_id, p_i, p_d);
+        self.push(record, family, author, key, vec![a, t]);
+        graph_id
+    }
+
+    /// A message by `author` in `chat`, minted by its Send record.
+    pub(crate) fn send(&mut self, author: &str, chat: &str, p_d: f64, p_i: f64) -> String {
+        self.minting(Family::Send, NodeKind::ChatMessage, author, chat, p_d, p_i)
+    }
+
+    /// An offer by `author` on `item`, minted by its Bid record.
+    pub(crate) fn bid(&mut self, author: &str, item: &str, p_d: f64, p_i: f64) -> String {
+        self.minting(Family::Bid, NodeKind::Offer, author, item, p_d, p_i)
     }
 
     /// Marks the newest record's legs census-unknown.
@@ -289,6 +333,18 @@ enum Act {
         p_d: f64,
         p_i: f64,
     },
+    Message {
+        author: usize,
+        chat: usize,
+        p_d: f64,
+        p_i: f64,
+    },
+    Bid {
+        author: usize,
+        item: usize,
+        p_d: f64,
+        p_i: f64,
+    },
 }
 
 fn parameter() -> impl Strategy<Value = f64> {
@@ -304,6 +360,8 @@ fn act() -> impl Strategy<Value = Act> {
         2 => (i(), i(), parameter(), parameter()).prop_map(|(author, parent, p_d, p_i)| Act::Comment { author, parent, p_d, p_i }),
         1 => (i(), i(), parameter(), parameter()).prop_map(|(author, comment, p_d, p_i)| Act::Edit { author, comment, p_d, p_i }),
         1 => (i(), i(), parameter(), parameter()).prop_map(|(author, topic, p_d, p_i)| Act::Affinity { author, topic, p_d, p_i }),
+        1 => (i(), i(), parameter(), parameter()).prop_map(|(author, chat, p_d, p_i)| Act::Message { author, chat, p_d, p_i }),
+        1 => (i(), i(), parameter(), parameter()).prop_map(|(author, item, p_d, p_i)| Act::Bid { author, item, p_d, p_i }),
     ]
 }
 
@@ -336,6 +394,10 @@ pub(crate) fn any_slice() -> impl Strategy<Value = Slice> {
                     contents.push(b.post(atom, 1.0));
                 }
             }
+            let chats = [b.chat(&atoms[0]), b.chat(&atoms[1])];
+            let items = [b.item(&atoms[0]), b.item(&atoms[1])];
+            contents.extend(chats.iter().cloned());
+            contents.extend(items.iter().cloned());
             let mut comments: Vec<(String, String)> = Vec::new();
             for (act, epoch, tau) in acts {
                 b.epoch = epoch;
@@ -424,6 +486,24 @@ pub(crate) fn any_slice() -> impl Strategy<Value = Slice> {
                             p_d,
                             p_i,
                         );
+                    }
+                    Act::Message {
+                        author,
+                        chat,
+                        p_d,
+                        p_i,
+                    } => {
+                        let m = b.send(&atom(author), &chats[chat % 2], p_d, p_i);
+                        contents.push(m);
+                    }
+                    Act::Bid {
+                        author,
+                        item,
+                        p_d,
+                        p_i,
+                    } => {
+                        let o = b.bid(&atom(author), &items[item % 2], p_d, p_i);
+                        contents.push(o);
                     }
                     _ => {}
                 }
