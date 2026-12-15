@@ -1709,8 +1709,10 @@ as rec"; impl 351). The WORDS follow the answer, the SHAPE follows the host.
   the line last on the row or band: offline, the verify card's `Resend
   the link` (`ApplicantFeed`), `Sign out everywhere else` on its row in
   Settings, and `Cancel` on the deletion band (`FeedDeleting`,
-  `SettingsDeleting`) read `That didn't go through.` with `Retry` (jakob
-  2026-12-11; *copy-only*).
+  `SettingsDeleting`) read `That didn't go through.` with `Retry` at its
+  end in the place of the pressed control, as the olive cards' failed
+  attach and `Got it` and the failed session row read (jakob 2026-12-11;
+  jakob 2026-12-15; *copy-only*).
 - The card is the one host where both answers read alike: no answer and an
   answered refusal both say `That didn't go through.` with `Retry` (jakob
   2026-11-17, round 51 act 2). The line is the row line's short form — `Retry` stands at its end, so
