@@ -44,11 +44,11 @@ class ProfileChangeViewModel @Inject constructor(changes: ProfileChanges) : View
 }
 
 /**
- * The line under one's own head (`Profile.jsx`'s `change` chip, the head line
- * padded 8 / 16 / 12): `Signing…` in the pending marker's quiet register once
- * 200ms pass without an answer, then — if it did not sign — `That didn't sign.`
- * in the failure voice with `Retry`. Never the snackbar for the failure;
- * nothing stands here otherwise (Profile.md:99-101, ProfileEditSeal.md:75-81).
+ * The line under one's own head (`Profile.jsx`'s `change` chip, `none` /
+ * `signing`, the head line padded 8 / 16 / 12): `Signing…` in the pending
+ * marker's quiet register once 200ms pass without an answer (Profile.md:117).
+ * A change that did not go through leaves no line: it is a row on Didn't sign
+ * (Profile.md:127, ProfileEditSeal.md:81-83).
  */
 @Composable
 internal fun ProfileChangeHeadLine(line: ProfileChangeLine?) {
@@ -56,7 +56,6 @@ internal fun ProfileChangeHeadLine(line: ProfileChangeLine?) {
     val reading = when (line) {
         null -> null
         ProfileChangeLine.Signing -> RowLineState.Signing.takeIf { waited }
-        is ProfileChangeLine.Failed -> RowLineState.DidntSign(line.retry)
     } ?: return
     RowLine(reading, PROFILE_CHANGE_LINE, Modifier.padding(top = Space.x2, bottom = Space.x3))
 }

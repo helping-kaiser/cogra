@@ -24,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.TaskCard
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.SecurityNotices
 import com.cogra.domain.settings.SettingsRepository

@@ -66,6 +66,25 @@ mutation ApproveActs($input: ApproveActsInput!) {
   }
 }
 
+# The viewer's staged writes in every state, one page at a time: a
+# `Didn't sign` row's Retry reads them all before it signs afresh.
+query ViewerStagedWritesPage($after: String) {
+  me {
+    id
+    stagedWrites(first: 50, after: $after) {
+      edges {
+        node {
+          ...StagedWriteFields
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
 query StagedWrite($id: UUID!) {
   stagedWrite(id: $id) {
     ...StagedWriteFields

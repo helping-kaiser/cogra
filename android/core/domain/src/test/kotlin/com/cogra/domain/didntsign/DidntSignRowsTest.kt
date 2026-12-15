@@ -1,0 +1,236 @@
+// The rows' life (DidntSign.md:5, :47; seam 650 points 1-3): newest first, per
+// account, the sweep that lets the server retire a row, the hour of a row
+// with nothing staged, and an act closed while it signed asked after once.
+
+package com.cogra.domain.didntsign
+
+import com.cogra.crypto.Family
+import com.cogra.domain.Outcome
+import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
+import com.cogra.domain.testing.InMemoryDidntSignStore
+import com.cogra.domain.testing.ScriptedStagedWrites
+import com.cogra.domain.testing.ThrowingWriteRepository
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.io.IOException
+
+class DidntSignRowsTest {
+
+    private val store = InMemoryDidntSignStore()
+    private val writes = ScriptedStagedWrites()
+    private val rows = DidntSignRows(store, writes)
+
+    private val content = FeederContent("profile", 1, byteArrayOf(1, 2))
+
+    private fun row(
+        name: String,
+        pressedAt: Long,
+        retry: DidntSignRetry = DidntSignRetry.Staged(listOf("w-$name"), content),
+        kind: DidntSignKind = DidntSignKind.PROFILE_CHANGE,
+    ) = NewDidntSignRow(kind, name, DidntSignMark.Person("sol", null), pressedAt, retry)
+
+    @Test
+    fun rowsStandNewestFirstAndTwoPressesInOneMillisecondByTheirWriteOrder() = runTest {
+        rows.add(A, row("first", pressedAt = 10))
+        rows.add(A, row("tie-early", pressedAt = 20))
+        rows.add(A, row("tie-late", pressedAt = 20))
+        assertThat(rows.rows(A).map { it.name }).containsExactly("tie-late", "tie-early", "first").inOrder()
+    }
+
+    @Test
+    fun aRowStandsUnderTheAccountThatPressedItAlone() = runTest {
+        rows.add(A, row("mine", 10))
+        rows.add(B, row("theirs", 10))
+        store.signedIn.value = A
+        assertThat(rows.watch().first().map { it.name }).containsExactly("mine")
+        store.signedIn.value = B
+        assertThat(rows.watch().first().map { it.name }).containsExactly("theirs")
+        store.signedIn.value = null
+        assertThat(rows.watch().first()).isEmpty()
+    }
+
+    @Test
+    fun anInFlightEntryIsNoRowAndIsNeverCounted() = runTest {
+        rows.markInFlight(A, row("closed", 10))
+        store.signedIn.value = A
+        assertThat(rows.rows(A)).isEmpty()
+        assertThat(rows.watch().first()).isEmpty()
+    }
+
+    @Test
+    fun theSweepLetsATakenRowLeaveWithNoCard() = runTest {
+        rows.add(A, row("taken", 10))
+        writes.states["w-taken"] = WriteState.RELAYING
+        assertThat(rows.sweep(A, now = 20)).isEmpty()
+        assertThat(rows.rows(A)).isEmpty()
+    }
+
+    @Test
+    fun theSweepTurnsAnExpiredRowIntoItsDidNotLandCard() = runTest {
+        rows.add(A, row("gone", 10, kind = DidntSignKind.POST))
+        writes.states["w-gone"] = WriteState.EXPIRED
+        assertThat(rows.sweep(A, now = 20)).containsExactly(ExpiredDidntSignRow(DidntSignKind.POST, "gone", 20))
+        assertThat(rows.rows(A)).isEmpty()
+    }
+
+    @Test
+    fun theSweepReadsAReapedWriteAsExpired() = runTest {
+        rows.add(A, row("reaped", 10))
+        writes.states["w-reaped"] = null
+        assertThat(rows.sweep(A, now = 20).map { it.name }).containsExactly("reaped")
+    }
+
+    @Test
+    fun theSweepKeepsAnOpenRowAnUnconfirmedRowAndOneWhoseReadDidNotAnswer() = runTest {
+        rows.add(A, row("open", 10))
+        rows.add(A, row("unconfirmed", 11))
+        rows.add(A, row("silent", 12))
+        writes.states["w-open"] = WriteState.AWAITING_APPROVAL
+        writes.states["w-unconfirmed"] = WriteState.APPROVAL_UNCONFIRMED
+        assertThat(rows.sweep(A, now = 20)).isEmpty()
+        assertThat(rows.rows(A).map { it.name }).containsExactly("silent", "unconfirmed", "open").inOrder()
+        assertThat(store.removeCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun aRowWithNothingStagedLeavesAboutAnHourAfterItsPressWithNoServerRead() = runTest {
+        val unstaged = DidntSignRetry.Unstaged(content)
+        rows.add(A, row("young", pressedAt = 1_000, retry = unstaged))
+        rows.add(A, row("due", pressedAt = 0, retry = unstaged))
+        val expired = rows.sweep(A, now = UNSTAGED_ROW_WINDOW_MS)
+        assertThat(expired.map { it.name }).containsExactly("due")
+        assertThat(rows.rows(A).map { it.name }).containsExactly("young")
+        assertThat(writes.reads).isEmpty()
+    }
+
+    @Test
+    fun theUnstagedWindowIsThePreparedActsHour() {
+        // STAGED_WRITE_GC_EPOCHS = 1200 at a 3-second epoch clock (development.md).
+        assertThat(UNSTAGED_ROW_WINDOW_MS).isEqualTo(3_600_000L)
+    }
+
+    @Test
+    fun aRowChangedWhileTheSweepReadStaysForTheNextSweep() = runTest {
+        val rowId = rows.add(A, row("racing", 10))
+        val racing = object : ThrowingWriteRepository() {
+            override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+                // A Retry answers while the sweep waits on the server.
+                rows.update(A, rowId, state = DidntSignState.FAILED_AGAIN)
+                return Outcome.Success(null)
+            }
+        }
+        DidntSignRows(store, racing).sweep(A, now = 20)
+        assertThat(rows.rows(A).single().state).isEqualTo(DidntSignState.FAILED_AGAIN)
+    }
+
+    @Test
+    fun theSweepNeverTouchesAnotherAccountsRows() = runTest {
+        rows.add(B, row("theirs", 10))
+        writes.states["w-theirs"] = WriteState.LANDED
+        rows.sweep(A, now = 20)
+        assertThat(rows.rows(B).map { it.name }).containsExactly("theirs")
+    }
+
+    @Test
+    fun theSweepLeavesAnInFlightEntryToTheReopensOneRead() = runTest {
+        rows.markInFlight(A, row("closed", 10))
+        writes.states["w-closed"] = WriteState.EXPIRED
+        assertThat(rows.sweep(A, now = 20)).isEmpty()
+        assertThat(store.entries(A)).hasSize(1)
+    }
+
+    @Test
+    fun anInFlightEntryOfThisProcessIsNeverResolvedByItsOwnProcess() = runTest {
+        rows.markInFlight(A, row("running", 10))
+        writes.states["w-running"] = WriteState.EXPIRED
+        assertThat(rows.resolveInFlight(A, now = 20)).isEmpty()
+        assertThat(writes.reads).isEmpty()
+        assertThat(store.entries(A).single().row.state).isEqualTo(DidntSignState.IN_FLIGHT)
+    }
+
+    @Test
+    fun anInFlightEntryTakenOrFailedByItsRunnerGoesOrBecomesARow() = runTest {
+        rows.markInFlight(A, row("taken", 10)).taken()
+        val failed = rows.markInFlight(A, row("failed", 11))
+        failed.update(DidntSignRetry.Staged(listOf("w-new"), content))
+        failed.failed()
+        val stood = rows.rows(A).single()
+        assertThat(stood.name).isEqualTo("failed")
+        assertThat(stood.state).isEqualTo(DidntSignState.FAILED)
+        assertThat(stood.retry.writeIds).containsExactly("w-new")
+        assertThat(store.entries(A).single().process).isNull()
+    }
+
+    @Test
+    fun anInFlightEntryLeftByAnEarlierProcessIsAskedAfterOnceAndBecomesWhatTheServerSays() = runTest {
+        rows.markInFlight(A, row("taken", 10))
+        rows.markInFlight(A, row("expired", 11, kind = DidntSignKind.POST))
+        rows.markInFlight(A, row("unconfirmed", 12))
+        rows.markInFlight(A, row("silent", 13))
+        rows.markInFlight(A, row("open", 14))
+        writes.states["w-taken"] = WriteState.LANDED
+        writes.states["w-expired"] = WriteState.EXPIRED
+        writes.states["w-unconfirmed"] = WriteState.APPROVAL_UNCONFIRMED
+        writes.states["w-open"] = WriteState.AWAITING_PRE_SIGN
+
+        rows.process = "a later process"
+        val expired = rows.resolveInFlight(A, now = 99)
+
+        assertThat(expired).containsExactly(ExpiredDidntSignRow(DidntSignKind.POST, "expired", 99))
+        val states = rows.rows(A).associate { it.name to it.state }
+        assertThat(states).containsExactly(
+            "unconfirmed",
+            DidntSignState.NO_WORD_BACK,
+            "silent",
+            DidntSignState.NO_WORD_BACK,
+            "open",
+            DidntSignState.FAILED,
+        )
+        assertThat(writes.reads).hasSize(5)
+
+        // Asked once: the rows it made are rows now, and a second open reads nothing.
+        writes.reads.clear()
+        assertThat(rows.resolveInFlight(A, now = 100)).isEmpty()
+        assertThat(writes.reads).isEmpty()
+    }
+
+    @Test
+    fun anInFlightEntryWithNothingStagedBecomesAPlainRowWithNoRead() = runTest {
+        rows.markInFlight(A, row("unsent", 10, retry = DidntSignRetry.Unstaged(content)))
+        rows.process = "a later process"
+        rows.resolveInFlight(A, now = 20)
+        assertThat(rows.rows(A).single().state).isEqualTo(DidntSignState.FAILED)
+        assertThat(writes.reads).isEmpty()
+    }
+
+    @Test
+    fun writeFatesMapTheServersStates() {
+        fun fate(state: WriteState?) = writeFateOf(Outcome.Success(state?.let { scripted(it) }))
+        assertThat(fate(WriteState.LANDED)).isEqualTo(WriteFate.TAKEN)
+        assertThat(fate(WriteState.RELAYING)).isEqualTo(WriteFate.TAKEN)
+        assertThat(fate(WriteState.EXPIRED)).isEqualTo(WriteFate.EXPIRED)
+        assertThat(fate(null)).isEqualTo(WriteFate.EXPIRED)
+        assertThat(fate(WriteState.APPROVAL_UNCONFIRMED)).isEqualTo(WriteFate.UNCONFIRMED)
+        assertThat(fate(WriteState.AWAITING_APPROVAL)).isEqualTo(WriteFate.OPEN)
+        assertThat(fate(WriteState.UNKNOWN)).isEqualTo(WriteFate.OPEN)
+        assertThat(writeFateOf(Outcome.Failed(IOException("down")))).isEqualTo(WriteFate.UNKNOWN)
+    }
+
+    @Test
+    fun theKindsWordsAreTheBoards() {
+        // DidntSign.md:7: "the kind one of Post, Comment, Edit, Opinion, Vouch or Profile change".
+        val words = DidntSignKind.entries.mapNotNull { it.word }
+        assertThat(words).containsExactly("Post", "Comment", "Edit", "Opinion", "Vouch", "Profile change").inOrder()
+        assertThat(DidntSignKind.KEPT_BATCH.word).isNull()
+    }
+
+    private fun scripted(state: WriteState) = StagedWriteView("x", state, Family.OPINION, ByteArray(0), null, null)
+
+    private companion object {
+        const val A = "11111111-1111-4111-8111-111111111111"
+        const val B = "22222222-2222-4222-8222-222222222222"
+    }
+}
