@@ -38,6 +38,7 @@ within a phase, order is flexible.
 | 9. When a second party writes to Layer 1 | 1 | **Q63** | The payload mark of an act CoGra does not carry — a CoGra actor writing through a third-party Layer 2. It reads unmarked until then. |
 | 10. At the next specification read | 1 | **Q67** | How long the GC keeps the row of an act that may still be ordered — for good, until Layer 1 names when the act can no longer be ordered, a window of CoGra's own, or until its author ends it. The L1 team confirmed that no such moment exists (2026-11-23, 2026-12-03). It stays for good until decided. |
 | 11. When the budget, not the reader, sizes a page | 1 | **Q73** | Pricing a mixed row at its dearest kind — CoGra's own complexity calculator in place of the library's, so a mixed list can carry whole cards and the pages of ten return to twenty. Deferred: a mixed list carries its rows light and cards are read by id. |
+| 12. When chats and the marketplace are worked | 1 | **Q75** | Whether reaching a chat or an item opens its messages and offers the way reaching a post opens its comments. Deferred: a Send's and a Bid's T-leg cross only whole. |
 | — Parked | 4 | **Q62, Q64, Q65, Q66** | An authenticated carriage receipt beside the seal — none is issued now; whether ingestion checks that the carried pair opens the witness — it checks nothing until a second carrier exists; four races in the seal leg, accepted as known gaps; and how a deferral's verdict reaches its author — answered by the L1 team (2026-11-23) as a courtesy standard the network's host may or may not claim, nothing built until the specification settles the duty's scope. |
 
 As questions resolve, their blocks disappear from below and their
@@ -1525,3 +1526,31 @@ is not a full rebuild.
 
 Q61 (which claims CoGra ingests); Q72 (epoch-counted values at the
 network's cadence).
+
+## Q75 — Whether reaching a chat or an item opens its messages and offers
+
+**Where it shows up:**
+[feed-ranking.md §4](primitive/feed-ranking.md#4-the-path-set)
+("Messages and bids")
+**Status:** open (deferred — revisited when chats and the
+marketplace are worked; jakob, 2026-12-11)
+
+### Context
+
+A post opens its comments: every arrival at a post the one-act rule
+leaves open continues along its comments' T-legs. A Send (Actor →
+Chat → Message) and a Bid (Actor → Item → Offer) have the same
+shape, but their T-legs cross only whole, so a message is reached
+only through its sender and an offer only through its bidder. A
+path that reaches the chat over one member's message, or the item
+over one buyer's bid, goes no further into the others.
+
+### The question
+
+When chats and the marketplace are worked, does reaching a chat or
+an item open its messages or offers the way reaching a post opens
+its comments, or do they keep crossing only whole?
+
+### Related
+
+Q28 (the Invitation T-leg twin, also on a Chat).
