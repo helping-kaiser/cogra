@@ -23,15 +23,20 @@
 //! - A path with no interior node deletes no node, so read literally step 2
 //!   would extract it again and again. The direct adjacency `u → c` counts
 //!   once: once a direct path is extracted, no direct edge is crossed again.
-//! - Channel gating can make the best walk visit a carrier twice — reaching
-//!   it, leaving to the reference's author, and re-entering it over the
-//!   author's own A-leg. The walk is what the gates allow, so it is what is
-//!   extracted; both visits are interior, so disjointness holds. A walk
-//!   ends where it first reaches its candidate: the candidate is never a
-//!   carrier on its own walk.
+//! - The path rule can make the best walk visit a middle node twice —
+//!   reaching it, leaving to the author of one of its acts, and re-entering
+//!   it as that act is crossed whole. The walk is what the rule allows, so
+//!   it is what is extracted; both visits are interior, so disjointness
+//!   holds. A walk ends where it first reaches its candidate: the candidate
+//!   is never the middle node of a whole act on its own walk.
 //!
 //! **What is optimised, and why it is exact.** The first extraction of every
-//! candidate reads one shared Dijkstra tree from the viewer. Later ones run
+//! candidate reads one shared Dijkstra tree from the viewer, unless the
+//! tree's walk passes through the candidate inside a whole act — the tree
+//! knows no candidate, and the walk is then not one of the candidate's — in
+//! which case the candidate's own Dijkstra runs. The tree's walk is the best
+//! of a superset, so when it lies in the candidate's set it is that set's
+//! best too. Later ones run
 //! only over the nodes that can still reach the candidate. A node's
 //! Dijkstra label depends only on walks into it, and every node on a walk
 //! into an ancestor of `c` is itself an ancestor of `c`, so neither changes
@@ -178,6 +183,12 @@ pub(crate) struct Walk {
 }
 
 impl Walk {
+    /// The walk's interior nodes: every node but its first and its last.
+    pub(crate) fn interior(&self) -> &[usize] {
+        let end = self.nodes.len().saturating_sub(1);
+        self.nodes.get(1..end).unwrap_or_default()
+    }
+
     /// `m(π)`, accumulated left to right.
     pub(crate) fn magnitude(&self, g: &Graph) -> f64 {
         self.hops.iter().fold(1.0, |m, &h| m * g.hops[h].factor)
@@ -222,6 +233,22 @@ pub(crate) fn extract(
     let mut direct_spent = None;
     let mut ancestors: Option<Vec<bool>> = None;
     let mut next = first;
+    if next
+        .as_ref()
+        .is_some_and(|walk| walk.interior().contains(&candidate))
+    {
+        let allowed = ancestors.get_or_insert_with(|| g.ancestors(candidate));
+        let labels = dijkstra(
+            g,
+            &Residual {
+                allowed: Some(allowed),
+                blocked: &blocked,
+                direct_spent,
+            },
+            Some(candidate),
+        );
+        next = walk_to(&labels, candidate);
+    }
     while (walks.len() as u64) < u64::from(k) {
         let Some(walk) = next.take() else {
             break;
@@ -230,7 +257,7 @@ pub(crate) fn extract(
         if m.is_nan() || m <= 0.0 || m < chi {
             break;
         }
-        let interior = &walk.nodes[1..walk.nodes.len() - 1];
+        let interior = walk.interior();
         if interior.is_empty() {
             direct_spent = Some(candidate);
         }
