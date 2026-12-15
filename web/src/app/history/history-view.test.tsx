@@ -506,6 +506,42 @@ describe("History — the seen-list as a feed (History.md)", () => {
     );
   });
 
+  // jakob's hand test 2026-12-10, 1.12.4: the reader's own profile is no layer
+  // over History, so their own name and picture on a card lead nowhere — no
+  // link, no button, no state layer — and a tap on them opens nothing, not even
+  // the card's own door. Other authors stay doors.
+  it("the_readers_own_name_and_picture_are_inert_on_its_cards", async () => {
+    const mine = author("me", "lanetester", "Lane Tester");
+    serveHistory(() =>
+      page([
+        { node: commentNode("c1", mine), firstSeenAt: seenOn(0, 11) },
+        { node: postNode("p1", "The long way home", 7, mine), firstSeenAt: seenOn(0, 10) },
+        OLD,
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    for (const chip of [
+      screen.getByTestId(byNode("history.card.authorChip", "p1")),
+      screen.getByTestId(byNode("history.commentCard.authorChip", "c1")),
+    ]) {
+      expect(chip.tagName).toBe("SPAN");
+      expect(chip).not.toHaveAttribute("href");
+      expect(chip).not.toHaveAttribute("role");
+      expect(chip).not.toHaveAttribute("tabindex");
+      expect(chip.className).not.toContain("cg-state");
+      expect(chip.closest("a")).toBeNull();
+      expect(within(chip).queryByRole("link")).toBeNull();
+      fireEvent.click(within(chip).getByText("Lane Tester"));
+    }
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /lanetester/ })).toBeNull();
+    expect(screen.getByTestId(byNode("history.card.authorChip", "p2"))).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/u\/[^?]+\?from=history$/),
+    );
+  });
+
   it("a_tag_card_reaching_the_reader_through_no_one_stands_no_through_line", async () => {
     // History.md:75.
     serveHistory(() => page([TAG]));

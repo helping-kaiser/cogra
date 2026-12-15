@@ -343,6 +343,41 @@ describe("SavedScreen — a feed of kept things", () => {
     );
   });
 
+  // jakob's hand test 2026-12-10, 1.12.4: the reader's own profile is no layer
+  // over Saved, so their own name and picture on a card lead nowhere — no link,
+  // no button, no state layer — and a tap on them opens nothing, not even the
+  // card's own door. Other authors stay doors.
+  it("the_readers_own_name_and_picture_are_inert_on_its_cards", async () => {
+    push.mockClear();
+    const mine = author("me", "lanetester", "Lane Tester");
+    serve([
+      { node: { ...postNode("p1", "The long way home", SAVED[0]), author: mine }, bookmarkedAt: SAVED[0] },
+      { node: { ...commentNode("c1", SAVED[1]), author: mine }, bookmarkedAt: SAVED[1] },
+      { node: postNode("p2", "Someone else's", SAVED[2]), bookmarkedAt: SAVED[2] },
+    ]);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    for (const chip of [
+      screen.getByTestId(byNode("saved.card.authorChip", "p1")),
+      screen.getByTestId(byNode("saved.commentCard.authorChip", "c1")),
+    ]) {
+      expect(chip.tagName).toBe("SPAN");
+      expect(chip).not.toHaveAttribute("href");
+      expect(chip).not.toHaveAttribute("role");
+      expect(chip).not.toHaveAttribute("tabindex");
+      expect(chip.className).not.toContain("cg-state");
+      expect(chip.closest("a")).toBeNull();
+      expect(within(chip).queryByRole("link")).toBeNull();
+      fireEvent.click(within(chip).getByText("Lane Tester"));
+    }
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /lanetester/ })).toBeNull();
+    expect(screen.getByTestId(byNode("saved.card.authorChip", "p2"))).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/u\/[^?]+\?from=saved$/),
+    );
+  });
+
   it("the_back_arrow_reads_back_to_your_profile", async () => {
     serve(THREE);
     renderWithProviders(<SavedScreen />, { store: signedIn() });

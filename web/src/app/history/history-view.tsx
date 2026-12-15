@@ -744,8 +744,14 @@ function HistoryCard({
   /** A portrait clip's tap: the stream over History's rows, opened on this one. */
   onOpenStream: (startId: string) => void;
 }) {
+  const viewerId = useActiveAccountId();
   const node = entry.node;
   const copied = () => notify(LINK_COPIED);
+  // THE READER'S OWN NAME AND PICTURE ARE INERT HERE (jakob's hand test
+  // 2026-12-10, 1.12.4): their profile is no layer over History, so the chip's door
+  // would lead away from the list and Back past it. Other authors stay doors.
+  const ownAuthor = (author: { readonly id: string } | null | undefined) =>
+    viewerId !== null && author?.id === viewerId;
   switch (node.__typename) {
     case "Post":
       return (
@@ -760,6 +766,7 @@ function HistoryCard({
           stream={{ href: streamHref(node.id), onOpen: () => onOpenStream(node.id) }}
           testId={`history-post-${node.id}`}
           authorTestId={`history-author-${node.id}`}
+          authorHere={ownAuthor(node.author)}
           doorFrom={FROM}
           stanceTestId={`history-stance-${node.id}`}
           comments={comments(node)}
@@ -775,6 +782,7 @@ function HistoryCard({
           comment={node}
           from={FROM}
           node={{ path: "history.commentCard", key: node.id }}
+          authorHere={ownAuthor(node.author)}
           scoreOrigin={HISTORY_ORIGIN}
           testId={`history-comment-${node.id}`}
           onNotify={notify}
