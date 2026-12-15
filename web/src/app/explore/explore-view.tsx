@@ -50,8 +50,10 @@ import {
   unscopedComments,
   FOUND_THROUGH_PEOPLE_AND_TAGS,
   NOTHING_CARRIES_THAT_NAME,
+  CONTENT_LABEL,
   PROFILES_LABEL,
   SEE_ALL_PROFILES,
+  TAGS_LABEL,
   BEYOND_YOUR_REACH,
   type ResultItem,
 } from "@/lib/search/results";
@@ -795,6 +797,18 @@ function ResultList({
             return (
               <SectionLabel key="profilesLabel" node={node("profilesLabel")}>
                 {PROFILES_LABEL}
+              </SectionLabel>
+            );
+          case "tagsLabel":
+            return (
+              <SectionLabel key="tagsLabel" node={node("tagsLabel")}>
+                {TAGS_LABEL}
+              </SectionLabel>
+            );
+          case "contentLabel":
+            return (
+              <SectionLabel key="contentLabel" node={node("contentLabel")}>
+                {CONTENT_LABEL}
               </SectionLabel>
             );
           case "profilesDoor":

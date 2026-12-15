@@ -8,9 +8,10 @@
 // (api-spec.md "Search", *Order*); this module only decides how each row
 // reads and what stands between them:
 //
-// - the people section's caption, `Profiles`, and its `See all profiles`
-//   door (ExplorePerson.md:3-9), unless Profiles alone is the filter's kind
-//   (:15);
+// - each section's caption, `Profiles`, `Tags` and `Posts and comments`
+//   (ExplorePerson.md:3, :11, :13; ExploreSearch.md:13, under either order),
+//   the people's caption and its `See all profiles` door (ExplorePerson.md:5-9)
+//   left out when Profiles alone is the filter's kind (:21);
 // - under RANKED, the seam before the first row the ranker could not score,
 //   in each section — the sections stand under ranking too, each its ranked
 //   head and then its own rest behind the seam (api-spec "Order");
@@ -31,6 +32,12 @@ export const FOUND_THROUGH_PEOPLE_AND_TAGS = "Found through people and tags — 
 
 /** ExplorePerson.md:3. */
 export const PROFILES_LABEL = "Profiles";
+
+/** ExploreSearch.md:13; ExplorePerson.md:13. */
+export const TAGS_LABEL = "Tags";
+
+/** ExploreSearch.md:13; ExplorePerson.md:11. */
+export const CONTENT_LABEL = "Posts and comments";
 
 /** ExplorePerson.md:7. */
 export const SEE_ALL_PROFILES = "See all profiles";
@@ -67,6 +74,8 @@ export type ResultRow = {
 export type ResultItem =
   | ResultRow
   | { readonly type: "profilesLabel" }
+  | { readonly type: "tagsLabel" }
+  | { readonly type: "contentLabel" }
   | { readonly type: "profilesDoor" }
   | { readonly type: "seam"; readonly section: Section };
 
@@ -205,6 +214,22 @@ export type ResultsLayout = {
   readonly now?: number;
 };
 
+/**
+ * The caption a section opens under. Every section stands under its own
+ * (ExploreSearch.md:13), the people's alone falling away where Profiles alone
+ * is the filter's kind, the list then being only people (ExplorePerson.md:21).
+ */
+function captionOf(section: Section, profilesAlone: boolean): ResultItem | null {
+  switch (section) {
+    case "people":
+      return profilesAlone ? null : { type: "profilesLabel" };
+    case "tags":
+      return { type: "tagsLabel" };
+    case "content":
+      return { type: "contentLabel" };
+  }
+}
+
 /** The results region, top to bottom. */
 export function layoutResults({
   query,
@@ -225,7 +250,8 @@ export function layoutResults({
     if (section !== previous) {
       // The people section closes with its door, where more match (:7).
       if (previous === "people" && hasMorePeople && !profilesAlone) items.push({ type: "profilesDoor" });
-      if (section === "people" && !profilesAlone) items.push({ type: "profilesLabel" });
+      const caption = captionOf(section, profilesAlone);
+      if (caption !== null) items.push(caption);
       previous = section;
       seamed = false;
     }
