@@ -7,11 +7,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { claimInFlightAsk, raiseExpiredCards, resetDidntSignSyncForTests } from "@/lib/didnt-sign/didnt-sign-sync";
+import { registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import {
   addDidntSignRow,
   listDidntSignRows,
+  markDidntSignInFlight,
   reloadDidntSignForTests,
   resolveDidntSignInFlight,
+  sweepDidntSignRows,
+  UNSTAGED_ROW_WINDOW_MS,
+  type DidntSignRetry,
   type WriteFate,
 } from "@/lib/didnt-sign/rows";
 import { tokenStore } from "@/lib/session/token-store";
@@ -20,7 +25,9 @@ import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 
 import {
   closeProfileChangeSeal,
+  noteProfileChangeTakenFromRow,
   PROFILE_CHANGE_FEEDER,
+  profileChangeSuperseded,
   profileChangeRowsSettledForTests,
   readProfileChange,
   resetProfileChangeForTests,
@@ -185,34 +192,173 @@ describe("at Close while the change signs", () => {
     expect(row.retry).toEqual({ kind: "none" });
   });
 
-  it("the refused picture's row leaves at the next profile change, and no other row does (DidntSign.md:53)", async () => {
+});
+
+/** An older profile change's row of `account`, pressed at `pressedAt`. */
+function olderRow(
+  account: string,
+  pressedAt: number,
+  state: "failed" | "failedAgain" | "noWordBack" | "pictureRefused",
+  retry: DidntSignRetry,
+) {
+  return addDidntSignRow(account, { kind: "profileChange", name: "Ada", mark: PICTURE_ROW.mark, pressedAt, state, retry });
+}
+
+const UNSTAGED: DidntSignRetry = {
+  kind: "unstaged",
+  payload: { feeder: PROFILE_CHANGE_FEEDER, version: 1, data: { profileNode: null } },
+};
+
+describe("a newer profile change takes every older one's row with it (jakob 2026-12-15; DidntSign.md:53)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("at its press: every older profile change of the account leaves — every state, staged or not, entries in flight too — and nothing else", async () => {
+    await olderRow("acct-a", 1, "pictureRefused", { kind: "none" });
+    await olderRow("acct-a", 2, "failed", { kind: "staged", writeIds: ["w-old"], expectation: EXPECTED });
+    await olderRow("acct-a", 3, "failedAgain", UNSTAGED);
+    await olderRow("acct-a", 4, "noWordBack", { kind: "staged", writeIds: ["w-nwb"], expectation: EXPECTED });
+    // An older change an earlier load left in flight, not yet asked after.
+    await markDidntSignInFlight("acct-a", { kind: "profileChange", name: "Ada", mark: PICTURE_ROW.mark, pressedAt: 5, retry: UNSTAGED });
+    await addDidntSignRow("acct-a", { kind: "post", name: "A post", mark: { kind: "cover", url: null }, pressedAt: 6, retry: UNSTAGED });
+    // The round-87 rows of other kinds and states: a walk-back, and a post
+    // refused for its citation (DidntSign.md:15, :43). Never this drop's.
     await addDidntSignRow("acct-a", {
-      kind: "profileChange",
-      name: "Ada",
-      mark: PICTURE_ROW.mark,
-      pressedAt: 1,
-      state: "pictureRefused",
+      kind: "walkBack",
+      name: "A walk-back",
+      mark: { kind: "cover", url: null },
+      pressedAt: 7,
+      retry: { kind: "staged", writeIds: ["w-walk"], expectation: EXPECTED },
+    });
+    await addDidntSignRow("acct-a", {
+      kind: "post",
+      name: "A cited post",
+      mark: { kind: "cover", url: null },
+      pressedAt: 8,
+      state: "citationRefused",
       retry: { kind: "none" },
     });
-    await addDidntSignRow("acct-a", {
-      kind: "profileChange",
-      name: "Ada",
-      mark: PICTURE_ROW.mark,
-      pressedAt: 2,
-      retry: { kind: "staged", writeIds: ["w-old"], expectation: EXPECTED },
+    await olderRow("acct-b", 1, "failed", { kind: "staged", writeIds: ["w-b"], expectation: EXPECTED });
+
+    driven(EDIT_ROW);
+    // Superseded from the press on, before any row has left.
+    expect(profileChangeSuperseded("acct-a", 4)).toBe(true);
+    expect(profileChangeSuperseded("acct-b", 1)).toBe(false);
+    const others = [
+      ["post", "citationRefused"],
+      ["walkBack", "failed"],
+      ["post", "failed"],
+    ];
+    const standing = async (account: string) =>
+      (await listDidntSignRows(account)).map((row) => [row.kind, row.state]);
+    await vi.waitFor(async () => expect(await standing("acct-a")).toEqual(others));
+    expect((await listDidntSignRows("acct-b")).map((row) => row.kind)).toEqual(["profileChange"]);
+    // The entry left in flight is gone too: the next load finds nothing to ask after.
+    const fate = vi.fn(async (): Promise<WriteFate> => "open");
+    await entriesAfterReload("acct-a", fate);
+    expect(await standing("acct-a")).toEqual(others);
+  });
+
+  // The round's hour rule (DidntSign.md:31; `HOURLY_KINDS`) expires a profile
+  // change's row past its hour into the did-not-land card. A superseded row
+  // is decided FIRST: it leaves with no card, whatever its age.
+  it("a superseded row past its hour leaves with no did-not-land card: superseded decides before the hour rule", async () => {
+    resetDidntSignRetryForTests();
+    registerDidntSignKind("profileChange", {
+      snackbar: "",
+      superseded: (account, row) => profileChangeSuperseded(account, row.pressedAt),
     });
-    await addDidntSignRow("acct-b", {
-      kind: "profileChange",
-      name: "Bo",
-      mark: PICTURE_ROW.mark,
-      pressedAt: 1,
-      state: "pictureRefused",
-      retry: { kind: "none" },
+    const now = vi.spyOn(Date, "now").mockReturnValue(10 * UNSTAGED_ROW_WINDOW_MS);
+    // Written after the press (a straggler), so the sweep is what decides.
+    window.localStorage.setItem("cogra.profileChangePressed.acct-a", String(5 * UNSTAGED_ROW_WINDOW_MS));
+    await olderRow("acct-a", 1, "failed", { kind: "staged", writeIds: ["w-open"], expectation: EXPECTED });
+    await olderRow("acct-a", 2, "failed", UNSTAGED);
+    const expired = await sweepDidntSignRows("acct-a", async () => "open", now());
+    raiseExpiredCards("acct-a", expired);
+    expect(expired).toEqual([]);
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-a")).toBeNull();
+    resetDidntSignRetryForTests();
+  });
+
+  it("the newer change's own entry stays: failing after its Close, it is the one row", async () => {
+    await olderRow("acct-a", 1, "failed", UNSTAGED);
+    const change = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await change.answer({ kind: "offline" });
+    await vi.waitFor(async () => expect(await listDidntSignRows("acct-a")).toHaveLength(1));
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row.pressedAt).toBeGreaterThan(1);
+    expect(profileChangeSuperseded("acct-a", row.pressedAt)).toBe(false);
+  });
+
+  it("an older change still signing when a newer one is pressed never becomes a row", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const older = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await profileChangeRowsSettledForTests();
+    now.mockReturnValue(2_000);
+    const newer = driven(EDIT_ROW);
+    await older.answer({ kind: "offline" });
+    await newer.answer({ kind: "offline" });
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+    reloadDidntSignForTests();
+    expect(await resolveDidntSignInFlight("acct-a", async () => "open")).toEqual([]);
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+  });
+
+  it("pressed in another tab after this one's entry was written: this older change fails into no row", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const older = driven(PICTURE_ROW);
+    closeProfileChangeSeal();
+    await profileChangeRowsSettledForTests();
+    // Another tab's press: its moment reaches this tab through storage alone.
+    now.mockReturnValue(2_000);
+    window.localStorage.setItem("cogra.profileChangePressed.acct-a", "2000");
+    await older.answer({ kind: "offline" });
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+  });
+
+  it("taken, it takes an older row written after its press (another tab's runner) with it", async () => {
+    const change = driven(EDIT_ROW);
+    await vi.waitFor(() => expect(profileChangeSuperseded("acct-a", 1)).toBe(true));
+    await olderRow("acct-a", 1, "failed", UNSTAGED);
+    await change.answer({ kind: "taken" });
+    await vi.waitFor(async () => expect(await listDidntSignRows("acct-a")).toEqual([]));
+  });
+
+  it("a row signed from Didn't sign and taken takes the rows of changes pressed before it, never a later one", async () => {
+    await olderRow("acct-a", 1, "failed", UNSTAGED);
+    const middleId = await olderRow("acct-a", 2, "failed", { kind: "staged", writeIds: ["w-2"], expectation: EXPECTED });
+    await olderRow("acct-a", 3, "failed", UNSTAGED);
+    const middle = (await listDidntSignRows("acct-a")).find((row) => row.id === middleId)!;
+    noteProfileChangeTakenFromRow("acct-a", middle);
+    await vi.waitFor(async () =>
+      expect((await listDidntSignRows("acct-a")).map((row) => row.pressedAt)).toEqual([3, 2]),
+    );
+    expect(profileChangeSuperseded("acct-a", 1)).toBe(true);
+    expect(profileChangeSuperseded("acct-a", 3)).toBe(false);
+  });
+
+  it("the old row's did-not-land card is never raised: it was superseded, not expired", async () => {
+    resetDidntSignRetryForTests();
+    registerDidntSignKind("profileChange", {
+      snackbar: "",
+      superseded: (account, row) => profileChangeSuperseded(account, row.pressedAt),
     });
+    await olderRow("acct-a", 1, "failed", { kind: "staged", writeIds: ["w-old"], expectation: EXPECTED });
     const change = driven(EDIT_ROW);
     await change.answer({ kind: "taken" });
-    await vi.waitFor(async () => expect((await listDidntSignRows("acct-a")).map((row) => row.state)).toEqual(["failed"]));
-    expect((await listDidntSignRows("acct-b")).map((row) => row.state)).toEqual(["pictureRefused"]);
+    // A straggler written after the press, as a tab closed before the drop would leave it.
+    await olderRow("acct-a", 1, "failed", { kind: "staged", writeIds: ["w-old"], expectation: EXPECTED });
+    // The newer change's prepare superseded the old write on the server: it reads expired.
+    const fate = vi.fn(async (): Promise<WriteFate> => "expired");
+    const expired = await sweepDidntSignRows("acct-a", fate);
+    raiseExpiredCards("acct-a", expired);
+    expect(expired).toEqual([]);
+    expect(fate).not.toHaveBeenCalled();
+    expect(await listDidntSignRows("acct-a")).toEqual([]);
+    expect(window.localStorage.getItem("cogra.profileChangeFate.acct-a")).toBeNull();
+    resetDidntSignRetryForTests();
   });
 });
 

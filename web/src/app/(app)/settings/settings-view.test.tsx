@@ -1081,6 +1081,8 @@ describe("signing out", () => {
     window.localStorage.setItem("cogra.profileChangeFate.acct-1", PROFILE_FATE);
     window.localStorage.setItem("cogra.securityNotice.acct-2", "2026-08-11T00:00:00Z");
     window.localStorage.setItem("cogra.profileChangeFate.acct-2", PROFILE_FATE);
+    window.localStorage.setItem("cogra.profileChangePressed.acct-1", "1000");
+    window.localStorage.setItem("cogra.profileChangePressed.acct-2", "2000");
     window.localStorage.setItem("cogra.stanceInputMode.acct-1", "entry");
     window.localStorage.setItem("cogra.stanceInputMode.acct-2", "sliders");
     window.localStorage.setItem("cogra.confirmMultiActionSubmits.acct-1", "false");
@@ -1105,6 +1107,9 @@ describe("signing out", () => {
     // The profile change's watch and notice go the same way, and no other account's.
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBeNull();
     expect(window.localStorage.getItem("cogra.profileChangeFate.acct-2")).toBe(PROFILE_FATE);
+    // ...and the newest profile change press (`profile-change.ts`).
+    expect(window.localStorage.getItem("cogra.profileChangePressed.acct-1")).toBeNull();
+    expect(window.localStorage.getItem("cogra.profileChangePressed.acct-2")).toBe("2000");
     expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     expect(await identity.actorKey()).toBeNull();
     expect(drafts.clear).toHaveBeenCalled();
