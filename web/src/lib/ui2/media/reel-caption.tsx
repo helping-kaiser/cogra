@@ -86,9 +86,10 @@ export function ReelCaption({
       {...testAttributes(part(node, "description"), `${testId}-description`)}
       // body-small whole (ReelCaption.jsx, round 28); `line-clamp-2` is the
       // drawn clamp's own four declarations, read by `clamp-fold.ts`.
-      // Unfolded, it scrolls inside the caption past half the stage, the
-      // handle, the title and `Less` staying in view (Reel.md:63).
-      className={`text-body-small ${WRITTEN} ${open ? "block min-h-0 overflow-y-auto" : "line-clamp-2"}`}
+      // Unfolded, it stands in full and scrolls WITH the title in their one
+      // column, never on its own (Reel.md, the cap line; jakob 2026-12-16,
+      // point 13; ReelCaption.jsx `wordsOverflow`).
+      className={`text-body-small ${WRITTEN} ${open ? "block flex-none" : "line-clamp-2"}`}
     >
       {words}
     </span>
@@ -127,6 +128,19 @@ export function ReelCaption({
           {pending}
         </p>
       )}
+      {/* THE TITLE AND THE DESCRIPTION SCROLL TOGETHER once unfolded (Reel.md,
+          the cap line; jakob 2026-12-16, point 13): one unnamed column that
+          gives way first under the half-stage cap, the handle and a kept
+          pick's line above it and `Less` and the tags line below it staying
+          in view. Folded, the column takes no box and the words stand as
+          before. Its scroll is the reader's own drag (`pan-y`, the stage
+          refusing every other touch), and a drag past its end goes nowhere,
+          never on to the stream (`overscroll-contain`; jakob 2026-12-16). */}
+      <div
+        data-testid={`${testId}-words`}
+        className={open ? "flex min-h-0 flex-[0_1_auto] flex-col overflow-y-auto overscroll-contain" : "contents"}
+        style={open ? { gap: 4, touchAction: "pan-y" } : undefined}
+      >
       {heading !== null && (
         // FOLDED, ONE LINE CUT AT ITS END WITH "…"; UNFOLDED, WHOLE, wrapping in
         // its place above the description (Reel.md:57, :61; ReelCaption.jsx
@@ -163,6 +177,7 @@ export function ReelCaption({
         ) : (
           clamp
         ))}
+      </div>
       {opens && (
         <button
           type="button"
