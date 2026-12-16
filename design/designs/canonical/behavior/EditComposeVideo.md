@@ -131,3 +131,5 @@ WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AN
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
 
 ALWAYS the line under the clip and its cover reads Limit reached for now. in the place of a cover's One picture didn't upload., its Retry and Remove it staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, as EditCompose's does (jakob 2026-12-16, point e)
