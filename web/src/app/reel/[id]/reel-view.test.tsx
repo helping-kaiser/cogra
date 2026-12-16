@@ -13,6 +13,8 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { emptyReply } from "@/lib/compose/reply-wizard";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
@@ -2417,5 +2419,25 @@ describe("the stream menu's count over more than one page", () => {
     await waitFor(() =>
       expect(within(open()).getByTestId(byNode("reel.menuSheet.opinions"))).toHaveTextContent("7 opinions on this post"),
     );
+  });
+});
+
+// Restore.md:39 (jakob 2026-12-16): a reply back from the restore begun at its
+// seal, for a clip at least as tall as it is wide: the stream holding that clip
+// with the thread up and the reply's wizard at its seal.
+describe("a reply back from the restore begun at its seal, on the stream", () => {
+  afterEach(() => forgetHeldReply());
+
+  it("restore_md_39_the_stream_stands_the_thread_up_with_the_wizard_at_its_seal", async () => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-back"));
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
   });
 });

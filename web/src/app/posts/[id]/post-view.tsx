@@ -57,6 +57,7 @@ import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
 import { backFor, postOrigin } from "@/lib/ui/back-origin";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamDoorHref } from "@/lib/reel/stream-door";
+import { hasHeldReply } from "@/lib/compose/reply-hold";
 
 import { freezeReducer, type Freeze } from "./detail-freeze";
 import { NewerVersionLine } from "./newer-version-line";
@@ -160,7 +161,10 @@ export function PostView({
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
-  const [commentsOpen, setCommentsOpen] = useState(resumed !== null);
+  // ...AND A REPLY BACK FROM THE RESTORE BEGUN AT ITS SEAL stands its thread
+  // up with the reply's wizard over it, whatever page the thread was raised
+  // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
+  const [commentsOpen, setCommentsOpen] = useState(resumed !== null || hasHeldReply(viewerId, postId));
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;

@@ -73,6 +73,7 @@ import {
   type StreamState,
 } from "@/lib/reel/stream-session";
 import { streamFit } from "@/lib/reel/stream-clip";
+import { hasHeldReply } from "@/lib/compose/reply-hold";
 import { openingOf, postDoorHref, type PostDoor } from "@/lib/reel/stream-door";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reportHoldLine, type HoldOwner } from "@/lib/reel/hold-fault";
@@ -393,7 +394,11 @@ function Stream({ session }: { session: StreamSession }) {
   // A door that opens a post with its comments sheet up opens the one-clip
   // stream with postDetail.threadSheet up, landed on that comment as on the
   // page, the clip stopped under it (Reel.md:11).
-  const [commentsOpen, setCommentsOpen] = useState(opening?.comment != null);
+  // A reply back from the restore begun at its seal stands the thread up over
+  // its clip, the wizard at its seal (Restore.md:39; jakob 2026-12-16).
+  const [commentsOpen, setCommentsOpen] = useState(
+    () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   // The post's tags-and-references sheet over the stream (Reel.md:83).
   const [refsOpen, setRefsOpen] = useState(false);
