@@ -792,6 +792,74 @@ async fn an_upload_without_a_verified_session_is_refused_unparsed(pool: PgPool) 
     }
 }
 
+/// The door checks what the part route's door checks before a byte of the
+/// body is parsed: a verified applicant is answered `FORBIDDEN`, an
+/// unverified one `EMAIL_NOT_VERIFIED` — the codes `uploadMedia` itself
+/// gives — and a member whose upload rate limit is spent `RATE_LIMITED`.
+/// The body here is not multipart at all, which a parse would refuse as
+/// malformed, and each answer arrives on a connection left usable.
+///
+/// The upload door refuses a non-member, and a member past the upload rate limit, without parsing the body.
+/// ´claim:server:the-upload-door-checks-the-member-and-the-rate-limit´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_upload_the_member_door_refuses_is_not_parsed(pool: PgPool) {
+    let mut limits = api::ratelimit::RateLimitConfig::unlimited();
+    limits.upload_account = api::ratelimit::Window {
+        limit: 0,
+        window_secs: 3600.0,
+    };
+    let rig = rig::WireRig::new(pool.clone(), limits);
+    let (verified, _) = rig.seed_member("verified", "verified@example.com").await;
+    let (unverified, _) = rig.seed_member("unverified", "unverified@example.com").await;
+    rig.seed_member("spent", "spent@example.com").await;
+    let verified_token = rig.log_in("verified@example.com").await;
+    let unverified_token = rig.log_in("unverified@example.com").await;
+    let spent_token = rig.log_in("spent@example.com").await;
+    sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
+        .bind(verified)
+        .execute(&pool)
+        .await
+        .expect("an applicant");
+    sqlx::query(
+        "UPDATE user_credentials SET account_state = 'applicant', email_verified_at = NULL \
+         WHERE actor_id = $1",
+    )
+    .bind(unverified)
+    .execute(&pool)
+    .await
+    .expect("an unverified applicant");
+    let (address, pulled) = serve_counting(rig.app.clone()).await;
+
+    let body = vec![b'x'; 2 * 1024 * 1024];
+    for (case, token, code) in [
+        ("a verified applicant", &verified_token, "FORBIDDEN"),
+        (
+            "an unverified applicant",
+            &unverified_token,
+            "EMAIL_NOT_VERIFIED",
+        ),
+        ("a member past the upload rate limit", &spent_token, "RATE_LIMITED"),
+    ] {
+        let before = pulled.load(std::sync::atomic::Ordering::Relaxed);
+        let answer = post_whole_then_read(address, Some(token), &body)
+            .await
+            .unwrap_or_else(|e| panic!("{case}: the answer never arrived: {e}"));
+        let json = answer.json();
+        assert_eq!(answer.status, 200, "{case}: {json}");
+        assert_eq!(json["data"], serde_json::Value::Null, "{case}: {json}");
+        assert_eq!(
+            json["errors"][0]["extensions"]["code"], code,
+            "{case}: {json}"
+        );
+        let absorbed = pulled.load(std::sync::atomic::Ordering::Relaxed) - before;
+        assert_eq!(absorbed, body.len(), "{case}: absorbed whole, unparsed");
+        let again = ask_again(answer.stream)
+            .await
+            .unwrap_or_else(|e| panic!("{case}: the connection was not left usable: {e}"));
+        assert_eq!(again.status, 200, "{case}");
+    }
+}
+
 /// The door's refusal is the resolvers' own: the same status, media type,
 /// `data` and error as a session-needing mutation refuses an anonymous
 /// caller with — so a client that refreshes on one refreshes on the other.

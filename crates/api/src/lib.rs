@@ -42,6 +42,7 @@ pub mod stance;
 pub mod topics;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_graphql::futures_util::TryStreamExt;
 use async_graphql_axum::GraphQLResponse;
@@ -106,6 +107,41 @@ pub struct UploadRouting {
     pub media: MediaConfig,
     /// The attempt rate limit the schema charges: a part is one write.
     pub attempts: attempts::AttemptLimiter,
+    /// The account's upload rate limit (`RateLimitConfig::upload_account`),
+    /// counted at the `/graphql` upload door before a multipart body is
+    /// read ([`upload_door_refusal`]).
+    pub upload_rate_limit: ratelimit::Window,
+}
+
+/// What the `/graphql` upload door already charged for a multipart
+/// request, carried into execution so the same unit is not charged
+/// twice: the door's write attempt stands for the request's first
+/// `uploadMedia` root field, and its count of the upload rate limit for
+/// that field's resolver. Each is taken once; a second `uploadMedia` in
+/// the same request is charged as any other.
+pub struct UploadDoorCharges {
+    attempt: AtomicBool,
+    upload: AtomicBool,
+}
+
+impl UploadDoorCharges {
+    fn new() -> Self {
+        Self {
+            attempt: AtomicBool::new(true),
+            upload: AtomicBool::new(true),
+        }
+    }
+
+    /// Whether the door's write attempt is still unclaimed; claims it.
+    pub fn take_attempt(&self) -> bool {
+        self.attempt.swap(false, Ordering::AcqRel)
+    }
+
+    /// Whether the door's count of the upload rate limit is still
+    /// unclaimed; claims it.
+    pub fn take_upload(&self) -> bool {
+        self.upload.swap(false, Ordering::AcqRel)
+    }
 }
 
 #[derive(Clone)]
@@ -155,13 +191,14 @@ struct AppState {
 /// ceiling, and the rest of its envelope to
 /// [`multipart::MULTIPART_ENVELOPE_BYTES`].
 ///
-/// A multipart body is parsed only for a verified viewer. Every multipart
-/// request is an `uploadMedia`, which needs a session, and its parse
-/// spools the file to a temporary file before any resolver could refuse
-/// it; so a request whose headers carry no viewer — no bearer, one that
-/// does not verify, or one whose session has ended — is answered by
-/// [`refuse_anonymous_upload`] without a byte of its body reaching the
-/// parser.
+/// A multipart body is parsed only for a member who may upload now. Every
+/// multipart request is an `uploadMedia`, which needs a member, and its
+/// parse spools the file to a temporary file before any resolver could
+/// refuse it; so a request whose headers carry no viewer — no bearer, one
+/// that does not verify, or one whose session has ended — is answered by
+/// [`refuse_anonymous_upload`], and a viewer who is not a member, or whose
+/// write attempts or uploads are spent, by [`upload_door_refusal`], in
+/// both cases without a byte of its body reaching the parser.
 async fn graphql_handler(
     State(state): State<AppState>,
     client_ip: Result<ClientIp, axum_client_ip::Rejection>,
@@ -185,8 +222,9 @@ async fn graphql_handler(
     }
     let viewer = live_bearer_viewer(&state, &parts.headers).await;
 
-    let parsed = match multipart_type {
-        Some(_) if viewer.is_none() => {
+    let mut door = None;
+    let parsed = match (multipart_type, viewer) {
+        (Some(_), None) => {
             return refuse_anonymous_upload(
                 &parts.headers,
                 body,
@@ -195,7 +233,18 @@ async fn graphql_handler(
             )
             .await;
         }
-        Some(mime) => {
+        (Some(mime), Some(uploader)) => {
+            if let Some(refusal) = upload_door_refusal(&state.uploads, uploader).await {
+                return refuse_unread(
+                    refusal,
+                    &parts.headers,
+                    body,
+                    state.anonymous_upload_absorb_bytes,
+                    state.absorb_deadline,
+                )
+                .await;
+            }
+            door = Some(UploadDoorCharges::new());
             match multipart::receive_batch_multipart(
                 &mime,
                 body.into_data_stream(),
@@ -208,7 +257,7 @@ async fn graphql_handler(
                 Err(multipart::MultipartRefusal::Malformed(e)) => Err(e),
             }
         }
-        None => {
+        (None, _) => {
             let body = axum::body::Body::new(http_body_util::Limited::new(
                 body,
                 GRAPHQL_JSON_BODY_LIMIT_BYTES,
@@ -231,11 +280,11 @@ async fn graphql_handler(
     };
 
     let compressible = is_query(&mut request);
-    let response: GraphQLResponse = state
-        .schema
-        .execute(request.data(viewer).data(RequestIp(ip)))
-        .await
-        .into();
+    request = request.data(viewer).data(RequestIp(ip));
+    if let Some(door) = door {
+        request = request.data(door);
+    }
+    let response: GraphQLResponse = state.schema.execute(request).await.into();
     let mut response = response.into_response();
     if !compressible {
         response.extensions_mut().insert(NeverCompress);
@@ -506,14 +555,74 @@ async fn absorb(mut body: axum::body::Body, limit: usize) -> bool {
 /// (`the_upload_door_answers_as_the_resolvers_do` in the integration suite
 /// pins the two together).
 fn unauthenticated_upload() -> axum::response::Response {
-    let mut error = async_graphql::ServerError::new("authentication required", None);
+    graphql_refusal("UNAUTHENTICATED", "authentication required")
+}
+
+/// A refusal the `/graphql` door gives before execution, in the shape a
+/// resolver's transport-tier refusal takes once the library serialises
+/// it: a `200` GraphQL response, `data: null`, one error carrying `code`.
+fn graphql_refusal(code: &str, message: &str) -> axum::response::Response {
+    let mut error = async_graphql::ServerError::new(message, None);
     let mut extensions = async_graphql::ErrorExtensionValues::default();
-    extensions.set("code", "UNAUTHENTICATED");
+    extensions.set("code", code);
     error.extensions = Some(extensions);
     let response: GraphQLResponse = async_graphql::Response::from_errors(vec![error]).into();
     let mut response = response.into_response();
     response.extensions_mut().insert(NeverCompress);
     response
+}
+
+/// What the `/graphql` door checks of a signed-in uploader before a byte
+/// of the multipart body is read (api-spec.md "Uploads need a session at
+/// the door") — the checks the part route's door makes, so the two doors
+/// agree — or none when the body may be read.
+///
+/// In order: the request's write attempt ([`attempts`]), charged first
+/// and in memory so a caller past it costs no statement; membership, the
+/// state `uploadMedia` itself demands, refused with the codes its
+/// resolver gives (`EMAIL_NOT_VERIFIED` for an unproven address,
+/// `FORBIDDEN` otherwise); and the account's upload rate limit, counted
+/// as `uploadMedia` counts it. The two charges ride into execution as
+/// [`UploadDoorCharges`], so the operation does not pay them again.
+async fn upload_door_refusal(
+    uploads: &UploadRouting,
+    viewer: Viewer,
+) -> Option<axum::response::Response> {
+    let key = attempts::AttemptKey::Account(viewer.user_id);
+    if !uploads.attempts.charge(&key, attempts::AttemptClass::Write, 1) {
+        return Some(graphql_refusal("RATE_LIMITED", attempts::REFUSAL_MESSAGE));
+    }
+    match postgres_store::auth::credentials_by_actor(&uploads.pool, viewer.user_id).await {
+        Ok(Some(credentials))
+            if credentials.account_state == postgres_store::auth::AccountState::Member => {}
+        Ok(Some(credentials)) if credentials.email_verified_at.is_none() => {
+            return Some(graphql_refusal(
+                "EMAIL_NOT_VERIFIED",
+                "email verification required before acting",
+            ));
+        }
+        Ok(Some(_)) => return Some(graphql_refusal("FORBIDDEN", "member account required")),
+        Ok(None) => return Some(unauthenticated_upload()),
+        Err(e) => {
+            tracing::error!(error = %e, "upload door viewer lookup failed");
+            return Some(graphql_refusal("INTERNAL", "internal error"));
+        }
+    }
+    match ratelimit::within(
+        &uploads.pool,
+        ratelimit::scope::UPLOAD_ACCOUNT,
+        &viewer.user_id.to_string(),
+        uploads.upload_rate_limit,
+    )
+    .await
+    {
+        Ok(true) => None,
+        Ok(false) => Some(graphql_refusal("RATE_LIMITED", attempts::REFUSAL_MESSAGE)),
+        Err(e) => {
+            tracing::error!(error = %e, "upload door rate-limit count failed");
+            Some(graphql_refusal("INTERNAL", "internal error"))
+        }
+    }
 }
 
 /// How much of a refused upload's body the server pulls and drops before
