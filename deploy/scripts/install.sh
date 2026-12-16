@@ -192,6 +192,13 @@ if ! cmp -s "$src/host/nftables.conf" /etc/sysconfig/nftables.conf \
   || ! cmp -s "$src/host/nftables-own-table.conf" /etc/systemd/system/nftables.service.d/10-own-table.conf; then
   log "WARNING: the host firewall is not deploy/host's: containers cannot resolve names under its input policy, and a reload or restart of nftables.service deletes podman's tables. Install deploy/host/nftables.conf and deploy/host/nftables-own-table.conf (the administrator's steps)."
 fi
+# A data filesystem that local-fs.target requires takes the whole host into
+# emergency mode when it fails to mount, every instance and SSH with it;
+# wanted, it holds back only the units that need it (RequiresMountsFor=).
+mount_unit=$(systemd-escape -p --suffix=mount "$DATA_ROOT")
+if [ -e "/etc/systemd/system/local-fs.target.requires/$mount_unit" ]; then
+  log "WARNING: local-fs.target requires $mount_unit: if it fails to mount, the host stops in emergency mode. As the administrator: systemctl disable $mount_unit && systemctl add-wants local-fs.target $mount_unit"
+fi
 
 systemctl daemon-reload
 systemctl try-restart systemd-journald
