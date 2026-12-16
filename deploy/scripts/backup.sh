@@ -52,10 +52,13 @@ revision=${revision:-unknown}
 
 # 1. The database, first. Custom format: pg_restore restores it selectively.
 dump_db() {
+  # Each step returns its own failure: under `timed` bash does not apply
+  # errexit inside this function, and a failed dump must never be kept.
   podman exec "$(ctr postgres)" sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-    >"$BACKUP_STAGING/db/cogra.dump.partial"
-  mv "$BACKUP_STAGING/db/cogra.dump.partial" "$BACKUP_STAGING/db/cogra.dump"
-  to_mapped_root "$BACKUP_STAGING/db/cogra.dump"
+    >"$BACKUP_STAGING/db/cogra.dump.partial" \
+    || { rm -f "$BACKUP_STAGING/db/cogra.dump.partial"; return 1; }
+  mv "$BACKUP_STAGING/db/cogra.dump.partial" "$BACKUP_STAGING/db/cogra.dump" || return 1
+  to_mapped_root "$BACKUP_STAGING/db/cogra.dump" || return 1
 }
 timed "database dump" dump_db
 
