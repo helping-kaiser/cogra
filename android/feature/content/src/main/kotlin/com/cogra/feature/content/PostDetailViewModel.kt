@@ -106,7 +106,8 @@ class PostDetailViewModel @Inject constructor(
     /**
      * THE POST'S OWN PAGE IS A SEEING, for every post (jakob 2026-12-09;
      * History.md:5, :7): the page reports its post block by the lists' own
-     * rule, to the one tracker the lists report to.
+     * rule, to the one tracker the lists report to — except the reader's own
+     * landing after creating or editing it ([landing], PageLanding.kt).
      */
     val seenReports = PageSeenReports(
         onSeen = seenTracker::saw,
@@ -115,6 +116,21 @@ class PostDetailViewModel @Inject constructor(
         },
         onCheckpoint = seenTracker::flush,
     )
+
+    private val _landing = MutableStateFlow(PageLanding.NOT_OPENED)
+
+    /** Where this page stands toward its landing ([PageLanding]). */
+    val landing = _landing.asStateFlow()
+
+    /** The reader's own edit of this post was taken and returned here: the return is a landing too. */
+    fun landAfterOwnEdit() {
+        _landing.value = PageLanding.LANDING
+    }
+
+    /** The reader left the page for another (not a configuration change): a later meeting counts. */
+    fun leftPage() {
+        if (_landing.value == PageLanding.LANDING) _landing.value = PageLanding.MET
+    }
 
     /** What the share control hands to the platform's own sheet. */
     fun shareUrl(postId: String): String = postShareUrl(webOrigin, postId)
@@ -142,9 +158,10 @@ class PostDetailViewModel @Inject constructor(
      * they just signed lands over the copy this device held, never behind
      * `Edited since you opened it`.
      */
-    fun start(id: String, landOn: String? = null, afterOwnEdit: Boolean = false) {
+    fun start(id: String, landOn: String? = null, afterOwnEdit: Boolean = false, opensAsLanding: Boolean = false) {
         if (postId == id) return
         postId = id
+        _landing.value = if (opensAsLanding) PageLanding.LANDING else PageLanding.MET
         landOn?.let(::lookUpLanding)
         // The post the reader just tapped is already on this device, so
         // the screen opens on it and the read catches up behind. Only
