@@ -151,7 +151,8 @@ abstract class ProfileEditHarness {
 
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             if (!approvalLost) return inner.approveAct(stagedWriteId, signatureBase64)
-            inner.staged[stagedWriteId]?.let { inner.staged[stagedWriteId] = it.copy(state = WriteState.APPROVAL_UNCONFIRMED) }
+            val held = inner.staged[stagedWriteId]
+            if (held != null) inner.staged[stagedWriteId] = held.copy(state = WriteState.APPROVAL_UNCONFIRMED)
             return Outcome.Failed(IOException("the answer was lost"))
         }
 

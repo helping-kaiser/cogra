@@ -32,6 +32,7 @@ import java.io.IOException
 class DidntSignRetryingTest {
 
     private val store = InMemoryDidntSignStore()
+
     /** What the server says of each write when a Retry with no answer asks after it. */
     private val writeFates = ScriptedStagedWrites()
     private val rows = DidntSignRows(store, writeFates)

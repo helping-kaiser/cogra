@@ -38,6 +38,7 @@ interface InFlightDidntSign {
     suspend fun failed(state: DidntSignState = DidntSignState.FAILED, retry: DidntSignRetry? = null)
 }
 
+@Suppress("TooManyFunctions") // the rows' store, their sweep and reopen, and the one fate read both lookups share
 class DidntSignRows @Inject constructor(
     private val store: DidntSignStore,
     private val writes: WriteRepository,

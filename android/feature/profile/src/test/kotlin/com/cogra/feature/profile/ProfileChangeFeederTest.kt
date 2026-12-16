@@ -148,7 +148,8 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         writes.submitOutcome = Outcome.Failed(IOException("offline"))
         val signing = Staging(TEST_PROFILE_ID)
 
-        assertThat(feeder.signAfresh(row, signing)).isEqualTo(RetryAnswer.FAILED_AGAIN)
+        // No answer: the writes it staged are asked after (DidntSign.md:41, :65; round 88).
+        assertThat(feeder.signAfresh(row, signing)).isEqualTo(RetryAnswer.UNANSWERED)
 
         assertThat(media.calls).isEqualTo(1)
         assertThat(profiles.prepareCalls).isEqualTo(1)
