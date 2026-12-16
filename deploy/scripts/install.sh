@@ -80,6 +80,15 @@ mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem: the i
 owner=$(stat -c %U "$DATA_ROOT")
 [ "$owner" = "$SERVICE_ACCOUNT" ] || die "$DATA_ROOT belongs to $owner, not $SERVICE_ACCOUNT: an instance's data root is its own account's"
 
+# A store directory MinIO wrote (its .minio.sys) would come up as an empty
+# Garage store beside MinIO's files, the objects unmigrated: such an
+# instance moves only through the one-time migration, which exports the
+# objects, moves MinIO's directories aside and runs this script itself.
+for d in media media-held; do
+  [ ! -e "$DATA_ROOT/cogra/$d/.minio.sys" ] \
+    || die "$DATA_ROOT/cogra/$d holds MinIO's data (.minio.sys): this revision runs Garage there. Move the instance with the media store migration (MinIO to Garage) instead of install.sh; nothing was changed"
+done
+
 # Nothing an instance owns may be another instance's: a copied instance
 # file would otherwise run two databases on one data directory.
 owned() {
