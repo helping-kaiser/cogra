@@ -209,7 +209,8 @@ node continues along what the node's author built into it (their
 own citations and tags) and to its comments: an arrival over a
 binary record (authoring, an opinion), over another person's
 A-leg (their comment, citation or tag on the node), or over a
-T-leg (a whole comment, any other crossed act). Who created a
+T-leg (a whole comment, a citation reaching the post it cites, any
+other crossed act). Who created a
 node is read off its identifier — a profile's own person, the
 author of a minted node's genesis act; a Chat or a Type has no
 creator. The rule is CoGra's narrowing of the raw path rule,
