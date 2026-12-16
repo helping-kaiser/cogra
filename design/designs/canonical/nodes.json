@@ -4046,7 +4046,8 @@
       "keys": {
         "feed.card": "the post's id, the lowercase UUID the wire carries (PostCard)",
         "feed.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
-        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)"
+        "feed.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "feed.didntLand": "the card's position among the did-not-land cards at the feed's head, newest first, counted from 1, whatever their kinds (ComposeExpired)"
       },
       "nodes": {
         "feed.band": [],
@@ -4137,11 +4138,21 @@
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
-        "feed.didntLand": [],
-        "feed.didntLand.body": [],
-        "feed.didntLand.dismiss": [],
-        "feed.didntLand.openDraft": [],
-        "feed.didntLand.title": [],
+        "feed.didntLand": [
+          "1"
+        ],
+        "feed.didntLand.body": [
+          "1"
+        ],
+        "feed.didntLand.dismiss": [
+          "1"
+        ],
+        "feed.didntLand.openDraft": [
+          "1"
+        ],
+        "feed.didntLand.title": [
+          "1"
+        ],
         "feed.snackbar": [],
         "feed.snackbar.message": []
       }
