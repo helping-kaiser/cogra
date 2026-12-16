@@ -35,11 +35,14 @@
 		reverse_proxy cogra-api:8080
 	}
 
-	# Media reads, straight from the live bucket. GET and HEAD only, with an
-	# object key and no query string: the store's write API, its bucket
-	# listing and its sub-resources (?acl, ?response-content-type=…) are not
-	# on the public network. The two headers keep an uploaded file from ever
-	# executing as a document on the app's own origin.
+	# Media reads, straight from the live bucket through the store's web
+	# endpoint, which serves only a bucket with website access (the live
+	# one), reads only, never a listing, and picks the bucket by the Host
+	# header; the path is the object key. GET and HEAD only, with an object
+	# key and no query string: the store's S3 API is not on the public
+	# network at all. Range and conditional requests pass through (206,
+	# 304). The two headers keep an uploaded file from ever executing as a
+	# document on the app's own origin.
 	#
 	# One rewrite, from the matcher's capture: Caddy orders `rewrite` before
 	# `uri` inside a block, so a strip_prefix beside it would never apply.
@@ -49,7 +52,7 @@
 		expression `{query} == ""`
 	}
 	handle @media_read {
-		rewrite * /{$MEDIA_BUCKET}/{re.media.1}
+		rewrite * /{re.media.1}
 		# Deferred, so they replace what the store sends rather than
 		# doubling it.
 		header {
@@ -57,7 +60,9 @@
 			Content-Security-Policy "default-src 'none'; sandbox"
 			defer
 		}
-		reverse_proxy cogra-media:9000
+		reverse_proxy cogra-media:3902 {
+			header_up Host {$MEDIA_BUCKET}
+		}
 	}
 	handle /media/* {
 		respond 404
