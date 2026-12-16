@@ -165,8 +165,7 @@ function Player({
   carry = false,
   handedOver = false,
   openOnLandscape = false,
-  onClipTap,
-  tapToggle,
+  tapToggleRef,
   still = false,
   onStill,
 }: {
@@ -178,7 +177,7 @@ function Player({
    * The act does nothing before the clip's first picture or on a clip that
    * cannot load (:45), or under the veil, whose tap is the reveal.
    */
-  tapToggle?: { current: (() => void) | null };
+  tapToggleRef?: { current: (() => void) | null };
   /**
    * The clip opens standing still, as the reader left it by a tap — the
    * stream come back from a page it opened (Reel.md:169).
@@ -285,13 +284,6 @@ function Player({
    */
   openOnLandscape?: boolean;
   /**
-   * Where the CLIP'S OWN TAP goes, where it is not the viewer: "WHEN tap the
-   * clip GIVEN the reader came from the stream … with the web's transport
-   * chrome up -> the clip expands back into the stream" (PostDetailVideo.md
-   * :33). The fullscreen toggle still opens the viewer (:37).
-   */
-  onClipTap?: () => void;
-  /**
    * Whether this player reaches the edges of the SCREEN rather than sitting in
    * a frame on the page.
    *
@@ -369,7 +361,7 @@ function Player({
   const [pictured, setPictured] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cover, setCover] = useState<"loading" | "loaded" | "gone">("loading");
-  // THE READER'S TAP HOLDS THE CLIP STILL (`tapToggle`): it then wears the
+  // THE READER'S TAP HOLDS THE CLIP STILL (`tapToggleRef`): it then wears the
   // play disc in the sound disc's corner, the look suppressed autoplay wears
   // (Reel.md:39), until the reader starts it again.
   const [stilled, setStilled] = useState(still);
@@ -539,8 +531,7 @@ function Player({
         // that owns it, and reaching the controls must not depend on it.
         case "click":
           if (!transport) return;
-          if (chromeShown && onClipTap) onClipTap();
-          else if (chromeShown && openViewer) openViewer();
+          if (chromeShown && openViewer) openViewer();
           else setChromeShown((shown) => !shown);
           return;
       }
@@ -734,14 +725,14 @@ function Player({
     startPlayback(video);
   };
 
-  // THE STREAM'S TAP (`tapToggle`): pause on its own frame keeping the stage,
+  // THE STREAM'S TAP (`tapToggleRef`): pause on its own frame keeping the stage,
   // or play on from it. Nothing before the first picture, on a clip that
   // cannot load (Reel.md:45) or under the veil (ReelSensitive.md).
   // Handed over after every render, as the element's listeners are (`hear`),
   // so the act always reads the clip as it stands now.
   useLayoutEffect(() => {
-    if (tapToggle === undefined) return;
-    tapToggle.current = () => {
+    if (tapToggleRef === undefined) return;
+    tapToggleRef.current = () => {
       const video = ref.current;
       if (!video || !pictured || failed || veiled || stage === null || !autoplay) return;
       if (video.paused) {
@@ -753,11 +744,11 @@ function Player({
     };
   });
   useEffect(() => {
-    if (tapToggle === undefined) return;
+    if (tapToggleRef === undefined) return;
     return () => {
-      tapToggle.current = null;
+      tapToggleRef.current = null;
     };
-  }, [tapToggle]);
+  }, [tapToggleRef]);
 
   /** The stream's `Retry`: the clip is asked for again, and plays once it loads (Reel.md:75). */
   const reload = () => {

@@ -159,15 +159,6 @@ dialog.cg-sheet-out::backdrop {
 .cg-reel-next { animation: cg-reel-next var(--duration-nav-forward) var(--ease-emphasized-decelerate) both }
 .cg-reel-previous { animation: cg-reel-previous var(--duration-nav-forward) var(--ease-emphasized-decelerate) both }
 
-/* THE REEL'S SQUISH (the motion table: "a shared element, 300ms, never a page
-   sliding in"): the clip's named `<ViewTransition>` group (`squish.ts`) moves
-   and resizes over 300ms on M3's container-transform easing, while the screen
-   around it crossfades. */
-::view-transition-group(.cg-squish) {
-  animation-duration: var(--duration-nav-forward);
-  animation-timing-function: var(--ease-emphasized-decelerate);
-}
-
 /* Reduced motion: the swap still happens, it just does not travel or fade. A
    transition is an explanation, and a reader who has asked for stillness has
    declined the explanation, not the navigation. */
@@ -177,9 +168,6 @@ dialog.cg-sheet-out::backdrop {
   .cg-reel-next, .cg-reel-previous { animation: none }
   .cg-sheet-settle { transition: none }
   dialog.cg-dialog-in::backdrop, dialog.cg-sheet-in::backdrop, dialog.cg-sheet-out::backdrop { animation: none }
-  ::view-transition-group(.cg-squish),
-  ::view-transition-old(.cg-squish),
-  ::view-transition-new(.cg-squish) { animation: none }
 }
 
 /* --------------------------------------------------------------- semantic --

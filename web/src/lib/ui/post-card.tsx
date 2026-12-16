@@ -35,12 +35,11 @@
 // composer's preview) is handed none and draws no slot.
 
 import Link from "next/link";
-import { useState, ViewTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { isPending, type PostView } from "@/lib/api/content-api";
 import { postCover } from "@/lib/score/cover";
 import { isStreamClip } from "@/lib/reel/stream-clip";
-import { reelClipName } from "@/lib/reel/squish";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { RemovedPlaceholder } from "@/lib/ui2/media/removed-placeholder";
@@ -322,7 +321,6 @@ export function PostCard({
   // The one predicate the stream narrows by (`stream-clip.ts`), so a clip
   // whose tap opens the stream is always a clip the stream carries.
   const streamsOnTap = !detail && drawsMedia && stream !== undefined && isStreamClip(post);
-  const streamClipId = post.attachments[0]?.id ?? post.id;
   const veiled = !redacted && bodyIsSensitive(post);
   const title = redacted ? null : (post.title.value ?? null);
   // WORDS XOR MEDIA: the picture is the body, so a media post draws no
@@ -524,9 +522,7 @@ export function PostCard({
                opens the post (graph.json «post media»: "a portrait clip — the
                stream opens"; readme §13, the reel round). So the clip is its
                own door, to the stream, and the words below it keep the
-               card's door to the post — two destinations, two tab stops.
-               The clip is the shape the stream's entrance carries over
-               (`squish.ts`; the packet's RL-G15 reading). */
+               card's door to the post — two destinations, two tab stops. */
             <div className="flex flex-col gap-3">
               <Link
                 href={stream.href}
@@ -538,11 +534,7 @@ export function PostCard({
                 data-testid={`${testId}-stream-link`}
                 className="cg-focus cg-door block"
               >
-                <ViewTransition name={reelClipName(streamClipId)} share="cg-squish" default="none">
-                  <div>
-                    {veiledMedia(<PostMedia node={post} testId={`${testId}-media`} dataNode={part(node, "media")} />)}
-                  </div>
-                </ViewTransition>
+                {veiledMedia(<PostMedia node={post} testId={`${testId}-media`} dataNode={part(node, "media")} />)}
               </Link>
               {textBlock !== null && (
                 <Link href={href} data-testid={`${testId}-link`} className="cg-focus cg-door flex flex-col gap-3">

@@ -25,12 +25,12 @@
 // - THE SWIPE: up brings the next clip, down the one before; nothing moves by
 //   itself (Reel.md:31-47) — the session decides, this file only hears the
 //   gesture.
-// - THE SCORE DOOR: the rail's score opens the post's detail, the clip
-//   squishing to its head still playing (Reel.md:59; the motion table's
-//   squish, readme §13) — React's `<ViewTransition>` names the clip on both
-//   sides, the documented shared-element pattern
-//   (node_modules/next/dist/docs/01-app/02-guides/view-transitions.md), and
-//   the clip's live element carries the frame it reached (`video-stage.ts`).
+// - THE SCORE DOOR: the rail's score opens the trace, Why this reached you,
+//   as the score does on every other host, and its way back returns the
+//   stream on the same clip at the frame it reached (Reel.md:103, :177, :179;
+//   jakob 2026-12-16, point 5a) — the clip's memory carries the frame
+//   (`clip-memory.ts`). No page of the post opens from here: a post whose
+//   clip is at least as tall as it is wide has none (Reel.md:5).
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,7 +41,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  ViewTransition,
   type ReactNode,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -75,9 +74,11 @@ import {
 import { streamFit } from "@/lib/reel/stream-clip";
 import { streamFrom } from "@/lib/reel/stream-origin";
 import { reportHoldLine, type HoldOwner } from "@/lib/reel/hold-fault";
-import { reelClipName } from "@/lib/reel/squish";
 import { DASH, cardFigure } from "@/lib/score/figure";
-import { useStanding } from "@/lib/score/use-standing";
+import { postCover } from "@/lib/score/cover";
+import { heldViewer } from "@/lib/score/standing";
+import { beginTrace, traceHref } from "@/lib/score/trace-session";
+import { useScoreReader, useStanding } from "@/lib/score/use-standing";
 import { useHostSnack, type Notify } from "@/lib/saved/save-row";
 import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -436,13 +437,13 @@ function Stream({ session }: { session: StreamSession }) {
   // stands: a control, the veil's reveal (which keeps its press to itself) and
   // anything a sheet or the pad raised answer for themselves (:49), and so does
   // a tap whose element stands outside the stream's own box — a portal's.
-  const tapToggle = useRef<(() => void) | null>(null);
+  const tapToggleRef = useRef<(() => void) | null>(null);
   const onStageClick = (event: ReactMouseEvent) => {
     if (travelled.current || commentsOpen || menuOpen || refsOpen) return;
     const target = event.target;
     if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
     if (target.closest(OWN_TAP) !== null) return;
-    tapToggle.current?.();
+    tapToggleRef.current?.();
   };
   // A wheel's notch is one page, not a scroll: the stream has no offset.
   const wheelAt = useRef(0);
@@ -575,7 +576,7 @@ function Stream({ session }: { session: StreamSession }) {
               onOpenMenu={() => setMenuOpen(true)}
               onHoldLine={onHoldLine}
               onRemovalFailed={onRemovalFailed}
-              tapToggle={tapToggle}
+              tapToggleRef={tapToggleRef}
               still={session.isStill(clip.id)}
               onStill={(still) => session.still(clip.id, still)}
             />
@@ -631,7 +632,7 @@ function Clip({
   onOpenMenu,
   onHoldLine,
   onRemovalFailed,
-  tapToggle,
+  tapToggleRef,
   still,
   onStill,
 }: {
@@ -647,8 +648,8 @@ function Clip({
   onOpenMenu: () => void;
   onHoldLine: (clip: string, line: RowLineState | null) => void;
   onRemovalFailed: (entry: RemovalEntry, retry: () => void) => void;
-  /** The stage's tap on the clip, which the player fills (`VideoPlayer` `tapToggle`). */
-  tapToggle: { current: (() => void) | null };
+  /** The stage's tap on the clip, which the player fills (`VideoPlayer` `tapToggleRef`). */
+  tapToggleRef: { current: (() => void) | null };
   /** The reader left this clip stopped by a tap (Reel.md:169). */
   still: boolean;
   onStill: (still: boolean) => void;
@@ -661,6 +662,7 @@ function Clip({
   const [media] = removed ? [] : galleryItems(post);
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
+  const scoreReader = useScoreReader();
   const shareCapable = useShareCapable();
   // THE OWN CLIP'S REMOVAL, ITS DIALOG CLOSED (ReelMenu.md): while it is out
   // the clip stands as it was and no wait word stands on the stream; if it did
@@ -718,7 +720,6 @@ function Clip({
         >
           <VeilContext.Provider value={veiled}>
             {media !== undefined && media.src && (
-              <ViewTransition name={reelClipName(media.mediaId ?? post.id)} share="cg-squish" default="none">
                 <div className="absolute inset-0">
                   <VideoPlayer
                     src={media.src}
@@ -740,12 +741,11 @@ function Clip({
                     seekNode={part(REEL, "seekLine")}
                     loadingNode={{ ...part(STAGE, "loading"), key: "loading" }}
                     retryNode={part(STAGE, "retry")}
-                    tapToggle={tapToggle}
+                    tapToggleRef={tapToggleRef}
                     still={still}
                     onStill={onStill}
                   />
                 </div>
-              </ViewTransition>
             )}
           </VeilContext.Provider>
         </div>
@@ -853,11 +853,22 @@ function Clip({
         }
         score={{
           // THE SAME FIGURE THE CARD WEARS, the one the latest fetch of the post
-          // found (Reel.md:21, :27, :29 — `standing.ts`, the score readout's
-          // store), and every face is the door to the post (Reel.md:23).
+          // found (Reel.md:101, :107, :109 — `standing.ts`, the score readout's
+          // store), and every face is the door to the TRACE, Why this reached
+          // you, as the score is on every other host (Reel.md:103, :177; jakob
+          // 2026-12-16, point 5a): its back arrow reads `Back to the stream` and
+          // returns the stream on this clip (:179). The tap hands the trace
+          // what the stream holds, as a card's slot does (`ScoreSlot`).
           value: standing.kind === "figure" ? cardFigure(standing.score) : DASH,
           settling: standing.kind === "settling",
-          href: `/posts/${post.id}?from=${encodeURIComponent(from)}`,
+          href: traceHref({
+            targetId: post.id,
+            kind: "post",
+            origin: { kind: "stream", postId: post.id, via: streamOriginToken(state.origin) },
+            settling: standing.kind === "settling",
+          }),
+          onOpen: () =>
+            beginTrace(post.id, postCover(post), standing.kind === "settling" ? null : heldViewer(scoreReader)),
         }}
         onOpenMenu={onOpenMenu}
       />

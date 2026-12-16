@@ -31,8 +31,8 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { TAP_DEFAULT } from "@/lib/stance/model";
 import { LONG_PRESS_MS } from "@/lib/ui/stance-control";
 import { backFor } from "@/lib/ui/back-origin";
+import { openTrace, originOf, originParam, traceBack } from "@/lib/score/trace-session";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
-import { DetailClip } from "@/lib/ui2/media/detail-clip";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { resetMuteForTests } from "@/lib/ui2/media/mute";
 import { StageHost } from "@/lib/ui2/media/stage-host";
@@ -450,23 +450,32 @@ describe("the rail's score (Reel.md:21-29)", () => {
     expect(screen.getByTestId(byNode("reel.rail.score.settling"))).toHaveTextContent(STILL_SETTLING);
   });
 
-  it("every_rail_score_face_opens_the_detail and the_settling_rail_face_opens_the_post — never the trace (Reel.md:23)", () => {
-    const detail = "/posts/p1?from=stream%3Ap1";
+  it("reel_md_103_every_rail_score_face_opens_the_trace — the figure, the dash and the settling face, never the post's page", () => {
+    const trace = "/trace/p1?from=stream%3Ap1&kind=post";
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     const { unmount } = mountStream();
-    expect(door()).toHaveAttribute("href", detail);
+    expect(door()).toHaveAttribute("href", trace);
     act(() => adoptTrace("p1", null));
-    expect(door()).toHaveAttribute("href", detail);
+    expect(door()).toHaveAttribute("href", trace);
     unmount();
     forgetStream();
     holdRanking(null, answerOf({}, ["p1"]), "viewer");
     mountStream();
-    expect(door()).toHaveAttribute("href", detail);
-    expect(door().getAttribute("href")).not.toMatch(/trace/);
+    // The settling face opens the trace that makes no fetch (FeedEntryMoved).
+    expect(door()).toHaveAttribute("href", `${trace}&settling=1`);
+    expect(door().getAttribute("href")).not.toMatch(/posts/);
   });
 
-  it("the_detail_from_the_score_door_reads_back_to_the_stream", () => {
-    expect(backFor("stream:p1")).toEqual({ href: "/reel/p1", label: "Back to the stream" });
+  it("reel_md_177_the_trace_from_the_score_reads_back_to_the_stream_and_returns_on_the_clip", () => {
+    expect(traceBack(originOf("stream:p1/saved"))).toEqual({ href: "/reel/p1", label: "Back to the stream" });
+    expect(originParam(originOf("stream:p1/saved"))).toBe("stream:p1/saved");
+  });
+
+  it("reel_md_177_the_tap_hands_the_trace_the_clip_it_opens_on", () => {
+    holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
+    mountStream({ signedIn: true });
+    fireEvent.click(door());
+    expect(openTrace("p1").cover).not.toBeNull();
   });
 
   it("no_stream_string_speaks_fetch (PR-41)", () => {
@@ -1338,7 +1347,7 @@ describe("the doors out of the stream keep its origin's root", () => {
     holdRanking(null, answerOf({ p1: 7.4 }), "viewer");
     mountStream({ origin, signedIn: true });
     expect(author()).toHaveAttribute("href", `/u/mira?from=${token}`);
-    expect(score()).toHaveAttribute("href", `/posts/p1?from=${token}`);
+    expect(score()).toHaveAttribute("href", `/trace/p1?from=${token}&kind=post`);
     expect(backFor(decodeURIComponent(token))).toEqual({ href: "/reel/p1", label: "Back to the stream" });
   });
 });
@@ -1409,37 +1418,17 @@ describe("the exits (Reel.md:75-79)", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/posts/w1"));
   });
 
-  it("the_detail_clip_tap_returns_into_the_stream_at_the_held_clip (BD-R2; PostDetailVideo.md:33)", () => {
-    const back = vi.fn();
-    const viewer = vi.fn();
-    renderWithProviders(
-      <DetailClip
-        src="https://media.test/p2.mp4"
-        mimeType="video/mp4"
-        mediaId="p2-m"
-        onOpenViewer={viewer}
-        onReturnToStream={back}
-        testId="detail"
-      />,
-    );
-    // The transport's chrome is up on arrival: the clip's tap goes back into
-    // the stream, and the toggle still opens the viewer (:37).
-    fireEvent.click(screen.getByTestId("detail-media"));
-    expect(back).toHaveBeenCalledTimes(1);
-    expect(viewer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("detail-media-transport-fullscreen"));
-    expect(viewer).toHaveBeenCalledTimes(1);
-  });
-
-  it("the_score_door_keeps_the_clip_playing_from_its_frame (Reel.md:59)", async () => {
+  it("reel_md_179_back_from_the_trace_the_same_clip_plays_on_from_its_frame", async () => {
     const { unmount } = mountStream();
     await onScreen();
     clip().currentTime = 6;
-    // The score door's navigation swaps the stream out for the detail.
+    // The trace's navigation swaps the stream out; its back arrow returns.
     unmount();
-    renderWithProviders(<DetailClip src="https://media.test/p1.mp4" mimeType="video/mp4" mediaId="p1-m" testId="detail" />);
-    const head = screen.getByTestId("detail-media") as HTMLVideoElement;
-    expect(head.currentTime).toBe(6);
+    renderWithProviders(<ReelView postId="p1" />);
+    await onScreen();
+    expect(clip().currentTime).toBe(6);
+    expect(clip().paused).toBe(false);
+    expect(screen.getByTestId(byNode("reel.caption.title"))).toHaveTextContent("Clip p1");
   });
 });
 
@@ -1527,10 +1516,9 @@ describe("the veiled stream (ReelSensitive.md)", () => {
     expect(screen.queryByTestId(byNode("reel.stage.veil"))).toBeNull();
   });
 
-  it("the_veiled_score_door_opens_the_sensitive_detail_unrevealed (ReelSensitive.md:31)", () => {
+  it("reel_sensitive_md_the_veiled_score_door_opens_the_trace_and_never_unveils", () => {
     mountStream({ rows: sensitiveRows(), startId: "s1" });
-    // The same door; the detail reads the same unrevealed state.
-    expect(screen.getByTestId(byNode("reel.rail.score"))).toHaveAttribute("href", "/posts/s1?from=stream%3As1");
+    expect(screen.getByTestId(byNode("reel.rail.score"))).toHaveAttribute("href", "/trace/s1?from=stream%3As1&kind=post");
     expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
   });
 
