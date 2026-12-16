@@ -152,6 +152,8 @@ export function AvatarFlowScreen({
   // The framed picture's bytes once Next encoded them: the seal is open.
   const [encoded, setEncoded] = useState<EncodedPicture | null>(null);
   const [gate, setGate] = useState<GateReading>(null);
+  // The failed reading met the rate limit (AvatarSeal.md, round 88 lane E).
+  const [gateLimited, setGateLimited] = useState(false);
   // The upload the seal waits on; a Retry or a fresh Next replaces it.
   const upload = useRef<Upload | null>(null);
   // What the change sets once its picture is up: the asset is known only then.
@@ -205,6 +207,7 @@ export function AvatarFlowScreen({
       // Only the latest upload speaks for the gate.
       if (upload.current !== mine) return;
       setGate(answer.kind === "uploaded" ? null : answer.refused ? "upload-refused" : "upload-failed");
+      setGateLimited(answer.kind === "problem" && answer.limited === true);
     });
   };
 
@@ -278,7 +281,7 @@ export function AvatarFlowScreen({
         gate={
           gate === null
             ? null
-            : { reading: gate, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
+            : { reading: gate, limited: gateLimited, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
         }
         hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
         sign={run}

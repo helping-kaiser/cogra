@@ -74,10 +74,12 @@ import type { ReferenceDraft } from "@/lib/references/draft";
 import {
   replyActLabel,
   replySummary,
+  sealLimited,
   signedActions,
   type ReplyState,
   type SealUploads,
 } from "@/lib/compose/reply-wizard";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 
 export type ReplySheet = "none" | "license" | "stance" | "tags" | "cited" | "pair" | "sensitive";
 
@@ -466,8 +468,13 @@ export function ReplySealStep({
               failed
               failedCount={uploads.failed}
               refused={uploads.refused}
+              // A rate-limited upload reads the limit sentence, the gate still
+              // saying signing waits for it (ReplySealUploadFailed.md, round 88
+              // lane E, jakob 2026-12-16, point 25).
               message={
-                uploads.video
+                sealLimited(state)
+                  ? UPLOAD_LIMITED
+                  : uploads.video
                   ? "The video didn't upload."
                   : uploads.failed === 1
                     ? "One picture didn't upload."

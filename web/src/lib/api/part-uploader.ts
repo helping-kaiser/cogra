@@ -35,7 +35,9 @@ const SERVER_ERROR = 500;
 const TRANSPORT = "The upload could not reach the server.";
 const REFUSED = "The server would not take that video.";
 const MALFORMED = "That file could not be read as a video.";
-const LIMITED = "The upload kept meeting the rate limit.";
+/** The parts run that gave up on the rate limit; `uploads.ts` reads it as a limited upload. */
+export const PARTS_RATE_LIMITED = "The upload kept meeting the rate limit.";
+const LIMITED = PARTS_RATE_LIMITED;
 const CANCELED = "The upload was canceled.";
 
 /**

@@ -309,6 +309,9 @@ describe("runUpload", () => {
       kind: "failed",
       message: "Too many attempts — wait a moment and try again.",
       retryable: true,
+      // Round 88 lane E (jakob 2026-12-16, point 25): marked limited, so the
+      // row and the gate read the limit sentence in the fact's place.
+      limited: true,
     });
   });
 

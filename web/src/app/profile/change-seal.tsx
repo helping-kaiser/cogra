@@ -53,6 +53,7 @@ import { useSlowAnswer, useWaitedPast, SLOW_NETWORK_MS } from "@/lib/ui2/waiting
 import { PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
+import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
 import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
@@ -96,6 +97,13 @@ type Foot =
 /** The upload gate's reading, where the seal waits on its picture. */
 export type SealGate = {
   readonly reading: "uploading" | "upload-failed" | "upload-refused";
+  /**
+   * The failed reading met the rate limit: the gate reads the limit sentence
+   * before `Signing waits for it.`, Retry staying (AvatarSeal.md,
+   * ProfileEditSeal.md; round 88 lane E). The node keeps the failed key, as the
+   * boards draw the `upload-limited` state with the failed foot.
+   */
+  readonly limited?: boolean;
   /** The failed reading's Retry: the upload starts again. */
   readonly onRetry: () => void;
   /** The registered gate (`avatarSeal.gate`), keyed by the reading. */
@@ -315,7 +323,17 @@ function Gate({ gate, testId }: { gate: SealGate; testId: string }) {
   const node: DataNode | undefined = gate.node === undefined ? undefined : { path: gate.node, key: gate.reading };
   if (gate.reading === "upload-refused") return <UploadStatusLine done={0} total={1} refused testId={testId} node={node} />;
   if (gate.reading === "upload-failed") {
-    return <UploadStatusLine done={0} total={1} failed onRetry={gate.onRetry} testId={testId} node={node} />;
+    return (
+      <UploadStatusLine
+        done={0}
+        total={1}
+        failed
+        message={gate.limited === true ? UPLOAD_LIMITED : undefined}
+        onRetry={gate.onRetry}
+        testId={testId}
+        node={node}
+      />
+    );
   }
   return <UploadStatusLine done={0} total={1} media="pictures" testId={testId} node={node} />;
 }
