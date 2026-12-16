@@ -1341,7 +1341,8 @@ private fun rememberPageSeenReports(
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftPage() }
     }
-    return if (pageCountsForNothing(state, opensAsLanding, ownEditReturned)) PageSeenReports() else viewModel.seenReports
+    val landing = pageCountsForNothing(state, opensAsLanding, ownEditReturned)
+    return if (landing) PageSeenReports() else viewModel.seenReports
 }
 
 /**
