@@ -4125,7 +4125,7 @@ if the tag had been taken off and put back, and two such rows are told
 apart by their ages and their pairs. A citation's step lists the records
 of the one citation that reaches the thing it leads to, `Cited it in your
 comment` · `Cited it in @genesis's comment`; another citation the same
-comment or post makes is never listed under it, since a path follows one
+comment or post makes is never listed under it, since a step follows one
 act whole, never the legs of two. The publish, writing and reply rows
 read the same in both voices, as their step titles do. The chronicle
 keeps its own rule: there a revision reads the same (*The chronicle's
