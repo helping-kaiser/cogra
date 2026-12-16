@@ -72,10 +72,17 @@ migrations_in() {
   podman run --rm --pull=never "${USERNS[@]}" --network none --entrypoint /bin/sh "$1" \
     -c 'ls /usr/share/cogra/migrations/*.sql | wc -l'
 }
-# 0 on a fresh database, before the first API start created the table.
+# 0 on a fresh database, before the first API start created the table
+# (a query naming a missing table fails at parse time, so it is asked first).
 migrations_applied() {
+  local table
+  # shellcheck disable=SC2016
+  table=$(podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT to_regclass('"'"'_sqlx_migrations'"'"') IS NOT NULL"')
+  if [ "$table" != t ]; then echo 0; return; fi
+  # shellcheck disable=SC2016
   podman exec "$(ctr postgres)" sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT CASE WHEN to_regclass('"'"'_sqlx_migrations'"'"') IS NULL THEN 0 ELSE (SELECT count(*) FROM _sqlx_migrations WHERE success) END"'
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM _sqlx_migrations WHERE success"'
 }
 
 timed "postgres up" systemctl start "$(unit postgres)"
