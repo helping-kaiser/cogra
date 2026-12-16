@@ -179,8 +179,12 @@ for area in live carried held; do
   podman exec "$P-drill-postgres" psql -U cogra -d cogra -tA -c \
     "SELECT storage_key FROM media_attachments WHERE area = '$area' $sample" | sed '/^$/d' >"$work/want-$area"
   [ -s "$work/want-$area" ] || continue
+  # The list is read inside the rclone container, as the mapped root.
+  to_mapped_root "$work/want-$area"
   rclone_run "$P-drill" "$P-drill" "$P-drill-media" -v "$work:/work:z" -- \
-    lsf --files-only --files-from-raw "/work/want-$area" "s:$bucket" | sort >"$work/have-$area"
+    lsf --files-only --files-from-raw "/work/want-$area" "s:$bucket" >"$work/have-$area.raw" \
+    || die "cannot list the restored $bucket"
+  sort "$work/have-$area.raw" >"$work/have-$area"
   n=$(wc -l <"$work/want-$area")
   checked=$((checked + n))
   while read -r key; do
