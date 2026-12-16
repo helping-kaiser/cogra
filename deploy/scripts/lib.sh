@@ -3,14 +3,15 @@
 #
 # install.sh puts one copy of the scripts per instance in
 # /usr/local/libexec/cogra/<instance>/; the directory a script runs from names
-# its instance, so a prod script cannot act on staging. Bash, run as root
-# (the administrator through sudo). The scripts read their configuration
-# from /etc/cogra/<instance> and never print a secret: credentials reach
-# containers as podman secrets, and no secret is ever a program argument.
+# its instance, and nothing in the environment can change that, so a prod
+# script cannot act on staging. Bash, run as root (the administrator
+# through sudo). The scripts read their configuration from
+# /etc/cogra/<instance> and never print a secret: credentials reach
+# containers as podman secrets or env files, never as program arguments.
 
 COGRA_LIB=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-COGRA_INSTANCE=${COGRA_INSTANCE:-${COGRA_LIB##*/}}
-COGRA_ETC=${COGRA_ETC:-/etc/cogra/$COGRA_INSTANCE}
+COGRA_INSTANCE=${COGRA_LIB##*/}
+COGRA_ETC=/etc/cogra/$COGRA_INSTANCE
 
 # Prefixed, timestamped lines on stderr, so a timer's journal reads as a log.
 log() {
@@ -37,7 +38,9 @@ load_env() {
 
 load_env instance.env
 [ "$INSTANCE" = "$COGRA_INSTANCE" ] || die "instance.env names $INSTANCE, the scripts are $COGRA_INSTANCE's"
-: "${DATA_ROOT:?}" "${SERVICE_ACCOUNT:?}" "${COGRA_DOMAIN:?}" "${LISTEN_ADDR:?}"
+: "${DATA_ROOT:?}" "${SERVICE_ACCOUNT:?}" "${COGRA_DOMAIN:?}" "${LISTEN_ADDR:?}" "${SLICE:?}"
+# Nothing of the instance may land on the root filesystem in its place.
+mountpoint -q "$DATA_ROOT" || die "$DATA_ROOT is not a mounted filesystem"
 COGRA_DATA=$DATA_ROOT/cogra
 COGRA_STATE=$COGRA_DATA/state
 BACKUP_STAGING=$COGRA_DATA/backup
