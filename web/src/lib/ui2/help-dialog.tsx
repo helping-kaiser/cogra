@@ -248,13 +248,32 @@ export const HELP_TOPICS = {
       "Your recovery code brings it here. A pick you keep waits on this browser until then, and you review every kept pick before it's signed.",
     ],
   },
-  // Explore's results' "?" (copy-voice, *Searching*; re-voiced for the
-  // unified sigil law, blessed jakob 2026-10-16).
+  // Explore's results' "?", named `How searching works`, over the *Searching*
+  // dialog (copy-voice, *Searching* (the Explore tab's results); re-voiced for
+  // the unified sigil law, blessed jakob 2026-10-16; the handle or tag
+  // sentence, jakob 2026-12-16, wording 1).
   searching: {
-    title: "How searching works",
+    title: "Searching",
     paragraphs: [
-      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — what they made follows them. Start with # to find tags and what carries them.",
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — what they made follows them. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
       "Results put what's closest to you first — the numbers are your view, no one else's. Below the line, what's still beyond your reach, newest first. Your searches stay on this device.",
+    ],
+  },
+  // Saved's header "?", named `How searching works` (Saved.md:107, :109;
+  // copy-voice, *Searching* (Saved's header), blessed jakob 2026-12-16).
+  searchingSaved: {
+    title: "Searching",
+    paragraphs: [
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    ],
+  },
+  // History's header "?", named `History` (History.md:119, :121; copy-voice,
+  // *History* (History's header), blessed jakob 2026-12-16).
+  history: {
+    title: "History",
+    paragraphs: [
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+      "A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not.",
     ],
   },
   // The feed filter sheet's "?" — the feed's and Settings' What your feed shows

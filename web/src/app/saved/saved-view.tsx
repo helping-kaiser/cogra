@@ -71,13 +71,17 @@ import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
+import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
+import { HelpDot } from "@/lib/ui2/help-dot";
 
 /** SavedEmpty.md:3, verbatim. */
 export const SAVED_EMPTY = "Nothing saved yet.";
 
-/** SavedNone.md:3, verbatim. */
-export const SAVED_NONE =
-  "Nothing you've saved carries that name. Search reads names and titles, never bodies — fewer words reach further.";
+/** SavedNone.md:3, verbatim: the line alone (round 88). */
+export const SAVED_NONE = "Nothing you've saved carries that name.";
+
+/** Saved.md:107: the header's "?" is named by the subject it explains. */
+export const HOW_SEARCHING_WORKS = "How searching works";
 
 /** SavedNone.md:7 — the empty state's one action. */
 export const SHOW_EVERYTHING = "Show everything";
@@ -151,6 +155,7 @@ export function SavedScreen({
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [help, setHelp] = useState(false);
   const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
@@ -338,6 +343,14 @@ export function SavedScreen({
             backScroll={false}
             backTestId="saved-back"
             node={{ path: "saved.header" }}
+            // THE PAGE'S ONE "?" (Saved.md:107, :109): at the header's trailing
+            // edge wherever the search field stands, never on SavedEmpty, which
+            // draws no field.
+            action={
+              fielded ? (
+                <HelpDot ariaLabel={HOW_SEARCHING_WORKS} onOpen={() => setHelp(true)} node={{ path: "saved.header.help" }} />
+              ) : undefined
+            }
           />
           {fielded && (
             <SearchBar
@@ -517,6 +530,7 @@ export function SavedScreen({
           from={FROM}
         />
       )}
+      <HelpDialog open={help} onClose={() => setHelp(false)} topic={HELP_TOPICS.searchingSaved} testId="saved-help-dialog" />
     </main>
   );
 }

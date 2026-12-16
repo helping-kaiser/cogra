@@ -705,7 +705,15 @@ describe("Explore searching", () => {
     renderExplore();
     type("salt");
     fireEvent.click(screen.getByRole("button", { name: HOW_SEARCHING_WORKS }));
-    expect(await screen.findByTestId("explore-help-dialog")).toBeInTheDocument();
+    const dialog = await screen.findByTestId("explore-help-dialog");
+    // copy-voice, *Searching* (the Explore tab's results): titled Searching,
+    // its first paragraph carrying the handle-or-tag sentence (jakob
+    // 2026-12-16, wording 1), its second unchanged.
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^Searching$/);
+    expect(dialog).toHaveTextContent(
+      "Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    );
+    expect(dialog).toHaveTextContent("Your searches stay on this device.");
   });
 });
 

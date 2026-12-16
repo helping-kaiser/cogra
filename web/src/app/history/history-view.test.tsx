@@ -1358,6 +1358,35 @@ describe("History — nothing seen yet (HistoryEmpty.md)", () => {
     expect(screen.queryByTestId("history.searchField")).toBeNull();
     expect(screen.queryByTestId("history.filterTrigger")).toBeNull();
     expect(screen.getByTestId("history.header.back")).toHaveAttribute("aria-label", "Back to your profile");
+    // No "?" on HistoryEmpty: it draws no search field (seam-names B3; backlog 404).
+    expect(screen.queryByTestId("history.header.help")).toBeNull();
+  });
+});
+
+// History.md:119, :121 (round 88, jakob 2026-12-16): the header's one "?",
+// named History, opens the dialog History with its two paragraphs and Close.
+describe("History — the header's \"?\" (History.md:119, :121)", () => {
+  it("history_md_119_121_the_header_help_opens_history_with_its_two_paragraphs_and_close", async () => {
+    serveHistory(() => page(ALL));
+    render();
+    await screen.findByTestId("history-list");
+    const help = screen.getByTestId("history.header.help");
+    expect(help).toHaveAccessibleName("History");
+    expect(within(screen.getByTestId("history.header")).getByTestId("history.header.help")).toBe(help);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("history-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^History$/);
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs).toEqual([
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+      "A post or comment joins your history once you have seen it whole on a list, a post also when you open its page. Comments read inside a post's thread do not.",
+    ]);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  // HistoryNone.md:3 (round 88): the line alone.
+  it("history_none_md_3_reads_its_line_alone", () => {
+    expect(HISTORY_NONE_SEARCH).toBe("Nothing you've seen carries that name.");
   });
 });
 

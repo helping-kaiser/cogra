@@ -908,6 +908,34 @@ describe("SavedScreen — states", () => {
     expect(screen.getByTestId("saved.empty.title").className).not.toContain("text-error");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("saved.searchField")).not.toBeInTheDocument();
+    // No "?" on SavedEmpty: it draws no search field (seam-names B3; backlog 404).
+    expect(screen.queryByTestId("saved.header.help")).not.toBeInTheDocument();
+  });
+
+  // Saved.md:107, :109 (round 88, jakob 2026-12-16): the header's one "?",
+  // named How searching works, opens the dialog Searching with Saved's one
+  // paragraph and Close.
+  it("saved_md_107_109_the_header_help_opens_searching_with_its_paragraph_and_close", async () => {
+    serve(THREE);
+    renderWithProviders(<SavedScreen />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    const help = screen.getByTestId("saved.header.help");
+    expect(help).toHaveAccessibleName("How searching works");
+    expect(within(screen.getByTestId("saved.header")).getByTestId("saved.header.help")).toBe(help);
+    expect(screen.getAllByRole("button", { name: /^How searching works$/ })).toHaveLength(1);
+    fireEvent.click(help);
+    const dialog = await screen.findByTestId("saved-help-dialog");
+    expect(within(dialog).getByRole("heading")).toHaveTextContent(/^Searching$/);
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs).toEqual([
+      "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. Start with # to find tags and what carries them. You can put a word after a handle or a tag. The search then stays with what that person made, or with what carries that tag, and looks for the word in the titles.",
+    ]);
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  // SavedNone.md:3 (round 88): the line alone.
+  it("saved_none_md_3_reads_its_line_alone", () => {
+    expect(SAVED_NONE).toBe("Nothing you've saved carries that name.");
   });
 
   // THE NODE IS EmptyState's OWN BOX (EmptyState.jsx: `data-node` on the div

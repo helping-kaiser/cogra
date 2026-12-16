@@ -87,14 +87,18 @@ import { streamHref } from "@/lib/reel/stream-origin";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
+import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
 /** HistoryEmpty.md:3, verbatim. */
 export const HISTORY_EMPTY = "Nothing here yet.";
 
-/** HistoryNone.md:3, verbatim — a query nothing seen carries. */
-export const HISTORY_NONE_SEARCH =
-  "Nothing you've seen carries that name. Search reads names and titles, never bodies — fewer words reach further.";
+/** HistoryNone.md:3, verbatim — a query nothing seen carries: the line alone (round 88). */
+export const HISTORY_NONE_SEARCH = "Nothing you've seen carries that name.";
+
+/** History.md:119: the header's "?" is named by the dialog it opens. */
+export const HISTORY_HELP = "History";
 
 /** HistoryNone.md:5, verbatim — kinds that hold nothing seen. */
 export const HISTORY_NONE_KINDS = "Nothing you've seen is of that kind.";
@@ -229,6 +233,7 @@ export function HistoryScreen({
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [help, setHelp] = useState(false);
   const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
@@ -477,6 +482,14 @@ export function HistoryScreen({
             backScroll={false}
             backTestId="history-back"
             node={{ path: "history.header" }}
+            // THE PAGE'S ONE "?" (History.md:119, :121): at the header's trailing
+            // edge wherever the search field stands, never on HistoryEmpty, which
+            // draws no field.
+            action={
+              fielded ? (
+                <HelpDot ariaLabel={HISTORY_HELP} onOpen={() => setHelp(true)} node={{ path: "history.header.help" }} />
+              ) : undefined
+            }
           />
           {fielded && (
             <div className="flex-none">
@@ -721,6 +734,7 @@ export function HistoryScreen({
           from={FROM}
         />
       )}
+      <HelpDialog open={help} onClose={() => setHelp(false)} topic={HELP_TOPICS.history} testId="history-help-dialog" />
     </main>
   );
 }
