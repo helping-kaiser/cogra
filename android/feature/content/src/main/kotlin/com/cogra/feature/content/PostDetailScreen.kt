@@ -176,14 +176,10 @@ fun PostDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(postId) {
-        viewModel.start(postId, landOn, afterOwnEdit = edited, opensAsLanding = published || edited)
-    }
+    LaunchedEffect(postId) { viewModel.start(postId, landOn, edited, opensAsLanding = published || edited) }
     DetailSignals(refreshSignal, onRefreshSignalConsumed, commentsReturn.landed, viewModel)
-    // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PostLanding.kt).
-    val landingState by viewModel.landing.collectAsStateWithLifecycle()
-    val landing = pageCountsForNothing(landingState, opensAsLanding = published || edited, refreshSignal)
-    LandingEndsOnLeaving(viewModel)
+    // THE READER'S OWN LANDING COUNTS FOR NOTHING (jakob 2026-12-16, PageLanding.kt).
+    val landing = rememberOwnLanding(viewModel, opensAsLanding = published || edited, ownEditReturned = refreshSignal)
     // THE PULL REACHES BOTH OWNERS. The thread is the sheet's and the count
     // on the affordance row is this screen's, so one re-pull has to say so
     // twice — otherwise the reader pulls, opens the thread, and reads the
@@ -435,7 +431,7 @@ fun PostDetailScreen(
     seen: PageSeenReports = PageSeenReports(),
     /**
      * The reader's own landing after creating or editing this post: the page
-     * reports nothing seen (jakob 2026-12-16, PostLanding.kt).
+     * reports nothing seen (jakob 2026-12-16, PageLanding.kt).
      */
     landing: Boolean = false,
 ) {
@@ -1336,16 +1332,22 @@ private fun DetailSignals(
 }
 
 /**
- * The landing ends when the reader leaves the page for another (PostLanding.kt):
- * the page's composition goes. A configuration change also disposes it, and
- * is no leaving.
+ * Whether the page is the reader's own landing this frame (PageLanding.kt). The
+ * landing ends when the reader leaves the page for another: the page's
+ * composition goes. A configuration change also disposes it, and is no leaving.
  */
 @Composable
-private fun LandingEndsOnLeaving(viewModel: PostDetailViewModel) {
+private fun rememberOwnLanding(
+    viewModel: PostDetailViewModel,
+    opensAsLanding: Boolean,
+    ownEditReturned: Boolean,
+): Boolean {
+    val state by viewModel.landing.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.leftPage() }
     }
+    return pageCountsForNothing(state, opensAsLanding, ownEditReturned)
 }
 
 /**
