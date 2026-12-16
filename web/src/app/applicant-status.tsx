@@ -374,7 +374,21 @@ function KeyElsewhereCard() {
  * (the card never changes while the feed stands loaded); an unread answer
  * keeps the restore on offer.
  */
-export function RestoreCard({ node }: { node?: DataNode } = {}) {
+export function RestoreCard({
+  node,
+  from = "/feed",
+  onRestore,
+}: {
+  node?: DataNode;
+  /**
+   * Where the restore returns (Restore.md:39): the feed by default; the post
+   * edit's key-absent seal passes its own address, so the restore comes back
+   * to that seal with the edit intact (jakob 2026-12-16, point e).
+   */
+  from?: string;
+  /** Runs as the door is taken, before the page leaves: the edit holds its state. */
+  onRestore?: () => void;
+} = {}) {
   const data = useOptionalStanceData();
   const [backedUp, setBackedUp] = useState<boolean | null>(null);
   useEffect(() => {
@@ -414,7 +428,8 @@ export function RestoreCard({ node }: { node?: DataNode } = {}) {
           <Link
             // The applicant's feed stands again once the key is here
             // (ApplicantKeyElsewhere.md:21; jakob 2026-12-16, point 9).
-            href={`${RESTORE_ROUTE}${restoreQuery("/feed")}`}
+            href={`${RESTORE_ROUTE}${restoreQuery(from)}`}
+            onClick={onRestore}
             {...testAttributes(part(node, "restore"), "home_restore")}
             className={pillClassName({ variant: "inverse", size: "sm" })}
           >

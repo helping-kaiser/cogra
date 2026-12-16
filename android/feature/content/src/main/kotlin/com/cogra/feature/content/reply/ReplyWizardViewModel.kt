@@ -742,6 +742,15 @@ class ReplyWizardViewModel @Inject constructor(
         }
     }
 
+    /**
+     * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point 20): with the key
+     * on this device again the seal's Sign stands, the reply as it was.
+     * Nothing is signed here.
+     */
+    fun onBackFromRestore(keyOnDevice: Boolean) {
+        if (keyOnDevice) _state.update { it.copy(keyAbsent = false) }
+    }
+
     /** The reply's prepare: the request the seal sends, staged as one batch. */
     private suspend fun prepareReply(
         current: ReplyWizardState,

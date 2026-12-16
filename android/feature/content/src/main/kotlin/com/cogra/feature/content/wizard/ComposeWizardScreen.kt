@@ -87,9 +87,21 @@ fun ComposeWizardRoute(
     deletionBand: @Composable () -> Unit = {},
     /** The seal's bug notice `Report a problem` (SealFaultBug.md): opens the report over the wizard. */
     onReportProblem: () -> Unit = {},
+    /** Back from Restore with the key (Restore.md:39), until [onRestoreRead]; [keyOnDevice] reads it again. */
+    restored: Boolean = false,
+    keyOnDevice: suspend () -> Boolean = { false },
+    onRestoreRead: () -> Unit = {},
     viewModel: ComposeWizardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A RESTORE BEGUN AT THE SEAL RETURNS TO IT, THE DRAFT INTACT (Restore.md:39;
+    // jakob 2026-12-16, point 20): the key read again, Sign stands once it is here.
+    LaunchedEffect(restored) {
+        if (restored) {
+            viewModel.onBackFromRestore(keyOnDevice())
+            onRestoreRead()
+        }
+    }
 
     LaunchedEffect(Unit) { viewModel.start(referenceTargetId, stagedTag) }
 

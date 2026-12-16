@@ -953,6 +953,15 @@ class ComposeWizardViewModel @Inject constructor(
     /** `ComposeKeyAbsent`: the write waits on the reader restoring the key, not on time passing. */
     private fun keyAbsent() = _state.update { it.copy(submitting = false, keyAbsent = true) }
 
+    /**
+     * BACK FROM RESTORE (Restore.md:39; jakob 2026-12-16, point 20): with the key
+     * on this device again the seal's Sign stands, the draft as it was.
+     * Nothing is signed here.
+     */
+    fun onBackFromRestore(keyOnDevice: Boolean) {
+        if (keyOnDevice) _state.update { it.copy(keyAbsent = false) }
+    }
+
     /** What the signing's answer makes of the seal: the post, the expiry notice, or a fault. */
     private suspend fun settle(
         results: List<WriteResult>,
