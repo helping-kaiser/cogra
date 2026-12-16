@@ -90,7 +90,7 @@ renders anything:
   root (`/var/srv/prod`, `/var/srv/test`), owned by the account, mode
   `0700`. Every byte of the instance's data lives under
   `<data root>/cogra`: the database, both stores, Caddy's
-  certificates, the backup staging, the scripts' state, and the API's
+  certificates, the backup staging, the deploy log, and the API's
   `/tmp` (upload parts, transcoding scratch). A burst of uploads or a
   full staging disk therefore fills that instance's filesystem, never
   another instance's and never the root filesystem's `/var`, which
@@ -300,7 +300,9 @@ Secrets are **podman secrets**, one set per instance, named
 `cogra-<i>-<name>` and handed to containers as environment variables
 through Quadlet's `Secret=…,type=env,target=…` (restic's password as a
 file). They never sit in the repository, an env file, a unit file or
-a program's arguments. Every secret has an off-box copy in the
+a program's arguments; the stores' API key ids alone, identifiers
+rather than credentials, are named to `mc` by the provisioning. Every
+secret has an off-box copy in the
 operator's password manager: a rebuilt box must be able to read its
 own backups.
 
@@ -755,7 +757,8 @@ budget, written into [Budgets](#budgets).
 
 ## Budgets
 
-Two places measured. The image builds ran on the dev toolbox (podman
+The figures come from two places. The image builds ran on the dev
+toolbox (podman
 4.9.3, a shared VM, cargo at four jobs). Everything on the host ran
 on a Fedora CoreOS 45 virtual machine laid out as the host — podman
 6.2.0, SELinux enforcing, 4 CPUs, 6 GiB — with both instances
