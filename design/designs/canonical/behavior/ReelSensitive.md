@@ -4,6 +4,8 @@ WHEN the clip on reel.stage is sensitive and unrevealed -> the stream stands ful
 
 ALWAYS a veiled clip has no playback and no sound-control presence
 
+ALWAYS a tap on the veiled clip is reel.stage.veil's, the reveal, and never the stream's pause (jakob 2026-12-16, point 5f)
+
 ALWAYS the stream and its veil stand below the system status strip, which shows the stream's dark ground with light icons, the stream adding no paint of its own to it
 
 ALWAYS the veiled clip stands whole at its own shape, centred on the stream's black, as on an unveiled clip

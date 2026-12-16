@@ -22,7 +22,19 @@ ALWAYS reel.bottomBar wears the app's theme, light or dark, exactly the bar ever
 
 ALWAYS reel.stage and the stream's black end at reel.bottomBar's top edge, the bar's own hairline meeting the black
 
-ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never a pause or the full transport
+ALWAYS the stream wears reel.soundDisc, and reel.seekLine once there is a clip to seek, and never the full transport, its one pause a tap on the clip (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage where no other control stands GIVEN the clip is playing -> the clip pauses on its own frame AND reel.playDisc stands in reel.soundDisc's corner, the look suppressed autoplay wears AND NEVER the stream closes AND NEVER another clip takes the screen (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage where no other control stands GIVEN the clip stands paused on its own frame, by the reader's tap or under suppressed autoplay -> the clip plays on from that frame AND reel.soundDisc takes the disc's corner back (jakob 2026-12-16, point 5f and follow-up B)
+
+WHEN tap reel.stage GIVEN reel.caption is unfolded -> the clip pauses or plays as on a folded caption AND reel.caption stays unfolded
+
+WHEN tap reel.stage GIVEN the clip's first picture has not come or the clip cannot load -> NEVER anything changes, there being no clip to pause yet, reel.stage.retry answering for itself
+
+WHEN swipe to another clip GIVEN the reader paused the clip on screen -> the clip that takes the screen starts as any clip does AND NEVER the pause carries over to it
+
+ALWAYS a tap while postDetail.refsSheet, the comments sheet, reel.menuSheet or the opinion pad stands over the stream lands on that surface or its scrim, by its own rules, and never pauses or plays the clip beneath
 
 ALWAYS reel.seekLine stands nowhere while the first picture loads or while a clip cannot load, its cover or the black standing alone, there being nothing to seek yet
 
@@ -58,7 +70,7 @@ ALWAYS reel.caption.tagsLine draws at 34dp and answers through an invisible 48dp
 
 WHEN tap reel.caption.tagsLine -> the post's tags-and-references sheet, postDetail.refsSheet, rises over the stream, the sheet drawn once, one path wherever it is raised AND the clip pauses, as under the opinion pad AND NEVER the stream closes (jakob 2026-12-16, point 5c)
 
-WHEN postDetail.refsSheet over the stream closes GIVEN no row left the stream -> the clip plays on from where it paused
+WHEN postDetail.refsSheet over the stream closes GIVEN no row left the stream and the clip was playing when it rose -> the clip plays on from where it paused
 
 WHEN tap a tag row or a reference row in postDetail.refsSheet over the stream -> it opens as from any other host AND its back arrow reads Back to the stream (jakob 2026-12-16, point 5c)
 
@@ -142,6 +154,8 @@ ALWAYS a clip keeps its position between a card and the stream, both ways, stand
 
 WHEN the stream comes back from a page it opened GIVEN the device suppresses autoplay and the reader had started the clip themself -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself
 
+WHEN the stream comes back from a page it opened, or a sheet or the pad over it closes, GIVEN the reader had paused the clip by a tap -> the clip stands paused on the frame it reached AND reel.playDisc stands in reel.soundDisc's corner AND NEVER it plays on by itself (jakob 2026-12-16, point 5f)
+
 WHEN tap reel.playDisc -> the clip plays AND reel.soundDisc takes the disc's corner
 
 WHEN drag reel.seekLine -> the clip moves under the finger
@@ -210,7 +224,7 @@ WHEN tap reel.rail.author GIVEN the clip is someone else's -> the author's profi
 
 WHEN tap reel.rail.author GIVEN the clip is the reader's own -> the Profile tab opens at its root, on its posts tab, as Profile.md's doors rule AND NEVER the reader's own profile opens in the stream's stack AND NEVER a back arrow reads Back to the stream
 
-WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND the post's own page carries Edited since you opened it
+WHEN a fresh read finds the post on reel.stage edited -> the stream says nothing of it AND NEVER Edited since you opened it stands for it, the post of a clip at least as tall as it is wide having no page of its own (jakob 2026-12-16, point 5f)
 
 WHEN press reel.backDisc GIVEN the stream was opened from the feed it narrowed -> the stream closes on the feed it narrowed
 

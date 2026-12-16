@@ -2,7 +2,7 @@
 
 WHEN tap reel.rail.menu -> reel.menuSheet rises over the stream AND the clip pauses AND the stream stands beneath its wash, the clip, reel.rail and reel.caption in view
 
-WHEN reel.menuSheet closes GIVEN no row left the stream -> the clip plays on from where it paused
+WHEN reel.menuSheet closes GIVEN no row left the stream and the clip was playing when the sheet rose -> the clip plays on from where it paused
 
 ALWAYS reel.menuSheet reads Save or Unsave, then Cite in a new post, then Hide with the author's handle, then reel.menuSheet.citedBy, then Opinions on this, then License terms, then reel.menuSheet.report at the sheet tail, the reader's post menu's own rows, GIVEN the clip is someone else's
 

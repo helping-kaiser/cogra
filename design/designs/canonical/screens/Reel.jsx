@@ -62,10 +62,18 @@
    white and shadowed so it survives a bright frame, its ⋮ raising the post's
    own menu over the stream (jakob 2026-11-13, M2; `ReelMenu` draws it open);
    the caption above the bar.
-   No pause: a clip in a stream plays, and stopping it is what the detail view is
-   for. The one play is the card's own: where the device suppresses autoplay the
-   clip stands paused on its own frame and the play disc takes the sound disc's
-   corner until the tap starts it (RL-G3).
+   ONE PAUSE, A TAP ON THE CLIP (round 88; jakob 2026-12-16, point 5f: "we
+   should for sure have stop the clip (just click anywhere on the clip where
+   there is no other clickable element)"). A tap on the stage where no other
+   control stands pauses the clip on its own frame, the play disc in the sound
+   disc's corner, the look suppressed autoplay already wears (the `state`
+   chip's `paused` draws it, as `suppressed` does); a tap again, or the disc,
+   plays it on. Never the full transport: the seek line is the stream's
+   timeline (follow-up A), and skips, times and the fullscreen viewer belong
+   to a clip wider than tall, on its post's page. The one play is the card's
+   own: where the device suppresses autoplay the clip stands paused on its own
+   frame and the play disc takes the sound disc's corner until the tap starts
+   it (RL-G3).
 
    THE STREAM NEVER SHOWS A COVER (jakob 2026-11-13, N7: "in the reel scroller
    covers should not be shown at all"). A cover is the card's face, a tall
@@ -148,7 +156,7 @@ export const NODE = "reel";
 export const PROPS = {
   state: {
     editor: "enum",
-    options: ["playing", "suppressed", "settling", "moved", "end", "fault", "unsigned", "refused", "no-word-back", "copied", "unloaded", "unloaded-bare", "loading"],
+    options: ["playing", "suppressed", "paused", "settling", "moved", "end", "fault", "unsigned", "refused", "no-word-back", "copied", "unloaded", "unloaded-bare", "loading"],
     default: "playing",
   },
   shape: { editor: "enum", options: ["portrait", "square", "four-five"], default: "portrait" },
@@ -157,7 +165,7 @@ export const PROPS = {
   device: { editor: "enum", options: ["phone", "desktop"], default: "phone" },
   pick: { editor: "enum", options: ["none", "key", "review"], default: "none" },
 };
-export const VALS = `soundDisc: this.props.state === "suppressed" ? "none" : "contents", playDisc: this.props.state === "suppressed" ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", pendingShown: this.props.pick === "none" ? "none" : "block", pendingLabel: this.props.pick === "review" ? "Waiting for your review" : "Waiting for your key", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
+export const VALS = `soundDisc: ["suppressed", "paused"].includes(this.props.state) ? "none" : "contents", playDisc: ["suppressed", "paused"].includes(this.props.state) ? "contents" : "none", railFigure: this.props.state === "settling" || this.props.state === "moved" ? "none" : "contents", railSettling: this.props.state === "settling" ? "contents" : "none", railDash: this.props.state === "moved" ? "contents" : "none", errorUnsigned: this.props.state === "unsigned" ? "contents" : "none", errorRefused: this.props.state === "refused" ? "contents" : "none", errorNoWordBack: this.props.state === "no-word-back" ? "contents" : "none", closeShown: this.props.device === "desktop" ? "inline-grid" : "none", lineEnd: this.props.state === "end" ? "block" : "none", lineFault: this.props.state === "fault" ? "block" : "none", snackbarShown: this.props.state === "copied" ? "contents" : "none", portraitShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) || this.props.shape !== "portrait" ? "none" : "block", squareShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "square" ? "block" : "none", fourFiveShown: !["unloaded", "unloaded-bare", "loading"].includes(this.props.state) && this.props.shape === "four-five" ? "block" : "none", coverShown: this.props.state === "unloaded" ? "flex" : "none", bareShown: this.props.state === "unloaded-bare" ? "flex" : "none", loadingShown: this.props.state === "loading" ? "flex" : "none", seekShown: ["unloaded", "unloaded-bare", "loading"].includes(this.props.state) ? "none" : "block", descDisplay: this.props.caption === "unfolded" ? "block" : "-webkit-box", descClamp: this.props.caption === "unfolded" ? "none" : "2", descOverflow: this.props.caption === "unfolded" ? "auto" : "hidden", captionMax: this.props.caption === "unfolded" ? "50%" : "none", moreLabel: this.props.caption === "unfolded" ? "Less" : "More", moreExpanded: this.props.caption === "unfolded" ? "true" : "false", titleWrap: this.props.caption === "unfolded" ? "normal" : "nowrap", pendingShown: this.props.pick === "none" ? "none" : "block", pendingLabel: this.props.pick === "review" ? "Waiting for your review" : "Waiting for your key", captionTitle: this.props.title === "long" ? ${JSON.stringify(TOBIAS_CANOE_POST.title)} : ${JSON.stringify(MIRA_CLIP_POST.title)}`;
 
 const stateCopy = (value) => ({ "data-node-chip": "state", "data-node-key": value });
 
