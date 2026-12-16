@@ -16,6 +16,7 @@ OnFailure=cogra-@INST@-alert@%n.service
 # its database is away and Restart=always retries until it answers.
 Wants=cogra-@INST@-postgres.service cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
 After=cogra-@INST@-postgres.service cogra-@INST@-media-init.service cogra-@INST@-media-held-init.service
+RequiresMountsFor=@DATA_ROOT@
 
 [Container]
 ContainerName=cogra-@INST@-api
