@@ -1326,6 +1326,11 @@ limits survive restarts and hold across instances.
 - Email-change requests and resends (`requestEmailChange`,
   `resendEmailChange`) — one mail rate limit each, per account; visible
   for the same reason.
+- Key-backup replacements (`uploadKeyBackup` over a stored blob) — a
+  mail rate limit per account: every replacement mails the account's
+  address a security notice, so the notice is never dropped and the
+  upload is refused instead, storing and mailing nothing. The first
+  upload replaces nothing and spends none. Visible for the same reason.
 - Device-lock issues (`issueDeviceLock`) — limited per account,
   with a cap on the locks one account holds at once: issuing
   writes a row, so a stolen session could otherwise grow storage
