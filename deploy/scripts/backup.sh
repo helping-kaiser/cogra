@@ -22,14 +22,21 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 tag=manual
+init=no
 while [ $# -gt 0 ]; do
   case $1 in
     --tag) tag=${2:?--tag needs a value}; shift 2 ;;
-    *) die "usage: backup.sh [--tag TAG]" ;;
+    --init) init=yes; shift ;;
+    *) die "usage: backup.sh [--tag TAG] | backup.sh --init" ;;
   esac
 done
 
 backup_configured || die "no backup target is configured for $COGRA_INSTANCE: set RESTIC_REPOSITORY in $COGRA_ETC/backup.env and create the secret with secret.sh restic-password"
+if [ "$init" = yes ]; then
+  # Once per repository, before the first pair.
+  timed "restic init" restic_run -- init
+  exit 0
+fi
 load_env backup.env
 load_env buckets.env
 : "${BACKUP_KEEP_DAILY:?}" "${BACKUP_KEEP_WEEKLY:?}"
