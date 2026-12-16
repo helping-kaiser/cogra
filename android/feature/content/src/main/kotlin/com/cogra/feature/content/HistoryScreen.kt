@@ -92,10 +92,13 @@ import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.FilterFoot
 import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
+import com.cogra.core.designsystem.v2.atom.HelpDialog
+import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.media.CoveringLayers
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -488,12 +491,34 @@ private fun HistoryTopBar(
 ) {
     CollapsingTopBand(collapsingTop) {
         Column {
+            // THE PAGE'S ONE "?" (History.md:119-121, jakob 2026-12-16): where the
+            // search field stands, never on HistoryEmpty; it opens `History`.
+            var helpOpen by rememberSaveable { mutableStateOf(false) }
             PageHeader(
                 title = stringResource(R.string.content_history_title),
                 onBack = callbacks.onBack,
                 backContentDescription = stringResource(R.string.content_history_back),
+                action = if (fielded) {
+                    {
+                        HelpDot(
+                            onHelp = { helpOpen = true },
+                            contentDescription = stringResource(R.string.content_history_help),
+                            testTag = (HISTORY / "header" / "help").tag,
+                        )
+                    }
+                } else {
+                    null
+                },
                 node = HISTORY / "header",
             )
+            if (helpOpen) {
+                HelpDialog(
+                    title = HelpTopic.History.title,
+                    paragraphs = HelpTopic.History.paragraphs,
+                    onClose = { helpOpen = false },
+                    testTag = "history_help_dialog",
+                )
+            }
             if (fielded) {
                 val search = stringResource(R.string.content_history_search)
                 SearchBar(

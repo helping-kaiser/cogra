@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -421,8 +423,9 @@ class SavedScreenTest {
     @Test
     fun `saved none stands when the narrowed list holds nothing and show everything clears the query`() {
         render(emptyList(), typed = "brackish cartography", narrowedBy = "brackish cartography")
-        compose.onNodeWithText("Nothing you've saved carries that name.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("fewer words reach further.", substring = true).assertIsDisplayed()
+        // SavedNone.md:3 (round 88, point 6c): the line alone.
+        compose.onNodeWithText("Nothing you've saved carries that name.").assertIsDisplayed()
+        compose.onAllNodesWithText("fewer words reach further.", substring = true).assertCountEquals(0)
         // The field keeps the reader's query.
         compose.onNodeWithTag("saved.searchField.input").assertIsDisplayed()
         compose.onNodeWithTag("saved.empty.action").performClick()
@@ -448,9 +451,31 @@ class SavedScreenTest {
         assertThat(shown("saved.empty")).isFalse()
     }
 
+    // Saved.md:107-109 (jakob 2026-12-16, point 6): the page's one "?", named How
+    // searching works, at the header's trailing edge; it opens Searching with one
+    // paragraph and Close.
+    @Test
+    fun `saved's help opens Searching with its paragraph and Close`() {
+        render(listOf(post))
+        compose.onNodeWithTag("saved.header.help").assertContentDescriptionEquals("How searching works")
+            .performClick()
+        compose.onNodeWithText("Searching").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. " +
+                "Start with # to find tags and what carries them. You can put a word after a handle or a tag. " +
+                "The search then stays with what that person made, or with what carries that tag, and looks " +
+                "for the word in the titles.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onAllNodesWithText("Searching").assertCountEquals(0)
+        assertThat(box("saved.header.help").left).isGreaterThan(box("saved.header.back").right)
+    }
+
     @Test
     fun `saved empty names the save in words and draws no field`() {
         render(emptyList())
+        // No "?" where no search field stands (backlog 404).
+        assertThat(shown("saved.header.help")).isFalse()
         compose.onNodeWithText(
             "Nothing saved yet. A post, a comment or a person can be saved from its own menu, and it waits here.",
         ).assertIsDisplayed()

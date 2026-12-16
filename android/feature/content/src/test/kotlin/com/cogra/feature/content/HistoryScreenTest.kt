@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -327,16 +328,39 @@ class HistoryScreenTest {
         compose.onAllNodesWithTag("history.searchField", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.filterTrigger", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.empty.action", useUnmergedTree = true).assertCountEquals(0)
+        // No "?" where no search field stands (backlog 404).
+        compose.onAllNodesWithTag("history.header.help", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // History.md:119-121 (jakob 2026-12-16, point 6): the page's one "?", named History,
+    // opens History with its two paragraphs and Close.
+    @Test
+    fun historysHelpOpensHistoryWithItsTwoParagraphsAndClose() {
+        render(whole(postEntry))
+        compose.onNodeWithTag("history.header.help").assertContentDescriptionEquals("History").performClick()
+        val dialog = compose.onNodeWithTag("history_help_dialog")
+        dialog.assertExists()
+        compose.onNodeWithText(
+            "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle. " +
+                "Start with # to find tags and what carries them. You can put a word after a handle or a tag. " +
+                "The search then stays with what that person made, or with what carries that tag, and looks " +
+                "for the word in the titles.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText(
+            "A post or comment joins your history once you have seen it whole on a list, a post also when " +
+                "you open its page. Comments read inside a post's thread do not.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onAllNodesWithTag("history_help_dialog").assertCountEquals(0)
     }
 
     // HistoryNone.md:3, :7, :9 — a query nothing seen carries.
     @Test
     fun aQueryNothingCarriesReadsItsLineKeepsTheFieldAndOffersShowEverything() {
         render(searched("brackish cartography"))
-        compose.onNodeWithTag("history.empty.title", useUnmergedTree = true).assertTextEquals(
-            "Nothing you've seen carries that name. " +
-                "Search reads names and titles, never bodies — fewer words reach further.",
-        )
+        // The line alone (round 88, point 6c).
+        compose.onNodeWithTag("history.empty.title", useUnmergedTree = true)
+            .assertTextEquals("Nothing you've seen carries that name.")
         compose.onNodeWithTag("history.searchField", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("history.empty.action", useUnmergedTree = true).performClick()
         assertThat(calls).containsExactly("everything")

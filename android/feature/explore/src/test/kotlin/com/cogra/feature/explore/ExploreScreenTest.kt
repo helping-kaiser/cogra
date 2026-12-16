@@ -352,10 +352,9 @@ class ExploreScreenTest {
         val filter = SearchFilter()
         render(member.copy(query = "brackish cartography", results = results("brackish cartography", filter)))
         compose.onNodeWithTag("explore.empty.title", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(
-            "Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.",
-            useUnmergedTree = true,
-        ).assertExists()
+        // ExploreNone.md:3: the line alone.
+        compose.onNodeWithTag("explore.empty.title", useUnmergedTree = true)
+            .assertTextEquals("Nothing carries that name.")
     }
 
     @Test
@@ -367,10 +366,7 @@ class ExploreScreenTest {
         compose.onAllNodesWithTag("explore.result:1", useUnmergedTree = true).fetchSemanticsNodes().let {
             assertThat(it).isEmpty()
         }
-        compose.onNodeWithText(
-            "Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.",
-            useUnmergedTree = true,
-        ).assertDoesNotExist()
+        compose.onNodeWithText("Nothing carries that name.", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -519,6 +515,8 @@ class ExploreScreenTest {
         compose.onNodeWithTag("explore.filterSheet.order", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    // Round 88 (jakob 2026-12-16, point 6): the dialog is titled Searching and its
+    // first paragraph gains the word-after-a-cue sentence; the "?" keeps its name.
     @Test
     fun `the results' help names its dialog`() {
         render(member.copy(query = "salt"))
@@ -526,5 +524,12 @@ class ExploreScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("How searching works")))
         compose.onNodeWithTag("explore.help", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("explore_help_dialog").assertExists()
+        compose.onNodeWithText("Searching").assertExists()
+        compose.onNodeWithText(
+            "Search reads names, handles and titles, never bodies. Start with @ to find people by their handle — " +
+                "what they made follows them. Start with # to find tags and what carries them. You can put a word " +
+                "after a handle or a tag. The search then stays with what that person made, or with what carries " +
+                "that tag, and looks for the word in the titles.",
+        ).assertExists()
     }
 }

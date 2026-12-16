@@ -45,7 +45,8 @@
     <string name="explore_sub_on">on %1$s</string>
     <string name="explore_sub_tagged_by">tagged by @%1$s</string>
     <string name="explore_sub_handle">\@%1$s</string>
-    <string name="explore_none">Nothing carries that name. Search reads names and titles, never bodies — fewer words reach further.</string>
+    <!-- ExploreNone.md:3: the line alone (the second sentence left in round 42). -->
+    <string name="explore_none">Nothing carries that name.</string>
     <string name="explore_unscoped">Found through people and tags — start with @handle or #tag.</string>
     <!-- The read faults (ExploreSearch.md:85-89; design digest item 27). -->
     <string name="explore_couldnt_load_more">Couldn\'t load more</string>
